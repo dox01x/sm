@@ -42,8 +42,13 @@ export async function getCachedClasses(): Promise<Class[]> {
         return memoryCache.classes!.data;
     }
     const supabase = createClient();
-    const { data } = await supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value");
-    const result = data || [];
+    const { data, error } = await supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value");
+    if (error || !data) {
+        // Never poison the cache with a failed/empty fetch — serve stale or empty.
+        console.warn("[MasterCache] classes fetch failed:", error?.message);
+        return (memoryCache.classes?.data as Class[]) || [];
+    }
+    const result = data;
     memoryCache.classes = { data: result, timestamp: Date.now() };
     return result;
 }
@@ -51,8 +56,13 @@ export async function getCachedClasses(): Promise<Class[]> {
 export async function getCachedSections(classId?: string): Promise<Section[]> {
     if (!isFresh(memoryCache.sections)) {
         const supabase = createClient();
-        const { data } = await supabase.from("sections").select(SECTION_COLUMNS).order("name");
-        memoryCache.sections = { data: data || [], timestamp: Date.now() };
+        const { data, error } = await supabase.from("sections").select(SECTION_COLUMNS).order("name");
+        if (!error && data) {
+            memoryCache.sections = { data, timestamp: Date.now() };
+        } else {
+            console.warn("[MasterCache] sections fetch failed:", error?.message);
+            if (!memoryCache.sections) return [];
+        }
     }
     const allSections = memoryCache.sections!.data;
     if (classId) {
@@ -64,8 +74,13 @@ export async function getCachedSections(classId?: string): Promise<Section[]> {
 export async function getCachedSubjects(classId?: string): Promise<Subject[]> {
     if (!isFresh(memoryCache.subjects)) {
         const supabase = createClient();
-        const { data } = await supabase.from("subjects").select(SUBJECT_COLUMNS).order("name");
-        memoryCache.subjects = { data: data || [], timestamp: Date.now() };
+        const { data, error } = await supabase.from("subjects").select(SUBJECT_COLUMNS).order("name");
+        if (!error && data) {
+            memoryCache.subjects = { data, timestamp: Date.now() };
+        } else {
+            console.warn("[MasterCache] subjects fetch failed:", error?.message);
+            if (!memoryCache.subjects) return [];
+        }
     }
     const allSubjects = memoryCache.subjects!.data;
     if (classId) {
@@ -79,8 +94,12 @@ export async function getCachedExams(): Promise<Exam[]> {
         return memoryCache.exams!.data;
     }
     const supabase = createClient();
-    const { data } = await supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type");
-    const result = data || [];
+    const { data, error } = await supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type");
+    if (error || !data) {
+        console.warn("[MasterCache] exams fetch failed:", error?.message);
+        return (memoryCache.exams?.data as Exam[]) || [];
+    }
+    const result = data;
     memoryCache.exams = { data: result, timestamp: Date.now() };
     return result;
 }
@@ -90,9 +109,13 @@ export async function getCachedSchoolInfo(): Promise<SchoolInfo | null> {
         return memoryCache.schoolInfo!.data;
     }
     const supabase = createClient();
-    const { data } = await supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle();
-    memoryCache.schoolInfo = { data: data || null, timestamp: Date.now() };
-    return data || null;
+    const { data, error } = await supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle();
+    if (error || !data) {
+        console.warn("[MasterCache] school_info fetch failed:", error?.message);
+        return memoryCache.schoolInfo?.data ?? null;
+    }
+    memoryCache.schoolInfo = { data, timestamp: Date.now() };
+    return data;
 }
 
 export async function getCachedGradingRules(): Promise<GradingRule[]> {
@@ -100,8 +123,12 @@ export async function getCachedGradingRules(): Promise<GradingRule[]> {
         return memoryCache.gradingRules!.data;
     }
     const supabase = createClient();
-    const { data } = await supabase.from("grading_rules").select(GRADING_RULE_COLUMNS).order("min_marks", { ascending: false });
-    const rawRules = (data || []) as GradingRule[];
+    const { data, error } = await supabase.from("grading_rules").select(GRADING_RULE_COLUMNS).order("min_marks", { ascending: false });
+    if (error || !data) {
+        console.warn("[MasterCache] grading_rules fetch failed:", error?.message);
+        return (memoryCache.gradingRules?.data as GradingRule[]) || (ALL_DEFAULT_GRADING as unknown as GradingRule[]);
+    }
+    const rawRules = data as GradingRule[];
     const ruleMap = new Map<string, GradingRule>();
     rawRules.forEach((rule) => {
         const key = `${rule.marks_category}_${rule.grade}`;
@@ -118,8 +145,12 @@ export async function getCachedExamConfigs(): Promise<ExamSubjectConfig[]> {
         return memoryCache.examConfigs!.data;
     }
     const supabase = createClient();
-    const { data } = await supabase.from("exam_subject_config").select(EXAM_SUBJECT_CONFIG_COLUMNS);
-    const result = data || [];
+    const { data, error } = await supabase.from("exam_subject_config").select(EXAM_SUBJECT_CONFIG_COLUMNS);
+    if (error || !data) {
+        console.warn("[MasterCache] exam_subject_config fetch failed:", error?.message);
+        return (memoryCache.examConfigs?.data as ExamSubjectConfig[]) || [];
+    }
+    const result = data;
     memoryCache.examConfigs = { data: result, timestamp: Date.now() };
     return result;
 }

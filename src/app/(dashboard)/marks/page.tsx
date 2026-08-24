@@ -3,18 +3,13 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
-    CLASS_COLUMNS,
-    EXAM_COLUMNS,
-    EXAM_SUBJECT_CONFIG_COLUMNS,
-    SECTION_COLUMNS,
-    SUBJECT_COLUMNS,
     STUDENT_COLUMNS,
     MARK_COLUMNS,
     SHEET_CONFIG_COLUMNS,
 } from "@/lib/supabase/select-columns";
 import type { Class, Section, Subject, Exam, Student, ExamSubjectConfig } from "@/lib/database.types";
 import { getCachedClasses, getCachedExams, getCachedExamConfigs, getCachedSections, getCachedSubjects, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PencilLine as PencilSimpleLine, AlertCircle as WarningCircle, Upload, RefreshCw as ArrowsClockwise, Save as FloppyDisk } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -198,7 +193,7 @@ export default function MarksPage() {
                 }
                 const { data: stdData } = await query.order("roll");
 
-                sortedStudents = ((stdData || []) as any[]).sort((a: any, b: any) => {
+                sortedStudents = ((stdData || []) as Student[]).sort((a, b) => {
                     const na = parseInt(a.roll), nb = parseInt(b.roll);
                     if (!isNaN(na) && !isNaN(nb)) return na - nb;
                     return a.roll.localeCompare(b.roll);
@@ -219,8 +214,9 @@ export default function MarksPage() {
             setStudents(sortedStudents);
 
             const entries: Record<string, MarkEntryData> = {};
+            const existingMarks = markData || [];
             sortedStudents.forEach((student) => {
-                const existing = ((markData || []) as any[]).find((m: any) => m.student_id === student.id);
+                const existing = existingMarks.find((m) => m.student_id === student.id);
                 entries[student.id] = {
                     student_id: student.id,
                     marks: existing?.total?.toString() || "",
@@ -300,7 +296,7 @@ export default function MarksPage() {
                     return { student_id: studentId, theory, mcq, practical, total, hasInput, existing_id: entry.existing_id };
                 })
                 .filter((e) => e.hasInput || e.existing_id)
-                .map(({ hasInput, existing_id, ...rest }) => rest);
+                .map(({ hasInput: _hasInput, existing_id: _existing_id, ...rest }) => rest);
 
             if (entries.length === 0) {
                 if (!silent) toast.info("No marks to save");

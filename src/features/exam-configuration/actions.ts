@@ -16,7 +16,7 @@ export async function saveExamSubjectConfigAction(config: ExamSubjectConfig) {
     revalidatePath("/exam-configuration");
     revalidatePath("/exam-configuration/subjects");
     return { success: true, config: data };
-  } catch (error: any) {
-    return { success: false, message: error.message || "Failed to save configuration." };
+  } catch (error: unknown) {
+    return { success: false, message: error instanceof Error ? error.message : "Failed to save configuration." };
   }
 }

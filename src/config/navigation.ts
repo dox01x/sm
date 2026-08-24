@@ -77,7 +77,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { title: "Examinations", icon: ClipboardList, href: "/exams" },
       { title: "Marks Entry", icon: PenLine, href: "/marks" },
-      { title: "Results & Marksheet", icon: BarChart2, href: "/results" },
+      { title: "Results & Marksheet", icon: BarChart2, href: "/results", exact: true },
+      { title: "Publish Results", icon: Megaphone, href: "/results/publish" },
       { title: "Exam Configuration", icon: Sliders, href: "/exam-configuration" },
       { title: "Exam Schedule", icon: CalendarPlus, href: "/administration/exam-schedule" },
     ],
@@ -118,6 +119,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Shield,
     collapsible: true,
     items: [
+      { title: "Administration Hub", icon: Shield, href: "/administration", exact: true },
       { title: "Daily Attendance", icon: CalendarCheck, href: "/attendance" },
       { title: "Notice Board", icon: Megaphone, href: "/administration/notice" },
       { title: "Teacher Shifts & Duty", icon: UserCog, href: "/administration/teacher-shift" },
@@ -138,10 +140,22 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+const ALL_NAV_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
+
 export function isActive(href: string, pathname: string | null, exact?: boolean): boolean {
   if (!pathname) return false;
   if (href === "/dashboard") return pathname === "/dashboard";
   if (exact) return pathname === href;
   if (pathname === href) return true;
+
+  // Prevent parent nav item from being active if a more specific child nav item exists
+  const hasMoreSpecificNavItem = ALL_NAV_HREFS.some(
+    (otherHref) =>
+      otherHref !== href &&
+      otherHref.startsWith(href + "/") &&
+      (pathname === otherHref || pathname.startsWith(otherHref + "/"))
+  );
+  if (hasMoreSpecificNavItem) return false;
+
   return pathname.startsWith(href + "/") || pathname.startsWith("/dashboard" + href + "/");
 }

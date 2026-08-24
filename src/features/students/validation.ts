@@ -1,3 +1,9 @@
+import { saveStudentSchema, flattenIssues, type SaveStudentInput } from "./schema";
+
+/**
+ * @deprecated Kept for backwards compatibility with existing callers.
+ * New code should use `saveStudentSchema` (Zod) directly.
+ */
 export interface StudentInput {
   name: string;
   roll?: string | number;
@@ -18,26 +24,37 @@ export interface StudentInput {
   status?: string | null;
 }
 
-export function validateStudentInput(input: Partial<StudentInput>): { valid: boolean; errors: Record<string, string> } {
-  const errors: Record<string, string> = {};
-
-  if (!input.name || input.name.trim().length < 1) {
-    errors.name = "Student name is required.";
-  }
-  const effectiveRoll = input.roll !== undefined ? String(input.roll).trim() : (input.roll_number !== undefined ? String(input.roll_number).trim() : "");
-  if (!effectiveRoll) {
-    errors.roll_number = "Valid roll number is required.";
-    errors.roll = "Valid roll number is required.";
-  }
-  if (!input.class_id) {
-    errors.class_id = "Class selection is required.";
-  }
-  if (!input.section_id) {
-    errors.section_id = "Section selection is required.";
-  }
-
-  return {
-    valid: Object.keys(errors).length === 0,
-    errors,
+/** Zod-backed validation. Returns a flat { field: message } error map. */
+export function validateStudentInput(input: Partial<StudentInput>): {
+  valid: boolean;
+  errors: Record<string, string>;
+} {
+  const candidate = {
+    class_id: input.class_id ?? "",
+    section_id: input.section_id ?? "",
+    roll:
+      input.roll !== undefined
+        ? String(input.roll)
+        : input.roll_number !== undefined
+          ? String(input.roll_number)
+          : "",
+    name: input.name ?? "",
+    student_id: input.student_id ?? undefined,
+    gender: input.gender ?? undefined,
+    father_name: input.father_name ?? input.guardian_name ?? undefined,
+    mother_name: input.mother_name ?? undefined,
+    phone: input.phone ?? input.guardian_phone ?? undefined,
+    date_of_birth: input.date_of_birth ?? undefined,
+    blood_group: input.blood_group ?? undefined,
+    address: input.address ?? undefined,
+    group_name: input.group_name ?? undefined,
   };
+
+  const result = saveStudentSchema.safeParse(candidate);
+  if (result.success) {
+    return { valid: true, errors: {} };
+  }
+  return { valid: false, errors: flattenIssues(result.error) };
 }
+
+export type { SaveStudentInput };

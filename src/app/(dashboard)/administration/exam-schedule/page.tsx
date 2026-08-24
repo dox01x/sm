@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarCheck, Plus, Trash2 as Trash, Printer, X, CalendarPlus, AlertCircle as WarningCircle, Bold as TextB, Italic as TextItalic, Underline as TextUnderline, Type as TextT, Layers as Stack, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -95,6 +96,12 @@ export default function ExamSchedulePage() {
     const [dateDialogOpen, setDateDialogOpen] = useState(false);
     const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [confirmAction, setConfirmAction] = useState<
+        | { kind: "remove-date"; date: string }
+        | { kind: "duplicate-subject"; subjectName: string; dupDate: string }
+        | { kind: "delete-routine" }
+        | null
+    >(null);
 
     const [shiftForm, setShiftForm] = useState<Shift>({
         id: "", name: "", start_time: "10:00", end_time: "13:00", class_ids: [],
@@ -113,6 +120,7 @@ export default function ExamSchedulePage() {
             const [cRes, eRes, schoolRes] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
             ]);
             setClasses(cRes.data || []);
@@ -126,9 +134,11 @@ export default function ExamSchedulePage() {
     useEffect(() => {
         if (classes.length === 0) return;
         (async () => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const { data } = await (supabase as any).from("subjects").select(SUBJECT_COLUMNS).order("name");
             if (data) {
                 const map: Record<string, Subject[]> = {};
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 for (const s of (data as any[])) {
                     if (!map[s.class_id]) map[s.class_id] = [];
                     map[s.class_id].push(s);
@@ -327,15 +337,17 @@ export default function ExamSchedulePage() {
     const removeDate = (date: string) => {
         const hasSchedules = schedules.some((s) => s.exam_date === date);
         if (hasSchedules) {
-            const confirmed = window.confirm("This date has scheduled exams. Removing will delete them. Continue?");
-            if (!confirmed) return;
-            (async () => {
-                for (const s of schedules.filter((s) => s.exam_date === date)) {
-                    await supabase.from("exam_schedules").delete().eq("id", s.id);
-                }
-                loadSchedules();
-            })();
+            setConfirmAction({ kind: "remove-date", date });
+            return;
         }
+        setExamDates((prev) => prev.filter((d) => d !== date));
+    };
+
+    const removeDateWithSchedules = async (date: string) => {
+        for (const s of schedules.filter((s) => s.exam_date === date)) {
+            await supabase.from("exam_schedules").delete().eq("id", s.id);
+        }
+        loadSchedules();
         setExamDates((prev) => prev.filter((d) => d !== date));
     };
 
@@ -356,21 +368,20 @@ export default function ExamSchedulePage() {
         setDialogOpen(true);
     };
 
-    const handleSave = async () => {
+    const handleSave = async (skipDuplicateCheck = false) => {
         if (!formData.subject_id) { toast.error("Please select a subject"); return; }
         if (!selectedShift) return;
 
-        // Check if same subject is already scheduled for this class+exam on a different date
-        const duplicate = schedules.find(
+        const duplicate = skipDuplicateCheck ? undefined : schedules.find(
             (s) => s.class_id === formData.class_id && s.subject_id === formData.subject_id && s.exam_id === selectedExam && s.id !== formData.id
         );
         if (duplicate) {
-            const subjectName = getName(subjectsByClass[formData.class_id] || [], formData.subject_id);
-            const { date: dupDate } = formatDateDisplay(duplicate.exam_date);
-            const confirmed = window.confirm(
-                `"${subjectName}" is already scheduled on ${dupDate} for this class.\n\nDo you want to assign it again on a different date?`
-            );
-            if (!confirmed) return;
+            setConfirmAction({
+                kind: "duplicate-subject",
+                subjectName: getName(subjectsByClass[formData.class_id] || [], formData.subject_id),
+                dupDate: formatDateDisplay(duplicate.exam_date).date,
+            });
+            return;
         }
 
         setSubmitting(true);
@@ -552,11 +563,14 @@ ${instructionsHtml}
         printHtml(html);
     };
 
-    const handleDeleteRoutine = async () => {
+    const handleDeleteRoutine = () => {
         if (!selectedExam) return;
-        const confirmed = window.confirm("Are you sure you want to delete the ENTIRE exam routine for this exam? This will remove all scheduled subjects across all shifts and dates. This action cannot be undone.");
-        if (!confirmed) return;
-        
+        setConfirmAction({ kind: "delete-routine" });
+    };
+
+    const performDeleteRoutine = async () => {
+        if (!selectedExam) return;
+
         try {
             const { error } = await supabase.from("exam_schedules").delete().eq("exam_id", selectedExam);
             if (error) throw error;
@@ -661,6 +675,7 @@ ${instructionsHtml}
             {/* Print Header */}
             <div className="print-header">
                 {schoolInfo?.logo_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={schoolInfo.logo_url} alt="Logo" style={{ height: 48, margin: "0 auto 6px", display: "block" }} />
                 )}
                 <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{schoolInfo?.name || "School Name"}</h2>
@@ -1097,6 +1112,34 @@ ${instructionsHtml}
                 .action-btn.active { color: #1a365d; background: #e2e8f0; }
                 .action-btn.delete:hover { color: hsl(0 72% 50%); background: hsl(0 72% 50% / 0.1); }
             `}</style>
+
+            <ConfirmDialog
+                open={confirmAction !== null}
+                onOpenChange={(open) => { if (!open) setConfirmAction(null); }}
+                title={
+                    confirmAction?.kind === "remove-date"
+                        ? "Date has scheduled exams"
+                        : confirmAction?.kind === "duplicate-subject"
+                          ? "Subject already scheduled"
+                          : "Delete entire exam routine"
+                }
+                description={
+                    confirmAction?.kind === "remove-date"
+                        ? "This date has scheduled exams. Removing it will permanently delete those schedules."
+                        : confirmAction?.kind === "duplicate-subject"
+                          ? `"${confirmAction.subjectName}" is already scheduled on ${confirmAction.dupDate} for this class. Assign it again on a different date?`
+                          : "This will remove all scheduled subjects across all shifts and dates for this exam. Seat plans and duties that depend on them will also be removed. This action cannot be undone."
+                }
+                confirmLabel={confirmAction?.kind === "delete-routine" ? "Delete everything" : "Continue"}
+                variant={confirmAction?.kind === "delete-routine" ? "destructive" : "default"}
+                onConfirm={() => {
+                    const action = confirmAction;
+                    setConfirmAction(null);
+                    if (action?.kind === "remove-date") void removeDateWithSchedules(action.date);
+                    else if (action?.kind === "duplicate-subject") void handleSave(true);
+                    else if (action?.kind === "delete-routine") void performDeleteRoutine();
+                }}
+            />
         </div>
     );
 }

@@ -9,6 +9,7 @@ export async function createExam(input: ExamInput) {
     term: 1,
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("exams")
     .insert([dbPayload])
@@ -21,10 +22,12 @@ export async function createExam(input: ExamInput) {
 
 export async function updateExam(id: string, input: Partial<ExamInput>) {
   const supabase = await createServerSupabaseClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const dbPayload: Record<string, any> = {};
   if (input.name) dbPayload.name = input.name;
   if (input.term) dbPayload.exam_type = input.term;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("exams")
     .update(dbPayload)

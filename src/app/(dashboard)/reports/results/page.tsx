@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BarChart2, Award, Download, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { createClient } from "@/lib/supabase/client";
+import { TableSkeleton } from "@/components/feedback/table-skeleton";
 
 export default function ResultsReportsPage() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [exams, setExams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -51,7 +53,9 @@ export default function ResultsReportsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {loading ? (
-          <div className="col-span-full py-16 text-center text-muted-foreground">Loading examination data...</div>
+          <div className="col-span-full">
+            <TableSkeleton rows={4} columns={3} />
+          </div>
         ) : exams.length === 0 ? (
           <div className="col-span-full py-16 text-center text-muted-foreground">No examination records found.</div>
         ) : (

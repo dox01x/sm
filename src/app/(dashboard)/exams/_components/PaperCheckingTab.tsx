@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { 
     Plus, Pencil, Trash2, CheckCircle, Printer, FileText, 
     ChevronDown, Clock, Filter, Search, X, Coins, Receipt, 
-    DollarSign, Edit3, Check, Eye, SlidersHorizontal, Send
+ SlidersHorizontal, Send
 } from "lucide-react";
 import {
     DropdownMenu,
@@ -257,6 +257,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             })));
             setClassRatesModalOpen(false);
             toast.success("Class-wise checking & rechecking rates saved successfully");
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } catch (err: any) {
             console.error("Failed to save class rates:", err);
             toast.error("Failed to save class rates");
@@ -563,6 +564,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
             return true;
         });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sortedDisplayRows, selectedStatus, searchQuery, getClassNameWithSection, getRoutineTeacherId, getTeacherName, getSubjectName, classes, sections, subjects, teachers]);
 
     // Filtered sections by selected class in form

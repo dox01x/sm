@@ -14,6 +14,7 @@ export async function upsertBatchMarks(payload: BatchMarksSavePayload) {
 
   const { data, error } = await supabase
     .from("marks")
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .upsert(records as any, { onConflict: "exam_id,student_id,subject_id" })
     .select();
 

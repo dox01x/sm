@@ -4,8 +4,8 @@
  */
 
 import { roundCurrency } from "../../src/lib/finance-utils";
-import { isValidTransition, assertValidTransition } from "../../src/lib/payment/state-machine";
-import { acquireIdempotencyLock, completeIdempotencyLock, hashPayload, generateIdempotencyKey } from "../../src/lib/payment/idempotency";
+import { isValidTransition } from "../../src/lib/payment/state-machine";
+import { acquireIdempotencyLock, completeIdempotencyLock, generateIdempotencyKey } from "../../src/lib/payment/idempotency";
 import { MockSandboxGateway } from "../../src/lib/payment/gateways/mock-sandbox";
 import { PaymentOrder } from "../../src/lib/payment/types";
 
@@ -144,6 +144,7 @@ async function runProductionScenarios() {
     if (lock.isDuplicate) {
       duplicateCount++;
       assert(lock.cachedResponse?.status === 200, "Scenario 5: Duplicate must receive cached 200 response");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       assert((lock.cachedResponse?.body as any)?.receipt_number === "RCP-SC5-001", "Scenario 5: Duplicate returns original receipt");
     }
   }

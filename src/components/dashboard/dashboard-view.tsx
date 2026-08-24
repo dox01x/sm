@@ -23,6 +23,7 @@ interface DashboardData {
   timestamp: string;
   roleContext: {
     role: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     assignedClasses: any[];
   };
   school?: {
@@ -131,6 +132,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
         setData(result.data);
         setLastUpdated(new Date());
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (err: any) {
         setError(err.message || "An unexpected error occurred");
         toast.error("Dashboard update failed. Click retry to reload.");

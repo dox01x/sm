@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,13 +14,16 @@ import { Loader2 as SpinnerGap, Plus, Trash, CheckCircle } from "lucide-react";
 
 export default function SalaryConfigPage() {
   const { role: userRole } = useUserRole();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [staffList, setStaffList] = useState<any[]>([]);
   const [selectedStaffId, setSelectedStaffId] = useState("");
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [basicSalary, setBasicSalary] = useState("0");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [allowances, setAllowances] = useState<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [deductions, setDeductions] = useState<any[]>([]);
 
   const supabase = createClient();
@@ -81,11 +84,13 @@ export default function SalaryConfigPage() {
     if (!selectedStaffId) { toast.error("Select a teacher first"); return; }
     setSubmitting(true);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const allowObj = allowances.reduce((acc: any, curr) => {
       if (curr.name && curr.amount) acc[curr.name] = Number(curr.amount);
       return acc;
     }, {});
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const dedObj = deductions.reduce((acc: any, curr) => {
       if (curr.name && curr.amount) acc[curr.name] = Number(curr.amount);
       return acc;
@@ -114,6 +119,7 @@ export default function SalaryConfigPage() {
         if (error) throw error;
       }
       toast.success("Salary Configuration Saved!");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       if (err?.code === '23503') {
          toast.error("Database Error: Foreign Key Constraint. Please tell your developer to run 'ALTER TABLE staff_salary_config DROP CONSTRAINT staff_salary_config_staff_id_fkey'");

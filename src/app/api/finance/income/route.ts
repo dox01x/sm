@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { ApiResponse, IncomeEntry } from '@/types/finance';
-import { requireAuth, requireRole } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
 import { roundCurrency } from '@/lib/finance-utils';
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
@@ -65,6 +65,7 @@ export async function POST(request: Request) {
     const month = dateObj.getMonth() + 1;
     const year = dateObj.getFullYear();
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const insertPayload: Record<string, any> = {
       category, 
       amount: parsedAmount, 
@@ -78,10 +79,13 @@ export async function POST(request: Request) {
       year,
     };
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let data: any = null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let insertError: any = null;
 
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res1 = await (supabase as any)
         .from('income_entries')
         .insert({ ...insertPayload, reference_type: 'manual' })
@@ -94,6 +98,7 @@ export async function POST(request: Request) {
     }
 
     if (insertError || !data) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res2 = await (supabase as any)
         .from('income_entries')
         .insert(insertPayload)
@@ -105,6 +110,7 @@ export async function POST(request: Request) {
 
     // Audit log
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('finance_audit_logs').insert({
         actor_id: user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
         actor_name: user?.email || 'Staff',
@@ -147,6 +153,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ success: false, error: "Income entry not found" }, { status: 404 });
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const raw = existing as Record<string, any>;
     if (raw.reference_type === 'tuition_payment') {
       return NextResponse.json({ 
@@ -160,6 +167,7 @@ export async function DELETE(request: Request) {
 
     // Audit Log
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('finance_audit_logs').insert({
         actor_id: user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
         actor_name: user?.email || 'Staff',

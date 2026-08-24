@@ -30,6 +30,10 @@ type PromotionResult = {
     promoted: number; archived: number; new_examinee: number;
     academic_year_from: string; academic_year_to: string; promotion_log_id: string;
 };
+type FailingStudent = {
+    id: string; name: string; roll: string;
+    className: string; failedCount: number;
+};
 
 const STEPS = ["Configure", "Preview", "Confirm", "Report"];
 
@@ -53,8 +57,8 @@ export default function PromotionPage() {
         performed_at: string; is_undone: boolean;
     }>>([]);
     const [promotionCheckEnabled, setPromotionCheckEnabled] = useState(true);
-    const [checkingEligibility, setCheckingEligibility] = useState(false);
-    const [failingStudents, setFailingStudents] = useState<any[]>([]);
+    const [_checkingEligibility, setCheckingEligibility] = useState(false);
+    const [failingStudents, setFailingStudents] = useState<FailingStudent[]>([]);
 
     const runEligibilityCheck = useCallback(async (year: string) => {
         if (!year) return;
@@ -67,8 +71,14 @@ export default function PromotionPage() {
                 .eq("academic_year", year);
 
             if (marks) {
+                interface EligibilityMarkRow {
+                    student_id: string;
+                    total: number | null;
+                    subjects: { pass_marks: number } | null;
+                }
+
                 // Filter marks where total < pass_marks
-                const failedMarks = marks.filter((m: any) => {
+                const failedMarks = (marks as unknown as EligibilityMarkRow[]).filter((m) => {
                     const passMarks = m.subjects?.pass_marks ?? 33;
                     return m.total !== null && Number(m.total) < passMarks;
                 });
@@ -76,7 +86,7 @@ export default function PromotionPage() {
                 if (failedMarks.length > 0) {
                     // Group failing marks by student_id
                     const failedMap: Record<string, number> = {};
-                    failedMarks.forEach((m: any) => {
+                    failedMarks.forEach((m) => {
                         failedMap[m.student_id] = (failedMap[m.student_id] || 0) + 1;
                     });
 
@@ -89,7 +99,12 @@ export default function PromotionPage() {
                         .in("id", studentIds);
 
                     if (studentsData) {
-                        const mapped = studentsData.map((s: any) => ({
+                        const mapped = (studentsData as unknown as {
+                            id: string;
+                            name: string;
+                            roll: string;
+                            classes: { name: string } | null;
+                        }[]).map((s) => ({
                             id: s.id,
                             name: s.name,
                             roll: s.roll,

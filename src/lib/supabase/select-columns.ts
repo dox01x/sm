@@ -12,7 +12,7 @@ export const SUBJECT_COLUMNS =
     "id,class_id,name,full_marks,pass_marks,has_theory,has_mcq,has_practical,theory_marks,mcq_marks,practical_marks,is_optional,group_name,created_at";
 export const STUDENT_COLUMNS =
     "id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,created_at";
-export const EXAM_COLUMNS = "id,name,exam_type,term,created_at";
+export const EXAM_COLUMNS = "id,name,exam_type,term,is_published,created_at";
 export const GRADING_RULE_COLUMNS = "id,marks_category,min_marks,max_marks,grade,grade_point,created_at";
 export const EXAM_SUBJECT_CONFIG_COLUMNS = "id,exam_id,subject_id,full_marks,weight_percent,created_at";
 export const MARK_COLUMNS =

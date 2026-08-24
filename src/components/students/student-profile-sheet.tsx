@@ -18,9 +18,10 @@ const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
     loading: () => <div className="h-64 rounded-xl bg-muted/60 animate-pulse" />,
 });
 import { toast } from "sonner";
-import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, FileText, Loader2 } from "lucide-react";
+import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, MapPin, School } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
 import { formatTaka } from "@/lib/finance-utils";
+import { AddressPicker } from "@/components/common/address-picker";
 
 type Props = {
     open: boolean;
@@ -202,6 +203,12 @@ export function StudentProfileSheet({
         father_name: "",
         mother_name: "",
         blood_group: "",
+        residence_type: "non_residential",
+        uses_transport: false,
+        transport_route: "",
+        pickup_point: "",
+        vehicle_no: "",
+        dormitory_info: "",
         transferClassId: "",
         transferSectionId: "",
         transferRoll: "",
@@ -228,6 +235,12 @@ export function StudentProfileSheet({
                     father_name: cached.student.father_name || "",
                     mother_name: cached.student.mother_name || "",
                     blood_group: cached.student.blood_group || "",
+                    residence_type: (cached.student as any).residence_type || "non_residential",
+                    uses_transport: Boolean((cached.student as any).uses_transport),
+                    transport_route: (cached.student as any).transport_route || "",
+                    pickup_point: (cached.student as any).pickup_point || "",
+                    vehicle_no: (cached.student as any).vehicle_no || "",
+                    dormitory_info: (cached.student as any).dormitory_info || "",
                     transferClassId: cached.student.class_id || "",
                     transferSectionId: cached.student.section_id || "",
                     transferRoll: cached.student.roll || "",
@@ -250,7 +263,7 @@ export function StudentProfileSheet({
             }
 
             const [studentRes, resultRes, attendanceRes, feeRes, marksRes, masterData] = await Promise.all([
-                supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,created_at").eq("id", studentId).maybeSingle(),
+                supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
                 supabase.from("results").select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at").eq("student_id", studentId).order("created_at"),
                 supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).order("att_date", { ascending: false }).limit(300),
                 supabase.from("tuition_payments").select("id,receipt_number,amount_due,amount_paid,discount,fine,payment_date,fee_type,status,note,void_reason").eq("student_id", studentId).order("payment_date", { ascending: false }),
@@ -264,7 +277,7 @@ export function StudentProfileSheet({
                 return;
             }
 
-            const fetchedStudent = studentRes.data;
+            const fetchedStudent = studentRes.data as any;
             const processedMarks: SubjectMark[] = (marksRes.data || []).map((m: any) => ({
                 subjectId: m.subject_id,
                 subjectName: (m.subjects as any)?.name || "-",
@@ -309,6 +322,12 @@ export function StudentProfileSheet({
                 father_name: fetchedStudent.father_name || "",
                 mother_name: fetchedStudent.mother_name || "",
                 blood_group: fetchedStudent.blood_group || "",
+                residence_type: fetchedStudent.residence_type || "non_residential",
+                uses_transport: Boolean(fetchedStudent.uses_transport),
+                transport_route: fetchedStudent.transport_route || "",
+                pickup_point: fetchedStudent.pickup_point || "",
+                vehicle_no: fetchedStudent.vehicle_no || "",
+                dormitory_info: fetchedStudent.dormitory_info || "",
                 transferClassId: fetchedStudent.class_id || "",
                 transferSectionId: fetchedStudent.section_id || "",
                 transferRoll: fetchedStudent.roll || "",
@@ -643,8 +662,6 @@ export function StudentProfileSheet({
         };
     }, [fees, feeStructures]);
 
-    const pendingDue = financialStats.pendingDue;
-
     const handleUpdateBasic = async () => {
         if (!student) return;
         setSaving(true);
@@ -657,9 +674,15 @@ export function StudentProfileSheet({
                 father_name: actionForm.father_name.trim(),
                 mother_name: actionForm.mother_name.trim(),
                 blood_group: actionForm.blood_group.trim(),
+                residence_type: actionForm.residence_type || "non_residential",
+                uses_transport: actionForm.uses_transport,
+                transport_route: actionForm.transport_route.trim(),
+                pickup_point: actionForm.pickup_point.trim(),
+                vehicle_no: actionForm.vehicle_no.trim(),
+                dormitory_info: actionForm.dormitory_info.trim(),
             })
             .eq("id", student.id)
-            .select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,created_at")
+            .select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at")
             .single();
 
         if (error) {
@@ -977,11 +1000,44 @@ ${subjectHTML}
                                         </div>
                                         <div className="min-w-0">
                                             <h3 className="text-lg sm:text-2xl font-semibold text-foreground truncate">{student.name}</h3>
-                                            <div className="mt-1.5 sm:mt-2 flex flex-wrap gap-1.5 sm:gap-2">
+                                            <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
                                                 <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">Roll {student.roll}</Badge>
                                                 <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">{currentClass?.name || "-"}</Badge>
                                                 <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">{currentSection?.name || "-"}</Badge>
                                                 {student.student_id && <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">{student.student_id}</Badge>}
+
+                                                {/* Residence Type Badge */}
+                                                <Badge
+                                                    variant="secondary"
+                                                    className={`border-0 rounded-lg font-bold text-xs flex items-center gap-1 ${
+                                                        student.residence_type === "residential"
+                                                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                                            : student.residence_type === "day_care"
+                                                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                                            : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                                    }`}
+                                                >
+                                                    {student.residence_type === "residential" ? (
+                                                        <>
+                                                            <Building2 size={12} /> Residential
+                                                        </>
+                                                    ) : student.residence_type === "day_care" ? (
+                                                        <>
+                                                            <Clock size={12} /> Day Care
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <School size={12} /> Non-Residential
+                                                        </>
+                                                    )}
+                                                </Badge>
+
+                                                {/* Transport Badge */}
+                                                {student.uses_transport && (
+                                                    <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-0 rounded-lg font-bold text-xs flex items-center gap-1">
+                                                        <Bus size={12} /> Transport: {student.transport_route || "Yes"}
+                                                    </Badge>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -1019,13 +1075,83 @@ ${subjectHTML}
                                                 <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Mother</p><p className="font-medium">{student.mother_name || "-"}</p></div>
                                                 <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Phone</p><p className="font-medium">{student.phone || "-"}</p></div>
                                                 <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Blood Group</p><p className="font-medium">{student.blood_group || "-"}</p></div>
-                                                <div className="col-span-2"><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Address</p><p className="font-medium">{student.address || "-"}</p></div>
+                                                <div className="col-span-2">
+                                                    <p className="text-muted-foreground text-xs uppercase tracking-wider mb-1 flex items-center gap-1">
+                                                        <MapPin size={12} className="text-primary" /> Full Address
+                                                    </p>
+                                                    <p className="font-medium leading-relaxed">{student.address || "No address provided"}</p>
+                                                </div>
                                             </CardContent>
                                         </Card>
-                                        <div className="grid gap-4">
-                                            <Card><CardContent className="p-5 flex flex-col justify-center h-full"><p className="text-sm font-medium text-muted-foreground mb-2">Attendance %</p><p className="text-4xl font-bold text-foreground">{attendanceSummary.percentage}%</p></CardContent></Card>
-                                            <Card><CardContent className="p-5 flex flex-col justify-center h-full"><p className="text-sm font-medium text-muted-foreground mb-2">Current GPA</p><p className="text-4xl font-bold text-foreground">{currentGpa}</p></CardContent></Card>
-                                        </div>
+
+                                        {/* Residence & Transport Info Card */}
+                                        <Card>
+                                            <CardHeader>
+                                                <CardTitle className="text-sm flex items-center gap-1.5">
+                                                    <Home size={15} className="text-primary" />
+                                                    Residence & Transport Info
+                                                </CardTitle>
+                                            </CardHeader>
+                                            <CardContent className="space-y-3 text-sm">
+                                                <div className="flex items-center justify-between border-b border-border/50 pb-2.5">
+                                                    <span className="text-muted-foreground text-xs">Residence Type</span>
+                                                    <span className="font-bold capitalize">
+                                                        {student.residence_type === "residential"
+                                                            ? "Residential"
+                                                            : student.residence_type === "day_care"
+                                                            ? "Day Care"
+                                                            : "Non-Residential"}
+                                                    </span>
+                                                </div>
+
+                                                {student.residence_type === "residential" ? (
+                                                    <div className="space-y-2 pt-1">
+                                                        <div>
+                                                            <p className="text-muted-foreground text-xs mb-1">Hostel / Dormitory & Room Details</p>
+                                                            <p className="font-medium text-foreground bg-muted/40 p-2.5 rounded-xl border border-border/50">
+                                                                {student.dormitory_info || "No dormitory info provided"}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <div className="space-y-2.5 pt-1">
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-muted-foreground text-xs">School Transport</span>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className={`text-xs font-semibold ${
+                                                                    student.uses_transport
+                                                                        ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                                                        : "bg-muted text-muted-foreground"
+                                                                }`}
+                                                            >
+                                                                {student.uses_transport ? "Active (Yes)" : "Not Used (No)"}
+                                                            </Badge>
+                                                        </div>
+                                                        {student.uses_transport && (
+                                                            <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-xl border border-border/50 text-xs">
+                                                                <div>
+                                                                    <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">Route</p>
+                                                                    <p className="font-medium text-foreground">{student.transport_route || "-"}</p>
+                                                                </div>
+                                                                <div>
+                                                                    <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">Pickup Point</p>
+                                                                    <p className="font-medium text-foreground">{student.pickup_point || "-"}</p>
+                                                                </div>
+                                                                <div className="col-span-2 pt-1 border-t border-border/40">
+                                                                    <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">Vehicle / Bus No</p>
+                                                                    <p className="font-medium text-foreground">{student.vehicle_no || "-"}</p>
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </CardContent>
+                                        </Card>
+                                    </div>
+                                    <div className="grid gap-4 md:grid-cols-2">
+                                        <Card><CardContent className="p-5 flex flex-col justify-center h-full"><p className="text-sm font-medium text-muted-foreground mb-2">Attendance %</p><p className="text-4xl font-bold text-foreground">{attendanceSummary.percentage}%</p></CardContent></Card>
+                                        <Card><CardContent className="p-5 flex flex-col justify-center h-full"><p className="text-sm font-medium text-muted-foreground mb-2">Current GPA</p><p className="text-4xl font-bold text-foreground">{currentGpa}</p></CardContent></Card>
                                     </div>
                                 </TabsContent>
 
@@ -1349,15 +1475,137 @@ ${subjectHTML}
 
                                 <TabsContent value="actions" className="space-y-4">
                                     <Card>
-                                        <CardHeader><CardTitle className="text-sm">Inline Update</CardTitle></CardHeader>
-                                        <CardContent className="grid md:grid-cols-2 gap-4">
-                                            <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
-                                            <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
-                                            <div className="space-y-1"><Label>Father Name</Label><Input value={actionForm.father_name} onChange={(e) => setActionForm((p) => ({ ...p, father_name: e.target.value }))} /></div>
-                                            <div className="space-y-1"><Label>Mother Name</Label><Input value={actionForm.mother_name} onChange={(e) => setActionForm((p) => ({ ...p, mother_name: e.target.value }))} /></div>
-                                            <div className="space-y-1"><Label>Blood Group</Label><Input value={actionForm.blood_group} onChange={(e) => setActionForm((p) => ({ ...p, blood_group: e.target.value }))} /></div>
-                                            <div className="md:col-span-2 space-y-1"><Label>Address</Label><Input value={actionForm.address} onChange={(e) => setActionForm((p) => ({ ...p, address: e.target.value }))} /></div>
-                                            <div className="md:col-span-2 mt-2"><Button onClick={handleUpdateBasic} disabled={saving}>{saving ? "Saving..." : "Save Changes"}</Button></div>
+                                        <CardHeader><CardTitle className="text-sm">Inline Update Profile Information</CardTitle></CardHeader>
+                                        <CardContent className="space-y-4">
+                                            <div className="grid md:grid-cols-2 gap-3">
+                                                <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label>Father Name</Label><Input value={actionForm.father_name} onChange={(e) => setActionForm((p) => ({ ...p, father_name: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label>Mother Name</Label><Input value={actionForm.mother_name} onChange={(e) => setActionForm((p) => ({ ...p, mother_name: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label>Blood Group</Label><Input value={actionForm.blood_group} onChange={(e) => setActionForm((p) => ({ ...p, blood_group: e.target.value }))} /></div>
+                                            </div>
+
+                                            {/* Residence Type & Transport Section */}
+                                            <div className="rounded-2xl border border-border/80 bg-muted/20 p-3.5 space-y-3">
+                                                <div className="flex items-center justify-between">
+                                                    <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                                                        <Home size={15} className="text-primary" />
+                                                        Residence Type
+                                                    </Label>
+                                                </div>
+                                                <div className="grid grid-cols-3 gap-2">
+                                                    {[
+                                                        { value: "non_residential", label: "Non-Residential", icon: School },
+                                                        { value: "residential", label: "Residential", icon: Building2 },
+                                                        { value: "day_care", label: "Day Care", icon: Clock },
+                                                    ].map((opt) => {
+                                                        const IconComp = opt.icon;
+                                                        const isSelected = actionForm.residence_type === opt.value;
+                                                        return (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                onClick={() => setActionForm((p) => ({ ...p, residence_type: opt.value }))}
+                                                                className={`flex items-center justify-center gap-1.5 p-2 rounded-xl border text-xs font-semibold transition-all ${
+                                                                    isSelected
+                                                                        ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                                                                        : "bg-background hover:bg-muted text-muted-foreground border-border"
+                                                                }`}
+                                                            >
+                                                                <IconComp size={14} />
+                                                                <span>{opt.label}</span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+
+                                                {(actionForm.residence_type === "non_residential" || actionForm.residence_type === "day_care") && (
+                                                    <div className="pt-2 border-t border-border/50 space-y-2.5">
+                                                        <div className="flex items-center justify-between">
+                                                            <Label className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                                                                <Bus size={14} className="text-amber-500" /> Uses School Transport
+                                                            </Label>
+                                                            <div className="flex items-center gap-1 bg-background p-0.5 rounded-lg border border-border">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setActionForm((p) => ({ ...p, uses_transport: true }))}
+                                                                    className={`px-3 py-0.5 text-xs rounded font-medium ${
+                                                                        actionForm.uses_transport
+                                                                            ? "bg-emerald-600 text-white"
+                                                                            : "text-muted-foreground"
+                                                                    }`}
+                                                                >
+                                                                    Yes
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setActionForm((p) => ({ ...p, uses_transport: false }))}
+                                                                    className={`px-3 py-0.5 text-xs rounded font-medium ${
+                                                                        !actionForm.uses_transport
+                                                                            ? "bg-muted text-foreground"
+                                                                            : "text-muted-foreground"
+                                                                    }`}
+                                                                >
+                                                                    No
+                                                                </button>
+                                                            </div>
+                                                        </div>
+
+                                                        {actionForm.uses_transport && (
+                                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                                                                <div className="space-y-1">
+                                                                    <Label className="text-[10px] text-muted-foreground font-medium">Route</Label>
+                                                                    <Input
+                                                                        placeholder="e.g. Route 4 (Agrabad - Campus)"
+                                                                        value={actionForm.transport_route}
+                                                                        onChange={(e) => setActionForm((p) => ({ ...p, transport_route: e.target.value }))}
+                                                                        className="h-8 text-xs"
+                                                                    />
+                                                                </div>
+                                                                <div className="space-y-1">
+                                                                    <Label className="text-[10px] text-muted-foreground font-medium">Pickup Point</Label>
+                                                                    <Input
+                                                                        placeholder="e.g. GEC Circle"
+                                                                        value={actionForm.pickup_point}
+                                                                        onChange={(e) => setActionForm((p) => ({ ...p, pickup_point: e.target.value }))}
+                                                                        className="h-8 text-xs"
+                                                                    />
+                                                                </div>
+                                                                <div className="space-y-1">
+                                                                    <Label className="text-[10px] text-muted-foreground font-medium">Vehicle / Bus No</Label>
+                                                                    <Input
+                                                                        placeholder="e.g. Bus-05"
+                                                                        value={actionForm.vehicle_no}
+                                                                        onChange={(e) => setActionForm((p) => ({ ...p, vehicle_no: e.target.value }))}
+                                                                        className="h-8 text-xs"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                {actionForm.residence_type === "residential" && (
+                                                    <div className="pt-2 border-t border-border/50 space-y-1">
+                                                        <Label className="text-xs font-medium text-foreground">Hostel / Dormitory & Room Details</Label>
+                                                        <Input
+                                                            placeholder="e.g. Hall A, 3rd Floor, Room 302"
+                                                            value={actionForm.dormitory_info}
+                                                            onChange={(e) => setActionForm((p) => ({ ...p, dormitory_info: e.target.value }))}
+                                                            className="h-8 text-xs"
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {/* Structured Address Picker */}
+                                            <AddressPicker
+                                                value={actionForm.address}
+                                                onChange={(formatted) => setActionForm((p) => ({ ...p, address: formatted }))}
+                                                idPrefix="student-profile-edit"
+                                            />
+
+                                            <div className="mt-2"><Button onClick={handleUpdateBasic} disabled={saving}>{saving ? "Saving..." : "Save Changes"}</Button></div>
                                         </CardContent>
                                     </Card>
 

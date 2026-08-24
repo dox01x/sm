@@ -61,7 +61,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     const [isPrintDeskStickersDialogOpen, setIsPrintDeskStickersDialogOpen] = useState(false);
     const [printClassFilter, setPrintClassFilter] = useState<string>("all");
     const [printSectionFilter, setPrintSectionFilter] = useState<string>("all");
-    const [printRoomFilter, setPrintRoomFilter] = useState<string>("all");
+    const [_printRoomFilter, _setPrintRoomFilter] = useState<string>("all");
 
     // States for manual seat allocation
     const [isManualDialogOpen, setIsManualDialogOpen] = useState(false);
@@ -193,6 +193,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true }),
                 supabase.from("sections").select("id, class_id, name"),
                 supabase.from("students").select("id, class_id, section_id, roll, name"),
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
             ]);
 
@@ -249,6 +250,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     const [examConfig, setExamConfig] = useState<{
         shifts?: Array<{ id: string; name: string; start_time: string; end_time: string; class_ids?: string[] }>;
         dates?: string[];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         instructions?: any[];
     } | null>(null);
 
@@ -656,6 +658,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 const saved = localStorage.getItem(`exam_config_${selectedExam}`);
                 if (saved) {
                     const config = JSON.parse(saved);
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     const found = (config.shifts || []).find((s: any) => 
                         normTime(s.start_time) === normTime(startTime) && normTime(s.end_time) === normTime(endTime)
                     );

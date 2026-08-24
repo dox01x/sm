@@ -112,6 +112,7 @@ export async function acquireIdempotencyLock(
 
   try {
     // 1. Check if key already exists
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: existingRecord, error: selectErr } = await (supabase as any)
       .from("payment_idempotency_keys")
       .select("*")
@@ -152,27 +153,107 @@ export async function acquireIdempotencyLock(
       }
     }
 
-    // 2. Insert new lock record
-    const { error: insertErr } = await (supabase as any)
+    // 2. Atomically acquire the lock.
+    // ignoreDuplicates makes the upsert a no-op if the key already exists
+    // (PK conflict) — 0 inserted rows means another request holds the lock.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: insertedRows, error: insertErr } = await (supabase as any)
       .from("payment_idempotency_keys")
-      .upsert({
-        key: trimmedKey,
-        scope,
-        request_hash: currentHash,
-        user_id: userId || null,
-        status: "PROCESSING",
-        locked_at: new Date().toISOString(),
-        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      });
+      .upsert(
+        {
+          key: trimmedKey,
+          scope,
+          request_hash: currentHash,
+          user_id: userId || null,
+          status: "PROCESSING",
+          locked_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        },
+        { onConflict: "key", ignoreDuplicates: true }
+      )
+      .select("key");
 
     if (insertErr) {
-      console.warn("Idempotency lock insert warning:", insertErr.message);
+      console.error("Idempotency lock acquire failed:", insertErr.message);
+      // Fail closed: never allow a financial mutation when locking cannot be verified.
+      return {
+        isDuplicate: true,
+        inProgress: false,
+        error: "Unable to verify request uniqueness. Please retry.",
+      };
+    }
+
+    if (!insertedRows || insertedRows.length === 0) {
+      // Key already exists — it was created between our first check and the
+      // insert, OR it is a stale lock we intended to recover. Re-read and decide.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: record } = await (supabase as any)
+        .from("payment_idempotency_keys")
+        .select("*")
+        .eq("key", trimmedKey)
+        .maybeSingle();
+
+      if (record && record.request_hash !== currentHash) {
+        return {
+          isDuplicate: true,
+          inProgress: false,
+          error: "Idempotency key was previously used with a different payload.",
+        };
+      }
+
+      const lockedTime = record?.locked_at ? new Date(record.locked_at).getTime() : 0;
+      const isStale = Date.now() - lockedTime >= 60000;
+
+      if (record && record.status === "COMPLETED") {
+        return {
+          isDuplicate: true,
+          inProgress: false,
+          cachedResponse: {
+            status: record.response_status || 200,
+            body: record.response_body,
+          },
+        };
+      }
+
+      if (!isStale) {
+        return {
+          isDuplicate: true,
+          inProgress: true,
+          error: "A request with this Idempotency-Key is currently in progress. Please wait.",
+        };
+      }
+
+      // Attempt to steal a stale (>60s) PROCESSING or FAILED lock.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: stolenRows } = await (supabase as any)
+        .from("payment_idempotency_keys")
+        .update({ status: "PROCESSING", locked_at: new Date().toISOString() })
+        .eq("key", trimmedKey)
+        .in("status", ["PROCESSING", "FAILED"])
+        .lte("locked_at", new Date(Date.now() - 60000).toISOString())
+        .select("key");
+
+      if (!stolenRows || stolenRows.length === 0) {
+        return {
+          isDuplicate: true,
+          inProgress: true,
+          error: "A request with this Idempotency-Key is currently in progress. Please wait.",
+        };
+      }
+
+      return { isDuplicate: false, inProgress: false };
     }
 
     return { isDuplicate: false, inProgress: false };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     console.error("Idempotency lock error:", err);
-    return { isDuplicate: false, inProgress: false };
+    // Fail closed on unexpected errors as well.
+    return {
+      isDuplicate: true,
+      inProgress: false,
+      error: "Unable to verify request uniqueness. Please retry.",
+    };
   }
 }
 
@@ -200,6 +281,7 @@ export async function completeIdempotencyLock(
 
   try {
     const isSuccess = statusCode >= 200 && statusCode < 300;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any)
       .from("payment_idempotency_keys")
       .update({
@@ -230,6 +312,7 @@ export async function releaseIdempotencyLock(
   }
 
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any)
       .from("payment_idempotency_keys")
       .delete()

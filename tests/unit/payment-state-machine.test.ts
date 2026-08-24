@@ -7,9 +7,8 @@ import {
   assertValidTransition,
   isTerminalStatus,
   getStatusDetails,
-  ALLOWED_STATUS_TRANSITIONS,
 } from "../../src/lib/payment/state-machine";
-import { PaymentStatus } from "../../src/lib/payment/types";
+import {  } from "../../src/lib/payment/types";
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -78,6 +77,7 @@ function runStateMachineTests() {
 
 try {
   runStateMachineTests();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 } catch (e: any) {
   console.error("❌ State Machine Test Failed:", e.message);
   process.exit(1);

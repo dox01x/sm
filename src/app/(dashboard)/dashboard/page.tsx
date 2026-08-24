@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 import { AccessDeniedToast } from "./_components/access-denied-toast";
 import { PromotionBanner } from "./_components/promotion-banner";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
@@ -24,15 +25,19 @@ export default async function DashboardPage(props: {
   const searchParams = await props.searchParams;
   const supabase = await createServerSupabaseClient();
 
-  // 1. Resolve User & Role
-  let role: UserRole = "admin";
+  // 1. Resolve User & Role — least privilege defaults, never assume admin.
+  let role: UserRole = "class_teacher";
   let userId = "";
-  let userName = "Administrator";
+  let userName = "User";
   let assignments: { class_id: string; section_id: string; class_name?: string; section_name?: string }[] = [];
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
 
   if (user) {
     userId = user.id;
@@ -52,13 +57,13 @@ export default async function DashboardPage(props: {
     }
 
     if (role === "class_teacher") {
-      const { data: assignmentData } = await (supabase as any)
+      const { data: assignmentData } = await supabase
         .from("class_teacher_assignments")
         .select("class_id, section_id, classes(name), sections(name)")
         .eq("user_id", user.id);
 
       if (assignmentData) {
-        assignments = assignmentData.map((a: any) => ({
+        assignments = assignmentData.map((a) => ({
           class_id: a.class_id,
           section_id: a.section_id,
           class_name: a.classes?.name,
@@ -74,6 +79,7 @@ export default async function DashboardPage(props: {
     assignedClasses: assignments,
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const range = (typeof searchParams.range === "string" ? searchParams.range : "30d") as any;
   const classId = typeof searchParams.classId === "string" ? searchParams.classId : undefined;
   const filters: DashboardFilters = { range, classId };
@@ -119,6 +125,7 @@ export default async function DashboardPage(props: {
       assignedClasses: roleContext.assignedClasses || [],
     },
     school: schoolInfoRes.data,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     classes: (classesRes.data || []) as any[],
     dateBounds: {
       preset: range,

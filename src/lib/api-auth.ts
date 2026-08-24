@@ -4,24 +4,42 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 
 /**
+ * Dev-only escape hatch: allows unauthenticated requests when explicitly
+ * enabled via AUTH_DISABLED=true AND never in production builds.
+ */
+export function isDevAuthDisabled(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
+}
+
+export interface AuthContext {
+  user: { id: string; email?: string };
+  supabase: SupabaseClient<Database>;
+  /** True when the request had no real session and dev bypass was used. */
+  synthetic?: boolean;
+}
+
+/**
  * Reusable authentication guard for API routes.
  * Returns the authenticated user and supabase client, or a 401 response.
  */
-export async function requireAuth(): Promise<
-  | { user: { id: string; email?: string }; supabase: SupabaseClient<Database> }
-  | NextResponse
-> {
+export async function requireAuth(): Promise<AuthContext | NextResponse> {
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && process.env.AUTH_DISABLED !== "true") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) {
+    if (!isDevAuthDisabled()) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    return {
+      user: { id: "00000000-0000-0000-0000-000000000000", email: "admin@school.local" },
+      supabase,
+      synthetic: true,
+    };
   }
 
-  const effectiveUser = user || { id: "00000000-0000-0000-0000-000000000000", email: "admin@school.local" };
-  return { user: effectiveUser, supabase };
+  return { user, supabase };
 }
 
 /**
@@ -30,10 +48,7 @@ export async function requireAuth(): Promise<
  */
 export async function requireRole(
   allowedRoles: string | string[]
-): Promise<
-  | { user: { id: string; email?: string }; supabase: SupabaseClient<Database>; role: string }
-  | NextResponse
-> {
+): Promise<(AuthContext & { role: string }) | NextResponse> {
   const auth = await requireAuth();
   if (auth instanceof NextResponse) return auth;
 
@@ -41,6 +56,7 @@ export async function requireRole(
 
   let role: string | undefined;
 
+  // Authoritative source: the profiles table.
   try {
     const { data: profile } = await (supabase as SupabaseClient<Database>)
       .from("profiles")
@@ -53,14 +69,15 @@ export async function requireRole(
     // profile table query error
   }
 
-  // Fallback to user metadata
+  // Fallback to server-managed metadata only (user_metadata is client-writable
+  // via supabase.auth.updateUser() and must never grant privileges).
   if (!role) {
-    const rawUser = user as { user_metadata?: { role?: string }; app_metadata?: { role?: string } };
-    role = rawUser?.user_metadata?.role || rawUser?.app_metadata?.role;
+    const rawUser = user as { app_metadata?: { role?: string } };
+    role = rawUser?.app_metadata?.role;
   }
 
-  // If in dev or auth disabled, default to admin
-  if (!role && (process.env.AUTH_DISABLED === "true" || process.env.NODE_ENV === "development")) {
+  // Dev-only convenience: when auth is fully disabled, treat as admin.
+  if (!role && auth.synthetic && isDevAuthDisabled()) {
     role = "admin";
   }
 
@@ -71,12 +88,12 @@ export async function requireRole(
 
   // super_admin and admin always pass
   if (role === "super_admin" || role === "admin") {
-    return { user, supabase, role };
+    return { ...auth, role };
   }
 
   if (!roles.includes(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  return { user, supabase, role };
+  return { ...auth, role };
 }

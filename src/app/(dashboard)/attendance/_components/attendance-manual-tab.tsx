@@ -8,7 +8,7 @@ import type { AttendanceFilterState } from "./attendance-filters";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Search as MagnifyingGlass, Save as FloppyDisk, Loader2 as SpinnerGap, Pencil as PencilSimpleLine, CheckCircle, RotateCcw as ArrowCounterClockwise } from "lucide-react";
+import { Search as MagnifyingGlass, Save as FloppyDisk, Loader2 as SpinnerGap, Pencil as PencilSimpleLine, RotateCcw as ArrowCounterClockwise } from "lucide-react";
 
 type CellStatus = "P" | "A" | null;
 type AttendanceGrid = Map<string, Map<number, CellStatus>>; // student_id -> day -> status
@@ -38,7 +38,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     const [saving, setSaving] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [hasChanges, setHasChanges] = useState(false);
-    const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const _saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Load students + existing attendance data
     const loadData = useCallback(async () => {

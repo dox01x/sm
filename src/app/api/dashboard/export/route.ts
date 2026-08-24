@@ -19,7 +19,8 @@ export async function GET(request: NextRequest) {
     if (auth instanceof NextResponse) return auth;
     const { user, supabase } = auth;
 
-    let role: UserRole = "admin";
+    // Least-privilege default: unknown role is treated as class_teacher, never admin.
+    let role: UserRole = "class_teacher";
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
@@ -47,6 +48,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "Unauthorized to export financial transactions" }, { status: 403 });
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: rawPayments } = await (supabase as any)
         .from("tuition_payments")
         .select("receipt_number, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status")
@@ -54,6 +56,7 @@ export async function GET(request: NextRequest) {
         .lte("payment_date", bounds.current.endIso)
         .order("payment_date", { ascending: false });
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const payments = ((rawPayments || []) as any[]).filter((p) => p.status !== "void");
 
       if (format === "json") {

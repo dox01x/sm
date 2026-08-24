@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Shield, Check, X } from "lucide-react";
+import { ArrowLeft, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
-import { USER_ROLES } from "@/features/users/constants";
+import {  } from "@/features/users/constants";
 
 const PERMISSION_MATRIX = [
   { module: "Dashboard Overview", super_admin: true, admin: true, exam_controller: true, class_teacher: true, accountant: true, viewer: true },

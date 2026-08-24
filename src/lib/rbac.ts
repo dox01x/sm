@@ -4,14 +4,6 @@
 
 export type UserRole = "super_admin" | "admin" | "exam_controller" | "accountant" | "class_teacher";
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  super_admin: "Super Admin",
-  admin: "Admin",
-  exam_controller: "Exam Controller",
-  accountant: "Accountant",
-  class_teacher: "Class Teacher",
-};
-
 export const ROLE_LABELS_EN: Record<UserRole, string> = {
   super_admin: "Super Admin",
   admin: "Admin",
@@ -65,6 +57,7 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/dashboard/subjects", roles: ["super_admin", "admin", "exam_controller"] },
 
   // Administration
+  { path: "/administration", roles: ["super_admin", "admin"] },
   { path: "/administration/teachers-rooms", roles: ["super_admin", "admin"] },
   { path: "/administration/staff", roles: ["super_admin", "admin"] },
   { path: "/administration/routine", roles: ["super_admin", "admin"] },
@@ -111,27 +104,11 @@ export function canAccessRoute(role: UserRole | null | undefined, pathname: stri
 }
 
 /**
- * Check if a role is an admin-level role (full access).
- */
-export function isAdmin(role: UserRole | null | undefined): boolean {
-  return role === "super_admin" || role === "admin";
-}
-
-/**
  * Check if a role is super_admin.
  */
 export function isSuperAdmin(role: UserRole | null | undefined): boolean {
   return role === "super_admin";
 }
-
-/**
- * Nav group visibility per role. Returns which sidebar groups & items should be visible.
- */
-export type NavItemAccess = {
-  title: string;
-  href: string;
-  visible: boolean;
-};
 
 /**
  * Check if a sidebar nav item should be visible for the given role.

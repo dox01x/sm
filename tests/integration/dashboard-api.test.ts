@@ -4,7 +4,6 @@ import {
   getStaffMetrics,
   getAttendanceMetrics,
   getFinanceMetrics,
-  getAcademicMetrics,
   calculateDateRangeBounds,
   type DashboardFilters,
   type UserRoleContext,
@@ -13,12 +12,14 @@ import {
 console.log("▶ Running Integration Tests: Dashboard RBAC, Aggregators & Data Scoping...");
 
 // Mock Supabase Query Builder
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createMockSupabase(dataMap: Record<string, any[]>) {
   return {
     from: (table: string) => {
       let data = dataMap[table] ? [...dataMap[table]] : [];
       let isCount = false;
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const builder: any = {
         select: (columns: string, opts?: { count?: string; head?: boolean }) => {
           if (opts?.count === "exact") {
@@ -26,27 +27,32 @@ function createMockSupabase(dataMap: Record<string, any[]>) {
           }
           return builder;
         },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         eq: (col: string, val: any) => {
           data = data.filter((item) => item[col] === val);
           return builder;
         },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         neq: (col: string, val: any) => {
           data = data.filter((item) => item[col] !== val);
           return builder;
         },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         in: (col: string, vals: any[]) => {
           data = data.filter((item) => vals.includes(item[col]));
           return builder;
         },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         gte: (col: string, val: any) => {
           data = data.filter((item) => item[col] >= val);
           return builder;
         },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         lte: (col: string, val: any) => {
           data = data.filter((item) => item[col] <= val);
           return builder;
         },
-        order: (col: string, opts?: { ascending?: boolean }) => {
+        order: (_col: string, _opts?: { ascending?: boolean }) => {
           return builder;
         },
         limit: (n: number) => {
@@ -56,6 +62,7 @@ function createMockSupabase(dataMap: Record<string, any[]>) {
         maybeSingle: async () => {
           return { data: data[0] || null, error: null };
         },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         then: (resolve: any) => {
           if (isCount) {
             resolve({ count: data.length, data: null, error: null });
@@ -66,6 +73,7 @@ function createMockSupabase(dataMap: Record<string, any[]>) {
       };
       return builder;
     },
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any;
 }
 

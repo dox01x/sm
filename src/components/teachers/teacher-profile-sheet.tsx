@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { Teacher, Exam } from "@/lib/database.types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Teacher, Exam, Database } from "@/lib/database.types";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -12,8 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Pencil, Shield, Trash2, BarChart3, TrendingUp, Users, BookOpen, Loader2, Printer } from "lucide-react";
+import { Pencil, Shield, Trash2, BarChart3, TrendingUp, Users, BookOpen, Loader2, Printer, MapPin } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
+import { AddressPicker } from "@/components/common/address-picker";
 
 type TeacherProfileProps = {
     open: boolean;
@@ -41,22 +43,84 @@ type SubjectPerformance = {
 
 const days = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
 
+/** class_routines row joined with class/section/subject/room names. */
+export interface TeacherRoutineRow {
+    id: string;
+    day_of_week: number;
+    start_time: string;
+    end_time: string;
+    class_id: string;
+    section_id: string;
+    subject_id: string | null;
+    classes: { name: string } | null;
+    sections: { name: string } | null;
+    subjects: { name: string; pass_marks: number; full_marks: number } | null;
+    rooms: { name: string } | null;
+}
+
+export interface TeacherLeaveRow {
+    id: string;
+    start_date: string;
+    end_date: string;
+    reason: string | null;
+    status: string;
+    created_at: string;
+}
+
+export interface TeacherProxyRow {
+    id: string;
+    assignment_date: string;
+    routine_id: string;
+    original_teacher_id: string;
+    proxy_teacher_id: string;
+    created_at: string;
+}
+
+export interface TeacherSalaryConfigRow {
+    id: string;
+    basic_salary: number;
+    allowances: Record<string, number> | null;
+    deductions: Record<string, number> | null;
+    effective_from: string;
+    is_active: boolean | null;
+}
+
+export interface TeacherSalaryPaymentRow {
+    id: string;
+    slip_number: string;
+    month: number;
+    year: number;
+    net_salary: number;
+    payment_date: string | null;
+    payment_method: string | null;
+}
+
+interface SchoolInfoLite {
+    name?: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+    logo_url?: string;
+    principal_name?: string;
+    current_academic_year?: string;
+}
+
 interface CachedTeacherProfile {
     teacher: Teacher;
-    routineRows: any[];
-    leaveRows: any[];
-    proxyRows: any[];
-    salaryConfig: any;
-    salaryPayments: any[];
+    routineRows: TeacherRoutineRow[];
+    leaveRows: TeacherLeaveRow[];
+    proxyRows: TeacherProxyRow[];
+    salaryConfig: TeacherSalaryConfigRow | null;
+    salaryPayments: TeacherSalaryPaymentRow[];
     timestamp: number;
 }
 
 export const teacherProfileCache = new Map<string, CachedTeacherProfile>();
 
-let teacherMasterDataCache: { schoolInfo: any; exams: Exam[]; timestamp: number } | null = null;
+let teacherMasterDataCache: { schoolInfo: SchoolInfoLite | null; exams: Exam[]; timestamp: number } | null = null;
 const MASTER_TTL = 5 * 60 * 1000;
 
-async function getTeacherMasterData(supabase: any) {
+async function getTeacherMasterData(supabase: SupabaseClient<Database>) {
     const now = Date.now();
     if (teacherMasterDataCache && (now - teacherMasterDataCache.timestamp) < MASTER_TTL) {
         return teacherMasterDataCache;
@@ -66,7 +130,7 @@ async function getTeacherMasterData(supabase: any) {
         supabase.from("exams").select("id,name,exam_type,term,created_at").order("term").order("exam_type"),
     ]);
     teacherMasterDataCache = {
-        schoolInfo: schoolRes.data || null,
+        schoolInfo: (schoolRes.data as SchoolInfoLite | null) || null,
         exams: examsRes.data || [],
         timestamp: now,
     };
@@ -83,7 +147,7 @@ export async function prefetchTeacherProfile(teacherId: string) {
         const [teacherRes, routineRes, leaveRes, proxyRes, configRes, salaryRes] = await Promise.all([
             supabase
                 .from("teachers")
-                .select("id,name,phone,email,subject_specialty,designation,employee_type,proxy_count,created_at")
+                .select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at")
                 .eq("id", teacherId)
                 .maybeSingle(),
             supabase
@@ -119,11 +183,11 @@ export async function prefetchTeacherProfile(teacherId: string) {
         if (teacherRes.data) {
             teacherProfileCache.set(teacherId, {
                 teacher: teacherRes.data,
-                routineRows: routineRes.data || [],
-                leaveRows: leaveRes.data || [],
-                proxyRows: proxyRes.data || [],
-                salaryConfig: configRes.data || null,
-                salaryPayments: salaryRes.data || [],
+                routineRows: (routineRes.data || []) as unknown as TeacherRoutineRow[],
+                leaveRows: (leaveRes.data || []) as TeacherLeaveRow[],
+                proxyRows: (proxyRes.data || []) as TeacherProxyRow[],
+                salaryConfig: (configRes.data as TeacherSalaryConfigRow | null) || null,
+                salaryPayments: (salaryRes.data || []) as TeacherSalaryPaymentRow[],
                 timestamp: Date.now(),
             });
         }
@@ -143,17 +207,18 @@ export function TeacherProfileSheet({
     const supabase = useMemo(() => createClient(), []);
     const [loading, setLoading] = useState(false);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
-    const [routineRows, setRoutineRows] = useState<any[]>([]);
-    const [leaveRows, setLeaveRows] = useState<any[]>([]);
-    const [proxyRows, setProxyRows] = useState<any[]>([]);
-    const [salaryConfig, setSalaryConfig] = useState<any>(null);
-    const [salaryPayments, setSalaryPayments] = useState<any[]>([]);
+    const [routineRows, setRoutineRows] = useState<TeacherRoutineRow[]>([]);
+    const [leaveRows, setLeaveRows] = useState<TeacherLeaveRow[]>([]);
+    const [proxyRows, setProxyRows] = useState<TeacherProxyRow[]>([]);
+    const [salaryConfig, setSalaryConfig] = useState<TeacherSalaryConfigRow | null>(null);
+    const [salaryPayments, setSalaryPayments] = useState<TeacherSalaryPaymentRow[]>([]);
     const [actionForm, setActionForm] = useState({
         name: "",
         phone: "",
         email: "",
         subject_specialty: "",
         designation: "",
+        address: "",
     });
     const [saving, setSaving] = useState(false);
 
@@ -163,7 +228,7 @@ export function TeacherProfileSheet({
     const [availableExams, setAvailableExams] = useState<Exam[]>([]);
     const [selectedExamId, setSelectedExamId] = useState<string>("");
     const [academicYear, setAcademicYear] = useState<string>("");
-    const [schoolInfo, setSchoolInfo] = useState<any>(null);
+    const [schoolInfo, setSchoolInfo] = useState<SchoolInfoLite | null>(null);
 
     useEffect(() => {
         if (!open || !teacherId) return;
@@ -185,6 +250,7 @@ export function TeacherProfileSheet({
                     email: cached.teacher.email || "",
                     subject_specialty: cached.teacher.subject_specialty || "",
                     designation: cached.teacher.designation || "",
+                    address: (cached.teacher as any).address || "",
                 });
                 setLoading(false);
             } else {
@@ -194,7 +260,7 @@ export function TeacherProfileSheet({
             const [teacherRes, routineRes, leaveRes, proxyRes, configRes, salaryRes] = await Promise.all([
                 supabase
                     .from("teachers")
-                    .select("id,name,phone,email,subject_specialty,designation,employee_type,proxy_count,created_at")
+                    .select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at")
                     .eq("id", teacherId)
                     .maybeSingle(),
                 supabase
@@ -234,11 +300,11 @@ export function TeacherProfileSheet({
             }
 
             const fetchedTeacher = teacherRes.data;
-            const fetchedRoutines = routineRes.data || [];
-            const fetchedLeaves = leaveRes.data || [];
-            const fetchedProxies = proxyRes.data || [];
-            const fetchedConfig = configRes.data || null;
-            const fetchedSalary = salaryRes.data || [];
+            const fetchedRoutines = (routineRes.data || []) as unknown as TeacherRoutineRow[];
+            const fetchedLeaves = (leaveRes.data || []) as TeacherLeaveRow[];
+            const fetchedProxies = (proxyRes.data || []) as TeacherProxyRow[];
+            const fetchedConfig = (configRes.data as TeacherSalaryConfigRow | null) || null;
+            const fetchedSalary = (salaryRes.data || []) as TeacherSalaryPaymentRow[];
 
             teacherProfileCache.set(teacherId, {
                 teacher: fetchedTeacher,
@@ -262,6 +328,7 @@ export function TeacherProfileSheet({
                 email: fetchedTeacher.email || "",
                 subject_specialty: fetchedTeacher.subject_specialty || "",
                 designation: fetchedTeacher.designation || "",
+                address: (fetchedTeacher as any).address || "",
             });
             setLoading(false);
         })();
@@ -286,7 +353,7 @@ export function TeacherProfileSheet({
             setSchoolInfo(master.schoolInfo);
 
             // Filter out standalone MCT exams so only Semester and Standalone main exams appear
-            const validExams = (master.exams || []).filter((e: any) => e.exam_type !== "mct");
+            const validExams = (master.exams || []).filter((e) => e.exam_type !== "mct");
             setAvailableExams(validExams);
 
             // Default to first semester exam or first available exam
@@ -296,14 +363,14 @@ export function TeacherProfileSheet({
             }
 
             // 2. Extract assignments from routine rows or fetch if not ready
-            let routines = routineRows;
+            let routines: TeacherRoutineRow[] = routineRows;
             if (!routines || routines.length === 0) {
                 const { data } = await supabase
                     .from("class_routines")
                     .select("class_id,section_id,subject_id,classes(name),sections(name),subjects(name,pass_marks,full_marks)")
                     .eq("teacher_id", teacherId);
                 if (cancelled) return;
-                routines = data || [];
+                routines = (data || []) as unknown as TeacherRoutineRow[];
             }
 
             if (!routines || routines.length === 0) {
@@ -313,7 +380,7 @@ export function TeacherProfileSheet({
             }
 
             // Deduplicate assignments
-            const uniqueAssignmentsMap = new Map<string, any>();
+            const uniqueAssignmentsMap = new Map<string, TeacherRoutineRow>();
             for (const r of routines) {
                 if (!r.class_id || !r.section_id || !r.subject_id) continue;
                 const key = `${r.class_id}-${r.section_id}-${r.subject_id}`;
@@ -329,9 +396,9 @@ export function TeacherProfileSheet({
                 return;
             }
 
-            const classIds = [...new Set(uniqueAssignments.map((u) => u.class_id).filter(Boolean))];
-            const sectionIds = [...new Set(uniqueAssignments.map((u) => u.section_id).filter(Boolean))];
-            const subjectIds = [...new Set(uniqueAssignments.map((u) => u.subject_id).filter(Boolean))];
+            const classIds = [...new Set(uniqueAssignments.map((u) => u.class_id).filter((v): v is string => Boolean(v)))];
+            const sectionIds = [...new Set(uniqueAssignments.map((u) => u.section_id).filter((v): v is string => Boolean(v)))];
+            const subjectIds = [...new Set(uniqueAssignments.map((u) => u.subject_id).filter((v): v is string => Boolean(v)))];
 
             // 3. Batch fetch all students in these classes & sections in 1 single query
             const { data: studentsData } = await supabase
@@ -351,10 +418,10 @@ export function TeacherProfileSheet({
 
             // 4. Check if selected exam has a paired MCT exam (for semester exams)
             const currentExamId = activeExamId;
-            const selectedExam = (master.exams || []).find((e: any) => e.id === currentExamId);
+            const selectedExam = (master.exams || []).find((e) => e.id === currentExamId);
             const pairedMct =
                 selectedExam && selectedExam.exam_type === "semester" && selectedExam.term
-                    ? (master.exams || []).find((e: any) => e.exam_type === "mct" && e.term === selectedExam.term)
+                    ? (master.exams || []).find((e) => e.exam_type === "mct" && e.term === selectedExam.term)
                     : null;
 
             const examIdsToFetch: string[] = [];
@@ -383,7 +450,7 @@ export function TeacherProfileSheet({
                     .from("exam_subject_config")
                     .select("exam_id, subject_id, full_marks, weight_percent")
                     .in("subject_id", subjectIds)
-                    .in("exam_id", examIdsToFetch.length > 0 ? examIdsToFetch : (master.exams || []).map((e: any) => e.id)),
+                    .in("exam_id", examIdsToFetch.length > 0 ? examIdsToFetch : (master.exams || []).map((e) => e.id)),
             ]);
 
             if (cancelled) return;
@@ -398,7 +465,7 @@ export function TeacherProfileSheet({
                 );
 
                 const studentCalculations: { total: number; passed: boolean }[] = [];
-                const passMark = (r.subjects as any)?.pass_marks || 33;
+                const passMark = r.subjects?.pass_marks || 33;
 
                 for (const st of classSectionStudents) {
                     if (selectedExam && pairedMct) {
@@ -451,7 +518,7 @@ export function TeacherProfileSheet({
                         const termScores: number[] = [];
                         for (const examItem of validExams) {
                             const pMct = examItem.exam_type === "semester" && examItem.term
-                                ? (master.exams || []).find((e: any) => e.exam_type === "mct" && e.term === examItem.term)
+                                ? (master.exams || []).find((e) => e.exam_type === "mct" && e.term === examItem.term)
                                 : null;
                             const sM = marks.find(
                                 (m) => m.student_id === st.id && m.subject_id === r.subject_id && m.exam_id === examItem.id
@@ -495,10 +562,10 @@ export function TeacherProfileSheet({
                 const highestMarks = Math.max(...totals);
 
                 perfResults.push({
-                    className: (r.classes as any)?.name || "-",
-                    sectionName: (r.sections as any)?.name || "-",
-                    subjectName: (r.subjects as any)?.name || "-",
-                    subjectId: r.subject_id,
+                    className: r.classes?.name || "-",
+                    sectionName: r.sections?.name || "-",
+                    subjectName: r.subjects?.name || "-",
+                    subjectId: r.subject_id || "",
                     classId: r.class_id,
                     sectionId: r.section_id,
                     totalStudents,
@@ -521,7 +588,7 @@ export function TeacherProfileSheet({
     }, [open, teacherId, selectedExamId, routineRows, supabase]);
 
     const timetable = useMemo(() => {
-        const table: Record<string, any[]> = {};
+        const table: Record<string, TeacherRoutineRow[]> = {};
         for (const d of days) table[d] = [];
         for (const row of routineRows) {
             const key = days[row.day_of_week] || "Sat";
@@ -570,9 +637,10 @@ export function TeacherProfileSheet({
                 email: actionForm.email.trim(),
                 subject_specialty: actionForm.subject_specialty.trim(),
                 designation: actionForm.designation.trim(),
+                address: actionForm.address.trim(),
             })
             .eq("id", teacher.id)
-            .select("id,name,phone,email,subject_specialty,designation,employee_type,proxy_count,created_at")
+            .select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at")
             .single();
         setSaving(false);
         if (error) {
@@ -793,6 +861,12 @@ ${rowsHTML}
                                         <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Subject Specialty</p><p className="font-medium">{teacher?.subject_specialty || "-"}</p></div>
                                         <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Proxy Classes Taken</p><p className="font-medium">{teacher?.proxy_count || 0}</p></div>
                                         <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Routine Entries</p><p className="font-medium">{routineRows.length}</p></div>
+                                        <div className="md:col-span-2 pt-2 border-t border-border/50">
+                                            <p className="text-muted-foreground text-xs uppercase tracking-wider mb-1 flex items-center gap-1">
+                                                <MapPin size={12} className="text-primary" /> Full Address
+                                            </p>
+                                            <p className="font-medium leading-relaxed">{(teacher as any)?.address || "No address provided"}</p>
+                                        </div>
                                     </CardContent>
                                 </Card>
                             </TabsContent>
@@ -804,7 +878,7 @@ ${rowsHTML}
                                         {days.map((day) => (
                                             <div key={day} className="rounded-xl border border-border/50 bg-muted/30 p-4">
                                                 <p className="font-semibold text-foreground mb-3">{day}</p>
-                                                {timetable[day]?.length ? timetable[day].map((r: any) => (
+                                                {timetable[day]?.length ? timetable[day].map((r) => (
                                                     <div key={r.id} className="rounded-lg border-0 bg-background shadow-xs p-3 mb-2 text-sm flex flex-col gap-1">
                                                         <p className="font-semibold text-foreground">{r.start_time} - {r.end_time}</p>
                                                         <div className="flex justify-between items-center text-xs">
@@ -825,7 +899,7 @@ ${rowsHTML}
                                     <CardHeader><CardTitle className="text-sm">Leave Records</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {leaveRows.length === 0 && <p className="text-sm text-muted-foreground font-medium">No leave records.</p>}
-                                        {leaveRows.map((l: any) => (
+                                        {leaveRows.map((l) => (
                                             <div key={l.id} className="flex items-center justify-between border-b border-border/40 pb-3 last:border-0 last:pb-0">
                                                 <div className="flex flex-col gap-1">
                                                     <p className="text-sm font-semibold text-foreground">{l.start_date} to {l.end_date}</p>
@@ -840,7 +914,7 @@ ${rowsHTML}
                                     <CardHeader><CardTitle className="text-sm">Proxy Class Log</CardTitle></CardHeader>
                                     <CardContent className="space-y-2">
                                         {proxyRows.length === 0 && <p className="text-sm text-muted-foreground font-medium">No proxy assignments.</p>}
-                                        {proxyRows.map((p: any) => (
+                                        {proxyRows.map((p) => (
                                             <div key={p.id} className="flex items-center justify-between border-b border-border/40 pb-3 text-sm last:border-0 last:pb-0">
                                                 <span className="font-semibold text-foreground">{p.assignment_date}</span>
                                                 <span className="bg-muted text-muted-foreground px-2 py-1 rounded-md text-xs font-mono font-medium">
@@ -1006,7 +1080,7 @@ ${rowsHTML}
                                             <p className="text-sm font-medium text-muted-foreground mb-1">Allowances</p>
                                             <p className="text-3xl font-bold text-foreground">{salaryNumbers.allowances.toFixed(2)}</p>
                                         </div>
-                                        <div className="rounded-xl border-0 bg-muted p-5">
+                                                        <div className="rounded-xl border-0 bg-muted p-5">
                                             <p className="text-sm font-medium text-muted-foreground mb-1">Deductions</p>
                                             <p className="text-3xl font-bold text-foreground">{salaryNumbers.deductions.toFixed(2)}</p>
                                         </div>
@@ -1016,7 +1090,7 @@ ${rowsHTML}
                                     <CardHeader><CardTitle className="text-sm">Recent Payments</CardTitle></CardHeader>
                                     <CardContent className="space-y-3">
                                         {salaryPayments.length === 0 && <p className="text-sm text-muted-foreground font-medium">No salary history.</p>}
-                                        {salaryPayments.map((s: any) => (
+                                        {salaryPayments.map((s) => (
                                             <div key={s.id} className="flex items-center justify-between border-b border-border/40 pb-3 last:border-0 last:pb-0 text-sm">
                                                 <div className="flex flex-col gap-1">
                                                     <p className="font-semibold text-foreground">{s.month}/{s.year}</p>
@@ -1035,13 +1109,24 @@ ${rowsHTML}
                             <TabsContent value="actions" className="space-y-4">
                                 <Card>
                                     <CardHeader><CardTitle className="text-sm">Update Profile</CardTitle></CardHeader>
-                                    <CardContent className="grid md:grid-cols-2 gap-4">
-                                        <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
-                                        <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
-                                        <div className="space-y-1"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
-                                        <div className="space-y-1"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
-                                        <div className="space-y-1"><Label>Subject Specialty</Label><Input value={actionForm.subject_specialty} onChange={(e) => setActionForm((p) => ({ ...p, subject_specialty: e.target.value }))} /></div>
-                                        <div className="md:col-span-2 mt-2">
+                                    <CardContent className="space-y-4">
+                                        <div className="grid md:grid-cols-2 gap-4">
+                                            <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
+                                            <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+                                            <div className="space-y-1"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
+                                            <div className="space-y-1"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
+                                            <div className="space-y-1 md:col-span-2"><Label>Subject Specialty</Label><Input value={actionForm.subject_specialty} onChange={(e) => setActionForm((p) => ({ ...p, subject_specialty: e.target.value }))} /></div>
+                                        </div>
+
+                                        {/* Structured Address Picker */}
+                                        <AddressPicker
+                                            value={actionForm.address}
+                                            onChange={(formatted) => setActionForm((p) => ({ ...p, address: formatted }))}
+                                            idPrefix="teacher-profile-edit"
+                                            label="Teacher Address"
+                                        />
+
+                                        <div className="mt-2">
                                             <Button onClick={handleSaveInline} disabled={saving}>{saving ? "Saving..." : "Save Changes"}</Button>
                                         </div>
                                     </CardContent>

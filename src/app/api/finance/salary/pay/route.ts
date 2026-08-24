@@ -102,6 +102,7 @@ export async function POST(request: Request) {
     if (insertError) throw insertError;
 
     // 6. Automatically add synchronized expense entry (with fallback)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const expensePayload: Record<string, any> = {
       category: 'salary',
       amount: net_salary,
@@ -114,20 +115,24 @@ export async function POST(request: Request) {
     };
 
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error: expErr } = await (supabase as any).from('expense_entries').insert({
         ...expensePayload,
         reference_type: 'salary_payment',
         reference_id: salaryResult.id
       });
       if (expErr) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (supabase as any).from('expense_entries').insert(expensePayload);
       }
     } catch {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('expense_entries').insert(expensePayload);
     }
 
     // 7. Audit Log
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('finance_audit_logs').insert({
         actor_id: user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
         actor_name: user?.email || 'Staff',

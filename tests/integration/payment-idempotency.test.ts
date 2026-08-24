@@ -51,6 +51,7 @@ async function runIdempotencyTests() {
   assert(!lock4.inProgress, "Completed key must no longer be in-progress");
   assert(lock4.cachedResponse?.status === 200, "Cached response status must be 200");
   assert(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (lock4.cachedResponse?.body as any)?.receipt_number === "RCP-2026-000001",
     "Cached response body must match original result"
   );

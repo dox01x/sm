@@ -2,7 +2,9 @@ import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { canAccessRoute, type UserRole } from "@/lib/rbac";
 
-const AUTH_DISABLED = process.env.AUTH_DISABLED === "true";
+// Dev-only escape hatch — must NEVER disable auth in production builds.
+const AUTH_DISABLED =
+  process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
 
 function redirectWithCookies(
   request: NextRequest,
@@ -68,33 +70,30 @@ export async function middleware(request: NextRequest) {
       return redirectWithCookies(request, supabaseResponse, user ? "/dashboard" : "/login");
     }
 
-    // Role-based route guard for protected sub-routes
+    // Role-based route guard for protected sub-routes.
+    // The role is ALWAYS resolved from the profiles table — user metadata and
+    // cookies are client-controllable and must never grant page access.
     if (user && isProtected && pathname !== "/dashboard") {
-      let role = (user.app_metadata?.role || user.user_metadata?.role) as UserRole | undefined;
+      let role: UserRole | undefined;
 
-      if (!role) {
-        role = request.cookies.get("edu_user_role")?.value as UserRole | undefined;
-      }
-
-      if (!role) {
-        try {
-          const { data: profile } = await (supabase as any)
-            .from("profiles")
-            .select("role")
-            .eq("id", user.id)
-            .single();
-          role = profile?.role as UserRole | undefined;
-          if (role) {
-            supabaseResponse.cookies.set("edu_user_role", role, {
-              path: "/",
-              httpOnly: true,
-              sameSite: "lax",
-              maxAge: 86400,
-            });
-          }
-        } catch {
-          // ignore profile lookup failure
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+        role = profile?.role as UserRole | undefined;
+        if (role) {
+          // Cache is informational only (never read for authorization).
+          supabaseResponse.cookies.set("edu_user_role", role, {
+            path: "/",
+            httpOnly: true,
+            sameSite: "lax",
+            maxAge: 86400,
+          });
         }
+      } catch {
+        // ignore profile lookup failure
       }
 
       if (role && !canAccessRoute(role, pathname)) {

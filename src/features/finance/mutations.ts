@@ -12,6 +12,7 @@ export async function collectTuitionFee(payload: FeeCollectionPayload, collected
   const amountDue = roundCurrency(amountPaid + discount);
 
   // Fetch student info for snapshot integrity
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: student } = await (supabase as any)
     .from("students")
     .select("name, roll, classes(name), sections(name)")
@@ -22,7 +23,9 @@ export async function collectTuitionFee(payload: FeeCollectionPayload, collected
     student_id: payload.student_id,
     student_name: student?.name || "Student",
     roll: student?.roll || "",
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     class_name: (student?.classes as any)?.name || "N/A",
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     section: (student?.sections as any)?.name || "",
     month: payload.month,
     year: year,
@@ -47,6 +50,7 @@ export async function collectTuitionFee(payload: FeeCollectionPayload, collected
     payment_date: new Date().toISOString(),
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("tuition_payments")
     .insert([insertPayload])
@@ -57,6 +61,7 @@ export async function collectTuitionFee(payload: FeeCollectionPayload, collected
 
   // Synchronize with income_entries ledger
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from("income_entries").insert({
       title: `Tuition Fee - ${student?.name || "Student"}`,
       description: `Fees collected for Month ${payload.month}/${year}. Receipt: ${receiptNumber}`,

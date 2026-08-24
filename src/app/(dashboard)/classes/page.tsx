@@ -54,8 +54,10 @@ export default function ClassesPage() {
 
             if (sectionError) throw sectionError;
 
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const classesWithSections = (classData as any[] || []).map((cls: any) => ({
                 ...cls,
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 sections: (sectionData as any[] || []).filter((s: any) => s.class_id === cls.id),
             }));
 
@@ -200,7 +202,7 @@ export default function ClassesPage() {
                     <DialogHeader>
                         <DialogTitle>{editingClass ? "Edit Class" : "Create New Class"}</DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={(e) => { e.preventDefault(); editingClass ? handleUpdateClass() : handleCreateClass(); }}>
+                    <form onSubmit={(e) => { e.preventDefault(); if (editingClass) { handleUpdateClass(); } else { handleCreateClass(); } }}>
                         <div className="space-y-4 py-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="className">Class Name *</Label>

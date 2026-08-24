@@ -27,9 +27,15 @@ export function usePromotionReminder(academicYear: string | undefined) {
 
     const dismissed = localDismissed || isStoredDismissed;
 
+    // Supports both "2025" and split-year formats like "2025-2026":
+    // use the END year of the academic session for the comparison.
+    const endYearMatch = academicYear ? academicYear.match(/(\d{4})\s*$/) : null;
+    const academicEndYear = endYearMatch ? Number(endYearMatch[1]) : NaN;
+
     const shouldShow =
         !!academicYear &&
-        Number(academicYear) < currentYear &&
+        Number.isFinite(academicEndYear) &&
+        academicEndYear < currentYear &&
         !dismissed;
 
     const dismiss = useCallback(() => {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { FEE_STRUCTURE_COLUMNS } from "@/lib/supabase/select-columns";
 import { ApiResponse, FeeStructure } from "@/types/finance";
-import { requireAuth, requireRole } from "@/lib/api-auth";
+import { requireRole } from "@/lib/api-auth";
 import { roundCurrency } from "@/lib/finance-utils";
 
 function errMessage(e: unknown): string {
@@ -10,7 +10,7 @@ function errMessage(e: unknown): string {
 
 export async function GET(request: Request) {
     try {
-        const auth = await requireAuth();
+        const auth = await requireRole(["super_admin", "admin", "accountant"]);
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 

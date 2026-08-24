@@ -247,6 +247,7 @@ export function AttendanceWidgets({
                       borderRadius: "6px",
                       fontSize: "11px",
                     }}
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     formatter={(val: any) => [`${val}%`, "Attendance Rate"]}
                   />
                   <Line type="monotone" dataKey="rate" stroke="#10B981" strokeWidth={2} dot={{ r: 2 }} />

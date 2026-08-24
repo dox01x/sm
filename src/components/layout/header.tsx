@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, LogOut, User, Settings, ShieldCheck, Sun, Moon } from "lucide-react";
+import { Bell, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -17,7 +17,7 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 import { toast } from "sonner";
-import { GlobalSearch } from "@/components/layout/global-search";
+import { SearchTrigger } from "@/components/layout/command-palette";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { ROLE_LABELS_EN } from "@/lib/rbac";
 import { Badge } from "@/components/ui/badge";
@@ -34,12 +34,13 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     "/results": { title: "Student Results", category: "Examination" },
     "/exam-configuration": { title: "Exam Configuration", category: "Examination" },
     "/attendance": { title: "Attendance Tracking", category: "Administration" },
-    "/attendance/report": { title: "Attendance Report", category: "Administration" },
     "/promotion": { title: "Student Promotion", category: "Administration" },
     "/reports": { title: "All Reports", category: "Reports & Analytics" },
     "/reports/results": { title: "Result Analytics", category: "Reports & Analytics" },
     "/reports/finance": { title: "Financial Summary", category: "Reports & Analytics" },
     "/reports/students": { title: "Student Reports", category: "Reports & Analytics" },
+    "/results/publish": { title: "Publish Results", category: "Examination" },
+    "/administration": { title: "Administration Hub", category: "Administration" },
     "/administration/teachers-rooms": { title: "Teachers", category: "Academic" },
     "/administration/staff": { title: "General Staff", category: "Academic" },
     "/administration/notice": { title: "Notice Board", category: "Administration" },
@@ -67,17 +68,6 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     "/finance/report": { title: "Finance Reports", category: "Finance" },
     "/finance/report/monthly": { title: "Monthly Financial Report", category: "Finance" },
     "/finance/report/yearly": { title: "Yearly Financial Report", category: "Finance" },
-    // Aliases for /dashboard/* legacy compatibility
-    "/dashboard/students": { title: "Students Directory", category: "Academic" },
-    "/dashboard/classes": { title: "Classes & Sections", category: "Academic" },
-    "/dashboard/subjects": { title: "Subject Management", category: "Academic" },
-    "/dashboard/exams": { title: "Examinations", category: "Examination" },
-    "/dashboard/marks": { title: "Marks Entry", category: "Examination" },
-    "/dashboard/results": { title: "Student Results", category: "Examination" },
-    "/dashboard/attendance": { title: "Attendance Tracking", category: "Administration" },
-    "/dashboard/settings": { title: "School Settings", category: "System" },
-    "/dashboard/finance": { title: "Finance Overview", category: "Finance" },
-    "/dashboard/promotion": { title: "Student Promotion", category: "Administration" },
 };
 
 function getPageMeta(pathname: string | null): { title: string; category?: string } {
@@ -266,7 +256,7 @@ export function Header() {
             </div>
 
             <div className="flex items-center gap-2 flex-1 min-w-0 justify-end">
-                <GlobalSearch />
+                <SearchTrigger />
                 <ThemeToggle />
                 <NotificationPopover />
                 <UserDropdown />

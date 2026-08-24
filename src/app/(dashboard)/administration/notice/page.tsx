@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { printHtml } from "@/lib/print-utils";
+import { escapeHtml } from "@/lib/utils";
 import type { Notice } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -120,7 +121,7 @@ export default function NoticeBoardPage() {
             school = null;
         }
 
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${n.title}</title>
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(n.title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 @page{size:A4 portrait;margin:15mm}
@@ -138,18 +139,18 @@ body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
 .footer{margin-top:40px;border-top:1px solid #e2e8f0;padding-top:12px;text-align:center;font-size:10px;color:#a0aec0}
 </style></head><body>
 <div class="school">
-  <div class="name">${school?.name ? school.name : "School"}</div>
-  ${school?.address ? `<div class="line">${school.address}</div>` : ``}
+  <div class="name">${escapeHtml(school?.name ? school.name : "School")}</div>
+  ${school?.address ? `<div class="line">${escapeHtml(school.address)}</div>` : ``}
   <div class="line">
-    ${school?.phone ? `Phone: ${school.phone}` : ``}
+    ${school?.phone ? `Phone: ${escapeHtml(school.phone)}` : ``}
     ${school?.phone && school?.email ? ` &nbsp; • &nbsp; ` : ``}
-    ${school?.email ? `Email: ${school.email}` : ``}
+    ${school?.email ? `Email: ${escapeHtml(school.email)}` : ``}
   </div>
 </div>
 <div class="header"><h1>NOTICE</h1></div>
-<div class="meta"><span>Date: ${(() => { const _d = new Date(n.created_at); return `${_d.getDate().toString().padStart(2,'0')}/${(_d.getMonth()+1).toString().padStart(2,'0')}/${_d.getFullYear()}`; })()}</span><span>Audience: ${n.audience.charAt(0).toUpperCase() + n.audience.slice(1)}</span></div>
-<div class="title">${n.title}</div>
-<div class="content">${n.content}</div>
+<div class="meta"><span>Date: ${(() => { const _d = new Date(n.created_at); return `${_d.getDate().toString().padStart(2,'0')}/${(_d.getMonth()+1).toString().padStart(2,'0')}/${_d.getFullYear()}`; })()}</span><span>Audience: ${escapeHtml(n.audience.charAt(0).toUpperCase() + n.audience.slice(1))}</span></div>
+<div class="title">${escapeHtml(n.title)}</div>
+<div class="content">${escapeHtml(n.content)}</div>
 <div class="footer">This is a system-generated notice.</div>
 </body></html>`;
 
@@ -157,7 +158,7 @@ body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
         })();
     };
 
-    const priorityColor = (p: string) => {
+    const _priorityColor = (p: string) => {
         const map: Record<string, string> = {
             low: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
             normal: "bg-muted text-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
@@ -167,7 +168,7 @@ body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
         return map[p] || "";
     };
 
-    const audienceColor = (a: string) => {
+    const _audienceColor = (a: string) => {
         const map: Record<string, string> = {
             all: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
             students: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",

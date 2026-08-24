@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
 import { getMonthName } from '@/lib/finance-utils';
 import { ApiResponse, TuitionReceiptData } from '@/types/finance';
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     const { user, supabase } = auth;
 
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     const isStaff = role === 'super_admin' || role === 'admin' || role === 'accountant';
 
     if (!isStaff) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const studentRel = payment.students as any;
       const isOwner = studentRel && (studentRel.user_id === user.id || payment.student_id === user.id);
       
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
       payment_date: payment.payment_date || '',
       collected_by: 'Authorized Accounts Officer',
       note: payment.note ?? undefined,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       status: (rawPayment.status as any) || 'completed',
       is_computer_generated: true
     };

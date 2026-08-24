@@ -4,6 +4,7 @@ export async function setExamPublicationStatus(examId: string, isPublished: bool
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("exams")
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .update({ is_published: isPublished } as any)
     .eq("id", examId)
     .select()

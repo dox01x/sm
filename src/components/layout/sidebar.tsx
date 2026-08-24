@@ -9,7 +9,6 @@ import {
     ChevronsLeft,
     ChevronsRight,
     GraduationCap,
-    Search,
     Settings,
     ChevronDown,
     ChevronRight,
@@ -19,7 +18,7 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible, ROLE_LABELS_EN } from "@/lib/rbac";
 import { NAV_GROUPS, isActive, type NavItem, type NavGroup } from "./nav-config";
 import { NotificationPopover, UserDropdown } from "./header";
-import { MobileSearch } from "./mobile-search";
+import { MobileSearchTrigger } from "./command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const SidebarNavItem = memo(function SidebarNavItem({
@@ -301,7 +300,7 @@ export function Sidebar() {
 
                 <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                     <ThemeToggle />
-                    <MobileSearch />
+                    <MobileSearchTrigger />
                     <NotificationPopover />
                     <UserDropdown />
                 </div>

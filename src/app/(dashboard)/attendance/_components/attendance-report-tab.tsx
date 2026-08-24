@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { ATTENDANCE_COLUMNS } from "@/lib/supabase/select-columns";
 import { Input } from "@/components/ui/input";
-import { Loader2 as SpinnerGap, Search as MagnifyingGlass, Users, CalendarCheck, AlertTriangle as Warning, TrendingUp as TrendUp } from "lucide-react";
+import { Search as MagnifyingGlass, Users, CalendarCheck, AlertTriangle as Warning, TrendingUp as TrendUp } from "lucide-react";
 
 type AttRow = {
     id: string;

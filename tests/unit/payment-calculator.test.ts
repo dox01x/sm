@@ -49,6 +49,7 @@ function runCalculatorTests() {
 
 try {
   runCalculatorTests();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 } catch (e: any) {
   console.error("❌ Calculator Test Failed:", e.message);
   process.exit(1);

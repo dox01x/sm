@@ -88,7 +88,9 @@ export default function UsersPage() {
         const { data: sections } = await supabase.from("sections").select("id, name, class_id").order("name");
 
         if (classes && sections) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const classMap = new Map(((classes || []) as any[]).map((c: any) => [c.id, c.name]));
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const result: ClassSection[] = ((sections || []) as any[]).map((s: any) => ({
                 class_id: s.class_id,
                 class_name: classMap.get(s.class_id) || "",

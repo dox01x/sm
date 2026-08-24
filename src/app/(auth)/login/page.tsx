@@ -2,6 +2,7 @@
 
 import { useState, Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -211,8 +212,21 @@ export default function LoginPage() {
                         <LoginForm />
                     </Suspense>
 
+                    {/* Guardian Portal Switch Banner */}
+                    <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 flex items-center justify-between gap-2.5">
+                        <div className="text-left">
+                            <p className="text-xs font-bold text-foreground">Student or Guardian?</p>
+                            <p className="text-[10.5px] text-muted-foreground">Check marks, attendance & fees</p>
+                        </div>
+                        <Button asChild size="sm" className="rounded-xl text-xs font-semibold shrink-0 shadow-xs">
+                            <Link href="/portal/login">
+                                Enter Portal <ArrowRight className="w-3 h-3 ml-1" />
+                            </Link>
+                        </Button>
+                    </div>
+
                     {/* Footer Security Tag */}
-                    <div className="pt-4 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
+                    <div className="pt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
                         <div className="flex items-center gap-1.5 font-medium">
                             <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                             <span>Enterprise Security</span>

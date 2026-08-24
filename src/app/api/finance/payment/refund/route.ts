@@ -11,6 +11,7 @@ import { roundCurrency } from "@/lib/finance-utils";
 
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let authContext: any = null;
 
   try {
@@ -22,6 +23,14 @@ export async function POST(request: Request) {
     idempotencyKey = request.headers.get("Idempotency-Key") || null;
     const body = await request.json();
     const { payment_order_id, tuition_payment_id, amount, reason } = body;
+
+    // Strict UUID validation — these values are used in PostgREST filters and
+    // must never be allowed to alter filter grammar.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if ((payment_order_id && !UUID_RE.test(String(payment_order_id))) ||
+        (tuition_payment_id && !UUID_RE.test(String(tuition_payment_id)))) {
+      return NextResponse.json({ success: false, error: "Invalid payment identifier format" }, { status: 400 });
+    }
 
     const parsedAmount = roundCurrency(amount);
 
@@ -46,7 +55,9 @@ export async function POST(request: Request) {
     }
 
     // 2. Fetch Payment Record
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let tuitionPayment: any = null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let paymentOrder: any = null;
 
     if (tuition_payment_id) {
@@ -55,9 +66,11 @@ export async function POST(request: Request) {
     }
 
     if (payment_order_id) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: po } = await (supabase as any).from("payment_orders").select("*").eq("id", payment_order_id).single();
       paymentOrder = po;
     } else if (tuitionPayment?.id) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: po } = await (supabase as any)
         .from("payment_orders")
         .select("*")
@@ -74,6 +87,7 @@ export async function POST(request: Request) {
     }
 
     // 3. Fetch Previous Refunds to Check Cumulative Limit
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: previousRefunds } = await (supabase as any)
       .from("payment_refunds")
       .select("amount")
@@ -81,6 +95,7 @@ export async function POST(request: Request) {
       .eq("status", "COMPLETED");
 
     const totalPreviouslyRefunded = (previousRefunds || []).reduce(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (sum: number, r: any) => roundCurrency(sum + Number(r.amount || 0)),
       0
     );
@@ -98,12 +113,36 @@ export async function POST(request: Request) {
       );
     }
 
+    // 3. Validate state transitions BEFORE any side effects (gateway or DB writes).
+    const newTotalRefunded = roundCurrency(totalPreviouslyRefunded + parsedAmount);
+    const isFullRefund = newTotalRefunded >= paidAmount;
+    const targetStatus = isFullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED";
+
+    if (paymentOrder?.id) {
+      assertValidTransition(paymentOrder.status, targetStatus as never);
+    }
+
+    if (
+      tuitionPayment &&
+      (tuitionPayment.status === "refunded" ||
+        tuitionPayment.status === "void" ||
+        (typeof tuitionPayment.note === "string" && tuitionPayment.note.startsWith("[VOIDED")))
+    ) {
+      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      return NextResponse.json(
+        { success: false, error: "This payment has already been refunded or voided" },
+        { status: 409 }
+      );
+    }
+
     // 4. Process Gateway Refund if Online
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let gatewayRefundResult: any = null;
     const gateway = paymentOrder?.gateway || "counter";
 
     if (gateway !== "counter" && paymentOrder?.gateway_payment_id) {
       const gatewayInfo = PaymentGatewayManager.resolveGateway(gateway);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       gatewayRefundResult = await (gatewayInfo.adapter as any).refundPayment(
         paymentOrder.gateway_payment_id,
         paymentOrder.gateway_transaction_id || "",
@@ -127,6 +166,7 @@ export async function POST(request: Request) {
     // 5. Insert Refund Record
     const refundId = `REF-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: insertedRefund, error: refundErr } = await (supabase as any)
       .from("payment_refunds")
       .insert({
@@ -150,23 +190,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: refundErr.message || "Failed to record refund" }, { status: 500 });
     }
 
-    // 6. Update Statuses in Database
-    const newTotalRefunded = roundCurrency(totalPreviouslyRefunded + parsedAmount);
-    const isFullRefund = newTotalRefunded >= paidAmount;
-    const targetStatus = isFullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED";
-
+    // 6. Update Statuses in Database (guarded so concurrent refunds can't double-apply)
     if (paymentOrder?.id) {
-      assertValidTransition(paymentOrder.status, targetStatus as any);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any)
         .from("payment_orders")
         .update({
           status: targetStatus,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", paymentOrder.id);
+        .eq("id", paymentOrder.id)
+        .eq("status", paymentOrder.status);
     }
 
     if (tuitionPayment?.id) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any)
         .from("tuition_payments")
         .update({
@@ -176,6 +214,7 @@ export async function POST(request: Request) {
         .eq("id", tuitionPayment.id);
 
       // Add expense reversal or adjust income
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from("expense_entries").insert({
         category: "other",
         amount: parsedAmount,
@@ -189,6 +228,7 @@ export async function POST(request: Request) {
     }
 
     // 7. Audit Log
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from("finance_audit_logs").insert({
       actor_id: user.id,
       actor_name: user.email || "Staff",

@@ -16,7 +16,7 @@ export async function changeUserRoleAction(userId: string, role: UserRole) {
     revalidatePath("/settings/users");
     revalidatePath("/dashboard/users");
     return { success: true, user: updated };
-  } catch (error: any) {
-    return { success: false, message: error.message || "Failed to update role." };
+  } catch (error: unknown) {
+    return { success: false, message: error instanceof Error ? error.message : "Failed to update role." };
   }
 }

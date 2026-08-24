@@ -52,6 +52,7 @@ interface StaffSalaryRow {
   staffs?: { name: string } | null;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function isPaymentVoid(p: any): boolean {
   if (!p) return false;
   if (p.status === 'void') return true;
@@ -106,6 +107,7 @@ export async function GET(request: Request) {
       .lt('payment_date', dateEnd);
 
     // 5. Fetch staff salary payments for this date
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let rawStaffSalary: any[] = [];
     try {
       const { data } = await supabase

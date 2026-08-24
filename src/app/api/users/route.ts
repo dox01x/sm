@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isDevAuthDisabled, type AuthContext } from "@/lib/api-auth";
 import { isValidRole } from "@/lib/rbac";
 
 interface UserProfileRow {
@@ -18,28 +19,29 @@ interface ClassTeacherAssignmentRow {
   sections?: { name: string } | null;
 }
 
-/** Helper: check caller is super_admin (or allow if AUTH_DISABLED) */
-async function requireSuperAdmin() {
+/** Helper: check caller is super_admin (dev-only bypass when AUTH_DISABLED=true) */
+async function requireSuperAdmin(): Promise<{ error: string; status: number } | AuthContext> {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user && process.env.AUTH_DISABLED !== "true") {
-    return { error: "Unauthorized", status: 401 };
-  }
-
-  if (user && process.env.AUTH_DISABLED !== "true") {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.role !== "super_admin") {
-      return { error: "Only super admin can manage users", status: 403 };
+  if (!user) {
+    if (!isDevAuthDisabled()) {
+      return { error: "Unauthorized", status: 401 };
     }
+    return { user: { id: "00000000-0000-0000-0000-000000000000" }, supabase, synthetic: true };
   }
 
-  return { user: user || { id: "dev_user" }, supabase };
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profile?.role !== "super_admin") {
+    return { error: "Only super admin can manage users", status: 403 };
+  }
+
+  return { user, supabase };
 }
 
 /**
@@ -63,7 +65,7 @@ export async function GET() {
   // Get class teacher assignments
   const assignmentMap = new Map<string, ClassTeacherAssignmentRow[]>();
   try {
-    const { data: rawAssignments } = await (admin as any)
+    const { data: rawAssignments } = await admin
       .from("class_teacher_assignments")
       .select("user_id, class_id, section_id, classes ( name ), sections ( name )");
 
@@ -157,7 +159,7 @@ export async function POST(request: Request) {
       section_id: a.section_id,
     }));
 
-    const { error: assignError } = await (admin as any)
+    const { error: assignError } = await admin
       .from("class_teacher_assignments")
       .insert(assignmentRows);
 
@@ -216,7 +218,7 @@ export async function PATCH(request: Request) {
   // Update assignments if provided
   if (assignments !== undefined) {
     // Delete existing assignments
-    await (admin as any)
+    await admin
       .from("class_teacher_assignments")
       .delete()
       .eq("user_id", user_id);
@@ -229,7 +231,7 @@ export async function PATCH(request: Request) {
         section_id: a.section_id,
       }));
 
-      const { error: assignError } = await (admin as any)
+      const { error: assignError } = await admin
         .from("class_teacher_assignments")
         .insert(assignmentRows);
 

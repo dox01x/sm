@@ -15,6 +15,12 @@ export interface Student {
   date_of_birth?: string | null;
   blood_group?: string | null;
   address?: string | null;
+  residence_type?: "residential" | "non_residential" | "day_care" | string | null;
+  uses_transport?: boolean | null;
+  transport_route?: string | null;
+  pickup_point?: string | null;
+  vehicle_no?: string | null;
+  dormitory_info?: string | null;
   photo_url?: string | null;
   group_name?: string | null;
   status?: string | null;

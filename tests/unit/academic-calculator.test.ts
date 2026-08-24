@@ -10,7 +10,7 @@ import {
   type StudentSubjectCalculation,
   type StudentRankedResult,
 } from "../../src/lib/academic-calculator";
-import type { Student, Subject, Mark } from "../../src/lib/database.types";
+import type { Student, Subject } from "../../src/lib/database.types";
 
 function assert(condition: boolean, message: string) {
   if (!condition) {

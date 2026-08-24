@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { usePromotionReminder } from "@/lib/hooks/usePromotionReminder";
 import { createClient } from "@/lib/supabase/client";
 import {
-    CLASS_COLUMNS,
     GRADING_RULE_COLUMNS,
     SCHOOL_INFO_COLUMNS,
     SUBJECT_COLUMNS,
@@ -24,15 +23,9 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Settings as Gear, BookOpen, Trophy, Building2 as Buildings, Save as FloppyDisk, AlertCircle as WarningCircle, CheckCircle2 as CheckCircle, SlidersHorizontal, ArrowUpRight, Bell } from "lucide-react";
+import {  } from "@/components/ui/badge";
+import { Settings as Gear, Building2 as Buildings, Save as FloppyDisk, AlertCircle as WarningCircle, CheckCircle2 as CheckCircle, SlidersHorizontal, Bell } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
@@ -42,8 +35,8 @@ export default function SettingsPage() {
     const currentYear = new Date().getFullYear();
     const currentYearStr = String(currentYear);
     const [classes, setClasses] = useState<Class[]>([]);
-    const [subjects, setSubjects] = useState<Subject[]>([]);
-    const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
+    const [_subjects, setSubjects] = useState<Subject[]>([]);
+    const [_gradingRules, setGradingRules] = useState<GradingRule[]>([]);
     const [selectedClass, setSelectedClass] = useState("");
     const [schoolInfo, setSchoolInfo] = useState({
         id: "",
@@ -60,8 +53,8 @@ export default function SettingsPage() {
     const [savingSchoolInfo, setSavingSchoolInfo] = useState(false);
     const [detailedMarks, setDetailedMarks] = useState(false);
     const [genderSplitClassId, setGenderSplitClassId] = useState<string>("_none");
-    const [paperCheckingRate, setPaperCheckingRate] = useState<string>("0");
-    const [savingPrefs, setSavingPrefs] = useState(false);
+    const [_paperCheckingRate, setPaperCheckingRate] = useState<string>("0");
+    const [_savingPrefs, setSavingPrefs] = useState(false);
     const [classRates, setClassRates] = useState<Record<string, string>>({});
     const [classRecheckRates, setClassRecheckRates] = useState<Record<string, string>>({});
     const [savingClassRates, setSavingClassRates] = useState(false);

@@ -20,6 +20,7 @@ interface FeeDetailItem {
 
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let authContext: any = null;
 
   try {
@@ -260,7 +261,9 @@ export async function POST(request: Request) {
       status: 'completed',
     };
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let tuitionResult: any = null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res1 = await (supabase as any)
       .from('tuition_payments')
       .insert(insertPayload)
@@ -273,6 +276,7 @@ export async function POST(request: Request) {
       delete fallbackPayload.student_name;
       delete fallbackPayload.roll;
       delete fallbackPayload.status;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res2 = await (supabase as any).from('tuition_payments').insert(fallbackPayload).select().single();
       if (res2.error) {
         // Core fallback
@@ -294,6 +298,7 @@ export async function POST(request: Request) {
           payment_date: new Date().toISOString(),
           note: note || null,
         };
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const res3 = await (supabase as any).from('tuition_payments').insert(corePayload).select().single();
         if (res3.error) {
           if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
@@ -310,6 +315,7 @@ export async function POST(request: Request) {
     // 9. Insert Synchronized Income Entry
     const incomeCategory = fee_type === 'arrears' ? 'arrears' : (fee_type === 'tuition' ? 'tuition' : (['mct_exam', 'semester_exam', 'exam'].includes(fee_type) ? 'exam_fee' : 'other'));
     
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const incomePayload: Record<string, any> = {
       category: incomeCategory,
       amount: parsedAmountPaid,
@@ -326,6 +332,7 @@ export async function POST(request: Request) {
     };
 
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('income_entries').insert(incomePayload);
     } catch {
       // Non-blocking fallback
@@ -334,6 +341,7 @@ export async function POST(request: Request) {
     // 10. Synchronize Payment Order Record
     try {
       const orderId = `ORD-${parsedYear}-${Date.now().toString().slice(-6)}`;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('payment_orders').insert({
         order_id: orderId,
         student_id,
@@ -362,6 +370,7 @@ export async function POST(request: Request) {
 
     // 11. Record Audit Log (safe fire-and-forget)
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('finance_audit_logs').insert({
         actor_id: user?.id || null,
         actor_name: user?.email || 'Staff',

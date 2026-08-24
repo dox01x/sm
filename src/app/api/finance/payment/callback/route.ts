@@ -4,7 +4,7 @@ import { reconcileSinglePayment } from "@/lib/payment/reconciliation";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const paymentId = url.searchParams.get("paymentID");
+  const _paymentId = url.searchParams.get("paymentID");
   const orderId = url.searchParams.get("orderID") || url.searchParams.get("tran_id");
   const statusParam = url.searchParams.get("status") || "unknown";
 

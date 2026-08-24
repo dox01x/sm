@@ -22,6 +22,9 @@ async function runAll() {
     { name: "Payment Security, Anti-Tampering & BOLA Tests", path: "./security/payment-security.test.ts" },
     { name: "10 End-to-End Production Scenarios Tests", path: "./integration/payment-production-scenarios.test.ts" },
     { name: "Academic Calculator Tests", path: "./unit/academic-calculator.test.ts" },
+    { name: "Publish Results Validation Unit Tests", path: "./unit/publish-results.test.ts" },
+    { name: "Guardian & Student Portal Auth & Scoping Tests", path: "./integration/portal-auth.test.ts" },
+    { name: "Geo Address Parser & Formatter Unit Tests", path: "./unit/geo-address.test.ts" },
     { name: "Dashboard Calculator & Safe Math Unit Tests", path: "./unit/dashboard-calculator.test.ts" },
     { name: "Dashboard RBAC, Aggregators & Data Scoping Integration Tests", path: "./integration/dashboard-api.test.ts" },
   ];
@@ -30,6 +33,7 @@ async function runAll() {
     try {
       await import(suite.path);
       passed++;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       console.error(`❌ Suite Failed: ${suite.name}`);
       console.error(err);

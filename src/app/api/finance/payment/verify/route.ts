@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
+import { requireRole } from "@/lib/api-auth";
 import { reconcileSinglePayment } from "@/lib/payment/reconciliation";
 
+// Financial settlement must be restricted to finance roles — any authenticated
+// user could otherwise mint paid receipts via the reconciliation flow.
 export async function POST(request: Request) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 

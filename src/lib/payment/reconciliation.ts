@@ -5,7 +5,9 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { PaymentGatewayManager } from "./gateway-manager";
 import { assertValidTransition } from "./state-machine";
-import { generateReceiptNumber, roundCurrency } from "../finance-utils";
+import { roundCurrency } from "../finance-utils";
+import { generateReceiptNumber } from "../finance-utils";
+import { PaymentError } from "./errors";
 
 export interface ReconciliationReport {
   scannedCount: number;
@@ -27,6 +29,7 @@ export async function reconcileSinglePayment(
   orderId: string
 ): Promise<{ success: boolean; status: string; message: string }> {
   // 1. Fetch order
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: order, error: orderErr } = await (supabase as any)
     .from("payment_orders")
     .select("*")
@@ -49,6 +52,7 @@ export async function reconcileSinglePayment(
     return { success: false, status: order.status, message: "No gateway identifier on record" };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const queryRes = await (gatewayInfo.adapter as any).queryPayment(paymentId);
 
   if (!queryRes || queryRes.status === "VERIFICATION_REQUIRED") {
@@ -56,14 +60,56 @@ export async function reconcileSinglePayment(
   }
 
   if (queryRes.status === "SUCCESS" && queryRes.verified) {
+    // Defense-in-depth: the gateway-confirmed amount must match the order amount.
+    if (
+      queryRes.amount_paid != null &&
+      order.amount_paid != null &&
+      roundCurrency(Number(queryRes.amount_paid)) !== roundCurrency(Number(order.amount_paid))
+    ) {
+      await (supabase as any)
+        .from("payment_orders")
+        .update({
+          status: "VERIFICATION_REQUIRED",
+          failure_reason: "Gateway amount mismatch — manual review required",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("order_id", orderId)
+        .eq("status", order.status);
+      throw new PaymentError(
+        "AMOUNT_MISMATCH",
+        `Gateway amount ${queryRes.amount_paid} does not match order amount ${order.amount_paid}`
+      );
+    }
+
     assertValidTransition(order.status, "SUCCESS");
 
-    // Check if tuition payment already created
-    let tuitionId = order.tuition_payment_id;
+    // Atomic claim: only ONE concurrent reconcile/verify/webhook wins this
+    // guarded update, preventing duplicate receipts & income entries.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: claimedRows, error: claimErr } = await (supabase as any)
+      .from("payment_orders")
+      .update({
+        status: "SUCCESS",
+        completed_at: queryRes.payment_time || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("order_id", orderId)
+      .eq("status", order.status)
+      .select("id, tuition_payment_id");
+
+    if (claimErr) {
+      throw new Error(claimErr.message || "Failed to claim payment order");
+    }
+    if (!claimedRows || claimedRows.length === 0) {
+      return { success: true, status: "SUCCESS", message: "Order already settled (idempotent)" };
+    }
+
+    let tuitionId = (claimedRows[0] as any).tuition_payment_id;
 
     if (!tuitionId) {
       const receiptNo = await generateReceiptNumber(supabase, order.year);
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: tuitionPayment, error: tpErr } = await (supabase as any)
         .from("tuition_payments")
         .insert({
@@ -88,39 +134,51 @@ export async function reconcileSinglePayment(
         .select("id")
         .single();
 
-      if (!tpErr && tuitionPayment) {
-        tuitionId = tuitionPayment.id;
-
-        // Insert synchronized income entry
-        await (supabase as any).from("income_entries").insert({
-          category: order.fee_type === "tuition" ? "tuition" : "other",
-          amount: order.amount_paid,
-          description: `Fees collected (${order.fee_type}) - Reconciled Receipt: ${receiptNo}`,
-          received_from: order.student_id,
-          payment_method: order.payment_method,
-          income_date: new Date().toISOString().split("T")[0],
-          academic_year: order.year.toString(),
-          month: order.month || new Date().getMonth() + 1,
-          year: order.year,
-          reference_type: "tuition_payment",
-          reference_id: tuitionId,
-        });
+      if (tpErr || !tuitionPayment) {
+        // Roll back the claim so reconciliation can be retried safely.
+        await (supabase as any)
+          .from("payment_orders")
+          .update({ status: order.status, completed_at: null, updated_at: new Date().toISOString() })
+          .eq("id", (claimedRows[0] as any).id);
+        throw new Error(tpErr?.message || "Failed to create tuition payment");
       }
+
+      tuitionId = tuitionPayment.id;
+
+      // Insert synchronized income entry
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error: incomeErr } = await (supabase as any).from("income_entries").insert({
+        category: order.fee_type === "tuition" ? "tuition" : "other",
+        amount: order.amount_paid,
+        description: `Fees collected (${order.fee_type}) - Reconciled Receipt: ${receiptNo}`,
+        received_from: order.student_id,
+        payment_method: order.payment_method,
+        income_date: new Date().toISOString().split("T")[0],
+        academic_year: order.year.toString(),
+        month: order.month || new Date().getMonth() + 1,
+        year: order.year,
+        reference_type: "tuition_payment",
+        reference_id: tuitionId,
+      });
+
+      if (incomeErr) {
+        console.error("[Reconciliation] Income entry sync failed for receipt:", receiptNo, incomeErr.message);
+      }
+
+      // Link receipt back to the order so retries stay idempotent.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase as any)
+        .from("payment_orders")
+        .update({
+          gateway_transaction_id: queryRes.gateway_transaction_id || order.gateway_transaction_id,
+          tuition_payment_id: tuitionId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", (claimedRows[0] as any).id);
     }
 
-    // Update order status
-    await (supabase as any)
-      .from("payment_orders")
-      .update({
-        status: "SUCCESS",
-        gateway_transaction_id: queryRes.gateway_transaction_id || order.gateway_transaction_id,
-        tuition_payment_id: tuitionId,
-        completed_at: queryRes.payment_time || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("order_id", orderId);
-
     // Audit log
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from("finance_audit_logs").insert({
       action: "RECONCILE_PAYMENT_SUCCESS",
       target_table: "payment_orders",
@@ -141,6 +199,8 @@ export async function reconcileSinglePayment(
   }
 
   if (queryRes.status === "FAILED") {
+    // Guarded update so a concurrently settled order is never overwritten.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any)
       .from("payment_orders")
       .update({
@@ -148,7 +208,8 @@ export async function reconcileSinglePayment(
         failure_reason: queryRes.message || "Payment declined at gateway",
         updated_at: new Date().toISOString(),
       })
-      .eq("order_id", orderId);
+      .eq("order_id", orderId)
+      .eq("status", order.status);
 
     return { success: true, status: "FAILED", message: "Order marked as failed based on gateway status" };
   }
@@ -165,6 +226,7 @@ export async function runUnsettledPaymentsScan(
 ): Promise<ReconciliationReport> {
   const threshold = new Date(Date.now() - olderThanMinutes * 60 * 1000).toISOString();
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: unsettledOrders, error } = await (supabase as any)
     .from("payment_orders")
     .select("order_id, status, gateway, created_at")
@@ -203,6 +265,7 @@ export async function runUnsettledPaymentsScan(
           action_taken: "Marked as FAILED",
         });
       }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       report.mismatchCount++;
       report.details.push({

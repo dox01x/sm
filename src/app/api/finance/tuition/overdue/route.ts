@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
 import { ApiResponse } from '@/types/finance';
 import { roundCurrency } from '@/lib/finance-utils';
 
@@ -37,6 +37,7 @@ interface OverdueItem {
   days_overdue: number;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function isPaymentVoid(p: any): boolean {
   if (!p) return false;
   if (p.status === 'void') return true;
@@ -47,7 +48,7 @@ function isPaymentVoid(p: any): boolean {
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 

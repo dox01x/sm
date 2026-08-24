@@ -1,4 +1,4 @@
-import { TuitionReceiptData, SalarySlipData } from '@/types/finance';
+import { TuitionReceiptData, SalarySlipData, YearlyReport } from '@/types/finance';
 import { formatTaka, getMonthName, amountInWords } from '@/lib/finance-utils';
 
 export type ReceiptFormat = 'standard' | 'dual' | 'pos';
@@ -826,9 +826,11 @@ export function generateSalarySlipHtml(data: SalarySlipData, options: RenderRece
 /**
  * Generate standard HTML for Daily Cash Closing Statement
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function generateDailyClosingHtml(data: any, options: RenderReceiptOptions = {}): string {
   const school = data.school || options.school || { name: 'School Name', address: '', phone: '' };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tuitionRows = (data.tuition_payments || []).map((p: any, i: number) => `
     <tr>
       <td class="text-center font-mono" style="width: 32px; color: #94a3b8;">${i + 1}</td>
@@ -840,6 +842,7 @@ export function generateDailyClosingHtml(data: any, options: RenderReceiptOption
     </tr>
   `).join('');
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseRows = (data.expenses || []).map((e: any, i: number) => `
     <tr>
       <td class="text-center font-mono" style="width: 32px; color: #94a3b8;">${i + 1}</td>
@@ -965,9 +968,11 @@ export function generateDailyClosingHtml(data: any, options: RenderReceiptOption
 /**
  * Generate standard HTML for Monthly Financial Statement
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function generateMonthlyReportHtml(data: any, options: RenderReceiptOptions = {}): string {
   const school = data.school || options.school || { name: 'School Name', address: '', phone: '' };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const incomeRows = (data.income_breakdown || []).map((i: any) => `
     <tr>
       <td style="text-transform: capitalize; font-weight: 500;">${i.category.replace('_', ' ')}</td>
@@ -975,6 +980,7 @@ export function generateMonthlyReportHtml(data: any, options: RenderReceiptOptio
     </tr>
   `).join('');
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const expenseRows = (data.expense_breakdown || []).map((e: any) => `
     <tr>
       <td style="text-transform: capitalize; font-weight: 500;">${e.category.replace('_', ' ')}</td>
@@ -982,7 +988,9 @@ export function generateMonthlyReportHtml(data: any, options: RenderReceiptOptio
     </tr>
   `).join('');
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const totalIncome = (data.income_breakdown || []).reduce((s: number, i: any) => s + Number(i.amount || 0), 0);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const totalExpense = (data.expense_breakdown || []).reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
 
   return `<!DOCTYPE html>
@@ -1096,10 +1104,13 @@ export function generateMonthlyReportHtml(data: any, options: RenderReceiptOptio
 /**
  * Generate standard HTML for Annual Financial Statement
  */
-export function generateYearlyReportHtml(data: any, options: RenderReceiptOptions = {}): string {
+export function generateYearlyReportHtml(
+  data: YearlyReport & { school?: RenderReceiptOptions["school"] },
+  options: RenderReceiptOptions = {}
+): string {
   const school = data.school || options.school || { name: 'School Name', address: '', phone: '' };
 
-  const monthRows = (data.monthly_summary || []).map((m: any) => `
+  const monthRows = (data.monthly_summary || []).map((m) => `
     <tr>
       <td class="font-semibold text-slate-800">${getMonthName(m.month)}</td>
       <td class="text-right font-mono font-semibold text-slate-900">+${formatTaka(m.income)}</td>

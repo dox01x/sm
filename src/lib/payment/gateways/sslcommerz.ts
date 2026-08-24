@@ -93,6 +93,7 @@ export class SSLCommerzGateway {
         message: data?.failedreason || "Failed to initialize SSLCOMMERZ session",
         raw_response: data,
       };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       return {
         success: false,
@@ -138,6 +139,7 @@ export class SSLCommerzGateway {
         message: data?.error || `Order validation returned status: ${data?.status}`,
         raw_response: data,
       };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       return {
         success: false,
@@ -186,6 +188,7 @@ export class SSLCommerzGateway {
         message: data?.errorReason || "SSLCOMMERZ refund failed",
         raw_response: data,
       };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       return {
         success: false,
@@ -200,6 +203,7 @@ export class SSLCommerzGateway {
   /**
    * Validates IPN webhook by executing Order Validation API with received `val_id`.
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async verifyWebhook(payload: Record<string, any>): Promise<WebhookValidationResult> {
     const valId = payload.val_id;
     const tranId = payload.tran_id;

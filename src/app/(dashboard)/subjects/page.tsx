@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { CLASS_COLUMNS, SUBJECT_COLUMNS } from "@/lib/supabase/select-columns";
+import {  } from "@/lib/supabase/select-columns";
 import type { Class, Subject } from "@/lib/database.types";
 import { getCachedClasses, getCachedSubjects, invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { Card, CardContent } from "@/components/ui/card";

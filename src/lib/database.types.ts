@@ -186,6 +186,12 @@ export type Database = {
                     address: string;
                     blood_group: string;
                     group_name: string | null;
+                    residence_type?: string | null;
+                    uses_transport?: boolean | null;
+                    transport_route?: string | null;
+                    pickup_point?: string | null;
+                    vehicle_no?: string | null;
+                    dormitory_info?: string | null;
                     created_at: string;
                 };
                 Insert: {
@@ -203,6 +209,12 @@ export type Database = {
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;
+                    residence_type?: string | null;
+                    uses_transport?: boolean | null;
+                    transport_route?: string | null;
+                    pickup_point?: string | null;
+                    vehicle_no?: string | null;
+                    dormitory_info?: string | null;
                     created_at?: string;
                 };
                 Update: {
@@ -220,6 +232,12 @@ export type Database = {
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;
+                    residence_type?: string | null;
+                    uses_transport?: boolean | null;
+                    transport_route?: string | null;
+                    pickup_point?: string | null;
+                    vehicle_no?: string | null;
+                    dormitory_info?: string | null;
                     created_at?: string;
                 };
                 Relationships: [
@@ -245,6 +263,7 @@ export type Database = {
                     name: string;
                     exam_type: string;
                     term: number | null;
+                    is_published?: boolean;
                     created_at: string;
                 };
                 Insert: {
@@ -252,6 +271,7 @@ export type Database = {
                     name: string;
                     exam_type: string;
                     term?: number | null;
+                    is_published?: boolean;
                     created_at?: string;
                 };
                 Update: {
@@ -259,6 +279,7 @@ export type Database = {
                     name?: string;
                     exam_type?: string;
                     term?: number | null;
+                    is_published?: boolean;
                     created_at?: string;
                 };
                 Relationships: [];
@@ -691,6 +712,7 @@ export type Database = {
                     email: string;
                     subject_specialty: string;
                     designation: string;
+                    address?: string | null;
                     employee_type: string | null;
                     proxy_count: number;
                     created_at: string;
@@ -702,6 +724,7 @@ export type Database = {
                     email?: string;
                     subject_specialty?: string;
                     designation?: string;
+                    address?: string | null;
                     employee_type?: string | null;
                     proxy_count?: number;
                     created_at?: string;
@@ -713,6 +736,7 @@ export type Database = {
                     email?: string;
                     subject_specialty?: string;
                     designation?: string;
+                    address?: string | null;
                     employee_type?: string | null;
                     proxy_count?: number;
                     created_at?: string;
@@ -726,6 +750,7 @@ export type Database = {
                     phone: string;
                     email: string;
                     designation: string;
+                    address?: string | null;
                     created_at: string;
                 };
                 Insert: {
@@ -734,6 +759,7 @@ export type Database = {
                     phone?: string;
                     email?: string;
                     designation?: string;
+                    address?: string | null;
                     created_at?: string;
                 };
                 Update: {
@@ -742,6 +768,7 @@ export type Database = {
                     phone?: string;
                     email?: string;
                     designation?: string;
+                    address?: string | null;
                     created_at?: string;
                 };
                 Relationships: [];
@@ -850,6 +877,45 @@ export type Database = {
                         columns: ["room_id"];
                         isOneToOne: false;
                         referencedRelation: "rooms";
+                        referencedColumns: ["id"];
+                    }
+                ];
+            };
+            class_teacher_assignments: {
+                Row: {
+                    id: string;
+                    user_id: string;
+                    class_id: string;
+                    section_id: string;
+                    created_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    user_id: string;
+                    class_id: string;
+                    section_id: string;
+                    created_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    user_id?: string;
+                    class_id?: string;
+                    section_id?: string;
+                    created_at?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "class_teacher_assignments_class_id_fkey";
+                        columns: ["class_id"];
+                        isOneToOne: false;
+                        referencedRelation: "classes";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "class_teacher_assignments_section_id_fkey";
+                        columns: ["section_id"];
+                        isOneToOne: false;
+                        referencedRelation: "sections";
                         referencedColumns: ["id"];
                     }
                 ];

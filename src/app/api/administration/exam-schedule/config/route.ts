@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
 
         // 1. Try reading from exam_routine_configs
         try {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const { data: configRow, error: configError } = await (supabase as any)
                 .from("exam_routine_configs")
                 .select(EXAM_ROUTINE_CONFIG_COLUMNS)
@@ -94,6 +95,7 @@ export async function GET(request: NextRequest) {
 
             // Attempt to persist the inferred config into the database
             try {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 await (supabase as any).from("exam_routine_configs").upsert({
                     exam_id: examId,
                     shifts,
@@ -150,6 +152,7 @@ export async function POST(request: NextRequest) {
             updated_at: new Date().toISOString(),
         };
 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data, error } = await (supabase as any)
             .from("exam_routine_configs")
             .upsert(payload, { onConflict: "exam_id" })
@@ -190,6 +193,7 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ success: false, error: "Missing exam_id parameter" }, { status: 400 });
         }
 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await (supabase as any)
             .from("exam_routine_configs")
             .delete()

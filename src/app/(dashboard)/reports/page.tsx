@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { REPORT_CATEGORIES } from "@/features/reports/constants";
 
 export default function ReportsIndexPage() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const iconMap: Record<string, any> = {
     results: BarChart2,
     finance: Wallet,

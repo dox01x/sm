@@ -17,6 +17,7 @@ import { createClient } from '@/lib/supabase/client';
 export default function DailyClosingPage() {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [loading, setLoading] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [data, setData] = useState<any>(null);
   const [schoolInfo, setSchoolInfo] = useState<{name: string, address: string, phone: string, logo_url?: string} | null>(null);
 
@@ -206,6 +207,7 @@ export default function DailyClosingPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {data.tuition_payments.map((p: any, i: number) => (
                       <TableRow key={i} className="border-border">
                         <TableCell className="text-[11px] font-bold text-muted-foreground/60">{i + 1}</TableCell>
@@ -243,6 +245,7 @@ export default function DailyClosingPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {data.expenses.map((e: any, i: number) => (
                       <TableRow key={i} className="border-border">
                         <TableCell className="text-[11px] font-bold text-muted-foreground/60">{i + 1}</TableCell>
@@ -276,6 +279,7 @@ export default function DailyClosingPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {data.salary_payments.map((s: any, i: number) => (
                       <TableRow key={i} className="border-border">
                         <TableCell className="text-[11px] font-bold text-muted-foreground/60">{i + 1}</TableCell>

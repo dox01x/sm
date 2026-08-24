@@ -33,27 +33,48 @@ export class PaymentGatewayManager {
     return this.mockInstance;
   }
 
+  /**
+   * The mock/sandbox adapter must never be resolvable in production unless
+   * explicitly opted into via PAYMENT_MOCK_ENABLED. Otherwise anyone could forge
+   * "successful" payments against unauthenticated payment endpoints.
+   */
+  public static isMockAllowed(): boolean {
+    return (
+      process.env.NODE_ENV !== "production" ||
+      process.env.PAYMENT_MOCK_ENABLED === "true"
+    );
+  }
+
   public static resolveGateway(gatewayType?: string) {
     const type = (gatewayType || "counter").toLowerCase().trim();
 
     if (type === "bkash") {
       const bkash = this.getBkash();
-      if (bkash.isConfigured() || process.env.NODE_ENV === "production") {
+      if (bkash.isConfigured()) {
         return { type: "bkash" as PaymentGatewayType, adapter: bkash };
       }
-      return { type: "mock_sandbox" as PaymentGatewayType, adapter: this.getMockSandbox() };
+      if (this.isMockAllowed()) {
+        return { type: "mock_sandbox" as PaymentGatewayType, adapter: this.getMockSandbox() };
+      }
+      throw new Error('Payment gateway "bkash" is not configured');
     }
 
     if (type === "sslcommerz") {
       const ssl = this.getSSLCommerz();
-      if (ssl.isConfigured() || process.env.NODE_ENV === "production") {
+      if (ssl.isConfigured()) {
         return { type: "sslcommerz" as PaymentGatewayType, adapter: ssl };
       }
-      return { type: "mock_sandbox" as PaymentGatewayType, adapter: this.getMockSandbox() };
+      if (this.isMockAllowed()) {
+        return { type: "mock_sandbox" as PaymentGatewayType, adapter: this.getMockSandbox() };
+      }
+      throw new Error('Payment gateway "sslcommerz" is not configured');
     }
 
     if (type === "mock_sandbox" || type === "mock") {
-      return { type: "mock_sandbox" as PaymentGatewayType, adapter: this.getMockSandbox() };
+      if (this.isMockAllowed()) {
+        return { type: "mock_sandbox" as PaymentGatewayType, adapter: this.getMockSandbox() };
+      }
+      throw new Error("Mock sandbox gateway is disabled in production");
     }
 
     return { type: "counter" as PaymentGatewayType, adapter: this.getMockSandbox() };

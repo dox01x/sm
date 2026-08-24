@@ -3,7 +3,7 @@
  */
 
 import { roundCurrency } from "../../src/lib/finance-utils";
-import { hashPayload, acquireIdempotencyLock } from "../../src/lib/payment/idempotency";
+import { acquireIdempotencyLock } from "../../src/lib/payment/idempotency";
 
 function assert(condition: boolean, message: string) {
   if (!condition) {

@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
 import { getMonthName } from '@/lib/finance-utils';
 import { ApiResponse, SalarySlipData } from '@/types/finance';
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
@@ -96,6 +96,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Try to find in general staff_salary_payments
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let staffPayment: any = null;
     try {
       const { data } = await supabase

@@ -16,7 +16,7 @@ import Link from "next/link";
 const ALL_DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export default function RoutineSettingsPage() {
-    const [settings, setSettings] = useState<RoutineSettings | null>(null);
+    const [, setSettings] = useState<RoutineSettings | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 

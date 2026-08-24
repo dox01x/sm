@@ -68,7 +68,7 @@ export class MockSandboxGateway {
     };
   }
 
-  async queryPayment(paymentId: string): Promise<PaymentVerificationResult> {
+  async queryPayment(_paymentId: string): Promise<PaymentVerificationResult> {
     if (this.shouldSimulateTimeout) {
       return {
         success: false,
@@ -109,6 +109,7 @@ export class MockSandboxGateway {
     };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async verifyWebhook(payload: Record<string, any>): Promise<WebhookValidationResult> {
     const isSuccess = payload.status !== "failed" && payload.status !== "cancelled";
 

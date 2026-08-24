@@ -47,6 +47,7 @@ export default function TeacherShiftPage() {
         reason: "",
     });
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [classesToCover, setClassesToCover] = useState<any[]>([]);
     const [proxyAssignments, setProxyAssignments] = useState<Record<string, string>>({}); // "date_routineId" -> proxyTeacherId
 
@@ -88,8 +89,10 @@ export default function TeacherShiftPage() {
                     const cover = [];
                     for (const d of dates) {
                         const day = dateToSchoolDay(d);
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         const routinesForDay = data.filter((r: any) => r.day_of_week === day);
                         const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         for (const r of (routinesForDay as any[])) {
                             cover.push({
                                 date: dateStr,
@@ -477,7 +480,9 @@ export default function TeacherShiftPage() {
                                 <Label className="text-sm font-semibold text-foreground mb-1">Proxy Assignments</Label>
                                 {classesToCover.map((c, i) => {
                                     const key = `${c.date}_${c.routine.id}`;
+                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                                     const classItem = (c.routine.classes as any)?.name || "Class";
+                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                                     const subjectItem = (c.routine.subjects as any)?.name || "Subject";
                                     return (
                                         <div key={i} className="flex flex-col gap-2 p-3 rounded-xl bg-muted/50 border-0">

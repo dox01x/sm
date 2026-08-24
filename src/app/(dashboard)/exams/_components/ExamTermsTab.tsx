@@ -35,10 +35,9 @@ import {
     AlertTriangle,
     Layers,
     Calendar,
-    CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {  } from "@/components/ui/confirm-dialog";
 
 interface ExamTermsTabProps {
     exams: Exam[];

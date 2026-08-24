@@ -3,10 +3,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
-    CLASS_COLUMNS,
-    EXAM_COLUMNS,
-    EXAM_SUBJECT_CONFIG_COLUMNS,
-    GRADING_RULE_COLUMNS,
 } from "@/lib/supabase/select-columns";
 import type { Exam, GradingRule, Class, ExamSubjectConfig } from "@/lib/database.types";
 import { ALL_DEFAULT_GRADING, DEFAULT_EXAMS } from "@/lib/constants/exam-defaults";

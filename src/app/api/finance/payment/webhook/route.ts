@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
 import { assertValidTransition } from "@/lib/payment/state-machine";
+import { roundCurrency } from "@/lib/finance-utils";
 import { generateReceiptNumber } from "@/lib/finance-utils";
 import { sendPaymentConfirmationSms } from "@/lib/sms-gateway";
 
@@ -10,9 +11,19 @@ export async function POST(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const gatewayParam = searchParams.get("gateway") || "mock_sandbox";
+    const gatewayParam = (searchParams.get("gateway") || "").toLowerCase().trim();
     const signatureHeader = request.headers.get("x-signature") || request.headers.get("signature");
 
+    // Webhooks must originate from a real configured gateway. The mock adapter
+    // accepts every payload and must never settle real orders.
+    if (!gatewayParam || gatewayParam === "mock_sandbox" || gatewayParam === "mock" || gatewayParam === "counter") {
+      return NextResponse.json(
+        { success: false, error: "Unknown or unsupported payment gateway" },
+        { status: 403 }
+      );
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let payload: Record<string, any>;
     const contentType = request.headers.get("content-type") || "";
 
@@ -23,7 +34,16 @@ export async function POST(request: Request) {
       payload = await request.json();
     }
 
-    const gatewayInfo = PaymentGatewayManager.resolveGateway(gatewayParam);
+    let gatewayInfo: ReturnType<typeof PaymentGatewayManager.resolveGateway>;
+    try {
+      gatewayInfo = PaymentGatewayManager.resolveGateway(gatewayParam);
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Payment gateway is not configured" },
+        { status: 403 }
+      );
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const adapter = gatewayInfo.adapter as any;
 
     // 1. Validate Webhook Authenticity & Deduplication
@@ -37,6 +57,7 @@ export async function POST(request: Request) {
     const eventId = valResult.event_id || `evt_${Date.now()}`;
 
     // 2. Check Event Deduplication
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: existingEvent } = await (supabase as any)
       .from("payment_webhook_events")
       .select("id, processed")
@@ -48,15 +69,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, message: "Event already processed (idempotent)" });
     }
 
-    // 3. Record Webhook Event
-    await (supabase as any).from("payment_webhook_events").upsert({
-      gateway: gatewayParam,
-      event_id: eventId,
-      event_type: valResult.event_type || "PAYMENT_EVENT",
-      payload,
-      signature: signatureHeader || null,
-      processed: false,
-    });
+    // 3. Record Webhook Event (insert-first dedup: rely on PK conflict to detect replays)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: eventUpsertErr } = await (supabase as any)
+      .from("payment_webhook_events")
+      .upsert({
+        gateway: gatewayParam,
+        event_id: eventId,
+        event_type: valResult.event_type || "PAYMENT_EVENT",
+        payload,
+        signature: signatureHeader || null,
+        processed: false,
+      });
+
+    if (eventUpsertErr) {
+      // Concurrent delivery of the same event lost the race — treat as duplicate.
+      console.warn("[Webhook] Event record conflict (likely concurrent replay):", eventUpsertErr.message);
+      return NextResponse.json({ success: true, message: "Event already processed (idempotent)" });
+    }
 
     const orderId = valResult.order_id;
     if (!orderId) {
@@ -64,6 +94,7 @@ export async function POST(request: Request) {
     }
 
     // 4. Fetch Payment Order
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: order, error: orderErr } = await (supabase as any)
       .from("payment_orders")
       .select("*")
@@ -74,15 +105,54 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Payment order not found" }, { status: 404 });
     }
 
-    // 5. Apply State Machine Transition
+    // 5. Defense-in-depth: reject amount mismatches between gateway payload and order
+    if (
+      valResult.amount != null &&
+      order.amount_paid != null &&
+      roundCurrency(Number(valResult.amount)) !== roundCurrency(Number(order.amount_paid))
+    ) {
+      console.warn(
+        `[Webhook Security Alert] Amount mismatch for ${orderId}: gateway=${valResult.amount} order=${order.amount_paid}`
+      );
+      await (supabase as any)
+        .from("payment_orders")
+        .update({ status: "VERIFICATION_REQUIRED", failure_reason: "Gateway amount mismatch — manual review required", updated_at: new Date().toISOString() })
+        .eq("id", order.id);
+      return NextResponse.json({ success: false, error: "Amount mismatch detected" }, { status: 409 });
+    }
+
+    // 6. Apply State Machine Transition
     if (valResult.status === "SUCCESS") {
       assertValidTransition(order.status, "SUCCESS");
 
-      let tuitionId = order.tuition_payment_id;
+      // Atomic claim: only ONE concurrent webhook/callback/verify wins this
+      // guarded update, preventing duplicate receipts & income entries.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: claimedRows, error: claimErr } = await (supabase as any)
+        .from("payment_orders")
+        .update({
+          status: "SUCCESS",
+          completed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", order.id)
+        .eq("status", order.status)
+        .select("id, tuition_payment_id");
+
+      if (claimErr) {
+        throw new Error(claimErr.message || "Failed to claim payment order");
+      }
+      if (!claimedRows || claimedRows.length === 0) {
+        // Another process already finalized this order — idempotent no-op.
+        return NextResponse.json({ success: true, message: "Order already settled (idempotent)" });
+      }
+
+      let tuitionId = (claimedRows[0] as any).tuition_payment_id;
 
       if (!tuitionId) {
         const receiptNo = await generateReceiptNumber(supabase, order.year);
 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data: tuitionPayment, error: tpErr } = await (supabase as any)
           .from("tuition_payments")
           .insert({
@@ -107,64 +177,77 @@ export async function POST(request: Request) {
           .select("id")
           .single();
 
-        if (!tpErr && tuitionPayment) {
-          tuitionId = tuitionPayment.id;
+        if (tpErr || !tuitionPayment) {
+          // Roll back the claim so gateways can retry safely.
+          await (supabase as any)
+            .from("payment_orders")
+            .update({ status: order.status, completed_at: null, updated_at: new Date().toISOString() })
+            .eq("id", order.id);
+          throw new Error(tpErr?.message || "Failed to create tuition payment");
+        }
 
-          // Synchronize income entry
-          await (supabase as any).from("income_entries").insert({
-            category: order.fee_type === "tuition" ? "tuition" : "other",
-            amount: order.amount_paid,
-            description: `Fees collected (${order.fee_type}) - Webhook Receipt: ${receiptNo}`,
-            received_from: order.student_id,
-            payment_method: order.payment_method,
-            income_date: new Date().toISOString().split("T")[0],
-            academic_year: order.year.toString(),
-            month: order.month || new Date().getMonth() + 1,
-            year: order.year,
-            reference_type: "tuition_payment",
-            reference_id: tuitionId,
-          });
+        tuitionId = tuitionPayment.id;
 
-          // Non-blocking SMS notification
-          try {
-            const { data: student } = await supabase
-              .from("students")
-              .select("name, phone")
-              .eq("id", order.student_id)
-              .single();
+        // Synchronize income entry
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error: incomeErr } = await (supabase as any).from("income_entries").insert({
+          category: order.fee_type === "tuition" ? "tuition" : "other",
+          amount: order.amount_paid,
+          description: `Fees collected (${order.fee_type}) - Webhook Receipt: ${receiptNo}`,
+          received_from: order.student_id,
+          payment_method: order.payment_method,
+          income_date: new Date().toISOString().split("T")[0],
+          academic_year: order.year.toString(),
+          month: order.month || new Date().getMonth() + 1,
+          year: order.year,
+          reference_type: "tuition_payment",
+          reference_id: tuitionId,
+        });
 
-            const { data: schoolInfo } = await supabase
-              .from("school_info")
-              .select("name")
-              .limit(1)
-              .maybeSingle();
+        if (incomeErr) {
+          console.error("[Webhook] Income entry sync failed for receipt:", receiptNo, incomeErr.message);
+        }
 
-            if (student?.phone) {
-              sendPaymentConfirmationSms({
-                phone: student.phone,
-                studentName: student.name,
-                amount: order.amount_paid,
-                receiptNumber: receiptNo,
-                schoolName: schoolInfo?.name,
-              }).catch(() => {});
-            }
-          } catch {
-            // Non-blocking
+        // Link receipt back to the order so retries stay idempotent.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (supabase as any)
+          .from("payment_orders")
+          .update({
+            gateway_transaction_id: valResult.gateway_transaction_id || order.gateway_transaction_id,
+            tuition_payment_id: tuitionId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", order.id);
+
+        // Non-blocking SMS notification
+        try {
+          const { data: student } = await supabase
+            .from("students")
+            .select("name, phone")
+            .eq("id", order.student_id)
+            .single();
+
+          const { data: schoolInfo } = await supabase
+            .from("school_info")
+            .select("name")
+            .limit(1)
+            .maybeSingle();
+
+          if (student?.phone) {
+            sendPaymentConfirmationSms({
+              phone: student.phone,
+              studentName: student.name,
+              amount: order.amount_paid,
+              receiptNumber: receiptNo,
+              schoolName: schoolInfo?.name,
+            }).catch(() => {});
           }
+        } catch {
+          // Non-blocking
         }
       }
-
-      await (supabase as any)
-        .from("payment_orders")
-        .update({
-          status: "SUCCESS",
-          gateway_transaction_id: valResult.gateway_transaction_id || order.gateway_transaction_id,
-          tuition_payment_id: tuitionId,
-          completed_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", order.id);
     } else if (valResult.status === "FAILED") {
+      // Guarded update so a concurrently settled order is never overwritten.
       await (supabase as any)
         .from("payment_orders")
         .update({
@@ -172,10 +255,12 @@ export async function POST(request: Request) {
           failure_reason: valResult.error || "Payment declined at gateway",
           updated_at: new Date().toISOString(),
         })
-        .eq("id", order.id);
+        .eq("id", order.id)
+        .eq("status", order.status);
     }
 
-    // 6. Mark Webhook Event as Processed
+    // 7. Mark Webhook Event as Processed
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any)
       .from("payment_webhook_events")
       .update({
@@ -185,6 +270,7 @@ export async function POST(request: Request) {
       .match({ gateway: gatewayParam, event_id: eventId });
 
     // 7. Audit log
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from("finance_audit_logs").insert({
       action: `WEBHOOK_PAYMENT_${valResult.status}`,
       target_table: "payment_orders",

@@ -121,6 +121,7 @@ export class BkashGateway {
         message: data?.statusMessage || "bKash create payment failed",
         raw_response: data,
       };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       return {
         success: false,
@@ -172,6 +173,7 @@ export class BkashGateway {
         message: data?.statusMessage || "bKash payment execution failed",
         raw_response: data,
       };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       return {
         success: false,
@@ -223,6 +225,7 @@ export class BkashGateway {
         message: data?.statusMessage || "Payment not settled",
         raw_response: data,
       };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       return {
         success: false,
@@ -281,6 +284,7 @@ export class BkashGateway {
         message: data?.statusMessage || "bKash refund failed",
         raw_response: data,
       };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       return {
         success: false,
@@ -295,6 +299,7 @@ export class BkashGateway {
   /**
    * Validates webhook payload.
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async verifyWebhook(payload: Record<string, any>): Promise<WebhookValidationResult> {
     const paymentId = payload.paymentID;
     const status = payload.status;

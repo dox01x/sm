@@ -14,6 +14,7 @@ export async function getSchoolSummaryMetrics() {
     supabase.from("tuition_payments").select("amount_paid").limit(100),
   ]);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const totalRevenue = (recentPayments || []).reduce((acc: number, p: any) => acc + (Number(p.amount_paid) || 0), 0);
 
   return {

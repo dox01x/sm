@@ -11,7 +11,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend,
 } from "recharts";
 import {
   TrendingUp,
@@ -19,14 +18,13 @@ import {
   Globe,
   AlertCircle,
   ArrowRight,
-  Receipt,
   CheckCircle2,
   Clock,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatTaka } from "@/lib/finance-utils";
+import {  } from "@/lib/finance-utils";
 
 interface CollectionTrendItem {
   date: string;
@@ -116,6 +114,7 @@ export function FinanceWidgets({
                 <AreaChart
                   data={collectionTrend}
                   margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   onClick={(e: any) => {
                     if (e && e.activePayload && e.activePayload.length > 0) {
                       const d = e.activePayload[0]?.payload?.date;
@@ -144,6 +143,7 @@ export function FinanceWidgets({
                       fontSize: "12px",
                       boxShadow: "0 4px 12px -2px rgb(0 0 0 / 0.1)",
                     }}
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     formatter={(value: any, name: any) => [`৳${Number(value).toLocaleString()}`, name === "cash" ? "Cash Collection" : "Online Collection"]}
                   />
                   <Area type="monotone" dataKey="cash" stroke="#10B981" strokeWidth={2} fillOpacity={1} fill="url(#colorCash)" />
@@ -195,6 +195,7 @@ export function FinanceWidgets({
                         borderRadius: "8px",
                         fontSize: "12px",
                       }}
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       formatter={(val: any) => [`৳${Number(val).toLocaleString()}`, "Amount"]}
                     />
                   </PieChart>

@@ -190,8 +190,6 @@ export function amountInWords(amount: number | string | null | undefined): strin
   return words;
 }
 
-export const numberToWords = amountInWords;
-
 /**
  * Calculates fine based on due date and payment date.
  */

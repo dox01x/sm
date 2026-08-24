@@ -1,21 +1,16 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
+import Link from "next/link";
 import { escapeHtml } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
 import {
-    CLASS_COLUMNS,
-    EXAM_COLUMNS,
-    EXAM_SUBJECT_CONFIG_COLUMNS,
-    GRADING_RULE_COLUMNS,
     MARK_COLUMNS,
-    SCHOOL_INFO_COLUMNS,
-    SECTION_COLUMNS,
     STUDENT_COLUMNS,
     SUBJECT_COLUMNS,
 } from "@/lib/supabase/select-columns";
-import type { Class, Section, Exam, Student, Subject, Mark, GradingRule, SchoolInfo, ExamSubjectConfig } from "@/lib/database.types";
+import type { Class, Section, Exam, Student, Subject, Mark, GradingRule, SchoolInfo, ExamSubjectConfig, Database } from "@/lib/database.types";
 import { getCachedClasses, getCachedExams, getCachedGradingRules, getCachedSchoolInfo, getCachedExamConfigs, getCachedSections } from "@/lib/cache/master-data-cache";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { BarChart as ChartBar, Sparkles as Sparkle, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X } from "lucide-react";
+import { BarChart as ChartBar, Sparkles as Sparkle, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle, DialogClose } from "@/components/ui/dialog";
@@ -156,12 +151,12 @@ export default function ResultsPage() {
                     if (pairedMct) {
                         const mC = examSubjectConfigs.find((c) => c.exam_id === pairedMct.id && c.subject_id === subject.id);
                         const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
-                        const hasMctMarks = (mctMarks as any[]).some((m: any) => m.subject_id === subject.id);
+                        const hasMctMarks = mctMarks.some((m) => m.subject_id === subject.id);
                         const hasMctConfig = !!mC;
 
                         if (hasMctConfig || hasMctMarks) {
-                            const mM = (mctMarks as any[]).find((m: any) => m.student_id === student.id && m.subject_id === subject.id);
-                            const sM = ((directMarks || []) as any[]).find((m: any) => m.student_id === student.id && m.subject_id === subject.id);
+                            const mM = mctMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id);
+                            const sM = (directMarks || []).find((m) => m.student_id === student.id && m.subject_id === subject.id);
                             mctO = mM?.total ?? 0;
                             semO = sM?.total ?? 0;
                             const mctW = mC?.weight_percent ?? 100;
@@ -182,14 +177,14 @@ export default function ResultsPage() {
                         } else {
                             const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
                             const semW = sC?.weight_percent ?? 100;
-                            mark = ((directMarks || []) as any[]).find((m: any) => m.student_id === student.id && m.subject_id === subject.id) || null;
+                            mark = (directMarks || []).find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
                             semO = mark?.total ?? 0;
                             wO = (semO ?? 0) * (semW / 100);
                         }
                     } else {
                         const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
                         const semW = sC?.weight_percent ?? 100;
-                        mark = ((directMarks || []) as any[]).find((m: any) => m.student_id === student.id && m.subject_id === subject.id) || null;
+                        mark = (directMarks || []).find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
                         semO = mark?.total ?? 0;
                         wO = (semO ?? 0) * (semW / 100);
                     }
@@ -309,7 +304,13 @@ export default function ResultsPage() {
                     .eq("academic_year", selectedAcademicYear || "")
                     .in("subject_id", subjectIds);
 
-                const oldStudentIds = Array.from(new Set(((oldMarks || []) as any[]).map((m: any) => m.student_id).filter(Boolean)));
+                const oldStudentIds = Array.from(
+                    new Set(
+                        (oldMarks || [])
+                            .map((m) => m.student_id)
+                            .filter((id): id is string => Boolean(id))
+                    )
+                );
                 if (oldStudentIds.length > 0) {
                     const { data: oldStudents } = await supabase
                         .from("students")
@@ -415,29 +416,30 @@ export default function ResultsPage() {
                     .select("id, student_id");
 
                 if (frRows && frRows.length > 0) {
-                    const frMap = new Map((frRows as any[]).map((fr: any) => [fr.student_id, fr.id]));
-                    const allDetails: any[] = [];
-                    for (const r of studentResults) {
+                    const frMap = new Map(frRows.map((fr) => [fr.student_id, fr.id]));
+                    // Payload shape mirrors the semester breakdown rows; a single
+                    // boundary cast bridges the generated-types drift here.
+                    const allDetails = studentResults.flatMap((r) => {
                         const frId = frMap.get(r.student.id);
-                        if (frId && r.semesterBreakdown) {
-                            for (const b of r.semesterBreakdown) {
-                                allDetails.push({
-                                    final_result_id: frId,
-                                    term: b.term,
-                                    weight_percent: b.weight,
-                                    marks_obtained: b.totalMarks,
-                                    full_marks: b.totalFullMarks,
-                                    percentage: b.percentage,
-                                    gpa: b.gpa,
-                                    grade: b.grade,
-                                });
-                            }
-                        }
-                    }
+                        if (!frId || !r.semesterBreakdown) return [];
+                        return r.semesterBreakdown.map((b) => ({
+                            final_result_id: frId,
+                            term: b.term,
+                            weight_percent: b.weight,
+                            marks_obtained: b.totalMarks,
+                            full_marks: b.totalFullMarks,
+                            percentage: b.percentage,
+                            gpa: b.gpa,
+                            grade: b.grade,
+                        }));
+                    });
                     if (allDetails.length > 0) {
                         await supabase
                             .from("final_result_details")
-                            .upsert(allDetails, { onConflict: "final_result_id,term" });
+                            .upsert(
+                                allDetails as unknown as Database["public"]["Tables"]["final_result_details"]["Insert"][],
+                                { onConflict: "final_result_id,term" }
+                            );
                     }
                 }
             } else {
@@ -515,7 +517,7 @@ export default function ResultsPage() {
                 const mctTd = hasMctCols
                     ? `<td style="text-align:center">${s.mctObtained !== undefined ? s.mctObtained : "-"}</td><td style="text-align:center">${s.semesterObtained !== undefined ? s.semesterObtained : "-"}</td>`
                     : "";
-                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;color:#888">${i + 1}</td><td style="text-align:left !important">${s.subject.name}${s.subject.is_optional ? ' <span style="color:#718096;font-size:11px">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:600;${s.grade === "F" ? "color:#dc2626 !important" : ""}">${s.grade}</td><td style="text-align:center;font-family:monospace">${s.gradePoint.toFixed(2)}</td></tr>`;
+                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;color:#888">${i + 1}</td><td style="text-align:left !important">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#718096;font-size:11px">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:600;${s.grade === "F" ? "color:#dc2626 !important" : ""}">${escapeHtml(s.grade)}</td><td style="text-align:center;font-family:monospace">${s.gradePoint.toFixed(2)}</td></tr>`;
             }).join("");
 
             const tObt = allSubs.reduce((sum, s) => sum + s.weightedObtained, 0);
@@ -614,7 +616,7 @@ ${gradingHtml}
 
     const handlePrint = (r: StudentRankedResult) => {
         const { css, body } = generateCardHtml(r);
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report Card - ${r.student.name}</title>
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report Card - ${escapeHtml(r.student.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 @page{size:A4 portrait;margin:0}
@@ -769,6 +771,13 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                 iconColor="text-primary"
                 title="Results & Tabulation"
                 subtitle="Compute, view, analyze, and publish exam and final results."
+                actions={
+                    <Button asChild variant="outline" size="sm" className="gap-1.5 font-semibold text-xs rounded-xl shadow-xs">
+                        <Link href="/results/publish">
+                            <Megaphone size={14} className="text-primary" /> Publish / Manage Visibility
+                        </Link>
+                    </Button>
+                }
             />
 
             <div className="bg-card rounded-2xl border border-border/80 shadow-xs p-4 sm:p-5">
@@ -803,7 +812,14 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam / Term</Label>
+                        <div className="flex items-center justify-between">
+                            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam / Term</Label>
+                            {selectedExamObj && (
+                                <Badge variant={selectedExamObj.is_published ? "default" : "secondary"} className="text-[9px] py-0 px-1.5 font-bold">
+                                    {selectedExamObj.is_published ? "Published" : "Draft"}
+                                </Badge>
+                            )}
+                        </div>
                         <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setGenerated(false); setResults([]); }}>
                             <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Exam" />

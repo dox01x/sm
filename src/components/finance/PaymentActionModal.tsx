@@ -16,12 +16,9 @@ import { getStatusDetails } from "@/lib/payment/state-machine";
 import { formatTaka } from "@/lib/finance-utils";
 import {
   Loader2,
-  CheckCircle2,
-  AlertCircle,
   RotateCcw,
   ExternalLink,
   ShieldCheck,
-  Ban,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -35,7 +32,9 @@ interface PaymentActionModalProps {
   className?: string;
   status: PaymentStatus | string;
   redirectUrl?: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onSuccess?: (data: any) => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onCheckStatus?: (orderId: string) => Promise<any>;
 }
 
@@ -118,6 +117,7 @@ export function PaymentActionModal({
           }
         }
       }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       toast.error(err?.message || "Status check failed");
     } finally {

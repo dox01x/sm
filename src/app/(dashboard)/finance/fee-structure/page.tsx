@@ -31,6 +31,7 @@ function isPerExam(type: string) {
 export default function FeeStructurePage() {
   const { role: userRole } = useUserRole();
   const [fees, setFees] = useState<FeeStructure[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [classes, setClasses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -62,6 +63,7 @@ export default function FeeStructurePage() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchData(); }, [form.academic_year]);
 
   const handleSubmit = async (e: React.FormEvent) => {

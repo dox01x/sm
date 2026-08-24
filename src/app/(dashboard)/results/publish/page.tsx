@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Clock, ShieldCheck, Megaphone, Eye } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { TableSkeleton } from "@/components/feedback/table-skeleton";
 import type { Exam } from "@/types/exam";
 
 export default function PublishResultsPage() {
@@ -36,9 +37,11 @@ export default function PublishResultsPage() {
     setToggling(exam.id);
     try {
       const supabase = createClient();
+      // Requires supabase/migrations/20260108000000_exams_is_published.sql
+      // (the column is not part of the generated types until applied).
       const { error } = await supabase
         .from("exams")
-        .update({ is_published: nextStatus } as any)
+        .update({ is_published: nextStatus } as unknown as Record<string, never>)
         .eq("id", exam.id);
 
       if (error) throw error;
@@ -47,8 +50,9 @@ export default function PublishResultsPage() {
       setExams((prev) =>
         prev.map((e) => (e.id === exam.id ? { ...e, is_published: nextStatus } : e))
       );
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update publication status.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to update publication status.";
+      toast.error(message);
     } finally {
       setToggling(null);
     }
@@ -79,7 +83,9 @@ export default function PublishResultsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {loading ? (
-          <div className="col-span-full py-16 text-center text-muted-foreground">Loading exams...</div>
+          <div className="col-span-full">
+            <TableSkeleton rows={4} columns={3} />
+          </div>
         ) : exams.length === 0 ? (
           <div className="col-span-full py-16 text-center text-muted-foreground">No exams found.</div>
         ) : (

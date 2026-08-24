@@ -61,6 +61,7 @@ export async function sendSms(phone: string, text: string): Promise<SmsResult> {
     }
 
     return result;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     console.error('[SMS Gateway Error]', error.message);
     return { success: false, message: error.message, gateway };

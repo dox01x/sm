@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useMemo, use } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { Teacher, Room } from "@/lib/database.types";
+import type { Teacher } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

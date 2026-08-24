@@ -2,12 +2,15 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
+import { CommandPalette } from "@/components/layout/command-palette";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { RoleProvider } from "@/lib/hooks/use-user-role";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/rbac";
 
-const AUTH_DISABLED = process.env.AUTH_DISABLED === "true";
+// Dev-only escape hatch — must NEVER disable auth in production builds.
+const AUTH_DISABLED =
+    process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
 
 interface AssignmentQueryRow {
     class_id: string;
@@ -20,7 +23,7 @@ const loadUserContext = cache(async (userId: string) => {
     const supabase = await createServerSupabaseClient();
     const [profileRes, assignmentRes] = await Promise.all([
         supabase.from("profiles").select("role, full_name").eq("id", userId).maybeSingle(),
-        (supabase as any)
+        supabase
             .from("class_teacher_assignments")
             .select("class_id, section_id, classes ( name ), sections ( name )")
             .eq("user_id", userId),
@@ -79,11 +82,32 @@ export default async function DashboardLayout({
             role = context.role;
             fullName = context.fullName;
             assignments = context.assignments;
-        } catch (error: any) {
-            // Re-throw redirect exceptions so Next.js handles navigation properly
-            if (error?.digest?.startsWith("NEXT_REDIRECT")) {
+        } catch (error: unknown) {
+            // Re-throw Next.js control-flow exceptions so the framework handles them.
+            const digest =
+                typeof error === "object" && error !== null && "digest" in error
+                    ? String((error as { digest: unknown }).digest)
+                    : "";
+            if (
+                digest.startsWith("NEXT_REDIRECT") ||
+                digest.startsWith("DYNAMIC_SERVER_USAGE") ||
+                digest.startsWith("NEXT_NOT_FOUND")
+            ) {
                 throw error;
             }
+            // Never fall through to render the protected shell on unexpected errors.
+            console.error("Dashboard layout auth/context failure:", error);
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
+                    <h1 className="text-xl font-semibold text-destructive">Unable to load your session</h1>
+                    <p className="text-sm text-muted-foreground max-w-md">
+                        We could not verify your account. Please try signing in again.
+                    </p>
+                    <a href="/login" className="text-sm font-medium text-primary underline underline-offset-4">
+                        Go to Login
+                    </a>
+                </div>
+            );
         }
     }
 
@@ -107,6 +131,7 @@ export default async function DashboardLayout({
                         </div>
                     </main>
                     <MobileBottomNav />
+                    <CommandPalette />
                 </div>
             </div>
         </RoleProvider>

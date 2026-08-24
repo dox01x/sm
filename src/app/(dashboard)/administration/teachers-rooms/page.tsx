@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Users, Plus, Search } from "lucide-react";
+import { AddressPicker } from "@/components/common/address-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
@@ -33,10 +34,11 @@ export default function TeachersPage() {
     const [submitting, setSubmitting] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
 
-    const [teacherForm, setTeacherForm] = useState({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "" });
+    const [teacherForm, setTeacherForm] = useState({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "", address: "" });
 
     const loadData = useCallback(async () => {
-        const { data } = await supabase.from("teachers").select(TEACHER_COLUMNS).order("name");
+        const { data } = await supabase.from("teachers").select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at").order("name");
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         setTeachers((data as any) || []);
         setLoading(false);
     }, [supabase]);
@@ -58,6 +60,7 @@ export default function TeachersPage() {
                 const { error } = await supabase.from("teachers").update({
                     name: teacherForm.name, phone: teacherForm.phone, email: teacherForm.email,
                     subject_specialty: teacherForm.subject_specialty, designation: teacherForm.designation,
+                    address: teacherForm.address,
                 }).eq("id", teacherForm.id);
                 if (error) { toast.error(error.message); return; }
                 toast.success("Teacher updated");
@@ -65,6 +68,7 @@ export default function TeachersPage() {
                 const { error } = await supabase.from("teachers").insert({
                     name: teacherForm.name, phone: teacherForm.phone, email: teacherForm.email,
                     subject_specialty: teacherForm.subject_specialty, designation: teacherForm.designation,
+                    address: teacherForm.address,
                 });
                 if (error) { toast.error(error.message); return; }
                 toast.success("Teacher added");
@@ -110,7 +114,7 @@ export default function TeachersPage() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                 </div>
-                <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => { setTeacherForm({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "" }); setTeacherDialogOpen(true); }}>
+                <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => { setTeacherForm({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "", address: "" }); setTeacherDialogOpen(true); }}>
                     <Plus size={16} strokeWidth={1.5} className=" mr-1" /> Add Teacher
                 </Button>
             </div>
@@ -164,24 +168,26 @@ export default function TeachersPage() {
 
             {/* Teacher Dialog */}
             <Dialog open={teacherDialogOpen} onOpenChange={setTeacherDialogOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6">
                     <DialogHeader>
-                        <DialogTitle>{teacherForm.id ? "Edit" : "Add"} Teacher</DialogTitle>
+                        <DialogTitle className="text-lg sm:text-xl font-bold">{teacherForm.id ? "Edit" : "Add"} Teacher</DialogTitle>
                     </DialogHeader>
                     <div className="grid gap-4 py-2">
-                        <div className="grid gap-1.5">
-                            <Label>Name *</Label>
-                            <Input value={teacherForm.name} onChange={(e) => setTeacherForm((p) => ({ ...p, name: e.target.value }))} placeholder="Teacher name" />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid gap-1.5">
+                                <Label>Name *</Label>
+                                <Input value={teacherForm.name} onChange={(e) => setTeacherForm((p) => ({ ...p, name: e.target.value }))} placeholder="Teacher name" />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label>Designation / Role</Label>
+                                <Input value={teacherForm.designation} onChange={(e) => setTeacherForm((p) => ({ ...p, designation: e.target.value }))} placeholder="e.g. Senior Teacher" />
+                            </div>
                         </div>
-                        <div className="grid gap-1.5">
-                            <Label>Designation / Role</Label>
-                            <Input value={teacherForm.designation} onChange={(e) => setTeacherForm((p) => ({ ...p, designation: e.target.value }))} placeholder="e.g. Senior Teacher" />
-                        </div>
-                        <div className="grid gap-1.5">
-                            <Label>Subject Specialty</Label>
-                            <Input value={teacherForm.subject_specialty} onChange={(e) => setTeacherForm((p) => ({ ...p, subject_specialty: e.target.value }))} placeholder="e.g. Mathematics" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="grid gap-1.5">
+                                <Label>Subject Specialty</Label>
+                                <Input value={teacherForm.subject_specialty} onChange={(e) => setTeacherForm((p) => ({ ...p, subject_specialty: e.target.value }))} placeholder="e.g. Mathematics" />
+                            </div>
                             <div className="grid gap-1.5">
                                 <Label>Phone</Label>
                                 <Input value={teacherForm.phone} onChange={(e) => setTeacherForm((p) => ({ ...p, phone: e.target.value }))} placeholder="01XXXXXXXXX" />
@@ -191,6 +197,15 @@ export default function TeachersPage() {
                                 <Input value={teacherForm.email} onChange={(e) => setTeacherForm((p) => ({ ...p, email: e.target.value }))} placeholder="email@example.com" />
                             </div>
                         </div>
+
+                        {/* Cascading Address Picker */}
+                        <AddressPicker
+                            value={teacherForm.address}
+                            onChange={(formatted) => setTeacherForm((p) => ({ ...p, address: formatted }))}
+                            idPrefix="teacher-reg"
+                            label="Teacher Address"
+                        />
+
                         <Button onClick={handleSaveTeacher} disabled={submitting} className="mt-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-semibold shadow-none">
                             {submitting ? "Saving..." : teacherForm.id ? "Update" : "Save"}
                         </Button>
@@ -211,6 +226,7 @@ export default function TeachersPage() {
                         email: t.email || "",
                         subject_specialty: t.subject_specialty || "",
                         designation: t.designation || "",
+                        address: (t as any).address || "",
                     });
                     setTeacherDialogOpen(true);
                 }}

@@ -85,6 +85,7 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
 
       // Fetch class teacher assignments if applicable
       if (profile?.role === "class_teacher") {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data: assignmentData } = await (supabase as any)
           .from("class_teacher_assignments")
           .select(`

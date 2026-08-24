@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/api-auth';
 import { ApiResponse } from '@/types/finance';
-import { assertValidTransition } from '@/lib/payment/state-machine';
+import {  } from '@/lib/payment/state-machine';
 
 export async function POST(request: Request) {
   try {
@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       updatePayload.voided_by = user.id;
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = await (supabase as any)
       .from('tuition_payments')
       .update(updatePayload)
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
 
     // 3. Synchronize with payment_orders if exists
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any)
         .from('payment_orders')
         .update({
@@ -82,6 +84,7 @@ export async function POST(request: Request) {
     }
 
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any)
         .from('income_entries')
         .delete()
@@ -92,6 +95,7 @@ export async function POST(request: Request) {
 
     // 5. Record Audit Log
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('finance_audit_logs').insert({
         actor_id: user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
         actor_name: user?.email || 'Staff',

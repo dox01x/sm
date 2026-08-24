@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual, createHash } from "crypto";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isDevAuthDisabled } from "@/lib/api-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -39,24 +41,27 @@ function normalizeGroupName(val: string): string | null {
 }
 
 export async function GET(req: NextRequest) {
-    // API Key / Secret validation (supports query parameter, Bearer token, or x-cron-secret header)
+    // Secret validation (Bearer token or x-cron-secret header). Query-parameter
+    // secrets are accepted ONLY outside production because URLs leak into access logs.
     const { searchParams } = new URL(req.url);
-    const secretParam = searchParams.get("secret");
     const authHeader = req.headers.get("authorization");
     const bearerSecret = authHeader?.toLowerCase().startsWith("bearer ")
         ? authHeader.slice(7).trim()
         : null;
     const headerSecret = req.headers.get("x-cron-secret");
-
-    const providedSecret = secretParam || bearerSecret || headerSecret;
+    const querySecret = process.env.NODE_ENV !== "production" ? searchParams.get("secret") : null;
+    const providedSecret = bearerSecret || headerSecret || querySecret;
 
     const supabase = await createServerSupabaseClient();
 
     if (process.env.CRON_SECRET) {
-        if (providedSecret !== process.env.CRON_SECRET) {
+        // Constant-time comparison to prevent timing attacks.
+        const a = createHash("sha256").update(providedSecret || "").digest();
+        const b = createHash("sha256").update(process.env.CRON_SECRET).digest();
+        if (a.length !== b.length || !timingSafeEqual(a, b)) {
             return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
         }
-    } else if (process.env.AUTH_DISABLED !== "true") {
+    } else if (!isDevAuthDisabled()) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
             return NextResponse.json({ success: false, error: "Unauthorized - CRON_SECRET or Admin session required" }, { status: 401 });

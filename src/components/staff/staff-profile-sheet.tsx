@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Pencil, Shield, Trash2 } from "lucide-react";
+import { Pencil, Shield, Trash2, MapPin } from "lucide-react";
+import { AddressPicker } from "@/components/common/address-picker";
 
 type StaffProfileProps = {
     open: boolean;
@@ -34,13 +35,16 @@ export function StaffProfileSheet({
     const supabase = createClient();
     const [loading, setLoading] = useState(false);
     const [staff, setStaff] = useState<Staff | null>(null);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [salaryConfig, setSalaryConfig] = useState<any>(null);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [salaryPayments, setSalaryPayments] = useState<any[]>([]);
     const [actionForm, setActionForm] = useState({
         name: "",
         phone: "",
         email: "",
         designation: "",
+        address: "",
     });
     const [saving, setSaving] = useState(false);
 
@@ -51,7 +55,7 @@ export function StaffProfileSheet({
             setLoading(true);
             const { data: staffData, error } = await supabase
                 .from("staffs")
-                .select("id,name,phone,email,designation,created_at")
+                .select("id,name,phone,email,designation,address,created_at")
                 .eq("id", staffId)
                 .maybeSingle();
             if (cancelled) return;
@@ -65,6 +69,7 @@ export function StaffProfileSheet({
                 phone: staffData.phone || "",
                 email: staffData.email || "",
                 designation: staffData.designation || "",
+                address: (staffData as any).address || "",
             });
 
             const [configRes, salaryRes] = await Promise.all([
@@ -80,6 +85,7 @@ export function StaffProfileSheet({
         return () => {
             cancelled = true;
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, staffId]);
 
     const salaryNumbers = useMemo(() => {
@@ -106,9 +112,10 @@ export function StaffProfileSheet({
                 phone: actionForm.phone.trim(),
                 email: actionForm.email.trim(),
                 designation: actionForm.designation.trim(),
+                address: actionForm.address.trim(),
             })
             .eq("id", staff.id)
-            .select("id,name,phone,email,designation,created_at")
+            .select("id,name,phone,email,designation,address,created_at")
             .single();
         setSaving(false);
         if (error) {
@@ -174,6 +181,12 @@ export function StaffProfileSheet({
                                             <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Email</p><p className="font-medium">{staff.email || "-"}</p></div>
                                             <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Designation</p><p className="font-medium">{staff.designation || "-"}</p></div>
                                             <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Joined</p><p className="font-medium">{staff.created_at ? new Date(staff.created_at).toLocaleDateString("en-GB") : "-"}</p></div>
+                                            <div className="md:col-span-2 pt-2 border-t border-border/50">
+                                                <p className="text-muted-foreground text-xs uppercase tracking-wider mb-1 flex items-center gap-1">
+                                                    <MapPin size={12} className="text-primary" /> Full Address
+                                                </p>
+                                                <p className="font-medium leading-relaxed">{(staff as any)?.address || "No address provided"}</p>
+                                            </div>
                                         </CardContent>
                                     </Card>
                                 </TabsContent>
@@ -204,6 +217,7 @@ export function StaffProfileSheet({
                                         <CardHeader><CardTitle className="text-sm">Recent Payments</CardTitle></CardHeader>
                                         <CardContent className="space-y-3">
                                             {salaryPayments.length === 0 && <p className="text-sm text-muted-foreground font-medium">No salary history.</p>}
+                                            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                                             {salaryPayments.map((s: any) => (
                                                 <div key={s.id} className="flex items-center justify-between border-b border-border/40 pb-3 last:border-0 last:pb-0 text-sm">
                                                     <div className="flex flex-col gap-1">
@@ -223,12 +237,23 @@ export function StaffProfileSheet({
                                 <TabsContent value="actions" className="space-y-4">
                                     <Card>
                                         <CardHeader><CardTitle className="text-sm">Update Profile</CardTitle></CardHeader>
-                                        <CardContent className="grid md:grid-cols-2 gap-4">
-                                            <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
-                                            <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
-                                            <div className="space-y-1"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
-                                            <div className="space-y-1"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
-                                            <div className="md:col-span-2 mt-2">
+                                        <CardContent className="space-y-4">
+                                            <div className="grid md:grid-cols-2 gap-4">
+                                                <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
+                                            </div>
+
+                                            {/* Structured Address Picker */}
+                                            <AddressPicker
+                                                value={actionForm.address}
+                                                onChange={(formatted) => setActionForm((p) => ({ ...p, address: formatted }))}
+                                                idPrefix="staff-profile-edit"
+                                                label="Staff Address"
+                                            />
+
+                                            <div className="mt-2">
                                                 <Button onClick={handleSaveInline} disabled={saving}>{saving ? "Saving..." : "Save Changes"}</Button>
                                             </div>
                                         </CardContent>

@@ -14,7 +14,9 @@ export default function ResultDetailPage({
   params: Promise<{ resultId: string }>;
 }) {
   const { resultId } = use(params);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [student, setStudent] = useState<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [marks, setMarks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 

@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Briefcase, Plus, Search } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
+import { Briefcase, Plus, Search, MapPin } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { AddressPicker } from "@/components/common/address-picker";
 import dynamic from "next/dynamic";
 const StaffProfileSheet = dynamic(
     () => import("@/components/staff/staff-profile-sheet").then((m) => m.StaffProfileSheet),
@@ -32,10 +33,11 @@ export default function StaffPage() {
     const [submitting, setSubmitting] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
 
-    const [staffForm, setStaffForm] = useState({ id: "", name: "", phone: "", email: "", designation: "" });
+    const [staffForm, setStaffForm] = useState({ id: "", name: "", phone: "", email: "", designation: "", address: "" });
 
     const loadData = useCallback(async () => {
-        const { data } = await supabase.from("staffs").select(STAFF_COLUMNS).order("name");
+        const { data } = await supabase.from("staffs").select("id,name,phone,email,designation,address,created_at").order("name");
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         setStaffList((data as any) || []);
         setLoading(false);
     }, [supabase]);
@@ -56,14 +58,14 @@ export default function StaffPage() {
             if (staffForm.id) {
                 const { error } = await supabase.from("staffs").update({
                     name: staffForm.name, phone: staffForm.phone, email: staffForm.email,
-                    designation: staffForm.designation,
+                    designation: staffForm.designation, address: staffForm.address,
                 }).eq("id", staffForm.id);
                 if (error) { toast.error(error.message); return; }
                 toast.success("Staff updated");
             } else {
                 const { error } = await supabase.from("staffs").insert({
                     name: staffForm.name, phone: staffForm.phone, email: staffForm.email,
-                    designation: staffForm.designation,
+                    designation: staffForm.designation, address: staffForm.address,
                 });
                 if (error) { toast.error(error.message); return; }
                 toast.success("Staff added");
@@ -109,7 +111,7 @@ export default function StaffPage() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                 </div>
-                <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "" }); setStaffDialogOpen(true); }}>
+                <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}>
                     <Plus size={16} strokeWidth={1.5} className=" mr-1" /> Add Staff
                 </Button>
             </div>
@@ -156,20 +158,22 @@ export default function StaffPage() {
 
             {/* Staff Dialog */}
             <Dialog open={staffDialogOpen} onOpenChange={setStaffDialogOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6">
                     <DialogHeader>
-                        <DialogTitle>{staffForm.id ? "Edit" : "Add"} Staff</DialogTitle>
+                        <DialogTitle className="text-lg sm:text-xl font-bold">{staffForm.id ? "Edit" : "Add"} Staff</DialogTitle>
                     </DialogHeader>
                     <div className="grid gap-4 py-2">
-                        <div className="grid gap-1.5">
-                            <Label>Name *</Label>
-                            <Input value={staffForm.name} onChange={(e) => setStaffForm((p) => ({ ...p, name: e.target.value }))} placeholder="Staff member name" />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid gap-1.5">
+                                <Label>Name *</Label>
+                                <Input value={staffForm.name} onChange={(e) => setStaffForm((p) => ({ ...p, name: e.target.value }))} placeholder="Staff member name" />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label>Designation / Role</Label>
+                                <Input value={staffForm.designation} onChange={(e) => setStaffForm((p) => ({ ...p, designation: e.target.value }))} placeholder="e.g. Accountant, Guard, Peon" />
+                            </div>
                         </div>
-                        <div className="grid gap-1.5">
-                            <Label>Designation / Role</Label>
-                            <Input value={staffForm.designation} onChange={(e) => setStaffForm((p) => ({ ...p, designation: e.target.value }))} placeholder="e.g. Accountant, Guard, Peon" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="grid gap-1.5">
                                 <Label>Phone</Label>
                                 <Input value={staffForm.phone} onChange={(e) => setStaffForm((p) => ({ ...p, phone: e.target.value }))} placeholder="01XXXXXXXXX" />
@@ -179,6 +183,15 @@ export default function StaffPage() {
                                 <Input value={staffForm.email} onChange={(e) => setStaffForm((p) => ({ ...p, email: e.target.value }))} placeholder="email@example.com" />
                             </div>
                         </div>
+
+                        {/* Cascading Address Picker */}
+                        <AddressPicker
+                            value={staffForm.address}
+                            onChange={(formatted) => setStaffForm((p) => ({ ...p, address: formatted }))}
+                            idPrefix="staff-reg"
+                            label="Staff Address"
+                        />
+
                         <Button onClick={handleSaveStaff} disabled={submitting} className="mt-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-semibold shadow-none">
                             {submitting ? "Saving..." : staffForm.id ? "Update" : "Save"}
                         </Button>
@@ -198,6 +211,7 @@ export default function StaffPage() {
                         phone: s.phone || "",
                         email: s.email || "",
                         designation: s.designation || "",
+                        address: (s as any).address || "",
                     });
                     setStaffDialogOpen(true);
                 }}

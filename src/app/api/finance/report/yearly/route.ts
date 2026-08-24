@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
 import { ApiResponse, YearlyReport } from '@/types/finance';
 import { roundCurrency } from '@/lib/finance-utils';
 
@@ -11,7 +11,7 @@ interface EntryRow {
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 

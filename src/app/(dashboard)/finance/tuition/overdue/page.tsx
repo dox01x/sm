@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,9 @@ import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import Link from 'next/link';
 
 export default function OverdueTuitionPage() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [classes, setClasses] = useState<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [overdueList, setOverdueList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [sendingReminders, setSendingReminders] = useState<string[]>([]);
@@ -35,6 +37,7 @@ export default function OverdueTuitionPage() {
       if (data) setClasses(data);
     };
     fetchClasses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadOverdue = async () => {

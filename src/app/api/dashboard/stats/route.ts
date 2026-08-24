@@ -23,8 +23,10 @@ export async function GET(request: NextRequest) {
     if (auth instanceof NextResponse) return auth;
     const { user, supabase } = auth;
 
-    // Determine user role and class teacher assignments
-    let role: UserRole = "admin";
+    // Determine user role and class teacher assignments.
+    // Least-privilege default: an unknown role is treated as class_teacher,
+    // never as admin.
+    let role: UserRole = "class_teacher";
     let assignments: { class_id: string; section_id: string; class_name?: string; section_name?: string }[] = [];
 
     const { data: profile } = await supabase
@@ -38,13 +40,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (role === "class_teacher") {
-      const { data: assignmentData } = await (supabase as any)
+      const { data: assignmentData } = await supabase
         .from("class_teacher_assignments")
         .select("class_id, section_id, classes(name), sections(name)")
         .eq("user_id", user.id);
 
       if (assignmentData) {
-        assignments = assignmentData.map((a: any) => ({
+        assignments = assignmentData.map((a) => ({
           class_id: a.class_id,
           section_id: a.section_id,
           class_name: a.classes?.name,

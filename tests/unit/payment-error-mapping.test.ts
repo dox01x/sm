@@ -46,6 +46,7 @@ function runErrorMappingTests() {
 
 try {
   runErrorMappingTests();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 } catch (e: any) {
   console.error("❌ Error Mapping Test Failed:", e.message);
   process.exit(1);

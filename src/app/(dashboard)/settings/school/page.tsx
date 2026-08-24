@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Building2, Save, Upload } from "lucide-react";
+import { ArrowLeft, Building2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ export default function SchoolSettingsPage() {
         if (data.address) setAddress(data.address);
         if (data.phone) setPhone(data.phone);
         if (data.email) setEmail(data.email);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const year = (data as any).current_academic_year || (data as any).academic_year;
         if (year) setAcademicYear(year);
       }
@@ -44,6 +45,7 @@ export default function SchoolSettingsPage() {
     try {
       const supabase = createClient();
       if (existingId) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await (supabase as any).from("school_info").update({
           name: schoolName,
           address,
@@ -53,6 +55,7 @@ export default function SchoolSettingsPage() {
         }).eq("id", existingId);
         if (error) throw error;
       } else {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data: inserted, error } = await (supabase as any).from("school_info").insert([
           {
             name: schoolName,
@@ -67,6 +70,7 @@ export default function SchoolSettingsPage() {
       }
       invalidateMasterCache("schoolInfo");
       toast.success("School information saved successfully!");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       toast.error(err.message || "Failed to save settings.");
     } finally {

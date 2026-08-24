@@ -51,6 +51,7 @@ export default function IncomePage() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchData(); }, [dateFrom, dateTo]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -170,7 +171,7 @@ export default function IncomePage() {
             <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
           </div>
           <Button onClick={fetchData} disabled={loading} className="w-full md:w-auto h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-none px-6">Apply</Button>
-          <Button variant="outline" onClick={() => { setDateFrom(''); setDateTo(''); setTimeout(fetchData, 100); }} className="w-full md:w-auto h-11 rounded-xl border-border bg-background hover:bg-muted text-foreground font-bold shadow-none px-6">Clear</Button>
+          <Button variant="outline" onClick={() => { setDateFrom(''); setDateTo(''); }} className="w-full md:w-auto h-11 rounded-xl border-border bg-background hover:bg-muted text-foreground font-bold shadow-none px-6">Clear</Button>
           <div className="w-full md:w-auto md:ml-auto flex items-center justify-center md:justify-start gap-2 bg-primary text-primary-foreground px-5 h-11 rounded-xl shadow-none mt-4 md:mt-0">
             <TrendUp size={16} strokeWidth={2} className="text-muted-foreground/60" />
             <span className="text-sm font-black font-mono">Total: {formatTaka(totalIncome)}</span>

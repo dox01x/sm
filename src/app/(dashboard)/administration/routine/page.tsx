@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { CalendarCheck, Trash2 as Trash, AlertCircle as WarningCircle, Printer, Users, LayoutGrid as GridFour, AlertTriangle as Warning, Plus } from "lucide-react";
@@ -106,6 +107,7 @@ export default function RoutinePage() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [conflictWarnings, setConflictWarnings] = useState<string[]>([]);
+    const [reassignInfo, setReassignInfo] = useState<{ subjectName: string; from: string; to: string } | null>(null);
 
     // For teacher view editing, we need to pick class+section
     const [dialogClassId, setDialogClassId] = useState("");
@@ -132,6 +134,7 @@ export default function RoutinePage() {
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("teachers").select(TEACHER_COLUMNS).eq("employee_type", "teacher").order("name"),
                 fetch("/api/administration/routine/settings").then((r) => r.json()),
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
                 supabase.from("sections").select(SECTION_COLUMNS),
                 supabase.from("subjects").select(SUBJECT_COLUMNS),
@@ -148,6 +151,7 @@ export default function RoutinePage() {
 
     useEffect(() => {
         (async () => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const { data } = await (supabase as any).from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
             setAllRoutines(data || []);
         })();
@@ -265,19 +269,17 @@ export default function RoutinePage() {
             return;
         }
 
-        // Check if same subject is already assigned to a different teacher in the same class+section
         if (!skipDuplicateCheck) {
             const existingForSubject = allRoutines.find(
                 (r) => r.class_id === classId && r.section_id === sectionId && r.subject_id === formData.subject_id && r.teacher_id !== formData.teacher_id && r.id !== formData.id
             );
             if (existingForSubject) {
-                const currentTeacherName = getName(teachers, existingForSubject.teacher_id);
-                const newTeacherName = getName(teachers, formData.teacher_id);
-                const subjectName = getName(allSubjects, formData.subject_id);
-                const confirmed = window.confirm(
-                    `"${subjectName}" is currently assigned to "${currentTeacherName}".\n\nDo you want to change the teacher to "${newTeacherName}"?`
-                );
-                if (!confirmed) return;
+                setReassignInfo({
+                    subjectName: getName(allSubjects, formData.subject_id),
+                    from: getName(teachers, existingForSubject.teacher_id),
+                    to: getName(teachers, formData.teacher_id),
+                });
+                return;
             }
         }
 
@@ -600,6 +602,7 @@ ${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
             {/* Print Header with School Info */}
             <div className="print-header">
                 {schoolInfo?.logo_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={schoolInfo.logo_url} alt="Logo" />
                 )}
                 <h2>{schoolInfo?.name || "School Name"}</h2>
@@ -984,6 +987,19 @@ ${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
                     background: hsl(0 72% 50% / 0.1);
                 }
             `}</style>
+
+            <ConfirmDialog
+                open={reassignInfo !== null}
+                onOpenChange={(open) => { if (!open) setReassignInfo(null); }}
+                title="Subject already assigned"
+                description={
+                    reassignInfo
+                        ? `"${reassignInfo.subjectName}" is currently assigned to "${reassignInfo.from}". Change the teacher to "${reassignInfo.to}"?`
+                        : ""
+                }
+                confirmLabel="Change teacher"
+                onConfirm={() => { setReassignInfo(null); void handleSave(true); }}
+            />
         </div>
     );
 }
