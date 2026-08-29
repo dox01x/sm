@@ -12,10 +12,11 @@ import { toast } from "sonner";
 import { FeeStructure, FeeType } from '@/types/finance';
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Settings as Gear, Plus, Loader2 as SpinnerGap, Trash, Pencil, Check, X, Calendar as CalendarBlank, ClipboardList as ClipboardText } from "lucide-react";
+import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
-
 import { useUserRole } from '@/lib/hooks/use-user-role';
+import { PageHeader } from '@/components/layout/page-header';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 const MONTHLY_TYPES = ['tuition', 'hostel', 'transport', 'boarding'];
 const PER_EXAM_TYPES = ['mct_exam', 'semester_exam'];
@@ -38,6 +39,12 @@ export default function FeeStructurePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState('');
 
+  const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; id: string | null; loading: boolean }>({
+    open: false,
+    id: null,
+    loading: false,
+  });
+
   const [form, setForm] = useState({
     class_name: '',
     fee_type: '' as FeeType | '',
@@ -57,7 +64,7 @@ export default function FeeStructurePage() {
       const data = await res.json();
       if (data.success) setFees(data.data);
     } catch {
-      toast.error('Failed to load data.');
+      toast.error('Failed to load fee structure data.');
     } finally {
       setLoading(false);
     }
@@ -69,7 +76,8 @@ export default function FeeStructurePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.class_name || !form.fee_type || !form.amount || !form.academic_year) {
-      toast.error("Please fill all required fields"); return;
+      toast.error("Please fill all required fields");
+      return;
     }
     setSubmitting(true);
     try {
@@ -80,28 +88,44 @@ export default function FeeStructurePage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success("Fee structure added");
+        toast.success("Fee structure configuration saved");
         setForm(prev => ({ ...prev, amount: '', description: '', fee_type: '' }));
         fetchData();
       } else {
-        toast.error(data.error || "Failed to add");
+        toast.error(data.error || "Failed to add fee");
       }
-    } catch { toast.error("An error occurred"); }
-    finally { setSubmitting(false); }
+    } catch {
+      toast.error("An error occurred");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this fee?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirm.id) return;
+    setDeleteConfirm(prev => ({ ...prev, loading: true }));
     try {
-      const res = await fetch(`/api/finance/fee-structure?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/finance/fee-structure?id=${deleteConfirm.id}`, { method: 'DELETE' });
       const data = await res.json();
-      if (data.success) { toast.success("Deleted"); fetchData(); }
-      else toast.error(data.error || "Failed to delete");
-    } catch { toast.error("Error"); }
+      if (data.success) {
+        toast.success("Fee structure item deleted");
+        setDeleteConfirm({ open: false, id: null, loading: false });
+        fetchData();
+      } else {
+        toast.error(data.error || "Failed to delete fee item");
+        setDeleteConfirm(prev => ({ ...prev, loading: false }));
+      }
+    } catch {
+      toast.error("An error occurred while deleting");
+      setDeleteConfirm(prev => ({ ...prev, loading: false }));
+    }
   };
 
-  const handlePencilSimple = async (id: string) => {
-    if (!editAmount || isNaN(Number(editAmount))) { toast.error("Invalid amount"); return; }
+  const handleSaveEdit = async (id: string) => {
+    if (!editAmount || isNaN(Number(editAmount))) {
+      toast.error("Please enter a valid amount");
+      return;
+    }
     try {
       const res = await fetch('/api/finance/fee-structure', {
         method: 'PUT',
@@ -109,9 +133,16 @@ export default function FeeStructurePage() {
         body: JSON.stringify({ id, amount: parseFloat(editAmount) })
       });
       const data = await res.json();
-      if (data.success) { toast.success("Updated"); setEditingId(null); fetchData(); }
-      else toast.error(data.error || "Failed");
-    } catch { toast.error("Error"); }
+      if (data.success) {
+        toast.success("Fee rate updated");
+        setEditingId(null);
+        fetchData();
+      } else {
+        toast.error(data.error || "Failed to update fee rate");
+      }
+    } catch {
+      toast.error("An error occurred");
+    }
   };
 
   // Group fees by class
@@ -123,102 +154,141 @@ export default function FeeStructurePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground  mb-1">Fee Structure</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Configure class-wise fee amounts for the academic year.</p>
-      </div>
+      <PageHeader
+        icon={CircleDollarSign}
+        iconBg="bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
+        title="Fee Structure Management"
+        subtitle="Configure institutional tuition rates, examination fees, and session charges by grade."
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Form */}
-        <Card className="lg:col-span-4 border border-border shadow-none rounded-xl h-fit overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border">
-            <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2"><Plus size={20} strokeWidth={2.5} /> Add New Fee</CardTitle>
-            <CardDescription className="font-bold text-muted-foreground">Define fee components for each class</CardDescription>
+        {/* Form Card */}
+        <Card className="lg:col-span-4 border-border shadow-xs rounded-xl h-fit overflow-hidden">
+          <CardHeader className="bg-muted/30 border-b border-border py-4">
+            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+              <Plus size={16} strokeWidth={2} /> Add Fee Item
+            </CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
+              Define fee amount and schedule for specific class
+            </CardDescription>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5">
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Active Academic Year</Label>
-                <Input value={form.academic_year} onChange={e => setForm({...form, academic_year: e.target.value})} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-muted-foreground">Academic Session</Label>
+                <Input
+                  value={form.academic_year}
+                  onChange={e => setForm({...form, academic_year: e.target.value})}
+                  className="h-10 rounded-xl bg-background border-border text-xs"
+                />
               </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Class *</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-muted-foreground">Class / Grade *</Label>
                 <Select value={form.class_name} onValueChange={v => setForm({...form, class_name: v})}>
-                  <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue placeholder="Select class" /></SelectTrigger>
-                  <SelectContent className="border-border rounded-xl shadow-md">
-                    {classes.map(c => <SelectItem key={c.id} value={c.name} className="rounded-lg font-medium">{c.name}</SelectItem>)}
+                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                    <SelectValue placeholder="Select class" />
+                  </SelectTrigger>
+                  <SelectContent className="border-border rounded-xl">
+                    {classes.map(c => (
+                      <SelectItem key={c.id} value={c.name} className="text-xs">{c.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Fee Type *</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-muted-foreground">Fee Type *</Label>
                 <Select value={form.fee_type} onValueChange={v => setForm({...form, fee_type: v as FeeType})}>
-                  <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue placeholder="Select type" /></SelectTrigger>
-                  <SelectContent className="border-border rounded-xl shadow-md">
-                    <SelectItem value="tuition" className="rounded-lg font-medium">Tuition Fee (Monthly)</SelectItem>
-                    <SelectItem value="admission" className="rounded-lg font-medium">Admission Fee (Yearly)</SelectItem>
-                    <SelectItem value="mct_exam" className="rounded-lg font-medium">MCT Exam Fee (Per Exam)</SelectItem>
-                    <SelectItem value="semester_exam" className="rounded-lg font-medium">Semester Exam Fee (Per Exam)</SelectItem>
-                    <SelectItem value="sports" className="rounded-lg font-medium">Sports Fee (Yearly)</SelectItem>
-                    <SelectItem value="library" className="rounded-lg font-medium">Library Fee (Yearly)</SelectItem>
-                    <SelectItem value="book" className="rounded-lg font-medium">Book Fee (Yearly)</SelectItem>
-                    <SelectItem value="hostel" className="rounded-lg font-medium">Hostel Fee (Monthly)</SelectItem>
-                    <SelectItem value="other" className="rounded-lg font-medium">Other</SelectItem>
+                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                    <SelectValue placeholder="Select fee type" />
+                  </SelectTrigger>
+                  <SelectContent className="border-border rounded-xl">
+                    <SelectItem value="tuition" className="text-xs">Tuition Fee (Monthly)</SelectItem>
+                    <SelectItem value="session" className="text-xs">Session / Admission Fee (Yearly)</SelectItem>
+                    <SelectItem value="mct_exam" className="text-xs">MCT Exam Fee (Per Exam)</SelectItem>
+                    <SelectItem value="semester_exam" className="text-xs">Semester Exam Fee (Per Exam)</SelectItem>
+                    <SelectItem value="hostel" className="text-xs">Hostel Fee (Monthly)</SelectItem>
+                    <SelectItem value="transport" className="text-xs">Transport Fee (Monthly)</SelectItem>
+                    <SelectItem value="boarding" className="text-xs">Boarding Fee (Monthly)</SelectItem>
+                    <SelectItem value="other" className="text-xs">Other Custom Fee</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Amount (TK) *</Label>
-                <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} placeholder="0" className="h-11 rounded-xl bg-muted border-0 font-mono font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
-              </div>
+
               {form.fee_type === 'other' && (
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Fee Name *</Label>
-                  <Input value={form.description} onChange={e => setForm({...form, description: e.target.value})} placeholder="e.g. Field Trip" className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">Custom Fee Name *</Label>
+                  <Input
+                    value={form.description}
+                    onChange={e => setForm({...form, description: e.target.value})}
+                    placeholder="e.g., Computer Lab Fee"
+                    className="h-10 rounded-xl bg-background border-border text-xs"
+                  />
                 </div>
               )}
-              <div className="flex flex-col gap-2 mt-4">
-                <Button type="submit" className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none" disabled={submitting || (userRole !== 'admin' && userRole !== 'super_admin')}>
-                  {submitting ? <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <Plus size={16} strokeWidth={2.5} className="mr-2" />}
-                  Add Fee
-                </Button>
-                {userRole !== 'admin' && userRole !== 'super_admin' && <p className="text-[10px] font-bold text-red-500 text-center uppercase tracking-widest mt-1">Only Admin can add fees</p>}
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-muted-foreground">Rate Amount (৳) *</Label>
+                <Input
+                  type="number"
+                  step="1"
+                  value={form.amount}
+                  onChange={e => setForm({...form, amount: e.target.value})}
+                  placeholder="0"
+                  className="h-10 rounded-xl bg-background border-border font-mono text-xs font-bold"
+                />
               </div>
+
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-10 rounded-xl font-semibold bg-primary text-primary-foreground text-xs shadow-xs"
+              >
+                {submitting ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
+                Save Fee Configuration
+              </Button>
             </form>
           </CardContent>
         </Card>
 
-        {/* Fee List */}
+        {/* Existing Classes Fee Breakdown */}
         <div className="lg:col-span-8 space-y-4">
-          <Card className="border border-border shadow-none rounded-xl overflow-hidden">
-            <CardHeader className="border-b border-border bg-muted/30 pb-4">
-              <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2"><Gear size={20} strokeWidth={2.5} className="text-foreground" /> Configured Fees ({form.academic_year})</CardTitle>
+          <Card className="border-border shadow-xs rounded-xl overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b border-border py-3 px-5 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm font-bold text-foreground">Current Schedule of Fees</CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">Active rates for session {form.academic_year}</CardDescription>
+              </div>
+              <Badge variant="outline" className="bg-background text-xs font-semibold text-foreground">
+                {Object.keys(grouped).length} Grades Configured
+              </Badge>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="p-5">
               {loading ? (
-                <div className="flex justify-center p-8"><SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
+                <div className="text-center py-12">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto text-primary" />
+                </div>
               ) : Object.keys(grouped).length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border rounded-xl">
-                  <Gear size={40} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
-                  <p className="font-bold">No fee structures configured</p>
-                  <p className="text-xs font-bold text-muted-foreground/60 mt-1">Add fees using the form on the left</p>
+                <div className="text-center py-12 text-xs font-medium text-muted-foreground">
+                  No fee schedule configured for academic year {form.academic_year}. Use the form to configure classes.
                 </div>
               ) : (
-                <div className="space-y-8">
+                <div className="space-y-5">
                   {Object.entries(grouped).map(([className, items]) => (
-                    <div key={className}>
-                      <div className="flex items-center gap-2 mb-3">
-                        <h3 className="text-sm font-bold text-foreground">{className}</h3>
-                        <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[9px] uppercase font-bold tracking-widest px-2 py-0.5 rounded-md shadow-none">{items.length} fees</Badge>
+                    <div key={className} className="space-y-2">
+                      <div className="flex items-center justify-between pb-1 border-b border-border">
+                        <span className="text-xs font-bold text-foreground">{className}</span>
+                        <span className="text-[11px] text-muted-foreground font-medium">
+                          {items.length} {items.length === 1 ? 'component' : 'components'}
+                        </span>
                       </div>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-lg overflow-hidden">
                         <Table>
                           <TableHeader>
                             <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
-                              <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Fee Type</TableHead>
-                              <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Frequency</TableHead>
-                              <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right">Amount</TableHead>
-                              <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right w-24">Actions</TableHead>
+                              <TableHead className="text-xs font-semibold text-muted-foreground">Fee Type</TableHead>
+                              <TableHead className="text-xs font-semibold text-muted-foreground">Frequency</TableHead>
+                              <TableHead className="text-xs font-semibold text-muted-foreground text-right">Amount</TableHead>
+                              <TableHead className="text-xs font-semibold text-muted-foreground text-right w-20">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -227,21 +297,21 @@ export default function FeeStructurePage() {
                               const isEditing = editingId === f.id;
                               return (
                                 <TableRow key={f.id} className="group border-border hover:bg-muted/30">
-                                  <TableCell className="font-bold text-foreground text-xs capitalize">
+                                  <TableCell className="font-medium text-foreground text-xs capitalize">
                                     {f.fee_type === 'other' && f.description ? f.description : f.fee_type.replace('_', ' ')} Fee
                                   </TableCell>
                                   <TableCell>
                                     {monthly ? (
-                                      <Badge className="bg-muted text-muted-foreground rounded-md font-bold uppercase tracking-widest px-2 py-0.5 text-[9px] shadow-none gap-1 border-0">
-                                        <CalendarBlank className="w-3 h-3" /> Monthly
+                                      <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
+                                        <Calendar className="w-3 h-3" /> Monthly
                                       </Badge>
                                     ) : isPerExam(f.fee_type) ? (
-                                      <Badge className="bg-muted text-muted-foreground rounded-md font-bold uppercase tracking-widest px-2 py-0.5 text-[9px] shadow-none gap-1 border-0">
-                                        <ClipboardText className="w-3 h-3" /> Per Exam
+                                      <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
+                                        <ClipboardList className="w-3 h-3" /> Per Exam
                                       </Badge>
                                     ) : (
-                                      <Badge className="bg-muted text-muted-foreground rounded-md font-bold uppercase tracking-widest px-2 py-0.5 text-[9px] shadow-none gap-1 border-0">
-                                        <CalendarBlank size={12} strokeWidth={2} /> Yearly
+                                      <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
+                                        <Calendar className="w-3 h-3" /> Yearly
                                       </Badge>
                                     )}
                                   </TableCell>
@@ -251,33 +321,45 @@ export default function FeeStructurePage() {
                                         type="number"
                                         value={editAmount}
                                         onChange={e => setEditAmount(e.target.value)}
-                                        className="w-24 h-8 rounded-lg bg-muted border border-border font-mono font-bold text-sm px-2 text-right focus:ring-1 focus:ring-ring/30 shadow-none ml-auto"
+                                        className="w-24 h-7 text-xs rounded-md bg-background border-border font-mono font-bold px-2 text-right ml-auto"
                                         autoFocus
                                       />
                                     ) : (
-                                      <span className="font-mono font-black text-foreground">{formatTaka(f.amount)}</span>
+                                      <span className="font-mono font-bold text-xs text-foreground">{formatTaka(f.amount)}</span>
                                     )}
                                   </TableCell>
                                   <TableCell className="text-right">
                                     {isEditing ? (
                                       <div className="flex gap-1 justify-end">
-                                        <Button size="icon" variant="ghost" className="h-8 w-8 text-foreground hover:bg-muted rounded-lg" onClick={() => handlePencilSimple(f.id)}>
-                                          <Check size={14} strokeWidth={2} />
+                                        <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md hover:bg-muted" onClick={() => handleSaveEdit(f.id)}>
+                                          <Check size={13} strokeWidth={2} />
                                         </Button>
-                                        <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:bg-muted rounded-lg" onClick={() => setEditingId(null)}>
-                                          <X size={14} strokeWidth={2} />
+                                        <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md hover:bg-muted text-muted-foreground" onClick={() => setEditingId(null)}>
+                                          <X size={13} strokeWidth={2} />
                                         </Button>
                                       </div>
                                     ) : (
                                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                                         {(userRole === 'admin' || userRole === 'super_admin') && (
-                                          <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg" onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}>
-                                            <Pencil className="w-4 h-4" />
+                                          <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+                                            onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
+                                            title="Edit Rate"
+                                          >
+                                            <Pencil className="w-3 h-3" />
                                           </Button>
                                         )}
                                         {(userRole === 'admin' || userRole === 'super_admin') && (
-                                          <Button size="icon" variant="ghost" className="h-8 w-8 text-red-500 hover:bg-red-50 hover:text-red-600 rounded-lg" onClick={() => handleDelete(f.id)}>
-                                            <Trash size={14} strokeWidth={2} />
+                                          <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                            onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
+                                            title="Delete Component"
+                                          >
+                                            <Trash2 size={13} strokeWidth={1.8} />
                                           </Button>
                                         )}
                                       </div>
@@ -297,6 +379,17 @@ export default function FeeStructurePage() {
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteConfirm.open}
+        onOpenChange={(open) => setDeleteConfirm(prev => ({ ...prev, open }))}
+        title="Delete Fee Structure Item"
+        description="Are you sure you want to remove this fee component? This will affect future fee calculations for this grade."
+        confirmLabel="Delete Item"
+        variant="destructive"
+        loading={deleteConfirm.loading}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

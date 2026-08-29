@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { CLASS_COLUMNS, SECTION_COLUMNS } from "@/lib/supabase/select-columns";
 import type { Class, Section } from "@/lib/database.types";
@@ -17,12 +18,11 @@ import {
     DialogClose,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Pencil, Trash2 as Trash, Building2 as Buildings, Layers as Stack, School } from "lucide-react";
+import { Plus, Pencil, Trash2 as Trash, Building2 as Buildings, Layers as Stack, School, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { ConnectionBanner } from "@/components/connection-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 
 export default function ClassesPage() {
@@ -215,7 +215,7 @@ export default function ClassesPage() {
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <Label htmlFor="numericValue">Sort Order (Numeric)</Label>
+                                <Label htmlFor="numericValue">Numeric Value</Label>
                                 <Input
                                     id="numericValue"
                                     type="number"
@@ -294,7 +294,7 @@ export default function ClassesPage() {
                     {classes.map((cls) => (
                         <Card
                             key={cls.id}
-                            className="group hover:border-primary/40 transition-all duration-150 rounded-2xl"
+                            className="group hover:border-primary/40 transition-all duration-150 rounded-xl shadow-xs"
                         >
                             <CardHeader className="flex flex-row items-start justify-between pb-3 gap-2">
                                 <div className="flex items-center gap-3 min-w-0">
@@ -302,13 +302,22 @@ export default function ClassesPage() {
                                         <Buildings size={18} strokeWidth={2} />
                                     </div>
                                     <div className="min-w-0">
-                                        <CardTitle className="text-base truncate">{cls.name}</CardTitle>
+                                        <CardTitle className="text-base truncate">
+                                            <Link href={`/classes/${cls.id}`} className="hover:text-primary transition-colors">
+                                                {cls.name}
+                                            </Link>
+                                        </CardTitle>
                                         <p className="text-xs text-muted-foreground mt-0.5">
                                             {cls.sections.length} {cls.sections.length === 1 ? "Section" : "Sections"}
                                         </p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
+                                    <Button asChild variant="ghost" size="icon-xs" title="View Class Roster">
+                                        <Link href={`/classes/${cls.id}`}>
+                                            <Users className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+                                        </Link>
+                                    </Button>
                                     <Button
                                         variant="ghost"
                                         size="icon-xs"
@@ -383,7 +392,7 @@ export default function ClassesPage() {
             {loading && (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {[1, 2, 3].map((i) => (
-                        <Card key={i} className="rounded-2xl">
+                        <Card key={i} className="rounded-xl shadow-xs">
                             <CardHeader>
                                 <div className="h-6 w-32 bg-muted animate-pulse rounded-lg" />
                             </CardHeader>

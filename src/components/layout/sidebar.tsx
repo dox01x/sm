@@ -16,7 +16,7 @@ import {
 import { useState, useEffect, useCallback, useMemo, memo } from "react";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible, ROLE_LABELS_EN } from "@/lib/rbac";
-import { NAV_GROUPS, isActive, type NavItem, type NavGroup } from "./nav-config";
+import { NAV_GROUPS, isActive, type NavItem, type NavGroup } from "@/config/navigation";
 import { NotificationPopover, UserDropdown } from "./header";
 import { MobileSearchTrigger } from "./command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";

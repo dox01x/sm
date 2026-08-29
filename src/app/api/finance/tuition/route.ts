@@ -1,15 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ApiResponse, TuitionPayment } from '@/types/finance';
 import { requireRole } from '@/lib/api-auth';
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isPaymentVoid(p: any): boolean {
-  if (!p) return false;
-  if (p.status === 'void') return true;
-  if (typeof p.note === 'string' && p.note.startsWith('[VOIDED')) return true;
-  if (typeof p.void_reason === 'string' && p.void_reason.length > 0) return true;
-  return false;
-}
+import { isPaymentVoid } from '@/lib/finance-utils';
 
 export async function GET(request: Request) {
   try {

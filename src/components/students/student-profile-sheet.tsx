@@ -20,7 +20,7 @@ const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
 import { toast } from "sonner";
 import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, MapPin, School } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
-import { formatTaka } from "@/lib/finance-utils";
+import { formatTaka, isPaymentVoid } from "@/lib/finance-utils";
 import { AddressPicker } from "@/components/common/address-picker";
 
 type Props = {
@@ -77,13 +77,6 @@ const getExamCategory = (exam?: Exam | null): ExamCategory => {
     return "standalone";
 };
 
-function isPaymentVoid(p: any): boolean {
-    if (!p) return false;
-    if (p.status === 'void') return true;
-    if (typeof p.note === 'string' && p.note.startsWith('[VOIDED')) return true;
-    if (typeof p.void_reason === 'string' && p.void_reason.length > 0) return true;
-    return false;
-}
 
 interface MasterData {
     classes: Class[];
@@ -142,7 +135,7 @@ export async function prefetchStudentProfile(studentId: string) {
     try {
         const supabase = createClient();
         const [studentRes, resultRes, attendanceRes, feeRes, marksRes] = await Promise.all([
-            supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,created_at").eq("id", studentId).maybeSingle(),
+            supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
             supabase.from("results").select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at").eq("student_id", studentId).order("created_at"),
             supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).order("att_date", { ascending: false }).limit(300),
             supabase.from("tuition_payments").select("id,receipt_number,amount_due,amount_paid,discount,fine,payment_date,fee_type,status,note,void_reason").eq("student_id", studentId).order("payment_date", { ascending: false }),

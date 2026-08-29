@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/api-auth';
 import { ApiResponse } from '@/types/finance';
-import {  } from '@/lib/payment/state-machine';
 
 export async function POST(request: Request) {
   try {
@@ -71,24 +70,27 @@ export async function POST(request: Request) {
       // Non-blocking
     }
 
-    // 4. Remove associated income entries (match by reference_id AND receipt_number in description)
-    try {
-      if (rawPayment.receipt_number) {
-        await supabase
-          .from('income_entries')
-          .delete()
-          .ilike('description', `%${rawPayment.receipt_number}%`);
-      }
-    } catch {
-      // Non-blocking
-    }
-
+    // 4. Remove associated income entries strictly by reference_id
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any)
         .from('income_entries')
         .delete()
         .eq('reference_id', payment_id);
+    } catch {
+      // Non-blocking
+    }
+
+    // Defensive fallback: If recorded without reference_id, delete ONLY with strict "Receipt: <receipt_number>" pattern
+    try {
+      const receiptNo = String(rawPayment.receipt_number || "").trim();
+      if (receiptNo.length >= 4) {
+        await supabase
+          .from('income_entries')
+          .delete()
+          .eq('reference_type', 'tuition_payment')
+          .ilike('description', `%Receipt: ${receiptNo}%`);
+      }
     } catch {
       // Non-blocking
     }

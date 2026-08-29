@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
+import { requireRole } from "@/lib/api-auth";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
 import {
   acquireIdempotencyLock,
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   let authContext: any = null;
 
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     authContext = auth;
     const { user, supabase } = auth;

@@ -150,6 +150,47 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
     const [editingClassRates, setEditingClassRates] = useState<Record<string, string>>({});
     const [editingClassRecheckRates, setEditingClassRecheckRates] = useState<Record<string, string>>({});
     const [savingClassRates, setSavingClassRates] = useState<boolean>(false);
+    const [includeOralInBill, setIncludeOralInBill] = useState<boolean>(() => {
+        if (typeof window !== "undefined") {
+            const saved = localStorage.getItem("include_oral_in_paper_bill");
+            if (saved !== null) {
+                try { return JSON.parse(saved); } catch { return true; }
+            }
+        }
+        return true;
+    });
+    const [oralSubjectNames, setOralSubjectNames] = useState<string[]>(() => {
+        if (typeof window !== "undefined") {
+            const saved = localStorage.getItem("oral_subject_names");
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                } catch {}
+            }
+        }
+        return ["Noorani Oral", "Quran Oral"];
+    });
+
+    // Listen for changes from Settings page
+    useEffect(() => {
+        const syncOralPreferences = () => {
+            if (typeof window === "undefined") return;
+            const savedOralBill = localStorage.getItem("include_oral_in_paper_bill");
+            if (savedOralBill !== null) {
+                try { setIncludeOralInBill(JSON.parse(savedOralBill)); } catch {}
+            }
+            const savedSubs = localStorage.getItem("oral_subject_names");
+            if (savedSubs) {
+                try {
+                    const parsed = JSON.parse(savedSubs);
+                    if (Array.isArray(parsed) && parsed.length > 0) setOralSubjectNames(parsed);
+                } catch {}
+            }
+        };
+        window.addEventListener("storage", syncOralPreferences);
+        return () => window.removeEventListener("storage", syncOralPreferences);
+    }, []);
 
     const triggerDelete = (id: string) => {
         setIdToDelete(id);
@@ -215,7 +256,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 supabase.from("teachers").select("id, name, designation, phone").order("name"),
                 supabase.from("sections").select("id, name, class_id"),
                 supabase.from("class_routines").select("class_id, section_id, subject_id, teacher_id").order("day_of_week").order("start_time"),
-                supabase.from("school_info").select("id, name, address, phone, logo_url, paper_checking_rate").limit(1).maybeSingle(),
+                supabase.from("school_info").select("id, name, address, phone, logo_url, paper_checking_rate, include_oral_in_bill, oral_subject_names").limit(1).maybeSingle(),
             ]);
 
             setClasses(loadedClasses);
@@ -232,7 +273,20 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             if (teacherRes.data) setTeachers(teacherRes.data);
             if (sectionRes.data) setSections(sectionRes.data);
             if (routineRes.data) setRoutines(routineRes.data);
-            if (schoolRes.data) setSchoolInfo(schoolRes.data);
+            if (schoolRes.data) {
+                setSchoolInfo(schoolRes.data);
+                const sData = schoolRes.data as any;
+                if (sData.include_oral_in_bill !== undefined && sData.include_oral_in_bill !== null) {
+                    if (typeof window !== "undefined" && localStorage.getItem("include_oral_in_paper_bill") === null) {
+                        setIncludeOralInBill(Boolean(sData.include_oral_in_bill));
+                    }
+                }
+                if (sData.oral_subject_names && Array.isArray(sData.oral_subject_names) && sData.oral_subject_names.length > 0) {
+                    if (typeof window !== "undefined" && !localStorage.getItem("oral_subject_names")) {
+                        setOralSubjectNames(sData.oral_subject_names);
+                    }
+                }
+            }
         };
         load();
     }, [supabase]);
@@ -812,6 +866,15 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             const sec = sections.find(s => s.id === d.section_id);
             const sub = subjects.find(s => s.id === d.subject_id);
 
+            // If oral subjects are disabled in bill settings, exclude them from remuneration
+            if (!includeOralInBill) {
+                const subName = (sub?.name || "").trim().toLowerCase();
+                const isOral = oralSubjectNames.length > 0
+                    ? oralSubjectNames.some(name => name.trim().toLowerCase() === subName)
+                    : (/\b(oral|viva|viva-voce)\b/i.test(subName) || subName.includes("মৌখিক"));
+                if (isOral) return;
+            }
+
             const className = cls?.name ? `${cls.name}${sec?.name ? ` (${sec.name})` : ""}` : "—";
             const subjectName = sub?.name || "—";
             const copies = Number(d.total_copies) || 0;
@@ -903,7 +966,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             }
         });
 
-        let result = Array.from(map.values()).sort((a, b) => a.teacherName.localeCompare(b.teacherName));
+        let result = Array.from(map.values())
+            .filter(r => r.items.length > 0)
+            .sort((a, b) => a.teacherName.localeCompare(b.teacherName));
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
             result = result.filter(r => 
@@ -912,7 +977,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             );
         }
         return result;
-    }, [distributions, remunerationStatusFilter, teachers, classes, sections, subjects, searchQuery, selectedExam]);
+    }, [distributions, remunerationStatusFilter, teachers, classes, sections, subjects, searchQuery, selectedExam, includeOralInBill, oralSubjectNames]);
 
     const remunerationStats = useMemo(() => {
         const totalTeachers = teacherRemunerationList.length;

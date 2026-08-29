@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     // Fetch staff info for typing and expense description
     const { data: staff } = await supabase
       .from('teachers')
-      .select('name, designation, employee_type, phone')
+      .select('name, designation, phone')
       .eq('id', staff_id)
       .single();
 

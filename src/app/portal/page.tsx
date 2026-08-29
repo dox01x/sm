@@ -11,19 +11,11 @@ import {
   CreditCard,
   Bell,
   Printer,
-  Home,
-  Bus,
-  Building2,
-  MapPin,
   Phone,
-  User,
-  ShieldCheck,
   CheckCircle2,
   XCircle,
   Clock,
-  ChevronRight,
   RefreshCw,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -211,6 +203,10 @@ function StudentPortalDashboardContent() {
     if (!data || !data.student) return;
     const { student, schoolInfo } = data;
 
+    const descriptionText = Array.isArray(payment.fee_details) && payment.fee_details.length > 0
+      ? payment.fee_details.map((f: any) => f.type ? `${f.type.toUpperCase()}${f.month ? ` (Month ${f.month})` : ''}` : '').filter(Boolean).join(", ")
+      : (payment.fee_type || "Tuition / Educational Fees");
+
     const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -261,7 +257,7 @@ function StudentPortalDashboardContent() {
       </thead>
       <tbody>
         <tr>
-          <td>${escapeHtml(payment.fee_details || payment.fee_type || "Tuition / Educational Fees")}</td>
+          <td>${escapeHtml(descriptionText)}</td>
           <td style="text-transform: capitalize;">${escapeHtml(payment.payment_method || "Cash")}</td>
           <td style="text-align: right; font-weight: bold;">${formatTaka(Number(payment.amount_paid) || 0)}</td>
         </tr>
@@ -571,11 +567,11 @@ function StudentPortalDashboardContent() {
                               })}
                             </TableCell>
                             <TableCell className="text-center">
-                              {rec.status === "present" ? (
+                              {rec.status === "P" || rec.status === "present" ? (
                                 <Badge variant="default" className="text-[11px] bg-emerald-600">
                                   <CheckCircle2 className="w-3 h-3 mr-1" /> Present
                                 </Badge>
-                              ) : rec.status === "late" ? (
+                              ) : rec.status === "L" || rec.status === "late" ? (
                                 <Badge variant="secondary" className="text-[11px] bg-amber-500/20 text-amber-600">
                                   <Clock className="w-3 h-3 mr-1" /> Late
                                 </Badge>

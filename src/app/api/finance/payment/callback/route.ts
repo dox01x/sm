@@ -17,9 +17,22 @@ export async function GET(request: Request) {
     } catch (e) {
       console.warn("Callback reconciliation attempt warning:", e);
     }
-    return NextResponse.redirect(
-      new URL(`/finance/payments?order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(statusParam)}`, url.origin)
-    );
+    let redirectPath = `/finance/payments?order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(statusParam)}`;
+    try {
+      const { data: order } = await supabase
+        .from("payment_orders")
+        .select("note")
+        .eq("order_id", orderId)
+        .maybeSingle();
+
+      if ((order?.note || "").toLowerCase().includes("portal")) {
+        redirectPath = `/portal?payment=complete&order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(statusParam)}`;
+      }
+    } catch {
+      // fallback to default redirectPath
+    }
+
+    return NextResponse.redirect(new URL(redirectPath, url.origin));
   }
 
   return NextResponse.redirect(new URL("/finance/payments", url.origin));

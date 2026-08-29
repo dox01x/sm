@@ -11,8 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { SCHOOL_INFO_COLUMNS, STAFF_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2 as SpinnerGap, Printer, User, Wallet, CheckCircle } from "lucide-react";
+import { Loader2 as SpinnerGap, Printer, User, Wallet, CheckCircle, Banknote } from "lucide-react";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
+import { PageHeader } from '@/components/layout/page-header';
 import PrintSlip from '@/components/finance/PrintSlip';
 import { generateSalarySlipHtml } from '@/lib/finance-receipt-template';
 import { SalarySlipData } from '@/types/finance';
@@ -184,10 +185,12 @@ export default function StaffPaySalaryPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground  mb-1">Pay Staff Salary</h1>
-        <p className="text-muted-foreground text-sm mt-1">Disburse monthly salary to general staff.</p>
-      </div>
+      <PageHeader
+        icon={Banknote}
+        iconBg="bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
+        title="Support Staff Payroll Disbursement"
+        subtitle="Compute and disburse verified monthly salary for administrative and general staff."
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-5 shadow-none border border-border rounded-xl h-fit overflow-hidden">

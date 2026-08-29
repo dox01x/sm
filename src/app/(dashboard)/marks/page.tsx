@@ -288,7 +288,13 @@ export default function MarksPage() {
                         const mStr = (entry.marks || "").trim();
                         const val = mStr !== "" ? (isNaN(parseFloat(mStr)) ? 0 : parseFloat(mStr)) : 0;
                         total = val;
-                        theory = mStr !== "" ? val : null;
+                        if (currentSubject?.has_theory !== false) {
+                            theory = mStr !== "" ? val : null;
+                        } else if (currentSubject?.has_mcq) {
+                            mcq = mStr !== "" ? val : null;
+                        } else if (currentSubject?.has_practical) {
+                            practical = mStr !== "" ? val : null;
+                        }
                         
                         hasInput = mStr !== "";
                     }
@@ -733,24 +739,6 @@ export default function MarksPage() {
                             maxPractical={maxPractical}
                             onCellCommit={handleCellCommit}
                         />
-
-                        {/* Bottom bar */}
-                        <div className="flex items-center justify-end px-5 py-3 border-t bg-muted/20">
-                            <Button
-                                type="button"
-                                onClick={() => handleSave(false)}
-                                disabled={saving}
-                                size="sm"
-                                className="border-border text-foreground font-semibold rounded-xl hover:bg-muted transition-all duration-200 h-8 px-4 text-xs bg-transparent border shadow-none"
-                            >
-                                {saving ? (
-                                    <ArrowsClockwise size={14} strokeWidth={1.5} className="mr-1.5 animate-spin text-primary" />
-                                ) : (
-                                    <FloppyDisk size={14} strokeWidth={1.5} className="mr-1.5" />
-                                )}
-                                {saving ? "Saving…" : "Save All"}
-                            </Button>
-                        </div>
                     </Card>
                 )
             )}

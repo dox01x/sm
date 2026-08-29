@@ -203,3 +203,45 @@ export function calculateFine(dueDate: Date, paymentDate: Date, dailyFine: numbe
   
   return diffDays * dailyFine;
 }
+
+/**
+ * Canonical check if a payment record is voided.
+ * Authoritative single source of truth for void state.
+ */
+export function isPaymentVoid(
+  p: { status?: string | null; note?: string | null; void_reason?: string | null } | null | undefined
+): boolean {
+  if (!p) return false;
+  if (p.status === "void") return true;
+  if (typeof p.note === "string" && p.note.startsWith("[VOIDED")) return true;
+  if (typeof p.void_reason === "string" && p.void_reason.length > 0) return true;
+  return false;
+}
+
+/**
+ * Returns YYYY-MM-DD representing the date in Bangladesh standard time (Asia/Dhaka, UTC+6).
+ * Prevents transactions recorded between 00:00 and 06:00 BD time from slipping to yesterday's UTC date.
+ */
+export function getBangladeshLocalDateString(dateInput?: Date | string | number): string {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+/**
+ * Returns UTC ISO string range [startUtc, endUtc) corresponding to 00:00:00 to 23:59:59.999 BD time (UTC+6).
+ */
+export function getBangladeshDayBoundsUtc(dateStr: string): { startUtc: string; endUtc: string } {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  // 00:00:00 in BD (UTC+6) is 18:00:00 of previous calendar day in UTC
+  const start = new Date(Date.UTC(y, m - 1, d, 0, 0, 0) - 6 * 3600 * 1000);
+  const end = new Date(start.getTime() + 24 * 3600 * 1000);
+  return {
+    startUtc: start.toISOString(),
+    endUtc: end.toISOString(),
+  };
+}

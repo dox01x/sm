@@ -1,28 +1,6 @@
 /**
- * Print HTML content using a hidden iframe.
- * This avoids popup blocker issues that occur with window.open on deployed sites.
+ * Printing & Document Export Utilities
+ * Re-exports hidden iframe printing and print formatting functions.
  */
-export function printHtml(html: string) {
-    const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.top = "-10000px";
-    iframe.style.left = "-10000px";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "none";
-    document.body.appendChild(iframe);
+export * from "./utils";
 
-    const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (iframeDoc) {
-        iframeDoc.open();
-        iframeDoc.write(html);
-        iframeDoc.close();
-        setTimeout(() => {
-            iframe.contentWindow?.focus();
-            iframe.contentWindow?.print();
-            setTimeout(() => {
-                document.body.removeChild(iframe);
-            }, 1000);
-        }, 400);
-    }
-}

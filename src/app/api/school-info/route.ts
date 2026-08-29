@@ -44,6 +44,9 @@ export async function PUT(request: Request) {
             current_academic_year,
             detailed_marks,
             gender_split_class_id,
+            paper_checking_rate,
+            exam_duty_rate,
+            guest_invigilators,
         } = body;
 
         const { data: existing } = await supabase
@@ -67,6 +70,9 @@ export async function PUT(request: Request) {
                     current_academic_year,
                     detailed_marks,
                     gender_split_class_id,
+                    ...(paper_checking_rate !== undefined ? { paper_checking_rate } : {}),
+                    ...(exam_duty_rate !== undefined ? { exam_duty_rate } : {}),
+                    ...(guest_invigilators !== undefined ? { guest_invigilators } : {}),
                 })
                 .eq("id", existing.id)
                 .select(SCHOOL_INFO_COLUMNS)
@@ -87,6 +93,9 @@ export async function PUT(request: Request) {
                     current_academic_year,
                     detailed_marks,
                     gender_split_class_id,
+                    paper_checking_rate: paper_checking_rate ?? 0,
+                    exam_duty_rate: exam_duty_rate ?? 0,
+                    guest_invigilators: guest_invigilators ?? [],
                 })
                 .select(SCHOOL_INFO_COLUMNS)
                 .single();

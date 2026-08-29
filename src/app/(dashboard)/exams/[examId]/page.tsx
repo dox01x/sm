@@ -4,9 +4,8 @@ import { use, useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
+import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
 import {
   CLASS_COLUMNS,
@@ -66,51 +65,28 @@ export default function ExamDetailPage({
 
   return (
     <div className="space-y-6">
-      <Breadcrumbs
-        items={[
-          { label: "Examinations", href: "/exams" },
-          { label: currentExam?.name || "Exam Details" },
-        ]}
-      />
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
-            <ClipboardList className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                {currentExam?.name || "Examination"}
-              </h1>
-              <Badge variant="outline" className="capitalize">
-                {currentExam?.exam_type || "General"}
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Term: {currentExam?.term || "1"} • Manage configuration, duties, rooms & grading rules
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm">
+      <PageHeader
+        icon={ClipboardList}
+        title={currentExam?.name || "Examination Workspace"}
+        subtitle={`Term ${currentExam?.term || 1} • Type: ${currentExam?.exam_type || 'General'} • Manage subject marks, invigilation duties, seating, and grading scale.`}
+        actions={
+          <Button asChild variant="outline" size="sm" className="rounded-xl gap-1.5 font-semibold">
             <Link href="/exams">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> All Exams
+              <ArrowLeft className="w-4 h-4" /> All Examinations
             </Link>
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid grid-cols-2 md:grid-cols-4 lg:flex lg:flex-wrap gap-1 h-auto p-1">
-          <TabsTrigger value="dashboard">Overview</TabsTrigger>
-          <TabsTrigger value="exams">Terms & Weight</TabsTrigger>
-          <TabsTrigger value="subjectConfig">Subject Config</TabsTrigger>
-          <TabsTrigger value="grading">Grading Rules</TabsTrigger>
-          <TabsTrigger value="rooms">Rooms</TabsTrigger>
-          <TabsTrigger value="seatPlan">Seat Plan</TabsTrigger>
-          <TabsTrigger value="examDuties">Duties</TabsTrigger>
+        <TabsList className="bg-muted rounded-xl p-1 h-auto flex w-max md:w-full md:flex-wrap border-0 shadow-none gap-0.5">
+          <TabsTrigger value="dashboard" className="rounded-lg text-xs font-semibold">Overview</TabsTrigger>
+          <TabsTrigger value="exams" className="rounded-lg text-xs font-semibold">Terms & Weight</TabsTrigger>
+          <TabsTrigger value="subjectConfig" className="rounded-lg text-xs font-semibold">Subject Config</TabsTrigger>
+          <TabsTrigger value="grading" className="rounded-lg text-xs font-semibold">Grading Rules</TabsTrigger>
+          <TabsTrigger value="rooms" className="rounded-lg text-xs font-semibold">Rooms</TabsTrigger>
+          <TabsTrigger value="seatPlan" className="rounded-lg text-xs font-semibold">Seat Plan</TabsTrigger>
+          <TabsTrigger value="examDuties" className="rounded-lg text-xs font-semibold">Duties</TabsTrigger>
         </TabsList>
 
         <TabsContent value="dashboard" className="space-y-4">

@@ -19,17 +19,31 @@ export async function GET(request: NextRequest) {
 
         // 1. Try reading from exam_routine_configs
         try {
+            let configRow: any = null;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const { data: configRow, error: configError } = await (supabase as any)
+            const { data: primaryRow, error: primaryErr } = await (supabase as any)
                 .from("exam_routine_configs")
                 .select(EXAM_ROUTINE_CONFIG_COLUMNS)
                 .eq("exam_id", examId)
                 .maybeSingle();
 
-            if (!configError && configRow) {
+            if (!primaryErr && primaryRow) {
+                configRow = primaryRow;
+            } else {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const { data: fallbackRow } = await (supabase as any)
+                    .from("exam_routine_configs")
+                    .select("id,exam_id,shifts,dates,instructions,selected_shift_id,created_at,updated_at")
+                    .eq("exam_id", examId)
+                    .maybeSingle();
+                configRow = fallbackRow;
+            }
+
+            if (configRow) {
                 const shifts = Array.isArray(configRow.shifts) ? configRow.shifts : [];
                 const dates = Array.isArray(configRow.dates) ? configRow.dates : [];
                 const instructions = Array.isArray(configRow.instructions) ? configRow.instructions : [];
+                const tempTeachers = Array.isArray(configRow.temp_teachers) ? configRow.temp_teachers : [];
                 const selectedShiftId = configRow.selected_shift_id || (shifts.length > 0 ? shifts[0].id : "");
 
                 return NextResponse.json({
@@ -40,6 +54,7 @@ export async function GET(request: NextRequest) {
                         shifts,
                         dates,
                         instructions,
+                        temp_teachers: tempTeachers,
                         selectedShiftId,
                     },
                 });
@@ -90,6 +105,7 @@ export async function GET(request: NextRequest) {
                 shifts,
                 dates,
                 instructions: [],
+                temp_teachers: [],
                 selectedShiftId: shifts.length > 0 ? shifts[0].id : "",
             };
 
@@ -101,6 +117,7 @@ export async function GET(request: NextRequest) {
                     shifts,
                     dates,
                     instructions: [],
+                    temp_teachers: [],
                     selected_shift_id: inferredData.selectedShiftId,
                     updated_at: new Date().toISOString(),
                 }, { onConflict: "exam_id" });
@@ -121,6 +138,7 @@ export async function GET(request: NextRequest) {
                 shifts: [],
                 dates: [],
                 instructions: [],
+                temp_teachers: [],
                 selectedShiftId: "",
             },
         });
@@ -137,13 +155,13 @@ export async function POST(request: NextRequest) {
         const { supabase } = auth;
 
         const body = await request.json();
-        const { exam_id, shifts, dates, instructions, selectedShiftId } = body;
+        const { exam_id, shifts, dates, instructions, temp_teachers, selectedShiftId } = body;
 
         if (!exam_id) {
             return NextResponse.json({ success: false, error: "Missing exam_id in request body" }, { status: 400 });
         }
 
-        const payload = {
+        const payload: Record<string, any> = {
             exam_id,
             shifts: Array.isArray(shifts) ? shifts : [],
             dates: Array.isArray(dates) ? dates : [],
@@ -152,26 +170,47 @@ export async function POST(request: NextRequest) {
             updated_at: new Date().toISOString(),
         };
 
+        if (temp_teachers !== undefined) {
+            payload.temp_teachers = Array.isArray(temp_teachers) ? temp_teachers : [];
+        }
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let savedData: any = null;
         const { data, error } = await (supabase as any)
             .from("exam_routine_configs")
             .upsert(payload, { onConflict: "exam_id" })
             .select(EXAM_ROUTINE_CONFIG_COLUMNS)
             .single();
 
-        if (error) {
+        if (!error && data) {
+            savedData = data;
+        } else if (payload.temp_teachers) {
+            // Fallback: if temp_teachers column doesn't exist yet, save without it
+            const fallbackPayload = { ...payload };
+            delete fallbackPayload.temp_teachers;
+            const { data: fbData, error: fbErr } = await (supabase as any)
+                .from("exam_routine_configs")
+                .upsert(fallbackPayload, { onConflict: "exam_id" })
+                .select("id,exam_id,shifts,dates,instructions,selected_shift_id,created_at,updated_at")
+                .single();
+            if (fbErr) {
+                return NextResponse.json({ success: false, error: fbErr.message }, { status: 500 });
+            }
+            savedData = { ...fbData, temp_teachers: payload.temp_teachers || [] };
+        } else {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
 
         return NextResponse.json({
             success: true,
             data: {
-                id: data.id,
-                exam_id: data.exam_id,
-                shifts: data.shifts,
-                dates: data.dates,
-                instructions: data.instructions,
-                selectedShiftId: data.selected_shift_id,
+                id: savedData.id,
+                exam_id: savedData.exam_id,
+                shifts: savedData.shifts,
+                dates: savedData.dates,
+                instructions: savedData.instructions,
+                temp_teachers: savedData.temp_teachers || [],
+                selectedShiftId: savedData.selected_shift_id,
             },
         });
     } catch (err: unknown) {

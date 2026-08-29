@@ -27,14 +27,11 @@ function normalizeGroupName(val: string): string | null {
     const s = (val || "").toString().trim().toLowerCase();
     if (!s) return null;
 
-    if (s === "science" || s === "বিজ্ঞান") return "Science";
-    if (s === "arts" || s === "humanities" || s === "মানবিক") return "Arts";
+    if (s === "science") return "Science";
+    if (s === "arts" || s === "humanities") return "Arts";
     if (
         s === "commerce" ||
-        s === "business" ||
-        s === "ব্যবসায়" ||
-        s === "ব্যবসায় শিক্ষা" ||
-        s === "ব্যবসায় শাখা"
+        s === "business"
     ) return "Commerce";
 
     return null;
@@ -65,6 +62,15 @@ export async function GET(req: NextRequest) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
             return NextResponse.json({ success: false, error: "Unauthorized - CRON_SECRET or Admin session required" }, { status: 401 });
+        }
+        const { data: profile } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", user.id)
+            .maybeSingle();
+
+        if (profile?.role !== "super_admin" && profile?.role !== "admin") {
+            return NextResponse.json({ success: false, error: "Forbidden - Admin role required" }, { status: 403 });
         }
     }
 

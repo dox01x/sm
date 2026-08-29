@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Check, X } from "lucide-react";
+import { ArrowLeft, Check, X, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
-import {  } from "@/features/users/constants";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PageHeader } from "@/components/layout/page-header";
 
 const PERMISSION_MATRIX = [
   { module: "Dashboard Overview", super_admin: true, admin: true, exam_controller: true, class_teacher: true, accountant: true, viewer: true },
@@ -23,57 +23,59 @@ const PERMISSION_MATRIX = [
 export default function PermissionsMatrixPage() {
   return (
     <div className="space-y-6">
-      <Breadcrumbs
-        items={[
-          { label: "Settings", href: "/settings" },
-          { label: "Permissions Matrix" },
-        ]}
+      <PageHeader
+        icon={SlidersHorizontal}
+        title="Role-Based Permissions Matrix"
+        subtitle="Security boundaries, data access restrictions, and administrative privileges for each operational role."
+        actions={
+          <Button asChild variant="outline" size="sm" className="rounded-xl gap-1.5 font-semibold">
+            <Link href="/settings">
+              <ArrowLeft className="w-4 h-4" /> All Settings
+            </Link>
+          </Button>
+        }
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Role-Based Permissions Matrix</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            System security boundaries and module privileges for each operational role.
-          </p>
-        </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/settings">
-            <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Settings
-          </Link>
-        </Button>
-      </div>
-
-      <Card>
+      <Card className="rounded-xl border-border shadow-xs overflow-hidden">
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[640px]">
-              <thead className="bg-muted/50 border-b border-border uppercase font-semibold text-muted-foreground">
-                <tr>
-                  <th className="p-3.5">Module / Feature</th>
-                  <th className="p-3.5 text-center">Super Admin</th>
-                  <th className="p-3.5 text-center">Admin</th>
-                  <th className="p-3.5 text-center">Exam Controller</th>
-                  <th className="p-3.5 text-center">Class Teacher</th>
-                  <th className="p-3.5 text-center">Accountant</th>
-                  <th className="p-3.5 text-center">Viewer</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40">
-                {PERMISSION_MATRIX.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-muted/30 transition-colors">
-                    <td className="p-3.5 font-medium text-foreground text-sm">{row.module}</td>
-                    <td className="p-3.5 text-center">{row.super_admin ? <Check className="w-4 h-4 text-emerald-500 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/40 mx-auto" />}</td>
-                    <td className="p-3.5 text-center">{row.admin ? <Check className="w-4 h-4 text-emerald-500 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/40 mx-auto" />}</td>
-                    <td className="p-3.5 text-center">{row.exam_controller ? <Check className="w-4 h-4 text-emerald-500 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/40 mx-auto" />}</td>
-                    <td className="p-3.5 text-center">{row.class_teacher ? <Check className="w-4 h-4 text-emerald-500 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/40 mx-auto" />}</td>
-                    <td className="p-3.5 text-center">{row.accountant ? <Check className="w-4 h-4 text-emerald-500 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/40 mx-auto" />}</td>
-                    <td className="p-3.5 text-center">{row.viewer ? <Check className="w-4 h-4 text-emerald-500 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/40 mx-auto" />}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
+                <TableHead className="text-xs font-semibold text-muted-foreground p-3.5">Module / Feature Area</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground text-center p-3.5">Super Admin</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground text-center p-3.5">Admin</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground text-center p-3.5">Exam Controller</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground text-center p-3.5">Class Teacher</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground text-center p-3.5">Accountant</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground text-center p-3.5">Viewer</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {PERMISSION_MATRIX.map((row, idx) => (
+                <TableRow key={idx} className="border-border hover:bg-muted/30">
+                  <TableCell className="font-semibold text-foreground text-xs p-3.5">{row.module}</TableCell>
+                  <TableCell className="p-3.5 text-center">
+                    {row.super_admin ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                  </TableCell>
+                  <TableCell className="p-3.5 text-center">
+                    {row.admin ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                  </TableCell>
+                  <TableCell className="p-3.5 text-center">
+                    {row.exam_controller ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                  </TableCell>
+                  <TableCell className="p-3.5 text-center">
+                    {row.class_teacher ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                  </TableCell>
+                  <TableCell className="p-3.5 text-center">
+                    {row.accountant ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                  </TableCell>
+                  <TableCell className="p-3.5 text-center">
+                    {row.viewer ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>

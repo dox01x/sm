@@ -140,6 +140,16 @@ export async function POST(req: NextRequest) {
                 continue;
             }
 
+            // If simple-mode submission passed total as theory for a subject without theory
+            if (!subject.has_theory && e.theory !== null && e.theory !== undefined) {
+                if (e.mcq === null || e.mcq === undefined) {
+                    if (e.practical === null || e.practical === undefined) {
+                        e.total = e.total ?? e.theory;
+                        e.theory = null;
+                    }
+                }
+            }
+
             // Validate theory component flags and boundaries
             if (!subject.has_theory && e.theory !== null && e.theory !== undefined) {
                 validationErrors.push(`Entry ${i} (${e.student_id}): theory marks provided for a subject that has no theory component`);

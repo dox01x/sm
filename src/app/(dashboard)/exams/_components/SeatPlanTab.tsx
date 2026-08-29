@@ -873,13 +873,14 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 </div>
             `).join('');
 
+            const scissorSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`;
             pagesHtml += `
                 <div class="page">
-                    <div class="center-cut-line"><span class="scissor-center">✂</span></div>
-                    <div class="row-cut-line row-cut-1"><span class="scissor-row">✂</span></div>
-                    <div class="row-cut-line row-cut-2"><span class="scissor-row">✂</span></div>
-                    <div class="row-cut-line row-cut-3"><span class="scissor-row">✂</span></div>
-                    <div class="row-cut-line row-cut-4"><span class="scissor-row">✂</span></div>
+                    <div class="center-cut-line"><span class="scissor-center">${scissorSvg}</span></div>
+                    <div class="row-cut-line row-cut-1"><span class="scissor-row">${scissorSvg}</span></div>
+                    <div class="row-cut-line row-cut-2"><span class="scissor-row">${scissorSvg}</span></div>
+                    <div class="row-cut-line row-cut-3"><span class="scissor-row">${scissorSvg}</span></div>
+                    <div class="row-cut-line row-cut-4"><span class="scissor-row">${scissorSvg}</span></div>
                     <div class="grid">
                         ${slipsInPageHtml}
                     </div>

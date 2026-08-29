@@ -34,7 +34,6 @@ function normPA(v: string): "P" | "A" | null {
         t === "p" ||
         t === "present" ||
         t === "uposthit" ||
-        t === "উপস্থিত" ||
         t === "presente" ||
         t === "1" ||
         t === "yes" ||
@@ -45,7 +44,6 @@ function normPA(v: string): "P" | "A" | null {
     if (
         t === "a" ||
         t === "absent" ||
-        t === "অনুপস্থিত" ||
         t === "onuposthit" ||
         t === "0" ||
         t === "no" ||

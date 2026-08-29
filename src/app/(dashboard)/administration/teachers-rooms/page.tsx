@@ -37,7 +37,7 @@ export default function TeachersPage() {
     const [teacherForm, setTeacherForm] = useState({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "", address: "" });
 
     const loadData = useCallback(async () => {
-        const { data } = await supabase.from("teachers").select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at").order("name");
+        const { data } = await supabase.from("teachers").select("id,name,phone,email,subject_specialty,designation,address,proxy_count,created_at").order("name");
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         setTeachers((data as any) || []);
         setLoading(false);

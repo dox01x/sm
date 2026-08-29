@@ -27,6 +27,7 @@ async function runAll() {
     { name: "Geo Address Parser & Formatter Unit Tests", path: "./unit/geo-address.test.ts" },
     { name: "Dashboard Calculator & Safe Math Unit Tests", path: "./unit/dashboard-calculator.test.ts" },
     { name: "Dashboard RBAC, Aggregators & Data Scoping Integration Tests", path: "./integration/dashboard-api.test.ts" },
+    { name: "Comprehensive End-to-End Feature & Logic Audit", path: "./comprehensive-audit.ts" },
   ];
 
   for (const suite of testSuites) {

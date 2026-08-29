@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/api-auth';
 import { ApiResponse } from '@/types/finance';
-import { roundCurrency } from '@/lib/finance-utils';
+import { roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
 
 interface FeeStructureRow {
   class_name: string;
@@ -37,14 +37,6 @@ interface OverdueItem {
   days_overdue: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isPaymentVoid(p: any): boolean {
-  if (!p) return false;
-  if (p.status === 'void') return true;
-  if (typeof p.note === 'string' && p.note.startsWith('[VOIDED')) return true;
-  if (typeof p.void_reason === 'string' && p.void_reason.length > 0) return true;
-  return false;
-}
 
 export async function GET(request: Request) {
   try {

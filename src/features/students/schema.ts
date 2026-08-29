@@ -154,17 +154,4 @@ export const sheetImportSchema = z.object({
 
 export type SheetImportInput = z.infer<typeof sheetImportSchema>;
 
-/** Flatten a ZodError into a serializable { field: message } map for form state. */
-export function flattenIssues(error: z.ZodError): Record<string, string> {
-    const flat = z.flattenError(error);
-    const errors: Record<string, string> = {};
-    for (const [key, messages] of Object.entries(flat.fieldErrors)) {
-        if (Array.isArray(messages) && messages.length > 0 && typeof messages[0] === "string") {
-            errors[key] = messages[0];
-        }
-    }
-    if (flat.formErrors.length > 0) {
-        errors._form = flat.formErrors[0];
-    }
-    return errors;
-}
+export { flattenIssues } from "@/lib/action-utils";

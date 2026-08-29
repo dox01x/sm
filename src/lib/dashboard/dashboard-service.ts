@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { roundCurrency } from "@/lib/finance-utils";
+import { roundCurrency, isPaymentVoid } from "@/lib/finance-utils";
 
 export type DateRangePreset =
   | "today"
@@ -209,17 +209,7 @@ export function calculateTrendPercentage(current: number, previous: number | nul
   }
 }
 
-/**
- * Filter out void payments in-memory using multiple criteria for defense-in-depth.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function isPaymentVoid(p: any): boolean {
-  if (!p) return false;
-  if (p.status === "void") return true;
-  if (typeof p.note === "string" && p.note.startsWith("[VOIDED")) return true;
-  if (typeof p.void_reason === "string" && p.void_reason.length > 0) return true;
-  return false;
-}
+export { isPaymentVoid } from "@/lib/finance-utils";
 
 /**
  * Aggregates all Student statistics

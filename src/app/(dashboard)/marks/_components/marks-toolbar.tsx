@@ -2,7 +2,8 @@
 
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { Save as FloppyDisk, Loader2 as SpinnerGap } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Save, Loader2, CheckCircle2 } from "lucide-react";
 
 interface MarksToolbarProps {
     subjectName?: string;
@@ -17,29 +18,63 @@ interface MarksToolbarProps {
 }
 
 /**
- * Toolbar above the marks table containing the save button.
+ * Institutional toolbar above the marks table containing subject scope and authoritative save action.
  */
 const MarksToolbar = React.memo(function MarksToolbar({
+    fullMarks,
+    studentCount,
     saving,
+    autoSaving,
     hasErrors = false,
+    hasUnsaved = false,
     onSave,
 }: MarksToolbarProps) {
     return (
-        <div className="flex items-center justify-end px-4 sm:px-5 py-3 border-b border-border bg-card">
-            <Button
-                type="button"
-                onClick={onSave}
-                disabled={saving || hasErrors}
-                size="sm"
-                className="border-border text-foreground font-semibold rounded-lg hover:bg-muted transition-all duration-200 h-8 px-4 text-xs bg-transparent border shadow-none"
-            >
-                {saving ? (
-                    <SpinnerGap size={14} strokeWidth={1.5} className="mr-1.5 animate-spin text-primary" />
-                ) : (
-                    <FloppyDisk size={14} strokeWidth={1.5} className="mr-1.5" />
+        <div className="flex items-center justify-between px-4 sm:px-5 py-2.5 border-b border-border bg-muted/30">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                {studentCount !== undefined && (
+                    <Badge variant="outline" className="bg-background text-[11px] font-semibold text-foreground">
+                        {studentCount} {studentCount === 1 ? "Student" : "Students"}
+                    </Badge>
                 )}
-                {saving ? "Saving…" : "Save All"}
-            </Button>
+                {fullMarks !== undefined && (
+                    <span className="text-[11px] font-medium">
+                        Full Marks: <strong className="text-foreground">{fullMarks}</strong>
+                    </span>
+                )}
+            </div>
+
+            <div className="flex items-center gap-3">
+                {autoSaving && (
+                    <span className="text-xs text-primary flex items-center gap-1 font-medium">
+                        <Loader2 size={12} className="animate-spin" /> Saving…
+                    </span>
+                )}
+                {!autoSaving && !hasUnsaved && (
+                    <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                        <CheckCircle2 size={12} /> All changes saved
+                    </span>
+                )}
+                {hasUnsaved && !autoSaving && (
+                    <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                        Unsaved edits
+                    </span>
+                )}
+                <Button
+                    type="button"
+                    onClick={onSave}
+                    disabled={saving || hasErrors}
+                    size="sm"
+                    className="h-8 px-3.5 text-xs font-semibold rounded-lg shadow-xs"
+                >
+                    {saving ? (
+                        <Loader2 size={13} className="mr-1.5 animate-spin" />
+                    ) : (
+                        <Save size={13} className="mr-1.5" />
+                    )}
+                    {saving ? "Saving…" : "Save All"}
+                </Button>
+            </div>
         </div>
     );
 });

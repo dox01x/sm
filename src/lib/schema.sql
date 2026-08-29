@@ -83,6 +83,10 @@ CREATE TABLE school_info (
   detailed_marks BOOLEAN DEFAULT false,
   gender_split_class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
   paper_checking_rate NUMERIC DEFAULT 0,
+  exam_duty_rate NUMERIC DEFAULT 0,
+  guest_invigilators JSONB DEFAULT '[]'::jsonb,
+  include_oral_in_bill BOOLEAN DEFAULT true,
+  oral_subject_names JSONB DEFAULT '["Noorani Oral", "Quran Oral"]'::jsonb,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );

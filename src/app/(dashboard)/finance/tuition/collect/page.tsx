@@ -17,7 +17,7 @@ import {
   Receipt, Printer, AlertCircle as WarningCircle, RotateCcw as ClockCounterClockwise, 
   Ban, ShieldAlert 
 } from "lucide-react";
-import { formatTaka, getMonthName, roundCurrency } from '@/lib/finance-utils';
+import { formatTaka, getMonthName, roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
 import PrintReceipt from '@/components/finance/PrintReceipt';
 import { generateTuitionReceiptHtml, ReceiptFormat } from '@/lib/finance-receipt-template';
 import { generateIdempotencyKey } from '@/lib/payment/idempotency';
@@ -40,15 +40,6 @@ function isMonthlyFee(type: string) {
 
 function isPerExamFee(type: string) {
   return PER_EXAM_FEE_TYPES.includes(type.toLowerCase().trim());
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isPaymentVoid(p: any): boolean {
-  if (!p) return false;
-  if (p.status === 'void') return true;
-  if (typeof p.note === 'string' && p.note.startsWith('[VOIDED')) return true;
-  if (typeof p.void_reason === 'string' && p.void_reason.length > 0) return true;
-  return false;
 }
 
 export default function CollectTuitionPage() {

@@ -1,7 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════
 -- MIGRATION: Add Student Residence Type, Transport Info & Staff Address
--- Run this in your Supabase SQL Editor if you wish to persist
--- these dedicated fields directly in database columns.
 -- ═══════════════════════════════════════════════════════════════
 
 -- 1. Add residence & transport columns to students table

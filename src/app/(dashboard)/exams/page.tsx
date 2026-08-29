@@ -94,8 +94,8 @@ export default function ExamsPage() {
                 icon={ClipboardText}
                 iconBg="bg-primary/10"
                 iconColor="text-primary"
-                title="Exam Configuration"
-                subtitle="Manage exam terms, subject marks, grading scales, schedules, and hall allocations."
+                title="Examinations & Academic Assessments"
+                subtitle="Administer examination terms, grading criteria, room allocations, invigilation duties, and seat plans."
             />
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">

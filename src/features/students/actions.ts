@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { toErrorState } from "@/lib/action-utils";
 import {
   saveStudentSchema,
   quickAddStudentSchema,
@@ -25,13 +26,6 @@ export type StudentFormState = {
   message?: string;
   errors?: Record<string, string>;
 } | null;
-
-function toErrorState(err: unknown, fallback: string): { success: false; message: string } {
-  return {
-    success: false,
-    message: err instanceof Error ? err.message : fallback,
-  };
-}
 
 /**
  * Create or update a student. When FormData carries a non-empty `id`,

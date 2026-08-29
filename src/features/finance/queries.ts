@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { roundCurrency } from "@/lib/finance-utils";
+import { roundCurrency, isPaymentVoid } from "@/lib/finance-utils";
 import type { Database } from "@/lib/database.types";
 import type { FinanceSummary } from "@/types/finance";
 
@@ -52,19 +52,6 @@ interface StudentClassRow {
   classes: { name: string } | null;
 }
 
-interface VoidCheckable {
-  status?: string;
-  note?: string | null;
-  void_reason?: string | null;
-}
-
-function isPaymentVoid(p: VoidCheckable | null): boolean {
-  if (!p) return false;
-  if (p.status === "void") return true;
-  if (typeof p.note === "string" && p.note.startsWith("[VOIDED")) return true;
-  if (typeof p.void_reason === "string" && p.void_reason.length > 0) return true;
-  return false;
-}
 
 function sumBy<T>(rows: T[] | null | undefined, pick: (row: T) => number): number {
   if (!rows) return 0;

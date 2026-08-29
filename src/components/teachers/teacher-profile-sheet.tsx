@@ -147,7 +147,7 @@ export async function prefetchTeacherProfile(teacherId: string) {
         const [teacherRes, routineRes, leaveRes, proxyRes, configRes, salaryRes] = await Promise.all([
             supabase
                 .from("teachers")
-                .select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at")
+                .select("id,name,phone,email,subject_specialty,designation,address,proxy_count,created_at")
                 .eq("id", teacherId)
                 .maybeSingle(),
             supabase
@@ -260,7 +260,7 @@ export function TeacherProfileSheet({
             const [teacherRes, routineRes, leaveRes, proxyRes, configRes, salaryRes] = await Promise.all([
                 supabase
                     .from("teachers")
-                    .select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at")
+                    .select("id,name,phone,email,subject_specialty,designation,address,proxy_count,created_at")
                     .eq("id", teacherId)
                     .maybeSingle(),
                 supabase
@@ -640,7 +640,7 @@ export function TeacherProfileSheet({
                 address: actionForm.address.trim(),
             })
             .eq("id", teacher.id)
-            .select("id,name,phone,email,subject_specialty,designation,address,employee_type,proxy_count,created_at")
+            .select("id,name,phone,email,subject_specialty,designation,address,proxy_count,created_at")
             .single();
         setSaving(false);
         if (error) {
@@ -795,7 +795,7 @@ ${rowsHTML}
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[85vh] max-h-[820px] min-h-[580px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-2xl border border-border shadow-2xl">
+            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-2xl border border-border shadow-2xl">
                 <DialogHeader className="border-b border-border/50 bg-muted/30 px-5 py-4 sm:px-6 sm:py-4 shrink-0">
                     <DialogTitle className="text-lg sm:text-xl font-bold">Teacher Profile</DialogTitle>
                     <DialogDescription className="text-xs sm:text-sm">

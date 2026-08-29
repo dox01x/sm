@@ -10,7 +10,7 @@ import {
     STUDENT_COLUMNS,
     SUBJECT_COLUMNS,
 } from "@/lib/supabase/select-columns";
-import type { Class, Section, Exam, Student, Subject, Mark, GradingRule, SchoolInfo, ExamSubjectConfig, Database } from "@/lib/database.types";
+import type { Class, Section, Exam, Student, Subject, Mark, GradingRule, SchoolInfo, ExamSubjectConfig } from "@/lib/database.types";
 import { getCachedClasses, getCachedExams, getCachedGradingRules, getCachedSchoolInfo, getCachedExamConfigs, getCachedSections } from "@/lib/cache/master-data-cache";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -437,7 +437,7 @@ export default function ResultsPage() {
                         await supabase
                             .from("final_result_details")
                             .upsert(
-                                allDetails as unknown as Database["public"]["Tables"]["final_result_details"]["Insert"][],
+                                allDetails,
                                 { onConflict: "final_result_id,term" }
                             );
                     }
@@ -927,15 +927,15 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                                 />
                                 <Button variant="outline" size="sm" className="h-9 rounded-lg bg-muted border-0 hover:bg-muted/80 transition-colors text-foreground font-medium shadow-none text-xs" onClick={handleDownloadCSV}>
                                     <DownloadSimple size={14} strokeWidth={1.5} className="mr-1.5" />
-                                    CSV
+                                    Export CSV
                                 </Button>
                                 <Button variant="outline" size="sm" className="h-9 rounded-lg bg-muted border-0 hover:bg-muted/80 transition-colors text-foreground font-medium shadow-none text-xs" onClick={handlePrintAll}>
                                     <Printer size={14} strokeWidth={1.5} className="mr-1.5" />
-                                    Print Sheet
+                                    Tabulation Sheet
                                 </Button>
                                 <Button variant="outline" size="sm" className="h-9 rounded-lg bg-muted border-0 hover:bg-muted/80 transition-colors text-foreground font-medium shadow-none text-xs" onClick={handlePrintAllCards}>
                                     <Printer size={14} strokeWidth={1.5} className="mr-1.5" />
-                                    Print Cards
+                                    Marksheet Cards
                                 </Button>
                             </div>
                         </div>

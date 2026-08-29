@@ -608,7 +608,7 @@ export function generateTuitionReceiptHtml(data: TuitionReceiptData, options: Re
           ${renderSingleReceiptBody('Student Copy')}
         </div>
         <div class="receipt-dual-divider">
-          <span>✂ Cut Along Perforation</span>
+          <span>Cut Along Perforation</span>
         </div>
         <div class="receipt-dual-item">
           ${renderSingleReceiptBody('Office Copy')}

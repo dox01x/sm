@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
+import { requireRole } from "@/lib/api-auth";
 
 // Google Sheets API route
 // Usage: POST /api/sheets { sheetId: "...", range: "Sheet1!A1:D50" }
@@ -18,7 +18,7 @@ import { requireAuth } from "@/lib/api-auth";
 
 export async function POST(req: NextRequest) {
     try {
-        const auth = await requireAuth();
+        const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher"]);
         if (auth instanceof NextResponse) return auth;
 
         const { sheetId, range } = await req.json();

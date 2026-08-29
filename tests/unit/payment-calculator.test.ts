@@ -2,7 +2,7 @@
  * Unit Test Suite: Monetary Math, Rounding, English Number-to-Words & Fee Aggregation
  */
 
-import { roundCurrency, amountInWords, formatCurrency, calculateFine } from "../../src/lib/finance-utils";
+import { roundCurrency, amountInWords, formatCurrency, calculateFine, getBangladeshLocalDateString, getBangladeshDayBoundsUtc } from "../../src/lib/finance-utils";
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -44,7 +44,16 @@ function runCalculatorTests() {
   assert(calculateFine(dueDate, dueDate, 10) === 0, "Same day payment should have 0 fine");
   assert(calculateFine(dueDate, lateDate, 10) === 50, "5 days late at 10 TK/day should be 50 TK fine");
 
-  console.log("✔ All Payment Calculator unit tests passed successfully!\n");
+  // 5. Bangladesh Timezone Calculations
+  // 8 PM UTC on Aug 29 is 2 AM on Aug 30 in Bangladesh (+6 hrs)
+  const bdDateStr = getBangladeshLocalDateString("2026-08-29T20:00:00.000Z");
+  assert(bdDateStr === "2026-08-30", "8 PM UTC on Aug 29 should evaluate to Aug 30 in Bangladesh time");
+
+  const bounds = getBangladeshDayBoundsUtc("2026-08-30");
+  assert(bounds.startUtc === "2026-08-29T18:00:00.000Z", "BD Aug 30 start must be Aug 29 18:00 UTC");
+  assert(bounds.endUtc === "2026-08-30T18:00:00.000Z", "BD Aug 30 end must be Aug 30 18:00 UTC");
+
+  console.log("✔ All Payment Calculator & Timezone unit tests passed successfully!\n");
 }
 
 try {

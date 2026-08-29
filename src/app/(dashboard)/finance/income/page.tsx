@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2 as SpinnerGap, Plus, Trash, TrendingUp as TrendUp, Filter as Funnel } from "lucide-react";
+import { Loader2, Plus, Trash2, TrendingUp, Filter, Wallet } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
 import { IncomeEntry } from '@/types/finance';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -15,6 +15,8 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { createClient } from '@/lib/supabase/client';
 import { useUserRole } from '@/lib/hooks/use-user-role';
+import { PageHeader } from '@/components/layout/page-header';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 export default function IncomePage() {
   const { role: userRole, userId } = useUserRole();
@@ -26,8 +28,14 @@ export default function IncomePage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
+  const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; id: string | null; loading: boolean }>({
+    open: false,
+    id: null,
+    loading: false,
+  });
+
   const [form, setForm] = useState({
-    category: 'other',
+    category: 'donation',
     amount: '',
     description: '',
     received_from: '',
@@ -45,7 +53,7 @@ export default function IncomePage() {
       const data = await res.json();
       if (data.success) setIncomes(data.data);
     } catch {
-      toast.error('Failed to load income data');
+      toast.error('Failed to load income records');
     } finally {
       setLoading(false);
     }
@@ -66,153 +74,212 @@ export default function IncomePage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Income recorded');
+        toast.success('Income entry recorded');
         setOpen(false);
         setForm(prev => ({ ...prev, amount: '', description: '', received_from: '' }));
         fetchData();
-      } else toast.error(data.error || 'Failed');
-    } catch { toast.error('Error'); }
+      } else toast.error(data.error || 'Failed to record income');
+    } catch { toast.error('An error occurred'); }
     finally { setSubmitting(false); }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this income entry?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirm.id) return;
+    setDeleteConfirm(prev => ({ ...prev, loading: true }));
     try {
       const supabase = createClient();
-      const { error } = await supabase.from('income_entries').delete().eq('id', id);
+      const { error } = await supabase.from('income_entries').delete().eq('id', deleteConfirm.id);
       if (error) throw error;
-      toast.success('Deleted');
+      toast.success('Income entry deleted');
+      setDeleteConfirm({ open: false, id: null, loading: false });
       fetchData();
-    } catch { toast.error('Failed to delete'); }
+    } catch {
+      toast.error('Failed to delete income entry');
+      setDeleteConfirm(prev => ({ ...prev, loading: false }));
+    }
   };
 
   const totalIncome = incomes.reduce((s, i) => s + Number(i.amount), 0);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground  mb-1">Income Management</h1>
-          <p className="text-muted-foreground text-sm mt-1">Track all funds flowing into the institution.</p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button className="h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none px-6">
-              <Plus size={16} strokeWidth={2} className="mr-2" /> Add Income
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="border-border shadow-lg rounded-xl sm:max-w-[425px]">
-            <DialogHeader><DialogTitle className="text-xl font-bold text-foreground">New Income Entry</DialogTitle></DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Category</Label>
-                  <Select value={form.category} onValueChange={v => setForm({...form, category: v})}>
-                    <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-                    <SelectContent className="border-border rounded-xl shadow-md">
-                      <SelectItem value="donation" className="rounded-lg font-medium">Donation</SelectItem>
-                      <SelectItem value="grant" className="rounded-lg font-medium">Grant</SelectItem>
-                      <SelectItem value="rent" className="rounded-lg font-medium">Rent</SelectItem>
-                      <SelectItem value="exam_fee" className="rounded-lg font-medium">Exam Fee</SelectItem>
-                      <SelectItem value="other" className="rounded-lg font-medium">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Date</Label>
-                  <Input type="date" value={form.income_date} onChange={e => setForm({...form, income_date: e.target.value})} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Description *</Label>
-                <Input value={form.description} onChange={e => setForm({...form, description: e.target.value})} placeholder="What is this income for?" className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Amount *</Label>
-                  <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className="h-11 rounded-xl bg-muted border-0 font-mono font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Payment Method</Label>
-                  <Select value={form.payment_method} onValueChange={v => setForm({...form, payment_method: v})}>
-                    <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-                    <SelectContent className="border-border rounded-xl shadow-md">
-                      <SelectItem value="cash" className="rounded-lg font-medium">Cash</SelectItem>
-                      <SelectItem value="bank" className="rounded-lg font-medium">Bank Transfer</SelectItem>
-                      <SelectItem value="mobile_banking" className="rounded-lg font-medium">Mobile Banking</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Received From</Label>
-                <Input value={form.received_from} onChange={e => setForm({...form, received_from: e.target.value})} placeholder="Payer name (optional)" className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
-              </div>
-              <Button type="submit" className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none" disabled={submitting}>
-                {submitting ? <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" /> : null} Save Entry
+      <PageHeader
+        icon={TrendingUp}
+        iconBg="bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+        title="Income Records"
+        subtitle="Track institutional revenues from government grants, donor contributions, and rentals."
+        actions={
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="rounded-xl gap-1.5 font-semibold bg-primary text-primary-foreground shadow-xs">
+                <Plus size={15} strokeWidth={2} /> Add Income
               </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent className="border-border shadow-xl rounded-2xl sm:max-w-[440px]">
+              <DialogHeader>
+                <DialogTitle className="text-lg font-bold text-foreground">New Income Record</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-muted-foreground">Category</Label>
+                    <Select value={form.category} onValueChange={v => setForm({...form, category: v})}>
+                      <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="border-border rounded-xl">
+                        <SelectItem value="donation">Donation</SelectItem>
+                        <SelectItem value="grant">Government Grant</SelectItem>
+                        <SelectItem value="rent">Facility Rental</SelectItem>
+                        <SelectItem value="exam_fee">Exam Center Fee</SelectItem>
+                        <SelectItem value="other">Other Inflow</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-muted-foreground">Date</Label>
+                    <Input type="date" value={form.income_date} onChange={e => setForm({...form, income_date: e.target.value})} className="h-10 rounded-xl bg-background border-border text-xs" />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">Description *</Label>
+                  <Input value={form.description} onChange={e => setForm({...form, description: e.target.value})} placeholder="Purpose or origin of funds" className="h-10 rounded-xl bg-background border-border text-xs" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-muted-foreground">Amount (৳) *</Label>
+                    <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className="h-10 rounded-xl bg-background border-border font-mono text-xs font-bold" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
+                    <Select value={form.payment_method} onValueChange={v => setForm({...form, payment_method: v})}>
+                      <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="border-border rounded-xl">
+                        <SelectItem value="cash">Cash</SelectItem>
+                        <SelectItem value="bank">Bank Transfer</SelectItem>
+                        <SelectItem value="cheque">Cheque</SelectItem>
+                        <SelectItem value="bkash">bKash</SelectItem>
+                        <SelectItem value="nagad">Nagad</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">Received From</Label>
+                  <Input value={form.received_from} onChange={e => setForm({...form, received_from: e.target.value})} placeholder="Donor, organization or payer" className="h-10 rounded-xl bg-background border-border text-xs" />
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
+                  <Button type="submit" disabled={submitting} className="rounded-xl font-semibold bg-primary text-primary-foreground">
+                    {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
+                    Save Record
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        }
+      />
+
+      {/* Metrics & Filter Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="rounded-xl border-border bg-card p-4 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <Wallet size={20} strokeWidth={2} />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium">Filtered Total Income</p>
+              <p className="text-xl font-bold text-foreground mt-0.5 tabular-nums">
+                {formatTaka(totalIncome)}
+              </p>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="md:col-span-2 rounded-xl border-border bg-card p-4 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3 justify-between">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <Filter size={15} />
+            <span>Filter Period:</span>
+          </div>
+          <div className="flex items-center gap-2 flex-1 sm:justify-end flex-wrap">
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={e => setDateFrom(e.target.value)}
+              className="h-8.5 text-xs rounded-lg w-36 bg-background border-border"
+              placeholder="From"
+            />
+            <span className="text-muted-foreground text-xs">to</span>
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={e => setDateTo(e.target.value)}
+              className="h-8.5 text-xs rounded-lg w-36 bg-background border-border"
+              placeholder="To"
+            />
+            {(dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" onClick={() => { setDateFrom(''); setDateTo(''); }} className="h-8.5 text-xs text-muted-foreground hover:text-foreground">
+                Reset
+              </Button>
+            )}
+          </div>
+        </Card>
       </div>
 
-      {/* Funnel + Total */}
-      <Card className="bg-card rounded-2xl border border-border shadow-none">
-        <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground uppercase tracking-widest mr-2 pb-3">
-            <Funnel size={14} strokeWidth={2} /> Filter
-          </div>
-          <div className="space-y-1 flex-1">
-            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">From</Label>
-            <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
-          </div>
-          <div className="space-y-1 flex-1">
-            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">To</Label>
-            <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
-          </div>
-          <Button onClick={fetchData} disabled={loading} className="w-full md:w-auto h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-none px-6">Apply</Button>
-          <Button variant="outline" onClick={() => { setDateFrom(''); setDateTo(''); }} className="w-full md:w-auto h-11 rounded-xl border-border bg-background hover:bg-muted text-foreground font-bold shadow-none px-6">Clear</Button>
-          <div className="w-full md:w-auto md:ml-auto flex items-center justify-center md:justify-start gap-2 bg-primary text-primary-foreground px-5 h-11 rounded-xl shadow-none mt-4 md:mt-0">
-            <TrendUp size={16} strokeWidth={2} className="text-muted-foreground/60" />
-            <span className="text-sm font-black font-mono">Total: {formatTaka(totalIncome)}</span>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="bg-card rounded-2xl border border-border shadow-none overflow-hidden">
+      {/* Table Card */}
+      <Card className="rounded-xl border-border bg-card shadow-xs overflow-hidden">
         <CardContent className="p-0">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-[120px]">Date</TableHead>
-                <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Category</TableHead>
-                <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Description</TableHead>
-                <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Method</TableHead>
-                <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right">Amount</TableHead>
-                {(userRole === 'admin' || userRole === 'super_admin') && <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right w-16"></TableHead>}
+              <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
+                <TableHead className="text-xs font-semibold text-muted-foreground w-[120px]">Date</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">Category</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">Description</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">Source</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">Method</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground text-right">Amount</TableHead>
+                {(userRole === 'admin' || userRole === 'super_admin') && (
+                  <TableHead className="text-xs font-semibold text-muted-foreground text-right w-16">Action</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-12"><SpinnerGap size={24} strokeWidth={1.5} className="animate-spin mx-auto text-muted-foreground/40" /></TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-12 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin mx-auto text-primary" /></TableCell></TableRow>
               ) : incomes.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-12 text-muted-foreground font-bold text-sm">No income records found.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-12 text-muted-foreground text-xs font-medium">No income records found for the selected period.</TableCell></TableRow>
               ) : (
                 incomes.map(inc => (
-                  <TableRow key={inc.id} className="group border-border">
-                    <TableCell className="text-[11px] font-bold text-muted-foreground">{new Date(inc.income_date).toLocaleDateString('en-GB')}</TableCell>
+                  <TableRow key={inc.id} className="border-border hover:bg-muted/30">
+                    <TableCell className="text-xs text-muted-foreground font-medium">{new Date(inc.income_date).toLocaleDateString('en-GB')}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="capitalize text-[9px] font-bold uppercase tracking-widest border-border text-muted-foreground shadow-none px-1.5 py-0">{inc.category.replace('_', ' ')}</Badge>
+                      <Badge variant="outline" className="capitalize text-[10px] font-semibold border-border text-muted-foreground shadow-none px-2 py-0">
+                        {inc.category.replace('_', ' ')}
+                      </Badge>
                     </TableCell>
-                    <TableCell className="text-[11px] font-bold text-foreground">{inc.description}</TableCell>
-                    <TableCell className="capitalize">
-                      <span className="bg-muted text-muted-foreground px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-widest">{inc.payment_method.replace('_', ' ')}</span>
+                    <TableCell className="text-xs font-medium text-foreground">{inc.description}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{inc.received_from || '—'}</TableCell>
+                    <TableCell className="capitalize text-xs">
+                      <span className="bg-muted text-muted-foreground px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider">
+                        {inc.payment_method.replace('_', ' ')}
+                      </span>
                     </TableCell>
-                    <TableCell className="text-right font-mono font-black text-foreground">+{formatTaka(inc.amount)}</TableCell>
+                    <TableCell className="text-right font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">
+                      +{formatTaka(inc.amount)}
+                    </TableCell>
                     {(userRole === 'admin' || userRole === 'super_admin') && (
                       <TableCell className="text-right">
-                        <Button size="icon" variant="ghost" className="h-8 w-8 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-50 hover:text-red-600 rounded-lg" onClick={() => handleDelete(inc.id)}>
-                          <Trash size={14} strokeWidth={2} />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+                          onClick={() => setDeleteConfirm({ open: true, id: inc.id, loading: false })}
+                          title="Delete Record"
+                        >
+                          <Trash2 size={13} strokeWidth={1.8} />
                         </Button>
                       </TableCell>
                     )}
@@ -223,6 +290,17 @@ export default function IncomePage() {
           </Table>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={deleteConfirm.open}
+        onOpenChange={(open) => setDeleteConfirm(prev => ({ ...prev, open }))}
+        title="Delete Income Entry"
+        description="Are you sure you want to delete this income record? This will adjust your institutional ledger balances."
+        confirmLabel="Delete Record"
+        variant="destructive"
+        loading={deleteConfirm.loading}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

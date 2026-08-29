@@ -340,7 +340,7 @@ export async function POST(request: Request) {
 
     // 10. Synchronize Payment Order Record
     try {
-      const orderId = `ORD-${parsedYear}-${Date.now().toString().slice(-6)}`;
+      const orderId = `ORD-${parsedYear}-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from('payment_orders').insert({
         order_id: orderId,

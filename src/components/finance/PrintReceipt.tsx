@@ -2,6 +2,7 @@
 
 import { TuitionReceiptData } from '@/types/finance';
 import { formatTaka, getMonthName, amountInWords } from '@/lib/finance-utils';
+import { Scissors } from 'lucide-react';
 
 interface PrintReceiptProps {
   data: TuitionReceiptData;
@@ -211,7 +212,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
       {/* Footer (No signature boxes) */}
       <div className="mt-4 pt-2 border-t border-slate-100 flex justify-between items-center text-[9.5px] text-slate-400">
         <span>Official Computer-Generated Receipt • Valid without physical seal</span>
-        <span className="font-mono">Printed: {new Date().toLocaleDateString('en-GB')} {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+        <span className="font-mono" suppressHydrationWarning>Printed: {new Date().toLocaleDateString('en-GB')} {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
     </div>
   );
@@ -225,8 +226,9 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
           </div>
           <div className="text-center relative my-1">
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-dashed border-slate-300"></div></div>
-            <span className="relative bg-white px-3 text-[9px] uppercase font-bold tracking-widest text-slate-400">
-              ✂ Cut Along Perforation
+            <span className="relative bg-white px-3 text-[9px] uppercase font-bold tracking-widest text-slate-400 inline-flex items-center gap-1.5">
+              <Scissors size={11} className="text-slate-400" />
+              <span>Cut Along Perforation</span>
             </span>
           </div>
           <div>

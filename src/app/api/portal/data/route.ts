@@ -77,8 +77,16 @@ export async function GET(request: NextRequest) {
       .limit(60);
 
     const totalDays = (attendanceRecords || []).length;
-    const presentDays = (attendanceRecords || []).filter((a: any) => a.status === "present" || a.status === "late").length;
-    const absentDays = (attendanceRecords || []).filter((a: any) => a.status === "absent").length;
+    const isRecordPresent = (s?: string) => {
+      const v = (s || "").toLowerCase().trim();
+      return v === "p" || v === "present" || v === "late" || v === "l";
+    };
+    const isRecordAbsent = (s?: string) => {
+      const v = (s || "").toLowerCase().trim();
+      return v === "a" || v === "absent";
+    };
+    const presentDays = (attendanceRecords || []).filter((a: any) => isRecordPresent(a.status)).length;
+    const absentDays = (attendanceRecords || []).filter((a: any) => isRecordAbsent(a.status)).length;
     const attendanceRate = totalDays > 0 ? Math.round((presentDays / totalDays) * 1000) / 10 : 0;
 
     // 7. Fetch Tuition Payments & Fee Structure

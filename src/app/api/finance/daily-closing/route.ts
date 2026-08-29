@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ApiResponse } from '@/types/finance';
 import { requireRole } from '@/lib/api-auth';
-import { roundCurrency } from '@/lib/finance-utils';
+import { roundCurrency, isPaymentVoid, getBangladeshDayBoundsUtc } from '@/lib/finance-utils';
 
 interface TuitionPaymentRow {
   receipt_number: string;
@@ -52,14 +52,6 @@ interface StaffSalaryRow {
   staffs?: { name: string } | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isPaymentVoid(p: any): boolean {
-  if (!p) return false;
-  if (p.status === 'void') return true;
-  if (typeof p.note === 'string' && p.note.startsWith('[VOIDED')) return true;
-  if (typeof p.void_reason === 'string' && p.void_reason.length > 0) return true;
-  return false;
-}
 
 export async function GET(request: Request) {
   try {
@@ -74,10 +66,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "date is required (YYYY-MM-DD)" }, { status: 400 });
     }
 
-    const dateStart = `${dateStr}T00:00:00.000Z`;
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const nextDayStr = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().split('T')[0];
-    const dateEnd = `${nextDayStr}T00:00:00.000Z`;
+    const { startUtc: dateStart, endUtc: dateEnd } = getBangladeshDayBoundsUtc(dateStr);
 
     // 1. Fetch tuition payments for this date (and filter void in-memory)
     const { data: rawTuition } = await supabase

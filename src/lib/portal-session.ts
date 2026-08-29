@@ -13,12 +13,17 @@ export const PORTAL_SESSION_COOKIE = "portal_session";
 export const PORTAL_SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 function getSessionSecret(): string {
-  return (
-    process.env.PORTAL_SESSION_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    "insecure-dev-portal-secret"
-  );
+  const secret = process.env.PORTAL_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (secret) return secret;
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Critical Security Configuration Error: PORTAL_SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY must be set in production to sign portal sessions."
+    );
+  }
+
+  // Dev-only fallback secret (never reachable in production)
+  return "school-erp-dev-portal-session-secret-local-only";
 }
 
 function signPayload(payload: string): string {

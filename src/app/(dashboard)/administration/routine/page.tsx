@@ -132,7 +132,7 @@ export default function RoutinePage() {
         (async () => {
             const [cRes, tRes, settingsRes, schoolRes, secRes, subRes] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
-                supabase.from("teachers").select(TEACHER_COLUMNS).eq("employee_type", "teacher").order("name"),
+                supabase.from("teachers").select(TEACHER_COLUMNS).order("name"),
                 fetch("/api/administration/routine/settings").then((r) => r.json()),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
@@ -609,9 +609,9 @@ ${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
                 {schoolInfo?.address && <p style={{ fontSize: 13 }}>{schoolInfo.address}</p>}
                 {(schoolInfo?.phone || schoolInfo?.email) && (
                     <p style={{ fontSize: 11 }}>
-                        {schoolInfo?.phone && `☎ ${schoolInfo.phone}`}
+                        {schoolInfo?.phone && `Tel: ${schoolInfo.phone}`}
                         {schoolInfo?.phone && schoolInfo?.email && "  •  "}
-                        {schoolInfo?.email && `✉ ${schoolInfo.email}`}
+                        {schoolInfo?.email && `Email: ${schoolInfo.email}`}
                     </p>
                 )}
                 <div className="print-header-divider">

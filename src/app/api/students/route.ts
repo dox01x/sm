@@ -24,7 +24,16 @@ export async function GET(request: Request) {
     const { data, error } = await query;
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-    return NextResponse.json({ data });
+    const sortedData = (data || []).slice().sort((a: { roll?: string | number | null }, b: { roll?: string | number | null }) => {
+      const rA = parseInt(String(a.roll || "").replace(/\D/g, ""), 10);
+      const rB = parseInt(String(b.roll || "").replace(/\D/g, ""), 10);
+      if (!isNaN(rA) && !isNaN(rB) && rA !== rB) {
+        return rA - rB;
+      }
+      return String(a.roll || "").localeCompare(String(b.roll || ""), undefined, { numeric: true });
+    });
+
+    return NextResponse.json({ data: sortedData });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal Server Error";
     return NextResponse.json({ error: message }, { status: 500 });

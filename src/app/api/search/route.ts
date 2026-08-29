@@ -42,7 +42,7 @@ interface NoticeRow {
 }
 
 function cleanQuery(q: string): string {
-    return q.replace(/,/g, " ").replace(/"/g, "").trim();
+    return q.replace(/[,."':;()\[\]{}|\\]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function likePattern(q: string): string {

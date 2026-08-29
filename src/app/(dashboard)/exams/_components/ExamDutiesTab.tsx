@@ -4,13 +4,15 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Save, UserCheck, AlertTriangle, Printer, ExternalLink } from "lucide-react";
+import { Save, UserCheck, AlertTriangle, Printer, ExternalLink, Users, Coins } from "lucide-react";
+import Link from "next/link";
 
 interface DutyLocal {
     room_id: string;
@@ -28,6 +30,14 @@ interface TeacherInfo {
     name: string;
     designation: string;
     phone: string;
+}
+
+interface GuestInvigilatorEntry {
+    id: string;
+    name: string;
+    designation: string;
+    phone: string;
+    duties: number;
 }
 
 interface SeatPlanEntry {
@@ -64,10 +74,14 @@ interface SubjectInfo {
 }
 
 interface SchoolInfo {
+    id?: string;
     name: string;
     address: string;
     phone: string;
     logo_url: string;
+    exam_duty_rate?: number | null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    guest_invigilators?: any[] | null;
 }
 
 // What a room looks like after we combine all data
@@ -98,6 +112,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     const [schedules, setSchedules] = useState<{ exam_date: string; start_time: string; end_time: string }[]>([]);
     const [rooms, setRooms] = useState<RoomInfo[]>([]);
     const [teachers, setTeachers] = useState<TeacherInfo[]>([]);
+    const [guestTeachers, setGuestTeachers] = useState<GuestInvigilatorEntry[]>([]);
     const [duties, setDuties] = useState<DutyLocal[]>([]);
     const [savedOtherShiftsCounts, setSavedOtherShiftsCounts] = useState<Record<string, number>>({});
     
@@ -129,6 +144,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         dates?: string[];
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         instructions?: any[];
+        selectedShiftId?: string;
     } | null>(null);
 
     const selectKeyRef = useRef(0);
@@ -144,7 +160,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 supabase.from("classes").select("id, name, numeric_value").order("numeric_value"),
                 supabase.from("sections").select("id, class_id, name"),
                 supabase.from("subjects").select("id, class_id, name"),
-                supabase.from("school_info").select("name, address, phone, logo_url").limit(1).single(),
+                supabase.from("school_info").select("id, name, address, phone, logo_url, exam_duty_rate, guest_invigilators").limit(1).maybeSingle(),
                 supabase.from("class_routines").select("class_id, subject_id, teacher_id")
             ]);
             setRooms(roomsRes.data || []);
@@ -158,8 +174,19 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             setSections(sectionsRes.data || []);
             setSubjects(subjectsRes.data || []);
             setRoutines(routinesRes.data || []);
+            
             if (schoolRes.data) {
                 setSchoolInfo(schoolRes.data);
+                if (Array.isArray(schoolRes.data.guest_invigilators)) {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    setGuestTeachers(schoolRes.data.guest_invigilators.map((g: any) => ({
+                        id: g.id,
+                        name: g.name,
+                        designation: g.designation || "Guest Invigilator",
+                        phone: g.phone || "",
+                        duties: typeof g.default_duties === "number" ? g.default_duties : (parseInt(g.default_duties) || 1),
+                    })));
+                }
             }
         };
         fetchBase();
@@ -202,7 +229,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             if (!isCancelled) {
                 try {
                     const saved = localStorage.getItem(`exam_config_${selectedExam}`);
-                    if (saved) setExamConfig(JSON.parse(saved));
+                    if (saved) {
+                        setExamConfig(JSON.parse(saved));
+                    }
                 } catch {}
             }
         };
@@ -556,6 +585,10 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         }
     };
 
+    const handleUpdateGuestDuties = (guestId: string, count: number) => {
+        setGuestTeachers(prev => prev.map(g => g.id === guestId ? { ...g, duties: Math.max(0, count) } : g));
+    };
+
     const formatTime = (t: string) => {
         try {
             if (!t) return "";
@@ -658,11 +691,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     }, [examSchedules, classes, subjects, routines, teachers]);
 
     const handlePrint = () => {
-
-
         const totalRowsCount = printRows.reduce((acc, row) => acc + row.teachers.length, 0);
 
-        // Calculate available printable space with a 9% reduction on cell height as requested
+        // Calculate available printable space
         let rowHeight = 33;
         let fontSize = 12.5;
         let subFontSize = 11.5;
@@ -672,7 +703,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         let headerPaddingY = 6;
 
         if (totalRowsCount <= 28) {
-            // For <= 28 rows, target ~792px table area (9% reduced from 870px)
             const targetTableHeight = 792;
             const calculatedHeight = Math.floor(targetTableHeight / Math.max(1, totalRowsCount));
             rowHeight = Math.min(59, Math.max(26, calculatedHeight));
@@ -703,7 +733,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 headerPaddingY = 5;
             }
         } else {
-            // For 29+ rows that naturally span 2+ pages
             rowHeight = 33;
             fontSize = 12;
             subFontSize = 11;
@@ -835,8 +864,36 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             return;
         }
 
-        const assignedTeachers = teachers.filter(t => (liveDutyCounts[t.id] || 0) > 0);
-        const totalDuties = Object.values(liveDutyCounts).reduce((sum, c) => sum + (c || 0), 0);
+        const examDutyRate = Number(schoolInfo?.exam_duty_rate) || 0;
+        const hasRate = examDutyRate > 0;
+
+        // 1. Regular assigned teachers
+        const regularEntries = teachers
+            .filter(t => (liveDutyCounts[t.id] || 0) > 0)
+            .map(t => ({
+                id: t.id,
+                name: t.name,
+                designation: t.designation || "—",
+                phone: t.phone || "—",
+                count: liveDutyCounts[t.id] || 0,
+                isGuest: false,
+            }));
+
+        // 2. Configured Guest invigilators from Settings
+        const guestEntries = guestTeachers
+            .filter(g => g.duties > 0)
+            .map(g => ({
+                id: g.id,
+                name: g.name,
+                designation: g.designation || "Guest Invigilator",
+                phone: g.phone || "—",
+                count: g.duties,
+                isGuest: true,
+            }));
+
+        const combinedEntries = [...regularEntries, ...guestEntries];
+        const totalDuties = combinedEntries.reduce((sum, item) => sum + item.count, 0);
+        const grandTotalAmount = totalDuties * examDutyRate;
 
         const examDateRangeText = availableDates.length > 0
             ? (availableDates.length === 1 
@@ -844,25 +901,31 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 : `${formatDate(availableDates[0])} — ${formatDate(availableDates[availableDates.length - 1])}`)
             : "";
 
-        const tableRowsHtml = assignedTeachers.map((t, index) => {
-            const count = liveDutyCounts[t.id] || 0;
+        const tableRowsHtml = combinedEntries.map((t, index) => {
+            const amount = t.count * examDutyRate;
             return `
                 <tr>
                     <td class="text-center font-mono">${(index + 1).toString().padStart(2, "0")}</td>
-                    <td class="font-bold teacher-name">${t.name}</td>
-                    <td class="teacher-designation">${t.designation || "—"}</td>
-                    <td class="text-center font-mono">${t.phone || "—"}</td>
-                    <td class="text-center font-mono font-bold">${count}</td>
+                    <td class="font-bold teacher-name">${t.name}${t.isGuest ? ' <span style="font-size:9px;color:#b45309;font-weight:700;background:#fef3c7;padding:1px 4px;border-radius:3px;">(Guest)</span>' : ''}</td>
+                    <td class="teacher-designation">${t.designation}</td>
+                    <td class="text-center font-mono">${t.phone}</td>
+                    <td class="text-center font-mono font-bold">${t.count}</td>
+                    ${hasRate ? `
+                    <td class="text-center font-mono font-bold">${examDutyRate}</td>
+                    <td class="text-right font-mono font-bold">${amount.toLocaleString()}</td>
+                    ` : ""}
                     <td class="sig-cell"></td>
                 </tr>
             `;
         }).join("");
 
+        const reportTitle = hasRate ? "TOTAL DUTY & REMUNERATION BILL" : "TOTAL DUTY SUMMARY";
+
         const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Total Duty Counts - ${selectedExamName}</title>
+    <title>${reportTitle} - ${selectedExamName}</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -881,24 +944,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             margin: 5mm 6mm;
         }
         
-        .header-container {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            margin-bottom: 2px;
-            padding-bottom: 2px;
-            text-align: center;
-        }
-        .header-logo {
-            position: absolute;
-            left: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            max-height: 48px;
-            max-width: 48px;
-            object-fit: contain;
-        }
         .school-title {
             font-size: 21px;
             font-weight: 900;
@@ -941,10 +986,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             letter-spacing: 0.7px;
             color: #334155;
             margin-bottom: 3px;
-        }
-        .report-meta {
-            font-size: 10px;
-            color: #64748b;
         }
 
         table {
@@ -1059,8 +1100,8 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     <!-- Report Header Bar -->
     <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #000;padding-bottom:8px;margin-bottom:16px">
         <div>
-            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">TOTAL DUTY SUMMARY</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${selectedExamName}${examDateRangeText ? ` &bull; ${examDateRangeText}` : ""}</div>
+            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">${reportTitle}</div>
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${selectedExamName}${examDateRangeText ? ` &bull; ${examDateRangeText}` : ""}${hasRate ? ` &bull; Rate: Tk ${examDutyRate}/Duty` : ""}</div>
         </div>
         <div style="text-align:right">
             <div style="font-size:22px;font-weight:900;color:#000;line-height:1.1;margin-bottom:4px">${new Date().toLocaleDateString('en-GB', { weekday: 'long' })}</div>
@@ -1076,8 +1117,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <th style="white-space: nowrap;">Teacher Name</th>
                 <th style="white-space: nowrap;">Designation</th>
                 <th style="width: 100px" class="text-center">Contact</th>
-                <th style="width: 95px" class="text-center">Total Duties</th>
-                <th style="width: 125px" class="sig-cell text-center">Signature</th>
+                <th style="width: 85px" class="text-center">Duties</th>
+                ${hasRate ? `
+                <th style="width: 75px" class="text-center">Rate (Tk)</th>
+                <th style="width: 95px" class="text-right">Amount (Tk)</th>
+                ` : ""}
+                <th style="width: 120px" class="sig-cell text-center">Signature</th>
             </tr>
         </thead>
         <tbody>
@@ -1085,6 +1130,10 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             <tr class="footer-row">
                 <td colspan="4" class="text-right font-bold" style="padding-right: 12px;">GRAND TOTAL</td>
                 <td class="text-center font-mono font-bold" style="font-size: 13px;">${totalDuties}</td>
+                ${hasRate ? `
+                <td class="text-center font-mono font-bold">—</td>
+                <td class="text-right font-mono font-bold" style="font-size: 13px;">${grandTotalAmount.toLocaleString()}</td>
+                ` : ""}
                 <td></td>
             </tr>
         </tbody>
@@ -1119,6 +1168,10 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             toast.warning(`No duties found for ${t.name}`);
             return;
         }
+
+        const examDutyRate = Number(schoolInfo?.exam_duty_rate) || 0;
+        const hasRate = examDutyRate > 0;
+        const totalRemuneration = teacherDuties.length * examDutyRate;
 
         const examDateRangeText = availableDates.length > 0
             ? (availableDates.length === 1 
@@ -1164,42 +1217,11 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         }
         @page { size: A4 portrait; margin: 10mm; }
         @media print { body { padding: 20px; } }
-        .header-container {
-            text-align: center;
-            border-bottom: 2px solid #000;
-            padding-bottom: 10px;
-            margin-bottom: 12px;
-            position: relative;
-        }
-        .header-logo {
-            position: absolute;
-            left: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            max-height: 48px;
-            max-width: 48px;
-            object-fit: contain;
-        }
         .school-title {
             font-size: 18px;
             font-weight: 900;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-        }
-        .school-subtitle {
-            font-size: 11px;
-            color: #333;
-            margin-top: 2px;
-        }
-        .slip-title {
-            text-align: center;
-            font-size: 14px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            margin: 10px 0 14px 0;
-            padding-bottom: 4px;
-            border-bottom: 1.5px solid #000;
         }
         .meta-grid {
             display: flex;
@@ -1264,7 +1286,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     <!-- Report Header Bar -->
     <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #000;padding-bottom:8px;margin-bottom:14px">
         <div>
-            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">DUTY SCHEDULE</div>
+            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">DUTY SCHEDULE ${hasRate ? "&amp; BILL" : ""}</div>
             <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${selectedExamName}${examDateRangeText ? ` &bull; ${examDateRangeText}` : ""}</div>
         </div>
         <div style="text-align:right">
@@ -1281,6 +1303,8 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         </div>
         <div style="text-align:right">
             <div>Total Assigned Duties: <strong style="font-size:13px">${teacherDuties.length}</strong></div>
+            ${hasRate ? `<div>Rate per Duty: <strong>BDT ${examDutyRate}</strong></div>` : ""}
+            ${hasRate ? `<div>Total Remuneration: <strong style="font-size:13px;color:#000">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ""}
             <div>Report Date: <strong>${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</strong></div>
         </div>
     </div>
@@ -1318,6 +1342,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
     const selectedExamName = exams.find(e => e.id === selectedExam)?.name || "";
     const shiftTimes = selectedShift ? selectedShift.split("||") : ["", ""];
+    const examDutyRate = Number(schoolInfo?.exam_duty_rate) || 0;
+    const hasDutyRate = examDutyRate > 0;
+    const regularTotalDuties = Object.values(liveDutyCounts).reduce((sum, c) => sum + (c || 0), 0);
+    const guestTotalDuties = guestTeachers.reduce((sum, g) => sum + (g.duties || 0), 0);
+    const grandTotalDutyCount = regularTotalDuties + guestTotalDuties;
+    const grandTotalRemuneration = grandTotalDutyCount * examDutyRate;
 
     // Build print rows data
     const printRows = useMemo(() => {
@@ -1412,7 +1442,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     </SelectContent>
                 </Select>
 
-                <div className="w-full sm:w-auto sm:ml-auto flex flex-col sm:flex-row gap-2">
+                <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap sm:flex-nowrap gap-2 items-center">
                     {selectedShift && duties.length > 0 && (
                         <Button
                             variant="outline"
@@ -1427,9 +1457,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                             variant="outline"
                             onClick={handlePrintTotalDutyCounts}
                             className="w-full sm:w-auto h-11 rounded-xl font-semibold shadow-none border-border transition-all duration-200 gap-2"
-                            title="Print Total Duty Counts Report"
+                            title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts Report"}
                         >
-                            <Printer className="h-4 w-4" /> Print Total Duties
+                            <Printer className="h-4 w-4" /> {hasDutyRate ? "Print Duty Bill" : "Print Total Duties"}
                         </Button>
                     )}
                     <Button 
@@ -1463,7 +1493,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                     {shiftSubjectsSummary.map((s, idx) => {
                                         const teacherSuffix = s.teacher_names.length > 0 
                                             ? ` (${s.teacher_names.join(", ")})` 
-                                            : "";
+                                             : "";
                                         return (
                                             <Badge key={idx} variant="secondary" className="rounded-lg text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 border-0">
                                                 {s.class_name}: {s.subject_name}{teacherSuffix}
@@ -1594,46 +1624,126 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                         <div>
                             <Card className="shadow-none border-border sticky top-4 rounded-xl">
                                 <CardHeader className="py-3 px-4 bg-muted/30 border-b border-border rounded-t-2xl flex flex-row items-center justify-between space-y-0">
-                                    <CardTitle className="text-sm font-semibold">Total Duty Counts</CardTitle>
+                                    <div className="space-y-0.5">
+                                        <CardTitle className="text-sm font-semibold">Total Duty Counts</CardTitle>
+                                        {hasDutyRate && (
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Rate: <span className="font-mono font-bold text-foreground">Tk {examDutyRate}</span> / Duty
+                                            </p>
+                                        )}
+                                    </div>
                                     <Button
                                         variant="outline"
                                         size="sm"
                                         onClick={handlePrintTotalDutyCounts}
                                         className="h-7 px-2.5 text-xs font-semibold gap-1.5 rounded-lg shadow-none border-border hover:bg-background transition-colors"
-                                        title="Print Total Duty Counts"
+                                        title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts"}
                                     >
                                         <Printer className="h-3.5 w-3.5" />
                                         Print
                                     </Button>
                                 </CardHeader>
+                                
+                                {hasDutyRate && (
+                                    <div className="px-4 py-2.5 bg-emerald-50/50 dark:bg-emerald-950/20 border-b border-emerald-100 dark:border-emerald-900/30 flex items-center justify-between">
+                                        <div className="flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+                                            <Coins className="h-3.5 w-3.5" />
+                                            <span>Total Payable Bill</span>
+                                        </div>
+                                        <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                            BDT {grandTotalRemuneration.toLocaleString()}
+                                        </span>
+                                    </div>
+                                )}
+
                                 <CardContent className="p-0">
-                                    <div className="max-h-[500px] overflow-y-auto">
+                                    <div className="max-h-[520px] overflow-y-auto">
                                         <Table>
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead>Teacher</TableHead>
-                                                    <TableHead className="text-right">Duties</TableHead>
+                                                    <TableHead className="text-center w-16">Duties</TableHead>
+                                                    {hasDutyRate && <TableHead className="text-right w-24">Amount</TableHead>}
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
-                                                {teachers.map(t => (
-                                                    <TableRow 
-                                                        key={t.id}
-                                                        onClick={() => setSelectedTeacherForModal(t)}
-                                                        className="cursor-pointer hover:bg-muted/50 transition-colors group"
-                                                        title="Click to view detailed duty schedule"
-                                                    >
-                                                        <TableCell className="text-xs font-medium group-hover:text-primary transition-colors">
-                                                            {t.name}
-                                                        </TableCell>
-                                                        <TableCell className="text-right font-mono text-xs font-semibold">
-                                                            {liveDutyCounts[t.id] || 0}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))}
-                                                {teachers.length === 0 && (
+                                                {/* Regular Staff Teachers */}
+                                                {teachers.map(t => {
+                                                    const count = liveDutyCounts[t.id] || 0;
+                                                    const amount = count * examDutyRate;
+                                                    return (
+                                                        <TableRow 
+                                                            key={t.id}
+                                                            onClick={() => setSelectedTeacherForModal(t)}
+                                                            className="cursor-pointer hover:bg-muted/50 transition-colors group"
+                                                            title="Click to view detailed duty schedule"
+                                                        >
+                                                            <TableCell className="text-xs font-medium group-hover:text-primary transition-colors">
+                                                                {t.name}
+                                                            </TableCell>
+                                                            <TableCell className="text-center font-mono text-xs font-semibold">
+                                                                {count}
+                                                            </TableCell>
+                                                            {hasDutyRate && (
+                                                                <TableCell className="text-right font-mono text-xs font-semibold text-foreground">
+                                                                    {amount > 0 ? `Tk ${amount.toLocaleString()}` : "—"}
+                                                                </TableCell>
+                                                            )}
+                                                        </TableRow>
+                                                    );
+                                                })}
+
+                                                {/* Guest / External Invigilators (Configured in Settings) */}
+                                                {guestTeachers.length > 0 && (
+                                                    <>
+                                                        <TableRow className="bg-amber-50/60 dark:bg-amber-950/20 border-y border-amber-200/50 dark:border-amber-800/40">
+                                                            <TableCell colSpan={hasDutyRate ? 3 : 2} className="py-1.5 px-3">
+                                                                <div className="flex items-center justify-between">
+                                                                    <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                                                                        <Users className="h-3 w-3" /> Guest Invigilators (Settings)
+                                                                    </span>
+                                                                    <Link href="/settings" className="text-[10px] text-amber-700 hover:underline">
+                                                                        Edit in Settings
+                                                                    </Link>
+                                                                </div>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                        {guestTeachers.map((g) => {
+                                                            const amount = g.duties * examDutyRate;
+                                                            return (
+                                                                <TableRow key={g.id} className="hover:bg-amber-50/30 dark:hover:bg-amber-950/10">
+                                                                    <TableCell className="text-xs font-medium">
+                                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                                            <span>{g.name}</span>
+                                                                            <span className="text-[9px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-1 py-0.2 rounded">
+                                                                                Guest
+                                                                            </span>
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center">
+                                                                        <Input
+                                                                            type="number"
+                                                                            min="0"
+                                                                            value={g.duties}
+                                                                            onChange={(e) => handleUpdateGuestDuties(g.id, parseInt(e.target.value) || 0)}
+                                                                            className="h-6 w-12 mx-auto text-xs font-mono font-bold text-center bg-card rounded px-1"
+                                                                            title="Adjust duties for this exam"
+                                                                        />
+                                                                    </TableCell>
+                                                                    {hasDutyRate && (
+                                                                        <TableCell className="text-right font-mono text-xs font-semibold text-foreground">
+                                                                            {amount > 0 ? `Tk ${amount.toLocaleString()}` : "—"}
+                                                                        </TableCell>
+                                                                    )}
+                                                                </TableRow>
+                                                            );
+                                                        })}
+                                                    </>
+                                                )}
+
+                                                {teachers.length === 0 && guestTeachers.length === 0 && (
                                                     <TableRow>
-                                                        <TableCell colSpan={2} className="text-center text-xs py-4 text-muted-foreground italic">
+                                                        <TableCell colSpan={hasDutyRate ? 3 : 2} className="text-center text-xs py-4 text-muted-foreground italic">
                                                             No teachers found
                                                         </TableCell>
                                                     </TableRow>
@@ -1642,9 +1752,14 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                             <TableFooter>
                                                 <TableRow className="bg-muted/50 border-t-2 border-border font-bold">
                                                     <TableCell className="text-xs font-bold">Grand Total</TableCell>
-                                                    <TableCell className="text-right font-mono text-xs font-bold">
-                                                        {Object.values(liveDutyCounts).reduce((sum, c) => sum + (c || 0), 0)}
+                                                    <TableCell className="text-center font-mono text-xs font-bold">
+                                                        {grandTotalDutyCount}
                                                     </TableCell>
+                                                    {hasDutyRate && (
+                                                        <TableCell className="text-right font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                                                            Tk {grandTotalRemuneration.toLocaleString()}
+                                                        </TableCell>
+                                                    )}
                                                 </TableRow>
                                             </TableFooter>
                                         </Table>
@@ -1662,6 +1777,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     {selectedTeacherForModal && (() => {
                         const t = selectedTeacherForModal;
                         const tDuties = getTeacherDuties(t.id);
+                        const tRemuneration = tDuties.length * examDutyRate;
                         return (
                             <div className="flex flex-col max-h-[85vh]">
                                 <DialogHeader className="p-5 pr-14 bg-muted/40 border-b border-border space-y-0">
@@ -1676,6 +1792,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                             <DialogDescription className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
                                                 <span>Exam: <strong className="text-foreground">{selectedExamName || "Selected Exam"}</strong></span>
                                                 {t.phone && <span>• Phone: <strong className="text-foreground">{t.phone}</strong></span>}
+                                                {hasDutyRate && (
+                                                    <span>• Remuneration: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">BDT {tRemuneration.toLocaleString()}</strong></span>
+                                                )}
                                             </DialogDescription>
                                         </div>
                                         <Badge className="text-xs font-bold px-3 py-1.5 bg-primary text-primary-foreground shrink-0 shadow-none">
