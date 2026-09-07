@@ -789,10 +789,10 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     <meta charset="utf-8">
     <title>Exam Hall Guard Duty List</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             color: #000;
             padding: 0;
             background: #fff;
@@ -927,10 +927,10 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     <meta charset="utf-8">
     <title>${reportTitle} - ${selectedExamName}</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             color: #0f172a;
             background: #ffffff;
             font-size: 12px;
@@ -1203,10 +1203,10 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     <meta charset="utf-8">
     <title>Teacher Duty Schedule - ${t.name}</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             color: #000;
             background: #fff;
             padding: 20px 40px;
@@ -1702,7 +1702,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                                     <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                                                                         <Users className="h-3 w-3" /> Guest Invigilators (Settings)
                                                                     </span>
-                                                                    <Link href="/settings" className="text-[10px] text-amber-700 hover:underline">
+                                                                    <Link href="/settings" className="text-[10px] text-amber-700 hover:opacity-80 transition-opacity">
                                                                         Edit in Settings
                                                                     </Link>
                                                                 </div>

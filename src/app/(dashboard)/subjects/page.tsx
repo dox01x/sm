@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import {  } from "@/lib/supabase/select-columns";
 import type { Class, Subject } from "@/lib/database.types";
 import { getCachedClasses, getCachedSubjects, invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,7 +32,6 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Plus, Pencil, Trash2 as Trash, BookOpen, Layers } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
@@ -326,12 +324,11 @@ export default function SubjectsPage() {
                             <div className="space-y-3 pt-2">
                                 <div className="flex items-center justify-between">
                                     <Label className="font-semibold text-xs text-foreground uppercase tracking-wider">Evaluation Breakdown</Label>
-                                    <Badge
-                                        variant={totalCalculated === form.full_marks ? "success" : "destructive"}
-                                        className="tabular-nums text-[10.5px]"
+                                    <span
+                                        className={`tabular-nums text-xs font-semibold ${totalCalculated === form.full_marks ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}
                                     >
                                         Total: {totalCalculated} / {form.full_marks}
-                                    </Badge>
+                                    </span>
                                 </div>
 
                                 <div className="space-y-2 rounded-xl border border-border/80 p-3 bg-muted/20">
@@ -427,14 +424,14 @@ export default function SubjectsPage() {
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <span>{subject.name}</span>
                                                 {subject.group_name && (
-                                                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
-                                                        {subject.group_name}
-                                                    </Badge>
+                                                    <span className="text-[11px] font-medium text-muted-foreground">
+                                                        ({subject.group_name})
+                                                    </span>
                                                 )}
                                                 {subject.is_optional && (
-                                                    <Badge variant="outline" className="text-[10px] font-semibold bg-muted/40">
-                                                        Optional
-                                                    </Badge>
+                                                    <span className="text-[11px] text-muted-foreground font-normal">
+                                                        • Optional
+                                                    </span>
                                                 )}
                                             </div>
                                         </TableCell>
@@ -446,29 +443,29 @@ export default function SubjectsPage() {
                                         </TableCell>
                                         <TableCell className="text-center">
                                             {subject.has_theory ? (
-                                                <Badge variant="outline" className="font-mono text-xs">
+                                                <span className="font-mono text-xs tabular-nums text-foreground">
                                                     {subject.theory_marks}
-                                                </Badge>
+                                                </span>
                                             ) : (
-                                                <span className="text-muted-foreground/50">-</span>
+                                                <span className="text-muted-foreground/40">-</span>
                                             )}
                                         </TableCell>
                                         <TableCell className="text-center">
                                             {subject.has_mcq ? (
-                                                <Badge variant="outline" className="font-mono text-xs">
+                                                <span className="font-mono text-xs tabular-nums text-foreground">
                                                     {subject.mcq_marks}
-                                                </Badge>
+                                                </span>
                                             ) : (
-                                                <span className="text-muted-foreground/50">-</span>
+                                                <span className="text-muted-foreground/40">-</span>
                                             )}
                                         </TableCell>
                                         <TableCell className="text-center">
                                             {subject.has_practical ? (
-                                                <Badge variant="outline" className="font-mono text-xs">
+                                                <span className="font-mono text-xs tabular-nums text-foreground">
                                                     {subject.practical_marks}
-                                                </Badge>
+                                                </span>
                                             ) : (
-                                                <span className="text-muted-foreground/50">-</span>
+                                                <span className="text-muted-foreground/40">-</span>
                                             )}
                                         </TableCell>
                                         <TableCell className="text-right">

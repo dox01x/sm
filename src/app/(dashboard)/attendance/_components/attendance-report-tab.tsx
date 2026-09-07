@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { ATTENDANCE_COLUMNS } from "@/lib/supabase/select-columns";
 import { Input } from "@/components/ui/input";
-import { Search as MagnifyingGlass, Users, CalendarCheck, AlertTriangle as Warning, TrendingUp as TrendUp } from "lucide-react";
+import { Search, Users, CalendarCheck, AlertTriangle, TrendingUp } from "lucide-react";
 
 type AttRow = {
     id: string;
@@ -42,7 +42,7 @@ function rateColor(rate: number): string {
 function rateBg(rate: number): string {
     if (rate >= 90) return "bg-muted/50 text-foreground";
     if (rate >= 75) return "bg-muted text-foreground";
-    return "bg-red-50 text-red-700";
+    return "bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400";
 }
 
 export function AttendanceReportTab({ filters }: Props) {
@@ -163,9 +163,9 @@ export function AttendanceReportTab({ filters }: Props) {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[
                     { label: "School Days", value: stats.totalDays, icon: CalendarCheck, iconBg: "bg-muted", iconColor: "text-foreground" },
-                    { label: "Avg. Attendance", value: `${stats.avgRate}%`, icon: TrendUp, iconBg: "bg-muted", iconColor: "text-muted-foreground" },
+                    { label: "Avg. Attendance", value: `${stats.avgRate}%`, icon: TrendingUp, iconBg: "bg-muted", iconColor: "text-muted-foreground" },
                     { label: "100% Attendance", value: stats.perfect, icon: Users, iconBg: "bg-muted/50", iconColor: "text-muted-foreground" },
-                    { label: "Below 75%", value: stats.below75, icon: Warning, iconBg: "bg-muted/50", iconColor: "text-muted-foreground/60" },
+                    { label: "Below 75%", value: stats.below75, icon: AlertTriangle, iconBg: "bg-muted/50", iconColor: "text-muted-foreground/60" },
                 ].map((c) => (
                     <div key={c.label} className="bg-card rounded-xl p-4 border border-border shadow-none">
                         <div className="flex items-center gap-3">
@@ -181,14 +181,14 @@ export function AttendanceReportTab({ filters }: Props) {
                 ))}
             </div>
 
-            {/* MagnifyingGlass */}
+            {/* Search */}
             <div className="relative max-w-xs">
-                <MagnifyingGlass size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
                 <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search by name or roll..."
-                    className="pl-9 h-11 rounded-xl bg-muted border-0 text-sm font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
+                    className="pl-9 h-9 rounded-lg border border-input bg-card text-sm text-foreground shadow-xs"
                 />
             </div>
 
@@ -294,7 +294,7 @@ export function AttendanceReportTab({ filters }: Props) {
             {stats.below75 > 0 && (
                 <div className="rounded-2xl border border-red-200 bg-red-50/50 p-4 shadow-none">
                     <div className="flex items-start gap-3">
-                        <Warning size={18} strokeWidth={2} className="text-red-500 mt-0.5 shrink-0" />
+                        <AlertTriangle size={18} strokeWidth={2} className="text-red-500 mt-0.5 shrink-0" />
                         <div>
                             <p className="text-sm font-bold text-red-900 tracking-tight">Low Attendance Alert</p>
                             <p className="text-xs font-bold text-red-700/80 mt-1">

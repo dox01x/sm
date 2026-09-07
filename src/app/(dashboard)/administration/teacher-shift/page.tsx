@@ -376,11 +376,11 @@ export default function TeacherShiftPage() {
                                                     <TableCell>
                                                         {l.status === "pending" && (
                                                             <div className="flex items-center gap-1">
-                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => handleLeaveAction(l.id, "approved")}>
-                                                                    <CheckCircle className="h-4 w-4" strokeWidth={1.2} />
+                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700" onClick={() => handleLeaveAction(l.id, "approved")}>
+                                                                    <CheckCircle className="h-4 w-4 text-emerald-600" strokeWidth={1.5} />
                                                                 </Button>
-                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => handleLeaveAction(l.id, "rejected")}>
-                                                                    <XCircle className="h-4 w-4" strokeWidth={1.2} />
+                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700" onClick={() => handleLeaveAction(l.id, "rejected")}>
+                                                                    <XCircle className="h-4 w-4 text-red-500" strokeWidth={1.5} />
                                                                 </Button>
                                                             </div>
                                                         )}

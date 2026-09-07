@@ -99,13 +99,13 @@ export default function TeachersPage() {
         <div className="space-y-6">
             <PageHeader
                 icon={Users}
-                title="Teachers"
-                subtitle="Manage teacher profiles and information."
+                title="Faculty & Teachers"
+                subtitle="Manage teacher profiles and faculty information."
             />
 
             <div className="flex justify-between items-center flex-wrap gap-2">
                 <div className="relative w-full max-w-xs sm:w-56">
-                    <Search size={16} strokeWidth={1.5} className="absolute left-2.5 top-2.5 text-muted-foreground" />
+                    <Search size={16} strokeWidth={1.75} className="absolute left-2.5 top-2.5 text-muted-foreground" />
                     <Input
                         type="search"
                         placeholder="Search teachers..."
@@ -114,8 +114,8 @@ export default function TeachersPage() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                 </div>
-                <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => { setTeacherForm({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "", address: "" }); setTeacherDialogOpen(true); }}>
-                    <Plus size={16} strokeWidth={1.5} className=" mr-1" /> Add Teacher
+                <Button className="font-semibold shadow-xs" onClick={() => { setTeacherForm({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "", address: "" }); setTeacherDialogOpen(true); }}>
+                    <Plus size={16} strokeWidth={1.75} className="mr-1" /> Add Teacher
                 </Button>
             </div>
 

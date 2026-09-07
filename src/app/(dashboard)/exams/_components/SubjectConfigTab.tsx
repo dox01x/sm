@@ -590,14 +590,7 @@ export function SubjectConfigTab({
                             <SelectContent className="rounded-xl border-border shadow-md">
                                 {exams.map((e) => (
                                     <SelectItem key={e.id} value={e.id} className="rounded-lg font-medium text-xs">
-                                        <div className="flex items-center gap-2">
-                                            <span>{e.name}</span>
-                                            {e.term && (
-                                                <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded font-mono">
-                                                    Term {e.term}
-                                                </span>
-                                            )}
-                                        </div>
+                                        {e.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -925,18 +918,16 @@ export function SubjectConfigTab({
                                                                 <span className="font-bold text-xs text-foreground">{sub.name}</span>
                                                                 <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                                                                     <span>Pass: {sub.pass_marks}</span>
-                                                                    {sub.has_mcq && <Badge variant="outline" className="px-1 py-0 text-[9px]">MCQ</Badge>}
-                                                                    {sub.has_practical && <Badge variant="outline" className="px-1 py-0 text-[9px]">PRAC</Badge>}
+                                                                    {sub.has_mcq && <span>• MCQ</span>}
+                                                                    {sub.has_practical && <span>• PRAC</span>}
                                                                 </div>
                                                             </div>
                                                         </TableCell>
-                                                        <TableCell className="text-center">
+                                                        <TableCell className="text-center text-xs font-medium">
                                                             {sub.group_name && sub.group_name !== "Common" ? (
-                                                                <Badge variant="outline" className="text-[10px] font-semibold border-primary/30 text-primary">
-                                                                    {sub.group_name}
-                                                                </Badge>
+                                                                <span className="text-foreground">{sub.group_name}</span>
                                                             ) : (
-                                                                <span className="text-xs text-muted-foreground">Common</span>
+                                                                <span className="text-muted-foreground">Common</span>
                                                             )}
                                                         </TableCell>
                                                         <TableCell className="text-center text-xs text-muted-foreground font-mono">
@@ -1180,7 +1171,7 @@ export function SubjectConfigTab({
                                         .filter((e) => e.id !== selectedExamId)
                                         .map((e) => (
                                             <SelectItem key={e.id} value={e.id} className="text-xs">
-                                                {e.name} {e.term ? `(Term ${e.term})` : "(Standalone)"}
+                                                {e.name}
                                             </SelectItem>
                                         ))}
                                 </SelectContent>

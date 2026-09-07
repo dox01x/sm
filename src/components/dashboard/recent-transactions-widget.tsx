@@ -31,63 +31,59 @@ export function RecentTransactionsWidget({
   onSelectTransaction,
 }: Props) {
   return (
-    <div className="bg-card rounded-2xl border border-border/80 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+    <div className="bg-card rounded-lg border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-              <Receipt size={16} strokeWidth={2} />
-            </div>
+            <span className="text-muted-foreground">
+              <Receipt size={16} strokeWidth={1.8} />
+            </span>
             <div>
-              <h3 className="text-base font-semibold text-foreground tracking-tight">Recent Collections</h3>
-              <p className="text-xs text-muted-foreground">Real-time payment receipts</p>
+              <h3 className="text-sm font-semibold text-foreground tracking-tight">Recent Receipts</h3>
+              <p className="text-[11px] text-muted-foreground">Real-time payment ledger</p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" asChild className="text-primary hover:text-primary hover:bg-primary/10 gap-1 text-xs">
+          <Button variant="ghost" size="xs" asChild className="gap-1 text-xs text-muted-foreground hover:text-foreground">
             <Link href="/finance/tuition/collect">
-              Collect Fees <ArrowRight size={12} />
+              Collect Fees <ArrowRight size={11} />
             </Link>
           </Button>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-1.5 mt-2">
           {transactions.length === 0 ? (
-            <div className="py-12 text-center text-xs text-muted-foreground">
+            <div className="py-10 text-center text-xs text-muted-foreground">
               No recent collection receipts recorded
             </div>
           ) : (
-            transactions.slice(0, 6).map((tx) => (
+            transactions.slice(0, 5).map((tx) => (
               <div
                 key={tx.id}
                 onClick={() => onSelectTransaction && onSelectTransaction(tx)}
-                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors border border-border/50 cursor-pointer"
+                className="flex items-center justify-between gap-3 p-2.5 rounded-md bg-muted/20 hover:bg-muted/50 transition-colors border border-border/40 cursor-pointer"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-0.5">
-                    <p className="text-[13px] font-semibold text-foreground truncate">{tx.studentName}</p>
+                    <p className="text-xs font-medium text-foreground truncate">{tx.studentName}</p>
                     <Badge
                       variant="outline"
-                      className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0 ${
-                        tx.method === "ONLINE"
-                          ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
-                          : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                      }`}
+                      className="text-[10px] font-mono px-1.5 py-0"
                     >
                       {tx.method === "ONLINE" ? (
-                        <Globe size={10} className="inline mr-1" />
+                        <Globe size={9} className="inline mr-1" />
                       ) : (
-                        <Banknote size={10} className="inline mr-1" />
+                        <Banknote size={9} className="inline mr-1" />
                       )}
                       {tx.method}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground truncate">
+                  <p className="text-[10.5px] text-muted-foreground truncate font-mono">
                     {tx.className}{tx.roll ? ` · Roll ${tx.roll}` : ""} · Rec: {tx.receiptNumber} · {tx.formattedDate}
                   </p>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  <span className="font-mono text-xs font-semibold text-success tabular-nums">
                     +{formatTaka(tx.amount)}
                   </span>
                 </div>
@@ -97,11 +93,11 @@ export function RecentTransactionsWidget({
         </div>
       </div>
 
-      <div className="pt-3 mt-3 border-t border-border/60 flex items-center justify-between text-xs">
-        <Link href="/finance/daily-closing" className="text-muted-foreground hover:text-foreground font-medium">
-          Daily Reconciliation
+      <div className="pt-3 mt-3 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+        <Link href="/finance/daily-closing" className="hover:text-foreground font-medium">
+          Daily Closing
         </Link>
-        <Link href="/finance/report" className="text-primary font-semibold hover:underline flex items-center gap-0.5">
+        <Link href="/finance" className="font-medium text-foreground hover:text-primary transition-colors flex items-center gap-0.5">
           All Receipts <ArrowRight size={11} />
         </Link>
       </div>

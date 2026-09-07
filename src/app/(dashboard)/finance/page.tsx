@@ -159,7 +159,7 @@ export default async function FinanceDashboard() {
               )}
             </div>
             <div className="pt-3 mt-3 border-t border-border/60">
-              <Link href="/finance/tuition/collect" className="text-xs font-semibold text-primary hover:underline flex items-center justify-center gap-1">
+              <Link href="/finance/tuition/collect" className="text-xs font-semibold text-primary hover:text-primary/80 transition-colors flex items-center justify-center gap-1">
                 Collect New Fee <ArrowUpRight size={13} />
               </Link>
             </div>

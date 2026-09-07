@@ -97,19 +97,19 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
               className={cn(
                 "flex flex-col items-center justify-center flex-1 h-full py-1 text-[11px] font-medium transition-colors relative",
                 item.active
-                  ? "text-primary font-semibold"
+                  ? "text-foreground font-semibold"
                   : "text-muted-foreground hover:text-foreground active:scale-95"
               )}
             >
               {item.active && (
-                <span className="absolute top-1 w-6 h-1 bg-primary rounded-full" />
+                <span className="absolute top-0 w-6 h-[2.5px] bg-primary rounded-full" />
               )}
               <Icon
-                size={20}
-                strokeWidth={item.active ? 2.2 : 1.7}
+                size={19}
+                strokeWidth={item.active ? 2 : 1.7}
                 className={cn(
-                  "mb-0.5 transition-transform",
-                  item.active ? "scale-105 text-primary" : ""
+                  "mb-0.5 transition-colors",
+                  item.active ? "text-foreground" : ""
                 )}
               />
               <span className="truncate max-w-[64px]">{item.label}</span>

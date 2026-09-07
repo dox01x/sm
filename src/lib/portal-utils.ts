@@ -1,6 +1,5 @@
 /**
  * Student & Guardian Portal Utilities
- * Re-exports phone normalization and credential parsing functions.
+ * Phone normalization for portal authentication matching.
  */
-export * from "./utils";
-
+export { normalizePhoneNumber } from "./utils";

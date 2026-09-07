@@ -4,20 +4,22 @@
 
 export type UserRole = "super_admin" | "admin" | "exam_controller" | "accountant" | "class_teacher";
 
-export const ROLE_LABELS_EN: Record<UserRole, string> = {
+export const ROLE_LABELS_EN: Record<UserRole | "viewer", string> = {
   super_admin: "Super Admin",
   admin: "Admin",
   exam_controller: "Exam Controller",
   accountant: "Accountant",
   class_teacher: "Class Teacher",
+  viewer: "Viewer",
 };
 
-export const ROLE_COLORS: Record<UserRole, string> = {
-  super_admin: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20",
-  admin: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20",
-  exam_controller: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
-  accountant: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
-  class_teacher: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20",
+export const ROLE_COLORS: Record<UserRole | "viewer", string> = {
+  super_admin: "bg-primary/10 text-primary dark:bg-primary/20 dark:text-blue-300 border border-primary/30",
+  admin: "bg-slate-500/10 text-slate-800 dark:bg-slate-500/20 dark:text-slate-300 border border-slate-500/30",
+  exam_controller: "bg-amber-500/10 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-500/30",
+  accountant: "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-500/30",
+  class_teacher: "bg-teal-500/10 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300 border border-teal-500/30",
+  viewer: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20",
 };
 
 /**

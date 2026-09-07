@@ -6,9 +6,9 @@ export const EXAM_TERMS = [
 ] as const;
 
 export const EXAM_STATUS_COLORS = {
-  draft: "bg-slate-500/10 text-slate-600 border-slate-200",
-  scheduled: "bg-blue-500/10 text-blue-600 border-blue-200",
-  in_progress: "bg-amber-500/10 text-amber-600 border-amber-200",
-  completed: "bg-emerald-500/10 text-emerald-600 border-emerald-200",
-  published: "bg-primary/10 text-primary border-primary/20",
+  draft: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20",
+  scheduled: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20",
+  in_progress: "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20",
+  completed: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
+  published: "bg-teal-500/10 text-teal-800 dark:text-teal-300 border border-teal-500/20",
 };

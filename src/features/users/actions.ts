@@ -1,11 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/api-auth";
 import { updateUserRole } from "./mutations";
 import { validateUserRoleUpdate } from "./validation";
 import type { UserRole } from "@/types/auth";
 
 export async function changeUserRoleAction(userId: string, role: UserRole) {
+  // User management — restricted to super_admin only.
+  const auth = await requireRole("super_admin");
+  if (auth instanceof NextResponse) {
+    return { success: false, message: "You are not authorized to change user roles." };
+  }
+
   const validation = validateUserRoleUpdate(userId, role);
   if (!validation.valid) {
     return { success: false, errors: validation.errors };

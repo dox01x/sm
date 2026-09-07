@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Teacher, Exam, Database } from "@/lib/database.types";
@@ -818,19 +819,10 @@ ${rowsHTML}
                                     </div>
                                     <div>
                                         <h3 className="text-2xl font-semibold text-foreground">{teacher?.name}</h3>
-                                        <div className="flex flex-wrap gap-2 mt-2">
-                                            <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium">
-                                                {teacher?.designation || "Teacher"}
-                                            </Badge>
-                                            <Badge variant="secondary" className="border-0 rounded-lg font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                                                TEACHER
-                                            </Badge>
-                                            {teacher?.subject_specialty && (
-                                                <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium">
-                                                    {teacher.subject_specialty}
-                                                </Badge>
-                                            )}
-                                        </div>
+                                        <p className="text-sm text-muted-foreground mt-1">
+                                            {teacher?.designation || "Teacher"}
+                                            {teacher?.subject_specialty ? ` • ${teacher.subject_specialty}` : ""}
+                                        </p>
                                     </div>
                                 </div>
                                 <div className="flex gap-2">
@@ -1134,7 +1126,11 @@ ${rowsHTML}
                                 <Card>
                                     <CardHeader><CardTitle className="text-sm">System Access</CardTitle></CardHeader>
                                     <CardContent className="flex gap-2">
-                                        <Button variant="outline"><Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />Manage Access Controls</Button>
+                                        <Button variant="outline" asChild>
+                                            <Link href="/settings/users">
+                                                <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />Manage Access Controls
+                                            </Link>
+                                        </Button>
                                     </CardContent>
                                 </Card>
                                 <Card className="border-red-200 bg-red-50/30">

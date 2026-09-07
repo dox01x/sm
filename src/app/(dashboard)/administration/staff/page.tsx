@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Briefcase, Plus, Search, MapPin } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { EmptyState } from "@/components/feedback/empty-state";
 import { AddressPicker } from "@/components/common/address-picker";
 import dynamic from "next/dynamic";
 const StaffProfileSheet = dynamic(
@@ -96,13 +97,13 @@ export default function StaffPage() {
         <div className="space-y-6">
             <PageHeader
                 icon={Briefcase}
-                title="General Staff"
-                subtitle="Manage non-teaching staff members."
+                title="Administrative Staff"
+                subtitle="Manage administrative and non-teaching staff members."
             />
 
             <div className="flex justify-between items-center flex-wrap gap-2">
                 <div className="relative w-full max-w-xs sm:w-56">
-                    <Search size={16} strokeWidth={1.5} className="absolute left-2.5 top-2.5 text-muted-foreground" />
+                    <Search size={16} strokeWidth={1.75} className="absolute left-2.5 top-2.5 text-muted-foreground" />
                     <Input
                         type="search"
                         placeholder="Search staff..."
@@ -111,19 +112,19 @@ export default function StaffPage() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                 </div>
-                <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}>
-                    <Plus size={16} strokeWidth={1.5} className=" mr-1" /> Add Staff
+                <Button className="font-semibold shadow-xs" onClick={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}>
+                    <Plus size={16} strokeWidth={1.75} className="mr-1" /> Add Staff
                 </Button>
             </div>
 
             {filteredStaff.length === 0 ? (
-                <Card className="border-dashed border-2 border-border bg-transparent shadow-none">
-                    <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                        <Briefcase size={48} strokeWidth={1.2} className=" text-muted-foreground/40 mb-4" />
-                        <h3 className="font-semibold text-lg mb-1">No Staff Added</h3>
-                        <p className="text-sm text-muted-foreground max-w-sm">Click &quot;Add Staff&quot; to register a general staff member.</p>
-                    </CardContent>
-                </Card>
+                <EmptyState
+                    icon={Briefcase}
+                    title="No Staff Added"
+                    description="Register an administrative staff member to manage school operations."
+                    actionLabel="Add Staff"
+                    onAction={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}
+                />
             ) : (
                 <Card>
                     <CardHeader className="pb-2">

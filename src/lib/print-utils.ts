@@ -1,6 +1,5 @@
 /**
  * Printing & Document Export Utilities
- * Re-exports hidden iframe printing and print formatting functions.
+ * Hidden iframe printing function.
  */
-export * from "./utils";
-
+export { printHtml } from "./utils";

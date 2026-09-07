@@ -11,9 +11,10 @@ type StudentRow = Database["public"]["Tables"]["students"]["Row"];
 type StudentInsert = Database["public"]["Tables"]["students"]["Insert"];
 type StudentUpdate = Database["public"]["Tables"]["students"]["Update"];
 
-/** Mirrors the legacy client-side generator (STU-XXXXXX). */
+/** Generates a unique student ID using crypto-safe randomness. */
 function generateStudentId(): string {
-  return `STU-${Math.floor(100000 + Math.random() * 900000)}`;
+  const uuid = globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+  return `STU-${uuid}`;
 }
 
 function toInsertPayload(input: SaveStudentInput): StudentInsert {

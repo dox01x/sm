@@ -14,29 +14,32 @@ const bengali = Noto_Sans_Bengali({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#4F5BD5",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
+    { media: "(prefers-color-scheme: dark)", color: "#131720" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
 
 export const metadata: Metadata = {
   title: {
-    default: "EduPulse Pro",
-    template: "%s — EduPulse Pro",
+    default: "School Result & Management System",
+    template: "%s — School Management",
   },
   description:
-    "Modern school management platform for results, attendance, finance, and administration.",
+    "Institutional management platform for academic examinations, marks tabulation, attendance, and financial records.",
   robots: { index: false, follow: false },
   openGraph: {
-    title: "EduPulse Pro",
-    description: "Modern school management platform.",
+    title: "School Result & Management System",
+    description: "Academic examination, marks tabulation, and student records platform.",
     type: "website",
     locale: "en_US",
   },
   twitter: {
     card: "summary",
-    title: "EduPulse Pro",
-    description: "Modern school management platform.",
+    title: "School Result & Management System",
+    description: "Academic examination, marks tabulation, and student records platform.",
   },
 };
 

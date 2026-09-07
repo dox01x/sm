@@ -11,7 +11,7 @@ import type { Class, Section, Subject, Exam, Student, ExamSubjectConfig } from "
 import { getCachedClasses, getCachedExams, getCachedExamConfigs, getCachedSections, getCachedSubjects, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PencilLine as PencilSimpleLine, AlertCircle as WarningCircle, Upload, RefreshCw as ArrowsClockwise, Save as FloppyDisk } from "lucide-react";
+import { PenLine, AlertCircle, Upload, RefreshCw, Save } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 
@@ -613,14 +613,14 @@ export default function MarksPage() {
         <div className="space-y-6">
             {/* ── Page Header ── */}
             <PageHeader
-                icon={PencilSimpleLine}
-                title="Marks Entry"
-                subtitle="Enter marks for each student."
+                icon={PenLine}
+                title="Marks Tabulation"
+                subtitle="Enter, import, and tabulate student academic marks."
                 actions={
                     <div className="flex items-center gap-2 flex-wrap">
                         {(saving || autoSaving) && (
                             <span className="text-muted-foreground font-medium text-xs flex items-center gap-1.5">
-                                <ArrowsClockwise size={12} className="animate-spin text-primary" />
+                                <RefreshCw size={12} className="animate-spin text-primary" />
                                 (Saving…)
                             </span>
                         )}
@@ -635,8 +635,8 @@ export default function MarksPage() {
                                 Synced: {lastSyncTime.toLocaleTimeString()}
                             </span>
                         )}
-                        <Button variant="outline" className="border-border text-foreground font-semibold rounded-xl hover:bg-muted transition-all duration-200" onClick={() => setImportDialogOpen(true)} disabled={!loaded}>
-                            <Upload size={16} strokeWidth={1.5} className="mr-2" />
+                        <Button variant="outline" className="border-border text-foreground font-semibold shadow-xs" onClick={() => setImportDialogOpen(true)} disabled={!loaded}>
+                            <Upload size={16} strokeWidth={1.75} className="mr-1.5" />
                             Import
                         </Button>
                     </div>
@@ -694,20 +694,20 @@ export default function MarksPage() {
             {/* ── Empty states / Loading ── */}
             {isFetchingMarks ? (
                 <div className="bg-transparent rounded-2xl border-2 border-dashed border-border shadow-none p-12 text-center flex flex-col items-center justify-center">
-                    <ArrowsClockwise size={32} strokeWidth={1.5} className="text-muted-foreground/60 animate-spin mb-4" />
+                    <RefreshCw size={32} strokeWidth={1.75} className="text-muted-foreground/60 animate-spin mb-4" />
                     <h3 className="font-semibold text-lg text-foreground mb-4">Loading Marks...</h3>
                 </div>
             ) : !loaded ? (
                 <div className="bg-transparent rounded-2xl border-2 border-dashed border-border p-12 text-center shadow-none">
                     <div className="h-12 w-12 rounded-xl flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
-                        <PencilSimpleLine size={32} strokeWidth={1.2} />
+                        <PenLine size={32} strokeWidth={1.5} />
                     </div>
                     <h3 className="font-semibold text-lg text-foreground mb-4">Select filters above</h3>
                 </div>
             ) : loaded && students.length === 0 ? (
                 <div className="bg-transparent rounded-2xl border-2 border-dashed border-border p-12 text-center shadow-none">
                     <div className="h-12 w-12 rounded-xl flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
-                        <WarningCircle size={32} strokeWidth={1.2} />
+                        <AlertCircle size={32} strokeWidth={1.5} />
                     </div>
                     <h3 className="font-semibold text-lg text-foreground mb-4">No students found</h3>
                 </div>

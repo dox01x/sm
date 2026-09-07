@@ -110,7 +110,17 @@ export async function middleware(request: NextRequest) {
     supabaseResponse.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
     return supabaseResponse;
-  } catch {
+  } catch (err) {
+    console.error("Middleware auth error:", err);
+    // For protected routes, fail closed — redirect to login instead of granting access.
+    const pathname = request.nextUrl.pathname;
+    const isProtected = PROTECTED_PREFIXES.some(
+      (p) => pathname === p || pathname.startsWith(p + "/")
+    );
+    if (isProtected) {
+      return NextResponse.redirect(new URL("/login?reason=session_expired", request.url));
+    }
+    // For public routes, allow through
     return NextResponse.next({ request });
   }
 }

@@ -60,20 +60,32 @@ export async function collectTuitionFee(payload: FeeCollectionPayload, collected
   if (error) throw error;
 
   // Synchronize with income_entries ledger
-  try {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error: ledgerError } = await (supabase as any).from("income_entries").insert({
+    title: `Tuition Fee - ${student?.name || "Student"}`,
+    description: `Fees collected for Month ${payload.month}/${year}. Receipt: ${receiptNumber}`,
+    amount: amountPaid,
+    category: "Tuition Fee",
+    entry_date: new Date().toISOString().split("T")[0],
+    reference_type: "tuition_payment",
+    reference_id: data.id,
+    created_by: collectedBy || null,
+  });
+
+  if (ledgerError) {
+    // Log the error prominently but don't fail the payment — mark it for reconciliation.
+    console.error(
+      `[LEDGER_SYNC_FAILED] Payment ${data.id} (Receipt: ${receiptNumber}) ` +
+      `was collected but income_entries insert failed: ${ledgerError.message}. ` +
+      `Manual reconciliation required.`
+    );
+    // Tag the payment record with a sync warning for admin review
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any).from("income_entries").insert({
-      title: `Tuition Fee - ${student?.name || "Student"}`,
-      description: `Fees collected for Month ${payload.month}/${year}. Receipt: ${receiptNumber}`,
-      amount: amountPaid,
-      category: "Tuition Fee",
-      entry_date: new Date().toISOString().split("T")[0],
-      reference_type: "tuition_payment",
-      reference_id: data.id,
-      created_by: collectedBy || null,
-    });
-  } catch (incomeErr) {
-    console.warn("Ledger synchronization warning:", incomeErr);
+    await (supabase as any)
+      .from("tuition_payments")
+      .update({ note: (data.note ? data.note + " | " : "") + "[LEDGER_SYNC_PENDING]" })
+      .eq("id", data.id)
+      .then(() => {}, () => {});
   }
 
   return data;

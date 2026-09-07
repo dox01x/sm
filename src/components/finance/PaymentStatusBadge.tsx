@@ -31,22 +31,22 @@ export function PaymentStatusBadge({
   const getIcon = () => {
     switch (normalizedStatus) {
       case "SUCCESS":
-        return <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-500" />;
+        return <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-success" />;
       case "PENDING":
       case "PROCESSING":
       case "INITIATED":
-        return <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin text-amber-500" />;
+        return <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin text-warning" />;
       case "VERIFICATION_REQUIRED":
-        return <AlertCircle className="w-3.5 h-3.5 mr-1 text-amber-500" />;
+        return <AlertCircle className="w-3.5 h-3.5 mr-1 text-warning" />;
       case "FAILED":
-        return <Ban className="w-3.5 h-3.5 mr-1 text-rose-500" />;
+        return <Ban className="w-3.5 h-3.5 mr-1 text-destructive" />;
       case "CANCELLED":
       case "EXPIRED":
         return <Clock className="w-3.5 h-3.5 mr-1 text-muted-foreground" />;
       case "REFUND_PENDING":
       case "PARTIALLY_REFUNDED":
       case "REFUNDED":
-        return <RotateCcw className="w-3.5 h-3.5 mr-1 text-purple-500" />;
+        return <RotateCcw className="w-3.5 h-3.5 mr-1 text-info" />;
       default:
         return <ShieldAlert className="w-3.5 h-3.5 mr-1 text-muted-foreground" />;
     }
@@ -55,24 +55,24 @@ export function PaymentStatusBadge({
   const getStyleClass = () => {
     switch (normalizedStatus) {
       case "SUCCESS":
-        return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20";
+        return "bg-success-soft text-success border-success/30";
       case "PENDING":
       case "PROCESSING":
       case "INITIATED":
-        return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20";
+        return "bg-warning-soft text-warning border-warning/30";
       case "VERIFICATION_REQUIRED":
-        return "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20";
+        return "bg-warning-soft text-warning border-warning/30";
       case "FAILED":
-        return "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20";
+        return "bg-error-soft text-destructive border-destructive/30";
       case "CANCELLED":
       case "EXPIRED":
-        return "bg-muted text-muted-foreground border-border";
+        return "bg-muted text-text-muted border-border";
       case "REFUND_PENDING":
       case "PARTIALLY_REFUNDED":
       case "REFUNDED":
-        return "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20";
+        return "bg-info-soft text-info border-info/30";
       default:
-        return "bg-secondary text-secondary-foreground border-border";
+        return "bg-secondary-soft text-secondary border-secondary/30";
     }
   };
 

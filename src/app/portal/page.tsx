@@ -27,12 +27,115 @@ import { printHtml } from "@/lib/print-utils";
 import { formatTaka } from "@/lib/finance-utils";
 import { escapeHtml } from "@/lib/utils";
 
+export interface PortalStudent {
+  id: string;
+  name: string;
+  roll?: string | number;
+  student_id?: string;
+  phone?: string | null;
+  father_name?: string | null;
+  mother_name?: string | null;
+  classes?: { id?: string; name?: string } | null;
+  sections?: { id?: string; name?: string } | null;
+  residence_type?: string | null;
+  present_address?: string | null;
+  permanent_address?: string | null;
+  date_of_birth?: string | null;
+  blood_group?: string | null;
+  gender?: string | null;
+  uses_transport?: boolean | null;
+  transport_route?: string | null;
+  pickup_point?: string | null;
+}
+
+export interface PortalSchoolInfo {
+  name?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  logo_url?: string;
+  established_year?: string | number;
+}
+
+export interface PortalExam {
+  id: string;
+  name: string;
+  exam_type?: string;
+  term?: number;
+  academic_year?: string;
+  start_date?: string;
+  end_date?: string;
+  is_published?: boolean;
+}
+
+export interface PortalSubject {
+  id?: string;
+  name?: string;
+  full_marks?: number;
+  pass_marks?: number;
+}
+
+export interface PortalMark {
+  id: string;
+  exam_id: string;
+  subject_id: string;
+  theory?: number | null;
+  mcq?: number | null;
+  practical?: number | null;
+  total?: number | null;
+  subjects?: PortalSubject | null;
+}
+
+export interface PortalResult {
+  id: string;
+  exam_id: string;
+  gpa?: number | string | null;
+  grade?: string | null;
+  total_marks?: number | null;
+  position?: number | null;
+}
+
+export interface PortalAttendanceRecord {
+  id: string;
+  att_date: string;
+  status: string;
+  source?: string | null;
+}
+
+export interface PortalPayment {
+  id: string;
+  receipt_number: string;
+  amount_paid: number;
+  payment_date: string;
+  payment_method?: string;
+  fee_type?: string;
+  month?: number | null;
+  year?: number | null;
+  status?: string;
+  fee_details?: Record<string, unknown>[];
+}
+
+export interface PortalFeeStructure {
+  id: string;
+  fee_type: string;
+  amount: number;
+  periodicity?: string;
+}
+
+export interface PortalNotice {
+  id: string;
+  title: string;
+  content: string;
+  created_at: string;
+  priority?: string | null;
+}
+
 interface StudentPortalData {
-  student: any;
-  schoolInfo: any;
-  publishedExams: any[];
-  marks: any[];
-  results: any[];
+  student: PortalStudent;
+  schoolInfo: PortalSchoolInfo;
+  publishedExams: PortalExam[];
+  marks: PortalMark[];
+  results: PortalResult[];
   attendance: {
     summary: {
       totalDays: number;
@@ -40,13 +143,13 @@ interface StudentPortalData {
       absentDays: number;
       attendanceRate: number;
     };
-    records: any[];
+    records: PortalAttendanceRecord[];
   };
   finance: {
-    payments: any[];
-    feeStructures: any[];
+    payments: PortalPayment[];
+    feeStructures: PortalFeeStructure[];
   };
-  notices: any[];
+  notices: PortalNotice[];
 }
 
 function StudentPortalDashboardContent() {
@@ -96,7 +199,7 @@ function StudentPortalDashboardContent() {
   }
 
   // Print Official Marksheet
-  function handlePrintMarksheet(exam: any) {
+  function handlePrintMarksheet(exam: PortalExam) {
     if (!data || !data.student) return;
     const { student, schoolInfo, marks, results } = data;
     const examResult = results.find((r) => r.exam_id === exam.id);
@@ -147,7 +250,7 @@ function StudentPortalDashboardContent() {
 </head>
 <body>
   <div class="header">
-    <h1>${escapeHtml(schoolInfo?.name || "EduPulse School")}</h1>
+    <h1>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h1>
     <p>${escapeHtml(schoolInfo?.address || "")} • ${escapeHtml(schoolInfo?.phone || "")}</p>
   </div>
   <div class="title-box">
@@ -199,12 +302,12 @@ function StudentPortalDashboardContent() {
   }
 
   // Print Payment Slip
-  function handlePrintPaymentReceipt(payment: any) {
+  function handlePrintPaymentReceipt(payment: PortalPayment & { fee_details?: Record<string, unknown>[] }) {
     if (!data || !data.student) return;
     const { student, schoolInfo } = data;
 
     const descriptionText = Array.isArray(payment.fee_details) && payment.fee_details.length > 0
-      ? payment.fee_details.map((f: any) => f.type ? `${f.type.toUpperCase()}${f.month ? ` (Month ${f.month})` : ''}` : '').filter(Boolean).join(", ")
+      ? payment.fee_details.map((f: Record<string, unknown>) => f.type ? `${String(f.type).toUpperCase()}${f.month ? ` (Month ${f.month})` : ''}` : '').filter(Boolean).join(", ")
       : (payment.fee_type || "Tuition / Educational Fees");
 
     const html = `<!DOCTYPE html>
@@ -231,7 +334,7 @@ function StudentPortalDashboardContent() {
 <body>
   <div class="receipt-box">
     <div class="header">
-      <h2>${escapeHtml(schoolInfo?.name || "EduPulse School")}</h2>
+      <h2>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h2>
       <p style="font-size: 11px; color: #64748b;">${escapeHtml(schoolInfo?.address || "")}</p>
     </div>
     <div class="title">Official Fee Payment Receipt (Guardian Copy)</div>
@@ -300,7 +403,7 @@ function StudentPortalDashboardContent() {
 
   const { student, schoolInfo, publishedExams, marks, results, attendance, finance, notices } = data;
 
-  const totalPaidAmount = finance.payments.reduce((sum: number, p: any) => sum + (Number(p.amount_paid) || 0), 0);
+  const totalPaidAmount = finance.payments.reduce((sum: number, p: PortalPayment) => sum + (Number(p.amount_paid) || 0), 0);
 
   return (
     <div className="min-h-screen bg-muted/20 pb-16">
@@ -308,28 +411,28 @@ function StudentPortalDashboardContent() {
       <header className="sticky top-0 z-30 w-full border-b border-border/80 bg-background/95 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
+            <div className="h-9 w-9 rounded-md bg-primary flex items-center justify-center text-primary-foreground">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-bold text-foreground leading-tight">
-                {schoolInfo?.name || "EduPulse School"}
+              <h1 className="text-sm sm:text-base font-semibold text-foreground leading-tight">
+                {schoolInfo?.name || "Academic Institution"}
               </h1>
-              <p className="text-[11px] text-muted-foreground font-medium">Guardian & Student Portal</p>
+              <p className="text-[11px] text-muted-foreground font-normal">Student & Guardian Portal</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="hidden sm:flex items-center gap-2 bg-muted/60 px-3 py-1.5 rounded-xl border border-border/60 text-xs font-semibold">
+            <div className="hidden sm:flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-md border border-border text-xs font-medium">
               <span className="text-muted-foreground">Student:</span>
-              <span className="text-foreground">{student.name}</span>
-              <span className="text-primary font-bold">({student.roll})</span>
+              <span className="text-foreground font-semibold">{student.name}</span>
+              <span className="text-muted-foreground font-mono">({student.roll})</span>
             </div>
             <Button
               onClick={handleLogout}
               variant="outline"
-              size="sm"
-              className="text-xs font-semibold gap-1.5 rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+              size="xs"
+              className="text-xs font-medium gap-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -341,26 +444,26 @@ function StudentPortalDashboardContent() {
       {/* Main Content Body */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         {/* Student Profile Hero Card */}
-        <Card className="border-border/80 shadow-sm rounded-2xl overflow-hidden bg-card">
-          <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-5 sm:p-6 border-b border-border/60">
+        <Card className="border-border shadow-xs rounded-lg overflow-hidden bg-card">
+          <div className="bg-muted/30 p-5 sm:p-6 border-b border-border">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-primary text-primary-foreground font-extrabold text-2xl flex items-center justify-center shadow-md">
+                <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-md bg-primary text-primary-foreground font-bold text-xl flex items-center justify-center">
                   {student.name ? student.name.charAt(0).toUpperCase() : "S"}
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">{student.name}</h2>
-                    <Badge variant="default" className="text-xs font-bold">
+                    <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground">{student.name}</h2>
+                    <Badge variant="default" className="text-xs font-medium">
                       Roll {student.roll}
                     </Badge>
                     {student.residence_type && (
-                      <Badge variant="outline" className="text-xs font-semibold bg-background">
+                      <Badge variant="outline" className="text-xs font-normal">
                         {student.residence_type}
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs sm:text-sm text-muted-foreground font-medium mt-1">
+                  <p className="text-xs text-muted-foreground font-normal mt-1">
                     Class {student.classes?.name || "-"} • Section {student.sections?.name || "-"} • ID: {student.student_id || student.roll}
                   </p>
                 </div>
@@ -404,21 +507,21 @@ function StudentPortalDashboardContent() {
 
         {/* Dynamic Portal Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid grid-cols-4 h-12 rounded-2xl bg-muted/60 p-1 border border-border/60">
-            <TabsTrigger value="results" className="rounded-xl text-xs sm:text-sm font-semibold gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-xs">
-              <Award className="w-4 h-4 text-primary" />
+          <TabsList className="grid grid-cols-4 h-10 rounded-md bg-muted/40 p-1 border border-border">
+            <TabsTrigger value="results" className="rounded text-xs sm:text-sm font-medium gap-1.5 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs">
+              <Award className="w-4 h-4 text-foreground" />
               <span>Results</span>
             </TabsTrigger>
-            <TabsTrigger value="attendance" className="rounded-xl text-xs sm:text-sm font-semibold gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-xs">
-              <Calendar className="w-4 h-4 text-primary" />
+            <TabsTrigger value="attendance" className="rounded text-xs sm:text-sm font-medium gap-1.5 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs">
+              <Calendar className="w-4 h-4 text-foreground" />
               <span>Attendance</span>
             </TabsTrigger>
-            <TabsTrigger value="fees" className="rounded-xl text-xs sm:text-sm font-semibold gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-xs">
-              <CreditCard className="w-4 h-4 text-primary" />
-              <span>Fees & Receipts</span>
+            <TabsTrigger value="fees" className="rounded text-xs sm:text-sm font-medium gap-1.5 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs">
+              <CreditCard className="w-4 h-4 text-foreground" />
+              <span>Tuition Fees</span>
             </TabsTrigger>
-            <TabsTrigger value="notices" className="rounded-xl text-xs sm:text-sm font-semibold gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-xs">
-              <Bell className="w-4 h-4 text-primary" />
+            <TabsTrigger value="notices" className="rounded text-xs sm:text-sm font-medium gap-1.5 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs">
+              <Bell className="w-4 h-4 text-foreground" />
               <span>Notices</span>
             </TabsTrigger>
           </TabsList>
@@ -572,12 +675,12 @@ function StudentPortalDashboardContent() {
                                   <CheckCircle2 className="w-3 h-3 mr-1" /> Present
                                 </Badge>
                               ) : rec.status === "L" || rec.status === "late" ? (
-                                <Badge variant="secondary" className="text-[11px] bg-amber-500/20 text-amber-600">
-                                  <Clock className="w-3 h-3 mr-1" /> Late
+                                <Badge variant="secondary" className="text-[11px] bg-red-500/15 text-red-600 border border-red-500/25">
+                                  <Clock className="w-3 h-3 mr-1 text-red-600" /> Late
                                 </Badge>
                               ) : (
-                                <Badge variant="destructive" className="text-[11px]">
-                                  <XCircle className="w-3 h-3 mr-1" /> Absent
+                                <Badge variant="outline" className="text-[11px] bg-red-500/10 text-red-600 border-red-500/30">
+                                  <XCircle className="w-3 h-3 mr-1 text-red-600" /> Absent
                                 </Badge>
                               )}
                             </TableCell>
@@ -631,7 +734,7 @@ function StudentPortalDashboardContent() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {finance.payments.map((pay: any) => (
+                        {finance.payments.map((pay: PortalPayment) => (
                           <TableRow key={pay.id}>
                             <TableCell className="text-xs font-mono font-bold text-primary">{pay.receipt_number}</TableCell>
                             <TableCell className="text-xs font-medium text-foreground">
@@ -675,7 +778,7 @@ function StudentPortalDashboardContent() {
                 </p>
               </Card>
             ) : (
-              notices.map((notice: any) => (
+              notices.map((notice: PortalNotice) => (
                 <Card key={notice.id} className="border-border/80 shadow-xs rounded-2xl bg-card">
                   <CardHeader className="p-4 sm:p-5 pb-2">
                     <div className="flex items-center justify-between gap-2">

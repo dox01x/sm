@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { createClient } from "@/lib/supabase/client";
-import { formatDate, formatCurrency } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
+import { formatCurrency } from "@/lib/finance-utils";
 import type { Student } from "@/types/student";
 
 export default function StudentDetailPage({

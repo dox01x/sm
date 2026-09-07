@@ -1,0 +1,1293 @@
+import { escapeHtml } from "@/lib/utils";
+import type { SchoolInfo } from "@/lib/database.types";
+import type {
+  GpaDistributionAnalytics,
+  BorderlineRadarAnalytics,
+  SectionBenchmarkAnalytics,
+  MeritExcellenceAnalytics,
+  LongitudinalGrowthAnalytics,
+} from "@/features/reports/analytics/results-analytics-engine";
+
+export interface PrintStudentFailureRecord {
+  studentId: string;
+  name: string;
+  roll: string;
+  sectionName: string;
+  totalSubjectsAssessed: number;
+  passedCount: number;
+  failedCount: number;
+  failedSubjects: { name: string; isOptional: boolean }[];
+  totalMarks: number;
+  totalFullMarks: number;
+  percentage: number;
+  mctTotal?: number;
+  semesterTotal?: number;
+  status: "PASSED" | "FAILED" | "UNASSESSED";
+}
+
+export interface PrintSubjectStat {
+  subjectId: string;
+  subjectName: string;
+  subjectCode: string;
+  fullMarks: number;
+  isOptional: boolean;
+  totalAppeared: number;
+  passedCount: number;
+  failedCount: number;
+  failureRate: number;
+  passRate: number;
+  averageMarks: number;
+  highestMarks: number;
+  lowestMarks: number;
+}
+
+export interface PrintClassOverview {
+  totalStudents: number;
+  totalAssessed: number;
+  totalSubjects: number;
+  passedAllCount: number;
+  passedAllPercentage: number;
+  failedAnyCount: number;
+  failedAnyPercentage: number;
+  overallPassedCount?: number;
+  overallPassedPercentage?: number;
+  overallFailedCount?: number;
+  overallFailedPercentage?: number;
+  mostFailedSubject: {
+    subjectName: string;
+    failedCount: number;
+    totalAppeared: number;
+    failureRate: number;
+  } | null;
+  isCombinedEvaluation: boolean;
+  mctExamName?: string;
+  semesterExamName?: string;
+  termNumber?: number | null;
+}
+
+export interface PrintReportMeta {
+  className: string;
+  sectionName: string;
+  examName: string;
+  academicYear: string;
+  schoolInfo: SchoolInfo | null;
+  filterLabel?: string;
+  orientation?: "landscape" | "portrait";
+}
+
+/**
+ * Clean Academic Monochrome CSS for A4 Print outputs
+ * ZERO redundant boxes, ZERO fill colors, ZERO badge boxes.
+ */
+function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
+  return `
+    @page {
+      size: A4 ${orientation};
+      margin: ${orientation === "landscape" ? "10mm 12mm" : "12mm 14mm"};
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #000000;
+      background-color: #ffffff;
+      font-size: ${orientation === "landscape" ? "11px" : "11px"};
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      padding: 0;
+    }
+    .print-container {
+      width: 100%;
+      margin: 0 auto;
+      background: #ffffff;
+    }
+
+    /* Clean Institutional Header - No Outer Boxes */
+    .header-block {
+      text-align: center;
+      padding-bottom: 8px;
+      margin-bottom: 6px;
+    }
+    .header-logo {
+      height: 44px;
+      max-width: 140px;
+      object-fit: contain;
+      margin: 0 auto 4px;
+      display: block;
+      filter: grayscale(100%);
+    }
+    .school-name {
+      font-size: 20px;
+      font-weight: 800;
+      color: #000000;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 0;
+    }
+    .school-meta {
+      font-size: 11px;
+      color: #000000;
+      margin-top: 2px;
+    }
+    .report-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #000000;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-top: 5px;
+      display: block;
+    }
+    .report-subtitle {
+      font-size: 13px;
+      font-weight: 600;
+      color: #000000;
+      margin-top: 3px;
+      margin-bottom: 3px;
+      text-align: center;
+      letter-spacing: 0.2px;
+    }
+
+    /* Summary KPI Bar with bottom divider */
+    .meta-summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      margin-bottom: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid #000000;
+      font-size: 10.5px;
+      color: #000000;
+    }
+
+    /* Academic Table - Standard Clean Grid, Zero Inner Boxes */
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+      border: 1px solid #000000;
+      margin-bottom: 16px;
+      page-break-inside: auto;
+      background: #ffffff;
+    }
+    thead {
+      display: table-header-group;
+    }
+    tr {
+      page-break-inside: avoid;
+      page-break-after: auto;
+      background: #ffffff !important;
+    }
+    table.data-table th {
+      background-color: #ffffff !important;
+      color: #000000 !important;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      font-size: 10px;
+      padding: 6px 7px;
+      border: 1px solid #000000;
+      border-bottom: 2px solid #000000;
+      text-align: center;
+      white-space: nowrap;
+    }
+    table.data-table td {
+      padding: 6px 7px;
+      border: 1px solid #000000;
+      color: #000000;
+      background: #ffffff !important;
+      vertical-align: middle;
+    }
+
+    /* Failed Subject List - Clean comma-separated plain text, NO boxes */
+    .subject-list-text {
+      color: #000000;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+    .subject-opt-note {
+      font-size: 8.5px;
+      color: #333333;
+    }
+    .all-passed-text {
+      color: #000000;
+      font-size: 10px;
+      font-style: italic;
+    }
+
+    /* Formal Signatures Section */
+    .signatures-block {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      padding-top: 15px;
+      page-break-inside: avoid;
+    }
+    .signature-item {
+      width: 170px;
+      text-align: center;
+    }
+    .sig-line {
+      border-top: 1.5px solid #000000;
+      padding-top: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #000000;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .sig-sub {
+      font-size: 9px;
+      color: #000000;
+    }
+
+    /* Document Footer */
+    .print-footer {
+      margin-top: 18px;
+      padding-top: 6px;
+      border-top: 1px dashed #000000;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5px;
+      color: #000000;
+      page-break-inside: avoid;
+    }
+  `;
+}
+
+/**
+ * Institutional Header HTML - Clean, zero boxes
+ */
+function renderHeader(meta: PrintReportMeta, title: string): string {
+  const schoolName = meta.schoolInfo?.name || "Academic Institution";
+  const schoolAddress = meta.schoolInfo?.address || "";
+  const schoolPhone = meta.schoolInfo?.phone || "";
+  const schoolEmail = meta.schoolInfo?.email || "";
+  const logoUrl = meta.schoolInfo?.logo_url;
+
+  const contactPieces: string[] = [];
+  if (schoolAddress) contactPieces.push(escapeHtml(schoolAddress));
+  if (schoolPhone) contactPieces.push(`Tel: ${escapeHtml(schoolPhone)}`);
+  if (schoolEmail) contactPieces.push(`Email: ${escapeHtml(schoolEmail)}`);
+
+  const subtitlePieces: string[] = [];
+  if (meta.className) {
+    const classText = meta.sectionName
+      ? `Class: <strong>${escapeHtml(meta.className)}</strong> (${escapeHtml(meta.sectionName)})`
+      : `Class: <strong>${escapeHtml(meta.className)}</strong>`;
+    subtitlePieces.push(classText);
+  }
+  if (meta.examName) {
+    subtitlePieces.push(`Exam: <strong>${escapeHtml(meta.examName)}</strong>`);
+  }
+  if (meta.academicYear) {
+    subtitlePieces.push(`Academic Year: <strong>${escapeHtml(meta.academicYear)}</strong>`);
+  }
+
+  return `
+    <div class="header-block">
+      ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" class="header-logo">` : ""}
+      <h1 class="school-name">${escapeHtml(schoolName)}</h1>
+      ${contactPieces.length > 0 ? `<div class="school-meta">${contactPieces.join(" • ")}</div>` : ""}
+      <div class="report-title">${escapeHtml(title)}</div>
+      ${subtitlePieces.length > 0 ? `<div class="report-subtitle">${subtitlePieces.join(" &nbsp;•&nbsp; ")}</div>` : ""}
+    </div>
+  `;
+}
+
+/**
+ * Clean Single-Line Context & Summary Header
+ */
+function renderContextAndSummary(overview: PrintClassOverview, meta: PrintReportMeta, totalRecords: number): string {
+  return `
+    <div class="meta-summary-row">
+      <div>
+        Total Assessed: <strong>${overview.totalAssessed}</strong>
+        &nbsp;|&nbsp; Passed All: <strong>${overview.passedAllCount} (${overview.passedAllPercentage}%)</strong>
+        &nbsp;|&nbsp; Failed in 1+ Subjects: <strong>${overview.failedAnyCount} (${overview.failedAnyPercentage}%)</strong>
+        ${overview.mostFailedSubject ? `&nbsp;|&nbsp; Most Challenging: <strong>${escapeHtml(overview.mostFailedSubject.subjectName)} (${overview.mostFailedSubject.failedCount} failed)</strong>` : ""}
+      </div>
+      <div>
+        ${meta.filterLabel ? `Roster Scope: <strong>${escapeHtml(meta.filterLabel)}</strong>` : `Candidates: <strong>${totalRecords}</strong>`}
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Signature Blocks HTML (Omitted for clean compact data analytics)
+ */
+function renderSignatures(_teacherLabel = "Class Teacher"): string {
+  return "";
+}
+
+/**
+ * Footer HTML (Omitted for clean compact data analytics)
+ */
+function renderFooter(): string {
+  return "";
+}
+
+/**
+ * GENERATE COMPLETE A4 HTML: Student-wise Exam Failure Breakdown Report
+ * Completely box-free:
+ * - NO boxes around failed count
+ * - NO boxes around individual subjects (clean comma-separated text)
+ * - NO box around status (plain bold Fail / Pass)
+ * - NO top alert box, NO top metric cards boxes
+ * - Clean standard academic tabulated sheet
+ */
+export function generateStudentFailureReportHtml(
+  students: PrintStudentFailureRecord[],
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+
+  const rowsHtml = students
+    .map((st) => {
+      const isFailed = st.failedCount > 0;
+
+      // Clean comma-separated plain text of failed subjects, NO boxes!
+      const failedSubjectsText =
+        isFailed
+          ? `<span class="subject-list-text">${st.failedSubjects
+              .map(
+                (sub) =>
+                  `${escapeHtml(sub.name)}${sub.isOptional ? ` <span class="subject-opt-note">(Opt)</span>` : ""}`
+              )
+              .join(", ")}</span>`
+          : `<span class="all-passed-text">Passed all assessed subjects</span>`;
+
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+          <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600;">${st.totalSubjectsAssessed}</td>
+          <td style="text-align: center; font-weight: 700;">
+            ${isFailed ? `${st.failedCount} Failed` : "0"}
+          </td>
+          <td style="text-align: left;">
+            ${failedSubjectsText}
+          </td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700;">
+            ${st.percentage}%
+          </td>
+          <td style="text-align: center; font-weight: 700;">
+            ${st.status === "FAILED" ? "Fail" : st.status === "PASSED" ? "Pass" : "—"}
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Student Failure Breakdown — ${escapeHtml(meta.className)} — ${escapeHtml(meta.examName)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, "Student-wise Examination Failure Breakdown Report")}
+          ${renderContextAndSummary(overview, meta, students.length)}
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 45px;">Roll</th>
+                <th style="text-align: left; min-width: 150px;">Student Name</th>
+                <th style="width: 65px;">Subjects</th>
+                <th style="width: 85px;">Failed Count</th>
+                <th style="text-align: left; min-width: 260px;">Failed Subject List</th>
+                <th style="width: 55px;">Pct</th>
+                <th style="width: 55px;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="7" style="text-align:center; padding:16px;">No student records found.</td></tr>`}
+            </tbody>
+          </table>
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * GENERATE COMPLETE A4 HTML: Subject Difficulty & Failure Rankings Report
+ * Clean, box-free
+ */
+export function generateSubjectDifficultyReportHtml(
+  subjectStats: PrintSubjectStat[],
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+
+  const tableRows = subjectStats
+    .map((s, idx) => {
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: 800; font-family: monospace;">#${idx + 1}</td>
+          <td style="font-weight: 700; text-align: left;">
+            ${escapeHtml(s.subjectName)}
+            ${s.isOptional ? ` <span style="font-size: 8.5px; font-weight: normal;">(Optional)</span>` : ""}
+          </td>
+          <td style="text-align: center; font-family: monospace;">${s.fullMarks}</td>
+          <td style="text-align: center; font-family: monospace;">${s.totalAppeared}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600;">${s.passedCount}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 800;">${s.failedCount}</td>
+          <td style="text-align: center; font-weight: 800;">${s.failureRate}%</td>
+          <td style="text-align: center; font-family: monospace;">${s.passRate}%</td>
+          <td style="text-align: center; font-family: monospace;">${s.averageMarks}</td>
+          <td style="text-align: center; font-family: monospace; font-size: 9.5px;">${s.highestMarks} / ${s.lowestMarks}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Subject Failure Analytics — ${escapeHtml(meta.className)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, "Subject-wise Examination Performance & Failure Rankings")}
+          ${renderContextAndSummary(overview, meta, subjectStats.length)}
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 40px;">Rank</th>
+                <th style="text-align: left;">Subject Name</th>
+                <th style="width: 45px;">Full</th>
+                <th style="width: 60px;">Appeared</th>
+                <th style="width: 60px;">Passed</th>
+                <th style="width: 60px;">Failed</th>
+                <th style="width: 65px;">Fail Rate</th>
+                <th style="width: 65px;">Pass Rate</th>
+                <th style="width: 50px;">Avg</th>
+                <th style="width: 80px;">High / Low</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows || `<tr><td colspan="10" style="text-align:center; padding:16px;">No subjects assessed.</td></tr>`}
+            </tbody>
+          </table>
+
+          ${renderSignatures("Department Head / Teacher")}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * GENERATE COMPREHENSIVE MULTI-PAGE REPORT
+ * Clean, box-free
+ */
+export function generateComprehensiveAnalyticsReportHtml(
+  students: PrintStudentFailureRecord[],
+  subjectStats: PrintSubjectStat[],
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = `
+    ${getSharedPrintCss(orientation)}
+    .page-break {
+      page-break-after: always;
+      break-after: page;
+    }
+  `;
+
+  // Section 1: Subject Rankings Rows
+  const subjectRows = subjectStats
+    .map((s, idx) => {
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: 800; font-family: monospace;">#${idx + 1}</td>
+          <td style="font-weight: 700; text-align: left;">${escapeHtml(s.subjectName)}${s.isOptional ? " (Opt)" : ""}</td>
+          <td style="text-align: center; font-family: monospace;">${s.fullMarks}</td>
+          <td style="text-align: center; font-family: monospace;">${s.totalAppeared}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600;">${s.passedCount}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 800;">${s.failedCount}</td>
+          <td style="text-align: center; font-weight: 800;">${s.failureRate}%</td>
+          <td style="text-align: center; font-family: monospace;">${s.averageMarks}</td>
+          <td style="text-align: center; font-family: monospace;">${s.highestMarks} / ${s.lowestMarks}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  // Section 2: Student Breakdown Rows
+  const studentRows = students
+    .map((st) => {
+      const isFailed = st.failedCount > 0;
+      const failedSubjectsText =
+        isFailed
+          ? `<span class="subject-list-text">${st.failedSubjects
+              .map(
+                (sub) =>
+                  `${escapeHtml(sub.name)}${sub.isOptional ? ` <span class="subject-opt-note">(Opt)</span>` : ""}`
+              )
+              .join(", ")}</span>`
+          : `<span class="all-passed-text">Passed all assessed subjects</span>`;
+
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+          <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600;">${st.totalSubjectsAssessed}</td>
+          <td style="text-align: center; font-weight: 700;">
+            ${isFailed ? `${st.failedCount} Failed` : "0"}
+          </td>
+          <td style="text-align: left;">
+            ${failedSubjectsText}
+          </td>
+          <td style="text-align: center; font-family: monospace; font-weight: 800;">
+            ${st.percentage}%
+          </td>
+          <td style="text-align: center; font-weight: 700;">
+            ${st.status === "FAILED" ? "Fail" : st.status === "PASSED" ? "Pass" : "—"}
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Comprehensive Examination Analytics — ${escapeHtml(meta.className)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <!-- PAGE 1: SUBJECT RANKINGS -->
+        <div class="print-container page-break">
+          ${renderHeader(meta, "Comprehensive Examination Analytics Report")}
+          ${renderContextAndSummary(overview, meta, subjectStats.length)}
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 1: Subject Performance & Failure Rankings
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 40px;">Rank</th>
+                <th style="text-align: left;">Subject Name</th>
+                <th style="width: 45px;">Full</th>
+                <th style="width: 60px;">Appeared</th>
+                <th style="width: 60px;">Passed</th>
+                <th style="width: 60px;">Failed</th>
+                <th style="width: 65px;">Fail Rate</th>
+                <th style="width: 55px;">Avg Score</th>
+                <th style="width: 80px;">High / Low</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${subjectRows}
+            </tbody>
+          </table>
+
+          ${renderFooter()}
+        </div>
+
+        <!-- PAGE 2: STUDENT FAILURE ROSTER -->
+        <div class="print-container">
+          ${renderHeader(meta, "Student-wise Failure & Performance Roster")}
+          ${renderContextAndSummary(overview, meta, students.length)}
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 2: Student Examination Records
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 45px;">Roll</th>
+                <th style="text-align: left; min-width: 150px;">Student Name</th>
+                <th style="width: 65px;">Subjects</th>
+                <th style="width: 85px;">Failed Count</th>
+                <th style="text-align: left; min-width: 260px;">Failed Subject List</th>
+                <th style="width: 55px;">Pct</th>
+                <th style="width: 55px;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${studentRows}
+            </tbody>
+          </table>
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * GENERATE A4 HTML: Specific Subject Failed Students Inspection List (Clean, box-free)
+ */
+export function generateSubjectFailedStudentsHtml(
+  subject: {
+    subjectName: string;
+    fullMarks: number;
+    failedCount: number;
+    failedStudents: {
+      roll: string;
+      name: string;
+      sectionName: string;
+      marksObtained: number;
+      grade: string;
+    }[];
+  },
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+
+  const rows = subject.failedStudents
+    .map(
+      (st) => `
+      <tr>
+        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+        <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: 800;">
+          ${st.marksObtained} / ${subject.fullMarks}
+        </td>
+        <td style="text-align: center; font-weight: 700;">
+          ${escapeHtml(st.grade)}
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Failed Students List — ${escapeHtml(subject.subjectName)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, `Failed Students Roster: ${subject.subjectName}`)}
+          ${renderContextAndSummary(overview, meta, subject.failedStudents.length)}
+
+          <div style="margin-bottom: 8px; font-size: 11px;">
+            Subject: <strong>${escapeHtml(subject.subjectName)}</strong> (Full Marks: <strong>${subject.fullMarks}</strong>) &nbsp;|&nbsp;
+            Total Failed Candidates: <strong>${subject.failedCount}</strong>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 50px;">Roll</th>
+                <th style="text-align: left;">Student Name</th>
+                <th style="width: 120px;">Marks Obtained</th>
+                <th style="width: 70px;">Grade</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows || `<tr><td colspan="4" style="text-align:center; padding:16px;">No failed students.</td></tr>`}
+            </tbody>
+          </table>
+
+          ${renderSignatures("Subject Teacher")}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * GENERATE A4 HTML: GPA & Grade Distribution Report
+ */
+export function generateGpaDistributionReportHtml(
+  distribution: GpaDistributionAnalytics,
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+
+  const tierRows = distribution.tiers
+    .map(
+      (tier) => `
+      <tr>
+        <td style="text-align: center; font-weight: 800; font-size: 11px;">${escapeHtml(tier.grade)}</td>
+        <td style="text-align: center; font-weight: 700; font-family: monospace;">${tier.gradePoint.toFixed(2)}</td>
+        <td style="text-align: left;">${escapeHtml(tier.label)}</td>
+        <td style="text-align: center; font-family: monospace;">&ge; ${tier.minPercentage}%</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${tier.count}</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${tier.percentage}%</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const goldenRows = distribution.goldenAplusStudents
+    .map(
+      (st, idx) => `
+      <tr>
+        <td style="text-align: center; font-weight: bold; font-family: monospace;">${idx + 1}</td>
+        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+        <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
+        <td style="text-align: center;">${escapeHtml(st.sectionName)}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: 700;">${st.totalMarks}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: 800;">${st.percentage}%</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Grade & GPA Distribution — ${escapeHtml(meta.className)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, "Grade & GPA Distribution Analysis")}
+          ${renderContextAndSummary(overview, meta, distribution.totalAssessed)}
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 1: Statistical Cohort Summary
+          </div>
+
+          <table class="data-table" style="margin-bottom: 14px;">
+            <thead>
+              <tr>
+                <th style="width: 16%;">Assessed Candidates</th>
+                <th style="width: 16%;">Mean (Avg) GPA</th>
+                <th style="width: 16%;">Median GPA</th>
+                <th style="width: 16%;">Std Deviation</th>
+                <th style="width: 18%;">Quality Pass (A+ to A-)</th>
+                <th style="width: 18%;">Golden A+ Achievers</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.totalAssessed}</td>
+                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.meanGpa.toFixed(2)}</td>
+                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.medianGpa.toFixed(2)}</td>
+                <td style="text-align: center; font-weight: 800; font-family: monospace;">&plusmn;${distribution.standardDeviationGpa.toFixed(2)}</td>
+                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.qualityPassCount} (${distribution.qualityPassRate}%)</td>
+                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.goldenAplusCount}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 2: Letter Grade Frequency & Percentage Breakdown
+          </div>
+
+          <table class="data-table" style="margin-bottom: 14px;">
+            <thead>
+              <tr>
+                <th style="width: 60px;">Grade</th>
+                <th style="width: 75px;">Grade Point</th>
+                <th style="text-align: left;">Descriptor</th>
+                <th style="width: 90px;">Threshold</th>
+                <th style="width: 75px;">Students</th>
+                <th style="width: 75px;">Share (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tierRows}
+            </tbody>
+          </table>
+
+          ${
+            distribution.goldenAplusStudents.length > 0
+              ? `
+            <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+              Section 3: Golden A+ Honor Roll (Unassisted Mandatory A+ in All Subjects)
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 40px;">#</th>
+                  <th style="width: 50px;">Roll</th>
+                  <th style="text-align: left;">Student Name</th>
+                  <th style="width: 80px;">Section</th>
+                  <th style="width: 80px;">Total Marks</th>
+                  <th style="width: 70px;">Percentage</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${goldenRows}
+              </tbody>
+            </table>
+          `
+              : ""
+          }
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * GENERATE A4 HTML: Remedial Action Coaching Roster
+ */
+export function generateRemedialRosterReportHtml(
+  radar: BorderlineRadarAnalytics,
+  subjectNameFilter: string | null,
+  typeFilter: "all" | "marginal_pass" | "near_fail" = "all",
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+
+  let filteredRecords = radar.borderlineRecords;
+
+  if (subjectNameFilter) {
+    filteredRecords = filteredRecords.filter((r) => r.subjectName === subjectNameFilter);
+  }
+
+  if (typeFilter && typeFilter !== "all") {
+    filteredRecords = filteredRecords.filter((r) => r.type === typeFilter);
+  }
+
+  // Sort by Roll ascending
+  filteredRecords = [...filteredRecords].sort((a, b) => {
+    const na = parseInt(a.roll, 10);
+    const nb = parseInt(b.roll, 10);
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+    return a.roll.localeCompare(b.roll, undefined, { numeric: true });
+  });
+
+  const rows = filteredRecords
+    .map(
+      (r, idx) => `
+      <tr>
+        <td style="text-align: center; font-weight: bold; font-family: monospace;">${idx + 1}</td>
+        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(r.roll)}</td>
+        <td style="font-weight: 700; text-align: left;">${escapeHtml(r.name)}</td>
+        <td style="text-align: left; font-weight: 600;">${escapeHtml(r.subjectName)}</td>
+        <td style="text-align: center; font-family: monospace;">${r.marksObtained} / ${r.fullMarks}</td>
+        <td style="text-align: center; font-family: monospace;">${r.passMarks}</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">
+          ${r.deltaFromPass >= 0 ? `+${r.deltaFromPass}` : `${r.deltaFromPass}`}
+        </td>
+        <td style="text-align: center; font-weight: 700;">
+          ${r.type === "marginal_pass" ? "Marginal Pass" : "Near Fail"}
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const typeScope =
+    typeFilter === "near_fail"
+      ? "Near Fail (Failed by &le; 5 Marks)"
+      : typeFilter === "marginal_pass"
+      ? "Marginal Pass (Passed by &le; 5 Marks)"
+      : "All Boundary Incidents (&plusmn;5 Marks)";
+
+  const reportTitle =
+    typeFilter === "near_fail"
+      ? `Near-Fail Remedial Coaching Roster${subjectNameFilter ? `: ${subjectNameFilter}` : ""}`
+      : typeFilter === "marginal_pass"
+      ? `Marginal-Pass Student Monitoring Roster${subjectNameFilter ? `: ${subjectNameFilter}` : ""}`
+      : `Remedial & Borderline Intervention Roster${subjectNameFilter ? `: ${subjectNameFilter}` : ""}`;
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Remedial Action Roster — ${escapeHtml(meta.className)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, reportTitle)}
+          ${renderContextAndSummary(overview, meta, filteredRecords.length)}
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Targeted Candidates: ${filteredRecords.length} records &nbsp;|&nbsp; Scope: <strong>${typeScope}</strong>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 35px;">#</th>
+                <th style="width: 45px;">Roll</th>
+                <th style="text-align: left;">Student Name</th>
+                <th style="text-align: left;">Subject</th>
+                <th style="width: 75px;">Score</th>
+                <th style="width: 60px;">Pass Mk</th>
+                <th style="width: 60px;">Delta</th>
+                <th style="width: 95px;">Classification</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows || `<tr><td colspan="8" style="text-align:center; padding:16px;">No borderline students identified.</td></tr>`}
+            </tbody>
+          </table>
+
+          ${renderSignatures("Academic Coordinator")}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * GENERATE A4 HTML: Section Benchmark Report
+ */
+export function generateSectionBenchmarkReportHtml(
+  benchmark: SectionBenchmarkAnalytics,
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "landscape";
+  const css = getSharedPrintCss(orientation);
+
+  const sectionHeaders = benchmark.sections
+    .map((s) => `<th style="text-align: center;">${escapeHtml(s.sectionName)} (Avg / Pass)</th>`)
+    .join("");
+
+  const sectionKpiRows = benchmark.sections
+    .map(
+      (s) => `
+      <tr>
+        <td style="font-weight: 800; text-align: left;">${escapeHtml(s.sectionName)}</td>
+        <td style="text-align: center; font-family: monospace;">${s.totalAssessed}</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.averageGpa.toFixed(2)}</td>
+        <td style="text-align: center; font-family: monospace;">${s.averageTotalMarks}</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.passRate}% (${s.passCount})</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.failRate}% (${s.failCount})</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.goldenAplusCount}</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const subjectRows = benchmark.subjectComparisons
+    .map((sub) => {
+      const secCells = sub.sectionStats
+        .map(
+          (st) =>
+            `<td style="text-align: center; font-family: monospace;">${st.appearedCount > 0 ? `${st.averageMarks} (${st.passRate}%)` : "-"}</td>`
+        )
+        .join("");
+
+      return `
+        <tr>
+          <td style="font-weight: 700; text-align: left;">${escapeHtml(sub.subjectName)}</td>
+          <td style="text-align: center; font-weight: 800; font-family: monospace;">${sub.cohortAverageMarks}</td>
+          <td style="text-align: center; font-weight: 800; font-family: monospace;">${sub.cohortPassRate}%</td>
+          ${secCells}
+          <td style="text-align: center; font-weight: 800; font-family: monospace;">&plusmn;${sub.variancePercentage}%</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Section Benchmark — ${escapeHtml(meta.className)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, "Cross-Section Academic Comparative Benchmark")}
+          ${renderContextAndSummary(overview, meta, overview.totalAssessed)}
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 1: Section-Wise Key Performance Indicators
+          </div>
+
+          <table class="data-table" style="margin-bottom: 14px;">
+            <thead>
+              <tr>
+                <th style="text-align: left; width: 120px;">Section</th>
+                <th style="width: 80px;">Assessed</th>
+                <th style="width: 85px;">Avg GPA</th>
+                <th style="width: 90px;">Avg Marks</th>
+                <th style="width: 110px;">Pass Rate</th>
+                <th style="width: 110px;">Fail Rate</th>
+                <th style="width: 100px;">Golden A+</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sectionKpiRows}
+            </tbody>
+          </table>
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 2: Subject-Wise Section Variance & Mean Comparison
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="text-align: left;">Subject</th>
+                <th style="width: 90px;">Cohort Avg</th>
+                <th style="width: 90px;">Cohort Pass</th>
+                ${sectionHeaders}
+                <th style="width: 80px;">Variance</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${subjectRows}
+            </tbody>
+          </table>
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * GENERATE A4 HTML: Merit & Academic Excellence Roster
+ */
+export function generateMeritExcellenceReportHtml(
+  merit: MeritExcellenceAnalytics,
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+
+  const topRows = merit.topRankers
+    .map(
+      (st) => `
+      <tr>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${st.rank}</td>
+        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+        <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
+        <td style="text-align: center;">${escapeHtml(st.sectionName)}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: 700;">${st.totalMarks} / ${st.totalFullMarks}</td>
+        <td style="text-align: center; font-family: monospace; font-weight: 800;">${st.percentage}%</td>
+        <td style="text-align: center; font-weight: 800; font-family: monospace;">${st.gpa.toFixed(2)}</td>
+        <td style="text-align: center; font-weight: 800;">${escapeHtml(st.grade)}</td>
+        <td style="text-align: center; font-size: 9px; font-weight: bold;">
+          ${st.isGoldenAplus ? "GOLDEN A+" : "-"}
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const champRows = merit.subjectChampions
+    .map((c) => {
+      const topNames = c.topStudents.map((s) => `${s.name} (Roll ${s.roll}, Sec ${s.sectionName})`).join(", ");
+      return `
+        <tr>
+          <td style="font-weight: 700; text-align: left;">${escapeHtml(c.subjectName)}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 800;">${c.highestMarks} / ${c.fullMarks}</td>
+          <td style="text-align: left; font-size: 10px;">${escapeHtml(topNames || "-")}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Merit & Academic Excellence — ${escapeHtml(meta.className)}</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, "Official Merit & Academic Excellence Roster")}
+          ${renderContextAndSummary(overview, meta, merit.topRankers.length)}
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 1: Class Top Rankers (Rank 1 to ${merit.topRankers.length})
+          </div>
+
+          <table class="data-table" style="margin-bottom: 14px;">
+            <thead>
+              <tr>
+                <th style="width: 40px;">Rank</th>
+                <th style="width: 50px;">Roll</th>
+                <th style="text-align: left;">Student Name</th>
+                <th style="width: 70px;">Section</th>
+                <th style="width: 95px;">Total Marks</th>
+                <th style="width: 65px;">Pct</th>
+                <th style="width: 60px;">GPA</th>
+                <th style="width: 50px;">Grade</th>
+                <th style="width: 80px;">Distinction</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${topRows}
+            </tbody>
+          </table>
+
+          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+            Section 2: Subject Champions (Highest Scorers by Subject)
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 160px; text-align: left;">Subject</th>
+                <th style="width: 100px;">Highest Score</th>
+                <th style="text-align: left;">Student Name(s)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${champRows}
+            </tbody>
+          </table>
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * 9. Official Term-over-Term Longitudinal Growth Roster (Sorted by Roll)
+ */
+export function generateLongitudinalGrowthReportHtml(
+  growth: LongitudinalGrowthAnalytics,
+  overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const css = getSharedPrintCss(meta.orientation || "landscape");
+  const isSpecificSection =
+    meta.sectionName &&
+    meta.sectionName !== "All Sections" &&
+    meta.sectionName !== "All" &&
+    meta.sectionName !== "-";
+
+  const rows = growth.allStudents
+    .map((s) => {
+      const gpaDeltaStr = s.gpaDelta > 0 ? `+${s.gpaDelta.toFixed(2)}` : s.gpaDelta.toFixed(2);
+      const marksDeltaStr = s.marksDelta > 0 ? `+${s.marksDelta}` : `${s.marksDelta}`;
+      const statusStr =
+        s.trajectory === "IMPROVED" ? "Improved" : s.trajectory === "DECLINED" ? "Declined" : "Stable";
+
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: 700; font-family: monospace;">${escapeHtml(s.roll)}</td>
+          <td style="font-weight: 600; text-align: left;">${escapeHtml(s.name)}</td>
+          ${!isSpecificSection ? `<td style="text-align: center;">${escapeHtml(s.sectionName)}</td>` : ""}
+          <td style="text-align: center; font-family: monospace;">${s.baselineGpa.toFixed(2)}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700;">${s.comparativeGpa.toFixed(2)}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700;">${gpaDeltaStr}</td>
+          <td style="text-align: center; font-family: monospace;">${s.baselineMarks}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600;">${s.comparativeMarks}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600;">${marksDeltaStr}</td>
+          <td style="text-align: center; font-weight: 600;">${statusStr}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Longitudinal Growth</title>
+        <style>
+          ${css}
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, "Term-over-Term Longitudinal Progress Roster")}
+          ${renderContextAndSummary(overview, meta, growth.allStudents.length)}
+
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 11px; font-weight: 600;">
+            <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
+            <span>Avg GPA Delta: <strong>${growth.averageGpaDelta >= 0 ? `+${growth.averageGpaDelta.toFixed(2)}` : growth.averageGpaDelta.toFixed(2)}</strong> | Improved: <strong>${growth.improvedCount}</strong> | Drops: <strong>${growth.declinedCount}</strong> | Stable: <strong>${growth.unchangedCount}</strong></span>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 45px;">Roll</th>
+                <th style="text-align: left;">Student Name</th>
+                ${!isSpecificSection ? `<th style="width: 65px;">Section</th>` : ""}
+                <th style="width: 75px;">${escapeHtml(growth.baselineExamName || "Base")} GPA</th>
+                <th style="width: 75px;">${escapeHtml(growth.comparativeExamName || "Target")} GPA</th>
+                <th style="width: 70px;">GPA &Delta;</th>
+                <th style="width: 75px;">${escapeHtml(growth.baselineExamName || "Base")} Marks</th>
+                <th style="width: 75px;">${escapeHtml(growth.comparativeExamName || "Target")} Marks</th>
+                <th style="width: 70px;">Marks &Delta;</th>
+                <th style="width: 75px;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}

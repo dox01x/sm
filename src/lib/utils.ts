@@ -13,14 +13,17 @@ export function escapeHtml(str: unknown): string {
   if (typeof str !== "string") {
     if (Array.isArray(str)) {
       text = str
-        .map((item) =>
-          typeof item === "object" && item !== null
-            ? (item as any).type || (item as any).description || (item as any).name || JSON.stringify(item)
-            : String(item)
-        )
+        .map((item) => {
+          if (typeof item === "object" && item !== null) {
+            const obj = item as Record<string, unknown>;
+            return String(obj.type || obj.description || obj.name || JSON.stringify(item));
+          }
+          return String(item);
+        })
         .join(", ");
     } else if (typeof str === "object") {
-      text = (str as any).type || (str as any).description || (str as any).name || JSON.stringify(str);
+      const obj = str as Record<string, unknown>;
+      text = String(obj.type || obj.description || obj.name || JSON.stringify(str));
     } else {
       text = String(str);
     }
@@ -33,11 +36,6 @@ export function escapeHtml(str: unknown): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-}
-
-export function formatCurrency(amount: number | null | undefined, symbol = "৳"): string {
-  if (amount === null || amount === undefined || isNaN(amount)) return `${symbol}0`;
-  return `${symbol}${amount.toLocaleString("en-US")}`;
 }
 
 export function formatDate(dateString: string | Date | null | undefined): string {

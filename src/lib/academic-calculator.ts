@@ -392,19 +392,17 @@ export function getPositionSuffix(position?: number): string {
 export function getGradeBadgeStyle(grade: string): { bg: string; text: string; border: string } {
     switch (grade.toUpperCase()) {
         case "A+":
-            return { bg: "bg-emerald-500/15", text: "text-emerald-700 dark:text-emerald-400 font-bold", border: "border-emerald-500/30" };
+            return { bg: "bg-success-soft", text: "text-success font-bold", border: "border-success/30" };
         case "A":
-            return { bg: "bg-green-500/15", text: "text-green-700 dark:text-green-400 font-bold", border: "border-green-500/30" };
+            return { bg: "bg-secondary-soft", text: "text-secondary font-bold", border: "border-secondary/30" };
         case "A-":
-            return { bg: "bg-teal-500/15", text: "text-teal-700 dark:text-teal-400 font-bold", border: "border-teal-500/30" };
         case "B":
-            return { bg: "bg-blue-500/15", text: "text-blue-700 dark:text-blue-400 font-bold", border: "border-blue-500/30" };
+            return { bg: "bg-info-soft", text: "text-info font-bold", border: "border-info/30" };
         case "C":
-            return { bg: "bg-purple-500/15", text: "text-purple-700 dark:text-purple-400 font-bold", border: "border-purple-500/30" };
         case "D":
-            return { bg: "bg-amber-500/15", text: "text-amber-700 dark:text-amber-400 font-bold", border: "border-amber-500/30" };
+            return { bg: "bg-warning-soft", text: "text-warning font-bold", border: "border-warning/30" };
         case "F":
         default:
-            return { bg: "bg-rose-500/15", text: "text-rose-700 dark:text-rose-400 font-bold", border: "border-rose-500/30" };
+            return { bg: "bg-error-soft", text: "text-destructive font-bold", border: "border-destructive/30" };
     }
 }

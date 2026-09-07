@@ -377,7 +377,7 @@ export default function SettingsPage() {
     // Auto-detect Oral Subjects
     const handleAutoDetectOralSubjects = async () => {
         const detected = allUniqueSubjectNames.filter((name) =>
-            /\b(oral|viva|viva-voce)\b/i.test(name) || name.includes("মৌখিক")
+            /\b(oral|viva|viva-voce)\b/i.test(name)
         );
         const finalSelection = detected.length > 0 ? detected : ["Noorani Oral", "Quran Oral"];
         setOralSubjectNames(finalSelection);
@@ -647,7 +647,7 @@ export default function SettingsPage() {
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         {/* Live School Identity Preview Card */}
                         <div className="lg:col-span-1 space-y-4">
-                            <Card className="border border-border/70 shadow-xs bg-gradient-to-b from-card to-muted/20 rounded-2xl overflow-hidden">
+                            <Card className="border border-border/70 shadow-xs bg-card rounded-2xl overflow-hidden">
                                 <CardHeader className="pb-3 border-b border-border/40">
                                     <CardTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
                                         <Building2 className="h-4 w-4 text-primary" />

@@ -23,9 +23,10 @@ export async function runApiIntegrationTests() {
   console.log("✓ RBAC Role Matrix tests passed.");
 
   // 2. Test Currency, Date, and Formatting Utilities
-  const { formatCurrency, formatDate } = await import("../../src/lib/utils");
+  const { formatDate } = await import("../../src/lib/utils");
+  const { formatCurrency } = await import("../../src/lib/finance-utils");
   console.log("\n2. Testing Formatting Utilities...");
-  assert(formatCurrency(5000).includes("5,000") || formatCurrency(5000).includes("5000") || formatCurrency(5000).includes("৳"), "formatCurrency should format numeric amounts");
+  assert(formatCurrency(5000).includes("5,000") || formatCurrency(5000).includes("5000") || formatCurrency(5000).includes("TK"), "formatCurrency should format numeric amounts");
   assert(formatDate("2026-08-18").includes("2026") || formatDate("2026-08-18").includes("Aug"), "formatDate should parse ISO dates cleanly");
   console.log("✓ Formatting Utilities tests passed.");
 

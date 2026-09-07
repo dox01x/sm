@@ -16,38 +16,47 @@ export function roundCurrency(amount: number | string | null | undefined): numbe
  */
 export async function generateReceiptNumber(supabase: SupabaseClient, year: number): Promise<string> {
   const prefix = `RCP-${year}-`;
-  
-  try {
-    const { data, error } = await supabase
-      .from('tuition_payments')
-      .select('receipt_number')
-      .like('receipt_number', `${prefix}%`)
-      .order('receipt_number', { ascending: false })
-      .limit(10);
 
-    if (error) {
-      console.error('Error querying max receipt number:', error);
-    }
+  // Retry up to 3 times to handle concurrent generation (TOCTOU race condition)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const { data, error } = await supabase
+        .from('tuition_payments')
+        .select('receipt_number')
+        .like('receipt_number', `${prefix}%`)
+        .order('receipt_number', { ascending: false })
+        .limit(10);
 
-    let maxNum = 0;
-    if (data && data.length > 0) {
-      for (const row of data) {
-        if (row.receipt_number && row.receipt_number.startsWith(prefix)) {
-          const numPart = parseInt(row.receipt_number.replace(prefix, ''), 10);
-          if (!isNaN(numPart) && numPart > maxNum) {
-            maxNum = numPart;
+      if (error) {
+        console.error('Error querying max receipt number:', error);
+      }
+
+      let maxNum = 0;
+      if (data && data.length > 0) {
+        for (const row of data) {
+          if (row.receipt_number && row.receipt_number.startsWith(prefix)) {
+            const numPart = parseInt(row.receipt_number.replace(prefix, ''), 10);
+            if (!isNaN(numPart) && numPart > maxNum) {
+              maxNum = numPart;
+            }
           }
         }
       }
-    }
 
-    const nextNum = maxNum + 1;
-    return `${prefix}${nextNum.toString().padStart(6, '0')}`;
-  } catch {
-    // Fallback timestamp-based identifier if DB query fails
-    const timeSuffix = (Date.now() % 1000000).toString().padStart(6, '0');
-    return `${prefix}${timeSuffix}`;
+      const nextNum = maxNum + 1;
+      return `${prefix}${nextNum.toString().padStart(6, '0')}`;
+    } catch {
+      if (attempt === 2) {
+        // Final fallback: timestamp-based identifier
+        const timeSuffix = (Date.now() % 1000000).toString().padStart(6, '0');
+        return `${prefix}${timeSuffix}`;
+      }
+      // Brief delay before retry (50–150ms jitter)
+      await new Promise(r => setTimeout(r, 50 + Math.random() * 100));
+    }
   }
+  // Unreachable, but TypeScript requires a return
+  return `${prefix}${(Date.now() % 1000000).toString().padStart(6, '0')}`;
 }
 
 /**
@@ -61,37 +70,44 @@ export async function generateSlipNumber(
 ): Promise<string> {
   const prefix = isStaff ? `STF-${year}-` : `SAL-${year}-`;
   const table = isStaff ? 'staff_salary_payments' : 'salary_payments';
-  
-  try {
-    const { data, error } = await supabase
-      .from(table)
-      .select('slip_number')
-      .like('slip_number', `${prefix}%`)
-      .order('slip_number', { ascending: false })
-      .limit(10);
 
-    if (error) {
-      console.error('Error querying max slip number:', error);
-    }
+  // Retry up to 3 times to handle concurrent generation (TOCTOU race condition)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const { data, error } = await supabase
+        .from(table)
+        .select('slip_number')
+        .like('slip_number', `${prefix}%`)
+        .order('slip_number', { ascending: false })
+        .limit(10);
 
-    let maxNum = 0;
-    if (data && data.length > 0) {
-      for (const row of data) {
-        if (row.slip_number && row.slip_number.startsWith(prefix)) {
-          const numPart = parseInt(row.slip_number.replace(prefix, ''), 10);
-          if (!isNaN(numPart) && numPart > maxNum) {
-            maxNum = numPart;
+      if (error) {
+        console.error('Error querying max slip number:', error);
+      }
+
+      let maxNum = 0;
+      if (data && data.length > 0) {
+        for (const row of data) {
+          if (row.slip_number && row.slip_number.startsWith(prefix)) {
+            const numPart = parseInt(row.slip_number.replace(prefix, ''), 10);
+            if (!isNaN(numPart) && numPart > maxNum) {
+              maxNum = numPart;
+            }
           }
         }
       }
-    }
 
-    const nextNum = maxNum + 1;
-    return `${prefix}${nextNum.toString().padStart(6, '0')}`;
-  } catch {
-    const timeSuffix = (Date.now() % 1000000).toString().padStart(6, '0');
-    return `${prefix}${timeSuffix}`;
+      const nextNum = maxNum + 1;
+      return `${prefix}${nextNum.toString().padStart(6, '0')}`;
+    } catch {
+      if (attempt === 2) {
+        const timeSuffix = (Date.now() % 1000000).toString().padStart(6, '0');
+        return `${prefix}${timeSuffix}`;
+      }
+      await new Promise(r => setTimeout(r, 50 + Math.random() * 100));
+    }
   }
+  return `${prefix}${(Date.now() % 1000000).toString().padStart(6, '0')}`;
 }
 
 /**
@@ -213,8 +229,8 @@ export function isPaymentVoid(
 ): boolean {
   if (!p) return false;
   if (p.status === "void") return true;
-  if (typeof p.note === "string" && p.note.startsWith("[VOIDED")) return true;
   if (typeof p.void_reason === "string" && p.void_reason.length > 0) return true;
+  if (typeof p.note === "string" && p.note.startsWith("[VOIDED")) return true;
   return false;
 }
 

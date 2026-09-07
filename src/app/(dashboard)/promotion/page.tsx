@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
-import { ArrowUpCircle as ArrowCircleUp, CheckCircle2 as CheckCircle, AlertTriangle as Warning, Users, Archive, GraduationCap, ArrowRight, RotateCcw as ArrowCounterClockwise, Download as DownloadSimple, Shield, Loader2 as SpinnerGap, ChevronRight as CaretRight, Info, Clock } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, AlertTriangle, Users, Archive, GraduationCap, ArrowRight, RotateCcw, Download, Shield, Loader2, ChevronRight, Info, Clock } from "lucide-react";
 
 /* ────── Types ────── */
 type Transition = {
@@ -204,7 +204,7 @@ export default function PromotionPage() {
 
     return (
         <div className="space-y-6">
-            <PageHeader icon={ArrowCircleUp} iconBg="bg-primary/10" iconColor="text-primary" title="Yearly Promotion" subtitle="Promote students to the next academic year safely." />
+            <PageHeader icon={ArrowUpCircle} iconBg="bg-primary/10" iconColor="text-primary" title="Yearly Promotion" subtitle="Promote students to the next academic year safely." />
 
             {/* Stepper */}
             <div className="flex items-center gap-0 overflow-x-auto pb-2">
@@ -212,11 +212,11 @@ export default function PromotionPage() {
                     <div key={s} className="flex items-center">
                         <div className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${i === step ? "bg-primary text-primary-foreground shadow-none" : i < step ? "bg-muted text-foreground" : "bg-transparent text-muted-foreground"}`}>
                             <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-black ${i === step ? "bg-white/20 text-primary-foreground" : i < step ? "bg-muted/80 text-foreground" : "bg-muted text-muted-foreground"}`}>
-                                {i < step ? <CheckCircle size={16} strokeWidth={2.5} /> : i + 1}
+                                {i < step ? <CheckCircle2 size={16} strokeWidth={2.5} /> : i + 1}
                             </div>
                             <span className="hidden sm:inline">{s}</span>
                         </div>
-                        {i < STEPS.length - 1 && <CaretRight size={16} strokeWidth={2} className="text-muted-foreground/40 mx-1 shrink-0" />}
+                        {i < STEPS.length - 1 && <ChevronRight size={16} strokeWidth={2} className="text-muted-foreground/40 mx-1 shrink-0" />}
                     </div>
                 ))}
             </div>
@@ -225,12 +225,12 @@ export default function PromotionPage() {
             {step === 0 && (
                 <div className="space-y-4">
                     {currentYear.toString() !== schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
-                        <Card className="border border-red-200 bg-red-50/50 shadow-none rounded-xl">
+                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-xl">
                             <CardContent className="py-4 flex items-start gap-3">
-                                <Warning size={20} strokeWidth={2} className="text-red-500 mt-0.5 shrink-0" />
+                                <AlertTriangle size={20} strokeWidth={2} className="text-red-500 mt-0.5 shrink-0" />
                                 <div>
-                                    <p className="text-sm font-bold text-red-900 tracking-tight">Promotion Required</p>
-                                    <p className="text-xs text-red-700/80 mt-1 font-medium">Current calendar year ({currentYear}) does not match the academic year ({schoolInfo.current_academic_year}). Please run the promotion.</p>
+                                    <p className="text-sm font-bold text-red-900 dark:text-red-300 tracking-tight">Promotion Required</p>
+                                    <p className="text-xs text-red-700/80 dark:text-red-400 mt-1 font-medium">Current calendar year ({currentYear}) does not match the academic year ({schoolInfo.current_academic_year}). Please run the promotion.</p>
                                 </div>
                             </CardContent>
                         </Card>
@@ -238,19 +238,19 @@ export default function PromotionPage() {
 
                     {currentYear.toString() === schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
                         <div className="flex items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl border border-border inline-flex">
-                            <CheckCircle size={16} strokeWidth={2} className="text-muted-foreground" />
+                            <CheckCircle2 size={16} strokeWidth={2} className="text-muted-foreground" />
                             <p className="text-xs font-bold text-muted-foreground tracking-tight">Calendar year and active academic year are in sync ({currentYear}). Everything is up to date.</p>
                         </div>
                     )}
 
                     {promotionCheckEnabled && failingStudents.length > 0 && (
-                        <Card className="border border-amber-200 bg-amber-50/50 shadow-none rounded-xl">
+                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-xl">
                             <CardContent className="py-5">
                                 <div className="flex items-start gap-3">
-                                    <Warning size={20} strokeWidth={2.2} className="text-amber-500 mt-0.5 shrink-0" />
+                                    <AlertTriangle size={20} strokeWidth={2.2} className="text-red-500 mt-0.5 shrink-0" />
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-bold text-amber-900 tracking-tight">Failing Students Detected</p>
-                                        <p className="text-xs text-amber-700/80 mt-1 font-medium">
+                                        <p className="text-sm font-bold text-red-900 dark:text-red-300 tracking-tight">Failing Students Detected</p>
+                                        <p className="text-xs text-red-700/80 dark:text-red-400 mt-1 font-medium">
                                             {failingStudents.length} student(s) have scored below 33% in one or more subjects this academic year. 
                                             It is recommended to resolve their marks or verify their status before running bulk promotion.
                                         </p>
@@ -312,7 +312,7 @@ export default function PromotionPage() {
                                                 <span className="text-xs font-bold text-muted-foreground/60">{new Date(log.performed_at).toLocaleDateString()}</span>
                                                 {!log.is_undone && (new Date().getTime() - new Date(log.performed_at).getTime()) < 86400000 && (
                                                     <Button variant="outline" size="sm" onClick={() => handleUndo(log.id)} disabled={undoing} className="h-8 rounded-lg font-bold border-0 bg-card shadow-sm hover:bg-muted/50 text-foreground">
-                                                        <ArrowCounterClockwise size={14} strokeWidth={2} className="mr-1" />{undoing ? "..." : "Undo"}
+                                                        <RotateCcw size={14} strokeWidth={2} className="mr-1" />{undoing ? "..." : "Undo"}
                                                     </Button>
                                                 )}
                                             </div>
@@ -324,7 +324,7 @@ export default function PromotionPage() {
                     )}
 
                     <Button onClick={loadPreview} disabled={loadingPreview || (currentYear.toString() === schoolInfo.current_academic_year) || !targetYear} className="bg-primary text-primary-foreground font-bold rounded-xl shadow-none hover:bg-primary/90 h-11 px-6 transition-colors">
-                        {loadingPreview ? <><SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" />Loading Preview...</> : <>Preview Promotion <ArrowRight size={16} strokeWidth={2} className="ml-2" /></>}
+                        {loadingPreview ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Loading Preview...</> : <>Preview Promotion <ArrowRight size={16} strokeWidth={2} className="ml-2" /></>}
                     </Button>
                 </div>
             )}
@@ -335,7 +335,7 @@ export default function PromotionPage() {
                     <div className="grid gap-3 md:grid-cols-4">
                         {[
                             { label: "Total Students", value: preview.total_promote + preview.total_new_examinee, icon: Users, color: "text-foreground", bg: "bg-muted" },
-                            { label: "Promoted", value: preview.total_promote, icon: ArrowCircleUp, color: "text-muted-foreground", bg: "bg-muted" },
+                            { label: "Promoted", value: preview.total_promote, icon: ArrowUpCircle, color: "text-muted-foreground", bg: "bg-muted" },
                             { label: "New Examinee", value: preview.total_new_examinee, icon: GraduationCap, color: "text-muted-foreground", bg: "bg-muted" },
                             { label: "To Archive", value: preview.total_archive, icon: Archive, color: "text-muted-foreground", bg: "bg-muted/50" },
                         ].map((s) => (
@@ -431,7 +431,7 @@ export default function PromotionPage() {
                             <div className="flex gap-3">
                                 <Button variant="outline" onClick={() => { setStep(1); setConfirmText(""); }} className="h-11 rounded-xl font-bold border-border bg-card hover:bg-muted text-foreground shadow-none px-6">← Back</Button>
                                 <Button onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="bg-red-600 text-white font-bold rounded-xl shadow-none hover:bg-red-700 h-11 px-6">
-                                    {promoting ? <><SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" />Promoting...</> : <>Execute Promotion</>}
+                                    {promoting ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Promoting...</> : <>Execute Promotion</>}
                                 </Button>
                             </div>
                         </CardContent>
@@ -442,13 +442,13 @@ export default function PromotionPage() {
             {/* ─── STEP 3: Report ─── */}
             {step === 3 && result && (
                 <div className="space-y-4">
-                    <Card className="border border-emerald-200 bg-emerald-50/50 shadow-none rounded-xl">
+                    <Card className="border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-none rounded-xl">
                         <CardContent className="py-8 text-center space-y-4">
                             <div className="h-20 w-20 rounded-full bg-emerald-100/80 flex items-center justify-center mx-auto mb-2">
-                                <CheckCircle size={40} strokeWidth={2} className="text-emerald-600" />
+                                <CheckCircle2 size={40} strokeWidth={2} className="text-emerald-600" />
                             </div>
-                            <h2 className="text-2xl font-black text-emerald-900 tracking-tight">Promotion Completed Successfully!</h2>
-                            <p className="text-sm font-bold text-emerald-700/80">{result.academic_year_from} → {result.academic_year_to}</p>
+                            <h2 className="text-2xl font-black text-emerald-900 dark:text-emerald-300 tracking-tight">Promotion Completed Successfully!</h2>
+                            <p className="text-sm font-bold text-emerald-700/80 dark:text-emerald-400">{result.academic_year_from} → {result.academic_year_to}</p>
                         </CardContent>
                     </Card>
 
@@ -459,10 +459,10 @@ export default function PromotionPage() {
                     </div>
 
                     <div className="flex gap-3">
-                        <Button variant="outline" onClick={downloadCSV} className="h-11 rounded-xl font-bold border border-border shadow-none hover:bg-muted/50 text-foreground px-6"><DownloadSimple size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
+                        <Button variant="outline" onClick={downloadCSV} className="h-11 rounded-xl font-bold border border-border shadow-none hover:bg-muted/50 text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
                         {!undone && (
                             <Button variant="outline" onClick={() => handleUndo(result.promotion_log_id)} disabled={undoing} className="h-11 rounded-xl font-bold border border-red-200 bg-red-50/50 text-red-700 hover:bg-red-100 shadow-none px-6">
-                                <ArrowCounterClockwise size={18} strokeWidth={2} className="mr-2" />{undoing ? "Undoing..." : "Undo Promotion (24h)"}
+                                <RotateCcw size={18} strokeWidth={2} className="mr-2" />{undoing ? "Undoing..." : "Undo Promotion (24h)"}
                             </Button>
                         )}
                         {undone && <Badge className="bg-red-100 text-red-800 font-bold border-0 shadow-none h-11 px-6 rounded-xl text-sm flex items-center">Promotion Undone</Badge>}

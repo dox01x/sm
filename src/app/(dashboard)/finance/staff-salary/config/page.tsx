@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { STAFF_COLUMNS } from '@/lib/supabase/select-columns';
 import { useUserRole } from "@/lib/hooks/use-user-role";
-import { Loader2 as SpinnerGap, Plus, Trash, CheckCircle } from "lucide-react";
+import { Loader2, Plus, Trash, CheckCircle2 } from "lucide-react";
 
 export default function StaffSalaryConfigPage() {
   const { role: userRole } = useUserRole();
@@ -156,7 +156,7 @@ export default function StaffSalaryConfigPage() {
               </div>
 
               {loadingConfig ? (
-                <div className="flex justify-center py-6"><SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
+                <div className="flex justify-center py-6"><Loader2 size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
               ) : selectedStaffId && (
                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
                   <div className="space-y-2 border border-border p-5 rounded-xl bg-muted/50/30">
@@ -209,7 +209,7 @@ export default function StaffSalaryConfigPage() {
                   <div className="flex justify-end pt-5 border-t border-border items-center">
                     {(userRole !== 'admin' && userRole !== 'super_admin') && <span className="text-xs font-bold text-red-500 mr-4">Only Admin can change configuration.</span>}
                     <Button type="submit" className="h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none" disabled={submitting || (userRole !== 'admin' && userRole !== 'super_admin')}>
-                      {submitting ? <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <CheckCircle size={16} strokeWidth={2} className="mr-2" />}
+                      {submitting ? <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <CheckCircle2 size={16} strokeWidth={2} className="mr-2" />}
                       {submitting ? "Saving..." : "Save Configuration"}
                     </Button>
                   </div>

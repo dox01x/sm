@@ -8,7 +8,7 @@ import type { AttendanceFilterState } from "./attendance-filters";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Search as MagnifyingGlass, Save as FloppyDisk, Loader2 as SpinnerGap, Pencil as PencilSimpleLine, RotateCcw as ArrowCounterClockwise } from "lucide-react";
+import { Search, Save, Loader2, Pencil, RotateCcw } from "lucide-react";
 
 type CellStatus = "P" | "A" | null;
 type AttendanceGrid = Map<string, Map<number, CellStatus>>; // student_id -> day -> status
@@ -214,7 +214,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     if (!selectedClass || !selectedSection) {
         return (
             <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-                <PencilSimpleLine size={40} strokeWidth={1.5} className="text-muted-foreground/40 mx-auto mb-3" />
+                <Pencil size={40} strokeWidth={1.5} className="text-muted-foreground/40 mx-auto mb-3" />
                 <p className="text-sm text-slate-400 font-medium">Select a class and section to enter attendance manually</p>
             </div>
         );
@@ -242,12 +242,12 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             {/* Toolbar */}
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="relative max-w-xs flex-1">
-                    <MagnifyingGlass size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                    <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
                     <Input
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search student..."
-                        className="pl-9 h-11 rounded-xl bg-muted border-0 text-sm font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
+                        className="pl-9 h-9 rounded-lg border border-input bg-card text-sm text-foreground shadow-xs"
                     />
                 </div>
                 <div className="flex items-center gap-2">
@@ -261,24 +261,24 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         variant="outline"
                         onClick={() => void loadData()}
                         disabled={saving}
-                        className="h-11 rounded-xl border-border bg-card hover:bg-muted text-muted-foreground font-bold shadow-none"
+                        className="h-9 rounded-lg border-border bg-card hover:bg-muted text-muted-foreground font-medium shadow-none"
                     >
-                        <ArrowCounterClockwise size={16} strokeWidth={2} className="mr-2" />
+                        <RotateCcw size={16} strokeWidth={2} className="mr-2" />
                         Reset
                     </Button>
                     <Button
                         onClick={() => void saveChanges()}
                         disabled={saving || !hasChanges}
-                        className="h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none px-6"
+                        className="h-9 rounded-lg bg-primary hover:bg-primary/90 text-white font-medium shadow-none px-4"
                     >
                         {saving ? (
                             <>
-                                <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" />
+                                <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />
                                 Saving…
                             </>
                         ) : (
                             <>
-                                <FloppyDisk size={16} strokeWidth={2} className="mr-2" />
+                                <Save size={16} strokeWidth={2} className="mr-2" />
                                 Save All
                             </>
                         )}

@@ -37,54 +37,54 @@ export function StudentWidgets({
   const unassignedPct = totalStudents > 0 ? Math.round((unassigned / totalStudents) * 100) : 0;
 
   return (
-    <div className="bg-card rounded-2xl border border-border/80 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+    <div className="bg-card rounded-lg border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between gap-3 mb-5">
+        <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-              <GraduationCap size={16} strokeWidth={2} />
-            </div>
+            <span className="text-muted-foreground">
+              <GraduationCap size={16} strokeWidth={1.8} />
+            </span>
             <div>
-              <h3 className="text-base font-semibold text-foreground tracking-tight">Student Enrollment by Class</h3>
-              <p className="text-xs text-muted-foreground">Class distribution & gender split</p>
+              <h3 className="text-sm font-semibold text-foreground tracking-tight">Enrollment by Class</h3>
+              <p className="text-[11px] text-muted-foreground">Class distribution & gender split</p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" asChild className="text-primary hover:text-primary hover:bg-primary/10 gap-1 text-xs">
+          <Button variant="ghost" size="xs" asChild className="gap-1 text-xs text-muted-foreground hover:text-foreground">
             <Link href="/students">
-              All Students <ArrowRight size={12} />
+              All Students <ArrowRight size={11} />
             </Link>
           </Button>
         </div>
 
-        {/* Gender Breakdown Pill */}
-        <div className={`grid ${showUnassigned ? "grid-cols-3" : "grid-cols-2"} gap-2.5 sm:gap-3 mb-5`}>
-          <div className="p-2.5 sm:p-3 rounded-xl bg-blue-500/5 border border-blue-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+        {/* Gender Breakdown Strip */}
+        <div className={`grid ${showUnassigned ? "grid-cols-3" : "grid-cols-2"} gap-2 my-3`}>
+          <div className="p-2.5 rounded-md bg-muted/20 border border-border/50 flex items-center justify-between">
             <div>
-              <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground">Boys</p>
-              <p className="text-sm sm:text-base font-bold text-foreground tabular-nums">{genderDistribution.male}</p>
+              <p className="text-[10px] uppercase font-medium text-muted-foreground">Boys</p>
+              <p className="text-sm font-semibold font-mono text-foreground tabular-nums">{genderDistribution.male}</p>
             </div>
-            <span className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-1.5 sm:px-2 py-0.5 rounded-md w-fit">
+            <span className="text-[10.5px] font-mono font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border">
               {malePct}%
             </span>
           </div>
 
-          <div className="p-2.5 sm:p-3 rounded-xl bg-purple-500/5 border border-purple-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <div className="p-2.5 rounded-md bg-muted/20 border border-border/50 flex items-center justify-between">
             <div>
-              <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground">Girls</p>
-              <p className="text-sm sm:text-base font-bold text-foreground tabular-nums">{genderDistribution.female}</p>
+              <p className="text-[10px] uppercase font-medium text-muted-foreground">Girls</p>
+              <p className="text-sm font-semibold font-mono text-foreground tabular-nums">{genderDistribution.female}</p>
             </div>
-            <span className="text-[10px] sm:text-xs font-bold text-purple-600 dark:text-purple-400 bg-purple-500/10 px-1.5 sm:px-2 py-0.5 rounded-md w-fit">
+            <span className="text-[10.5px] font-mono font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border">
               {femalePct}%
             </span>
           </div>
 
           {showUnassigned && (
-            <div className="p-2.5 sm:p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <div className="p-2.5 rounded-md bg-muted/20 border border-border/50 flex items-center justify-between">
               <div>
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground">Unassigned</p>
-                <p className="text-sm sm:text-base font-bold text-foreground tabular-nums">{unassigned}</p>
+                <p className="text-[10px] uppercase font-medium text-muted-foreground">Unassigned</p>
+                <p className="text-sm font-semibold font-mono text-foreground tabular-nums">{unassigned}</p>
               </div>
-              <span className="text-[10px] sm:text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 sm:px-2 py-0.5 rounded-md w-fit">
+              <span className="text-[10.5px] font-mono font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border">
                 {unassignedPct}%
               </span>
             </div>
@@ -92,30 +92,30 @@ export function StudentWidgets({
         </div>
 
         {/* Class Bars */}
-        <div className="space-y-3">
+        <div className="space-y-2 mt-2">
           {classDistribution.length === 0 ? (
-            <div className="py-12 text-center text-xs text-muted-foreground">
+            <div className="py-10 text-center text-xs text-muted-foreground">
               No students enrolled yet
             </div>
           ) : (
-            classDistribution.slice(0, 6).map((row) => {
+            classDistribution.slice(0, 5).map((row) => {
               const pct = maxCount > 0 ? (row.count / maxCount) * 100 : 0;
               return (
                 <div
                   key={row.className}
                   onClick={() => onClassClick && onClassClick(row.className)}
-                  className="flex items-center gap-3 sm:gap-4 p-1.5 rounded-xl hover:bg-muted/40 transition-colors cursor-pointer"
+                  className="flex items-center gap-3 p-1.5 rounded-md hover:bg-muted/40 transition-colors cursor-pointer"
                 >
                   <div className="w-24 sm:w-28 shrink-0">
-                    <p className="text-[13px] font-medium text-foreground truncate">{row.className}</p>
+                    <p className="text-xs font-medium text-foreground truncate">{row.className}</p>
                   </div>
-                  <div className="flex-1 h-2 sm:h-2.5 rounded-full bg-muted overflow-hidden">
+                  <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-primary"
+                      className="h-full rounded-full bg-foreground/80 transition-all duration-300"
                       style={{ width: `${Math.max(pct, row.count > 0 ? 5 : 0)}%` }}
                     />
                   </div>
-                  <span className="text-xs font-semibold text-foreground w-10 text-right tabular-nums">
+                  <span className="text-xs font-mono font-medium text-foreground w-10 text-right tabular-nums">
                     {row.count}
                   </span>
                 </div>
@@ -125,9 +125,9 @@ export function StudentWidgets({
         </div>
       </div>
 
-      <div className="pt-4 mt-3 border-t border-border/60 flex items-center justify-between text-xs">
-        <span className="text-muted-foreground font-medium">{totalStudents} Total Enrolled</span>
-        <Link href="/classes" className="text-primary font-semibold hover:underline flex items-center gap-0.5">
+      <div className="pt-3 mt-3 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+        <span>{totalStudents} Enrolled Students</span>
+        <Link href="/classes" className="font-medium text-foreground hover:text-primary transition-colors flex items-center gap-1">
           Manage Classes <ArrowRight size={11} />
         </Link>
       </div>

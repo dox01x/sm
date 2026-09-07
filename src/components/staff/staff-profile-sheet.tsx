@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { Staff } from "@/lib/database.types";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -150,12 +150,9 @@ export function StaffProfileSheet({
                                         </div>
                                         <div>
                                             <h3 className="text-2xl font-semibold text-foreground">{staff.name}</h3>
-                                            <div className="flex flex-wrap gap-2 mt-2">
-                                                <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium">{staff.designation || "Staff"}</Badge>
-                                                <Badge variant="secondary" className="border-0 rounded-lg font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                                                    STAFF
-                                                </Badge>
-                                            </div>
+                                            <p className="text-sm text-muted-foreground mt-1">
+                                                {staff.designation || "Staff"}
+                                            </p>
                                         </div>
                                     </div>
                                     <div className="flex gap-2">
@@ -261,7 +258,11 @@ export function StaffProfileSheet({
                                     <Card>
                                         <CardHeader><CardTitle className="text-sm">System Access</CardTitle></CardHeader>
                                         <CardContent className="flex gap-2">
-                                            <Button variant="outline"><Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />Manage Access Controls</Button>
+                                            <Button variant="outline" asChild>
+                                                <Link href="/settings/users">
+                                                    <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />Manage Access Controls
+                                                </Link>
+                                            </Button>
                                         </CardContent>
                                     </Card>
                                     <Card className="border-red-200 bg-red-50/30">

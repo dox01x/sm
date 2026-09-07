@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireRole } from '@/lib/api-auth';
+import { requireAuth } from '@/lib/api-auth';
 import { getMonthName } from '@/lib/finance-utils';
 import { ApiResponse, TuitionReceiptData } from '@/types/finance';
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireRole(["super_admin", "admin", "accountant"]);
+    const auth = await requireAuth();
     if (auth instanceof NextResponse) return auth;
     const { user, supabase } = auth;
 

@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
                 const headers = rows[0].map((h: string) => h.toLowerCase().trim());
                 const rollIdx = headers.findIndex((h) => h === "roll");
                 const nameIdx = headers.findIndex((h) => h === "name" || h === "student name");
-                const grpIdx = headers.findIndex((h) => h === "group" || h === "group_name" || h === "group name" || h === "विभाग");
+                const grpIdx = headers.findIndex((h) => h === "group" || h === "group_name" || h === "group name");
 
                 if (rollIdx < 0 || nameIdx < 0) {
                     syncResults.push({ config_id: config.id, success: false, error: "Missing 'roll' or 'name' columns in headers" });

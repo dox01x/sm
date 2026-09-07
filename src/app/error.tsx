@@ -25,8 +25,13 @@ export default function GlobalError({
         <div className="space-y-2">
           <h2 className="text-xl font-bold tracking-tight text-foreground">Something went wrong!</h2>
           <p className="text-sm text-muted-foreground">
-            {error.message || "An unexpected error occurred while processing your request."}
+            An unexpected error occurred while processing your request. Please try again or contact support.
           </p>
+          {error.digest && (
+            <p className="text-xs text-muted-foreground/60 font-mono">
+              Reference: {error.digest}
+            </p>
+          )}
         </div>
         <div className="flex items-center justify-center gap-3 pt-2">
           <Button onClick={reset} variant="outline" className="gap-1.5">

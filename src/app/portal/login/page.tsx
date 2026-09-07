@@ -18,7 +18,6 @@ import {
   BookOpen,
   ArrowLeft,
   Loader2,
-  Sparkles,
 } from "lucide-react";
 import type { Class } from "@/lib/database.types";
 
@@ -89,38 +88,33 @@ export default function PortalLoginPage() {
 
   return (
     <div className="relative min-h-screen w-full flex items-center justify-center bg-background text-foreground antialiased p-4 sm:p-6">
-      {/* Background pattern */}
-      <div className="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] dark:bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:24px_24px] opacity-40 pointer-events-none" />
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-
       {/* Main Container */}
-      <div className="relative z-10 w-full max-w-[440px] mx-auto space-y-4">
+      <div className="w-full max-w-[420px] mx-auto space-y-4">
         {/* Navigation back to main login */}
         <div className="flex items-center justify-between">
-          <Button asChild variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-foreground gap-1">
+          <Button asChild variant="ghost" size="xs" className="text-xs text-muted-foreground hover:text-foreground gap-1">
             <Link href="/login">
               <ArrowLeft className="w-3.5 h-3.5" /> Staff Login
             </Link>
           </Button>
-          <span className="text-[11px] font-semibold text-primary px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 flex items-center gap-1">
-            <Sparkles className="w-3 h-3" /> Guardian Portal
+          <span className="text-[11px] font-medium text-foreground px-2 py-0.5 rounded border border-border bg-muted/30">
+            Student & Guardian Portal
           </span>
         </div>
 
         {/* Login Card */}
-        <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xl space-y-6">
+        <div className="rounded-xl border border-border bg-card p-6 sm:p-8 shadow-xs space-y-5">
           {/* Header */}
-          <div className="flex flex-col items-center text-center space-y-2.5">
-            <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shadow-xs">
-              <GraduationCap size={28} strokeWidth={2} />
+          <div className="flex flex-col items-center text-center space-y-2">
+            <div className="h-10 w-10 rounded-md bg-primary flex items-center justify-center text-primary-foreground">
+              <GraduationCap size={22} strokeWidth={2} />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                Guardian & Student Portal
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                Student & Guardian Access
               </h1>
-              <p className="text-xs text-muted-foreground mt-1">
-                Access examination results, attendance history, and fee payment receipts.
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Check examination results, attendance, and tuition records.
               </p>
             </div>
           </div>
@@ -133,7 +127,7 @@ export default function PortalLoginPage() {
                 <BookOpen className="w-3.5 h-3.5 text-muted-foreground" /> Class (Optional)
               </Label>
               <Select value={selectedClassId} onValueChange={setSelectedClassId} disabled={fetchingClasses || loading}>
-                <SelectTrigger className="h-11 text-sm bg-muted/40 border-border rounded-xl">
+                <SelectTrigger className="h-10 text-sm bg-background border-border rounded-md">
                   <SelectValue placeholder={fetchingClasses ? "Loading classes..." : "Select Class (Optional)"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -159,7 +153,7 @@ export default function PortalLoginPage() {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="e.g. 01 or STU-2026-001"
-                className="h-11 text-sm bg-muted/40 border-border rounded-xl"
+                className="h-10 text-sm bg-background border-border rounded-md"
               />
             </div>
 
@@ -176,10 +170,10 @@ export default function PortalLoginPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="e.g. 017XXXXXXXX"
-                className="h-11 text-sm bg-muted/40 border-border rounded-xl"
+                className="h-10 text-sm bg-background border-border rounded-md"
               />
               <p className="text-[11px] text-muted-foreground">
-                Enter the phone number given during student admission.
+                Enter the phone number registered during admission.
               </p>
             </div>
 
@@ -187,7 +181,7 @@ export default function PortalLoginPage() {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full h-11 text-sm font-semibold rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-all shadow-sm group mt-2"
+              className="w-full h-10 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-all shadow-xs group mt-1"
             >
               {loading ? (
                 <div className="flex items-center gap-2">
@@ -204,12 +198,12 @@ export default function PortalLoginPage() {
           </form>
 
           {/* Security Banner */}
-          <div className="pt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
-            <div className="flex items-center gap-1.5 font-medium">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Secure Student Access</span>
+          <div className="pt-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-1.5 font-normal">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Verified Student Access</span>
             </div>
-            <span>EduPulse Pro</span>
+            <span>Academic Portal</span>
           </div>
         </div>
       </div>

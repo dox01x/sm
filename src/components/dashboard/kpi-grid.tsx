@@ -118,8 +118,8 @@ export function KpiGrid({
         value: studentsVal,
         icon: GraduationCap,
         href: "/students",
-        color: "text-blue-600 dark:text-blue-400",
-        bg: "bg-blue-500/10 border-blue-500/20",
+        color: "text-primary",
+        bg: "bg-primary-soft border-primary/20",
         subLabel: "Active student body",
       },
       {
@@ -129,8 +129,8 @@ export function KpiGrid({
         suffix: "%",
         icon: CalendarCheck,
         href: "/attendance",
-        color: attendanceToday.total === 0 ? "text-muted-foreground" : "text-emerald-600 dark:text-emerald-400",
-        bg: attendanceToday.total === 0 ? "bg-muted/40 border-border/60" : "bg-emerald-500/10 border-emerald-500/20",
+        color: attendanceToday.total === 0 ? "text-text-muted" : "text-secondary",
+        bg: attendanceToday.total === 0 ? "bg-muted border-border" : "bg-secondary-soft border-secondary/30",
         subLabel: attendanceToday.total === 0 ? "Not recorded today" : `${attendanceToday.present} Present · ${attendanceToday.absent} Absent`,
       },
       {
@@ -140,8 +140,8 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: Wallet,
         href: "/finance",
-        color: "text-indigo-600 dark:text-indigo-400",
-        bg: "bg-indigo-500/10 border-indigo-500/20",
+        color: "text-primary",
+        bg: "bg-primary-soft border-primary/20",
         subLabel: "Total receipts in range",
         trend: financeMetrics?.collectionTrendPct,
       },
@@ -152,8 +152,8 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: AlertCircle,
         href: "/finance/tuition/overdue",
-        color: "text-amber-600 dark:text-amber-400",
-        bg: "bg-amber-500/10 border-amber-500/20",
+        color: "text-warning",
+        bg: "bg-warning-soft border-warning/30",
         subLabel: "Uncollected tuition fees",
       },
       {
@@ -162,8 +162,8 @@ export function KpiGrid({
         value: staffVal,
         icon: Users,
         href: "/administration/staff",
-        color: "text-purple-600 dark:text-purple-400",
-        bg: "bg-purple-500/10 border-purple-500/20",
+        color: "text-secondary",
+        bg: "bg-secondary-soft border-secondary/30",
         subLabel: "Active employees",
       }
     );
@@ -177,8 +177,8 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: Banknote,
         href: "/finance/daily-closing",
-        color: "text-emerald-600 dark:text-emerald-400",
-        bg: "bg-emerald-500/10 border-emerald-500/20",
+        color: "text-secondary",
+        bg: "bg-secondary-soft border-secondary/30",
         subLabel: `Cash Tk ${(financeMetrics?.todayCollection?.cash || 0).toLocaleString()}`,
       },
       {
@@ -188,8 +188,8 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: Wallet,
         href: "/finance",
-        color: "text-blue-600 dark:text-blue-400",
-        bg: "bg-blue-500/10 border-blue-500/20",
+        color: "text-primary",
+        bg: "bg-primary-soft border-primary/20",
         subLabel: "Selected period total",
         trend: financeMetrics?.collectionTrendPct,
       },
@@ -200,8 +200,8 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: AlertCircle,
         href: "/finance/tuition/overdue",
-        color: "text-amber-600 dark:text-amber-400",
-        bg: "bg-amber-500/10 border-amber-500/20",
+        color: "text-warning",
+        bg: "bg-warning-soft border-warning/30",
         subLabel: "Defaulter fee balance",
       },
       {
@@ -210,8 +210,8 @@ export function KpiGrid({
         value: studentsVal,
         icon: GraduationCap,
         href: "/finance/tuition/collect",
-        color: "text-purple-600 dark:text-purple-400",
-        bg: "bg-purple-500/10 border-purple-500/20",
+        color: "text-primary",
+        bg: "bg-primary-soft border-primary/20",
         subLabel: "Collect student fees",
       }
     );
@@ -224,8 +224,8 @@ export function KpiGrid({
         value: studentsVal,
         icon: Users,
         href: "/students",
-        color: "text-blue-600 dark:text-blue-400",
-        bg: "bg-blue-500/10 border-blue-500/20",
+        color: "text-primary",
+        bg: "bg-primary-soft border-primary/20",
         subLabel: "Assigned section roster",
       },
       {
@@ -235,8 +235,8 @@ export function KpiGrid({
         suffix: "%",
         icon: CalendarCheck,
         href: "/attendance",
-        color: attendanceToday.total === 0 ? "text-muted-foreground" : "text-emerald-600 dark:text-emerald-400",
-        bg: attendanceToday.total === 0 ? "bg-muted/40 border-border/60" : "bg-emerald-500/10 border-emerald-500/20",
+        color: attendanceToday.total === 0 ? "text-text-muted" : "text-secondary",
+        bg: attendanceToday.total === 0 ? "bg-muted border-border" : "bg-secondary-soft border-secondary/30",
         subLabel: attendanceToday.total === 0 ? "Not recorded today" : `${attendanceToday.present} Present · ${attendanceToday.absent} Absent`,
       },
       {
@@ -245,8 +245,8 @@ export function KpiGrid({
         value: examsVal,
         icon: BookOpen,
         href: "/marks",
-        color: "text-indigo-600 dark:text-indigo-400",
-        bg: "bg-indigo-500/10 border-indigo-500/20",
+        color: "text-info",
+        bg: "bg-info-soft border-info/30",
         subLabel: "Enter term marks",
       }
     );
@@ -259,8 +259,8 @@ export function KpiGrid({
         value: examsVal,
         icon: BookOpen,
         href: "/exams",
-        color: "text-indigo-600 dark:text-indigo-400",
-        bg: "bg-indigo-500/10 border-indigo-500/20",
+        color: "text-info",
+        bg: "bg-info-soft border-info/30",
         subLabel: "Configured terms",
       },
       {
@@ -269,8 +269,8 @@ export function KpiGrid({
         value: academicMetrics?.totalResultsPublished || 0,
         icon: GraduationCap,
         href: "/results",
-        color: "text-emerald-600 dark:text-emerald-400",
-        bg: "bg-emerald-500/10 border-emerald-500/20",
+        color: "text-success",
+        bg: "bg-success-soft border-success/30",
         subLabel: "Final grade sheets",
       },
       {
@@ -279,56 +279,52 @@ export function KpiGrid({
         value: studentsVal,
         icon: Users,
         href: "/exam-configuration",
-        color: "text-blue-600 dark:text-blue-400",
-        bg: "bg-blue-500/10 border-blue-500/20",
+        color: "text-primary",
+        bg: "bg-primary-soft border-primary/20",
         subLabel: "Enrolled in classes",
       }
     );
   }
 
   return (
-    <div className={`grid grid-cols-2 ${cards.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 sm:gap-4`}>
+    <div className={`grid grid-cols-2 sm:grid-cols-3 ${cards.length >= 5 ? "lg:grid-cols-5" : cards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 sm:gap-3.5`}>
       {cards.map((c) => (
         <Link key={c.id} href={c.href} className="group block focus-visible:outline-none">
-          <div className="bg-card rounded-2xl p-4 sm:p-5 border border-border/80 shadow-xs hover:border-primary/40 hover:shadow-sm transition-all duration-150 relative overflow-hidden active:scale-[0.99] h-full flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div className={`p-2 rounded-xl border ${c.bg} ${c.color} shrink-0`}>
-                <c.icon size={18} strokeWidth={2} />
-              </div>
-              <div className="flex items-center gap-1.5">
+          <div className="bg-card rounded-lg p-3.5 sm:p-4 border border-border shadow-xs hover:border-foreground/30 transition-all duration-150 relative overflow-hidden h-full flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1.5 mb-2.5">
+              <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 truncate">
+                <c.icon size={14} className="text-muted-foreground/70 shrink-0" strokeWidth={1.8} />
+                <span className="truncate">{c.label}</span>
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
                 {c.trend ? (
                   <span
-                    className={`inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-md ${
+                    className={`inline-flex items-center gap-0.5 text-[10px] font-mono font-medium px-1.5 py-0.5 rounded border ${
                       c.trend.direction === "up"
-                        ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+                        ? "text-success bg-success-soft border-success/30"
                         : c.trend.direction === "down"
-                        ? "text-rose-600 dark:text-rose-400 bg-rose-500/10"
-                        : "text-muted-foreground bg-muted"
+                        ? "text-destructive bg-error-soft border-destructive/30"
+                        : "text-text-muted bg-muted border-border"
                     }`}
                   >
                     {c.trend.direction === "up" ? (
-                      <TrendingUp size={11} strokeWidth={2.5} />
+                      <TrendingUp size={10} strokeWidth={2} />
                     ) : c.trend.direction === "down" ? (
-                      <TrendingDown size={11} strokeWidth={2.5} />
+                      <TrendingDown size={10} strokeWidth={2} />
                     ) : null}
                     {c.trend.text}
                   </span>
                 ) : null}
-                <span className="text-muted-foreground/50 group-hover:text-primary transition-colors">
-                  <ArrowUpRight size={15} strokeWidth={2} />
-                </span>
+                <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-foreground transition-colors" />
               </div>
             </div>
             <div>
-              <div className="text-xl sm:text-2xl font-bold text-foreground tracking-tight tabular-nums flex items-baseline gap-0.5">
-                {c.prefix && <span className="text-base sm:text-lg font-semibold">{c.prefix}</span>}
+              <div className="text-xl sm:text-2xl font-semibold font-mono tracking-tight text-foreground tabular-nums flex items-baseline gap-0.5">
+                {c.prefix && <span className="text-xs sm:text-sm font-sans font-normal text-muted-foreground mr-0.5">{c.prefix}</span>}
                 <span>{c.value.toLocaleString()}</span>
-                {c.suffix && <span className="text-base sm:text-lg font-semibold">{c.suffix}</span>}
+                {c.suffix && <span className="text-xs sm:text-sm font-sans font-normal text-muted-foreground ml-0.5">{c.suffix}</span>}
               </div>
-              <p className="text-xs sm:text-[13px] font-medium text-foreground/90 mt-0.5 truncate">
-                {c.label}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              <p className="text-[11px] text-muted-foreground mt-1 truncate">
                 {c.subLabel}
               </p>
             </div>

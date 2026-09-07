@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { printHtml } from '@/lib/print-utils';
+import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { 
-  Loader2 as SpinnerGap, Search as MagnifyingGlass, UserCircle, CheckCircle, 
+  Loader2, Search, UserCircle, CheckCircle2, 
   Receipt, Printer, AlertCircle as WarningCircle, RotateCcw as ClockCounterClockwise, 
   Ban, ShieldAlert 
 } from "lucide-react";
@@ -21,8 +22,6 @@ import { formatTaka, getMonthName, roundCurrency, isPaymentVoid } from '@/lib/fi
 import PrintReceipt from '@/components/finance/PrintReceipt';
 import { generateTuitionReceiptHtml, ReceiptFormat } from '@/lib/finance-receipt-template';
 import { generateIdempotencyKey } from '@/lib/payment/idempotency';
-import {  } from '@/components/finance/PaymentStatusBadge';
-import {  } from '@/components/finance/PaymentActionModal';
 
 type FeeItem = {
   type: string;
@@ -651,7 +650,7 @@ export default function CollectTuitionPage() {
         <div className="bg-card border border-border rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-              <CheckCircle size={20} strokeWidth={2} />
+              <CheckCircle2 size={20} strokeWidth={2} />
             </div>
             <div>
               <h1 className="text-base font-bold text-foreground tracking-tight">Receipt #{lastReceipt.receipt_number}</h1>
@@ -730,10 +729,11 @@ export default function CollectTuitionPage() {
   // ═══════════════════════ MAIN FORM ═══════════════════════
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground mb-1">Collect Fees</h1>
-        <p className="text-muted-foreground text-sm">Select student, allocate fees & partial payments, collect and issue verified receipts.</p>
-      </div>
+      <PageHeader
+        icon={Receipt}
+        title="Collect Fees"
+        subtitle="Select student, allocate fees & partial payments, collect and issue verified receipts."
+      />
 
       {/* ─── Search Bar ─── */}
       <div className="bg-card rounded-2xl border border-border p-5">
@@ -790,7 +790,7 @@ export default function CollectTuitionPage() {
                 className="flex-1 h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus-visible:ring-1 focus-visible:ring-ring/30 px-4"
               />
               <Button type="submit" disabled={searching} className="h-11 px-5 rounded-xl bg-primary text-primary-foreground shadow-none hover:bg-primary/90 transition-colors">
-                {searching ? <SpinnerGap size={18} strokeWidth={1.5} className="animate-spin" /> : <MagnifyingGlass size={18} strokeWidth={1.5} />}
+                {searching ? <Loader2 size={18} strokeWidth={1.5} className="animate-spin" /> : <Search size={18} strokeWidth={1.5} />}
               </Button>
             </form>
           </div>
@@ -852,7 +852,7 @@ export default function CollectTuitionPage() {
                       <div className="flex flex-wrap gap-1.5">
                         {paidMonths.sort((a, b) => a - b).map(m => (
                           <Badge key={m} className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40 text-[10px] font-bold px-2 py-0.5 rounded-md">
-                            <CheckCircle size={12} strokeWidth={2} className="mr-1" />{getMonthName(m)}
+                            <CheckCircle2 size={12} strokeWidth={2} className="mr-1" />{getMonthName(m)}
                           </Badge>
                         ))}
                       </div>
@@ -988,7 +988,7 @@ export default function CollectTuitionPage() {
                         >
                           {isPaid ? (
                             <span className="flex items-center justify-center text-muted-foreground/60 gap-0.5">
-                              <CheckCircle size={12} strokeWidth={2} /> Paid
+                              <CheckCircle2 size={12} strokeWidth={2} /> Paid
                             </span>
                           ) : (
                             new Date(2000, i).toLocaleString('default', { month: 'short' })
@@ -1183,7 +1183,7 @@ export default function CollectTuitionPage() {
                     onClick={handleSubmit}
                     disabled={submitting || (activeFees.length === 0 && arrearsToPayNum === 0)}
                   >
-                    {submitting ? <SpinnerGap size={20} strokeWidth={1.5} className="mr-2 animate-spin" /> : <CheckCircle size={20} strokeWidth={2} className="mr-2" />}
+                    {submitting ? <Loader2 size={20} strokeWidth={1.5} className="mr-2 animate-spin" /> : <CheckCircle2 size={20} strokeWidth={2} className="mr-2" />}
                     Confirm Payment & Generate Receipt
                   </Button>
                 </div>
@@ -1250,7 +1250,7 @@ export default function CollectTuitionPage() {
               disabled={voiding || !voidReason.trim() || voidReason.trim().length < 3}
               className="rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white"
             >
-              {voiding ? <SpinnerGap size={16} className="mr-2 animate-spin" /> : <Ban size={16} className="mr-2" />}
+              {voiding ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Ban size={16} className="mr-2" />}
               Confirm Void
             </Button>
           </DialogFooter>

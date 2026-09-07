@@ -678,8 +678,8 @@ export async function getFinanceMetrics(
   // Method Breakdown
   const methodTotal = cashCollection + onlineCollection;
   const methodDistribution = [
-    { name: "Cash", value: cashCollection, percentage: methodTotal > 0 ? Math.round((cashCollection / methodTotal) * 100) : 0, count: cashCount, color: "#10B981" },
-    { name: "Online / Bank", value: onlineCollection, percentage: methodTotal > 0 ? Math.round((onlineCollection / methodTotal) * 100) : 0, count: onlineCount, color: "#3B82F6" },
+    { name: "Cash", value: cashCollection, percentage: methodTotal > 0 ? Math.round((cashCollection / methodTotal) * 100) : 0, count: cashCount, color: "#15803D" },
+    { name: "Online / Bank", value: onlineCollection, percentage: methodTotal > 0 ? Math.round((onlineCollection / methodTotal) * 100) : 0, count: onlineCount, color: "#1D58D8" },
   ];
 
   // Recent Transactions
@@ -776,29 +776,48 @@ export async function getAcademicMetrics(
     time: s.start_time || null,
   }));
 
-  // GPA Distribution
-  let gpa5 = 0; // A+ (GPA 5.0)
-  let gpa4 = 0; // A (GPA 4.0 - 4.99)
-  let gpa3 = 0; // B/A- (GPA 3.0 - 3.99)
-  let gpaPass = 0; // C/D (GPA 1.0 - 2.99)
-  let gpaFail = 0; // F (GPA 0)
+  // Academic Grade Distribution (Official Scale: A+, A, A-, B, C, D, F)
+  const gradeOrder = ["A+", "A", "A-", "B", "C", "D", "F"] as const;
+  const gradeColors: Record<string, string> = {
+    "A+": "#15803D",
+    "A":  "#0F766E",
+    "A-": "#0284C7",
+    "B":  "#475569",
+    "C":  "#D97706",
+    "D":  "#EA580C",
+    "F":  "#DC2626",
+  };
+
+  const gradeCounts: Record<string, number> = {
+    "A+": 0,
+    "A":  0,
+    "A-": 0,
+    "B":  0,
+    "C":  0,
+    "D":  0,
+    "F":  0,
+  };
 
   for (const r of results) {
-    const gpa = Number(r.gpa || 0);
-    if (gpa >= 5.0) gpa5++;
-    else if (gpa >= 4.0) gpa4++;
-    else if (gpa >= 3.0) gpa3++;
-    else if (gpa >= 1.0) gpaPass++;
-    else gpaFail++;
+    let g = typeof r.grade === "string" ? r.grade.trim().toUpperCase() : "";
+    if (!g || !(g in gradeCounts)) {
+      const gpa = Number(r.gpa || 0);
+      if (gpa >= 5.0) g = "A+";
+      else if (gpa >= 4.0) g = "A";
+      else if (gpa >= 3.5) g = "A-";
+      else if (gpa >= 3.0) g = "B";
+      else if (gpa >= 2.0) g = "C";
+      else if (gpa >= 1.0) g = "D";
+      else g = "F";
+    }
+    gradeCounts[g] = (gradeCounts[g] || 0) + 1;
   }
 
-  const gpaDistribution = [
-    { grade: "A+ (5.0)", count: gpa5, color: "#10B981" },
-    { grade: "A (4.0-4.9)", count: gpa4, color: "#3B82F6" },
-    { grade: "B/A- (3.0-3.9)", count: gpa3, color: "#8B5CF6" },
-    { grade: "Pass (1.0-2.9)", count: gpaPass, color: "#F59E0B" },
-    { grade: "F (0.0)", count: gpaFail, color: "#EF4444" },
-  ];
+  const gpaDistribution = gradeOrder.map((grade) => ({
+    grade,
+    count: gradeCounts[grade] || 0,
+    color: gradeColors[grade],
+  }));
 
   return {
     totalExams: exams.length,
@@ -860,7 +879,7 @@ export async function getActivityFeed(
       id: `pay-${p.id}`,
       type: "payment",
       title: "Fee Payment Received",
-      description: `${p.student_name || "Student"} paid ৳${Number(p.amount_paid).toLocaleString()} via ${(p.payment_method || "cash").toUpperCase()} (Receipt: ${p.receipt_number})`,
+      description: `${p.student_name || "Student"} paid BDT ${Number(p.amount_paid).toLocaleString()} via ${(p.payment_method || "cash").toUpperCase()} (Receipt: ${p.receipt_number})`,
       timestamp: p.payment_date,
       formattedTime: formatActivityTime(p.payment_date),
       badgeVariant: "success",
@@ -956,8 +975,8 @@ export async function getAttentionAlerts(
         alerts.push({
           id: "alert-high-due",
           priority: "warning",
-          title: `৳${financeMetrics.totalOutstandingDue.toLocaleString()} Total Outstanding Tuition`,
-          description: `${topDueClass.className} has the highest due of ৳${topDueClass.due.toLocaleString()}.`,
+          title: `BDT ${financeMetrics.totalOutstandingDue.toLocaleString()} Total Outstanding Tuition`,
+          description: `${topDueClass.className} has the highest due of BDT ${topDueClass.due.toLocaleString()}.`,
           actionLabel: "View Overdue List",
           actionHref: "/finance/tuition/overdue",
         });

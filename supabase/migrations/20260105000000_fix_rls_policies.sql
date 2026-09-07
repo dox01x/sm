@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════
--- RLS POLICY FIX — Supabase SQL Editor-এ পুরোটা একবারে Run করুন
+-- RLS POLICY FIX — Run the entire script at once in Supabase SQL Editor
 -- ═══════════════════════════════════════════════════════════════
 
 -- ─── Step 1: Recreate profile_role() function ───

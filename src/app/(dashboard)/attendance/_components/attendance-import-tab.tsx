@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Download as DownloadSimple, Loader2 as SpinnerGap, RefreshCw as ArrowsClockwise, Check, AlertCircle as WarningCircle, FileSpreadsheet as FileXls } from "lucide-react";
+import { Download, Loader2, RefreshCw, Check, AlertCircle, FileSpreadsheet } from "lucide-react";
 
 type PreviewInfo = {
     detected_dates: string[];
@@ -200,7 +200,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
     if (!selectedClass || !selectedSection) {
         return (
             <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-                <FileXls className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                <FileSpreadsheet className="h-10 w-10 text-slate-300 mx-auto mb-3" />
                 <p className="text-sm text-slate-400 font-medium">Select a class and section to import attendance</p>
             </div>
         );
@@ -213,7 +213,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
                         <p className="text-sm font-bold text-foreground flex items-center gap-2">
-                            <FileXls size={16} strokeWidth={2} className="text-muted-foreground" />
+                            <FileSpreadsheet size={16} strokeWidth={2} className="text-muted-foreground" />
                             Sheet Format Guide
                         </p>
                     </div>
@@ -222,7 +222,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                         download
                         className="inline-flex items-center gap-1.5 rounded-xl border-0 bg-muted px-4 py-2 text-xs font-bold text-foreground hover:bg-muted/80 transition-colors shadow-none"
                     >
-                        <DownloadSimple size={14} strokeWidth={2} />
+                        <Download size={14} strokeWidth={2} />
                         Sample CSV
                     </a>
                 </div>
@@ -259,12 +259,12 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                 >
                     {importing ? (
                         <>
-                            <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" />
+                            <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />
                             Importing…
                         </>
                     ) : (
                         <>
-                            <DownloadSimple size={16} strokeWidth={2} className="mr-2" />
+                            <Download size={16} strokeWidth={2} className="mr-2" />
                             Import Attendance
                         </>
                     )}
@@ -317,12 +317,12 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                             <div className="h-10 rounded-xl border-0 bg-muted px-4 flex items-center gap-2 text-xs font-bold">
                                 {syncStatus === "syncing" ? (
                                     <>
-                                        <ArrowsClockwise size={14} strokeWidth={2} className="animate-spin text-muted-foreground" />
+                                        <RefreshCw size={14} strokeWidth={2} className="animate-spin text-muted-foreground" />
                                         <span className="text-foreground">Syncing…</span>
                                     </>
                                 ) : syncStatus === "error" ? (
                                     <>
-                                        <WarningCircle size={14} strokeWidth={2} className="text-red-500" />
+                                        <AlertCircle size={14} strokeWidth={2} className="text-red-500" />
                                         <span className="text-red-700">Error</span>
                                     </>
                                 ) : (
@@ -369,12 +369,12 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                         {(lastImport.detected_dates || []).length > 10 ? "…" : ""}
                     </div>
                     {lastImport.warnings?.length > 0 && (
-                        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-2 shadow-none">
-                            <p className="text-xs font-bold text-amber-800 flex items-center gap-2">
-                                <WarningCircle size={16} strokeWidth={2} className="text-amber-600" />
+                        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-2 shadow-none">
+                            <p className="text-xs font-bold text-red-800 flex items-center gap-2">
+                                <AlertCircle size={16} strokeWidth={2} className="text-red-600" />
                                 Warnings ({lastImport.warnings.length})
                             </p>
-                            <ul className="space-y-1 text-[11px] font-bold text-amber-700/80 max-h-32 overflow-y-auto pl-1">
+                            <ul className="space-y-1 text-[11px] font-bold text-red-700/80 max-h-32 overflow-y-auto pl-1">
                                 {lastImport.warnings.slice(0, 10).map((w, i) => (
                                     <li key={i}>
                                         {w.row ? `Row ${w.row}: ` : ""}

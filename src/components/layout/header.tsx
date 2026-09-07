@@ -26,20 +26,20 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     "/dashboard": { title: "Dashboard", category: "Overview" },
-    "/students": { title: "Students Directory", category: "Academic" },
+    "/students": { title: "Students", category: "Academic" },
     "/classes": { title: "Classes & Sections", category: "Academic" },
-    "/subjects": { title: "Subject Management", category: "Academic" },
-    "/exams": { title: "Examinations & Assessments", category: "Examination" },
+    "/subjects": { title: "Subjects", category: "Academic" },
+    "/exams": { title: "Examinations", category: "Examination" },
     "/marks": { title: "Marks Tabulation", category: "Examination" },
     "/results": { title: "Results & Marksheets", category: "Examination" },
     "/results/publish": { title: "Publish Results", category: "Examination" },
-    "/attendance": { title: "Attendance Tracking", category: "Administration" },
-    "/promotion": { title: "Session Progression", category: "Administration" },
+    "/attendance": { title: "Daily Attendance", category: "Administration" },
+    "/promotion": { title: "Student Promotion", category: "Administration" },
     "/reports": { title: "All Reports", category: "Reports & Analytics" },
     "/reports/results": { title: "Result Analytics", category: "Reports & Analytics" },
     "/reports/students": { title: "Student Reports", category: "Reports & Analytics" },
     "/administration": { title: "Administration Hub", category: "Administration" },
-    "/administration/teachers-rooms": { title: "Faculty & Teaching Staff", category: "Academic" },
+    "/administration/teachers-rooms": { title: "Faculty & Teachers", category: "Academic" },
     "/administration/staff": { title: "Administrative Staff", category: "Academic" },
     "/administration/notice": { title: "Notice Board", category: "Administration" },
     "/administration/routine": { title: "Class Routine", category: "Academic" },
@@ -47,7 +47,7 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     "/administration/exam-schedule": { title: "Exam Schedule", category: "Examination" },
     "/administration/teacher-shift": { title: "Teacher Shifts & Duty", category: "Administration" },
     "/settings": { title: "Settings Hub", category: "System" },
-    "/settings/users": { title: "User & Role Management", category: "System" },
+    "/settings/users": { title: "User Management", category: "System" },
     "/settings/permissions": { title: "Permissions Matrix", category: "System" },
     "/finance": { title: "Finance Overview", category: "Finance" },
     "/finance/fee-structure": { title: "Fee Structures", category: "Finance" },
@@ -144,7 +144,7 @@ export function NotificationPopover() {
                     </div>
                     <Link
                         href="/administration/notice"
-                        className="text-[11px] font-medium text-primary hover:underline"
+                        className="text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
                     >
                         View all
                     </Link>
@@ -199,19 +199,19 @@ export function UserDropdown() {
             <DropdownMenuTrigger asChild>
                 <button
                     type="button"
-                    className="h-8.5 w-8.5 rounded-full bg-primary/10 border border-primary/20 hover:bg-primary/15 flex items-center justify-center text-xs font-semibold text-primary transition-all active:scale-95 shadow-xs"
+                    className="h-8 w-8 rounded-full bg-muted border border-border hover:border-foreground/30 flex items-center justify-center text-xs font-medium text-foreground transition-colors active:scale-95"
                     aria-label="Account menu"
                 >
                     {displayName.charAt(0).toUpperCase()}
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={8} className="w-56 p-1.5 shadow-xl border-border z-50 mr-2 sm:mr-0">
-                <div className="px-3 py-2.5 bg-muted/30 rounded-lg mb-1">
-                    <p className="font-semibold text-[13px] text-foreground truncate">{displayName}</p>
+            <DropdownMenuContent align="end" sideOffset={8} className="w-56 p-1.5 shadow-md border-border z-50 mr-2 sm:mr-0 rounded-lg">
+                <div className="px-3 py-2 bg-muted/40 rounded-md mb-1">
+                    <p className="font-medium text-[13px] text-foreground truncate">{displayName}</p>
                     {email && <p className="text-[11px] text-muted-foreground truncate mt-0.5">{email}</p>}
                     <div className="mt-1.5">
-                        <Badge variant="outline" className="text-[10px] font-medium bg-background">
-                            <ShieldCheck size={11} className="text-emerald-500 mr-1" /> {roleLabel}
+                        <Badge variant="outline" className="text-[10px] font-normal bg-background">
+                            <ShieldCheck size={11} className="text-success mr-1" /> {roleLabel}
                         </Badge>
                     </div>
                 </div>

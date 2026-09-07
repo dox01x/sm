@@ -233,7 +233,7 @@ async function sendViaSslWireless(apiKey: string, senderId: string, phone: strin
 }
 
 async function sendViaGreenWeb(apiKey: string, phone: string, text: string): Promise<SmsResult> {
-  const url = `http://api.greenweb.com.bd/api.php?token=${encodeURIComponent(apiKey)}&to=${phone}&message=${encodeURIComponent(text)}`;
+  const url = `https://api.greenweb.com.bd/api.php?token=${encodeURIComponent(apiKey)}&to=${phone}&message=${encodeURIComponent(text)}`;
   const res = await fetch(url);
   const responseText = await res.text();
   const success = responseText.includes('Ok') || responseText.includes('ok');

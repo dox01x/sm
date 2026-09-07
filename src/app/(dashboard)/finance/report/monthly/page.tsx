@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2 as SpinnerGap, Search as MagnifyingGlass, Printer, TrendingUp as TrendUp, TrendingDown as TrendDown, BarChart2 as ChartBar } from "lucide-react";
+import { Loader2, Search, Printer, TrendingUp, TrendingDown, BarChart2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { generateMonthlyReportHtml } from '@/lib/finance-receipt-template';
@@ -64,7 +64,7 @@ export default function MonthlyReportPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        icon={ChartBar}
+        icon={BarChart2}
         title="Monthly Financial Report"
         subtitle="Detailed revenue and expense breakdown for any academic or calendar month."
       />
@@ -99,7 +99,7 @@ export default function MonthlyReportPage() {
             </Select>
           </div>
           <Button onClick={loadReport} disabled={loading} className="w-full md:w-auto h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-none px-6">
-            {loading ? <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <MagnifyingGlass size={16} strokeWidth={2} className="mr-2" />}
+            {loading ? <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={16} strokeWidth={2} className="mr-2" />}
             Generate
           </Button>
           <Button onClick={handlePrint} variant="outline" disabled={!report} className="w-full md:w-auto md:ml-auto h-11 rounded-xl border-border bg-background hover:bg-muted text-foreground font-bold shadow-none px-6">
@@ -110,12 +110,12 @@ export default function MonthlyReportPage() {
 
       {/* Report */}
       {loading ? (
-        <div className="flex justify-center p-12"><SpinnerGap size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
+        <div className="flex justify-center p-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
       ) : report ? (
         <div className="space-y-6">
           <div className="text-center border-b border-border pb-4">
             <h2 className="text-xl font-bold text-foreground flex items-center justify-center gap-2">
-              <ChartBar size={20} strokeWidth={2} className="text-muted-foreground" />
+              <BarChart2 size={20} strokeWidth={2} className="text-muted-foreground" />
               {getMonthName(report.month)} {report.year}
             </h2>
           </div>
@@ -125,7 +125,7 @@ export default function MonthlyReportPage() {
             <Card className="bg-card rounded-2xl border border-border shadow-none">
               <CardHeader className="pb-3 border-b border-border">
                 <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                  <TrendUp size={16} strokeWidth={2} className="text-foreground" /> Income Breakdown
+                  <TrendingUp size={16} strokeWidth={2} className="text-foreground" /> Income Breakdown
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0">
@@ -149,7 +149,7 @@ export default function MonthlyReportPage() {
             <Card className="bg-card rounded-2xl border border-border shadow-none">
               <CardHeader className="pb-3 border-b border-border">
                 <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                  <TrendDown size={16} strokeWidth={2} className="text-red-600" /> Expense Breakdown
+                  <TrendingDown size={16} strokeWidth={2} className="text-red-600" /> Expense Breakdown
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0">

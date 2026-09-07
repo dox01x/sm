@@ -11,6 +11,7 @@ import { formatTaka, getMonthName, roundCurrency } from "@/lib/finance-utils";
 import { ReceiptFormat, generateTuitionReceiptHtml } from "@/lib/finance-receipt-template";
 import { printHtml } from "@/lib/print-utils";
 import {
+  Banknote,
   CreditCard,
   RotateCcw,
   CheckCircle2,
@@ -248,15 +249,15 @@ export default function PaymentsPage() {
   return (
     <div className="space-y-6 font-sans">
       <PageHeader
-        icon={CreditCard}
-        title="Payments & Collections"
+        icon={Banknote}
+        title="Payments & Ledger"
         subtitle="Manage online and counter school fee collections, receipts, and financial reconciliation"
         actions={
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              className="rounded-xl gap-1.5"
+              className="gap-1.5"
               onClick={handleRunReconciliation}
               disabled={reconciling}
             >
@@ -268,7 +269,7 @@ export default function PaymentsPage() {
               Reconciliation Scan
             </Button>
             <Link href="/finance/tuition/collect">
-              <Button size="sm" className="rounded-xl gap-1.5 bg-primary text-primary-foreground">
+              <Button size="sm" className="gap-1.5">
                 <PlusCircle className="w-4 h-4" />
                 Collect Fees
               </Button>

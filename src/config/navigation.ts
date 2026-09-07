@@ -3,7 +3,6 @@ import {
   LayoutGrid,
   GraduationCap,
   Users,
-  Building2,
   BookOpen,
   ClipboardList,
   PenLine,
@@ -28,6 +27,7 @@ import {
   UserCog,
   CheckSquare,
   Megaphone,
+  School,
 } from "lucide-react";
 
 export type NavItem = {
@@ -61,7 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
     collapsible: true,
     items: [
       { title: "Students", icon: GraduationCap, href: "/students" },
-      { title: "Classes & Sections", icon: Building2, href: "/classes" },
+      { title: "Classes & Sections", icon: School, href: "/classes" },
       { title: "Subjects", icon: BookOpen, href: "/subjects" },
       { title: "Faculty & Teachers", icon: Users, href: "/administration/teachers-rooms" },
       { title: "Administrative Staff", icon: Briefcase, href: "/administration/staff" },
@@ -92,7 +92,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: "Fee Collection", icon: Receipt, href: "/finance/tuition/collect" },
       { title: "Payments & Ledger", icon: Banknote, href: "/finance/payments" },
       { title: "Outstanding Dues", icon: CheckSquare, href: "/finance/tuition/overdue" },
-      { title: "Payroll Management", icon: Coins, href: "/finance/salary" },
+      { title: "Teacher Payroll", icon: Coins, href: "/finance/salary" },
+      { title: "Staff Payroll", icon: Briefcase, href: "/finance/staff-salary" },
       { title: "Expense Tracker", icon: TrendingDown, href: "/finance/expense" },
       { title: "Income Records", icon: TrendingUp, href: "/finance/income" },
       { title: "Daily Cash Closing", icon: Sun, href: "/finance/daily-closing" },

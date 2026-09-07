@@ -18,7 +18,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { BarChart as ChartBar, Sparkles as Sparkle, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
@@ -487,7 +486,7 @@ export default function ResultsPage() {
         const en = escapeHtml(isFinal ? "Final Result" : selectedExamObj?.name || "");
         const studentName = escapeHtml(r.student.name);
         const studentRoll = escapeHtml(r.student.roll);
-        const schoolName = escapeHtml(schoolInfo?.name || "EduPulse School");
+        const schoolName = escapeHtml(schoolInfo?.name || "Academic Institution");
         const schoolAddress = escapeHtml(schoolInfo?.address);
         const schoolPhone = escapeHtml(schoolInfo?.phone);
         const schoolEmail = escapeHtml(schoolInfo?.email);
@@ -517,7 +516,7 @@ export default function ResultsPage() {
                 const mctTd = hasMctCols
                     ? `<td style="text-align:center">${s.mctObtained !== undefined ? s.mctObtained : "-"}</td><td style="text-align:center">${s.semesterObtained !== undefined ? s.semesterObtained : "-"}</td>`
                     : "";
-                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;color:#888">${i + 1}</td><td style="text-align:left !important">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#718096;font-size:11px">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:600;${s.grade === "F" ? "color:#dc2626 !important" : ""}">${escapeHtml(s.grade)}</td><td style="text-align:center;font-family:monospace">${s.gradePoint.toFixed(2)}</td></tr>`;
+                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;color:#888">${i + 1}</td><td style="text-align:left !important">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#718096;font-size:11px">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:600;${s.grade === "F" ? "color:#B91C1C !important" : ""}">${escapeHtml(s.grade)}</td><td style="text-align:center;font-family:monospace">${s.gradePoint.toFixed(2)}</td></tr>`;
             }).join("");
 
             const tObt = allSubs.reduce((sum, s) => sum + s.weightedObtained, 0);
@@ -550,49 +549,48 @@ export default function ResultsPage() {
         }
 
         const posHtml = (showPosition || isFinal)
-            ? `<tr><td class="lb">Position</td><td class="vl" style="color:#1e3a5f;font-weight:700">${r.position ? getPositionSuffix(r.position) : "-"}</td><td class="lb">Total Students</td><td class="vl">${results.length}</td></tr>`
+            ? `<tr><td class="lb">Position</td><td class="vl">${r.position ? getPositionSuffix(r.position) : "-"}</td><td class="lb">Total Students</td><td class="vl">${results.length}</td></tr>`
             : "";
 
         const css = `.rc-view *{margin:0;padding:0;box-sizing:border-box}
-.rc-view,.rc-view .pg{font-family:'Poppins',ui-sans-serif,system-ui,sans-serif;color:#1e293b;font-size:13px;line-height:1.6}
-.rc-view .pg{max-width:700px;margin:0 auto;padding:10mm 10mm}
-.rc-view .tb{border-top:4px double #1e3a5f;border-bottom:2px solid #1e3a5f;height:4px;margin-bottom:8px}
-.rc-view .bb{border-top:2px solid #1e3a5f;border-bottom:4px double #1e3a5f;height:4px;margin-top:10px}
-.rc-view .hdr{text-align:center;margin-bottom:6px}.rc-view .hdr img{height:48px;margin-bottom:4px}
-.rc-view .hdr h1{font-size:22px;font-weight:700;color:#1e3a5f;letter-spacing:1px}
-.rc-view .hdr .ad{font-size:12px;color:#475569}.rc-view .hdr .ct{font-size:10px;color:#64748b}
-.rc-view .tbar{border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;padding:5px 0;margin-top:8px;background:#f0f5ff;text-align:center}
-.rc-view .tbar h2{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#1e3a5f}
-.rc-view .tbar .en{font-size:12px;color:#475569;margin-top:1px}
-.rc-view .itbl{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
-.rc-view .itbl td{padding:4px 6px;border-bottom:1px solid #e2e8f0}
-.rc-view .lb{color:#64748b;width:22%}.rc-view .vl{font-weight:600;width:28%;color:#1e293b}
-.rc-view .mtbl{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:12px;border:1.5px solid #cbd5e1}
-.rc-view .mtbl th{background:#1e3a5f;color:#fff;padding:5px 8px;border:1px solid #1e3a5f;text-align:center;font-size:12px}
-.rc-view .mtbl td{padding:4px 8px;border:1px solid #cbd5e1;font-size:12px;color:#334155}
-.rc-view .mtbl tr.e{background:#ffffff}.rc-view .mtbl tr.o{background:#f8fafc}
-.rc-view .mtbl tr.tot{background:#e8edf5;font-weight:700;color:#1e293b}.rc-view .mtbl tr.tot td{border:1px solid #cbd5e1}
-.rc-view .stbl{width:100%;border-collapse:collapse;border:1.5px solid #cbd5e1;margin-bottom:10px;font-size:12px}
-.rc-view .stbl td{padding:6px;text-align:center}
-.rc-view .sl{font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:1px}
-.rc-view .sv{font-size:16px;font-weight:800;color:#1e3a5f}
-.rc-view .st td{background:#f0f5ff;border-right:1px solid #cbd5e1}.rc-view .st td:last-child{border-right:none}
-.rc-view .slabel{font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
-.rc-view .gtbl{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:14px}
-.rc-view .gtbl th{background:#e8edf5;padding:3px 5px;border:1px solid #cbd5e1;text-align:center;font-weight:600;color:#1e3a5f}
-.rc-view .gtbl td{padding:3px 5px;border:1px solid #cbd5e1;text-align:center;color:#475569}
-.rc-view .sigs{width:100%;table-layout:fixed;margin-top:30px;border-collapse:collapse}
+.rc-view,.rc-view .pg{font-family:'Poppins','Noto Sans Bengali',ui-sans-serif,system-ui,sans-serif;color:#0F172A;font-size:13px;line-height:1.6}
+.rc-view .pg{max-width:700px;margin:0 auto;padding:10mm 10mm;background:#ffffff}
+.rc-view .tb,.rc-view .bb{display:none}
+.rc-view .hdr{text-align:center;margin-bottom:10px}.rc-view .hdr img{height:48px;margin-bottom:4px}
+.rc-view .hdr h1{font-size:23px;font-weight:800;color:#163355;letter-spacing:0.5px}
+.rc-view .hdr .ad{font-size:12px;color:#5A6E85;margin-top:2px}.rc-view .hdr .ct{font-size:11px;color:#64748B;margin-top:1px}
+.rc-view .tbar{border:1px solid #D0DFEE;border-radius:4px;padding:8px 12px;margin-top:10px;background:#EDF4FA;text-align:center}
+.rc-view .tbar h2{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#163355}
+.rc-view .tbar .en{font-size:12px;font-weight:600;color:#334155;margin-top:2px}
+.rc-view .tbar .yr{font-size:11px;color:#64748B;margin-top:2px}
+.rc-view .itbl{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+.rc-view .itbl td{padding:5px 6px;border-bottom:1px solid #E2E8F0}
+.rc-view .lb{color:#5A6E85;width:20%;font-weight:500}.rc-view .vl{font-weight:700;width:30%;color:#0F172A}
+.rc-view .mtbl{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12px;border:1.5px solid #CBD8E6}
+.rc-view .mtbl th{background:#163355;color:#ffffff;padding:7px 8px;border:1px solid #163355;text-align:center;font-size:12px;font-weight:700}
+.rc-view .mtbl td{padding:5px 8px;border:1px solid #CBD8E6;font-size:12px;color:#334155}
+.rc-view .mtbl tr.e{background:#ffffff}.rc-view .mtbl tr.o{background:#ffffff}
+.rc-view .mtbl tr.tot{background:#EDF4FA;font-weight:700;color:#0F172A}.rc-view .mtbl tr.tot td{border:1px solid #CBD8E6;color:#0F172A;font-weight:700}
+.rc-view .stbl{width:100%;border-collapse:collapse;border:1.5px solid #CBD8E6;margin-bottom:12px;font-size:12px;background:#ffffff}
+.rc-view .stbl td{padding:8px 6px;text-align:center;border-right:1px solid #CBD8E6;background:#ffffff}
+.rc-view .stbl td:last-child{border-right:none}
+.rc-view .sl{font-size:9.5px;font-weight:700;color:#5A6E85;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
+.rc-view .sv{font-size:18px;font-weight:800;color:#163355}
+.rc-view .slabel{font-size:10px;font-weight:700;color:#5A6E85;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;margin-top:12px}
+.rc-view .gtbl{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;border:1.5px solid #CBD8E6}
+.rc-view .gtbl th{background:#EDF4FA;padding:5px 6px;border:1px solid #CBD8E6;text-align:center;font-weight:700;color:#163355}
+.rc-view .gtbl td{padding:5px 6px;border:1px solid #CBD8E6;text-align:center;color:#334155;background:#ffffff}
+.rc-view .sigs{width:100%;table-layout:fixed;margin-top:28px;border-collapse:collapse}
 .rc-view .sigs td{text-align:center;vertical-align:top}
-.rc-view .sigb{width:160px;margin:0 auto;border-top:1.5px solid #334155;padding-top:4px;font-size:10px;color:#475569}`;
+.rc-view .sigb{width:150px;margin:0 auto;border-top:1.5px solid #475569;padding-top:4px;font-size:11px;color:#475569}`;
 
         const body = `<div class="pg">
-<div class="tb"></div>
 <div class="hdr">
 ${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo">` : ""}
 <h1>${schoolName}</h1>
 ${schoolAddress ? `<div class="ad">${schoolAddress}</div>` : ""}
 ${(schoolPhone || schoolEmail) ? `<div class="ct">${[schoolPhone ? "Phone: " + schoolPhone : "", schoolEmail ? "Email: " + schoolEmail : ""].filter(Boolean).join("  |  ")}</div>` : ""}
-<div class="tbar"><h2>${isFinal ? "Final Academic Result" : "Academic Report Card"}</h2><div class="en">${en}</div><div class="en" style="font-size:11px;margin-top:2px">Active Academic Year: ${escapeHtml(selectedAcademicYear)}</div></div>
+<div class="tbar"><h2>${isFinal ? "Final Academic Result" : "Academic Report Card"}</h2><div class="en">${en}</div><div class="yr">Active Academic Year: ${escapeHtml(selectedAcademicYear)}</div></div>
 </div>
 <table class="itbl"><tr><td class="lb">Student Name</td><td class="vl">${studentName}</td><td class="lb">Class</td><td class="vl">${cn}</td></tr>
 <tr><td class="lb">Roll No.</td><td class="vl">${studentRoll}</td><td class="lb">Section</td><td class="vl">${sn || "-"}</td></tr>
@@ -609,7 +607,7 @@ ${gradingHtml}
 <td><div class="sigb">Principal</div></td>
 <td><div class="sigb">Guardian</div></td>
 </tr></table>
-<div class="bb"></div></div>`;
+</div>`;
 
         return { css, body };
     };
@@ -617,7 +615,7 @@ ${gradingHtml}
     const handlePrint = (r: StudentRankedResult) => {
         const { css, body } = generateCardHtml(r);
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report Card - ${escapeHtml(r.student.name)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 @page{size:A4 portrait;margin:0}
 ${css}
@@ -644,17 +642,17 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
         });
 
         const summaryHtml = `<div style="text-align:center;">
-<div style="margin-top:24px;font-size:12px;font-weight:700;color:#1e3a5f;text-transform:uppercase;margin-bottom:8px;letter-spacing:1px;">Grade Summary</div>
-<table style="width:100%;max-width:700px;border:1.5px solid #cbd5e1;border-collapse:collapse;margin:0 auto 20px auto;">
+<div style="margin-top:24px;font-size:12px;font-weight:700;color:#163355;text-transform:uppercase;margin-bottom:8px;letter-spacing:1px;">Grade Summary</div>
+<table style="width:100%;max-width:700px;border:1.5px solid #CBD8E6;border-collapse:collapse;margin:0 auto 20px auto;">
     <tr>
-        <th style="background:#e8edf5 !important;color:#1e3a5f !important;padding:6px 8px;border:1px solid #cbd5e1;font-size:12px;text-align:center;font-weight:700;">Grade</th>
-        ${gradesList.map((g) => `<th style="background:#e8edf5 !important;color:#1e3a5f !important;padding:6px 8px;border:1px solid #cbd5e1;font-size:12px;text-align:center;font-weight:700;">${g}</th>`).join("")}
-        <th style="background:#e8edf5 !important;color:#1e3a5f !important;padding:6px 8px;border:1px solid #cbd5e1;font-size:12px;text-align:center;font-weight:700;">Total</th>
+        <th style="background:#EDF4FA !important;color:#163355 !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Grade</th>
+        ${gradesList.map((g) => `<th style="background:#EDF4FA !important;color:#163355 !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">${g}</th>`).join("")}
+        <th style="background:#EDF4FA !important;color:#163355 !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Total</th>
     </tr>
     <tr>
-        <td style="background:#f8fafc !important;padding:6px 8px;border:1px solid #cbd5e1;font-size:12px;font-weight:700;text-align:center;color:#1e3a5f !important;">Students</td>
-        ${gradesList.map((g) => `<td style="padding:6px 8px;border:1px solid #cbd5e1;font-size:13px;font-weight:700;text-align:center;color:#334155 !important;">${gradeCounts[g]}</td>`).join("")}
-        <td style="background:#f8fafc !important;padding:6px 8px;border:1px solid #cbd5e1;font-size:13px;font-weight:700;text-align:center;color:#334155 !important;">${sorted.length}</td>
+        <td style="background:#ffffff !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;font-weight:700;text-align:center;color:#163355 !important;">Students</td>
+        ${gradesList.map((g) => `<td style="padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#334155 !important;">${gradeCounts[g]}</td>`).join("")}
+        <td style="background:#EDF4FA !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#163355 !important;">${sorted.length}</td>
     </tr>
 </table>
 </div>`;
@@ -677,25 +675,23 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
 <style>@page{size:A4 portrait;margin:0}*{margin:0;padding:0;box-sizing:border-box}
 body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important;font-family:'Poppins',sans-serif;color:#1a202c;font-size:13px}
 .pg{max-width:750px;margin:0 auto;padding:12mm 10mm}
-.tb{border-top:4px double #1a365d;border-bottom:2px solid #1a365d;height:4px;margin-bottom:8px}
-.bb{border-top:2px solid #1a365d;border-bottom:4px double #1a365d;height:4px;margin-top:10px}
+.tb,.bb{display:none}
 .hdr{text-align:center;margin-bottom:12px}
-.hdr h1{font-size:22px;font-weight:700;color:#1a365d;letter-spacing:1px}
-.hdr .ad{font-size:11px;color:#555}.hdr .ct{font-size:9px;color:#777}
-.tbar{border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:4px 0;margin:8px 0;background:#f0f4ff !important;text-align:center}
-.tbar h2{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#2d3748}
-.tbar .en{font-size:12px;color:#4a5568;margin-top:1px}
-.info{font-size:12px;color:#4a5568;margin-bottom:8px}
-table{width:100%;border-collapse:collapse;font-size:12px;border:1.5px solid #cbd5e1}
-th{background:#1e3a5f !important;color:#fff !important;padding:7px 8px;border:1px solid #1e3a5f;text-align:center;white-space:nowrap;font-weight:700}
-td{text-align:center;padding:5px 8px;border:1px solid #cbd5e1;color:#334155}
+.hdr h1{font-size:22px;font-weight:800;color:#163355;letter-spacing:0.5px}
+.hdr .ad{font-size:12px;color:#5A6E85}.hdr .ct{font-size:11px;color:#64748B}
+.tbar{border:1px solid #D0DFEE;border-radius:4px;padding:6px 0;margin:10px 0;background:#EDF4FA !important;text-align:center}
+.tbar h2{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#163355}
+.tbar .en{font-size:12px;color:#334155;margin-top:1px;font-weight:600}
+.info{font-size:12px;color:#5A6E85;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:12px;border:1.5px solid #CBD8E6}
+th{background:#163355 !important;color:#fff !important;padding:7px 8px;border:1px solid #163355;text-align:center;white-space:nowrap;font-weight:700}
+td{text-align:center;padding:5px 8px;border:1px solid #CBD8E6;color:#334155}
 tr.e{background:#ffffff !important}
-tr.o{background:#f8fafc !important}
+tr.o{background:#ffffff !important}
 </style></head><body><div class="pg">
-<div class="tb"></div>
 <div class="hdr">
 ${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo" style="height:48px;margin:0 auto 4px;display:block">` : ""}
-<h1>${schoolInfo?.name || "EduPulse School"}</h1>
+<h1>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h1>
 ${schoolInfo?.address ? `<div class="ad">${schoolInfo.address}</div>` : ""}
 </div>
 <div class="tbar"><h2>Result Sheet</h2><div class="en">${en} — ${cn}${sn ? " (" + sn + ")" : ""}</div><div class="en" style="font-size:11px;margin-top:2px">Active Academic Year: ${selectedAcademicYear}</div></div>
@@ -712,7 +708,6 @@ ${(showPosition || isFinal) ? '<th style="width:55px">Position</th>' : ""}
 <tbody>${rows}</tbody>
 </table>
 ${summaryHtml}
-<div class="bb"></div>
 </div></body></html>`;
 
         printHtml(html);
@@ -780,7 +775,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                 }
             />
 
-            <div className="bg-card rounded-2xl border border-border/80 shadow-xs p-4 sm:p-5">
+            <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="space-y-1.5">
                         <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
@@ -815,9 +810,9 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                         <div className="flex items-center justify-between">
                             <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam / Term</Label>
                             {selectedExamObj && (
-                                <Badge variant={selectedExamObj.is_published ? "default" : "secondary"} className="text-[9px] py-0 px-1.5 font-bold">
+                                <span className={`text-[10px] font-medium ${selectedExamObj.is_published ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}>
                                     {selectedExamObj.is_published ? "Published" : "Draft"}
-                                </Badge>
+                                </span>
                             )}
                         </div>
                         <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setGenerated(false); setResults([]); }}>
@@ -887,35 +882,35 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
             )}
 
             {!generated && (
-                <div className="bg-transparent rounded-2xl border-2 border-dashed border-border p-12 text-center shadow-none">
-                    <div className="h-12 w-12 rounded-xl flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
-                        <ChartBar size={32} strokeWidth={1.2} />
+                <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card/50">
+                    <div className="h-10 w-10 rounded-md bg-muted text-foreground border border-border flex items-center justify-center mb-3 mx-auto">
+                        <ChartBar size={20} strokeWidth={1.8} />
                     </div>
-                    <h3 className="font-semibold text-lg text-foreground mb-1">Generate Results</h3>
-                    <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+                    <h3 className="font-semibold text-base text-foreground mb-1">Generate Results</h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto">
                         Choose a class, section, exam, and academic year to compute tabulated marks and report cards.
                     </p>
                 </div>
             )}
 
             {generated && results.length > 0 && (
-                <Card className="bg-card rounded-2xl border border-border shadow-none overflow-hidden">
-                    <CardHeader className="pb-3 border-b border-border">
+                <Card className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
+                    <CardHeader className="py-3 px-4 border-b border-border">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                            <CardTitle className="text-base flex items-center gap-2 flex-wrap">
-                                <span>{classes.find((c) => c.id === selectedClass)?.name}</span>
+                            <CardTitle className="text-sm sm:text-base flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold">{classes.find((c) => c.id === selectedClass)?.name}</span>
                                 {selectedSection && selectedSection !== "all" && (
-                                    <Badge variant="outline" className="bg-muted border-border text-muted-foreground rounded-md shadow-none">
-                                        {sections.find((s) => s.id === selectedSection)?.name}
-                                    </Badge>
+                                    <span className="text-muted-foreground font-normal">
+                                        ({sections.find((s) => s.id === selectedSection)?.name})
+                                    </span>
                                 )}
                                 <span className="text-muted-foreground">•</span>
                                 <span>{isFinal ? "Final Result" : selectedExamObj?.name}</span>
-                                {isFinal && <Badge className="bg-primary/10 text-primary border-0 rounded-md shadow-none">Annual</Badge>}
-                                {isSemester && <Badge variant="secondary" className="bg-muted text-foreground border-0 rounded-md shadow-none">Combined</Badge>}
-                                <Badge variant="secondary" className="bg-muted text-muted-foreground border-0 rounded-md font-medium shadow-none">
-                                    {results.length} students
-                                </Badge>
+                                {isFinal && <span className="text-xs text-muted-foreground font-normal">(Annual)</span>}
+                                {isSemester && <span className="text-xs text-muted-foreground font-normal">(Combined)</span>}
+                                <span className="text-xs text-muted-foreground font-mono font-normal">
+                                    • {results.length} students
+                                </span>
                             </CardTitle>
 
                             <div className="flex gap-2 flex-wrap items-center w-full sm:w-auto">
@@ -923,18 +918,18 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                                     placeholder="Search student or roll..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="w-full sm:w-[200px] h-9 rounded-lg bg-muted border-0 focus-visible:ring-1 focus-visible:ring-ring/30 px-3 text-xs"
+                                    className="w-full sm:w-[200px] h-8 rounded-md bg-background border-border text-xs"
                                 />
-                                <Button variant="outline" size="sm" className="h-9 rounded-lg bg-muted border-0 hover:bg-muted/80 transition-colors text-foreground font-medium shadow-none text-xs" onClick={handleDownloadCSV}>
-                                    <DownloadSimple size={14} strokeWidth={1.5} className="mr-1.5" />
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium" onClick={handleDownloadCSV}>
+                                    <DownloadSimple size={13} className="mr-1.5" />
                                     Export CSV
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-9 rounded-lg bg-muted border-0 hover:bg-muted/80 transition-colors text-foreground font-medium shadow-none text-xs" onClick={handlePrintAll}>
-                                    <Printer size={14} strokeWidth={1.5} className="mr-1.5" />
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium" onClick={handlePrintAll}>
+                                    <Printer size={13} className="mr-1.5" />
                                     Tabulation Sheet
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-9 rounded-lg bg-muted border-0 hover:bg-muted/80 transition-colors text-foreground font-medium shadow-none text-xs" onClick={handlePrintAllCards}>
-                                    <Printer size={14} strokeWidth={1.5} className="mr-1.5" />
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium" onClick={handlePrintAllCards}>
+                                    <Printer size={13} className="mr-1.5" />
                                     Marksheet Cards
                                 </Button>
                             </div>

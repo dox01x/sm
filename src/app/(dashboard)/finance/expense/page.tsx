@@ -152,7 +152,7 @@ export default function ExpensePage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-muted-foreground">Amount (৳) *</Label>
+                    <Label className="text-xs font-semibold text-muted-foreground">Amount (BDT) *</Label>
                     <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className="h-10 rounded-xl bg-background border-border font-mono text-xs font-bold" />
                   </div>
                   <div className="space-y-1.5">

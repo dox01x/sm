@@ -2,15 +2,13 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import {
-} from "@/lib/supabase/select-columns";
 import type { Exam, GradingRule, Class, ExamSubjectConfig } from "@/lib/database.types";
 import { ALL_DEFAULT_GRADING, DEFAULT_EXAMS } from "@/lib/constants/exam-defaults";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-    ClipboardList as ClipboardText,
+    ClipboardList,
     Medal,
-    SlidersHorizontal as Sliders,
+    SlidersHorizontal,
     Users,
     Briefcase,
     Building2,
@@ -85,51 +83,46 @@ export default function ExamsPage() {
         })();
     }, [loading, exams.length, fetchAll, supabase]);
 
-    const tabTriggerClass =
-        "rounded-xl text-xs font-bold px-3.5 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all gap-2 flex items-center";
-
     return (
         <div className="space-y-6">
             <PageHeader
-                icon={ClipboardText}
-                iconBg="bg-primary/10"
-                iconColor="text-primary"
-                title="Examinations & Academic Assessments"
+                icon={ClipboardList}
+                title="Examinations"
                 subtitle="Administer examination terms, grading criteria, room allocations, invigilation duties, and seat plans."
             />
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
                 <div className="w-full overflow-x-auto pb-1">
-                    <TabsList className="bg-muted rounded-xl p-1 h-auto flex w-max md:w-full md:flex-wrap border-0 shadow-none gap-0.5">
-                        <TabsTrigger value="dashboard" className={tabTriggerClass}>
+                    <TabsList variant="pills" className="w-max md:w-full md:flex-wrap">
+                        <TabsTrigger value="dashboard">
                             <LayoutDashboard className="h-3.5 w-3.5" />
                             Dashboard
                         </TabsTrigger>
-                        <TabsTrigger value="exams" className={tabTriggerClass}>
-                            <ClipboardText className="h-3.5 w-3.5" />
+                        <TabsTrigger value="exams">
+                            <ClipboardList className="h-3.5 w-3.5" />
                             Exam Terms
                         </TabsTrigger>
-                        <TabsTrigger value="subjectConfig" className={tabTriggerClass}>
-                            <Sliders className="h-3.5 w-3.5" />
+                        <TabsTrigger value="subjectConfig">
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
                             Subject Config
                         </TabsTrigger>
-                        <TabsTrigger value="grading" className={tabTriggerClass}>
+                        <TabsTrigger value="grading">
                             <Medal className="h-3.5 w-3.5" />
                             Grading System
                         </TabsTrigger>
-                        <TabsTrigger value="rooms" className={tabTriggerClass}>
+                        <TabsTrigger value="rooms">
                             <Building2 className="h-3.5 w-3.5" />
                             Rooms
                         </TabsTrigger>
-                        <TabsTrigger value="seatPlan" className={tabTriggerClass}>
+                        <TabsTrigger value="seatPlan">
                             <Users className="h-3.5 w-3.5" />
                             Seat Plan
                         </TabsTrigger>
-                        <TabsTrigger value="examDuties" className={tabTriggerClass}>
+                        <TabsTrigger value="examDuties">
                             <Briefcase className="h-3.5 w-3.5" />
                             Duties
                         </TabsTrigger>
-                        <TabsTrigger value="paperChecking" className={tabTriggerClass}>
+                        <TabsTrigger value="paperChecking">
                             <FileCheck className="h-3.5 w-3.5" />
                             Paper Checking
                         </TabsTrigger>

@@ -38,7 +38,6 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import {
     Plus,
     GraduationCap,
@@ -523,7 +522,7 @@ export function StudentsView({
                 />
 
                 {/* Filter Funnel & Search Card */}
-                <div className="bg-card rounded-2xl border border-border/80 p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
+                <div className="bg-card rounded-lg border border-border p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
                     <div className="flex items-end gap-3 flex-1 flex-wrap sm:flex-nowrap">
                         <div className="flex-1 min-w-[140px] space-y-1.5">
                             <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
@@ -571,12 +570,12 @@ export function StudentsView({
                             />
                         </div>
                         {totalCount > 0 && (
-                            <Badge variant="outline" className="h-9 px-3 bg-muted/40 font-semibold shrink-0 text-xs flex items-center">
+                            <span className="h-9 px-3 bg-muted/30 border border-border/50 text-muted-foreground font-medium rounded-md shrink-0 text-xs flex items-center">
                                 {rangeStart === rangeEnd
                                     ? `${rangeStart} of ${totalCount}`
                                     : `${rangeStart}–${rangeEnd}`}{" "}
                                 / {totalCount} Students
-                            </Badge>
+                            </span>
                         )}
                     </div>
                 </div>
@@ -707,13 +706,13 @@ export function StudentsView({
                                             <Home size={15} className="text-primary" />
                                             Residence Type *
                                         </Label>
-                                        <Badge variant="outline" className="text-[10px] font-semibold bg-background border-border capitalize">
+                                        <span className="text-[11px] font-medium text-muted-foreground capitalize">
                                             {form.residence_type === "residential"
                                                 ? "Residential"
                                                 : form.residence_type === "day_care"
                                                 ? "Day Care"
                                                 : "Non-Residential"}
-                                        </Badge>
+                                        </span>
                                     </div>
                                     <div className="grid grid-cols-3 gap-2 pt-1">
                                         {[
@@ -977,21 +976,21 @@ export function StudentsView({
 
                 {/* Empty State */}
                 {!isNavigating && students.length === 0 && selectedSectionId && (
-                    <div className="rounded-2xl border border-dashed border-border p-12 text-center bg-card shadow-xs">
-                        <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-4 mx-auto">
-                            <GraduationCap size={28} strokeWidth={1.8} />
+                    <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card">
+                        <div className="h-10 w-10 rounded-md bg-muted text-foreground border border-border flex items-center justify-center mb-3 mx-auto">
+                            <GraduationCap size={20} strokeWidth={1.8} />
                         </div>
-                        <h3 className="font-bold text-lg text-foreground mb-1">
+                        <h3 className="font-semibold text-base text-foreground mb-1">
                             {searchQuery ? "No students match your search" : "No students found in this section"}
                         </h3>
-                        <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-6">
+                        <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto mb-5">
                             {searchQuery
                                 ? "Try a different name, roll number, or student ID."
                                 : "Add students manually using the quick-add bar or import via CSV/Google Sheets."}
                         </p>
                         {!searchQuery && (
-                            <Button onClick={openCreateDialog} className="gap-2">
-                                <Plus size={16} /> Add First Student
+                            <Button onClick={openCreateDialog} size="sm" className="gap-1.5">
+                                <Plus size={15} /> Add First Student
                             </Button>
                         )}
                     </div>
@@ -999,7 +998,7 @@ export function StudentsView({
 
                 {/* Student Records Table */}
                 {students.length > 0 && (
-                    <Card className={`rounded-2xl overflow-hidden shadow-xs transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
+                    <Card className={`rounded-lg overflow-hidden border border-border shadow-xs transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
                         <CardContent className="p-0">
                             <Table>
                                 <TableHeader>
@@ -1016,22 +1015,20 @@ export function StudentsView({
                                     {sortedStudents.map((student) => (
                                         <TableRow
                                             key={student.id}
-                                            className="cursor-pointer hover:bg-muted/50 transition-colors group"
+                                            className="cursor-pointer hover:bg-muted/40 transition-colors group"
                                             onMouseEnter={() => prefetchStudentProfile(student.id)}
                                             onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                         >
-                                            <TableCell className="text-center">
-                                                <Badge variant="outline" className="font-mono font-bold text-xs bg-background">
-                                                    {student.roll}
-                                                </Badge>
+                                            <TableCell className="text-center font-mono text-xs font-medium text-muted-foreground">
+                                                {student.roll}
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2.5">
-                                                    <div className="h-8 w-8 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform">
+                                                    <div className="h-7 w-7 rounded-md bg-muted text-foreground border border-border flex items-center justify-center font-medium text-xs shrink-0">
                                                         {student.name.charAt(0).toUpperCase()}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors">
+                                                        <p className="font-medium text-sm text-foreground truncate group-hover:text-primary transition-colors">
                                                             {student.name}
                                                         </p>
                                                         {student.father_name && (
@@ -1055,13 +1052,11 @@ export function StudentsView({
                                                     </span>
                                                 ) : "-"}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-xs font-medium text-foreground">
                                                 {student.group_name && student.group_name !== "None" ? (
-                                                    <Badge variant="secondary" className="text-[10.5px] font-semibold uppercase">
-                                                        {student.group_name}
-                                                    </Badge>
+                                                    student.group_name
                                                 ) : (
-                                                    <span className="text-muted-foreground text-xs">General</span>
+                                                    <span className="text-muted-foreground">General</span>
                                                 )}
                                             </TableCell>
                                         </TableRow>

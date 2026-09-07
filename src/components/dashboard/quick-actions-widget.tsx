@@ -31,8 +31,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "Record payment receipt",
     href: "/finance/tuition/collect",
     icon: Receipt,
-    color: "text-emerald-600 dark:text-emerald-400",
-    bg: "bg-emerald-500/10 border-emerald-500/20",
+    color: "text-secondary",
+    bg: "bg-secondary-soft border-secondary/30",
     roles: ["super_admin", "admin", "accountant"],
   },
   {
@@ -41,8 +41,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "Daily student presence",
     href: "/attendance",
     icon: CalendarCheck,
-    color: "text-blue-600 dark:text-blue-400",
-    bg: "bg-blue-500/10 border-blue-500/20",
+    color: "text-secondary",
+    bg: "bg-secondary-soft border-secondary/30",
     roles: ["super_admin", "admin", "class_teacher"],
   },
   {
@@ -51,8 +51,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "Exam marks entry",
     href: "/marks",
     icon: BookOpen,
-    color: "text-indigo-600 dark:text-indigo-400",
-    bg: "bg-indigo-500/10 border-indigo-500/20",
+    color: "text-info",
+    bg: "bg-info-soft border-info/30",
     roles: ["super_admin", "admin", "exam_controller", "class_teacher"],
   },
   {
@@ -61,8 +61,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "New admission",
     href: "/students",
     icon: UserPlus,
-    color: "text-purple-600 dark:text-purple-400",
-    bg: "bg-purple-500/10 border-purple-500/20",
+    color: "text-primary",
+    bg: "bg-primary-soft border-primary/20",
     roles: ["super_admin", "admin"],
   },
   {
@@ -71,8 +71,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "Reconcile daily cash",
     href: "/finance/daily-closing",
     icon: CreditCard,
-    color: "text-teal-600 dark:text-teal-400",
-    bg: "bg-teal-500/10 border-teal-500/20",
+    color: "text-secondary",
+    bg: "bg-secondary-soft border-secondary/30",
     roles: ["super_admin", "admin", "accountant"],
   },
   {
@@ -81,8 +81,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "Defaulter student list",
     href: "/finance/tuition/overdue",
     icon: AlertCircle,
-    color: "text-amber-600 dark:text-amber-400",
-    bg: "bg-amber-500/10 border-amber-500/20",
+    color: "text-warning",
+    bg: "bg-warning-soft border-warning/30",
     roles: ["super_admin", "admin", "accountant"],
   },
   {
@@ -91,8 +91,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "School circular",
     href: "/administration/notice",
     icon: Megaphone,
-    color: "text-rose-600 dark:text-rose-400",
-    bg: "bg-rose-500/10 border-rose-500/20",
+    color: "text-accent",
+    bg: "bg-warning-soft border-warning/30",
     roles: ["super_admin", "admin"],
   },
   {
@@ -101,8 +101,8 @@ const ALL_ACTIONS: ActionItem[] = [
     desc: "Analytics & export",
     href: "/reports",
     icon: FileSpreadsheet,
-    color: "text-cyan-600 dark:text-cyan-400",
-    bg: "bg-cyan-500/10 border-cyan-500/20",
+    color: "text-info",
+    bg: "bg-info-soft border-info/30",
     roles: ["super_admin", "admin", "accountant", "exam_controller"],
   },
 ];
@@ -117,21 +117,23 @@ export function QuickActionsWidget({ role }: Props) {
   if (visibleActions.length === 0) return null;
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-foreground tracking-tight">Quick Actions</h3>
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div className="space-y-2.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quick Actions</h3>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         {visibleActions.map((action) => (
           <Link key={action.id} href={action.href} className="group block focus-visible:outline-none">
-            <div className="bg-card rounded-2xl p-4 border border-border/80 hover:border-primary/40 hover:shadow-xs transition-all text-center h-full flex flex-col items-center justify-center active:scale-[0.98]">
-              <div className={`h-11 w-11 rounded-xl ${action.bg} ${action.color} flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform`}>
-                <action.icon size={20} strokeWidth={2} />
+            <div className="bg-card rounded-lg p-3 border border-border hover:border-foreground/30 hover:shadow-xs transition-all h-full flex items-center gap-2.5 active:scale-[0.99]">
+              <div className="h-8 w-8 rounded-md bg-muted/50 border border-border flex items-center justify-center text-muted-foreground group-hover:text-foreground group-hover:bg-muted transition-colors shrink-0">
+                <action.icon size={16} strokeWidth={1.8} />
               </div>
-              <h4 className="text-xs sm:text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                {action.label}
-              </h4>
-              <p className="text-[10.5px] text-muted-foreground mt-0.5 truncate max-w-full">
-                {action.desc}
-              </p>
+              <div className="min-w-0 flex-1">
+                <h4 className="text-xs font-medium text-foreground group-hover:text-primary transition-colors truncate">
+                  {action.label}
+                </h4>
+                <p className="text-[10.5px] text-muted-foreground truncate">
+                  {action.desc}
+                </p>
+              </div>
             </div>
           </Link>
         ))}

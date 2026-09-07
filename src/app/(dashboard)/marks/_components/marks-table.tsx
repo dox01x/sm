@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useCallback, useMemo } from "react";
+import { Lock } from "lucide-react";
 import type { Student } from "@/lib/database.types";
-import { Badge } from "@/components/ui/badge";
 import MarkInputCell from "./mark-input-cell";
 
 /** Shape of a single student's marks data */
@@ -111,23 +111,23 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
     return (
         <tr
-            className={`border-b border-border transition-colors ${
-                rowIndex % 2 === 0 ? "bg-card" : "bg-background"
-            } hover:bg-muted`}
+            className={`border-b border-border/60 transition-colors ${
+                rowIndex % 2 === 0 ? "bg-card" : "bg-muted/15"
+            } hover:bg-muted/40`}
         >
             {/* Roll */}
-            <td className="sticky left-0 z-10 bg-inherit p-3 font-mono text-xs text-muted-foreground w-16 text-center border-r border-border">
+            <td className="sticky left-0 z-10 bg-inherit px-3 py-2 font-mono text-xs text-muted-foreground w-16 text-center border-r border-border/60">
                 {student.roll}
             </td>
 
             {/* Name */}
-            <td className="sticky left-[64px] z-10 bg-inherit p-3 text-sm font-medium text-foreground whitespace-nowrap border-r border-border max-w-[140px] truncate">
+            <td className="sticky left-[64px] z-10 bg-inherit px-3 py-2 text-[13px] font-medium text-foreground whitespace-nowrap border-r border-border/60 max-w-[150px] truncate">
                 {student.name}
             </td>
 
             {/* Simple mode: single marks column */}
             {!useDetailed && (
-                <td className="p-2 w-28">
+                <td className="p-1.5 w-28">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.marks}`}
                         rowIndex={rowIndex}
@@ -142,7 +142,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
             {/* Detailed mode: theory */}
             {showTheory && (
-                <td className="p-2 w-24">
+                <td className="p-1.5 w-24">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.theory}`}
                         rowIndex={rowIndex}
@@ -157,7 +157,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
             {/* Detailed mode: mcq */}
             {showMcq && (
-                <td className="p-2 w-24">
+                <td className="p-1.5 w-24">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.mcq}`}
                         rowIndex={rowIndex}
@@ -172,7 +172,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
             {/* Detailed mode: practical */}
             {showPractical && (
-                <td className="p-2 w-24">
+                <td className="p-1.5 w-24">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.practical}`}
                         rowIndex={rowIndex}
@@ -187,19 +187,18 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
             {/* Detailed mode: computed total */}
             {useDetailed && (
-                <td className="p-3 text-center w-20">
-                    <Badge
-                        variant={
+                <td className="p-2 text-center w-20">
+                    <span
+                        className={`font-mono text-xs font-semibold tabular-nums ${
                             detailedTotal > effectiveFullMarks
-                                ? "destructive"
+                                ? "text-destructive"
                                 : detailedTotal > 0
-                                ? "default"
-                                : "secondary"
-                        }
-                        className={detailedTotal > 0 && detailedTotal <= effectiveFullMarks ? "bg-primary text-primary-foreground border-0 hover:bg-primary/90" : detailedTotal === 0 ? "bg-muted text-muted-foreground border-0 hover:bg-muted/80" : ""}
+                                ? "text-foreground"
+                                : "text-muted-foreground"
+                        }`}
                     >
                         {detailedTotal || "—"}
-                    </Badge>
+                    </span>
                 </td>
             )}
         </tr>
@@ -235,48 +234,48 @@ const MarksTable = React.memo(function MarksTable({
         <div className="overflow-x-auto max-h-[calc(100vh-320px)] overflow-y-auto relative">
             <table className="w-full text-sm border-collapse">
                 {/* ── Sticky Header ── */}
-                <thead className="sticky top-0 z-20 bg-card backdrop-blur-sm">
-                    <tr className="border-b">
-                        <th className="sticky left-0 z-30 bg-card text-center p-3 font-medium text-xs text-muted-foreground uppercase tracking-wider w-16 border-r border-border">
+                <thead className="sticky top-0 z-20 bg-muted/60 border-b border-border">
+                    <tr>
+                        <th className="sticky left-0 z-30 bg-muted/95 text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-16 border-r border-border">
                             Roll
                         </th>
-                        <th className="sticky left-[64px] z-30 bg-card text-left p-3 font-medium text-xs text-muted-foreground uppercase tracking-wider whitespace-nowrap border-r border-border">
+                        <th className="sticky left-[64px] z-30 bg-muted/95 text-left px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider whitespace-nowrap border-r border-border">
                             Name
                         </th>
                         {!useDetailed && (
-                            <th className="text-center p-3 font-medium text-xs text-muted-foreground uppercase tracking-wider w-28">
+                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-28">
                                 Marks{" "}
-                                <Badge variant="outline" className="ml-1 text-[10px] bg-muted/50 border-border text-muted-foreground rounded-md">
-                                    {effectiveFullMarks}
-                                </Badge>
+                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                    ({effectiveFullMarks})
+                                </span>
                             </th>
                         )}
                         {showTheory && (
-                            <th className="text-center p-3 font-medium text-xs text-muted-foreground uppercase tracking-wider w-24">
+                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-24">
                                 Theory{" "}
-                                <Badge variant="outline" className="ml-1 text-[10px] bg-muted/50 border-border text-muted-foreground rounded-md">
-                                    {maxTheory}
-                                </Badge>
+                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                    ({maxTheory})
+                                </span>
                             </th>
                         )}
                         {showMcq && (
-                            <th className="text-center p-3 font-medium text-xs text-muted-foreground uppercase tracking-wider w-24">
+                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-24">
                                 MCQ{" "}
-                                <Badge variant="outline" className="ml-1 text-[10px] bg-muted/50 border-border text-muted-foreground rounded-md">
-                                    {maxMcq}
-                                </Badge>
+                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                    ({maxMcq})
+                                </span>
                             </th>
                         )}
                         {showPractical && (
-                            <th className="text-center p-3 font-medium text-xs text-muted-foreground uppercase tracking-wider w-24">
+                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-24">
                                 Practical{" "}
-                                <Badge variant="outline" className="ml-1 text-[10px] bg-muted/50 border-border text-muted-foreground rounded-md">
-                                    {maxPractical}
-                                </Badge>
+                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                    ({maxPractical})
+                                </span>
                             </th>
                         )}
                         {useDetailed && (
-                            <th className="text-center p-3 font-medium text-xs text-muted-foreground uppercase tracking-wider w-20">
+                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-20">
                                 Total
                             </th>
                         )}

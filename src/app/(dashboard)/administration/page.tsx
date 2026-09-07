@@ -2,10 +2,22 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import Link from "next/link";
-import { CalendarCheck, UserCog, Megaphone, ArrowRight, Shield, CalendarDays, ArrowUpCircle, CheckSquare } from "lucide-react";
+import { CalendarCheck, UserCog, Megaphone, ArrowRight, Shield, CalendarDays, ArrowUpCircle, CheckSquare, Users, Briefcase } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 
 const modules = [
+    {
+        title: "Faculty & Teachers",
+        description: "Manage teachers, assigned classrooms, contact details, and teaching specialties.",
+        href: "/administration/teachers-rooms",
+        icon: Users,
+    },
+    {
+        title: "Administrative Staff",
+        description: "Maintain employee records, administrative roles, responsibilities, and staff profiles.",
+        href: "/administration/staff",
+        icon: Briefcase,
+    },
     {
         title: "Daily Attendance Tracking",
         description: "Record and review daily class attendance for enrolled students with instant absence notifications.",

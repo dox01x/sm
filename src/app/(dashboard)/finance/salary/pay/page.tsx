@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { printHtml } from '@/lib/print-utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { SCHOOL_INFO_COLUMNS, STAFF_SALARY_CONFIG_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2 as SpinnerGap, Printer, User, Wallet, CheckCircle, Coins } from "lucide-react";
+import { Loader2, Printer, User, Wallet, CheckCircle2, Coins } from "lucide-react";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { PageHeader } from '@/components/layout/page-header';
 import PrintSlip from '@/components/finance/PrintSlip';
@@ -151,7 +152,7 @@ export default function PaySalaryPage() {
         <div className="bg-card border border-border rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-              <CheckCircle size={20} strokeWidth={2} />
+              <CheckCircle2 size={20} strokeWidth={2} />
             </div>
             <div>
               <h1 className="text-base font-bold text-foreground tracking-tight">Salary Paid Successfully</h1>
@@ -249,7 +250,7 @@ export default function PaySalaryPage() {
                 </div>
               </div>
               <Button type="submit" className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none mt-2" disabled={submitting || !salaryConfig}>
-                {submitting ? <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <CheckCircle size={16} strokeWidth={2} className="mr-2" />}
+                {submitting ? <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <CheckCircle2 size={16} strokeWidth={2} className="mr-2" />}
                 Pay & Generate Slip
               </Button>
             </form>
@@ -268,12 +269,15 @@ export default function PaySalaryPage() {
               {!form.staff_id ? (
                 <div className="text-center py-12 text-muted-foreground font-bold text-sm">Select a teacher to see salary breakdown</div>
               ) : loadingConfig ? (
-                <div className="flex justify-center py-12"><SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
+                <div className="flex justify-center py-12"><Loader2 size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
               ) : !salaryConfig ? (
                 <div className="text-center py-12 border-2 border-dashed border-border rounded-xl space-y-2">
                   <User size={40} strokeWidth={1.5} className="mx-auto text-muted-foreground/40" />
                   <p className="font-bold text-red-500">No salary configuration found</p>
                   <p className="text-xs font-bold text-muted-foreground/60">Configure salary for this teacher first</p>
+                  <Button asChild variant="outline" size="sm" className="mt-2 text-xs font-semibold">
+                    <Link href="/finance/salary/config">Configure Salary Now</Link>
+                  </Button>
                 </div>
               ) : (
                 <div className="space-y-4">

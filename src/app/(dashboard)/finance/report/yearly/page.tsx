@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2 as SpinnerGap, Search as MagnifyingGlass, Printer as DownloadSimple } from "lucide-react";
+import { Loader2, Search, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { generateYearlyReportHtml } from '@/lib/finance-receipt-template';
@@ -69,7 +69,7 @@ export default function YearlyReportPage() {
     <div className="space-y-6 print:m-0 print:p-0">
       <div className="print:hidden">
         <PageHeader
-          icon={DownloadSimple}
+          icon={Printer}
           title="Yearly Financial Report"
           subtitle="Annual overview of the school's financial performance and audits."
         />
@@ -83,18 +83,18 @@ export default function YearlyReportPage() {
             <Input type="number" value={form.year} onChange={e => setForm({...form, year: e.target.value})} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
           </div>
           <Button onClick={loadReport} disabled={loading} className="w-full md:w-auto h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-none px-6">
-            {loading ? <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <MagnifyingGlass size={16} strokeWidth={2} className="mr-2" />}
+            {loading ? <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={16} strokeWidth={2} className="mr-2" />}
             Generate Report
           </Button>
           <Button onClick={handlePrint} variant="outline" className="w-full md:w-auto md:ml-auto h-11 rounded-xl border-border bg-background hover:bg-muted text-foreground font-bold shadow-none px-6" disabled={!report}>
-            <DownloadSimple size={16} strokeWidth={2} className="mr-2" /> Print Report
+            <Printer size={16} strokeWidth={2} className="mr-2" /> Print Report
           </Button>
         </CardContent>
       </Card>
 
       {/* Report View */}
       {loading ? (
-        <div className="flex justify-center p-12"><SpinnerGap size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
+        <div className="flex justify-center p-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
       ) : report ? (
         <div className="print:block bg-card text-black space-y-6 pt-4 rounded-xl print:rounded-none">
           <div className="text-center border-b border-border pb-4 mb-6">

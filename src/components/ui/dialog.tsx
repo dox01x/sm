@@ -70,9 +70,9 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-lg p-1.5 text-muted-foreground transition-colors hover:text-foreground hover:bg-muted focus:outline-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-4 right-4 rounded-lg p-1.5 text-red-500 transition-colors hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 focus:outline-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
-            <XIcon strokeWidth={1.8} />
+            <XIcon strokeWidth={2} className="text-red-500" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}

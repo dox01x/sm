@@ -1,24 +1,18 @@
 import { 
   getGradeFromGpa,
   calculateSubjectGrade, 
-  calculateStudentSemesterSummary, 
-  calculateStudentFinalSummary, 
-  sortAndRankStudentResults,
 } from "../src/lib/academic-calculator";
 
 import {
   isPaymentVoid,
   calculateTrendPercentage,
-  calculateDateRangeBounds
+  calculateDateRangeBounds,
 } from "../src/lib/dashboard/dashboard-service";
 
 import {
   roundCurrency,
   formatCurrency,
   amountInWords,
-  calculateFine,
-  getBangladeshLocalDateString,
-  getBangladeshDayBoundsUtc
 } from "../src/lib/finance-utils";
 
 import {
@@ -91,7 +85,10 @@ console.log("\n▶ 2. Finance Calculation & State Machine");
   assert(isValidTransition("SUCCESS", "PENDING") === false, "Success -> Pending is invalid (terminal transition)");
   assert(isValidTransition("SUCCESS", "REFUNDED") === true, "Success -> Refunded is valid");
   assert(isTerminalStatus("FAILED") === true, "FAILED is a terminal status");
-  assert(isPaymentVoid({ status: "void" } as any) === true, "isPaymentVoid detects void status");
+  assert(isPaymentVoid({ status: "void" } as { status?: string }) === true, "isPaymentVoid detects void status");
+
+  const bounds = calculateDateRangeBounds("today");
+  assert(Boolean(bounds.current.startDateStr), "calculateDateRangeBounds returns current bounds");
 }
 
 // 3. RBAC & PERMISSION TESTS
@@ -111,6 +108,7 @@ console.log("\n▶ 4. Address Parser & Geolocation Formatting");
   const formatted = "House 12, Road 4, Post Office: 1711, Upazila: Tongi, District: Gazipur, Division: Dhaka, Bangladesh";
   const parsed = parseAddressString(formatted);
   assert(parsed.division === "Dhaka" && parsed.district === "Gazipur" && parsed.upazila === "Tongi", "Address parsed properly");
+  assert(formatStructuredAddress(parsed).includes("Bangladesh"), "Address serialized properly");
   assert(DIVISIONS.length === 8, "All 8 Bangladesh divisions configured");
   assert(DISTRICTS.length === 64, "All 64 Bangladesh districts configured");
 }

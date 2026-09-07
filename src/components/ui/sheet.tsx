@@ -36,7 +36,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs",
         className
       )}
       {...props}
@@ -75,8 +75,8 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground/60 transition-colors hover:text-foreground hover:bg-muted focus:outline-none disabled:pointer-events-none">
-            <XIcon className="size-4" strokeWidth={1.5} />
+          <SheetPrimitive.Close className="absolute top-4 right-4 rounded-lg p-1.5 text-red-500 transition-colors hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 focus:outline-none disabled:pointer-events-none">
+            <XIcon className="size-4 text-red-500" strokeWidth={2} />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}

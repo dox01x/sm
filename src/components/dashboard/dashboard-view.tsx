@@ -199,13 +199,13 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
   if (error && !data) {
     return (
-      <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-10 text-center">
-        <div className="h-12 w-12 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto mb-3">
-          <AlertCircle size={24} />
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-8 text-center">
+        <div className="h-10 w-10 rounded-md bg-destructive/10 text-destructive flex items-center justify-center mx-auto mb-3">
+          <AlertCircle size={20} />
         </div>
-        <h3 className="text-base font-bold text-foreground">Failed to Load Dashboard</h3>
+        <h3 className="text-sm font-semibold text-foreground">Failed to Load Dashboard</h3>
         <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">{error}</p>
-        <Button size="sm" onClick={() => void fetchStats()} className="gap-1.5">
+        <Button size="sm" variant="outline" onClick={() => void fetchStats()} className="gap-1.5">
           <RefreshCw size={13} /> Retry
         </Button>
       </div>
@@ -217,7 +217,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
     (data?.classes?.length ?? 0) === 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header with Date Range, Filters & Refresh */}
       <DashboardHeader
         role={role}
@@ -237,28 +237,28 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
       {/* Empty State when Institution has no configured classes or students */}
       {isEmpty && (
-        <div className="rounded-2xl border border-dashed border-border p-10 sm:p-14 text-center bg-card shadow-xs">
-          <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mx-auto mb-4">
-            <Building2 size={28} strokeWidth={1.8} />
+        <div className="rounded-lg border border-dashed border-border p-8 sm:p-12 text-center bg-card">
+          <div className="h-10 w-10 rounded-md bg-muted text-foreground border border-border flex items-center justify-center mx-auto mb-3">
+            <Building2 size={20} strokeWidth={1.8} />
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-foreground mb-1.5">Welcome to EduPulse Pro</h2>
-          <p className="text-sm text-muted-foreground max-w-md mx-auto mb-6">
-            Get started with your institution setup by creating classes, sections, and enrolling students.
+          <h2 className="text-base sm:text-lg font-semibold text-foreground mb-1">Welcome to Academic Administration</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto mb-5">
+            Get started by configuring your classes, adding academic sections, and registering enrolled students.
           </p>
-          <Button asChild className="gap-2">
+          <Button asChild size="sm" className="gap-1.5">
             <Link href="/classes">
-              Create First Class <ArrowRight size={16} />
+              Create First Class <ArrowRight size={14} />
             </Link>
           </Button>
         </div>
       )}
 
-      {/* Attention Center (Actionable Alerts) */}
+      {/* Attention Center (Actionable Priority Triage) */}
       {!isEmpty && data?.alerts && data.alerts.length > 0 && (
         <AttentionCenter alerts={data.alerts} />
       )}
 
-      {/* Dynamic Role-Based KPI Grid */}
+      {/* Dynamic Role-Based KPI Ledger Ribbon */}
       {!isEmpty && data && (
         <KpiGrid
           role={role}
@@ -268,6 +268,11 @@ export function DashboardView({ initialData, role, userName }: Props) {
           financeMetrics={data.finance}
           academicMetrics={data.academic}
         />
+      )}
+
+      {/* Fast Operational Quick Actions */}
+      {!isEmpty && (
+        <QuickActionsWidget role={role} />
       )}
 
       {/* Financial Overview (For Super Admin, Admin, and Accountant) */}
@@ -312,7 +317,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
       {/* Academic & Student Distribution Grid */}
       {!isEmpty && data && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
           <div className="lg:col-span-6">
             <StudentWidgets
               totalStudents={data.students.totalStudents}
@@ -346,7 +351,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
       {/* Recent Collections & Chronological Activity Stream */}
       {!isEmpty && data && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
           {data.finance?.recentTransactions && (
             <div className="lg:col-span-6">
               <RecentTransactionsWidget
@@ -359,11 +364,6 @@ export function DashboardView({ initialData, role, userName }: Props) {
             <ActivityFeedWidget activities={data.activity} />
           </div>
         </div>
-      )}
-
-      {/* Quick Actions Bar */}
-      {!isEmpty && (
-        <QuickActionsWidget role={role} />
       )}
 
       {/* Drilldown Modal for granular receipts */}

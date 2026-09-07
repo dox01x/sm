@@ -973,10 +973,10 @@ ${subjectHTML}
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-2xl border border-border shadow-2xl">
-                <DialogHeader className="border-b border-border/50 bg-muted/30 px-4 py-3 sm:px-6 sm:py-4 shrink-0">
-                    <DialogTitle className="text-base sm:text-xl font-bold">Student Profile</DialogTitle>
-                    <DialogDescription className="text-xs sm:text-sm">Detailed profile, academics, progress analysis, attendance and actions.</DialogDescription>
+            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-xl border border-border shadow-lg">
+                <DialogHeader className="border-b border-border bg-muted/30 px-4 py-3 sm:px-6 sm:py-4 shrink-0">
+                    <DialogTitle className="text-base sm:text-lg font-semibold">Student Profile</DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground">Academic progress, examination records, attendance, and administrative records.</DialogDescription>
                 </DialogHeader>
                 {loading || !student ? (
                     <div className="flex-1 min-h-0 flex items-center justify-center p-8 text-sm text-muted-foreground">
@@ -985,19 +985,28 @@ ${subjectHTML}
                     </div>
                 ) : (
                     <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6 thin-scrollbar">
-                        <div className="rounded-2xl border-0 bg-muted/50 p-4 sm:p-5">
+                        <div className="rounded-lg border border-border bg-muted/30 p-4 sm:p-5">
                                 <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
                                     <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                                        <div className="h-12 w-12 sm:h-16 sm:w-16 rounded-2xl bg-muted text-foreground flex items-center justify-center text-xl sm:text-2xl font-bold shrink-0">
+                                        <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-md bg-muted text-foreground border border-border flex items-center justify-center text-lg sm:text-xl font-semibold shrink-0">
                                             {student.name.charAt(0).toUpperCase()}
                                         </div>
                                         <div className="min-w-0">
-                                            <h3 className="text-lg sm:text-2xl font-semibold text-foreground truncate">{student.name}</h3>
-                                            <div className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                                <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">Roll {student.roll}</Badge>
-                                                <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">{currentClass?.name || "-"}</Badge>
-                                                <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">{currentSection?.name || "-"}</Badge>
-                                                {student.student_id && <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium text-xs">{student.student_id}</Badge>}
+                                            <h3 className="text-base sm:text-xl font-semibold text-foreground truncate">{student.name}</h3>
+                                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                                <span className="font-semibold text-foreground">Roll: <span className="font-mono">{student.roll}</span></span>
+                                                <span>•</span>
+                                                <span>{currentClass?.name || "-"}</span>
+                                                <span>•</span>
+                                                <span>{currentSection?.name || "-"}</span>
+                                                {student.student_id && (
+                                                    <>
+                                                        <span>•</span>
+                                                        <span className="font-mono">{student.student_id}</span>
+                                                    </>
+                                                )}
+                                            </div>
+                                            <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
 
                                                 {/* Residence Type Badge */}
                                                 <Badge
@@ -1235,9 +1244,9 @@ ${subjectHTML}
                                                                 </div>
                                                                 <div className="flex items-center gap-2">
                                                                     {formatDeltaBadge(comp.changePercentage, "%")}
-                                                                    <Badge variant="outline" className="font-semibold text-xs border-border">
+                                                                    <span className="font-medium text-xs text-muted-foreground">
                                                                         {comp.changeTotalMarks > 0 ? "+" : ""}{comp.changeTotalMarks.toFixed(2)} Marks
-                                                                    </Badge>
+                                                                    </span>
                                                                 </div>
                                                             </div>
                                                         ))}
@@ -1274,9 +1283,9 @@ ${subjectHTML}
                                                                 </div>
                                                                 <div className="flex items-center gap-2">
                                                                     {formatDeltaBadge(comp.changePercentage, "%")}
-                                                                    <Badge variant="outline" className="font-semibold text-xs border-border">
+                                                                    <span className="font-medium text-xs text-muted-foreground">
                                                                         {comp.changeTotalMarks > 0 ? "+" : ""}{comp.changeTotalMarks.toFixed(2)} Marks
-                                                                    </Badge>
+                                                                    </span>
                                                                 </div>
                                                             </div>
                                                         ))}

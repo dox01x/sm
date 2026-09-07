@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/api-auth";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
+import { fetchGoogleSheetValues } from "@/lib/google-sheets";
 
 export const dynamic = "force-dynamic";
 
@@ -102,10 +103,7 @@ function parseDateHeader(
 export async function POST(req: NextRequest) {
     const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
     if (auth instanceof NextResponse) return auth;
-    const { supabase } = auth;
-
-    const authHeader = req.headers.get("authorization");
-    const cookieHeader = req.headers.get("cookie");
+    const { supabase, user, role } = auth;
 
     let payload: ImportPayload;
     try {
@@ -125,26 +123,34 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    // Fetch sheet values via Google Sheets endpoint (same project) forwarding auth headers
-    const base = new URL(req.url);
-    const sheetsRes = await fetch(new URL("/api/sheets", base), {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            ...(authHeader ? { Authorization: authHeader } : {}),
-            ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-        },
-        body: JSON.stringify({ sheetId: sheet_id, range }),
-    });
-    const sheetsJson = await sheetsRes.json();
-    if (!sheetsRes.ok) {
+    // Role-based validation: class_teacher can only import attendance for assigned class/section
+    if (role === "class_teacher") {
+        const { data: assignment } = await supabase
+            .from("class_teacher_assignments")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("class_id", class_id)
+            .eq("section_id", section_id)
+            .maybeSingle();
+
+        if (!assignment) {
+            return NextResponse.json(
+                { success: false, error: "Unauthorized: You can only import attendance for your assigned class and section" },
+                { status: 403 }
+            );
+        }
+    }
+
+    // Fetch sheet values directly via Google Sheets service (no HTTP loopback)
+    const sheetResult = await fetchGoogleSheetValues(sheet_id, range);
+    if (!sheetResult.success) {
         return NextResponse.json(
-            { success: false, error: sheetsJson.error || "Failed to fetch Google Sheet" },
-            { status: sheetsRes.status }
+            { success: false, error: sheetResult.error || "Failed to fetch Google Sheet" },
+            { status: sheetResult.status || 500 }
         );
     }
 
-    const rows: string[][] = sheetsJson.data || [];
+    const rows: string[][] = sheetResult.data || [];
     if (rows.length < 2) {
         return NextResponse.json({ success: false, error: "No data rows found in sheet" }, { status: 400 });
     }

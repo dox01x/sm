@@ -15,7 +15,7 @@ type BatchRecord = {
 export async function POST(req: NextRequest) {
     const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
     if (auth instanceof NextResponse) return auth;
-    const { supabase } = auth;
+    const { supabase, user, role } = auth;
 
     let body: { records: BatchRecord[] };
     try {
@@ -27,6 +27,29 @@ export async function POST(req: NextRequest) {
     const { records } = body;
     if (!Array.isArray(records) || records.length === 0) {
         return NextResponse.json({ success: false, error: "records array is required" }, { status: 400 });
+    }
+
+    // Role-based validation: class_teacher can only submit records for assigned class/section
+    if (role === "class_teacher") {
+        const { data: assignments } = await supabase
+            .from("class_teacher_assignments")
+            .select("class_id, section_id")
+            .eq("user_id", user.id);
+
+        const assignedSet = new Set(
+            (assignments || []).map((a) => `${a.class_id}:${a.section_id}`)
+        );
+
+        const hasUnauthorized = records.some(
+            (r) => !assignedSet.has(`${r.class_id}:${r.section_id}`)
+        );
+
+        if (hasUnauthorized) {
+            return NextResponse.json(
+                { success: false, error: "Unauthorized: You can only submit attendance for your assigned class and section" },
+                { status: 403 }
+            );
+        }
     }
 
     // Validate each record

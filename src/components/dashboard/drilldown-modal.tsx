@@ -66,8 +66,8 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
                 variant="outline"
                 className={`text-[10.5px] uppercase font-bold tracking-wider px-1.5 py-0 ${
                   transaction.method === "ONLINE"
-                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
-                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                    ? "bg-primary-soft text-primary border-primary/20"
+                    : "bg-secondary-soft text-secondary border-secondary/30"
                 }`}
               >
                 {transaction.method === "ONLINE" ? (
@@ -84,7 +84,7 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
             </div>
             <div className="pt-2 border-t border-border/60 flex justify-between items-baseline">
               <span className="text-xs font-semibold text-foreground">Total Paid</span>
-              <span className="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              <span className="font-mono text-lg font-bold text-success tabular-nums">
                 {formatTaka(transaction.amount)}
               </span>
             </div>

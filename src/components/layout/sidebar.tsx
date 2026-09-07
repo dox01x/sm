@@ -43,22 +43,22 @@ const SidebarNavItem = memo(function SidebarNavItem({
                 title={collapsed ? item.title : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                    "group relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all duration-150",
+                    "group relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-all duration-150",
                     collapsed ? "justify-center p-2.5 mx-1" : "px-3 py-2 mx-1.5",
                     active
-                        ? "bg-primary/10 text-primary font-semibold shadow-xs"
-                        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground active:scale-[0.98]"
+                        ? "bg-sidebar-active text-sidebar-primary font-semibold shadow-xs"
+                        : "text-sidebar-text hover:bg-sidebar-hover hover:text-foreground active:scale-[0.98]"
                 )}
             >
                 {active && !collapsed && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-primary rounded-r-full" />
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-sidebar-primary rounded-r" />
                 )}
                 <Icon
                     size={17}
                     strokeWidth={active ? 2.2 : 1.6}
                     className={cn(
                         "shrink-0 transition-colors",
-                        active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                        active ? "text-sidebar-primary" : "text-sidebar-icons group-hover:text-primary"
                     )}
                     aria-hidden="true"
                 />
@@ -66,7 +66,7 @@ const SidebarNavItem = memo(function SidebarNavItem({
                     <div className="flex items-center justify-between flex-1 min-w-0">
                         <span className="truncate">{item.title}</span>
                         {item.badge && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-semibold bg-primary/15 text-primary">
+                            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-semibold bg-sidebar-primary/15 text-sidebar-primary">
                                 {item.badge}
                             </span>
                         )}
@@ -74,7 +74,7 @@ const SidebarNavItem = memo(function SidebarNavItem({
                 )}
                 {collapsed && (
                     <div
-                        className="absolute left-full ml-2 px-2.5 py-1 bg-foreground text-background text-[11px] font-medium rounded-md opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 whitespace-nowrap z-50 pointer-events-none shadow-md"
+                        className="absolute left-full ml-2 px-2.5 py-1 bg-card text-foreground border border-border text-[11px] font-medium rounded-md opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 whitespace-nowrap z-50 pointer-events-none shadow-md"
                         role="tooltip"
                     >
                         {item.title}
@@ -113,7 +113,7 @@ function SidebarNavGroup({
     if (collapsed) {
         return (
             <div className="mt-3 first:mt-1">
-                <div className="mx-2 mb-2 border-t border-border/60" />
+                <div className="mx-2 mb-2 border-t border-sidebar-border" />
                 <ul className="space-y-0.5" role="list">
                     {group.items.map((item) => (
                         <SidebarNavItem
@@ -135,7 +135,7 @@ function SidebarNavGroup({
                 <button
                     type="button"
                     onClick={() => onToggleExpand(group.id)}
-                    className="w-full flex items-center justify-between px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground/75 hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors select-none group/header"
+                    className="w-full flex items-center justify-between px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-sidebar-text/80 hover:text-foreground hover:bg-sidebar-hover rounded-lg transition-colors select-none group/header"
                     aria-expanded={open}
                 >
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -144,7 +144,7 @@ function SidebarNavGroup({
                                 size={13}
                                 className={cn(
                                     "shrink-0 transition-colors",
-                                    hasActiveChild ? "text-primary" : "text-muted-foreground/70 group-hover/header:text-foreground"
+                                    hasActiveChild ? "text-sidebar-primary" : "text-sidebar-icons group-hover/header:text-foreground"
                                 )}
                             />
                         )}
@@ -158,14 +158,14 @@ function SidebarNavGroup({
 
                     <div className="flex items-center shrink-0">
                         {open ? (
-                            <ChevronDown size={13} className="text-muted-foreground/60 group-hover/header:text-foreground transition-transform" />
+                            <ChevronDown size={13} className="text-sidebar-icons group-hover/header:text-foreground transition-transform" />
                         ) : (
-                            <ChevronRight size={13} className="text-muted-foreground/60 group-hover/header:text-foreground transition-transform" />
+                            <ChevronRight size={13} className="text-sidebar-icons group-hover/header:text-foreground transition-transform" />
                         )}
                     </div>
                 </button>
             ) : (
-                <div className="px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/50 select-none">
+                <div className="px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-sidebar-text/70 select-none">
                     {group.label}
                 </div>
             )}
@@ -291,10 +291,10 @@ export function Sidebar() {
                         <Menu size={19} strokeWidth={2} />
                     </button>
                     <Link href="/dashboard" className="flex items-center gap-2 min-w-0">
-                        <div className="h-7 w-7 rounded-lg bg-primary flex items-center justify-center shrink-0 shadow-xs">
-                            <GraduationCap size={16} strokeWidth={2.2} className="text-primary-foreground" />
+                        <div className="h-7 w-7 rounded-md bg-sidebar-primary/10 border border-sidebar-primary/20 flex items-center justify-center shrink-0">
+                            <GraduationCap size={15} strokeWidth={2} className="text-sidebar-primary" />
                         </div>
-                        <span className="font-semibold text-sm text-foreground truncate">EduPulse</span>
+                        <span className="font-semibold text-sm text-foreground truncate">School System</span>
                     </Link>
                 </div>
 
@@ -320,27 +320,27 @@ export function Sidebar() {
                 id="mobile-sidebar"
                 aria-label="Main navigation"
                 className={cn(
-                    "fixed top-0 left-0 z-50 h-screen bg-card border-r border-border transition-all duration-200 ease-out lg:sticky lg:z-auto flex flex-col shadow-xl lg:shadow-none",
+                    "fixed top-0 left-0 z-50 h-screen bg-sidebar text-sidebar-text border-r border-sidebar-border transition-all duration-200 ease-out lg:sticky lg:z-auto flex flex-col shadow-xl lg:shadow-none",
                     collapsed ? "w-[68px]" : "w-[252px]",
                     mobileOpen ? "translate-x-0 w-[280px] max-w-[85vw]" : "-translate-x-full lg:translate-x-0"
                 )}
             >
                 {/* Logo & Brand Header */}
                 <div className={cn(
-                    "flex items-center gap-2.5 shrink-0 border-b border-border h-14 transition-all",
+                    "flex items-center gap-2.5 shrink-0 border-b border-sidebar-border h-14 transition-all",
                     collapsed ? "justify-center px-2" : "px-4.5"
                 )}>
                     <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center shrink-0 shadow-xs">
-                            <GraduationCap size={18} strokeWidth={2.2} className="text-primary-foreground" />
+                        <div className="h-8 w-8 rounded-md bg-sidebar-primary/10 border border-sidebar-primary/20 flex items-center justify-center shrink-0">
+                            <GraduationCap size={17} strokeWidth={2} className="text-sidebar-primary" />
                         </div>
                         {!collapsed && (
                             <div className="flex flex-col min-w-0">
-                                <span className="font-semibold text-[14px] text-foreground leading-tight truncate tracking-tight">
-                                    EduPulse Pro
+                                <span className="font-semibold text-[13.5px] text-foreground leading-tight truncate tracking-tight">
+                                    School System
                                 </span>
-                                <span className="text-[10px] font-medium text-muted-foreground leading-tight">
-                                    School Management
+                                <span className="text-[10.5px] font-normal text-muted-foreground leading-tight">
+                                    Academic Ledger
                                 </span>
                             </div>
                         )}
@@ -349,10 +349,10 @@ export function Sidebar() {
                     <button
                         type="button"
                         onClick={closeMobile}
-                        className="lg:hidden ml-auto p-1.5 text-muted-foreground hover:text-foreground rounded-lg"
+                        className="lg:hidden ml-auto p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
                         aria-label="Close sidebar"
                     >
-                        <X size={18} strokeWidth={1.8} />
+                        <X size={18} strokeWidth={2} className="text-red-500" />
                     </button>
                 </div>
 
@@ -376,9 +376,9 @@ export function Sidebar() {
                 </div>
 
                 {/* Bottom User / Toggle Bar */}
-                <div className={cn("shrink-0 border-t border-border bg-card/60", collapsed ? "p-2" : "p-3")}>
+                <div className={cn("shrink-0 border-t border-sidebar-border bg-sidebar/95", collapsed ? "p-2" : "p-3")}>
                     {!collapsed && (
-                        <div className="flex items-center gap-2.5 mb-2 px-2 py-1.5 rounded-lg hover:bg-muted/60 transition-colors">
+                        <div className="flex items-center gap-2.5 mb-2 px-2 py-1.5 rounded-lg hover:bg-sidebar-hover transition-colors">
                             <div className="h-8 w-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary text-xs font-semibold">
                                 {displayName.charAt(0).toUpperCase()}
                             </div>
@@ -398,7 +398,7 @@ export function Sidebar() {
                     <button
                         type="button"
                         onClick={toggleCollapsed}
-                        className="hidden lg:flex items-center justify-center w-full gap-2 px-2 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors text-xs font-medium"
+                        className="hidden lg:flex items-center justify-center w-full gap-2 px-2 py-1.5 rounded-lg text-sidebar-text hover:text-foreground hover:bg-sidebar-hover transition-colors text-xs font-medium"
                         title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                         aria-expanded={!collapsed}
                     >

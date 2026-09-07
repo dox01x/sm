@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Guardian & Student Portal | EduPulse Pro",
-  description: "Official Student & Guardian Portal for examination results, attendance, and fee payment receipts.",
+  title: "Student & Guardian Portal",
+  description: "Official portal for academic examination results, attendance records, and tuition fee receipts.",
 };
 
 export default function PortalLayout({

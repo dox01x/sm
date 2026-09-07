@@ -824,9 +824,9 @@ ${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
                 .routine-table tbody tr:last-child td { border-bottom: none; }
                 .dark .routine-table th, .dark .routine-table td { border-color: rgba(255,255,255,0.06); }
 
-                /* Header row — elegant gradient */
+                /* Header row — authoritative solid Royal Blue */
                 .day-header {
-                    background: linear-gradient(135deg, #1e3a5f 0%, #1a365d 100%);
+                    background: #1D58D8;
                     color: #fff;
                     font-weight: 700;
                     font-size: 11px;
@@ -834,26 +834,26 @@ ${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
                     letter-spacing: 0.06em;
                     width: 100px;
                     min-width: 100px;
-                    border-color: #2d4a6f !important;
+                    border-color: #1647B3 !important;
                 }
                 .period-header {
-                    background: linear-gradient(135deg, #1e3a5f 0%, #1a365d 100%);
+                    background: #1D58D8;
                     color: #fff;
                     font-size: 11px;
                     padding: 8px 6px;
                     min-width: 110px;
-                    border-color: #2d4a6f !important;
+                    border-color: #1647B3 !important;
                 }
 
                 /* Day column cells */
                 .day-cell {
-                    background: #eef2f8;
+                    background: #F5F8FF;
                     font-weight: 700;
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.04em;
                     white-space: nowrap;
-                    color: #1a365d;
+                    color: #1D58D8;
                 }
                 .dark .day-cell { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
 

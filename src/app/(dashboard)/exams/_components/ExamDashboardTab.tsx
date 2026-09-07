@@ -224,7 +224,7 @@ export function ExamDashboardTab({
     return (
         <div className="space-y-6">
             {/* Top Exam Header & Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-primary/10 via-background to-card p-6 rounded-xl border border-primary/20 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-primary-soft/50 p-6 rounded-xl border border-primary/20 shadow-xs">
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">
                         <Badge variant="outline" className="rounded-lg bg-primary/10 text-primary border-primary/30 font-bold px-2.5 py-0.5 text-xs">
@@ -465,7 +465,7 @@ export function ExamDashboardTab({
                             </div>
                             <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden">
                                 <div
-                                    className="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-500"
+                                    className="h-full bg-primary rounded-full transition-all duration-500"
                                     style={{ width: `${Math.min(100, metrics.evaluationRate)}%` }}
                                 />
                             </div>

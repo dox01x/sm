@@ -214,15 +214,14 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 data-row={rowIndex}
                 data-col={colIndex}
                 className={`
-                    w-full h-9 px-2 text-center text-sm
-                    rounded-lg border-0 bg-muted
-                    transition-colors duration-150 text-foreground font-medium
-                    outline-none focus:ring-1 focus:ring-ring/30
+                    w-full h-8 px-2 text-center text-[13px] font-mono
+                    rounded border transition-colors duration-150 text-foreground font-medium
+                    outline-none
                     ${isFocused
-                        ? "bg-muted/80 z-10 relative"
+                        ? "bg-background border-primary ring-1 ring-primary/20 z-10 relative"
                         : hasError
-                            ? "ring-1 ring-destructive bg-destructive/5"
-                            : "hover:bg-muted/80"
+                            ? "border-destructive bg-destructive/5 text-destructive ring-1 ring-destructive/20"
+                            : "bg-muted/40 border-transparent hover:border-border/80 hover:bg-muted/60"
                     }
                     ${hasError ? "error-shake" : ""}
                 `}

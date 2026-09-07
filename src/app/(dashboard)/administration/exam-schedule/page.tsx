@@ -739,7 +739,7 @@ ${instructionsHtml}
                                                                     onClick={(e: MouseEvent) => { e.stopPropagation(); handleDeleteEntry(entry.id); }}
                                                                     className="delete-btn no-print"
                                                                 >
-                                                                    <X size={10} strokeWidth={1.5} />
+                                                                    <X size={10} strokeWidth={2} className="text-red-500" />
                                                                 </button>
                                                             </div>
                                                         ))}
@@ -989,8 +989,8 @@ ${instructionsHtml}
                                 </SelectContent>
                             </Select>
                             {activeSubjects.length === 0 && (
-                                <p className="text-xs text-amber-600 flex items-center gap-1">
-                                    <WarningCircle size={12} strokeWidth={1.5} className=" " /> No subjects found for this class
+                                <p className="text-xs text-red-600 flex items-center gap-1">
+                                    <WarningCircle size={12} strokeWidth={1.5} className="text-red-500" /> No subjects found for this class
                                 </p>
                             )}
                         </div>
@@ -1077,10 +1077,10 @@ ${instructionsHtml}
                     background: hsl(var(--accent));
                 }
 
-                .delete-btn { position: absolute; top: -2px; right: -2px; opacity: 0; padding: 2px; border-radius: 4px; transition: opacity 0.15s; color: hsl(var(--muted-foreground)); background: none; border: none; cursor: pointer; }
+                .delete-btn { position: absolute; top: -2px; right: -2px; opacity: 0; padding: 2px; border-radius: 4px; transition: opacity 0.15s; color: #dc2626; background: none; border: none; cursor: pointer; }
                 .multi-entry:hover .delete-btn { opacity: 1; }
                 .period-cell:hover .delete-btn { opacity: 1; }
-                .delete-btn:hover { color: hsl(0 72% 50%); background: hsl(0 72% 50% / 0.1); }
+                .delete-btn:hover { color: #b91c1c; background: rgba(220, 38, 38, 0.1); }
 
                 /* Instructions — no border */
                 .instructions-list { margin-top: 8px; padding: 8px 0; }

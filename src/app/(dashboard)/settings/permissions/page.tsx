@@ -55,22 +55,22 @@ export default function PermissionsMatrixPage() {
                 <TableRow key={idx} className="border-border hover:bg-muted/30">
                   <TableCell className="font-semibold text-foreground text-xs p-3.5">{row.module}</TableCell>
                   <TableCell className="p-3.5 text-center">
-                    {row.super_admin ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                    {row.super_admin ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-red-500 dark:text-red-400 mx-auto" />}
                   </TableCell>
                   <TableCell className="p-3.5 text-center">
-                    {row.admin ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                    {row.admin ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-red-500 dark:text-red-400 mx-auto" />}
                   </TableCell>
                   <TableCell className="p-3.5 text-center">
-                    {row.exam_controller ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                    {row.exam_controller ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-red-500 dark:text-red-400 mx-auto" />}
                   </TableCell>
                   <TableCell className="p-3.5 text-center">
-                    {row.class_teacher ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                    {row.class_teacher ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-red-500 dark:text-red-400 mx-auto" />}
                   </TableCell>
                   <TableCell className="p-3.5 text-center">
-                    {row.accountant ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                    {row.accountant ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-red-500 dark:text-red-400 mx-auto" />}
                   </TableCell>
                   <TableCell className="p-3.5 text-center">
-                    {row.viewer ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-muted-foreground/30 mx-auto" />}
+                    {row.viewer ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" /> : <X className="w-4 h-4 text-red-500 dark:text-red-400 mx-auto" />}
                   </TableCell>
                 </TableRow>
               ))}

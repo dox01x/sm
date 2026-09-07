@@ -227,7 +227,7 @@ export default function FeeStructurePage() {
               )}
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground">Rate Amount (৳) *</Label>
+                <Label className="text-xs font-semibold text-muted-foreground">Rate Amount (BDT) *</Label>
                 <Input
                   type="number"
                   step="1"
@@ -334,8 +334,8 @@ export default function FeeStructurePage() {
                                         <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md hover:bg-muted" onClick={() => handleSaveEdit(f.id)}>
                                           <Check size={13} strokeWidth={2} />
                                         </Button>
-                                        <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md hover:bg-muted text-muted-foreground" onClick={() => setEditingId(null)}>
-                                          <X size={13} strokeWidth={2} />
+                                        <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md hover:bg-red-50 dark:hover:bg-red-950/40 text-red-500 hover:text-red-700" onClick={() => setEditingId(null)}>
+                                          <X size={13} strokeWidth={2} className="text-red-500" />
                                         </Button>
                                       </div>
                                     ) : (

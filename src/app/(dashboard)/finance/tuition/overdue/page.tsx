@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -10,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle as Warning, ExternalLink as ArrowSquareOut, Bell } from "lucide-react";
+import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle, ExternalLink as ArrowSquareOut, Bell } from "lucide-react";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import Link from 'next/link';
 
@@ -87,10 +88,11 @@ export default function OverdueTuitionPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground  mb-1">Overdue Tuition</h1>
-        <p className="text-muted-foreground text-sm mt-1">Identify students with pending tuition fees.</p>
-      </div>
+      <PageHeader
+        icon={AlertTriangle}
+        title="Overdue Tuition"
+        subtitle="Identify students with pending tuition fees and manage payment recovery."
+      />
 
       {/* Funnels */}
       <Card className="bg-card rounded-2xl border border-border shadow-none">
@@ -133,7 +135,7 @@ export default function OverdueTuitionPage() {
           </Button>
           {overdueList.length > 0 && (
             <div className="w-full md:w-auto md:ml-auto flex items-center justify-center md:justify-start gap-2 bg-red-50 border border-red-100 px-4 py-3 rounded-xl mt-4 md:mt-0">
-              <Warning size={16} strokeWidth={2.5} className="text-red-500" />
+              <AlertTriangle size={16} strokeWidth={2.5} className="text-red-500" />
               <span className="text-sm font-bold text-red-600">
                 {overdueList.length} student(s) • {formatTaka(totalOutstanding)}
               </span>
@@ -149,7 +151,7 @@ export default function OverdueTuitionPage() {
             <div className="flex justify-center p-12"><SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
           ) : overdueList.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
-              <Warning size={48} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
+              <AlertTriangle size={48} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
               <p className="font-bold">No overdue students found</p>
               <p className="text-xs font-bold text-muted-foreground/60 mt-1">Click &quot;Search&quot; to check for overdue fees</p>
             </div>

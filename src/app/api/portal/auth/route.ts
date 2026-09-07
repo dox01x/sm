@@ -8,10 +8,37 @@ import {
   createPortalSessionToken,
 } from "@/lib/portal-session";
 
-// Only allow safe identifier characters — prevents PostgREST .or() filter injection.
-const SAFE_IDENTIFIER = /^[A-Za-z0-9._-]{1,64}$/;
+// Only allow safe identifier characters — disallow '.' to prevent PostgREST .or() filter operator injection.
+const SAFE_IDENTIFIER = /^[A-Za-z0-9_-]{1,64}$/;
+
+// Simple in-memory rate limiter (max 5 attempts per IP per minute)
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW = 60_000; // 1 minute
+const RATE_LIMIT_MAX = 5;
 
 export async function POST(request: NextRequest) {
+  // Rate limiting by IP
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const entry = rateLimitMap.get(ip);
+  if (entry && now < entry.resetAt) {
+    entry.count++;
+    if (entry.count > RATE_LIMIT_MAX) {
+      return NextResponse.json(
+        { error: "Too many attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": "60" } }
+      );
+    }
+  } else {
+    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW });
+  }
+  // Periodically clean stale entries (every ~100 requests)
+  if (Math.random() < 0.01) {
+    for (const [key, val] of rateLimitMap) {
+      if (now > val.resetAt) rateLimitMap.delete(key);
+    }
+  }
+
   try {
     const body = await request.json();
     const { class_id, identifier, phone } = body;
@@ -31,6 +58,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let supabase: any;
     try {
       supabase = createAdminClient();
@@ -46,19 +74,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Build query - check by roll + class_id or by unique student_id
-    let query = supabase.from("students").select("*, classes(id, name), sections(id, name)");
-
     const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
+    // Build base select — apply class_id filter if specified
+    const baseSelect = "*, classes(id, name), sections(id, name)";
+    let queryById = supabase.from("students").select(baseSelect).ilike("student_id", trimmedId);
+    let queryByRoll = supabase.from("students").select(baseSelect).eq("roll", trimmedId);
+
     if (class_id && class_id !== "_all" && class_id !== "all" && isUuid(class_id)) {
-      query = query.eq("class_id", class_id);
+      queryById = queryById.eq("class_id", class_id);
+      queryByRoll = queryByRoll.eq("class_id", class_id);
     }
 
-    // Try finding by student_id (case-insensitive) or roll
-    query = query.or(`student_id.ilike.${trimmedId},roll.eq.${trimmedId}`);
+    // Query by student_id and roll separately to prevent PostgREST filter injection
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [byIdRes, byRollRes] = await Promise.all([queryById, queryByRoll]) as any[];
 
-    const { data: students, error } = await query;
+    // Merge and deduplicate by id
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const allResults = [...(byIdRes.data || []), ...(byRollRes.data || [])] as any[];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const students = [...new Map(allResults.map((s: any) => [s.id, s])).values()];
+    const error = byIdRes.error || byRollRes.error;
 
     if (error) {
       console.error("Portal auth lookup failed:", error.message);

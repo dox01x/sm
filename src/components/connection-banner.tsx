@@ -40,7 +40,7 @@ export function ConnectionBanner() {
                         To use this app, you need to:
                     </p>
                     <ol className="text-xs text-muted-foreground mt-1 list-decimal ml-4 space-y-0.5">
-                        <li>Create a free project at <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" className="underline">supabase.com</a></li>
+                        <li>Create a free project at <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:opacity-80 transition-opacity">supabase.com</a></li>
                         <li>Run <code className="bg-muted px-1 rounded">src/lib/schema.sql</code> in your Supabase SQL Editor</li>
                         <li>Copy your Project URL and anon key into <code className="bg-muted px-1 rounded">.env.local</code></li>
                         <li>Restart the dev server (<code className="bg-muted px-1 rounded">npm run dev</code>)</li>

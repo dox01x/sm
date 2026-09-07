@@ -871,7 +871,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 const subName = (sub?.name || "").trim().toLowerCase();
                 const isOral = oralSubjectNames.length > 0
                     ? oralSubjectNames.some(name => name.trim().toLowerCase() === subName)
-                    : (/\b(oral|viva|viva-voce)\b/i.test(subName) || subName.includes("মৌখিক"));
+                    : /\b(oral|viva|viva-voce)\b/i.test(subName);
                 if (isOral) return;
             }
 
@@ -1049,10 +1049,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
     <meta charset="utf-8">
     <title>Paper Checking Remuneration Bill - ${examName}</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             color: #000000;
             background: #ffffff;
             font-size: 11px;
@@ -1319,10 +1319,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
     <meta charset="utf-8">
     <title>Paper Checking Voucher - ${teacherData.teacherName}</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             color: #000;
             background: #fff;
             font-size: 11.5px;
@@ -1537,9 +1537,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
     <meta charset="utf-8">
     <title>${filterTitle}</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #000; padding: 6mm 10mm; font-size: 11.5px; }
+        body { font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #000; padding: 6mm 10mm; font-size: 11.5px; }
         @page { size: A4 portrait; margin: 8mm 10mm; }
     </style>
 </head>
@@ -1679,9 +1679,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     {searchQuery && (
                                         <button
                                             onClick={() => setSearchQuery("")}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 hover:text-red-700"
                                         >
-                                            <X className="h-3.5 w-3.5" />
+                                            <X className="h-3.5 w-3.5 text-red-500" strokeWidth={2} />
                                         </button>
                                     )}
                                 </div>
@@ -2245,9 +2245,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     {searchQuery && (
                                         <button
                                             onClick={() => setSearchQuery("")}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 hover:text-red-700"
                                         >
-                                            <X className="h-3.5 w-3.5" />
+                                            <X className="h-3.5 w-3.5 text-red-500" strokeWidth={2} />
                                         </button>
                                     )}
                                 </div>

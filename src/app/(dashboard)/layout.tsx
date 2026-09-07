@@ -103,7 +103,7 @@ export default async function DashboardLayout({
                     <p className="text-sm text-muted-foreground max-w-md">
                         We could not verify your account. Please try signing in again.
                     </p>
-                    <a href="/login" className="text-sm font-medium text-primary underline underline-offset-4">
+                    <a href="/login" className="text-sm font-medium text-primary hover:opacity-80 transition-opacity">
                         Go to Login
                     </a>
                 </div>
