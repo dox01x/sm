@@ -3,6 +3,7 @@
 import { useState, useCallback, useSyncExternalStore } from "react";
 
 function subscribeToStorage(callback: () => void) {
+    if (typeof window === "undefined") return () => {};
     window.addEventListener("storage", callback);
     return () => window.removeEventListener("storage", callback);
 }
