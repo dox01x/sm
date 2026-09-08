@@ -237,15 +237,16 @@ function StudentPortalDashboardContent() {
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1e293b; padding: 15px; font-size: 13px; line-height: 1.5; }
     .header { text-align: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 12px; margin-bottom: 15px; }
     .header h1 { font-size: 22px; color: #1e3a5f; font-weight: bold; margin-bottom: 3px; }
-    .header p { font-size: 11px; color: #64748b; }
-    .title-box { background: #f0f4ff; border: 1px solid #cbd5e1; text-align: center; padding: 6px; margin-bottom: 15px; border-radius: 6px; }
-    .title-box h2 { font-size: 15px; color: #1e3a5f; text-transform: uppercase; letter-spacing: 1px; }
-    .student-info { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 12px; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; }
-    .table-wrap { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px; }
-    .table-wrap th { background: #1e3a5f; color: #ffffff; padding: 8px 10px; font-size: 11px; text-transform: uppercase; }
+    .header p { font-size: 11px; color: #1e293b; font-weight: 500; }
+    .title-box { background: #edf4fa; border: 1px solid #cbd5e1; text-align: center; padding: 6px; margin-bottom: 15px; border-radius: 6px; }
+    .title-box h2 { font-size: 15px; color: #0f172a; text-transform: uppercase; letter-spacing: 1px; font-weight: 800; }
+    .student-info { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 12px; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; color: #0f172a; }
+    .table-wrap { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px; border: 1px solid #cbd5e1; }
+    .table-wrap th { background: #edf4fa; color: #0f172a; padding: 8px 10px; font-size: 11px; text-transform: uppercase; border: 1px solid #cbd5e1; font-weight: 700; }
+    .table-wrap td { border: 1px solid #cbd5e1; padding: 6px 10px; color: #0f172a; font-weight: 500; }
     .summary-card { display: flex; justify-content: space-around; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px; border-radius: 6px; margin-bottom: 30px; font-size: 13px; font-weight: bold; color: #166534; }
     .signatures { display: flex; justify-content: space-between; margin-top: 50px; padding-top: 10px; }
-    .sig-line { width: 140px; border-top: 1px solid #94a3b8; text-align: center; font-size: 11px; color: #475569; padding-top: 4px; }
+    .sig-line { width: 140px; border-top: 1.5px solid #0f172a; text-align: center; font-size: 11px; font-weight: 600; color: #0f172a; padding-top: 4px; }
   </style>
 </head>
 <body>

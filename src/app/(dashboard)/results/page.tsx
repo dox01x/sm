@@ -516,7 +516,7 @@ export default function ResultsPage() {
                 const mctTd = hasMctCols
                     ? `<td style="text-align:center">${s.mctObtained !== undefined ? s.mctObtained : "-"}</td><td style="text-align:center">${s.semesterObtained !== undefined ? s.semesterObtained : "-"}</td>`
                     : "";
-                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;color:#888">${i + 1}</td><td style="text-align:left !important">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#718096;font-size:11px">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:600;${s.grade === "F" ? "color:#B91C1C !important" : ""}">${escapeHtml(s.grade)}</td><td style="text-align:center;font-family:monospace">${s.gradePoint.toFixed(2)}</td></tr>`;
+                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;color:#0F172A;font-weight:600">${i + 1}</td><td style="text-align:left !important">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#334155;font-size:11px;font-weight:600">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:600;${s.grade === "F" ? "color:#B91C1C !important" : ""}">${escapeHtml(s.grade)}</td><td style="text-align:center;font-family:monospace">${s.gradePoint.toFixed(2)}</td></tr>`;
             }).join("");
 
             const tObt = allSubs.reduce((sum, s) => sum + s.weightedObtained, 0);
@@ -557,32 +557,40 @@ export default function ResultsPage() {
 .rc-view .pg{max-width:700px;margin:0 auto;padding:10mm 10mm;background:#ffffff}
 .rc-view .tb,.rc-view .bb{display:none}
 .rc-view .hdr{text-align:center;margin-bottom:10px}.rc-view .hdr img{height:48px;margin-bottom:4px}
-.rc-view .hdr h1{font-size:23px;font-weight:800;color:#163355;letter-spacing:0.5px}
-.rc-view .hdr .ad{font-size:12px;color:#5A6E85;margin-top:2px}.rc-view .hdr .ct{font-size:11px;color:#64748B;margin-top:1px}
-.rc-view .tbar{border:1px solid #D0DFEE;border-radius:4px;padding:8px 12px;margin-top:10px;background:#EDF4FA;text-align:center}
-.rc-view .tbar h2{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#163355}
-.rc-view .tbar .en{font-size:12px;font-weight:600;color:#334155;margin-top:2px}
-.rc-view .tbar .yr{font-size:11px;color:#64748B;margin-top:2px}
+.rc-view .hdr h1{font-size:23px;font-weight:800;color:#0F172A;letter-spacing:0.5px}
+.rc-view .hdr .ad{font-size:12px;font-weight:500;color:#1E293B;margin-top:2px}.rc-view .hdr .ct{font-size:11px;font-weight:500;color:#1E293B;margin-top:1px}
+.rc-view .tbar{border:1px solid #CBD8E6;border-radius:4px;padding:8px 12px;margin-top:10px;background:#EDF4FA;text-align:center}
+.rc-view .tbar h2{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#0F172A}
+.rc-view .tbar .en{font-size:12px;font-weight:700;color:#0F172A;margin-top:2px}
+.rc-view .tbar .yr{font-size:11px;font-weight:600;color:#1E293B;margin-top:2px}
 .rc-view .itbl{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
-.rc-view .itbl td{padding:5px 6px;border-bottom:1px solid #E2E8F0}
-.rc-view .lb{color:#5A6E85;width:20%;font-weight:500}.rc-view .vl{font-weight:700;width:30%;color:#0F172A}
+.rc-view .itbl td{padding:5px 6px;border-bottom:1px solid #CBD8E6}
+.rc-view .lb{color:#1E293B;width:20%;font-weight:600}.rc-view .vl{font-weight:700;width:30%;color:#000000}
 .rc-view .mtbl{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12px;border:1.5px solid #CBD8E6}
-.rc-view .mtbl th{background:#163355;color:#ffffff;padding:7px 8px;border:1px solid #163355;text-align:center;font-size:12px;font-weight:700}
-.rc-view .mtbl td{padding:5px 8px;border:1px solid #CBD8E6;font-size:12px;color:#334155}
+.rc-view .mtbl th{background:#EDF4FA;color:#0F172A;padding:7px 8px;border:1px solid #CBD8E6;text-align:center;font-size:12px;font-weight:700}
+.rc-view .mtbl td{padding:5px 8px;border:1px solid #CBD8E6;font-size:12px;color:#0F172A;font-weight:500}
 .rc-view .mtbl tr.e{background:#ffffff}.rc-view .mtbl tr.o{background:#ffffff}
-.rc-view .mtbl tr.tot{background:#EDF4FA;font-weight:700;color:#0F172A}.rc-view .mtbl tr.tot td{border:1px solid #CBD8E6;color:#0F172A;font-weight:700}
+.rc-view .mtbl tr.tot{background:#EDF4FA;font-weight:700;color:#000000}.rc-view .mtbl tr.tot td{border:1px solid #CBD8E6;color:#000000;font-weight:700}
 .rc-view .stbl{width:100%;border-collapse:collapse;border:1.5px solid #CBD8E6;margin-bottom:12px;font-size:12px;background:#ffffff}
 .rc-view .stbl td{padding:8px 6px;text-align:center;border-right:1px solid #CBD8E6;background:#ffffff}
 .rc-view .stbl td:last-child{border-right:none}
-.rc-view .sl{font-size:9.5px;font-weight:700;color:#5A6E85;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
-.rc-view .sv{font-size:18px;font-weight:800;color:#163355}
-.rc-view .slabel{font-size:10px;font-weight:700;color:#5A6E85;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;margin-top:12px}
+.rc-view .sl{font-size:9.5px;font-weight:700;color:#1E293B;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
+.rc-view .sv{font-size:18px;font-weight:800;color:#000000}
+.rc-view .slabel{font-size:10.5px;font-weight:800;color:#0F172A;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;margin-top:12px}
 .rc-view .gtbl{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;border:1.5px solid #CBD8E6}
-.rc-view .gtbl th{background:#EDF4FA;padding:5px 6px;border:1px solid #CBD8E6;text-align:center;font-weight:700;color:#163355}
-.rc-view .gtbl td{padding:5px 6px;border:1px solid #CBD8E6;text-align:center;color:#334155;background:#ffffff}
+.rc-view .gtbl th{background:#EDF4FA;padding:5px 6px;border:1px solid #CBD8E6;text-align:center;font-weight:700;color:#0F172A}
+.rc-view .gtbl td{padding:5px 6px;border:1px solid #CBD8E6;text-align:center;color:#0F172A;font-weight:500;background:#ffffff}
 .rc-view .sigs{width:100%;table-layout:fixed;margin-top:28px;border-collapse:collapse}
 .rc-view .sigs td{text-align:center;vertical-align:top}
-.rc-view .sigb{width:150px;margin:0 auto;border-top:1.5px solid #475569;padding-top:4px;font-size:11px;color:#475569}`;
+.rc-view .sigb{width:150px;margin:0 auto;border-top:1.5px solid #0F172A;padding-top:4px;font-size:11px;font-weight:600;color:#0F172A}
+@media print{
+body,.rc-view,.rc-view .pg{color:#000000 !important}
+.rc-view .hdr h1,.rc-view .tbar h2,.rc-view .sv{color:#000000 !important}
+.rc-view .lb,.rc-view .vl,.rc-view .sl,.rc-view .slabel,.rc-view .sigb{color:#000000 !important}
+.rc-view .mtbl td,.rc-view .gtbl td{color:#000000 !important}
+.rc-view .mtbl th,.rc-view .gtbl th,.rc-view .tbar,.rc-view .mtbl tr.tot{background:#EDF4FA !important;color:#000000 !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
+.rc-view .sigb{border-top-color:#000000 !important}
+}`;
 
         const body = `<div class="pg">
 <div class="hdr">
@@ -642,17 +650,17 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
         });
 
         const summaryHtml = `<div style="text-align:center;">
-<div style="margin-top:24px;font-size:12px;font-weight:700;color:#163355;text-transform:uppercase;margin-bottom:8px;letter-spacing:1px;">Grade Summary</div>
+<div style="margin-top:24px;font-size:12px;font-weight:800;color:#0F172A;text-transform:uppercase;margin-bottom:8px;letter-spacing:1px;">Grade Summary</div>
 <table style="width:100%;max-width:700px;border:1.5px solid #CBD8E6;border-collapse:collapse;margin:0 auto 20px auto;">
     <tr>
-        <th style="background:#EDF4FA !important;color:#163355 !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Grade</th>
-        ${gradesList.map((g) => `<th style="background:#EDF4FA !important;color:#163355 !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">${g}</th>`).join("")}
-        <th style="background:#EDF4FA !important;color:#163355 !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Total</th>
+        <th style="background:#EDF4FA !important;color:#0F172A !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Grade</th>
+        ${gradesList.map((g) => `<th style="background:#EDF4FA !important;color:#0F172A !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">${g}</th>`).join("")}
+        <th style="background:#EDF4FA !important;color:#0F172A !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Total</th>
     </tr>
     <tr>
-        <td style="background:#ffffff !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;font-weight:700;text-align:center;color:#163355 !important;">Students</td>
-        ${gradesList.map((g) => `<td style="padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#334155 !important;">${gradeCounts[g]}</td>`).join("")}
-        <td style="background:#EDF4FA !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#163355 !important;">${sorted.length}</td>
+        <td style="background:#ffffff !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;font-weight:700;text-align:center;color:#0F172A !important;">Students</td>
+        ${gradesList.map((g) => `<td style="padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#0F172A !important;">${gradeCounts[g]}</td>`).join("")}
+        <td style="background:#EDF4FA !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#0F172A !important;">${sorted.length}</td>
     </tr>
 </table>
 </div>`;
@@ -660,34 +668,40 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
         const rows = sorted.map((r, i) => {
             const secName = escapeHtml(sections.find((s) => s.id === r.student.section_id)?.name || "-");
             return `<tr class="${i % 2 === 0 ? "e" : "o"}">
-                <td>${escapeHtml(r.student.roll)}</td>
-                <td style="text-align:left !important">${escapeHtml(r.student.name)}</td>
+                <td style="font-weight:600">${escapeHtml(r.student.roll)}</td>
+                <td style="text-align:left !important;font-weight:600">${escapeHtml(r.student.name)}</td>
                 ${(!selectedSection || selectedSection === "all") ? `<td>${secName}</td>` : ""}
-                <td style="font-weight:600">${r.totalMarks}</td>
-                <td>${r.displayGpa.toFixed(2)}</td>
-                <td style="font-weight:600;${r.grade === "F" ? "color:#dc2626 !important" : ""}">${r.grade}</td>
-                ${(showPosition || isFinal) ? `<td>${r.position ? getPositionSuffix(r.position) : "-"}</td>` : ""}
+                <td style="font-weight:700">${r.totalMarks}</td>
+                <td style="font-weight:600">${r.displayGpa.toFixed(2)}</td>
+                <td style="font-weight:700;${r.grade === "F" ? "color:#dc2626 !important" : ""}">${r.grade}</td>
+                ${(showPosition || isFinal) ? `<td style="font-weight:600">${r.position ? getPositionSuffix(r.position) : "-"}</td>` : ""}
             </tr>`;
         }).join("");
 
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Result - ${cn} - ${en}</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>@page{size:A4 portrait;margin:0}*{margin:0;padding:0;box-sizing:border-box}
-body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important;font-family:'Poppins',sans-serif;color:#1a202c;font-size:13px}
+body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important;font-family:'Poppins',sans-serif;color:#0F172A;font-size:13px}
 .pg{max-width:750px;margin:0 auto;padding:12mm 10mm}
 .tb,.bb{display:none}
 .hdr{text-align:center;margin-bottom:12px}
-.hdr h1{font-size:22px;font-weight:800;color:#163355;letter-spacing:0.5px}
-.hdr .ad{font-size:12px;color:#5A6E85}.hdr .ct{font-size:11px;color:#64748B}
-.tbar{border:1px solid #D0DFEE;border-radius:4px;padding:6px 0;margin:10px 0;background:#EDF4FA !important;text-align:center}
-.tbar h2{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#163355}
-.tbar .en{font-size:12px;color:#334155;margin-top:1px;font-weight:600}
-.info{font-size:12px;color:#5A6E85;margin-bottom:8px}
+.hdr h1{font-size:22px;font-weight:800;color:#0F172A;letter-spacing:0.5px}
+.hdr .ad{font-size:12px;font-weight:500;color:#1E293B}.hdr .ct{font-size:11px;font-weight:500;color:#1E293B}
+.tbar{border:1px solid #CBD8E6;border-radius:4px;padding:6px 0;margin:10px 0;background:#EDF4FA !important;text-align:center}
+.tbar h2{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#0F172A}
+.tbar .en{font-size:12px;color:#0F172A;margin-top:1px;font-weight:700}
+.info{font-size:12px;color:#0F172A;font-weight:600;margin-bottom:8px}
 table{width:100%;border-collapse:collapse;font-size:12px;border:1.5px solid #CBD8E6}
-th{background:#163355 !important;color:#fff !important;padding:7px 8px;border:1px solid #163355;text-align:center;white-space:nowrap;font-weight:700}
-td{text-align:center;padding:5px 8px;border:1px solid #CBD8E6;color:#334155}
+th{background:#EDF4FA !important;color:#0F172A !important;padding:7px 8px;border:1px solid #CBD8E6;text-align:center;white-space:nowrap;font-weight:700}
+td{text-align:center;padding:5px 8px;border:1px solid #CBD8E6;color:#0F172A;font-weight:500}
 tr.e{background:#ffffff !important}
 tr.o{background:#ffffff !important}
+@media print{
+body{color:#000000 !important}
+th{background:#EDF4FA !important;color:#000000 !important}
+td{color:#000000 !important}
+.hdr h1,.tbar h2,.info{color:#000000 !important}
+}
 </style></head><body><div class="pg">
 <div class="hdr">
 ${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo" style="height:48px;margin:0 auto 4px;display:block">` : ""}
