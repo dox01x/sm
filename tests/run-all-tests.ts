@@ -3,7 +3,7 @@
  */
 
 console.log("==============================================================================");
-console.log("🏫 SCHOOL RESULT & PAYMENT SYSTEM — AUTOMATED AUDIT & TEST SUITE");
+console.log("🏫 SCHOOL MANAGEMENT — AUTOMATED AUDIT & TEST SUITE");
 console.log("==============================================================================\n");
 
 async function runAll() {

@@ -24,22 +24,22 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "School Result & Management System",
+    default: "School Management",
     template: "%s — School Management",
   },
   description:
-    "Institutional management platform for academic examinations, marks tabulation, attendance, and financial records.",
+    "Institutional management and ERP platform for academic examinations, marks tabulation, student records, staff payroll, attendance, and fee finance.",
   robots: { index: false, follow: false },
   openGraph: {
-    title: "School Result & Management System",
-    description: "Academic examination, marks tabulation, and student records platform.",
+    title: "School Management",
+    description: "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
     type: "website",
     locale: "en_US",
   },
   twitter: {
     card: "summary",
-    title: "School Result & Management System",
-    description: "Academic examination, marks tabulation, and student records platform.",
+    title: "School Management",
+    description: "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
   },
 };
 

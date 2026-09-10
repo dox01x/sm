@@ -284,7 +284,7 @@ export function Sidebar() {
                     <div className="h-7 w-7 rounded-md bg-sidebar-primary/10 border border-sidebar-primary/20 flex items-center justify-center shrink-0">
                         <GraduationCap size={15} strokeWidth={2} className="text-sidebar-primary" />
                     </div>
-                    <span className="font-semibold text-sm text-foreground truncate">School System</span>
+                    <span className="font-semibold text-sm text-foreground truncate">School Management</span>
                 </Link>
 
                 <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -324,14 +324,9 @@ export function Sidebar() {
                             <GraduationCap size={17} strokeWidth={2} className="text-sidebar-primary" />
                         </div>
                         {!collapsed && (
-                            <div className="flex flex-col min-w-0">
-                                <span className="font-semibold text-[13.5px] text-foreground leading-tight truncate tracking-tight">
-                                    School System
-                                </span>
-                                <span className="text-[10.5px] font-normal text-muted-foreground leading-tight">
-                                    Academic Ledger
-                                </span>
-                            </div>
+                            <span className="font-semibold text-[14px] text-foreground leading-tight truncate tracking-tight">
+                                School Management
+                            </span>
                         )}
                     </Link>
                     {/* Mobile close button inside drawer */}

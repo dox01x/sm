@@ -1,6 +1,6 @@
-# 🏫 EduPulse — Comprehensive School Result & ERP Management System
+# 🏫 School Management
 
-A production-ready, full-featured **School Management & Result Processing ERP** built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS 4**, and **Supabase (PostgreSQL + RLS Auth)**. Designed for modern educational institutions, high schools, madrasahs, and academies.
+A production-ready, full-featured **School Management** platform built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS 4**, and **Supabase (PostgreSQL + RLS Auth)**. Designed for modern educational institutions, schools, colleges, and academies.
 
 ---
 
@@ -71,7 +71,7 @@ A production-ready, full-featured **School Management & Result Processing ERP** 
 ## 🏗️ Project Architecture & Directory Layout
 
 ```
-school-result-system/
+school-management-system/
 ├── public/                     # Static assets, logos, templates
 ├── src/
 │   ├── app/                    # Next.js App Router (16.x)
@@ -137,7 +137,7 @@ school-result-system/
 ### 2. Clone and Install
 ```bash
 git clone <repository-url>
-cd school-result-system
+cd school-management-system
 npm install
 ```
 

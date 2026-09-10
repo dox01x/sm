@@ -663,7 +663,7 @@ export function TeacherProfileSheet({
     const handlePrintPerformanceReport = () => {
         if (!teacher || subjectPerformance.length === 0) return;
 
-        const schoolName = schoolInfo?.name || "School Result System";
+        const schoolName = schoolInfo?.name || "School Management";
         const schoolAddress = schoolInfo?.address || "";
         const schoolPhone = schoolInfo?.phone || "";
 

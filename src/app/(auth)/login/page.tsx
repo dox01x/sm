@@ -195,9 +195,9 @@ export default function LoginPage() {
                             <GraduationCap size={22} strokeWidth={2} />
                         </div>
                         <div>
-                            <h1 className="text-xl font-semibold text-foreground tracking-tight">Academic Administration</h1>
+                            <h1 className="text-xl font-semibold text-foreground tracking-tight">School Management</h1>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                Examination, Result & Institutional System
+                                Institutional Academic & Administrative Portal
                             </p>
                         </div>
                     </div>

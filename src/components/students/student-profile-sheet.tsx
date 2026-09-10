@@ -719,7 +719,7 @@ export function StudentProfileSheet({
         if (!student) return;
         const printMode = mode || selectedCategoryTab;
 
-        const schoolName = schoolInfo?.name || "School Result System";
+        const schoolName = schoolInfo?.name || "School Management";
         const schoolAddress = schoolInfo?.address || "";
         const schoolPhone = schoolInfo?.phone || "";
 
