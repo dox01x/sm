@@ -25,12 +25,12 @@ export default function ReportsIndexPage() {
           const Icon = iconMap[cat.id] || FileText;
           return (
             <Link key={cat.id} href={cat.href} className="group">
-              <Card className="h-full border-border/80 rounded-2xl shadow-xs hover:border-primary/40 hover:shadow-md transition-all">
+              <Card className="h-full border border-border rounded-lg shadow-none hover:border-primary/40 transition-all">
                 <CardHeader className="pb-3">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold mb-2">
-                    <Icon className="w-6 h-6" />
+                  <div className="w-10 h-10 rounded-md bg-primary/10 text-primary flex items-center justify-center font-bold mb-2">
+                    <Icon className="w-5 h-5" />
                   </div>
-                  <CardTitle className="text-lg group-hover:text-primary transition-colors">
+                  <CardTitle className="text-base group-hover:text-primary transition-colors">
                     {cat.title}
                   </CardTitle>
                   <CardDescription className="text-xs pt-1">{cat.description}</CardDescription>

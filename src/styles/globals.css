@@ -72,13 +72,14 @@
   --font-heading: var(--font-geist-sans), var(--font-bengali), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
 
-  /* ── Border Radius (Refined, crisp architectural radius) ── */
+  /* ── Border Radius (Restrained institutional scale) ── */
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-xl: 12px;
-  --radius-2xl: 14px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
 
   /* ── Semantic Status Colors ── */
   --color-success: var(--success);
@@ -133,33 +134,33 @@
   --muted-foreground: #6B7280;
   --disabled-text: #9CA3AF;
 
-  /* Primary (Modern Royal Blue #1D58D8 — Authoritative, Clean, Gradient-Free) */
-  --primary: #1D58D8;
-  --primary-hover: #1647B3;
-  --primary-soft: #EFF4FE;
-  --primary-pale: #F5F8FF;
+  /* Primary (Authoritative Deep Slate Charcoal #0F172A — Clean, Institutional, Gradient-Free) */
+  --primary: #0F172A;
+  --primary-hover: #1E293B;
+  --primary-soft: #F1F5F9;
+  --primary-pale: #F8FAFC;
   --primary-foreground: #FFFFFF;
 
   /* Secondary (Warm Charcoal / Slate) */
-  --secondary: #374151;
-  --secondary-hover: #1F2937;
-  --secondary-soft: #F3F4F6;
+  --secondary: #475569;
+  --secondary-hover: #334155;
+  --secondary-soft: #F1F5F9;
   --secondary-foreground: #FFFFFF;
 
-  /* Accent (Soft royal blue interactive hover for dropdowns, selects, menus) */
-  --accent: #EFF4FE;
-  --accent-foreground: #1D58D8;
+  /* Accent (Neutral slate interactive hover for dropdowns, selects, menus) */
+  --accent: #F1F5F9;
+  --accent-foreground: #0F172A;
 
   /* Hairline Borders & Inputs */
-  --border: #E5E7EB;
-  --border-strong: #D1D5DB;
-  --divider: #E5E7EB;
-  --input: #E5E7EB;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --divider: #E2E8F0;
+  --input: #E2E8F0;
 
   /* Focus Ring */
-  --ring: #1D58D8;
-  --focus: #1D58D8;
-  --focus-border: #1D58D8;
+  --ring: #0F172A;
+  --focus: #0F172A;
+  --focus-border: #0F172A;
 
   /* Status Tokens */
   --success: #15803D;
@@ -187,29 +188,29 @@
   --info-soft: #F0F9FF;
   --info-pale: #E0F2FE;
 
-  /* Sidebar Tokens (Clean Crisp Royal Theme) */
+  /* Sidebar Tokens (Clean Institutional Slate) */
   --sidebar: #FFFFFF;
-  --sidebar-foreground: #111827;
-  --sidebar-text: #4B5563;
-  --sidebar-icons: #6B7280;
-  --sidebar-primary: #1D58D8;
+  --sidebar-foreground: #0F172A;
+  --sidebar-text: #475569;
+  --sidebar-icons: #64748B;
+  --sidebar-primary: #0F172A;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-active: #EFF4FE;
-  --sidebar-hover: #F3F4F6;
-  --sidebar-accent: #F3F4F6;
-  --sidebar-accent-foreground: #111827;
-  --sidebar-border: #E5E7EB;
-  --sidebar-ring: #1D58D8;
+  --sidebar-active: #F1F5F9;
+  --sidebar-hover: #F8FAFC;
+  --sidebar-accent: #F1F5F9;
+  --sidebar-accent-foreground: #0F172A;
+  --sidebar-border: #E2E8F0;
+  --sidebar-ring: #0F172A;
 
-  /* Charts */
-  --chart-1: #1D58D8;
-  --chart-2: #15803D;
-  --chart-3: #D97706;
-  --chart-4: #475569;
-  --chart-5: #C2410C;
-  --chart-6: #0D9488;
-  --chart-7: #1F2937;
-  --chart-8: #6B7280;
+  /* Charts (Subdued, Cohesive Slate with Semantic Accents) */
+  --chart-1: #0F172A;
+  --chart-2: #334155;
+  --chart-3: #64748B;
+  --chart-4: #94A3B8;
+  --chart-5: #CBD5E1;
+  --chart-6: #15803D;
+  --chart-7: #B45309;
+  --chart-8: #DC2626;
 }
 
 /* ═══════════════════════════════════════
@@ -234,22 +235,22 @@
   --muted-foreground: #9CA3AF;
   --disabled-text: #4B5563;
 
-  /* Primary (Luminous Royal Blue) */
-  --primary: #3B82F6;
-  --primary-hover: #1D58D8;
-  --primary-soft: rgba(29, 88, 216, 0.16);
-  --primary-pale: rgba(29, 88, 216, 0.08);
-  --primary-foreground: #FFFFFF;
+  /* Primary (Crisp Minimal Light Slate) */
+  --primary: #F8FAFC;
+  --primary-hover: #E2E8F0;
+  --primary-soft: rgba(241, 245, 249, 0.08);
+  --primary-pale: rgba(241, 245, 249, 0.04);
+  --primary-foreground: #0F172A;
 
   /* Secondary (Refined Slate-Gray) */
-  --secondary: #9CA3AF;
-  --secondary-hover: #D1D5DB;
-  --secondary-soft: rgba(156, 163, 175, 0.14);
+  --secondary: #94A3B8;
+  --secondary-hover: #CBD5E1;
+  --secondary-soft: rgba(148, 163, 184, 0.12);
   --secondary-foreground: #FFFFFF;
 
   /* Accent (Soft elevated hover for dropdowns, selects, menus) */
-  --accent: #1D2634;
-  --accent-foreground: #F3F4F6;
+  --accent: #1E293B;
+  --accent-foreground: #F8FAFC;
 
   /* Borders & Inputs — Subtle dark slate lines */
   --border: #232E3E;
@@ -258,9 +259,9 @@
   --input: #1D2634;
 
   /* Focus Ring */
-  --ring: #3B82F6;
-  --focus: #3B82F6;
-  --focus-border: #60A5FA;
+  --ring: #94A3B8;
+  --focus: #94A3B8;
+  --focus-border: #CBD5E1;
 
   /* Status Tokens */
   --success: #22C55E;
@@ -290,27 +291,27 @@
 
   /* Sidebar Tokens (Soft Slate Charcoal Theme) */
   --sidebar: #0D1016;
-  --sidebar-foreground: #F3F4F6;
-  --sidebar-text: #9CA3AF;
-  --sidebar-icons: #6B7280;
-  --sidebar-primary: #3B82F6;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-active: rgba(29, 88, 216, 0.16);
-  --sidebar-hover: #151B24;
-  --sidebar-accent: #151B24;
-  --sidebar-accent-foreground: #F3F4F6;
+  --sidebar-foreground: #F8FAFC;
+  --sidebar-text: #94A3B8;
+  --sidebar-icons: #64748B;
+  --sidebar-primary: #F8FAFC;
+  --sidebar-primary-foreground: #0F172A;
+  --sidebar-active: rgba(248, 250, 252, 0.08);
+  --sidebar-hover: #161D27;
+  --sidebar-accent: #161D27;
+  --sidebar-accent-foreground: #F8FAFC;
   --sidebar-border: #1E2634;
-  --sidebar-ring: #3B82F6;
+  --sidebar-ring: #94A3B8;
 
   /* Charts */
-  --chart-1: #3B82F6;
-  --chart-2: #22C55E;
-  --chart-3: #F59E0B;
-  --chart-4: #94A3B8;
-  --chart-5: #FB923C;
-  --chart-6: #14B8A6;
-  --chart-7: #CBD5E1;
-  --chart-8: #6B7280;
+  --chart-1: #F8FAFC;
+  --chart-2: #CBD5E1;
+  --chart-3: #94A3B8;
+  --chart-4: #64748B;
+  --chart-5: #475569;
+  --chart-6: #22C55E;
+  --chart-7: #F59E0B;
+  --chart-8: #F87171;
 }
 
 /* ═══════════════════════════════════════

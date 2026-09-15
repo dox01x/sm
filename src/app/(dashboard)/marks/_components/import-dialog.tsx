@@ -127,14 +127,14 @@ const ImportDialog = React.memo(function ImportDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-card rounded-xl border-border shadow-lg sm:max-w-[500px]">
+            <DialogContent className="bg-card rounded-lg border-border shadow-lg sm:max-w-[500px]">
                 <DialogHeader>
                     <DialogTitle>Import Marks</DialogTitle>
                 </DialogHeader>
                 <Tabs defaultValue="csv" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2 bg-muted rounded-xl p-1 h-11">
-                        <TabsTrigger value="csv" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-xs">CSV File</TabsTrigger>
-                        <TabsTrigger value="sheets" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-xs">Google Sheets</TabsTrigger>
+                    <TabsList className="grid w-full grid-cols-2 bg-muted rounded-lg p-1 h-10">
+                        <TabsTrigger value="csv" className="rounded-md data-[state=active]:bg-card data-[state=active]:shadow-xs text-xs font-medium">CSV File</TabsTrigger>
+                        <TabsTrigger value="sheets" className="rounded-md data-[state=active]:bg-card data-[state=active]:shadow-xs text-xs font-medium">Google Sheets</TabsTrigger>
                     </TabsList>
 
                     {/* ── CSV Tab ── */}
@@ -152,7 +152,7 @@ const ImportDialog = React.memo(function ImportDialog({
                                 variant="outline"
                                 size="sm"
                                 onClick={downloadSampleCSV}
-                                className="absolute top-4 right-4 rounded-lg bg-muted border-0 hover:bg-muted/80"
+                                className="absolute top-4 right-4 rounded-md bg-muted border-0 hover:bg-muted/80"
                                 title="Download a sample CSV with student rolls"
                             >
                                 <DownloadSimple size={14} strokeWidth={1.5} className="mr-1" />
@@ -183,7 +183,7 @@ const ImportDialog = React.memo(function ImportDialog({
                                     if (match) val = match[1];
                                     onSheetsFormChange({ ...sheetsForm, sheetId: val });
                                 }}
-                                className="h-11 rounded-xl bg-muted border-0 focus-visible:ring-1 focus-visible:ring-ring/30 px-4"
+                                className="h-9 rounded-md bg-background border border-input px-3 text-sm"
                             />
                             <Input
                                 placeholder="Range (e.g. A1:C50)"
@@ -191,7 +191,7 @@ const ImportDialog = React.memo(function ImportDialog({
                                 onChange={(e) =>
                                     onSheetsFormChange({ ...sheetsForm, range: e.target.value })
                                 }
-                                className="h-11 rounded-xl bg-muted border-0 focus-visible:ring-1 focus-visible:ring-ring/30 px-4"
+                                className="h-9 rounded-md bg-background border border-input px-3 text-sm"
                             />
 
                             {/* Auto-sync toggle */}
@@ -217,7 +217,7 @@ const ImportDialog = React.memo(function ImportDialog({
                                 <Button
                                     variant={autoSyncEnabled ? "secondary" : "outline"}
                                     size="sm"
-                                    className={`h-7 px-2 text-xs ${
+                                    className={`h-7 px-2 text-xs rounded-md ${
                                         autoSyncEnabled
                                             ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 border-emerald-200"
                                             : ""
@@ -243,9 +243,9 @@ const ImportDialog = React.memo(function ImportDialog({
                             </div>
                             <div className="flex gap-2">
                                 <DialogClose asChild>
-                                    <Button variant="ghost" size="sm" className="rounded-xl">Cancel</Button>
+                                    <Button variant="ghost" size="sm" className="rounded-md">Cancel</Button>
                                 </DialogClose>
-                                <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading} className="bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 shadow-none font-semibold transition-all duration-200">
+                                <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading} className="rounded-md shadow-xs font-semibold">
                                     {sheetsLoading ? "…" : "Import Now"}
                                 </Button>
                             </div>

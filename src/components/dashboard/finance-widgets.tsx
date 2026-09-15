@@ -99,10 +99,10 @@ export function FinanceWidgets({
               <div className="flex items-center gap-3">
                 <div className="hidden sm:flex items-center gap-3 text-xs font-mono text-muted-foreground">
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#15803D] dark:bg-[#22C55E] inline-block" /> Cash
+                    <span className="h-2 w-2 rounded-full bg-foreground inline-block" /> Cash
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#1D58D8] dark:bg-[#3B82F6] inline-block" /> Online
+                    <span className="h-2 w-2 rounded-full bg-muted-foreground inline-block" /> Online
                   </span>
                 </div>
                 <Button variant="outline" size="xs" asChild className="gap-1 font-medium">
@@ -134,12 +134,12 @@ export function FinanceWidgets({
                   >
                     <defs>
                       <linearGradient id="colorCashMinimal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#15803D" stopOpacity={0.15} />
-                        <stop offset="95%" stopColor="#15803D" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="var(--foreground)" stopOpacity={0.12} />
+                        <stop offset="95%" stopColor="var(--foreground)" stopOpacity={0.0} />
                       </linearGradient>
                       <linearGradient id="colorOnlineMinimal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1D58D8" stopOpacity={0.15} />
-                        <stop offset="95%" stopColor="#1D58D8" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="var(--muted-foreground)" stopOpacity={0.15} />
+                        <stop offset="95%" stopColor="var(--muted-foreground)" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} opacity={0.6} />
@@ -164,7 +164,7 @@ export function FinanceWidgets({
                     <Area
                       type="monotone"
                       dataKey="cash"
-                      stroke="#15803D"
+                      stroke="var(--foreground)"
                       strokeWidth={1.8}
                       fillOpacity={1}
                       fill="url(#colorCashMinimal)"
@@ -172,7 +172,7 @@ export function FinanceWidgets({
                     <Area
                       type="monotone"
                       dataKey="online"
-                      stroke="#1D58D8"
+                      stroke="var(--muted-foreground)"
                       strokeWidth={1.8}
                       fillOpacity={1}
                       fill="url(#colorOnlineMinimal)"
@@ -207,12 +207,12 @@ export function FinanceWidgets({
               </div>
               <div className="w-full h-2 rounded-full bg-muted overflow-hidden flex">
                 <div
-                  className="h-full bg-[#15803D] dark:bg-[#22C55E] transition-all duration-500"
+                  className="h-full bg-foreground transition-all duration-500"
                   style={{ width: `${cashPct}%` }}
                   title={`Cash: BDT ${cashCollection.toLocaleString()} (${cashPct}%)`}
                 />
                 <div
-                  className="h-full bg-[#1D58D8] dark:bg-[#3B82F6] transition-all duration-500"
+                  className="h-full bg-muted-foreground/60 transition-all duration-500"
                   style={{ width: `${onlinePct}%` }}
                   title={`Online: BDT ${onlineCollection.toLocaleString()} (${onlinePct}%)`}
                 />

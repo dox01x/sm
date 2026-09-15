@@ -1404,37 +1404,37 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-card p-4 rounded-2xl border border-border">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
                 <Select value={selectedExam} onValueChange={setSelectedExam}>
-                    <SelectTrigger className="w-full sm:w-[200px] h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                    <SelectTrigger className="w-full sm:w-[200px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                         <SelectValue placeholder="Select Exam" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-border shadow-md">
-                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-lg">{e.name}</SelectItem>)}
+                    <SelectContent className="rounded-md border-border shadow-md">
+                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-sm text-xs">{e.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedDate} onValueChange={setSelectedDate} disabled={!selectedExam || availableDates.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[180px] h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                    <SelectTrigger className="w-full sm:w-[180px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                         <SelectValue placeholder="Select Date" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-border shadow-md">
+                    <SelectContent className="rounded-md border-border shadow-md">
                         {availableDates.map(d => (
-                            <SelectItem key={d} value={d} className="rounded-lg">{formatDate(d)}</SelectItem>
+                            <SelectItem key={d} value={d} className="rounded-sm text-xs">{formatDate(d)}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedDate || availableShifts.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[260px] h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                    <SelectTrigger className="w-full sm:w-[260px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                         <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-border shadow-md">
+                    <SelectContent className="rounded-md border-border shadow-md">
                         {availableShifts.map((s, idx) => {
                             const sTimes = s.split("||");
                             const timeStr = sTimes[0] && sTimes[1] ? ` (${formatTime(sTimes[0])} – ${formatTime(sTimes[1])})` : "";
                             return (
-                                <SelectItem key={s} value={s} className="rounded-lg">
+                                <SelectItem key={s} value={s} className="rounded-sm text-xs">
                                     {getShiftName(s, idx)}{timeStr}
                                 </SelectItem>
                             );
@@ -1447,27 +1447,27 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                         <Button
                             variant="outline"
                             onClick={handlePrint}
-                            className="w-full sm:w-auto h-11 rounded-xl font-semibold shadow-none border-border transition-all duration-200 gap-2"
+                            className="w-full sm:w-auto h-9 rounded-md font-semibold text-xs shadow-none border-border transition-all duration-200 gap-1.5"
                         >
-                            <Printer className="h-4 w-4" /> Print Shift Duty List
+                            <Printer className="h-3.5 w-3.5" /> Print Shift Duty List
                         </Button>
                     )}
                     {selectedExam && (
                         <Button
                             variant="outline"
                             onClick={handlePrintTotalDutyCounts}
-                            className="w-full sm:w-auto h-11 rounded-xl font-semibold shadow-none border-border transition-all duration-200 gap-2"
+                            className="w-full sm:w-auto h-9 rounded-md font-semibold text-xs shadow-none border-border transition-all duration-200 gap-1.5"
                             title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts Report"}
                         >
-                            <Printer className="h-4 w-4" /> {hasDutyRate ? "Print Duty Bill" : "Print Total Duties"}
+                            <Printer className="h-3.5 w-3.5" /> {hasDutyRate ? "Print Duty Bill" : "Print Total Duties"}
                         </Button>
                     )}
                     <Button 
                         onClick={handleSave} 
                         disabled={!selectedShift || saving}
-                        className="w-full sm:w-auto h-11 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold shadow-none transition-all duration-200"
+                        className="w-full sm:w-auto h-9 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-semibold text-xs shadow-none transition-all duration-200"
                     >
-                        <Save className="mr-2 h-4 w-4" /> Save Duties
+                        <Save className="mr-1.5 h-3.5 w-3.5" /> Save Duties
                     </Button>
                 </div>
             </div>
@@ -1773,7 +1773,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
             {/* Individual Teacher Duty Schedule Modal */}
             <Dialog open={!!selectedTeacherForModal} onOpenChange={(open) => !open && setSelectedTeacherForModal(null)}>
-                <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 overflow-hidden rounded-2xl border-border shadow-2xl">
+                <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 overflow-hidden rounded-lg border-border shadow-lg">
                     {selectedTeacherForModal && (() => {
                         const t = selectedTeacherForModal;
                         const tDuties = getTeacherDuties(t.id);

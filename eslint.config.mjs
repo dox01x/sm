@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/lib/database.types.ts",
+    "school-management/**",
+    "sm/**",
   ]),
   {
     rules: {

@@ -678,8 +678,8 @@ export async function getFinanceMetrics(
   // Method Breakdown
   const methodTotal = cashCollection + onlineCollection;
   const methodDistribution = [
-    { name: "Cash", value: cashCollection, percentage: methodTotal > 0 ? Math.round((cashCollection / methodTotal) * 100) : 0, count: cashCount, color: "#15803D" },
-    { name: "Online / Bank", value: onlineCollection, percentage: methodTotal > 0 ? Math.round((onlineCollection / methodTotal) * 100) : 0, count: onlineCount, color: "#1D58D8" },
+    { name: "Cash", value: cashCollection, percentage: methodTotal > 0 ? Math.round((cashCollection / methodTotal) * 100) : 0, count: cashCount, color: "#0F172A" },
+    { name: "Online / Bank", value: onlineCollection, percentage: methodTotal > 0 ? Math.round((onlineCollection / methodTotal) * 100) : 0, count: onlineCount, color: "#64748B" },
   ];
 
   // Recent Transactions
@@ -779,12 +779,12 @@ export async function getAcademicMetrics(
   // Academic Grade Distribution (Official Scale: A+, A, A-, B, C, D, F)
   const gradeOrder = ["A+", "A", "A-", "B", "C", "D", "F"] as const;
   const gradeColors: Record<string, string> = {
-    "A+": "#15803D",
-    "A":  "#0F766E",
-    "A-": "#0284C7",
+    "A+": "#0F172A",
+    "A":  "#1E293B",
+    "A-": "#334155",
     "B":  "#475569",
-    "C":  "#D97706",
-    "D":  "#EA580C",
+    "C":  "#64748B",
+    "D":  "#94A3B8",
     "F":  "#DC2626",
   };
 

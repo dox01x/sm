@@ -604,7 +604,7 @@ export function StudentsView({
 
                 {/* Add / Edit Student Modal Dialog */}
                 <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingStudent(null); if (open) setTimeout(() => rollInputRef.current?.focus(), 100); }}>
-                    <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6">
+                    <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto rounded-lg p-4 sm:p-6">
                         <DialogHeader>
                             <DialogTitle className="text-lg sm:text-xl font-bold">{editingStudent ? "Edit Student Profile" : "Register New Student"}</DialogTitle>
                         </DialogHeader>
@@ -852,7 +852,7 @@ export function StudentsView({
                                                 key={opt.value}
                                                 type="button"
                                                 onClick={() => setForm({ ...form, group_name: opt.value })}
-                                                className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all text-center ${form.group_name === opt.value ? "bg-primary text-primary-foreground border-primary shadow-xs" : "bg-muted/40 hover:bg-muted text-muted-foreground border-border"}`}
+                                                className={`px-3 py-2 rounded-md text-xs font-semibold border transition-all text-center ${form.group_name === opt.value ? "bg-primary text-primary-foreground border-primary shadow-xs" : "bg-muted/40 hover:bg-muted text-muted-foreground border-border"}`}
                                             >
                                                 {opt.label}
                                             </button>
@@ -888,7 +888,7 @@ export function StudentsView({
                     <DialogContent className="max-w-md">
                         <DialogHeader><DialogTitle>Transfer Student</DialogTitle></DialogHeader>
                         <div className="space-y-4 py-2">
-                            <div className="p-3 rounded-xl bg-muted/40 border border-border">
+                            <div className="p-3 rounded-lg bg-muted/40 border border-border">
                                 <p className="text-xs text-muted-foreground">Transferring</p>
                                 <p className="font-bold text-base text-foreground mt-0.5">{transferStudentRow?.name}</p>
                                 <p className="text-xs text-muted-foreground mt-1">Roll: {transferStudentRow?.roll}</p>
@@ -1000,7 +1000,7 @@ export function StudentsView({
                 {students.length > 0 && (
                     <Card className={`rounded-lg overflow-hidden border border-border shadow-xs transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
                         <CardContent className="p-0">
-                            <Table>
+                            <Table containerClassName="border-0 rounded-none bg-transparent">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead className="w-16 text-center">Roll</TableHead>

@@ -142,10 +142,10 @@ export function StaffProfileSheet({
                     ) : (
                         <div className="p-6 space-y-6">
                             {/* Header Card */}
-                            <div className="rounded-2xl border-0 bg-muted/50 p-5">
+                            <div className="rounded-lg border border-border/50 bg-muted/40 p-5">
                                 <div className="flex items-start justify-between gap-4 flex-wrap">
                                     <div className="flex items-center gap-4">
-                                        <div className="h-16 w-16 rounded-2xl flex items-center justify-center text-2xl font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                        <div className="h-14 w-14 rounded-lg flex items-center justify-center text-xl font-bold bg-primary-soft text-primary border border-primary/20">
                                             {staff.name.charAt(0).toUpperCase()}
                                         </div>
                                         <div>

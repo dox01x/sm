@@ -47,7 +47,6 @@ import {
     Trash2,
     Check,
     Search,
-    Sparkles,
     BookOpen,
     Coins,
     FileCheck,
@@ -59,6 +58,7 @@ import {
     CalendarDays,
     Wallet,
     UserCog,
+    Sparkles,
     Zap,
     Image as ImageIcon,
 } from "lucide-react";

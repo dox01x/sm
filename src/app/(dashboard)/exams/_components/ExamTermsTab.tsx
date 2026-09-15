@@ -414,7 +414,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
         return (
             <div
                 key={exam.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between rounded-xl border border-border bg-card p-3.5 group hover:border-primary/40 hover:bg-muted/30 transition-all duration-200 gap-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between rounded-lg border border-border bg-card p-3 group hover:border-primary/40 hover:bg-muted/30 transition-all duration-200 gap-3"
             >
                 <div className="flex items-center gap-3">
                     <Badge variant="outline" className={`text-[10px] rounded-md uppercase tracking-wider ${getTypeBadgeStyle(exam.exam_type)}`}>
@@ -486,15 +486,15 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
     return (
         <div className="space-y-6">
             {/* Top Filter & Creation Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-2xl border border-border">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
                 <div className="flex items-center gap-2.5 flex-wrap flex-1">
                     {/* Search */}
                     <div className="relative w-full sm:w-56">
-                        <Search size={14} className="absolute left-3 top-3 text-muted-foreground" />
+                        <Search size={14} className="absolute left-3 top-2.5 text-muted-foreground" />
                         <Input
                             type="search"
                             placeholder="Search exams..."
-                            className="pl-9 h-9.5 text-xs rounded-xl bg-muted/40 border-border/80"
+                            className="pl-9 h-9 text-xs rounded-md bg-muted/40 border-border/80"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -502,10 +502,10 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                     {/* Type Filter */}
                     <Select value={typeFilter} onValueChange={setTypeFilter}>
-                        <SelectTrigger className="h-9.5 w-[140px] text-xs font-semibold rounded-xl bg-muted/40 border-border/80">
+                        <SelectTrigger className="h-9 w-[140px] text-xs font-medium rounded-md bg-muted/40 border-border/80">
                             <SelectValue placeholder="Exam Type" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl border-border shadow-md">
+                        <SelectContent className="rounded-md border-border shadow-md">
                             <SelectItem value="all" className="text-xs font-medium">All Types</SelectItem>
                             <SelectItem value="semester" className="text-xs font-medium">Semester</SelectItem>
                             <SelectItem value="mct" className="text-xs font-medium">MCT</SelectItem>
@@ -515,10 +515,10 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                     {/* Term Filter */}
                     <Select value={termFilter} onValueChange={setTermFilter}>
-                        <SelectTrigger className="h-9.5 w-[130px] text-xs font-semibold rounded-xl bg-muted/40 border-border/80">
+                        <SelectTrigger className="h-9 w-[130px] text-xs font-medium rounded-md bg-muted/40 border-border/80">
                             <SelectValue placeholder="Term" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl border-border shadow-md">
+                        <SelectContent className="rounded-md border-border shadow-md">
                             <SelectItem value="all" className="text-xs font-medium">All Terms</SelectItem>
                             <SelectItem value="1" className="text-xs font-medium">Term 1</SelectItem>
                             <SelectItem value="2" className="text-xs font-medium">Term 2</SelectItem>
@@ -530,7 +530,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                 {/* Add Exam Button */}
                 <Button
-                    className="bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 font-bold text-xs h-9.5 px-4 shadow-none gap-1.5 self-end sm:self-center"
+                    className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 font-semibold text-xs h-9 px-3.5 shadow-none gap-1.5 self-end sm:self-center"
                     onClick={() => {
                         setForm({ name: "", exam_type: "semester", term: 1 });
                         setNameError("");
@@ -544,22 +544,22 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
             {/* Empty State */}
             {exams.length === 0 && !loading ? (
-                <Card className="bg-transparent rounded-2xl border-2 border-dashed border-border p-12 text-center shadow-none">
-                    <CardContent className="py-8 space-y-3">
-                        <div className="h-12 w-12 rounded-xl flex items-center justify-center mx-auto text-muted-foreground/40 bg-muted">
-                            <ClipboardText size={28} strokeWidth={1.2} />
+                <Card className="bg-transparent rounded-lg border-2 border-dashed border-border p-10 text-center shadow-none">
+                    <CardContent className="py-6 space-y-3">
+                        <div className="h-10 w-10 rounded-md flex items-center justify-center mx-auto text-muted-foreground/40 bg-muted">
+                            <ClipboardText size={24} strokeWidth={1.2} />
                         </div>
-                        <h3 className="font-semibold text-lg text-foreground">No exams configured</h3>
+                        <h3 className="font-semibold text-base text-foreground">No exams configured</h3>
                         <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                             Add terms and examination cycles such as MCTs, Semester exams, or Annual exams.
                         </p>
                     </CardContent>
                 </Card>
             ) : filteredExams.length === 0 ? (
-                <Card className="bg-transparent rounded-2xl border-2 border-dashed border-border p-12 text-center shadow-none">
-                    <CardContent className="py-8 space-y-2">
-                        <Filter size={28} strokeWidth={1.2} className="text-muted-foreground/40 mx-auto" />
-                        <h3 className="font-semibold text-base text-foreground">No matching exams</h3>
+                <Card className="bg-transparent rounded-lg border-2 border-dashed border-border p-10 text-center shadow-none">
+                    <CardContent className="py-6 space-y-2">
+                        <Filter size={24} strokeWidth={1.2} className="text-muted-foreground/40 mx-auto" />
+                        <h3 className="font-semibold text-sm text-foreground">No matching exams</h3>
                         <p className="text-xs text-muted-foreground">Try adjusting your search query or filter criteria.</p>
                     </CardContent>
                 </Card>
@@ -567,12 +567,12 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                 <div className="space-y-4">
                     {/* Render standard Term Groups (Term 1, 2, 3) */}
                     {termGroups.map(({ term, mct, semester, others }) => (
-                        <Card key={term} className="bg-card rounded-2xl border-border shadow-none overflow-hidden">
+                        <Card key={term} className="bg-card rounded-lg border-border shadow-none overflow-hidden">
                             <CardHeader className="py-3 px-4 bg-muted/20 border-b border-border flex flex-row items-center justify-between">
-                                <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                                     <span>Term {term} Examination Series</span>
                                 </CardTitle>
-                                <Badge variant="secondary" className="text-[10px] font-bold">
+                                <Badge variant="secondary" className="text-[10px] font-semibold rounded-md">
                                     {[mct, semester, ...others].filter(Boolean).length} Exams
                                 </Badge>
                             </CardHeader>
@@ -594,12 +594,12 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                     {/* Render Standalone Exams if any */}
                     {standaloneExams.length > 0 && (
-                        <Card className="bg-card rounded-2xl border-border shadow-none overflow-hidden">
+                        <Card className="bg-card rounded-lg border-border shadow-none overflow-hidden">
                             <CardHeader className="py-3 px-4 bg-muted/20 border-b border-border flex flex-row items-center justify-between">
-                                <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Standalone &amp; Custom Exams
                                 </CardTitle>
-                                <Badge variant="secondary" className="text-[10px] font-bold">
+                                <Badge variant="secondary" className="text-[10px] font-semibold rounded-md">
                                     {standaloneExams.length} Exams
                                 </Badge>
                             </CardHeader>
@@ -622,7 +622,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     }
                 }}
             >
-                <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogContent className="sm:max-w-md rounded-lg">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold">
                             {editingExam ? "Edit Exam" : "Create New Exam"}
@@ -649,7 +649,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                     setForm({ ...form, name: e.target.value });
                                     if (nameError) setNameError("");
                                 }}
-                                className={`h-10 rounded-xl ${nameError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+                                className={`h-9 rounded-md text-xs ${nameError ? "border-destructive focus-visible:ring-destructive" : ""}`}
                             />
                             {nameError && (
                                 <p className="text-[11px] text-destructive font-medium">{nameError}</p>
@@ -663,10 +663,10 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                     value={form.exam_type}
                                     onValueChange={(v) => setForm({ ...form, exam_type: v })}
                                 >
-                                    <SelectTrigger className="h-10 rounded-xl bg-muted/40 font-medium text-xs">
+                                    <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-border shadow-md">
+                                    <SelectContent className="rounded-md border-border shadow-md">
                                         <SelectItem value="semester" className="text-xs font-medium">Semester</SelectItem>
                                         <SelectItem value="mct" className="text-xs font-medium">MCT</SelectItem>
                                         <SelectItem value="standalone" className="text-xs font-medium">Standalone</SelectItem>
@@ -681,10 +681,10 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                         value={(form.term || 1).toString()}
                                         onValueChange={(v) => setForm({ ...form, term: parseInt(v, 10) })}
                                     >
-                                        <SelectTrigger className="h-10 rounded-xl bg-muted/40 font-medium text-xs">
+                                        <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
-                                        <SelectContent className="rounded-xl border-border shadow-md">
+                                        <SelectContent className="rounded-md border-border shadow-md">
                                             <SelectItem value="1" className="text-xs font-medium">1st Term</SelectItem>
                                             <SelectItem value="2" className="text-xs font-medium">2nd Term</SelectItem>
                                             <SelectItem value="3" className="text-xs font-medium">3rd Term</SelectItem>
@@ -694,7 +694,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                             ) : (
                                 <div className="space-y-1.5">
                                     <Label className="text-xs font-semibold text-muted-foreground">Scope</Label>
-                                    <div className="h-10 rounded-xl bg-muted/40 border border-border flex items-center px-3 text-xs text-muted-foreground font-medium">
+                                    <div className="h-9 rounded-md bg-muted/40 border border-border flex items-center px-3 text-xs text-muted-foreground font-medium">
                                         Independent Exam
                                     </div>
                                 </div>
@@ -706,7 +706,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    className="border-border text-foreground font-semibold rounded-xl text-xs"
+                                    className="border-border text-foreground font-semibold rounded-md text-xs"
                                 >
                                     Cancel
                                 </Button>
@@ -714,7 +714,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                             <Button
                                 type="submit"
                                 disabled={submitting}
-                                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-bold text-xs shadow-none"
+                                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md font-semibold text-xs shadow-none"
                             >
                                 {submitting ? "Saving..." : editingExam ? "Update Exam" : "Create Exam"}
                             </Button>
@@ -725,7 +725,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
             {/* Dialog: Duplicate / Clone Exam */}
             <Dialog open={cloneDialogOpen} onOpenChange={setCloneDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogContent className="sm:max-w-md rounded-lg">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Copy size={18} className="text-primary" /> Duplicate Exam
@@ -742,7 +742,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                 placeholder='e.g., "2nd MCT", "2nd Semester Exam"'
                                 value={cloneForm.name}
                                 onChange={(e) => setCloneForm({ ...cloneForm, name: e.target.value })}
-                                className="h-10 rounded-xl text-xs font-medium"
+                                className="h-9 rounded-md text-xs font-medium"
                             />
                         </div>
 
@@ -753,10 +753,10 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                     value={cloneForm.exam_type}
                                     onValueChange={(v) => setCloneForm({ ...cloneForm, exam_type: v })}
                                 >
-                                    <SelectTrigger className="h-10 rounded-xl bg-muted/40 font-medium text-xs">
+                                    <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-border shadow-md">
+                                    <SelectContent className="rounded-md border-border shadow-md">
                                         <SelectItem value="semester" className="text-xs font-medium">Semester</SelectItem>
                                         <SelectItem value="mct" className="text-xs font-medium">MCT</SelectItem>
                                         <SelectItem value="standalone" className="text-xs font-medium">Standalone</SelectItem>
@@ -773,10 +773,10 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                             setCloneForm({ ...cloneForm, term: parseInt(v, 10) })
                                         }
                                     >
-                                        <SelectTrigger className="h-10 rounded-xl bg-muted/40 font-medium text-xs">
+                                        <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
-                                        <SelectContent className="rounded-xl border-border shadow-md">
+                                        <SelectContent className="rounded-md border-border shadow-md">
                                             <SelectItem value="1" className="text-xs font-medium">1st Term</SelectItem>
                                             <SelectItem value="2" className="text-xs font-medium">2nd Term</SelectItem>
                                             <SelectItem value="3" className="text-xs font-medium">3rd Term</SelectItem>
@@ -787,19 +787,19 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                         </div>
 
                         {/* Copy Subject Configuration Checkbox */}
-                        <div className="flex items-start space-x-2.5 p-3 rounded-xl bg-muted/30 border border-border">
+                        <div className="flex items-start space-x-2.5 p-3 rounded-md bg-muted/30 border border-border">
                             <Checkbox
                                 id="clone-subjects-check"
                                 checked={cloneForm.copySubjectConfig}
                                 onCheckedChange={(c) =>
                                     setCloneForm({ ...cloneForm, copySubjectConfig: Boolean(c) })
                                 }
-                                className="mt-0.5 rounded-md"
+                                className="mt-0.5 rounded"
                             />
                             <div className="space-y-0.5">
                                 <label
                                     htmlFor="clone-subjects-check"
-                                    className="text-xs font-bold leading-none cursor-pointer text-foreground"
+                                    className="text-xs font-semibold leading-none cursor-pointer text-foreground"
                                 >
                                     Copy Subject Configuration
                                 </label>
@@ -814,14 +814,14 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                         <Button
                             variant="outline"
                             onClick={() => setCloneDialogOpen(false)}
-                            className="rounded-xl text-xs font-semibold"
+                            className="rounded-md text-xs font-semibold"
                         >
                             Cancel
                         </Button>
                         <Button
                             onClick={handleCloneSave}
                             disabled={cloning || !cloneForm.name.trim()}
-                            className="rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90"
+                            className="rounded-md text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {cloning ? "Cloning..." : "Create Duplicated Exam"}
                         </Button>
@@ -836,7 +836,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     if (!open) setDeleteModalState((prev) => ({ ...prev, open: false, exam: null }));
                 }}
             >
-                <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogContent className="sm:max-w-md rounded-lg">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2 text-destructive">
                             <AlertTriangle size={18} /> Delete &quot;{deleteModalState.exam?.name}&quot;?
@@ -852,8 +852,8 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                 Checking dependent marks and schedules...
                             </div>
                         ) : hasActiveDangerInDeletion ? (
-                            <div className="p-3.5 rounded-xl bg-destructive/10 border border-destructive/20 space-y-2 text-xs">
-                                <p className="font-bold text-destructive flex items-center gap-1.5">
+                            <div className="p-3.5 rounded-md bg-destructive/10 border border-destructive/20 space-y-2 text-xs">
+                                <p className="font-semibold text-destructive flex items-center gap-1.5">
                                     <AlertTriangle size={14} /> Warning: Linked Academic Data Found
                                 </p>
                                 <div className="space-y-1 text-muted-foreground">
@@ -898,14 +898,14 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                         <Button
                             variant="outline"
                             onClick={() => setDeleteModalState((prev) => ({ ...prev, open: false, exam: null }))}
-                            className="rounded-xl text-xs font-semibold"
+                            className="rounded-md text-xs font-semibold"
                         >
                             Cancel
                         </Button>
                         <Button
                             variant="destructive"
                             onClick={executeDelete}
-                            className="rounded-xl text-xs font-bold"
+                            className="rounded-md text-xs font-semibold"
                         >
                             Confirm Delete
                         </Button>

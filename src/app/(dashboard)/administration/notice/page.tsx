@@ -194,22 +194,22 @@ body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
                 title="Notice Board"
                 subtitle="Create and manage notices for students, parents, and teachers."
                 actions={
-                    <Button onClick={openAddDialog} className="bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 font-bold h-11 px-6 shadow-none">
-                        <Plus size={16} strokeWidth={2} className="mr-2" /> New Notice
+                    <Button onClick={openAddDialog} className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 font-semibold text-xs h-9 px-4 shadow-none">
+                        <Plus size={15} strokeWidth={2} className="mr-1.5" /> New Notice
                     </Button>
                 }
             />
 
-            <div className="bg-card rounded-2xl border border-border shadow-none p-4">
+            <div className="bg-card rounded-lg border border-border shadow-none p-3 sm:p-4">
                 <div className="flex items-center gap-3">
                     <div>
-                        <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold px-1 mb-1.5">Audience</p>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1 mb-1.5">Audience</p>
                         <Select value={filterAudience} onValueChange={setFilterAudience}>
-                            <SelectTrigger className="w-[160px] h-11 rounded-xl border-0 bg-muted shadow-none font-bold text-foreground focus:ring-1 focus:ring-ring/30">
+                            <SelectTrigger className="w-[160px] h-9 rounded-md border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
                                 <SelectValue placeholder="Filter by audience" />
                             </SelectTrigger>
-                            <SelectContent className="border-border rounded-xl shadow-md">
-                                {AUDIENCES.map((a) => (<SelectItem key={a.value} value={a.value} className="rounded-lg font-medium">{a.label}</SelectItem>))}
+                            <SelectContent className="border-border rounded-md shadow-md">
+                                {AUDIENCES.map((a) => (<SelectItem key={a.value} value={a.value} className="rounded-sm text-xs font-medium">{a.label}</SelectItem>))}
                             </SelectContent>
                         </Select>
                     </div>
@@ -217,24 +217,24 @@ body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
             </div>
 
             {notices.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border p-12 text-center bg-card shadow-xs">
-                    <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-4 mx-auto">
-                        <Megaphone size={28} strokeWidth={1.8} />
+                <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card shadow-none">
+                    <div className="h-10 w-10 rounded-md bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
+                        <Megaphone size={20} strokeWidth={1.8} />
                     </div>
-                    <h3 className="font-bold text-foreground text-lg mb-1">No notices published</h3>
-                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-6">Create school-wide or group-specific circulars and announcements.</p>
-                    <Button onClick={openAddDialog} className="gap-2">
-                        <Plus size={16} /> New Notice
+                    <h3 className="font-semibold text-foreground text-base mb-1">No notices published</h3>
+                    <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">Create school-wide or group-specific circulars and announcements.</p>
+                    <Button onClick={openAddDialog} className="gap-1.5 text-xs h-9 rounded-md font-semibold">
+                        <Plus size={14} /> New Notice
                     </Button>
                 </div>
             ) : (
                 <div className="space-y-3">
                     {notices.map((n) => (
-                        <Card key={n.id} className="rounded-2xl border-border/80 shadow-xs bg-card hover:border-primary/40 transition-all">
+                        <Card key={n.id} className="rounded-lg border border-border shadow-none bg-card hover:border-primary/40 transition-all">
                             <CardHeader className="pb-2">
                                 <div className="flex items-start justify-between gap-3 flex-wrap">
                                     <div className="min-w-0 flex-1">
-                                        <CardTitle className="text-base font-semibold text-foreground truncate">{n.title}</CardTitle>
+                                        <CardTitle className="text-sm font-semibold text-foreground truncate">{n.title}</CardTitle>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
                                             Posted on {(() => { const _d = new Date(n.created_at); return `${_d.getDate().toString().padStart(2,'0')}/${(_d.getMonth()+1).toString().padStart(2,'0')}/${_d.getFullYear()}`; })()}
                                         </p>
@@ -242,27 +242,27 @@ body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                         <Badge
                                             variant={n.priority === "urgent" || n.priority === "high" ? "destructive" : "secondary"}
-                                            className="text-[10.5px] uppercase font-semibold"
+                                            className="text-[10px] uppercase font-semibold rounded-md"
                                         >
                                             {n.priority}
                                         </Badge>
-                                        <Badge variant="outline" className="text-[10.5px] uppercase font-semibold">
+                                        <Badge variant="outline" className="text-[10px] uppercase font-semibold rounded-md">
                                             {n.audience}
                                         </Badge>
                                     </div>
                                 </div>
                             </CardHeader>
-                            <CardContent className="pt-1 pb-4">
-                                <p className="text-sm text-muted-foreground whitespace-pre-wrap line-clamp-3 leading-relaxed">{n.content}</p>
-                                <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/50">
-                                    <Button variant="outline" size="xs" onClick={() => openEditDialog(n)}>
-                                        <Pencil size={13} className="mr-1.5" /> Edit
+                            <CardContent className="pt-1 pb-3 sm:pb-4">
+                                <p className="text-xs text-muted-foreground whitespace-pre-wrap line-clamp-3 leading-relaxed">{n.content}</p>
+                                <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-border/50">
+                                    <Button variant="outline" size="xs" className="rounded-md font-medium text-xs h-7 px-2.5" onClick={() => openEditDialog(n)}>
+                                        <Pencil size={12} className="mr-1" /> Edit
                                     </Button>
-                                    <Button variant="outline" size="xs" onClick={() => handlePrintNotice(n)}>
-                                        <Printer size={13} className="mr-1.5" /> Print
+                                    <Button variant="outline" size="xs" className="rounded-md font-medium text-xs h-7 px-2.5" onClick={() => handlePrintNotice(n)}>
+                                        <Printer size={12} className="mr-1" /> Print
                                     </Button>
-                                    <Button variant="ghost" size="xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive ml-auto" onClick={() => handleDelete(n.id)}>
-                                        <Trash size={13} className="mr-1.5" /> Delete
+                                    <Button variant="ghost" size="xs" className="rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive text-xs h-7 px-2.5 ml-auto" onClick={() => handleDelete(n.id)}>
+                                        <Trash size={12} className="mr-1" /> Delete
                                     </Button>
                                 </div>
                             </CardContent>
@@ -272,36 +272,36 @@ body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
             )}
 
             <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (open) setTimeout(() => document.getElementById("notice-title")?.focus(), 100); }}>
-                <DialogContent className="sm:max-w-lg border-border rounded-xl shadow-xl">
+                <DialogContent className="sm:max-w-lg border border-border rounded-lg shadow-lg">
                     <DialogHeader>
-                        <DialogTitle className="font-bold text-xl">{formData.id ? "Edit" : "Create"} Notice</DialogTitle>
+                        <DialogTitle className="font-bold text-base">{formData.id ? "Edit" : "Create"} Notice</DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-4 py-2">
+                    <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-3.5 py-2">
                         <div className="grid gap-1.5">
-                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold px-1">Title *</Label>
-                            <Input id="notice-title" value={formData.title} onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))} placeholder="Notice title" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+                            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Title *</Label>
+                            <Input id="notice-title" value={formData.title} onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))} placeholder="Notice title" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}} className="h-9 rounded-md border border-input bg-card font-medium text-xs text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
                         </div>
                         <div className="grid gap-1.5">
-                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold px-1">Content *</Label>
-                            <Textarea id="notice-content" value={formData.content} onChange={(e) => setFormData((p) => ({ ...p, content: e.target.value }))} placeholder="Write the notice content..." rows={5} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}} className="min-h-[120px] rounded-xl bg-muted border-0 font-medium text-foreground p-3 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none resize-none" />
+                            <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Content *</Label>
+                            <Textarea id="notice-content" value={formData.content} onChange={(e) => setFormData((p) => ({ ...p, content: e.target.value }))} placeholder="Write the notice content..." rows={5} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}} className="min-h-[100px] rounded-md border border-input bg-card font-normal text-xs text-foreground p-3 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none resize-none" />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="grid gap-1.5">
-                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold px-1">Audience</Label>
+                                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Audience</Label>
                                 <Select value={formData.audience} onValueChange={(v) => setFormData((p) => ({ ...p, audience: v }))}>
-                                    <SelectTrigger className="h-11 rounded-xl border-0 bg-muted font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-                                    <SelectContent className="border-border rounded-xl shadow-md">{AUDIENCES.map((a) => (<SelectItem key={a.value} value={a.value} className="rounded-lg font-medium">{a.label}</SelectItem>))}</SelectContent>
+                                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                                    <SelectContent className="border-border rounded-md shadow-md">{AUDIENCES.map((a) => (<SelectItem key={a.value} value={a.value} className="rounded-sm text-xs font-medium">{a.label}</SelectItem>))}</SelectContent>
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
-                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold px-1">Priority</Label>
+                                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Priority</Label>
                                 <Select value={formData.priority} onValueChange={(v) => setFormData((p) => ({ ...p, priority: v }))}>
-                                    <SelectTrigger className="h-11 rounded-xl border-0 bg-muted font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-                                    <SelectContent className="border-border rounded-xl shadow-md">{PRIORITIES.map((p) => (<SelectItem key={p.value} value={p.value} className="rounded-lg font-medium">{p.label}</SelectItem>))}</SelectContent>
+                                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                                    <SelectContent className="border-border rounded-md shadow-md">{PRIORITIES.map((p) => (<SelectItem key={p.value} value={p.value} className="rounded-sm text-xs font-medium">{p.label}</SelectItem>))}</SelectContent>
                                 </Select>
                             </div>
                         </div>
-                        <Button type="submit" disabled={submitting} className="mt-4 h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none">
+                        <Button type="submit" disabled={submitting} className="mt-3 h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-none">
                             {submitting ? "Saving..." : formData.id ? "Update Notice" : "Create Notice"}
                         </Button>
                     </form>

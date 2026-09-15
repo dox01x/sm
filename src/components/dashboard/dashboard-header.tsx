@@ -116,13 +116,13 @@ export function DashboardHeader({
 
         {/* Global Controls: Filters, Refresh, Export */}
         <div className="flex items-center gap-2 flex-wrap self-start md:self-auto">
-          {/* Class Filter (Optional) */}
+          {/* Class Filter */}
           {role !== "class_teacher" && classes && classes.length > 0 && (
             <Select
               value={selectedClassId || "all"}
               onValueChange={(val) => onClassChange(val === "all" ? undefined : val)}
             >
-              <SelectTrigger className="h-8.5 text-xs w-32 sm:w-36 bg-card border-border/80">
+              <SelectTrigger className="h-8.5 text-xs min-w-[130px] sm:min-w-[140px] bg-card border-border/80 px-2.5">
                 <Filter size={12} className="mr-1 text-muted-foreground shrink-0" />
                 <SelectValue placeholder="All Classes" />
               </SelectTrigger>
@@ -139,7 +139,7 @@ export function DashboardHeader({
 
           {/* Date Range Selector */}
           <Select value={range} onValueChange={(val) => onRangeChange(val as DateRangePreset)}>
-            <SelectTrigger className="h-8.5 text-xs w-32 sm:w-36 bg-card border-border/80">
+            <SelectTrigger className="h-8.5 text-xs min-w-[135px] sm:min-w-[145px] bg-card border-border/80 px-2.5">
               <Calendar size={12} className="mr-1 text-muted-foreground shrink-0" />
               <SelectValue>{RANGE_LABELS[range]}</SelectValue>
             </SelectTrigger>

@@ -147,10 +147,10 @@ export default function StaffPaySalaryPage() {
   if (lastSlip) {
     return (
       <div className="space-y-6 max-w-4xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4 duration-300">
-        <div className="bg-card border border-border rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+        <div className="bg-card border border-border rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-              <CheckCircle2 size={20} strokeWidth={2} />
+            <div className="w-9 h-9 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+              <CheckCircle2 size={18} strokeWidth={2} />
             </div>
             <div>
               <h1 className="text-base font-bold text-foreground tracking-tight">Staff Salary Paid Successfully</h1>
@@ -162,26 +162,25 @@ export default function StaffPaySalaryPage() {
             <Button
               variant="outline"
               onClick={() => setLastSlip(null)}
-              className="h-10 rounded-xl border-border bg-background hover:bg-muted text-foreground font-bold shadow-none px-5"
+              className="h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-4 text-xs"
             >
               Pay Another
             </Button>
             <Button
               onClick={handlePrintSlip}
-              className="h-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-none px-5"
+              className="h-9 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-medium shadow-none px-4 text-xs"
             >
-              <Printer size={16} strokeWidth={2} className="mr-2" /> Print Payslip
+              <Printer size={15} strokeWidth={2} className="mr-2" /> Print Payslip
             </Button>
           </div>
         </div>
 
-        <div className="bg-muted/40 p-4 sm:p-8 rounded-2xl border border-border flex justify-center">
+        <div className="bg-muted/40 p-4 sm:p-8 rounded-lg border border-border flex justify-center">
           <PrintSlip data={lastSlip} className="w-full max-w-2xl" />
         </div>
       </div>
     );
   }
-
 
   return (
     <div className="space-y-6">
@@ -193,62 +192,62 @@ export default function StaffPaySalaryPage() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <Card className="lg:col-span-5 shadow-none border border-border rounded-xl h-fit overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border">
-            <CardTitle className="text-lg font-bold text-foreground">Staff Salary Payment</CardTitle>
-            <CardDescription className="font-bold text-muted-foreground">Ensure staff has an active salary configuration</CardDescription>
+        <Card className="lg:col-span-5 shadow-none border border-border rounded-lg h-fit overflow-hidden">
+          <CardHeader className="bg-muted/30 border-b border-border py-4 px-5">
+            <CardTitle className="text-base font-semibold text-foreground">Staff Salary Payment</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">Ensure staff has an active salary configuration</CardDescription>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="p-5">
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Select Staff</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-muted-foreground">Select Staff</Label>
                 <Select value={form.staff_id} onValueChange={v => setForm({...form, staff_id: v})}>
-                  <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue placeholder="Select staff..." /></SelectTrigger>
-                  <SelectContent className="border-border rounded-xl shadow-md max-h-[300px]">
+                  <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue placeholder="Select staff..." /></SelectTrigger>
+                  <SelectContent className="border-border rounded-lg shadow-md max-h-[300px]">
                     {staffList.map(s => (
-                      <SelectItem key={s.id} value={s.id} className="rounded-lg font-medium">
+                      <SelectItem key={s.id} value={s.id} className="rounded-md font-medium">
                         {s.name} {s.designation ? `(${s.designation})` : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Month</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">Month</Label>
                   <Select value={form.month} onValueChange={v => setForm({...form, month: v})}>
-                    <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-                    <SelectContent className="border-border rounded-xl shadow-md">
+                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                    <SelectContent className="border-border rounded-lg shadow-md">
                       {Array.from({length: 12}, (_, i) => i + 1).map(m => (
-                        <SelectItem key={m} value={m.toString()} className="rounded-lg font-medium">{getMonthName(m)}</SelectItem>
+                        <SelectItem key={m} value={m.toString()} className="rounded-md font-medium">{getMonthName(m)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Year</Label>
-                  <Input type="number" value={form.year} onChange={e => setForm({...form, year: e.target.value})} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">Year</Label>
+                  <Input type="number" value={form.year} onChange={e => setForm({...form, year: e.target.value})} className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Method</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">Method</Label>
                   <Select value={form.payment_method} onValueChange={v => setForm({...form, payment_method: v})}>
-                    <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-                    <SelectContent className="border-border rounded-xl shadow-md">
-                      <SelectItem value="cash" className="rounded-lg font-medium">Cash</SelectItem>
-                      <SelectItem value="bank" className="rounded-lg font-medium">Bank Transfer</SelectItem>
-                      <SelectItem value="mobile_banking" className="rounded-lg font-medium">Mobile Banking</SelectItem>
+                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                    <SelectContent className="border-border rounded-lg shadow-md">
+                      <SelectItem value="cash" className="rounded-md font-medium">Cash</SelectItem>
+                      <SelectItem value="bank" className="rounded-md font-medium">Bank Transfer</SelectItem>
+                      <SelectItem value="mobile_banking" className="rounded-md font-medium">Mobile Banking</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Note</Label>
-                  <Input value={form.note} onChange={e => setForm({...form, note: e.target.value})} placeholder="Optional" className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-muted-foreground">Note</Label>
+                  <Input value={form.note} onChange={e => setForm({...form, note: e.target.value})} placeholder="Optional" className="h-9 rounded-md border border-input bg-card font-medium text-foreground placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
                 </div>
               </div>
-              <Button type="submit" className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none mt-2" disabled={submitting || !salaryConfig}>
-                {submitting ? <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <CheckCircle2 size={16} strokeWidth={2} className="mr-2" />}
+              <Button type="submit" className="w-full h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-none mt-2" disabled={submitting || !salaryConfig}>
+                {submitting ? <Loader2 size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <CheckCircle2 size={15} strokeWidth={2} className="mr-2" />}
                 Pay & Generate Slip
               </Button>
             </form>
@@ -256,71 +255,71 @@ export default function StaffPaySalaryPage() {
         </Card>
 
         <div className="lg:col-span-7">
-          <Card className={`shadow-none border border-border rounded-xl transition-all duration-300 overflow-hidden ${!form.staff_id ? 'opacity-40 grayscale' : ''}`}>
-            <CardHeader className="border-b border-border bg-muted/30 pb-4">
-              <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-                <Wallet size={20} strokeWidth={2.5} /> Staff Salary Preview
+          <Card className={`shadow-none border border-border rounded-lg transition-all duration-300 overflow-hidden ${!form.staff_id ? 'opacity-40 grayscale' : ''}`}>
+            <CardHeader className="border-b border-border bg-muted/30 py-4 px-5">
+              <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                <Wallet size={18} strokeWidth={2} /> Staff Salary Preview
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-5">
+            <CardContent className="p-5">
               {!form.staff_id ? (
-                <div className="text-center py-12 text-muted-foreground font-bold text-sm">Select a staff member to see salary breakdown</div>
+                <div className="text-center py-12 text-muted-foreground font-medium text-sm">Select a staff member to see salary breakdown</div>
               ) : loadingConfig ? (
                 <div className="flex justify-center py-12"><Loader2 size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
               ) : !salaryConfig ? (
-                <div className="text-center py-12 border-2 border-dashed border-border rounded-xl space-y-2">
-                  <User size={40} strokeWidth={1.5} className="mx-auto text-muted-foreground/40" />
-                  <p className="font-bold text-red-500">No salary configuration found</p>
-                  <p className="text-xs font-bold text-muted-foreground/60">Configure salary for this staff member first</p>
-                  <Button asChild variant="outline" size="sm" className="mt-2 text-xs font-semibold">
+                <div className="text-center py-12 border border-dashed border-border rounded-lg space-y-2">
+                  <User size={36} strokeWidth={1.5} className="mx-auto text-muted-foreground/40" />
+                  <p className="font-semibold text-destructive text-sm">No salary configuration found</p>
+                  <p className="text-xs text-muted-foreground">Configure salary for this staff member first</p>
+                  <Button asChild variant="outline" size="sm" className="mt-2 text-xs font-medium rounded-md">
                     <Link href="/finance/staff-salary/config">Configure Salary Now</Link>
                   </Button>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-xl border border-border">
-                    <div className="w-10 h-10 bg-card border border-border shadow-xs rounded-full flex items-center justify-center">
-                      <User size={18} strokeWidth={2.5} className="text-muted-foreground" />
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border border-border">
+                    <div className="w-9 h-9 bg-card border border-border shadow-xs rounded-full flex items-center justify-center">
+                      <User size={16} strokeWidth={2} className="text-muted-foreground" />
                     </div>
                     <div>
-                      <p className="font-bold text-sm text-foreground">{selectedStaff?.name}</p>
-                      <p className="text-xs font-bold text-muted-foreground capitalize">{selectedStaff?.designation || 'Staff'} • {getMonthName(parseInt(form.month))} {form.year}</p>
+                      <p className="font-semibold text-sm text-foreground">{selectedStaff?.name}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{selectedStaff?.designation || 'Staff'} • {getMonthName(parseInt(form.month))} {form.year}</p>
                     </div>
                   </div>
 
-                  <div className="bg-card border border-border rounded-xl p-4 space-y-2">
+                  <div className="bg-card border border-border rounded-lg p-4 space-y-2">
                     <div className="flex justify-between text-sm border-b border-border pb-2">
-                      <span className="text-muted-foreground font-bold">Basic Salary</span>
-                      <span className="font-mono font-black text-foreground">{formatTaka(salaryConfig.basic_salary)}</span>
+                      <span className="text-muted-foreground font-medium">Basic Salary</span>
+                      <span className="font-mono font-bold text-foreground">{formatTaka(salaryConfig.basic_salary)}</span>
                     </div>
                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {Object.entries(salaryConfig.allowances || {}).map(([k, v]: [string, any]) => (
                       <div key={k} className="flex justify-between text-sm">
-                        <span className="capitalize text-muted-foreground font-bold">{k}</span>
-                        <span className="font-mono font-black text-foreground">+{formatTaka(Number(v))}</span>
+                        <span className="capitalize text-muted-foreground font-medium">{k}</span>
+                        <span className="font-mono font-bold text-foreground">+{formatTaka(Number(v))}</span>
                       </div>
                     ))}
                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {Object.entries(salaryConfig.deductions || {}).map(([k, v]: [string, any]) => (
                       <div key={k} className="flex justify-between text-sm border-t border-border pt-2">
-                        <span className="capitalize text-muted-foreground font-bold">{k}</span>
-                        <span className="font-mono font-black text-red-500">-{formatTaka(Number(v))}</span>
+                        <span className="capitalize text-muted-foreground font-medium">{k}</span>
+                        <span className="font-mono font-bold text-destructive">-{formatTaka(Number(v))}</span>
                       </div>
                     ))}
                   </div>
 
-                  <div className="bg-card border border-border rounded-xl p-4 mt-4">
+                  <div className="bg-card border border-border rounded-lg p-4 mt-4">
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-muted-foreground font-bold">Gross</span>
+                      <span className="text-muted-foreground font-medium">Gross</span>
                       <span className="font-mono font-bold text-foreground">{formatTaka(gross)}</span>
                     </div>
                     <div className="flex justify-between text-sm mb-2">
-                      <span className="text-muted-foreground font-bold">Deductions</span>
-                      <span className="font-mono font-bold text-red-500">-{formatTaka(deductions)}</span>
+                      <span className="text-muted-foreground font-medium">Deductions</span>
+                      <span className="font-mono font-bold text-destructive">-{formatTaka(deductions)}</span>
                     </div>
                     <div className="flex justify-between pt-3 mt-1 border-t border-border">
-                      <span className="font-bold text-foreground">Net Salary</span>
-                      <span className="text-xl font-black font-mono text-foreground">{formatTaka(net)}</span>
+                      <span className="font-semibold text-foreground">Net Salary</span>
+                      <span className="text-lg font-bold font-mono text-foreground">{formatTaka(net)}</span>
                     </div>
                   </div>
                 </div>

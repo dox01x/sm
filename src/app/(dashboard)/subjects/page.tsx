@@ -217,9 +217,9 @@ export default function SubjectsPage() {
             />
 
             {/* Class Funnel Selector */}
-            <div className="bg-card rounded-2xl border border-border/80 p-4 sm:p-5 shadow-xs flex items-center justify-between gap-4 flex-wrap">
+            <div className="bg-card rounded-lg border border-border/80 p-4 sm:p-5 shadow-xs flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
+                    <div className="p-2 rounded-md bg-primary/10 text-primary border border-primary/20 shrink-0">
                         <Layers size={18} strokeWidth={2} />
                     </div>
                     <div>
@@ -331,60 +331,60 @@ export default function SubjectsPage() {
                                     </span>
                                 </div>
 
-                                <div className="space-y-2 rounded-xl border border-border/80 p-3 bg-muted/20">
+                                <div className="space-y-2 rounded-lg border border-border/80 p-3 bg-muted/20">
                                     <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
                                         <div className="flex items-center gap-2.5">
                                             <Switch
                                                 checked={form.has_theory}
                                                 onCheckedChange={(c) => setForm({ ...form, has_theory: c })}
                                             />
-                                            <span className="text-xs font-medium text-foreground">Theory Written</span>
-                                        </div>
-                                        {form.has_theory && (
-                                            <Input
-                                                type="number"
-                                                className="w-20 h-8 text-center text-xs font-bold"
-                                                value={form.theory_marks}
-                                                onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
-                                            />
-                                        )}
-                                    </div>
+                                             <span className="text-xs font-medium text-foreground">Theory Written</span>
+                                         </div>
+                                         {form.has_theory && (
+                                             <Input
+                                                 type="number"
+                                                 className="w-20 h-8 text-center text-xs font-bold"
+                                                 value={form.theory_marks}
+                                                 onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
+                                             />
+                                         )}
+                                     </div>
 
-                                    <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
-                                        <div className="flex items-center gap-2.5">
-                                            <Switch
-                                                checked={form.has_mcq}
-                                                onCheckedChange={(c) => setForm({ ...form, has_mcq: c })}
-                                            />
-                                            <span className="text-xs font-medium text-foreground">MCQ (Objective)</span>
-                                        </div>
-                                        {form.has_mcq && (
-                                            <Input
-                                                type="number"
-                                                className="w-20 h-8 text-center text-xs font-bold"
-                                                value={form.mcq_marks}
-                                                onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
-                                            />
-                                        )}
-                                    </div>
+                                     <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
+                                         <div className="flex items-center gap-2.5">
+                                             <Switch
+                                                 checked={form.has_mcq}
+                                                 onCheckedChange={(c) => setForm({ ...form, has_mcq: c })}
+                                             />
+                                             <span className="text-xs font-medium text-foreground">MCQ (Objective)</span>
+                                         </div>
+                                         {form.has_mcq && (
+                                             <Input
+                                                 type="number"
+                                                 className="w-20 h-8 text-center text-xs font-bold"
+                                                 value={form.mcq_marks}
+                                                 onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
+                                             />
+                                         )}
+                                     </div>
 
-                                    <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
-                                        <div className="flex items-center gap-2.5">
-                                            <Switch
-                                                checked={form.has_practical}
-                                                onCheckedChange={(c) => setForm({ ...form, has_practical: c })}
-                                            />
-                                            <span className="text-xs font-medium text-foreground">Practical / Lab</span>
-                                        </div>
-                                        {form.has_practical && (
-                                            <Input
-                                                type="number"
-                                                className="w-20 h-8 text-center text-xs font-bold"
-                                                value={form.practical_marks}
-                                                onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
-                                            />
-                                        )}
-                                    </div>
+                                     <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
+                                         <div className="flex items-center gap-2.5">
+                                             <Switch
+                                                 checked={form.has_practical}
+                                                 onCheckedChange={(c) => setForm({ ...form, has_practical: c })}
+                                             />
+                                             <span className="text-xs font-medium text-foreground">Practical / Lab</span>
+                                         </div>
+                                         {form.has_practical && (
+                                             <Input
+                                                 type="number"
+                                                 className="w-20 h-8 text-center text-xs font-bold"
+                                                 value={form.practical_marks}
+                                                 onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
+                                             />
+                                         )}
+                                     </div>
                                 </div>
                             </div>
                         </div>
@@ -403,9 +403,9 @@ export default function SubjectsPage() {
 
             {/* Subject List Table */}
             {selectedClass && subjects.length > 0 && (
-                <Card className="rounded-2xl overflow-hidden">
+                <Card className="rounded-lg border shadow-xs overflow-hidden">
                     <CardContent className="p-0">
-                        <Table>
+                        <Table containerClassName="border-0 rounded-none bg-transparent">
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Subject Name</TableHead>
@@ -499,9 +499,9 @@ export default function SubjectsPage() {
 
             {/* Empty State */}
             {selectedClass && subjects.length === 0 && !loading && (
-                <div className="rounded-2xl border border-dashed border-border p-12 text-center bg-card shadow-xs">
-                    <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-4 mx-auto">
-                        <BookOpen size={28} strokeWidth={1.8} />
+                <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card shadow-xs">
+                    <div className="h-12 w-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-4 mx-auto">
+                        <BookOpen size={24} strokeWidth={1.8} />
                     </div>
                     <h3 className="font-bold text-lg text-foreground mb-1">No subjects found</h3>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-6">

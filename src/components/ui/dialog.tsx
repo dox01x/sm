@@ -61,7 +61,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-card text-card-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98] fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-1.5rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto thin-scrollbar translate-x-[-50%] translate-y-[-50%] gap-4 sm:gap-5 rounded-2xl border border-border p-4.5 sm:p-6 shadow-xl duration-150 outline-none",
+          "bg-card text-card-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98] fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-1.5rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto thin-scrollbar translate-x-[-50%] translate-y-[-50%] gap-4 sm:gap-5 rounded-lg border border-border p-4.5 sm:p-6 shadow-lg duration-150 outline-none",
           className
         )}
         {...props}
@@ -70,9 +70,9 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-lg p-1.5 text-red-500 transition-colors hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 focus:outline-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-3.5 right-3.5 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground hover:bg-muted focus:outline-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
-            <XIcon strokeWidth={2} className="text-red-500" />
+            <XIcon strokeWidth={1.8} />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}

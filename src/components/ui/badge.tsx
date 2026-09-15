@@ -9,9 +9,9 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary-soft text-primary border-primary/20",
+        default: "bg-muted text-foreground border-border",
         secondary:
-          "bg-secondary-soft text-secondary border-secondary/30",
+          "bg-muted/60 text-muted-foreground border-border/60",
         destructive:
           "bg-error-soft text-destructive border-destructive/30",
         outline:
@@ -20,7 +20,7 @@ const badgeVariants = cva(
         link: "text-primary hover:opacity-80 border-transparent transition-opacity",
         success: "bg-success-soft text-success border-success/30",
         warning: "bg-warning-soft text-warning border-warning/30",
-        info: "bg-info-soft text-info border-info/30",
+        info: "bg-muted text-muted-foreground border-border",
       },
     },
     defaultVariants: {

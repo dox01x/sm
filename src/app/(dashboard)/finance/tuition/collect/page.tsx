@@ -647,10 +647,10 @@ export default function CollectTuitionPage() {
     return (
       <div className="space-y-6 max-w-4xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4 duration-300">
         {/* Top Control Bar */}
-        <div className="bg-card border border-border rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+        <div className="bg-card border border-border rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-              <CheckCircle2 size={20} strokeWidth={2} />
+            <div className="w-9 h-9 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+              <CheckCircle2 size={18} strokeWidth={2} />
             </div>
             <div>
               <h1 className="text-base font-bold text-foreground tracking-tight">Receipt #{lastReceipt.receipt_number}</h1>
@@ -662,11 +662,11 @@ export default function CollectTuitionPage() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Format Selector */}
-            <div className="flex items-center bg-muted p-1 rounded-xl border border-border/50 text-xs">
+            <div className="flex items-center bg-muted/60 p-1 rounded-md border border-border text-xs">
               <button
                 type="button"
                 onClick={() => setReceiptFormat('standard')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                className={`px-3 py-1.5 rounded font-semibold transition-all ${
                   receiptFormat === 'standard'
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
@@ -677,7 +677,7 @@ export default function CollectTuitionPage() {
               <button
                 type="button"
                 onClick={() => setReceiptFormat('dual')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                className={`px-3 py-1.5 rounded font-semibold transition-all ${
                   receiptFormat === 'dual'
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
@@ -688,7 +688,7 @@ export default function CollectTuitionPage() {
               <button
                 type="button"
                 onClick={() => setReceiptFormat('pos')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                className={`px-3 py-1.5 rounded font-semibold transition-all ${
                   receiptFormat === 'pos'
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
@@ -715,7 +715,7 @@ export default function CollectTuitionPage() {
         </div>
 
         {/* Receipt Document Preview */}
-        <div className="bg-muted/40 p-4 sm:p-8 rounded-2xl border border-border flex justify-center">
+        <div className="bg-muted/40 p-4 sm:p-8 rounded-lg border border-border flex justify-center">
           <PrintReceipt
             data={lastReceipt}
             format={receiptFormat}
@@ -736,61 +736,61 @@ export default function CollectTuitionPage() {
       />
 
       {/* ─── Search Bar ─── */}
-      <div className="bg-card rounded-2xl border border-border p-5">
-        <div className="flex flex-col lg:flex-row gap-4 items-end">
+      <div className="bg-card rounded-lg border border-border p-5">
+        <div className="flex flex-col lg:flex-row gap-3 items-end">
           <div className="flex-1 min-w-[140px]">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-2 px-1">Class</p>
+            <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Class</p>
             <Select value={selectedClassId} onValueChange={handleClassChange}>
-              <SelectTrigger className="w-full h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="w-full h-9 rounded-md border border-input bg-card hover:bg-muted/40 transition-colors text-foreground text-xs sm:text-sm font-medium shadow-xs focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Select Class" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-border shadow-md">
-                {classes.map(c => <SelectItem key={c.id} value={c.id} className="rounded-lg">{c.name}</SelectItem>)}
+              <SelectContent className="rounded-lg border-border shadow-md">
+                {classes.map(c => <SelectItem key={c.id} value={c.id} className="rounded-md">{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="flex-1 min-w-[140px]">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-2 px-1">Section</p>
+            <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Section</p>
             <Select value={selectedSectionId} onValueChange={handleSectionChange} disabled={!selectedClassId}>
-              <SelectTrigger className="w-full h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="w-full h-9 rounded-md border border-input bg-card hover:bg-muted/40 transition-colors text-foreground text-xs sm:text-sm font-medium shadow-xs focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Select Section" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-border shadow-md">
-                <SelectItem value="all" className="rounded-lg">All Sections</SelectItem>
+              <SelectContent className="rounded-lg border-border shadow-md">
+                <SelectItem value="all" className="rounded-md">All Sections</SelectItem>
                 {sections.length === 0
-                  ? <SelectItem value="none" className="rounded-lg">No Sections</SelectItem>
-                  : sections.map(s => <SelectItem key={s.id} value={s.id} className="rounded-lg">{s.name}</SelectItem>)
+                  ? <SelectItem value="none" className="rounded-md">No Sections</SelectItem>
+                  : sections.map(s => <SelectItem key={s.id} value={s.id} className="rounded-md">{s.name}</SelectItem>)
                 }
               </SelectContent>
             </Select>
           </div>
           <div className="flex-[1.2] min-w-[140px]">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-2 px-1">Student</p>
+            <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Student</p>
             <Select value={selectedStudentId} onValueChange={handleStudentDropdownChange} disabled={studentsList.length === 0}>
-              <SelectTrigger className="w-full h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger className="w-full h-9 rounded-md border border-input bg-card hover:bg-muted/40 transition-colors text-foreground text-xs sm:text-sm font-medium shadow-xs focus:ring-1 focus:ring-ring/30">
                 <SelectValue placeholder="Select Student" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-border shadow-md">
+              <SelectContent className="rounded-lg border-border shadow-md">
                 {studentsList.map(st => (
-                  <SelectItem key={st.id} value={st.id} className="rounded-lg">{st.name} (Roll: {st.roll})</SelectItem>
+                  <SelectItem key={st.id} value={st.id} className="rounded-md">{st.name} (Roll: {st.roll})</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           
-          <div className="hidden lg:flex h-11 items-center px-1 font-bold text-muted-foreground/60 text-sm">OR</div>
+          <div className="hidden lg:flex h-9 items-center px-1 font-semibold text-muted-foreground/60 text-xs">OR</div>
           
           <div className="flex-[1.5] min-w-[140px]">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-2 px-1">Search by ID, Roll or Name</p>
+            <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Search by ID, Roll or Name</p>
             <form onSubmit={handleSearch} className="flex space-x-2">
               <Input
                 placeholder="Student ID, Roll, or Name..."
                 value={searchId}
                 onChange={e => setSearchId(e.target.value)}
-                className="flex-1 h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus-visible:ring-1 focus-visible:ring-ring/30 px-4"
+                className="flex-1 h-9 rounded-md border border-input bg-card text-foreground font-medium shadow-xs px-3 text-xs sm:text-sm"
               />
-              <Button type="submit" disabled={searching} className="h-11 px-5 rounded-xl bg-primary text-primary-foreground shadow-none hover:bg-primary/90 transition-colors">
-                {searching ? <Loader2 size={18} strokeWidth={1.5} className="animate-spin" /> : <Search size={18} strokeWidth={1.5} />}
+              <Button type="submit" disabled={searching} size="sm" className="h-9 px-4 rounded-md bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors">
+                {searching ? <Loader2 size={16} strokeWidth={1.5} className="animate-spin" /> : <Search size={16} strokeWidth={1.5} />}
               </Button>
             </form>
           </div>
@@ -1196,9 +1196,9 @@ export default function CollectTuitionPage() {
 
       {/* ─── VOID PAYMENT DIALOG ─── */}
       <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
-        <DialogContent className="sm:max-w-[440px] rounded-2xl border-border">
+        <DialogContent className="sm:max-w-[440px] rounded-lg border-border">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
+            <DialogTitle className="flex items-center gap-2 text-destructive">
               <ShieldAlert size={20} /> Void Tuition Payment
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
@@ -1208,28 +1208,28 @@ export default function CollectTuitionPage() {
 
           {paymentToVoid && (
             <div className="space-y-3 py-2">
-              <div className="p-3 bg-muted rounded-xl text-xs space-y-1">
+              <div className="p-3 bg-muted/50 rounded-md border border-border/60 text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground font-bold">Receipt:</span>
+                  <span className="text-muted-foreground font-semibold">Receipt:</span>
                   <span className="font-mono font-bold text-foreground">{paymentToVoid.receipt_number}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground font-bold">Amount Paid:</span>
+                  <span className="text-muted-foreground font-semibold">Amount Paid:</span>
                   <span className="font-mono font-bold text-foreground">{formatTaka(paymentToVoid.amount_paid)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground font-bold">Date:</span>
+                  <span className="text-muted-foreground font-semibold">Date:</span>
                   <span>{paymentToVoid.payment_date ? new Date(paymentToVoid.payment_date).toLocaleDateString('en-GB') : '-'}</span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Reason for Voiding *</Label>
+                <Label className="text-xs font-semibold text-muted-foreground">Reason for Voiding *</Label>
                 <Input
                   value={voidReason}
                   onChange={e => setVoidReason(e.target.value)}
                   placeholder="e.g. Wrong student selected / Payment entered in error"
-                  className="rounded-xl bg-muted border-0 h-10 text-xs font-medium"
+                  className="rounded-md border border-input bg-card h-9 text-xs font-medium"
                 />
               </div>
             </div>
@@ -1240,7 +1240,7 @@ export default function CollectTuitionPage() {
               variant="outline"
               onClick={() => setVoidDialogOpen(false)}
               disabled={voiding}
-              className="rounded-xl border-border"
+              className="rounded-md border-border h-9"
             >
               Cancel
             </Button>
@@ -1248,7 +1248,7 @@ export default function CollectTuitionPage() {
               variant="destructive"
               onClick={handleConfirmVoid}
               disabled={voiding || !voidReason.trim() || voidReason.trim().length < 3}
-              className="rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white"
+              className="rounded-md font-medium h-9"
             >
               {voiding ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Ban size={16} className="mr-2" />}
               Confirm Void

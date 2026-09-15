@@ -2,7 +2,7 @@
 
 import {
   Award,
-  Sparkles,
+  BookOpen,
   Users,
   Printer,
   CheckCircle2,
@@ -232,7 +232,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
       <Card className="border-border shadow-xs overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-primary" />
+            <BookOpen className="w-4 h-4 text-primary" />
             Subject Champions (Highest Scorers by Subject)
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">

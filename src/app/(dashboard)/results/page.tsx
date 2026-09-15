@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BarChart as ChartBar, Sparkles as Sparkle, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone } from "lucide-react";
+import { BarChart as ChartBar, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle, DialogClose } from "@/components/ui/dialog";
@@ -781,7 +781,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                 title="Results & Tabulation"
                 subtitle="Compute, view, analyze, and publish exam and final results."
                 actions={
-                    <Button asChild variant="outline" size="sm" className="gap-1.5 font-semibold text-xs rounded-xl shadow-xs">
+                    <Button asChild variant="outline" size="sm" className="gap-1.5 font-semibold text-xs rounded-md shadow-xs">
                         <Link href="/results/publish">
                             <Megaphone size={14} className="text-primary" /> Publish / Manage Visibility
                         </Link>
@@ -868,27 +868,27 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                         disabled={!selectedClass || !selectedExam || processing}
                         className="gap-2 font-semibold shadow-xs w-full sm:w-auto"
                     >
-                        <Sparkle size={16} strokeWidth={2} />
+                        <Sparkles size={16} strokeWidth={2} />
                         {processing ? "Computing Results..." : "Compute Results"}
                     </Button>
                 </div>
             </div>
 
             {isFinal && (
-                <Card className="border-0 bg-muted/50 shadow-none rounded-xl">
-                    <CardContent className="py-4">
-                        <p className="text-sm text-muted-foreground font-medium">
-                            <strong>Annual Combined Result Weighting:</strong> 1st Semester (25%) + 2nd Semester (25%) + 3rd Semester (50%)
+                <Card className="border border-border/60 bg-muted/30 shadow-none rounded-lg">
+                    <CardContent className="py-3 px-4">
+                        <p className="text-xs text-muted-foreground font-medium">
+                            <strong className="text-foreground">Annual Combined Result Weighting:</strong> 1st Semester (25%) + 2nd Semester (25%) + 3rd Semester (50%)
                         </p>
                     </CardContent>
                 </Card>
             )}
 
             {gradingRules.length === 0 && (
-                <Card className="border-0 bg-red-50 dark:bg-red-950/30 shadow-none rounded-xl">
-                    <CardContent className="flex items-center gap-3 py-4">
-                        <WarningCircle size={20} strokeWidth={1.5} className="text-red-500" />
-                        <p className="text-sm text-red-600 dark:text-red-400 font-medium">
+                <Card className="border border-destructive/20 bg-destructive/5 shadow-none rounded-lg">
+                    <CardContent className="flex items-center gap-3 py-3 px-4">
+                        <WarningCircle size={18} strokeWidth={1.75} className="text-destructive" />
+                        <p className="text-xs text-destructive font-medium">
                             No grading rules configured. Go to Exams &gt; Grading System to seed defaults.
                         </p>
                     </CardContent>
@@ -934,15 +934,15 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     className="w-full sm:w-[200px] h-8 rounded-md bg-background border-border text-xs"
                                 />
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium" onClick={handleDownloadCSV}>
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium shadow-xs" onClick={handleDownloadCSV}>
                                     <DownloadSimple size={13} className="mr-1.5" />
                                     Export CSV
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium" onClick={handlePrintAll}>
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium shadow-xs" onClick={handlePrintAll}>
                                     <Printer size={13} className="mr-1.5" />
                                     Tabulation Sheet
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium" onClick={handlePrintAllCards}>
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium shadow-xs" onClick={handlePrintAllCards}>
                                     <Printer size={13} className="mr-1.5" />
                                     Marksheet Cards
                                 </Button>
@@ -950,7 +950,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                         </div>
                     </CardHeader>
                     <CardContent className="p-0 overflow-x-auto">
-                        <Table>
+                        <Table containerClassName="border-0 rounded-none bg-transparent">
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="w-16 whitespace-nowrap">Roll</TableHead>
@@ -999,7 +999,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    className="rounded-lg hover:bg-muted font-medium text-xs h-8"
+                                                    className="rounded-md hover:bg-muted font-medium text-xs h-8"
                                                     onClick={() => setReportStudent(r)}
                                                 >
                                                     <Eye size={14} strokeWidth={1.5} className="mr-1.5 hidden sm:inline" />
@@ -1018,24 +1018,24 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
             {/* Report Card Preview Dialog */}
             <Dialog open={!!reportStudent} onOpenChange={(o) => (!o ? setReportStudent(null) : null)}>
                 <DialogContent
-                    className="w-full max-h-[95vh] overflow-y-auto p-0 bg-card outline-none rounded-xl border border-border shadow-xl [&::-webkit-scrollbar]:hidden [&>button]:hidden"
+                    className="w-full max-h-[95vh] overflow-y-auto p-0 bg-card outline-none rounded-lg border border-border shadow-lg [&::-webkit-scrollbar]:hidden [&>button]:hidden"
                     style={{ msOverflowStyle: "none", scrollbarWidth: "none", maxWidth: "780px", width: "100%" }}
                 >
                     <div className="flex justify-between items-center px-6 py-4 sticky top-0 bg-card z-10 border-b border-border">
                         <DialogTitle className="text-base font-bold text-foreground">Report Card Preview</DialogTitle>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2">
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-9 rounded-lg bg-muted border-0 hover:bg-muted/80 transition-colors text-foreground font-medium shadow-none px-4"
+                                className="h-8 rounded-md font-semibold text-xs shadow-xs"
                                 onClick={() => reportStudent && handlePrint(reportStudent)}
                             >
-                                <Printer size={16} strokeWidth={1.5} className="mr-2" />
+                                <Printer size={15} strokeWidth={1.5} className="mr-1.5" />
                                 Print
                             </Button>
                             <DialogClose asChild>
-                                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full shrink-0 hover:bg-muted bg-muted/50 text-muted-foreground">
-                                    <X size={18} strokeWidth={1.5} />
+                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted">
+                                    <X size={16} strokeWidth={1.8} />
                                 </Button>
                             </DialogClose>
                         </div>

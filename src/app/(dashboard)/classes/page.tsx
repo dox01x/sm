@@ -7,6 +7,7 @@ import { CLASS_COLUMNS, SECTION_COLUMNS } from "@/lib/supabase/select-columns";
 import type { Class, Section } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -274,134 +275,128 @@ export default function ClassesPage() {
 
             {/* Empty State */}
             {!loading && classes.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-border p-12 text-center bg-card shadow-xs">
-                    <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-4 mx-auto">
-                        <Buildings size={28} strokeWidth={1.8} />
+                <div className="rounded-lg border border-dashed border-border p-10 sm:p-12 text-center bg-card shadow-xs">
+                    <div className="h-10 w-10 rounded-md bg-muted text-foreground border border-border flex items-center justify-center mb-3 mx-auto">
+                        <Buildings size={20} strokeWidth={1.8} />
                     </div>
-                    <h3 className="font-bold text-lg text-foreground mb-1">No classes created yet</h3>
-                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-6">
+                    <h3 className="font-semibold text-base text-foreground mb-1">No classes created yet</h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto mb-5">
                         Add your institution&apos;s grades or classes to begin registering students.
                     </p>
-                    <Button onClick={() => setDialogOpen(true)} className="gap-2">
-                        <Plus size={16} /> Add First Class
+                    <Button onClick={() => setDialogOpen(true)} size="sm" className="gap-1.5">
+                        <Plus size={15} /> Add First Class
                     </Button>
                 </div>
             )}
 
-            {/* Classes Grid */}
+            {/* Classes Table */}
             {classes.length > 0 && (
-                <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {classes.map((cls) => (
-                        <Card
-                            key={cls.id}
-                            className="group hover:border-primary/40 transition-all duration-150 rounded-xl shadow-xs"
-                        >
-                            <CardHeader className="flex flex-row items-start justify-between pb-3 gap-2">
-                                <div className="flex items-center gap-3 min-w-0">
-                                    <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-                                        <Buildings size={18} strokeWidth={2} />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <CardTitle className="text-base truncate">
-                                            <Link href={`/classes/${cls.id}`} className="hover:text-primary transition-colors">
+                <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
+                    <Table containerClassName="border-0 rounded-none bg-transparent">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-48">Class Name</TableHead>
+                                <TableHead className="w-28 text-center">Grade Level</TableHead>
+                                <TableHead>Configured Sections</TableHead>
+                                <TableHead className="w-24 text-center">Sections</TableHead>
+                                <TableHead className="w-36 text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {classes.map((cls) => (
+                                <TableRow key={cls.id} className="hover:bg-muted/40 transition-colors">
+                                    <TableCell className="font-semibold text-foreground">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="h-8 w-8 rounded-md bg-primary-soft text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                                                <Buildings size={15} strokeWidth={2} />
+                                            </div>
+                                            <Link href={`/classes/${cls.id}`} className="hover:text-primary transition-colors truncate">
                                                 {cls.name}
                                             </Link>
-                                        </CardTitle>
-                                        <p className="text-xs text-muted-foreground mt-0.5">
-                                            {cls.sections.length} {cls.sections.length === 1 ? "Section" : "Sections"}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                    <Button asChild variant="ghost" size="icon-xs" title="View Class Roster">
-                                        <Link href={`/classes/${cls.id}`}>
-                                            <Users className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-                                        </Link>
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-xs"
-                                        aria-label={`Edit ${cls.name}`}
-                                        onClick={() => {
-                                            setEditingClass(cls);
-                                            setClassName(cls.name);
-                                            setClassNumericValue(cls.numeric_value || 0);
-                                            setDialogOpen(true);
-                                        }}
-                                    >
-                                        <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-xs"
-                                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                        aria-label={`Delete ${cls.name}`}
-                                        onClick={() => handleDeleteClass(cls)}
-                                    >
-                                        <Trash size={14} strokeWidth={1.8} />
-                                    </Button>
-                                </div>
-                            </CardHeader>
-                            <CardContent className="pt-2">
-                                <div className="space-y-3">
-                                    {cls.sections.length > 0 ? (
-                                        <div className="flex flex-wrap gap-1.5 min-h-[32px]">
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                        {cls.numeric_value ?? "—"}
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-1.5 flex-wrap">
                                             {cls.sections.map((section) => (
-                                                <Badge
+                                                <span
                                                     key={section.id}
-                                                    variant="secondary"
-                                                    className="gap-1.5 pl-2.5 pr-1 py-1 font-medium bg-muted/60 border-border/60 hover:bg-muted"
+                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-muted border border-border text-foreground group/sec"
                                                 >
                                                     <Stack className="h-3 w-3 text-muted-foreground" strokeWidth={1.8} />
                                                     <span>{section.name}</span>
                                                     <button
                                                         type="button"
-                                                        className="ml-0.5 h-4 w-4 rounded-full hover:bg-destructive/20 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors"
-                                                        aria-label={`Delete section ${section.name}`}
+                                                        className="h-3.5 w-3.5 rounded hover:bg-destructive/20 hover:text-destructive flex items-center justify-center text-muted-foreground/60 transition-colors ml-0.5"
+                                                        title={`Delete section ${section.name}`}
                                                         onClick={() => handleDeleteSection(section)}
                                                     >
                                                         <Trash size={10} strokeWidth={2} />
                                                     </button>
-                                                </Badge>
+                                                </span>
                                             ))}
+                                            <Button
+                                                variant="ghost"
+                                                size="xs"
+                                                className="h-6 px-2 text-[11px] gap-1 text-primary hover:text-primary-hover hover:bg-primary-soft"
+                                                onClick={() => {
+                                                    setAddingSectionTo(cls.id);
+                                                    setSectionDialogOpen(true);
+                                                }}
+                                            >
+                                                <Plus size={12} strokeWidth={2} /> Add Section
+                                            </Button>
                                         </div>
-                                    ) : (
-                                        <p className="text-xs text-muted-foreground italic py-1">
-                                            No sections added yet
-                                        </p>
-                                    )}
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="w-full gap-1.5 text-xs font-semibold rounded-xl hover:bg-muted/70"
-                                        onClick={() => {
-                                            setAddingSectionTo(cls.id);
-                                            setSectionDialogOpen(true);
-                                        }}
-                                    >
-                                        <Plus size={14} strokeWidth={2} />
-                                        Add Section
-                                    </Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ))}
+                                    </TableCell>
+                                    <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                        {cls.sections.length}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <div className="flex items-center justify-end gap-1">
+                                            <Button asChild variant="ghost" size="icon-xs" title="View Class Roster">
+                                                <Link href={`/classes/${cls.id}`}>
+                                                    <Users className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+                                                </Link>
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                aria-label={`Edit ${cls.name}`}
+                                                title="Edit Class"
+                                                onClick={() => {
+                                                    setEditingClass(cls);
+                                                    setClassName(cls.name);
+                                                    setClassNumericValue(cls.numeric_value || 0);
+                                                    setDialogOpen(true);
+                                                }}
+                                            >
+                                                <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.8} />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                                aria-label={`Delete ${cls.name}`}
+                                                title="Delete Class"
+                                                onClick={() => handleDeleteClass(cls)}
+                                            >
+                                                <Trash size={14} strokeWidth={1.8} />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
                 </div>
             )}
 
             {loading && (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {[1, 2, 3].map((i) => (
-                        <Card key={i} className="rounded-xl shadow-xs">
-                            <CardHeader>
-                                <div className="h-6 w-32 bg-muted animate-pulse rounded-lg" />
-                            </CardHeader>
-                            <CardContent className="space-y-3">
-                                <div className="h-8 w-full bg-muted animate-pulse rounded-lg" />
-                                <div className="h-9 w-full bg-muted animate-pulse rounded-lg" />
-                            </CardContent>
-                        </Card>
-                    ))}
+                <div className="rounded-lg border border-border bg-card p-6 space-y-3">
+                    <div className="h-8 w-48 bg-muted animate-pulse rounded-md" />
+                    <div className="h-32 w-full bg-muted/60 animate-pulse rounded-md" />
                 </div>
             )}
         </div>

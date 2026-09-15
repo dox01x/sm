@@ -137,9 +137,9 @@ export function AttendanceReportTab({ filters }: Props) {
 
     if (!selectedClass || !selectedSection) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-                <CalendarCheck className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                <p className="text-sm text-slate-400 font-medium">Select a class and section to view attendance</p>
+            <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
+                <CalendarCheck className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground font-medium">Select a class and section to view attendance</p>
             </div>
         );
     }
@@ -149,10 +149,10 @@ export function AttendanceReportTab({ filters }: Props) {
             <div className="space-y-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {[...Array(4)].map((_, i) => (
-                        <div key={i} className="h-20 rounded-xl bg-muted animate-pulse" />
+                        <div key={i} className="h-20 rounded-lg bg-muted animate-pulse" />
                     ))}
                 </div>
-                <div className="h-64 rounded-xl bg-muted animate-pulse" />
+                <div className="h-64 rounded-lg bg-muted animate-pulse" />
             </div>
         );
     }
@@ -167,14 +167,14 @@ export function AttendanceReportTab({ filters }: Props) {
                     { label: "100% Attendance", value: stats.perfect, icon: Users, iconBg: "bg-muted/50", iconColor: "text-muted-foreground" },
                     { label: "Below 75%", value: stats.below75, icon: AlertTriangle, iconBg: "bg-muted/50", iconColor: "text-muted-foreground/60" },
                 ].map((c) => (
-                    <div key={c.label} className="bg-card rounded-xl p-4 border border-border shadow-none">
+                    <div key={c.label} className="bg-card rounded-lg p-4 border border-border shadow-xs">
                         <div className="flex items-center gap-3">
-                            <div className={`${c.iconBg} rounded-xl p-2.5 shrink-0`}>
-                                <c.icon size={20} strokeWidth={2} className={`${c.iconColor}`} />
+                            <div className={`${c.iconBg} rounded-md p-2.5 shrink-0`}>
+                                <c.icon size={18} strokeWidth={2} className={`${c.iconColor}`} />
                             </div>
                             <div>
-                                <p className="text-xl font-black text-foreground tabular-nums leading-tight">{c.value}</p>
-                                <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">{c.label}</p>
+                                <p className="text-xl font-bold text-foreground tabular-nums leading-tight">{c.value}</p>
+                                <p className="text-[10.5px] text-muted-foreground font-bold uppercase tracking-wider">{c.label}</p>
                             </div>
                         </div>
                     </div>
@@ -188,21 +188,21 @@ export function AttendanceReportTab({ filters }: Props) {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search by name or roll..."
-                    className="pl-9 h-9 rounded-lg border border-input bg-card text-sm text-foreground shadow-xs"
+                    className="pl-9 h-9 rounded-md border border-input bg-card text-sm text-foreground shadow-xs"
                 />
             </div>
 
             {/* Calendar Grid */}
             {filtered.length === 0 ? (
-                <div className="rounded-xl border-2 border-dashed border-border p-8 text-center">
-                    <p className="text-sm text-slate-400">
+                <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
+                    <p className="text-sm text-muted-foreground">
                         {studentSummaries.length === 0
                             ? "No attendance data for this month"
                             : "No students match your search"}
                     </p>
                 </div>
             ) : (
-                <div className="bg-card rounded-2xl border border-border shadow-none overflow-hidden">
+                <div className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-xs">
                             <thead>
@@ -230,12 +230,12 @@ export function AttendanceReportTab({ filters }: Props) {
                                 {filtered.map((student, idx) => (
                                     <tr
                                         key={student.id}
-                                        className={`border-t border-border hover:bg-muted transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-background"}`}
+                                        className={`border-t border-border hover:bg-muted/40 transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-card"}`}
                                     >
-                                        <td className="sticky left-0 z-10 bg-inherit py-2.5 px-3 font-mono font-bold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
+                                        <td className="sticky left-0 z-10 bg-card py-2.5 px-3 font-mono font-bold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
                                             {student.roll}
                                         </td>
-                                        <td className="sticky left-14 z-10 bg-inherit py-2.5 px-3 font-bold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
+                                        <td className="sticky left-14 z-10 bg-card py-2.5 px-3 font-bold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
                                             {student.name}
                                         </td>
                                         {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
@@ -247,7 +247,7 @@ export function AttendanceReportTab({ filters }: Props) {
                                                             ●
                                                         </span>
                                                     ) : status === "A" ? (
-                                                        <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-red-100 text-red-500 font-black text-[9px]" title={`Day ${d}: Absent`}>
+                                                        <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-destructive/10 text-destructive font-black text-[9px]" title={`Day ${d}: Absent`}>
                                                             ●
                                                         </span>
                                                     ) : (
@@ -258,7 +258,7 @@ export function AttendanceReportTab({ filters }: Props) {
                                                 </td>
                                             );
                                         })}
-                                        <td className={`sticky right-0 z-10 bg-inherit text-center py-2.5 px-4 font-black tabular-nums border-l border-border ${rateColor(student.rate)}`}>
+                                        <td className={`sticky right-0 z-10 bg-card text-center py-2.5 px-4 font-bold tabular-nums border-l border-border ${rateColor(student.rate)}`}>
                                             {student.rate > 0 ? `${student.rate}%` : "—"}
                                         </td>
                                     </tr>
@@ -274,15 +274,15 @@ export function AttendanceReportTab({ filters }: Props) {
                         </span>
                         <div className="flex items-center gap-4 text-muted-foreground">
                             <span className="flex items-center gap-1.5">
-                                <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" />
+                                <span className="inline-block h-2 w-2 rounded-full bg-primary" />
                                 Present
                             </span>
                             <span className="flex items-center gap-1.5">
-                                <span className="inline-block h-2.5 w-2.5 rounded-full bg-red-500" />
+                                <span className="inline-block h-2 w-2 rounded-full bg-destructive" />
                                 Absent
                             </span>
                             <span className="flex items-center gap-1.5">
-                                <span className="inline-block h-1.5 w-3 rounded bg-muted" />
+                                <span className="inline-block h-1 w-2.5 rounded bg-muted-foreground/30" />
                                 No Data
                             </span>
                         </div>
@@ -292,12 +292,12 @@ export function AttendanceReportTab({ filters }: Props) {
 
             {/* Below 75% Alert */}
             {stats.below75 > 0 && (
-                <div className="rounded-2xl border border-red-200 bg-red-50/50 p-4 shadow-none">
+                <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 shadow-none">
                     <div className="flex items-start gap-3">
-                        <AlertTriangle size={18} strokeWidth={2} className="text-red-500 mt-0.5 shrink-0" />
+                        <AlertTriangle size={18} strokeWidth={2} className="text-destructive mt-0.5 shrink-0" />
                         <div>
-                            <p className="text-sm font-bold text-red-900 tracking-tight">Low Attendance Alert</p>
-                            <p className="text-xs font-bold text-red-700/80 mt-1">
+                            <p className="text-sm font-bold text-destructive tracking-tight">Low Attendance Alert</p>
+                            <p className="text-xs font-semibold text-destructive/80 mt-1">
                                 {stats.below75} student{stats.below75 !== 1 ? "s have" : " has"} attendance below 75% this month:
                             </p>
                             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -306,7 +306,7 @@ export function AttendanceReportTab({ filters }: Props) {
                                     .map((s) => (
                                         <span
                                             key={s.id}
-                                            className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg border-0 shadow-sm ${rateBg(s.rate)}`}
+                                            className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md border-0 shadow-xs ${rateBg(s.rate)}`}
                                         >
                                             {s.name} ({s.rate}%)
                                         </span>

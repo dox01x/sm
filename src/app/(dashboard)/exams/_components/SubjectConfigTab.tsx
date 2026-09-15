@@ -47,7 +47,6 @@ import {
     Search,
     RotateCcw,
     Copy,
-    Sparkles,
     CheckCircle2,
     AlertCircle,
     Layers,
@@ -579,17 +578,17 @@ export function SubjectConfigTab({
     return (
         <div className="space-y-6">
             {/* Top Toolbar & Filter Bar */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-card p-4 sm:p-5 rounded-2xl border border-border">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-card p-4 rounded-lg border border-border">
                 <div className="flex items-center gap-3 flex-wrap flex-1">
                     <div className="space-y-1">
                         <Label className="text-xs font-semibold text-muted-foreground">Select Exam</Label>
                         <Select value={selectedExamId} onValueChange={handleExamChange}>
-                            <SelectTrigger className="w-[220px] h-10 rounded-xl bg-muted/60 border-border/80 font-bold text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
+                            <SelectTrigger className="w-[220px] h-9 rounded-md bg-muted/60 border-border/80 font-medium text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
                                 <SelectValue placeholder="Select Exam Term" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-xl border-border shadow-md">
+                            <SelectContent className="rounded-lg border-border shadow-md">
                                 {exams.map((e) => (
-                                    <SelectItem key={e.id} value={e.id} className="rounded-lg font-medium text-xs">
+                                    <SelectItem key={e.id} value={e.id} className="rounded-md font-medium text-xs">
                                         {e.name}
                                     </SelectItem>
                                 ))}
@@ -600,13 +599,13 @@ export function SubjectConfigTab({
                     <div className="space-y-1">
                         <Label className="text-xs font-semibold text-muted-foreground">Select Class</Label>
                         <Select value={selectedClassId} onValueChange={handleClassChange}>
-                            <SelectTrigger className="w-[180px] h-10 rounded-xl bg-muted/60 border-border/80 font-bold text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
+                            <SelectTrigger className="w-[200px] h-9 rounded-md bg-muted/60 border-border/80 font-medium text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
                                 <SelectValue placeholder="Select Class" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-xl border-border shadow-md">
+                            <SelectContent className="rounded-lg border-border shadow-md">
                                 {classes.map((c) => (
-                                    <SelectItem key={c.id} value={c.id} className="rounded-lg font-medium text-xs">
-                                        {c.name}
+                                    <SelectItem key={c.id} value={c.id} className="rounded-md font-medium text-xs">
+                                        Class {c.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -711,7 +710,7 @@ export function SubjectConfigTab({
 
             {/* Empty State: Missing Selection */}
             {(!selectedExamId || !selectedClassId) && (
-                <Card className="bg-transparent rounded-2xl border-2 border-dashed border-border shadow-none">
+                <Card className="bg-transparent rounded-lg border-2 border-dashed border-border shadow-none">
                     <CardContent className="py-16 text-center">
                         <Sliders size={36} strokeWidth={1.2} className="text-muted-foreground/40 mb-3 mx-auto" />
                         <h3 className="font-semibold text-lg text-foreground mb-1">Select an Exam and Class</h3>
@@ -724,7 +723,7 @@ export function SubjectConfigTab({
 
             {/* Empty State: No subjects in class */}
             {selectedExamId && selectedClassId && !loadingSubjects && subjects.length === 0 && (
-                <Card className="bg-transparent rounded-2xl border-2 border-dashed border-border shadow-none">
+                <Card className="bg-transparent rounded-lg border-2 border-dashed border-border shadow-none">
                     <CardContent className="py-16 text-center">
                         <Layers size={36} strokeWidth={1.2} className="text-muted-foreground/40 mb-3 mx-auto" />
                         <h3 className="font-semibold text-lg text-foreground mb-1">No Subjects Registered</h3>
@@ -740,61 +739,61 @@ export function SubjectConfigTab({
                 <div className="space-y-4">
                     {/* Summary KPI Strip */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <Card className="bg-card rounded-2xl border-border shadow-none">
+                        <Card className="bg-card rounded-lg border-border shadow-none">
                             <CardContent className="p-4 flex items-center justify-between">
                                 <div className="space-y-0.5">
                                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Configured Subjects</p>
                                     <div className="flex items-baseline gap-1.5">
-                                        <p className="text-xl font-black text-foreground">{metrics.activeCount}</p>
+                                        <p className="text-xl font-bold text-foreground">{metrics.activeCount}</p>
                                         <span className="text-xs text-muted-foreground">/ {metrics.totalSubjectsInClass}</span>
                                     </div>
                                     <p className="text-[11px] text-muted-foreground font-medium">
                                         {metrics.removedCount > 0 ? `${metrics.removedCount} excluded` : "All included"}
                                     </p>
                                 </div>
-                                <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                                <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center">
                                     <CheckSquare size={18} />
                                 </div>
                             </CardContent>
                         </Card>
 
-                        <Card className="bg-card rounded-2xl border-border shadow-none">
+                        <Card className="bg-card rounded-lg border-border shadow-none">
                             <CardContent className="p-4 flex items-center justify-between">
                                 <div className="space-y-0.5">
                                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Full Marks</p>
-                                    <p className="text-xl font-black text-foreground">{metrics.totalFullMarks}</p>
+                                    <p className="text-xl font-bold text-foreground">{metrics.totalFullMarks}</p>
                                     <p className="text-[11px] text-muted-foreground font-medium">Exam marks aggregate</p>
                                 </div>
-                                <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <div className="h-10 w-10 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                                     <Calculator size={18} />
                                 </div>
                             </CardContent>
                         </Card>
 
-                        <Card className="bg-card rounded-2xl border-border shadow-none">
+                        <Card className="bg-card rounded-lg border-border shadow-none">
                             <CardContent className="p-4 flex items-center justify-between">
                                 <div className="space-y-0.5">
                                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Effective Weight</p>
-                                    <p className="text-xl font-black text-foreground">{metrics.avgWeight}%</p>
+                                    <p className="text-xl font-bold text-foreground">{metrics.avgWeight}%</p>
                                     <p className="text-[11px] text-muted-foreground font-medium">Average weight share</p>
                                 </div>
-                                <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                                <div className="h-10 w-10 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                                     <ArrowUpDown size={18} />
                                 </div>
                             </CardContent>
                         </Card>
 
-                        <Card className="bg-card rounded-2xl border-border shadow-none">
+                        <Card className="bg-card rounded-lg border-border shadow-none">
                             <CardContent className="p-4 flex items-center justify-between">
                                 <div className="space-y-0.5">
                                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Status</p>
                                     <div className="flex items-center gap-1.5 pt-0.5">
                                         {metrics.hasInvalidValues ? (
-                                            <Badge variant="destructive" className="text-[10px] font-bold rounded-lg gap-1">
+                                            <Badge variant="destructive" className="text-[10px] font-bold rounded-md gap-1">
                                                 <AlertCircle size={12} /> Check Marks
                                             </Badge>
                                         ) : (
-                                            <Badge variant="outline" className="text-[10px] font-bold rounded-lg border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1">
+                                            <Badge variant="outline" className="text-[10px] font-bold rounded-md border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1">
                                                 <CheckCircle2 size={12} /> Config Valid
                                             </Badge>
                                         )}
@@ -803,15 +802,15 @@ export function SubjectConfigTab({
                                         {isDirty ? "Unsaved edits" : "Synced"}
                                     </p>
                                 </div>
-                                <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                                    <Sparkles size={18} />
+                                <div className="h-10 w-10 rounded-md bg-muted text-muted-foreground flex items-center justify-center">
+                                    <RotateCcw size={18} />
                                 </div>
                             </CardContent>
                         </Card>
                     </div>
 
                     {/* Table Card */}
-                    <Card className="bg-card rounded-2xl border-border shadow-none overflow-hidden">
+                    <Card className="bg-card rounded-lg border-border shadow-none overflow-hidden">
                         <CardHeader className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
                             <div className="flex items-center gap-2 flex-wrap">
                                 <CardTitle className="text-sm font-bold flex items-center gap-2">
@@ -1034,7 +1033,7 @@ export function SubjectConfigTab({
 
             {/* Dialog: Batch Set Full Marks */}
             <Dialog open={bulkMarksDialogOpen} onOpenChange={setBulkMarksDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogContent className="sm:max-w-md rounded-lg">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Calculator size={18} className="text-primary" />
@@ -1052,7 +1051,7 @@ export function SubjectConfigTab({
                                 min={1}
                                 value={bulkMarksValue}
                                 onChange={(e) => setBulkMarksValue(e.target.value)}
-                                className="h-10 rounded-xl"
+                                className="h-9 rounded-md"
                                 placeholder="100"
                             />
                         </div>
@@ -1064,7 +1063,7 @@ export function SubjectConfigTab({
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setBulkMarksValue(preset.toString())}
-                                    className="h-8 text-xs rounded-lg font-semibold"
+                                    className="h-8 text-xs rounded-md font-semibold"
                                 >
                                     {preset} Marks
                                 </Button>
@@ -1075,13 +1074,13 @@ export function SubjectConfigTab({
                         <Button
                             variant="outline"
                             onClick={() => setBulkMarksDialogOpen(false)}
-                            className="rounded-xl text-xs font-semibold"
+                            className="rounded-md text-xs font-medium h-9"
                         >
                             Cancel
                         </Button>
                         <Button
                             onClick={handleApplyBulkMarks}
-                            className="rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90"
+                            className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9"
                         >
                             Apply to Active Subjects
                         </Button>
@@ -1091,7 +1090,7 @@ export function SubjectConfigTab({
 
             {/* Dialog: Batch Set Weight % */}
             <Dialog open={bulkWeightDialogOpen} onOpenChange={setBulkWeightDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogContent className="sm:max-w-md rounded-lg">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <ArrowUpDown size={18} className="text-primary" />
@@ -1110,7 +1109,7 @@ export function SubjectConfigTab({
                                 max={100}
                                 value={bulkWeightValue}
                                 onChange={(e) => setBulkWeightValue(e.target.value)}
-                                className="h-10 rounded-xl"
+                                className="h-9 rounded-md"
                                 placeholder="100"
                             />
                         </div>
@@ -1122,7 +1121,7 @@ export function SubjectConfigTab({
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setBulkWeightValue(preset.toString())}
-                                    className="h-8 text-xs rounded-lg font-semibold"
+                                    className="h-8 text-xs rounded-md font-semibold"
                                 >
                                     {preset}%
                                 </Button>
@@ -1133,13 +1132,13 @@ export function SubjectConfigTab({
                         <Button
                             variant="outline"
                             onClick={() => setBulkWeightDialogOpen(false)}
-                            className="rounded-xl text-xs font-semibold"
+                            className="rounded-md text-xs font-medium h-9"
                         >
                             Cancel
                         </Button>
                         <Button
                             onClick={handleApplyBulkWeight}
-                            className="rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90"
+                            className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9"
                         >
                             Apply to Active Subjects
                         </Button>
@@ -1149,7 +1148,7 @@ export function SubjectConfigTab({
 
             {/* Dialog: Copy from Another Exam */}
             <Dialog open={copyDialogOpen} onOpenChange={setCopyDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogContent className="sm:max-w-md rounded-lg">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Copy size={18} className="text-primary" />
@@ -1163,10 +1162,10 @@ export function SubjectConfigTab({
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">Source Exam</Label>
                             <Select value={sourceExamId} onValueChange={setSourceExamId}>
-                                <SelectTrigger className="h-10 rounded-xl bg-muted/60 border-border font-medium text-xs">
+                                <SelectTrigger className="h-9 rounded-md bg-muted/60 border-border font-medium text-xs">
                                     <SelectValue placeholder="Select Source Exam" />
                                 </SelectTrigger>
-                                <SelectContent className="rounded-xl border-border shadow-md">
+                                <SelectContent className="rounded-lg border-border shadow-md">
                                     {exams
                                         .filter((e) => e.id !== selectedExamId)
                                         .map((e) => (
@@ -1182,14 +1181,14 @@ export function SubjectConfigTab({
                         <Button
                             variant="outline"
                             onClick={() => setCopyDialogOpen(false)}
-                            className="rounded-xl text-xs font-semibold"
+                            className="rounded-md text-xs font-medium h-9"
                         >
                             Cancel
                         </Button>
                         <Button
                             onClick={handleCopyFromExam}
                             disabled={copyingConfig || !sourceExamId}
-                            className="rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90"
+                            className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9"
                         >
                             {copyingConfig ? "Copying..." : "Copy Configuration"}
                         </Button>

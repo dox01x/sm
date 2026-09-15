@@ -280,56 +280,56 @@ export default function PaymentsPage() {
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="rounded-2xl p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              <CheckCircle2 size={22} strokeWidth={2} />
+            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+              <CheckCircle2 size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">Total Collected</p>
-              <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
+              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
                 {formatTaka(stats.totalCollected)}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-              <Receipt size={22} strokeWidth={2} />
+            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+              <Receipt size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">Successful Receipts</p>
-              <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
+              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
                 {stats.totalCompletedCount}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-              <Clock size={22} strokeWidth={2} />
+            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+              <Clock size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">Pending Orders</p>
-              <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
+              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
                 {stats.totalPendingCount}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-              <RotateCcw size={22} strokeWidth={2} />
+            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+              <RotateCcw size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">Voided / Refunded</p>
-              <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
+              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
                 {stats.totalVoidCount}
               </p>
             </div>
@@ -339,10 +339,10 @@ export default function PaymentsPage() {
 
       {/* Unsettled Orders Banner (if any) */}
       {unsettledOrders.length > 0 && (
-        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5 p-4">
+        <Card className="rounded-lg border-warning/30 bg-warning-soft p-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+              <AlertCircle className="w-5 h-5 text-warning shrink-0" />
               <div>
                 <h4 className="font-semibold text-sm text-amber-900 dark:text-amber-300">
                   {unsettledOrders.length} online payment orders are pending verification

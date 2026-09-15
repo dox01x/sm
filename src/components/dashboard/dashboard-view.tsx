@@ -182,16 +182,16 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
   if (loading && !data) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-12 w-full sm:w-1/2 bg-muted/60 rounded-xl" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="space-y-5 animate-pulse">
+        <div className="h-10 w-full sm:w-1/2 bg-muted/60 rounded-lg" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-muted/60 rounded-2xl" />
+            <div key={i} className="h-24 bg-muted/60 rounded-lg" />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 h-72 bg-muted/60 rounded-2xl" />
-          <div className="lg:col-span-4 h-72 bg-muted/60 rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-8 h-64 bg-muted/60 rounded-lg" />
+          <div className="lg:col-span-4 h-64 bg-muted/60 rounded-lg" />
         </div>
       </div>
     );

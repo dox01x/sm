@@ -189,20 +189,23 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       color: #000000 !important;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
-      font-size: 10px;
-      padding: 6px 7px;
+      letter-spacing: 0.3px;
+      font-size: 11px;
+      line-height: 1.25;
+      padding: 6px 5px;
       border: 1px solid #000000;
       border-bottom: 2px solid #000000;
       text-align: center;
-      white-space: nowrap;
+      vertical-align: middle;
+      white-space: normal;
     }
     table.data-table td {
-      padding: 6px 7px;
+      padding: 5px 6px;
       border: 1px solid #000000;
       color: #000000;
       background: #ffffff !important;
       vertical-align: middle;
+      font-size: 11px;
     }
 
     /* Failed Subject List - Clean comma-separated plain text, NO boxes */
@@ -1206,14 +1209,15 @@ export function generateMeritExcellenceReportHtml(
 }
 
 /**
- * 9. Official Term-over-Term Longitudinal Growth Roster (Sorted by Roll)
+ * Generates Longitudinal Growth Comparison Report HTML
  */
 export function generateLongitudinalGrowthReportHtml(
   growth: LongitudinalGrowthAnalytics,
   overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
-  const css = getSharedPrintCss(meta.orientation || "landscape");
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
   const isSpecificSection =
     meta.sectionName &&
     meta.sectionName !== "All Sections" &&
@@ -1229,16 +1233,16 @@ export function generateLongitudinalGrowthReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-weight: 700; font-family: monospace;">${escapeHtml(s.roll)}</td>
-          <td style="font-weight: 600; text-align: left;">${escapeHtml(s.name)}</td>
-          ${!isSpecificSection ? `<td style="text-align: center;">${escapeHtml(s.sectionName)}</td>` : ""}
-          <td style="text-align: center; font-family: monospace;">${s.baselineGpa.toFixed(2)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700;">${s.comparativeGpa.toFixed(2)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700;">${gpaDeltaStr}</td>
-          <td style="text-align: center; font-family: monospace;">${s.baselineMarks}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600;">${s.comparativeMarks}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600;">${marksDeltaStr}</td>
-          <td style="text-align: center; font-weight: 600;">${statusStr}</td>
+          <td style="text-align: center; font-weight: 700; font-family: monospace; font-size: 11px;">${escapeHtml(s.roll)}</td>
+          <td style="font-weight: 600; text-align: left; font-size: 11px;">${escapeHtml(s.name)}</td>
+          ${!isSpecificSection ? `<td style="text-align: center; font-size: 11px;">${escapeHtml(s.sectionName)}</td>` : ""}
+          <td style="text-align: center; font-family: monospace; font-size: 11px;">${s.baselineGpa.toFixed(2)}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${s.comparativeGpa.toFixed(2)}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${gpaDeltaStr}</td>
+          <td style="text-align: center; font-family: monospace; font-size: 11px;">${s.baselineMarks}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600; font-size: 11px;">${s.comparativeMarks}</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 600; font-size: 11px;">${marksDeltaStr}</td>
+          <td style="text-align: center; font-weight: 700; font-size: 11px;">${statusStr}</td>
         </tr>
       `;
     })
@@ -1252,6 +1256,12 @@ export function generateLongitudinalGrowthReportHtml(
         <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Longitudinal Growth</title>
         <style>
           ${css}
+          @media print {
+            body {
+              filter: grayscale(100%) !important;
+              -webkit-filter: grayscale(100%) !important;
+            }
+          }
         </style>
       </head>
       <body>
@@ -1259,7 +1269,7 @@ export function generateLongitudinalGrowthReportHtml(
           ${renderHeader(meta, "Term-over-Term Longitudinal Progress Roster")}
           ${renderContextAndSummary(overview, meta, growth.allStudents.length)}
 
-          <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 11px; font-weight: 600;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 10px; font-weight: 600; border: 1px solid #000000; padding: 5px 8px; background: #ffffff; color: #000000;">
             <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
             <span>Avg GPA Delta: <strong>${growth.averageGpaDelta >= 0 ? `+${growth.averageGpaDelta.toFixed(2)}` : growth.averageGpaDelta.toFixed(2)}</strong> | Improved: <strong>${growth.improvedCount}</strong> | Drops: <strong>${growth.declinedCount}</strong> | Stable: <strong>${growth.unchangedCount}</strong></span>
           </div>
@@ -1267,20 +1277,229 @@ export function generateLongitudinalGrowthReportHtml(
           <table class="data-table">
             <thead>
               <tr>
-                <th style="width: 45px;">Roll</th>
+                <th style="width: 38px;">Roll</th>
                 <th style="text-align: left;">Student Name</th>
-                ${!isSpecificSection ? `<th style="width: 65px;">Section</th>` : ""}
-                <th style="width: 75px;">${escapeHtml(growth.baselineExamName || "Base")} GPA</th>
-                <th style="width: 75px;">${escapeHtml(growth.comparativeExamName || "Target")} GPA</th>
-                <th style="width: 70px;">GPA &Delta;</th>
-                <th style="width: 75px;">${escapeHtml(growth.baselineExamName || "Base")} Marks</th>
-                <th style="width: 75px;">${escapeHtml(growth.comparativeExamName || "Target")} Marks</th>
-                <th style="width: 70px;">Marks &Delta;</th>
-                <th style="width: 75px;">Status</th>
+                ${!isSpecificSection ? `<th style="width: 46px;">Section</th>` : ""}
+                <th style="width: 58px;">${escapeHtml(growth.baselineExamName || "Base")}<br/>GPA</th>
+                <th style="width: 58px;">${escapeHtml(growth.comparativeExamName || "Target")}<br/>GPA</th>
+                <th style="width: 44px;">GPA<br/>&Delta;</th>
+                <th style="width: 58px;">${escapeHtml(growth.baselineExamName || "Base")}<br/>Marks</th>
+                <th style="width: 58px;">${escapeHtml(growth.comparativeExamName || "Target")}<br/>Marks</th>
+                <th style="width: 44px;">Marks<br/>&Delta;</th>
+                <th style="width: 62px;">Status</th>
               </tr>
             </thead>
             <tbody>
               ${rows}
+            </tbody>
+          </table>
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * Generates Marginal-Pass Subject Trajectory Report HTML (Monochrome A4 Portrait)
+ */
+export function generateMarginalPassReportHtml(
+  growth: LongitudinalGrowthAnalytics,
+  _overview: PrintClassOverview,
+  meta: PrintReportMeta
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+  const isSpecificSection =
+    meta.sectionName &&
+    meta.sectionName !== "All Sections" &&
+    meta.sectionName !== "All" &&
+    meta.sectionName !== "-";
+
+  const mp = growth.marginalPassAnalytics;
+  const transitions = mp?.transitions || [];
+
+  const rows = transitions
+    .map((t) => {
+      const marksDeltaStr = t.marksDelta > 0 ? `+${t.marksDelta}` : `${t.marksDelta}`;
+      const statusLabel =
+        t.transitionStatus === "IMPROVED_SOLID"
+          ? "Solid Pass (Improved)"
+          : t.transitionStatus === "REGRESSED_FAIL"
+          ? "Failed (Regressed)"
+          : "Still Marginal";
+
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: 700; font-family: monospace; font-size: 11px;">${escapeHtml(t.roll)}</td>
+          <td style="font-weight: 600; text-align: left; font-size: 11px;">${escapeHtml(t.name)}</td>
+          ${!isSpecificSection ? `<td style="text-align: center; font-size: 11px;">${escapeHtml(t.sectionName)}</td>` : ""}
+          <td style="text-align: left; font-weight: 600; font-size: 11px;">${escapeHtml(t.subjectName)}${t.isOptional ? " (Opt)" : ""}</td>
+          <td style="text-align: center; font-family: monospace; font-size: 11px;">${t.baselineMarks} (${t.baselineGrade})</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${t.comparativeMarks} (${t.comparativeGrade})</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${marksDeltaStr}</td>
+          <td style="text-align: center; font-weight: 700; font-size: 11px;">${statusLabel}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Marginal Pass Trajectory</title>
+        <style>
+          ${css}
+          @media print {
+            body {
+              filter: grayscale(100%) !important;
+              -webkit-filter: grayscale(100%) !important;
+            }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, "Marginal-Pass Subject Trajectory & Progression Report")}
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 10px; font-weight: 600; border: 1px solid #000000; padding: 5px 8px; background: #ffffff; color: #000000;">
+            <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
+            <span>
+              Total Cases: <strong>${mp?.totalMarginalCases || 0}</strong> | 
+              Solid Pass: <strong>${mp?.improvedCount || 0} (${mp?.improvedPercentage || 0}%)</strong> | 
+              Still Marginal: <strong>${mp?.retainedCount || 0} (${mp?.retainedPercentage || 0}%)</strong> | 
+              Failed: <strong>${mp?.regressedCount || 0} (${mp?.regressedPercentage || 0}%)</strong>
+            </span>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 38px;">Roll</th>
+                <th style="text-align: left;">Student Name</th>
+                ${!isSpecificSection ? `<th style="width: 46px;">Section</th>` : ""}
+                <th style="text-align: left;">Subject</th>
+                <th style="width: 70px;">${escapeHtml(growth.baselineExamName || "Base")}<br/>Score</th>
+                <th style="width: 70px;">${escapeHtml(growth.comparativeExamName || "Target")}<br/>Score</th>
+                <th style="width: 48px;">Score<br/>&Delta;</th>
+                <th style="width: 105px;">Transition<br/>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.length > 0 ? rows : `<tr><td colspan="${isSpecificSection ? 7 : 8}" style="text-align: center; padding: 16px; color: #000000;">No marginal pass records detected in ${escapeHtml(growth.baselineExamName || "baseline examination")}.</td></tr>`}
+            </tbody>
+          </table>
+
+          ${renderSignatures()}
+          ${renderFooter()}
+        </div>
+      </body>
+    </html>
+  `;
+}
+
+/**
+ * Generates Persistent Deteriorating Failures Progression Report HTML (Monochrome A4 Portrait)
+ */
+export function generateDeterioratingFailuresReportHtml(
+  growth: LongitudinalGrowthAnalytics,
+  _overview: PrintClassOverview,
+  meta: PrintReportMeta,
+  onlyDeteriorated: boolean = true
+): string {
+  const orientation = meta.orientation || "portrait";
+  const css = getSharedPrintCss(orientation);
+  const isSpecificSection =
+    meta.sectionName &&
+    meta.sectionName !== "All Sections" &&
+    meta.sectionName !== "All" &&
+    meta.sectionName !== "-";
+
+  const cf = growth.chronicFailureAnalytics;
+  const list = onlyDeteriorated
+    ? (cf?.deterioratedTransitions || [])
+    : (cf?.transitions || []);
+
+  const rows = list
+    .map((t) => {
+      const marksDeltaStr = t.marksDelta > 0 ? `+${t.marksDelta}` : `${t.marksDelta}`;
+      let statusLabel = "Still Failed";
+      if (t.progressionStatus === "DETERIORATED_FAIL") {
+        statusLabel = "Failed (Marks Decreased)";
+      } else if (t.progressionStatus === "IMPROVED_FAIL") {
+        statusLabel = "Failed (Marks Gained)";
+      } else if (t.progressionStatus === "RECOVERED_PASS") {
+        statusLabel = "Recovered (Pass)";
+      }
+
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: 700; font-family: monospace; font-size: 11px;">${escapeHtml(t.roll)}</td>
+          <td style="font-weight: 600; text-align: left; font-size: 11px;">${escapeHtml(t.name)}</td>
+          ${!isSpecificSection ? `<td style="text-align: center; font-size: 11px;">${escapeHtml(t.sectionName)}</td>` : ""}
+          <td style="text-align: left; font-weight: 600; font-size: 11px;">${escapeHtml(t.subjectName)}${t.isOptional ? " (Opt)" : ""}</td>
+          <td style="text-align: center; font-family: monospace; font-size: 11px;">${t.baselineMarks} (${t.baselineGrade})</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${t.comparativeMarks} (${t.comparativeGrade})</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${marksDeltaStr}</td>
+          <td style="text-align: center; font-weight: 700; font-size: 11px;">${statusLabel}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const reportTitle = onlyDeteriorated
+    ? "Persistent Deteriorating Failures (Score Decreased) Report"
+    : "Chronic Subject Failures & Trajectory Report";
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Deteriorating Failures Trajectory</title>
+        <style>
+          ${css}
+          @media print {
+            body {
+              filter: grayscale(100%) !important;
+              -webkit-filter: grayscale(100%) !important;
+            }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="print-container">
+          ${renderHeader(meta, reportTitle)}
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 10px; font-weight: 600; border: 1px solid #000000; padding: 5px 8px; background: #ffffff; color: #000000;">
+            <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
+            <span>
+              Deteriorated Failures: <strong>${cf?.deterioratedCount || 0} (${cf?.deterioratedPercentage || 0}%)</strong> | 
+              Failed with Gain: <strong>${cf?.improvedFailCount || 0} (${cf?.improvedFailPercentage || 0}%)</strong> | 
+              Recovered to Pass: <strong>${cf?.recoveredCount || 0} (${cf?.recoveredPercentage || 0}%)</strong> | 
+              Total Base Failures: <strong>${cf?.totalBaselineFailures || 0}</strong>
+            </span>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 38px;">Roll</th>
+                <th style="text-align: left;">Student Name</th>
+                ${!isSpecificSection ? `<th style="width: 46px;">Section</th>` : ""}
+                <th style="text-align: left;">Subject</th>
+                <th style="width: 70px;">${escapeHtml(growth.baselineExamName || "Base")}<br/>Score</th>
+                <th style="width: 70px;">${escapeHtml(growth.comparativeExamName || "Target")}<br/>Score</th>
+                <th style="width: 48px;">Score<br/>&Delta;</th>
+                <th style="width: 110px;">Progression<br/>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.length > 0 ? rows : `<tr><td colspan="${isSpecificSection ? 7 : 8}" style="text-align: center; padding: 16px; color: #000000;">No deteriorating failure records detected between ${escapeHtml(growth.baselineExamName || "baseline")} and ${escapeHtml(growth.comparativeExamName || "target examination")}.</td></tr>`}
             </tbody>
           </table>
 

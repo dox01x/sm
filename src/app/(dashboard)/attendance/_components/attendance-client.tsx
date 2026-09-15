@@ -119,7 +119,7 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
             ) : (
                 <>
                     {/* Shared Filters */}
-                    <div className="bg-card rounded-2xl border border-border shadow-none p-5">
+                    <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
                         <AttendanceFilters
                             classes={classes}
                             sections={sections}
@@ -134,26 +134,26 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
 
                     {/* Tabs */}
                     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-                        <TabsList className="bg-muted rounded-xl p-1 h-auto flex-wrap border-0 shadow-none">
+                        <TabsList className="bg-muted rounded-lg p-1 h-auto flex-wrap border-0 shadow-none">
                             <TabsTrigger
                                 value="report"
-                                className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all"
+                                className="rounded-md text-xs font-semibold px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-xs data-[state=active]:text-foreground text-muted-foreground transition-all"
                             >
-                                <ChartBar size={14} strokeWidth={2} className="mr-1.5" />
+                                <ChartBar size={14} strokeWidth={1.75} className="mr-1.5" />
                                 Report
                             </TabsTrigger>
                             <TabsTrigger
                                 value="import"
-                                className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all"
+                                className="rounded-md text-xs font-semibold px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-xs data-[state=active]:text-foreground text-muted-foreground transition-all"
                             >
-                                <DownloadSimple size={14} strokeWidth={2} className="mr-1.5" />
+                                <DownloadSimple size={14} strokeWidth={1.75} className="mr-1.5" />
                                 Google Sheets Import
                             </TabsTrigger>
                             <TabsTrigger
                                 value="manual"
-                                className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all"
+                                className="rounded-md text-xs font-semibold px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-xs data-[state=active]:text-foreground text-muted-foreground transition-all"
                             >
-                                <PencilSimpleLine size={14} strokeWidth={2} className="mr-1.5" />
+                                <PencilSimpleLine size={14} strokeWidth={1.75} className="mr-1.5" />
                                 Manual Entry
                             </TabsTrigger>
                         </TabsList>

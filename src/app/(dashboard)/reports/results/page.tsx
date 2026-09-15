@@ -13,7 +13,6 @@ import {
   Printer,
   Download,
   Search,
-  Sparkles,
   Info,
   UserCheck,
   UserX,
@@ -82,6 +81,8 @@ import {
   generateSectionBenchmarkReportHtml,
   generateMeritExcellenceReportHtml,
   generateLongitudinalGrowthReportHtml,
+  generateMarginalPassReportHtml,
+  generateDeterioratingFailuresReportHtml,
   type PrintReportMeta,
 } from "@/lib/results-report-template";
 import {
@@ -1114,18 +1115,39 @@ export default function ResultsReportsPage() {
     printHtml(html);
   };
 
-  // 11. Print Longitudinal Growth Roster
-  const handlePrintLongitudinal = (orientation: "landscape" | "portrait" = "landscape") => {
+  // 11. Print Longitudinal Growth Roster / Marginal Pass Trajectory
+  const handlePrintLongitudinal = (
+    mode: "roster" | "marginal" | "deteriorating" = "roster",
+    orientation: "landscape" | "portrait" = "portrait"
+  ) => {
     if (!classOverview || !longitudinalGrowth) {
       toast.error("Longitudinal comparison is not computed yet.");
       return;
     }
-    const meta = getPrintMeta(
-      orientation,
-      `Cohort Longitudinal Progress Roster (${longitudinalGrowth.allStudents.length} Students)`
-    );
-    const html = generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
-    printHtml(html);
+    if (mode === "deteriorating") {
+      const count = longitudinalGrowth.chronicFailureAnalytics?.deterioratedCount || 0;
+      const meta = getPrintMeta(
+        orientation,
+        `Persistent Deteriorating Failures (Score Decreased) Report (${count} Cases)`
+      );
+      const html = generateDeterioratingFailuresReportHtml(longitudinalGrowth, classOverview, meta, true);
+      printHtml(html);
+    } else if (mode === "marginal") {
+      const count = longitudinalGrowth.marginalPassAnalytics?.totalMarginalCases || 0;
+      const meta = getPrintMeta(
+        orientation,
+        `Marginal-Pass Subject Trajectory Report (${count} Cases)`
+      );
+      const html = generateMarginalPassReportHtml(longitudinalGrowth, classOverview, meta);
+      printHtml(html);
+    } else {
+      const meta = getPrintMeta(
+        orientation,
+        `Cohort Longitudinal Progress Roster (${longitudinalGrowth.allStudents.length} Students)`
+      );
+      const html = generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
+      printHtml(html);
+    }
   };
 
   // 11. Compute Longitudinal Growth
@@ -1138,10 +1160,20 @@ export default function ResultsReportsPage() {
     try {
       setComputingLongitudinal(true);
       const studentIds = evaluatedStudentsState.map((s) => s.studentId);
+      const comparativeExamObj = exams.find((e) => e.id === comparativeExamId);
+      const isCompSemester = comparativeExamObj?.exam_type === "semester";
+      const compPairedMct =
+        isCompSemester && comparativeExamObj?.term
+          ? exams.find((e) => e.exam_type === "mct" && e.term === comparativeExamObj.term) || null
+          : null;
+      const isCompCombined = isCompSemester && Boolean(compPairedMct);
+      const targetCompExamIds =
+        isCompCombined && compPairedMct ? [comparativeExamId, compPairedMct.id] : [comparativeExamId];
+
       const { data: compMarksData, error: cmErr } = await supabase
         .from("marks")
         .select("id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total")
-        .eq("exam_id", comparativeExamId)
+        .in("exam_id", targetCompExamIds)
         .eq("academic_year", selectedAcademicYear)
         .in("student_id", studentIds)
         .limit(5000);
@@ -1154,6 +1186,10 @@ export default function ResultsReportsPage() {
         setLongitudinalGrowth(null);
         return;
       }
+
+      const compSemMarks = compMarks.filter((m) => m.exam_id === comparativeExamId);
+      const compMctMarks =
+        isCompCombined && compPairedMct ? compMarks.filter((m) => m.exam_id === compPairedMct.id) : [];
 
       const compEvaluated: StudentEvaluatedRecord[] = [];
 
@@ -1170,17 +1206,43 @@ export default function ResultsReportsPage() {
         let optionalGp = 0;
         let failedMandatoryCount = 0;
         let failedOptionalCount = 0;
+        const failedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
         const subResults: StudentEvaluatedRecord["subjectResults"] = [];
 
         applicableSubjects.forEach((subj) => {
           const fullMarks = Number(subj.full_marks) || 100;
           totalFull += fullMarks;
-          const sM = compMarks.find((m) => m.student_id === st.studentId && m.subject_id === subj.id);
-          const wO = Number(sM?.total ?? 0);
+          const sM = compSemMarks.find((m) => m.student_id === st.studentId && m.subject_id === subj.id);
+          const mM = isCompCombined
+            ? compMctMarks.find((m) => m.student_id === st.studentId && m.subject_id === subj.id)
+            : undefined;
+
+          const mC =
+            isCompCombined && compPairedMct
+              ? examSubjectConfigs.find((c) => c.exam_id === compPairedMct.id && c.subject_id === subj.id)
+              : null;
+          const sC = examSubjectConfigs.find((c) => c.exam_id === comparativeExamId && c.subject_id === subj.id);
+          const hasMctMarks = isCompCombined && compMctMarks.some((m) => m.subject_id === subj.id);
+          const hasMctConfig = Boolean(mC);
+          const mctW = mC?.weight_percent ?? 100;
+          const semW = sC?.weight_percent ?? 100;
+
+          let wO = 0;
+          if (isCompCombined && (hasMctConfig || hasMctMarks)) {
+            const mctO = Number(mM?.total ?? 0);
+            const semO = Number(sM?.total ?? 0);
+            wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
+          } else {
+            const semO = Number(sM?.total ?? 0);
+            wO = semO * (semW / 100);
+          }
+
+          wO = Math.round(wO * 100 + 0.0001) / 100;
           totalObt += wO;
 
           const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
           if (!gradeRes.isPass) {
+            failedSubjs.push({ id: subj.id, name: subj.name, isOptional: Boolean(subj.is_optional) });
             if (subj.is_optional) failedOptionalCount++;
             else failedMandatoryCount++;
           }
@@ -1230,10 +1292,10 @@ export default function ResultsReportsPage() {
           gpa,
           grade,
           isPassed: failedMandatoryCount === 0,
-          failedSubjectCount: failedMandatoryCount + failedOptionalCount,
+          failedSubjectCount: failedSubjs.length,
           failedMandatoryCount,
           failedOptionalCount,
-          failedSubjects: [],
+          failedSubjects: failedSubjs,
           subjectResults: subResults,
         });
       });
@@ -1241,10 +1303,18 @@ export default function ResultsReportsPage() {
       // Determine chronological sequence so earlier exam is Baseline and later exam is Target
       const activeExamIndex = exams.findIndex((e) => e.id === selectedExam);
       const compExamIndex = exams.findIndex((e) => e.id === comparativeExamId);
-      const comparativeExamObj = exams.find((e) => e.id === comparativeExamId);
 
-      const isComparativeEarlier =
-        compExamIndex !== -1 && activeExamIndex !== -1 && compExamIndex < activeExamIndex;
+      let isComparativeEarlier = false;
+      if (
+        comparativeExamObj?.term != null &&
+        selectedExamObj?.term != null &&
+        comparativeExamObj.term !== selectedExamObj.term
+      ) {
+        isComparativeEarlier = comparativeExamObj.term < selectedExamObj.term;
+      } else {
+        isComparativeEarlier =
+          compExamIndex !== -1 && activeExamIndex !== -1 && compExamIndex < activeExamIndex;
+      }
 
       const baselineSet = isComparativeEarlier ? compEvaluated : evaluatedStudentsState;
       const targetSet = isComparativeEarlier ? evaluatedStudentsState : compEvaluated;
@@ -1275,6 +1345,7 @@ export default function ResultsReportsPage() {
     selectedAcademicYear,
     activeSubjects,
     gradingRules,
+    examSubjectConfigs,
     supabase,
     exams,
     selectedExam,
@@ -1506,9 +1577,9 @@ export default function ResultsReportsPage() {
           <Button
             onClick={handleAnalyze}
             disabled={!selectedClass || !selectedExam || analyzing || loadingMaster}
-            className="gap-2 font-semibold shadow-xs w-full sm:w-auto"
+            className="gap-2 font-semibold shadow-none w-full sm:w-auto h-9 text-xs rounded-md"
           >
-            <Sparkles className="w-4 h-4" />
+            <BarChart3 className="w-4 h-4" />
             {analyzing ? "Computing Analytics..." : "Analyze Class Performance"}
           </Button>
         </div>

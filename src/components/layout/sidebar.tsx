@@ -45,19 +45,19 @@ const SidebarNavItem = memo(function SidebarNavItem({
                     "group relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-all duration-150",
                     collapsed ? "justify-center p-2.5 mx-1" : "px-3 py-2 mx-1.5",
                     active
-                        ? "bg-sidebar-active text-sidebar-primary font-semibold shadow-xs"
+                        ? "bg-sidebar-active text-foreground font-semibold shadow-xs"
                         : "text-sidebar-text hover:bg-sidebar-hover hover:text-foreground active:scale-[0.98]"
                 )}
             >
                 {active && !collapsed && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-sidebar-primary rounded-r" />
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-foreground rounded-r" />
                 )}
                 <Icon
                     size={17}
                     strokeWidth={active ? 2.2 : 1.6}
                     className={cn(
                         "shrink-0 transition-colors",
-                        active ? "text-sidebar-primary" : "text-sidebar-icons group-hover:text-primary"
+                        active ? "text-foreground" : "text-sidebar-icons group-hover:text-foreground"
                     )}
                     aria-hidden="true"
                 />
@@ -65,7 +65,7 @@ const SidebarNavItem = memo(function SidebarNavItem({
                     <div className="flex items-center justify-between flex-1 min-w-0">
                         <span className="truncate">{item.title}</span>
                         {item.badge && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-semibold bg-sidebar-primary/15 text-sidebar-primary">
+                            <span className="text-[10px] px-1.5 py-0.2 rounded-md font-semibold bg-muted text-foreground border border-border">
                                 {item.badge}
                             </span>
                         )}
@@ -333,10 +333,10 @@ export function Sidebar() {
                     <button
                         type="button"
                         onClick={closeMobile}
-                        className="lg:hidden ml-auto p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
+                        className="lg:hidden ml-auto p-1.5 text-muted-foreground hover:text-foreground hover:bg-sidebar-hover rounded-md transition-colors"
                         aria-label="Close sidebar"
                     >
-                        <X size={18} strokeWidth={2} className="text-red-500" />
+                        <X size={18} strokeWidth={1.8} />
                     </button>
                 </div>
 

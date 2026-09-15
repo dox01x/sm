@@ -70,16 +70,16 @@ export function PaymentHistoryTable({
             placeholder="Search by receipt no, student, roll..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 rounded-xl bg-card"
+            className="pl-9 rounded-md bg-card border border-input shadow-xs h-9 text-xs sm:text-sm"
           />
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-44 rounded-xl bg-card">
+            <SelectTrigger className="w-full sm:w-44 rounded-md bg-card border border-input shadow-xs h-9 text-xs sm:text-sm">
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl">
+            <SelectContent className="rounded-lg border-border shadow-md">
               <SelectItem value="all">All Statuses</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
               <SelectItem value="void">Void / Refunded</SelectItem>
@@ -89,7 +89,7 @@ export function PaymentHistoryTable({
       </div>
 
       {/* Desktop Table View */}
-      <div className="hidden md:block overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+      <div className="hidden md:block overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="text-xs uppercase bg-muted/50 text-muted-foreground border-b border-border">
@@ -189,7 +189,7 @@ export function PaymentHistoryTable({
       {/* Mobile Card View */}
       <div className="md:hidden space-y-3">
         {filtered.length === 0 ? (
-          <div className="text-center py-8 text-sm text-muted-foreground bg-card rounded-2xl border border-border p-6">
+          <div className="text-center py-8 text-sm text-muted-foreground bg-card rounded-lg border border-border p-6">
             No payment records found.
           </div>
         ) : (
@@ -198,7 +198,7 @@ export function PaymentHistoryTable({
             return (
               <Card
                 key={p.id || p.receipt_number}
-                className={`rounded-2xl border-border ${isVoid ? "opacity-60" : ""}`}
+                className={`rounded-lg border-border ${isVoid ? "opacity-60" : ""}`}
               >
                 <CardContent className="p-4 space-y-3">
                   <div className="flex justify-between items-start">
@@ -230,7 +230,7 @@ export function PaymentHistoryTable({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="w-full rounded-xl text-xs gap-1.5"
+                        className="w-full rounded-md text-xs gap-1.5"
                         onClick={() => onViewReceipt(p)}
                       >
                         <Printer className="w-3.5 h-3.5" />
@@ -240,7 +240,7 @@ export function PaymentHistoryTable({
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="rounded-xl text-xs text-destructive hover:bg-destructive/10"
+                          className="rounded-md text-xs text-destructive hover:bg-destructive/10"
                           onClick={() => onVoidPayment(p)}
                         >
                           <Ban className="w-3.5 h-3.5" />

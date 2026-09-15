@@ -7,7 +7,6 @@ import {
   Users,
   CheckCircle2,
   Printer,
-  Sparkles,
   Search,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -256,8 +255,8 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
           <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-amber-200/60 dark:border-amber-900/40">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                  <Sparkles className="w-4 h-4" />
+                <div className="w-7 h-7 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <Award className="w-4 h-4" />
                 </div>
                 <div>
                   <CardTitle className="text-sm font-bold text-amber-950 dark:text-amber-200">

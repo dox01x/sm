@@ -25,10 +25,10 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md p-5 sm:p-6 rounded-2xl">
+      <DialogContent className="sm:max-w-md p-5 sm:p-6 rounded-lg">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
-            <div className="p-1.5 rounded-lg bg-primary/10 text-primary border border-primary/20">
+            <div className="p-1.5 rounded-md bg-primary/10 text-primary border border-primary/20">
               <Receipt size={16} strokeWidth={2} />
             </div>
             <DialogTitle className="text-base font-semibold text-foreground">
@@ -41,7 +41,7 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
         </DialogHeader>
 
         <div className="space-y-4 my-2">
-          <div className="p-4 rounded-xl bg-muted/40 border border-border/50 space-y-2.5">
+          <div className="p-4 rounded-lg bg-muted/40 border border-border/50 space-y-2.5">
             <div className="flex justify-between items-center text-xs">
               <span className="text-muted-foreground">Student Name</span>
               <span className="font-semibold text-foreground">{transaction.studentName}</span>

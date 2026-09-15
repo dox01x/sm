@@ -199,9 +199,9 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
 
     if (!selectedClass || !selectedSection) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-                <FileSpreadsheet className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                <p className="text-sm text-slate-400 font-medium">Select a class and section to import attendance</p>
+            <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
+                <FileSpreadsheet className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground font-medium">Select a class and section to import attendance</p>
             </div>
         );
     }
@@ -209,20 +209,20 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
     return (
         <div className="space-y-5">
             {/* Sheet Format Guide */}
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-none">
+            <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                        <p className="text-sm font-bold text-foreground flex items-center gap-2">
-                            <FileSpreadsheet size={16} strokeWidth={2} className="text-muted-foreground" />
+                        <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                            <FileSpreadsheet size={16} strokeWidth={1.75} className="text-muted-foreground" />
                             Sheet Format Guide
                         </p>
                     </div>
                     <a
                         href="/templates/attendance-sheet-sample.csv"
                         download
-                        className="inline-flex items-center gap-1.5 rounded-xl border-0 bg-muted px-4 py-2 text-xs font-bold text-foreground hover:bg-muted/80 transition-colors shadow-none"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted/80 transition-colors shadow-xs"
                     >
-                        <Download size={14} strokeWidth={2} />
+                        <Download size={14} strokeWidth={1.75} />
                         Sample CSV
                     </a>
                 </div>
@@ -236,7 +236,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                         value={sheetId}
                         onChange={(e) => setSheetId(extractGoogleSheetId(e.target.value))}
                         placeholder="Paste Sheet URL or ID..."
-                        className="h-11 rounded-xl bg-muted border-0 text-sm font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
+                        className="h-9 rounded-md bg-background border border-input text-sm text-foreground shadow-xs"
                     />
                 </div>
                 <div className="space-y-1.5">
@@ -245,7 +245,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                         value={range}
                         onChange={(e) => setRange(e.target.value)}
                         placeholder="e.g. Sheet1!A1:AG60"
-                        className="h-11 rounded-xl bg-muted border-0 text-sm font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
+                        className="h-9 rounded-md bg-background border border-input text-sm text-foreground shadow-xs"
                     />
                 </div>
             </div>
@@ -255,22 +255,22 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                 <Button
                     onClick={() => void handleImport(false)}
                     disabled={importing || !sheetId.trim() || !range.trim()}
-                    className="h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none px-6"
+                    className="h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs px-5"
                 >
                     {importing ? (
                         <>
-                            <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />
+                            <Loader2 size={15} strokeWidth={2} className="mr-1.5 animate-spin" />
                             Importing…
                         </>
                     ) : (
                         <>
-                            <Download size={16} strokeWidth={2} className="mr-2" />
+                            <Download size={15} strokeWidth={1.75} className="mr-1.5" />
                             Import Attendance
                         </>
                     )}
                 </Button>
                 {configLoaded && sheetId && (
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest flex items-center gap-1 bg-muted px-3 py-1.5 rounded-lg">
+                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest flex items-center gap-1 bg-muted px-3 py-1.5 rounded-md">
                         <Check size={14} strokeWidth={2} className="text-muted-foreground" />
                         Config loaded
                     </span>
@@ -278,10 +278,10 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
             </div>
 
             {/* Auto Sync */}
-            <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-none">
+            <div className="rounded-lg border border-border bg-card p-4 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                     <div>
-                        <p className="text-sm font-bold text-foreground">Auto Sync</p>
+                        <p className="text-sm font-semibold text-foreground">Auto Sync</p>
                     </div>
                     <button
                         type="button"
@@ -293,7 +293,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                         aria-checked={autoSyncEnabled}
                     >
                         <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 shadow-sm ${
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 shadow-xs ${
                                 autoSyncEnabled ? "translate-x-6" : "translate-x-1"
                             }`}
                         />
@@ -309,12 +309,12 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                                 value={syncIntervalSec}
                                 onChange={(e) => setSyncIntervalSec(Math.max(10, Number(e.target.value)))}
                                 min={10}
-                                className="h-10 rounded-xl bg-muted border-0 text-sm font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
+                                className="h-9 rounded-md bg-background border border-input text-sm text-foreground shadow-xs"
                             />
                         </div>
                         <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Status</Label>
-                            <div className="h-10 rounded-xl border-0 bg-muted px-4 flex items-center gap-2 text-xs font-bold">
+                            <div className="h-9 rounded-md border-0 bg-muted px-3 flex items-center gap-2 text-xs font-semibold">
                                 {syncStatus === "syncing" ? (
                                     <>
                                         <RefreshCw size={14} strokeWidth={2} className="animate-spin text-muted-foreground" />
@@ -322,8 +322,8 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                                     </>
                                 ) : syncStatus === "error" ? (
                                     <>
-                                        <AlertCircle size={14} strokeWidth={2} className="text-red-500" />
-                                        <span className="text-red-700">Error</span>
+                                        <AlertCircle size={14} strokeWidth={2} className="text-destructive" />
+                                        <span className="text-destructive">Error</span>
                                     </>
                                 ) : (
                                     <>
@@ -331,14 +331,14 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                                             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                                         </span>
-                                        <span className="text-emerald-700">Active</span>
+                                        <span className="text-emerald-700 dark:text-emerald-400">Active</span>
                                     </>
                                 )}
                             </div>
                         </div>
                         <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Last Sync</Label>
-                            <div className="h-10 rounded-xl border-0 bg-muted px-4 flex items-center text-xs font-bold text-muted-foreground">
+                            <div className="h-9 rounded-md border-0 bg-muted px-3 flex items-center text-xs font-medium text-muted-foreground">
                                 {lastSyncTime ? lastSyncTime.toLocaleTimeString() : "—"}
                             </div>
                         </div>

@@ -671,7 +671,7 @@ export default function MarksPage() {
             />
 
             {/* ── Selectors ── */}
-            <div className="bg-card rounded-2xl border border-border shadow-none p-5">
+            <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
                 <MarksSelectors
                 classes={classes}
                 sections={sections}
@@ -693,27 +693,27 @@ export default function MarksPage() {
 
             {/* ── Empty states / Loading ── */}
             {isFetchingMarks ? (
-                <div className="bg-transparent rounded-2xl border-2 border-dashed border-border shadow-none p-12 text-center flex flex-col items-center justify-center">
+                <div className="bg-transparent rounded-lg border-2 border-dashed border-border shadow-none p-12 text-center flex flex-col items-center justify-center">
                     <RefreshCw size={32} strokeWidth={1.75} className="text-muted-foreground/60 animate-spin mb-4" />
                     <h3 className="font-semibold text-lg text-foreground mb-4">Loading Marks...</h3>
                 </div>
             ) : !loaded ? (
-                <div className="bg-transparent rounded-2xl border-2 border-dashed border-border p-12 text-center shadow-none">
-                    <div className="h-12 w-12 rounded-xl flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
+                <div className="bg-transparent rounded-lg border-2 border-dashed border-border p-12 text-center shadow-none">
+                    <div className="h-12 w-12 rounded-lg flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
                         <PenLine size={32} strokeWidth={1.5} />
                     </div>
                     <h3 className="font-semibold text-lg text-foreground mb-4">Select filters above</h3>
                 </div>
             ) : loaded && students.length === 0 ? (
-                <div className="bg-transparent rounded-2xl border-2 border-dashed border-border p-12 text-center shadow-none">
-                    <div className="h-12 w-12 rounded-xl flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
+                <div className="bg-transparent rounded-lg border-2 border-dashed border-border p-12 text-center shadow-none">
+                    <div className="h-12 w-12 rounded-lg flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
                         <AlertCircle size={32} strokeWidth={1.5} />
                     </div>
                     <h3 className="font-semibold text-lg text-foreground mb-4">No students found</h3>
                 </div>
             ) : (
                 loaded && students.length > 0 && currentSubject && (
-                    <Card className="bg-card rounded-2xl border-border shadow-none overflow-hidden">
+                    <Card className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
                         <MarksToolbar
                             subjectName={currentSubject.name}
                             examName={currentExam?.name || ""}

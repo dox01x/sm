@@ -1010,14 +1010,8 @@ ${subjectHTML}
 
                                                 {/* Residence Type Badge */}
                                                 <Badge
-                                                    variant="secondary"
-                                                    className={`border-0 rounded-lg font-bold text-xs flex items-center gap-1 ${
-                                                        student.residence_type === "residential"
-                                                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
-                                                            : student.residence_type === "day_care"
-                                                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                                                            : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                                    }`}
+                                                    variant="outline"
+                                                    className="rounded-md font-medium text-xs flex items-center gap-1 bg-muted/50 border-border text-foreground"
                                                 >
                                                     {student.residence_type === "residential" ? (
                                                         <>
@@ -1036,7 +1030,7 @@ ${subjectHTML}
 
                                                 {/* Transport Badge */}
                                                 {student.uses_transport && (
-                                                    <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-0 rounded-lg font-bold text-xs flex items-center gap-1">
+                                                    <Badge variant="outline" className="rounded-md font-medium text-xs flex items-center gap-1 bg-muted/50 border-border text-foreground">
                                                         <Bus size={12} /> Transport: {student.transport_route || "Yes"}
                                                     </Badge>
                                                 )}
@@ -1219,12 +1213,12 @@ ${subjectHTML}
                                             {(selectedCategoryTab === "all" || selectedCategoryTab === "mct") && categorizedComparisons.mct.length > 0 && (
                                                 <div className="space-y-2">
                                                     <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                                        <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                                                        <span className="h-2 w-2 rounded-full bg-foreground"></span>
                                                         MCT vs MCT Comparison
                                                     </h4>
                                                     <div className="grid gap-2">
                                                         {categorizedComparisons.mct.map((comp, idx) => (
-                                                            <div key={idx} className="rounded-xl border border-border/50 bg-muted/20 p-3.5 flex items-center justify-between flex-wrap gap-3">
+                                                            <div key={idx} className="rounded-lg border border-border/50 bg-muted/20 p-3.5 flex items-center justify-between flex-wrap gap-3">
                                                                 <div className="flex items-center gap-3">
                                                                     <div className="text-center min-w-[80px]">
                                                                         <p className="text-xs text-muted-foreground font-medium">{comp.fromExam}</p>
@@ -1258,12 +1252,12 @@ ${subjectHTML}
                                             {(selectedCategoryTab === "all" || selectedCategoryTab === "semesterAndStandalone") && categorizedComparisons.semesterAndStandalone.length > 0 && (
                                                 <div className="space-y-2 pt-1">
                                                     <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                                        <span className="h-2 w-2 rounded-full bg-indigo-500"></span>
+                                                        <span className="h-2 w-2 rounded-full bg-muted-foreground"></span>
                                                         Semester vs Semester vs Standalone Comparison
                                                     </h4>
                                                     <div className="grid gap-2">
                                                         {categorizedComparisons.semesterAndStandalone.map((comp, idx) => (
-                                                            <div key={idx} className="rounded-xl border border-border/50 bg-muted/20 p-3.5 flex items-center justify-between flex-wrap gap-3">
+                                                            <div key={idx} className="rounded-lg border border-border/50 bg-muted/20 p-3.5 flex items-center justify-between flex-wrap gap-3">
                                                                 <div className="flex items-center gap-3">
                                                                     <div className="text-center min-w-[80px]">
                                                                         <p className="text-xs text-muted-foreground font-medium">{comp.fromExam}</p>

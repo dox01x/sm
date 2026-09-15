@@ -111,23 +111,23 @@ export default function IncomePage() {
         actions={
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="rounded-xl gap-1.5 font-semibold bg-primary text-primary-foreground shadow-xs">
+              <Button size="sm" className="rounded-md gap-1.5 font-medium bg-primary text-primary-foreground shadow-xs h-9">
                 <Plus size={15} strokeWidth={2} /> Add Income
               </Button>
             </DialogTrigger>
-            <DialogContent className="border-border shadow-xl rounded-2xl sm:max-w-[440px]">
+            <DialogContent className="border-border shadow-lg rounded-lg sm:max-w-[440px]">
               <DialogHeader>
-                <DialogTitle className="text-lg font-bold text-foreground">New Income Record</DialogTitle>
+                <DialogTitle className="text-base font-semibold text-foreground">New Income Record</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 pt-2">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-muted-foreground">Category</Label>
                     <Select value={form.category} onValueChange={v => setForm({...form, category: v})}>
-                      <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                      <SelectTrigger className="h-9 rounded-md bg-background border-border text-xs font-medium">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="border-border rounded-xl">
+                      <SelectContent className="border-border rounded-lg">
                         <SelectItem value="donation">Donation</SelectItem>
                         <SelectItem value="grant">Government Grant</SelectItem>
                         <SelectItem value="rent">Facility Rental</SelectItem>
@@ -138,25 +138,25 @@ export default function IncomePage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-muted-foreground">Date</Label>
-                    <Input type="date" value={form.income_date} onChange={e => setForm({...form, income_date: e.target.value})} className="h-10 rounded-xl bg-background border-border text-xs" />
+                    <Input type="date" value={form.income_date} onChange={e => setForm({...form, income_date: e.target.value})} className="h-9 rounded-md bg-background border-border text-xs" />
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Description *</Label>
-                  <Input value={form.description} onChange={e => setForm({...form, description: e.target.value})} placeholder="Purpose or origin of funds" className="h-10 rounded-xl bg-background border-border text-xs" />
+                  <Input value={form.description} onChange={e => setForm({...form, description: e.target.value})} placeholder="Purpose or origin of funds" className="h-9 rounded-md bg-background border-border text-xs" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-muted-foreground">Amount (BDT) *</Label>
-                    <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className="h-10 rounded-xl bg-background border-border font-mono text-xs font-bold" />
+                    <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className="h-9 rounded-md bg-background border-border font-mono text-xs font-semibold" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
                     <Select value={form.payment_method} onValueChange={v => setForm({...form, payment_method: v})}>
-                      <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                      <SelectTrigger className="h-9 rounded-md bg-background border-border text-xs font-medium">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="border-border rounded-xl">
+                      <SelectContent className="border-border rounded-lg">
                         <SelectItem value="cash">Cash</SelectItem>
                         <SelectItem value="bank">Bank Transfer</SelectItem>
                         <SelectItem value="cheque">Cheque</SelectItem>
@@ -168,11 +168,11 @@ export default function IncomePage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Received From</Label>
-                  <Input value={form.received_from} onChange={e => setForm({...form, received_from: e.target.value})} placeholder="Donor, organization or payer" className="h-10 rounded-xl bg-background border-border text-xs" />
+                  <Input value={form.received_from} onChange={e => setForm({...form, received_from: e.target.value})} placeholder="Donor, organization or payer" className="h-9 rounded-md bg-background border-border text-xs" />
                 </div>
                 <div className="pt-2 flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-                  <Button type="submit" disabled={submitting} className="rounded-xl font-semibold bg-primary text-primary-foreground">
+                  <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-md h-9 text-xs">Cancel</Button>
+                  <Button type="submit" disabled={submitting} className="rounded-md font-medium bg-primary text-primary-foreground h-9 text-xs">
                     {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
                     Save Record
                   </Button>

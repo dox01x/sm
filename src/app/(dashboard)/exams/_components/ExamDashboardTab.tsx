@@ -17,7 +17,7 @@ import {
     CheckCircle2,
     ArrowUpRight,
     ChevronRight,
-    Sparkles,
+    Layers,
     BookOpen,
     UserCheck,
     TrendingUp,
@@ -224,19 +224,19 @@ export function ExamDashboardTab({
     return (
         <div className="space-y-6">
             {/* Top Exam Header & Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-primary-soft/50 p-6 rounded-xl border border-primary/20 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-primary-soft/50 p-5 rounded-lg border border-primary/20 shadow-xs">
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="rounded-lg bg-primary/10 text-primary border-primary/30 font-bold px-2.5 py-0.5 text-xs">
-                            <Sparkles className="h-3 w-3 mr-1" /> Dynamic Overview
+                        <Badge variant="outline" className="rounded-md bg-primary/10 text-primary border-primary/30 font-semibold px-2.5 py-0.5 text-xs">
+                            <Layers className="h-3 w-3 mr-1" /> Dynamic Overview
                         </Badge>
                         {activeExam?.exam_type && (
-                            <Badge variant="secondary" className="rounded-lg uppercase text-[10px] font-bold tracking-wider">
+                            <Badge variant="secondary" className="rounded-md uppercase text-[10px] font-semibold tracking-wider">
                                 {activeExam.exam_type}
                             </Badge>
                         )}
                     </div>
-                    <h2 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
+                    <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
                         {activeExam?.name || "Exam Management Dashboard"}
                     </h2>
                     <p className="text-xs text-muted-foreground font-medium">
@@ -246,12 +246,12 @@ export function ExamDashboardTab({
 
                 <div className="flex items-center gap-3">
                     <Select value={selectedExamId || activeExamId} onValueChange={setSelectedExamId}>
-                        <SelectTrigger className="w-[220px] h-11 rounded-xl bg-card border-border/80 font-bold text-xs shadow-xs focus:ring-2 focus:ring-primary/20">
+                        <SelectTrigger className="w-[220px] h-9 rounded-md bg-card border-border/80 font-medium text-xs shadow-xs focus:ring-1 focus:ring-primary/20">
                             <SelectValue placeholder="Select Exam Term" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl border-border shadow-md">
+                        <SelectContent className="rounded-lg border-border shadow-md">
                             {exams.map(e => (
-                                <SelectItem key={e.id} value={e.id} className="rounded-lg font-medium">
+                                <SelectItem key={e.id} value={e.id} className="rounded-md font-medium">
                                     {e.name}
                                 </SelectItem>
                             ))}
@@ -263,73 +263,73 @@ export function ExamDashboardTab({
             {/* Top Metric KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {/* Metric 1: Scheduled Papers */}
-                <Card className="rounded-2xl border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
+                <Card className="rounded-lg border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
                     <CardContent className="p-4 flex items-center justify-between">
                         <div className="space-y-1">
                             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Exam Papers</p>
-                            <p className="text-2xl font-black text-foreground">{metrics.totalSchedules}</p>
+                            <p className="text-2xl font-bold text-foreground">{metrics.totalSchedules}</p>
                             <p className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
                                 <Calendar className="h-3 w-3 text-primary" /> Scheduled Papers
                             </p>
                         </div>
-                        <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                            <BookOpen className="h-5.5 w-5.5" />
+                        <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center">
+                            <BookOpen className="h-5 w-5" />
                         </div>
                     </CardContent>
                 </Card>
 
                 {/* Metric 2: Seated Students & Halls */}
-                <Card className="rounded-2xl border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
+                <Card className="rounded-lg border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
                     <CardContent className="p-4 flex items-center justify-between">
                         <div className="space-y-1">
                             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Seated Capacity</p>
-                            <p className="text-2xl font-black text-foreground">{metrics.totalStudentsSeated}</p>
+                            <p className="text-2xl font-bold text-foreground">{metrics.totalStudentsSeated}</p>
                             <p className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
                                 <Building2 className="h-3 w-3 text-emerald-500" /> {metrics.allocatedRoomsCount} Rooms Allocated
                             </p>
                         </div>
-                        <div className="h-11 w-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                            <Users className="h-5.5 w-5.5" />
+                        <div className="h-10 w-10 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <Users className="h-5 w-5" />
                         </div>
                     </CardContent>
                 </Card>
 
                 {/* Metric 3: Teacher Invigilation Duties */}
-                <Card className="rounded-2xl border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
+                <Card className="rounded-lg border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
                     <CardContent className="p-4 flex items-center justify-between">
                         <div className="space-y-1">
                             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Duty Roster</p>
-                            <p className="text-2xl font-black text-foreground">{metrics.totalDuties}</p>
+                            <p className="text-2xl font-bold text-foreground">{metrics.totalDuties}</p>
                             <p className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
                                 <UserCheck className="h-3 w-3 text-blue-500" /> {metrics.uniqueDutyTeachers} Teachers Assigned
                             </p>
                         </div>
-                        <div className="h-11 w-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                            <Briefcase className="h-5.5 w-5.5" />
+                        <div className="h-10 w-10 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                            <Briefcase className="h-5 w-5" />
                         </div>
                     </CardContent>
                 </Card>
 
                 {/* Metric 4: Script Evaluation Rate */}
-                <Card className="rounded-2xl border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
+                <Card className="rounded-lg border-border shadow-none hover:border-primary/40 transition-all duration-200 bg-card">
                     <CardContent className="p-4 flex items-center justify-between">
                         <div className="space-y-1">
                             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Evaluation Rate</p>
-                            <p className="text-2xl font-black text-foreground">{metrics.evaluationRate}%</p>
+                            <p className="text-2xl font-bold text-foreground">{metrics.evaluationRate}%</p>
                             <p className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
                                 <CheckCircle2 className="h-3 w-3 text-amber-500" /> {metrics.returnedCopies} / {metrics.totalCopies} Copies
                             </p>
                         </div>
-                        <div className="h-11 w-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                            <FileCheck className="h-5.5 w-5.5" />
+                        <div className="h-10 w-10 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                            <FileCheck className="h-5 w-5" />
                         </div>
                     </CardContent>
                 </Card>
             </div>
 
             {/* Quick Actions Bar */}
-            <div className="bg-card p-4 rounded-2xl border border-border flex flex-wrap items-center gap-3">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider mr-2 flex items-center gap-1.5">
+            <div className="bg-card p-3.5 rounded-lg border border-border flex flex-wrap items-center gap-2.5">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-2 flex items-center gap-1.5">
                     <LayoutDashboard className="h-4 w-4 text-primary" /> Module Navigation:
                 </span>
 
@@ -337,25 +337,25 @@ export function ExamDashboardTab({
                     variant="outline"
                     size="sm"
                     onClick={() => onSelectTab?.("seatPlan")}
-                    className="h-9 rounded-xl font-semibold text-xs border-border/60 hover:bg-muted gap-1.5"
+                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
                 >
-                    <Users className="h-3.5 w-3.5 text-primary" /> Seat Planning
+                    <Users className="h-3.5 w-3.5 text-blue-500" /> Seating Allocation
                 </Button>
 
                 <Button
                     variant="outline"
                     size="sm"
                     onClick={() => onSelectTab?.("examDuties")}
-                    className="h-9 rounded-xl font-semibold text-xs border-border/60 hover:bg-muted gap-1.5"
+                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
                 >
-                    <Briefcase className="h-3.5 w-3.5 text-blue-500" /> Invigilation Duties
+                    <Briefcase className="h-3.5 w-3.5 text-purple-500" /> Invigilation Duties
                 </Button>
 
                 <Button
                     variant="outline"
                     size="sm"
                     onClick={() => onSelectTab?.("paperChecking")}
-                    className="h-9 rounded-xl font-semibold text-xs border-border/60 hover:bg-muted gap-1.5"
+                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
                 >
                     <FileCheck className="h-3.5 w-3.5 text-amber-500" /> Paper Checking Status
                 </Button>
@@ -364,7 +364,7 @@ export function ExamDashboardTab({
                     variant="outline"
                     size="sm"
                     onClick={() => onSelectTab?.("rooms")}
-                    className="h-9 rounded-xl font-semibold text-xs border-border/60 hover:bg-muted gap-1.5"
+                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
                 >
                     <Building2 className="h-3.5 w-3.5 text-emerald-500" /> Hall Rooms Setup
                 </Button>
@@ -374,7 +374,7 @@ export function ExamDashboardTab({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
                 {/* Upcoming Exam Schedules Timeline (Spans 2 cols) */}
-                <Card className="lg:col-span-2 rounded-2xl border-border shadow-none bg-card">
+                <Card className="lg:col-span-2 rounded-lg border-border shadow-none bg-card">
                     <CardHeader className="py-4 border-b border-border flex flex-row items-center justify-between">
                         <div className="flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-primary" />
@@ -395,7 +395,7 @@ export function ExamDashboardTab({
                                     variant="outline"
                                     size="sm"
                                     onClick={() => onSelectTab?.("exams")}
-                                    className="h-8 text-xs rounded-xl font-semibold"
+                                    className="h-8 text-xs rounded-md font-medium"
                                 >
                                     <Plus className="h-3.5 w-3.5 mr-1" /> Add Exam Schedule
                                 </Button>
@@ -405,14 +405,14 @@ export function ExamDashboardTab({
                                 {schedules.slice(0, 6).map((sched, idx) => (
                                     <div
                                         key={sched.id || idx}
-                                        className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border border-border/40 hover:bg-muted/40 transition-colors gap-3"
+                                        className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-md border border-border/40 hover:bg-muted/40 transition-colors gap-3"
                                     >
                                         <div className="flex items-center gap-3">
-                                            <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary font-bold text-xs flex flex-col items-center justify-center leading-none">
+                                            <div className="h-9 w-9 rounded-md bg-primary/10 text-primary font-bold text-xs flex flex-col items-center justify-center leading-none">
                                                 <span>#{idx + 1}</span>
                                             </div>
                                             <div>
-                                                <h4 className="text-sm font-bold text-foreground">
+                                                <h4 className="text-sm font-semibold text-foreground">
                                                     {getSubjectName(sched.subject_id)}
                                                 </h4>
                                                 <p className="text-xs text-muted-foreground font-medium">
@@ -446,20 +446,20 @@ export function ExamDashboardTab({
                 </Card>
 
                 {/* Paper Checking & Evaluation Progress (1 col) */}
-                <Card className="rounded-2xl border-border shadow-none bg-card">
+                <Card className="rounded-lg border-border shadow-none bg-card">
                     <CardHeader className="py-4 border-b border-border flex flex-row items-center justify-between">
                         <div className="flex items-center gap-2">
                             <TrendingUp className="h-4 w-4 text-amber-500" />
                             <CardTitle className="text-base font-bold">Paper Evaluation Progress</CardTitle>
                         </div>
-                        <Badge variant="outline" className="text-[10px] font-bold text-amber-600 border-amber-500/30">
+                        <Badge variant="outline" className="text-[10px] font-semibold text-amber-600 border-amber-500/30">
                             {metrics.evaluationRate}% Returned
                         </Badge>
                     </CardHeader>
                     <CardContent className="p-4 space-y-4">
                         {/* Global Progress Bar */}
-                        <div className="space-y-1.5 bg-muted/30 p-3.5 rounded-xl border border-border/40">
-                            <div className="flex justify-between text-xs font-bold">
+                        <div className="space-y-1.5 bg-muted/30 p-3.5 rounded-md border border-border/40">
+                            <div className="flex justify-between text-xs font-semibold">
                                 <span>Overall Completion</span>
                                 <span className="text-amber-600">{metrics.returnedCopies} / {metrics.totalCopies} Copies</span>
                             </div>
@@ -477,7 +477,7 @@ export function ExamDashboardTab({
 
                         {/* Subject Breakdown List */}
                         <div className="space-y-2">
-                            <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Subject Wise Breakdown</h4>
+                            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Subject Wise Breakdown</h4>
                             {subjectBreakdown.length === 0 ? (
                                 <p className="text-xs text-muted-foreground text-center py-4">No paper distributions recorded yet.</p>
                             ) : (
@@ -485,7 +485,7 @@ export function ExamDashboardTab({
                                     {subjectBreakdown.map((sb, idx) => {
                                         const rate = sb.total > 0 ? Math.round((sb.returned / sb.total) * 100) : 0;
                                         return (
-                                            <div key={idx} className="p-2.5 rounded-xl bg-card border border-border/40 space-y-1 text-xs">
+                                            <div key={idx} className="p-2.5 rounded-md bg-card border border-border/40 space-y-1 text-xs">
                                                 <div className="flex justify-between font-semibold">
                                                     <span className="truncate">{sb.name}</span>
                                                     <span className="font-mono text-[11px]">{sb.returned}/{sb.total}</span>
@@ -506,7 +506,7 @@ export function ExamDashboardTab({
                         <Button
                             variant="ghost"
                             onClick={() => onSelectTab?.("paperChecking")}
-                            className="w-full h-9 text-xs rounded-xl font-semibold text-primary hover:bg-primary/10 gap-1"
+                            className="w-full h-9 text-xs rounded-md font-medium text-primary hover:bg-primary/10 gap-1"
                         >
                             Manage Paper Distributions <ChevronRight className="h-3.5 w-3.5" />
                         </Button>
@@ -516,7 +516,7 @@ export function ExamDashboardTab({
             </div>
 
             {/* Bottom Row: Invigilation Duties Overview */}
-            <Card className="rounded-2xl border-border shadow-none bg-card">
+            <Card className="rounded-lg border-border shadow-none bg-card">
                 <CardHeader className="py-4 border-b border-border flex flex-row items-center justify-between">
                     <div className="flex items-center gap-2">
                         <Briefcase className="h-4 w-4 text-blue-500" />
@@ -526,7 +526,7 @@ export function ExamDashboardTab({
                         variant="ghost"
                         size="sm"
                         onClick={() => onSelectTab?.("examDuties")}
-                        className="h-8 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 rounded-xl"
+                        className="h-8 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 rounded-md"
                     >
                         View Full Duty Roster <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
                     </Button>
@@ -540,14 +540,14 @@ export function ExamDashboardTab({
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3">
                             {duties.slice(0, 8).map((duty, idx) => (
-                                <div key={duty.id || idx} className="p-3 rounded-xl border border-border/40 bg-muted/20 space-y-1.5 text-xs">
+                                <div key={duty.id || idx} className="p-3 rounded-md border border-border/40 bg-muted/20 space-y-1.5 text-xs">
                                     <div className="flex items-center justify-between">
-                                        <Badge variant="outline" className="text-[10px] rounded-md font-bold border-blue-500/30 text-blue-600 dark:text-blue-400">
+                                        <Badge variant="outline" className="text-[10px] rounded-md font-semibold border-blue-500/30 text-blue-600 dark:text-blue-400">
                                             {getRoomName(duty.room_id)}
                                         </Badge>
                                         <span className="text-[10px] text-muted-foreground font-mono">{duty.exam_date ? formatDate(duty.exam_date) : "—"}</span>
                                     </div>
-                                    <h5 className="font-bold text-foreground truncate">{getTeacherName(duty.teacher_id)}</h5>
+                                    <h5 className="font-semibold text-foreground truncate">{getTeacherName(duty.teacher_id)}</h5>
                                     <p className="text-[11px] text-muted-foreground font-mono">Shift: {duty.start_time || "—"} - {duty.end_time || "—"}</p>
                                 </div>
                             ))}

@@ -95,48 +95,48 @@ export default function OverdueTuitionPage() {
       />
 
       {/* Funnels */}
-      <Card className="bg-card rounded-2xl border border-border shadow-none">
-        <CardContent className="p-5 flex flex-col md:flex-row items-stretch md:items-end gap-4">
-          <div className="space-y-2 w-full md:w-48">
-            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Class</Label>
+      <Card className="bg-card rounded-lg border border-border shadow-none">
+        <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
+          <div className="space-y-1.5 w-full md:w-48">
+            <Label className="text-xs font-semibold text-muted-foreground px-0.5">Class</Label>
             <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-              <SelectContent className="border-border rounded-xl shadow-md">
-                <SelectItem value="all" className="rounded-lg font-medium">All Classes</SelectItem>
-                {classes.map(c => <SelectItem key={c.id} value={c.name} className="rounded-lg font-medium">{c.name}</SelectItem>)}
+              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+              <SelectContent className="border-border rounded-lg shadow-md">
+                <SelectItem value="all" className="rounded-md font-medium">All Classes</SelectItem>
+                {classes.map(c => <SelectItem key={c.id} value={c.name} className="rounded-md font-medium">{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2 w-full md:w-40">
-            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Month</Label>
+          <div className="space-y-1.5 w-full md:w-40">
+            <Label className="text-xs font-semibold text-muted-foreground px-0.5">Month</Label>
             <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-              <SelectContent className="border-border rounded-xl shadow-md">
+              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+              <SelectContent className="border-border rounded-lg shadow-md">
                 {Array.from({length: 12}, (_, i) => i + 1).map(m => (
-                  <SelectItem key={m} value={m.toString()} className="rounded-lg font-medium">{getMonthName(m)}</SelectItem>
+                  <SelectItem key={m} value={m.toString()} className="rounded-md font-medium">{getMonthName(m)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2 w-full md:w-32">
-            <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">Year</Label>
+          <div className="space-y-1.5 w-full md:w-32">
+            <Label className="text-xs font-semibold text-muted-foreground px-0.5">Year</Label>
             <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-              <SelectContent className="border-border rounded-xl shadow-md">
+              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+              <SelectContent className="border-border rounded-lg shadow-md">
                 {[currentYear - 1, currentYear, currentYear + 1].map(y => (
-                  <SelectItem key={y} value={y.toString()} className="rounded-lg font-medium">{y}</SelectItem>
+                  <SelectItem key={y} value={y.toString()} className="rounded-md font-medium">{y}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={loadOverdue} disabled={loading} className="w-full md:w-auto h-11 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-none px-6">
-            {loading ? <SpinnerGap size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <MagnifyingGlass size={16} strokeWidth={2.5} className="mr-2" />}
+          <Button onClick={loadOverdue} disabled={loading} className="w-full md:w-auto h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-none px-4">
+            {loading ? <SpinnerGap size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <MagnifyingGlass size={15} strokeWidth={2.5} className="mr-2" />}
             Search
           </Button>
           {overdueList.length > 0 && (
-            <div className="w-full md:w-auto md:ml-auto flex items-center justify-center md:justify-start gap-2 bg-red-50 border border-red-100 px-4 py-3 rounded-xl mt-4 md:mt-0">
-              <AlertTriangle size={16} strokeWidth={2.5} className="text-red-500" />
-              <span className="text-sm font-bold text-red-600">
+            <div className="w-full md:w-auto md:ml-auto flex items-center justify-center md:justify-start gap-2 bg-destructive/10 border border-destructive/20 px-3 py-2 rounded-md mt-2 md:mt-0">
+              <AlertTriangle size={15} strokeWidth={2.5} className="text-destructive" />
+              <span className="text-xs font-semibold text-destructive">
                 {overdueList.length} student(s) • {formatTaka(totalOutstanding)}
               </span>
             </div>
@@ -145,7 +145,7 @@ export default function OverdueTuitionPage() {
       </Card>
 
       {/* List */}
-      <Card className="bg-card rounded-2xl border border-border shadow-none overflow-hidden">
+      <Card className="bg-card rounded-lg border border-border shadow-none overflow-hidden">
         <CardContent className="p-0">
           {loading ? (
             <div className="flex justify-center p-12"><SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>

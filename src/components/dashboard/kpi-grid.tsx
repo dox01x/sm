@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {
   GraduationCap,
@@ -16,40 +15,6 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/* ── Smooth Count-up hook ── */
-function useCountUp(target: number, duration = 400) {
-  const [val, setVal] = useState(target);
-  const ref = useRef<number>(target);
-
-  useEffect(() => {
-    if (isNaN(target)) return;
-    const start = ref.current;
-    const diff = target - start;
-    if (diff === 0) return;
-
-    const startTime = performance.now();
-    let animId: number;
-    const animate = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const current = Math.round(start + diff * eased);
-      setVal(current);
-      if (progress < 1) {
-        animId = requestAnimationFrame(animate);
-      } else {
-        ref.current = target;
-      }
-    };
-    animId = requestAnimationFrame(animate);
-    return () => {
-      if (animId) cancelAnimationFrame(animId);
-    };
-  }, [target, duration]);
-
-  return isNaN(target) ? 0 : val;
-}
-
 export interface KpiCardData {
   id: string;
   label: string;
@@ -58,8 +23,6 @@ export interface KpiCardData {
   suffix?: string;
   icon: LucideIcon;
   href: string;
-  color: string;
-  bg: string;
   subLabel: string;
   trend?: {
     pct: number;
@@ -100,12 +63,12 @@ export function KpiGrid({
   financeMetrics,
   academicMetrics,
 }: Props) {
-  const studentsVal = useCountUp(studentsCount);
-  const staffVal = useCountUp(staffCount);
-  const collectionVal = useCountUp(financeMetrics?.totalCollection || 0);
-  const todayCollectionVal = useCountUp(financeMetrics?.todayCollection?.total || 0);
-  const dueVal = useCountUp(financeMetrics?.totalOutstandingDue || 0);
-  const examsVal = useCountUp(academicMetrics?.totalExams || 0);
+  const studentsVal = studentsCount || 0;
+  const staffVal = staffCount || 0;
+  const collectionVal = financeMetrics?.totalCollection || 0;
+  const todayCollectionVal = financeMetrics?.todayCollection?.total || 0;
+  const dueVal = financeMetrics?.totalOutstandingDue || 0;
+  const examsVal = academicMetrics?.totalExams || 0;
 
   const cards: KpiCardData[] = [];
 
@@ -118,8 +81,6 @@ export function KpiGrid({
         value: studentsVal,
         icon: GraduationCap,
         href: "/students",
-        color: "text-primary",
-        bg: "bg-primary-soft border-primary/20",
         subLabel: "Active student body",
       },
       {
@@ -129,8 +90,6 @@ export function KpiGrid({
         suffix: "%",
         icon: CalendarCheck,
         href: "/attendance",
-        color: attendanceToday.total === 0 ? "text-text-muted" : "text-secondary",
-        bg: attendanceToday.total === 0 ? "bg-muted border-border" : "bg-secondary-soft border-secondary/30",
         subLabel: attendanceToday.total === 0 ? "Not recorded today" : `${attendanceToday.present} Present · ${attendanceToday.absent} Absent`,
       },
       {
@@ -140,8 +99,6 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: Wallet,
         href: "/finance",
-        color: "text-primary",
-        bg: "bg-primary-soft border-primary/20",
         subLabel: "Total receipts in range",
         trend: financeMetrics?.collectionTrendPct,
       },
@@ -152,8 +109,6 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: AlertCircle,
         href: "/finance/tuition/overdue",
-        color: "text-warning",
-        bg: "bg-warning-soft border-warning/30",
         subLabel: "Uncollected tuition fees",
       },
       {
@@ -162,8 +117,6 @@ export function KpiGrid({
         value: staffVal,
         icon: Users,
         href: "/administration/staff",
-        color: "text-secondary",
-        bg: "bg-secondary-soft border-secondary/30",
         subLabel: "Active employees",
       }
     );
@@ -177,8 +130,6 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: Banknote,
         href: "/finance/daily-closing",
-        color: "text-secondary",
-        bg: "bg-secondary-soft border-secondary/30",
         subLabel: `Cash Tk ${(financeMetrics?.todayCollection?.cash || 0).toLocaleString()}`,
       },
       {
@@ -188,8 +139,6 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: Wallet,
         href: "/finance",
-        color: "text-primary",
-        bg: "bg-primary-soft border-primary/20",
         subLabel: "Selected period total",
         trend: financeMetrics?.collectionTrendPct,
       },
@@ -200,8 +149,6 @@ export function KpiGrid({
         prefix: "Tk ",
         icon: AlertCircle,
         href: "/finance/tuition/overdue",
-        color: "text-warning",
-        bg: "bg-warning-soft border-warning/30",
         subLabel: "Defaulter fee balance",
       },
       {
@@ -210,8 +157,6 @@ export function KpiGrid({
         value: studentsVal,
         icon: GraduationCap,
         href: "/finance/tuition/collect",
-        color: "text-primary",
-        bg: "bg-primary-soft border-primary/20",
         subLabel: "Collect student fees",
       }
     );
@@ -224,8 +169,6 @@ export function KpiGrid({
         value: studentsVal,
         icon: Users,
         href: "/students",
-        color: "text-primary",
-        bg: "bg-primary-soft border-primary/20",
         subLabel: "Assigned section roster",
       },
       {
@@ -235,8 +178,6 @@ export function KpiGrid({
         suffix: "%",
         icon: CalendarCheck,
         href: "/attendance",
-        color: attendanceToday.total === 0 ? "text-text-muted" : "text-secondary",
-        bg: attendanceToday.total === 0 ? "bg-muted border-border" : "bg-secondary-soft border-secondary/30",
         subLabel: attendanceToday.total === 0 ? "Not recorded today" : `${attendanceToday.present} Present · ${attendanceToday.absent} Absent`,
       },
       {
@@ -245,8 +186,6 @@ export function KpiGrid({
         value: examsVal,
         icon: BookOpen,
         href: "/marks",
-        color: "text-info",
-        bg: "bg-info-soft border-info/30",
         subLabel: "Enter term marks",
       }
     );
@@ -259,8 +198,6 @@ export function KpiGrid({
         value: examsVal,
         icon: BookOpen,
         href: "/exams",
-        color: "text-info",
-        bg: "bg-info-soft border-info/30",
         subLabel: "Configured terms",
       },
       {
@@ -269,8 +206,6 @@ export function KpiGrid({
         value: academicMetrics?.totalResultsPublished || 0,
         icon: GraduationCap,
         href: "/results",
-        color: "text-success",
-        bg: "bg-success-soft border-success/30",
         subLabel: "Final grade sheets",
       },
       {
@@ -279,8 +214,6 @@ export function KpiGrid({
         value: studentsVal,
         icon: Users,
         href: "/exam-configuration",
-        color: "text-primary",
-        bg: "bg-primary-soft border-primary/20",
         subLabel: "Enrolled in classes",
       }
     );
@@ -288,49 +221,56 @@ export function KpiGrid({
 
   return (
     <div className={`grid grid-cols-2 sm:grid-cols-3 ${cards.length >= 5 ? "lg:grid-cols-5" : cards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 sm:gap-3.5`}>
-      {cards.map((c) => (
-        <Link key={c.id} href={c.href} className="group block focus-visible:outline-none">
-          <div className="bg-card rounded-lg p-3.5 sm:p-4 border border-border shadow-xs hover:border-foreground/30 transition-all duration-150 relative overflow-hidden h-full flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5 mb-2.5">
-              <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 truncate">
-                <c.icon size={14} className="text-muted-foreground/70 shrink-0" strokeWidth={1.8} />
-                <span className="truncate">{c.label}</span>
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                {c.trend ? (
-                  <span
-                    className={`inline-flex items-center gap-0.5 text-[10px] font-mono font-medium px-1.5 py-0.5 rounded border ${
-                      c.trend.direction === "up"
-                        ? "text-success bg-success-soft border-success/30"
-                        : c.trend.direction === "down"
-                        ? "text-destructive bg-error-soft border-destructive/30"
-                        : "text-text-muted bg-muted border-border"
-                    }`}
-                  >
-                    {c.trend.direction === "up" ? (
-                      <TrendingUp size={10} strokeWidth={2} />
-                    ) : c.trend.direction === "down" ? (
-                      <TrendingDown size={10} strokeWidth={2} />
-                    ) : null}
-                    {c.trend.text}
-                  </span>
-                ) : null}
-                <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-foreground transition-colors" />
+      {cards.map((c, idx) => {
+        const isLastOdd = cards.length % 2 === 1 && idx === cards.length - 1;
+        return (
+          <Link
+            key={c.id}
+            href={c.href}
+            className={`group block focus-visible:outline-none ${isLastOdd ? "col-span-2 sm:col-span-1" : ""}`}
+          >
+            <div className="bg-card rounded-lg p-3.5 sm:p-4 border border-border shadow-xs hover:border-foreground/30 transition-all duration-150 relative overflow-hidden h-full flex flex-col justify-between">
+              <div className="flex items-start justify-between gap-1.5 mb-2.5">
+                <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 min-w-0">
+                  <c.icon size={14} className="text-muted-foreground/70 shrink-0" strokeWidth={1.8} />
+                  <span className="truncate" title={c.label}>{c.label}</span>
+                </span>
+                <div className="flex items-center gap-1 shrink-0 ml-1">
+                  {c.trend ? (
+                    <span
+                      className={`inline-flex items-center gap-0.5 text-[9.5px] font-mono font-medium px-1 py-0.2 rounded border ${
+                        c.trend.direction === "up"
+                          ? "text-success bg-success-soft border-success/30"
+                          : c.trend.direction === "down"
+                          ? "text-destructive bg-error-soft border-destructive/30"
+                          : "text-text-muted bg-muted border-border"
+                      }`}
+                    >
+                      {c.trend.direction === "up" ? (
+                        <TrendingUp size={9} strokeWidth={2} />
+                      ) : c.trend.direction === "down" ? (
+                        <TrendingDown size={9} strokeWidth={2} />
+                      ) : null}
+                      {c.trend.text}
+                    </span>
+                  ) : null}
+                  <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-foreground transition-colors" />
+                </div>
+              </div>
+              <div>
+                <div className="text-xl sm:text-2xl font-semibold font-mono tracking-tight text-foreground tabular-nums flex items-baseline gap-0.5">
+                  {c.prefix && <span className="text-xs sm:text-sm font-sans font-normal text-muted-foreground mr-0.5">{c.prefix}</span>}
+                  <span>{c.value.toLocaleString()}</span>
+                  {c.suffix && <span className="text-xs sm:text-sm font-sans font-normal text-muted-foreground ml-0.5">{c.suffix}</span>}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1 truncate" title={c.subLabel}>
+                  {c.subLabel}
+                </p>
               </div>
             </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-semibold font-mono tracking-tight text-foreground tabular-nums flex items-baseline gap-0.5">
-                {c.prefix && <span className="text-xs sm:text-sm font-sans font-normal text-muted-foreground mr-0.5">{c.prefix}</span>}
-                <span>{c.value.toLocaleString()}</span>
-                {c.suffix && <span className="text-xs sm:text-sm font-sans font-normal text-muted-foreground ml-0.5">{c.suffix}</span>}
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-1 truncate">
-                {c.subLabel}
-              </p>
-            </div>
-          </div>
-        </Link>
-      ))}
+          </Link>
+        );
+      })}
     </div>
   );
 }

@@ -1623,29 +1623,29 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             {activeSubTab === "distributions" && (
                 <>
                     {/* Filters */}
-                    <div className="flex flex-col gap-4 bg-card p-4 rounded-2xl border border-border">
-                        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+                    <div className="flex flex-col gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
+                        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
                             {/* Exam Selector */}
                             <Select value={selectedExam} onValueChange={setSelectedExam}>
-                                <SelectTrigger className="w-full lg:w-[220px] h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                                <SelectTrigger className="w-full lg:w-[220px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                     <SelectValue placeholder="Select Exam" />
                                 </SelectTrigger>
-                                <SelectContent className="rounded-xl border-border shadow-md">
+                                <SelectContent className="rounded-md border-border shadow-md">
                                     {exams.map(e => (
-                                        <SelectItem key={e.id} value={e.id} className="rounded-lg">{e.name}</SelectItem>
+                                        <SelectItem key={e.id} value={e.id} className="rounded-sm text-xs">{e.name}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
 
                             {selectedExam && availableDates.length > 0 && (
                                 <Select value={selectedDate} onValueChange={setSelectedDate}>
-                                    <SelectTrigger className="w-full lg:w-[170px] h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                                    <SelectTrigger className="w-full lg:w-[170px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                         <SelectValue placeholder="All Exam Dates" />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-border shadow-md">
-                                        <SelectItem value="all" className="rounded-lg">All Dates</SelectItem>
+                                    <SelectContent className="rounded-md border-border shadow-md">
+                                        <SelectItem value="all" className="rounded-sm text-xs">All Dates</SelectItem>
                                         {availableDates.map(date => (
-                                            <SelectItem key={date} value={date} className="rounded-lg">
+                                            <SelectItem key={date} value={date} className="rounded-sm text-xs">
                                                 {formatDate(date)}
                                             </SelectItem>
                                         ))}
@@ -1655,33 +1655,33 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
                             {selectedExam && (
                                 <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                                    <SelectTrigger className="w-full lg:w-[190px] h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                                    <SelectTrigger className="w-full lg:w-[190px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                         <SelectValue placeholder="All Statuses" />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-border shadow-md">
-                                        <SelectItem value="all" className="rounded-lg font-medium">All Statuses</SelectItem>
-                                        <SelectItem value="pending" className="rounded-lg text-amber-600 font-semibold">Pending Returns Only</SelectItem>
-                                        <SelectItem value="returned" className="rounded-lg text-emerald-600 font-semibold">Returned Papers Only</SelectItem>
-                                        <SelectItem value="unassigned" className="rounded-lg text-muted-foreground font-medium">Not Distributed Yet</SelectItem>
+                                    <SelectContent className="rounded-md border-border shadow-md">
+                                        <SelectItem value="all" className="rounded-sm text-xs font-medium">All Statuses</SelectItem>
+                                        <SelectItem value="pending" className="rounded-sm text-xs text-amber-600 font-semibold">Pending Returns Only</SelectItem>
+                                        <SelectItem value="returned" className="rounded-sm text-xs text-emerald-600 font-semibold">Returned Papers Only</SelectItem>
+                                        <SelectItem value="unassigned" className="rounded-sm text-xs text-muted-foreground font-medium">Not Distributed Yet</SelectItem>
                                     </SelectContent>
                                 </Select>
                             )}
 
                             {selectedExam && (
                                 <div className="relative w-full lg:w-[220px]">
-                                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                                     <Input
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         placeholder="Search teacher, subject..."
-                                        className="w-full h-11 pl-9 pr-8 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
+                                        className="w-full h-9 pl-8 pr-8 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
                                     />
                                     {searchQuery && (
                                         <button
                                             onClick={() => setSearchQuery("")}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 hover:text-red-700"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                                         >
-                                            <X className="h-3.5 w-3.5 text-red-500" strokeWidth={2} />
+                                            <X className="h-3.5 w-3.5" strokeWidth={2} />
                                         </button>
                                     )}
                                 </div>
@@ -1693,21 +1693,21 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                         <DropdownMenuTrigger asChild>
                                             <Button
                                                 variant="outline"
-                                                className="w-full sm:w-auto h-11 rounded-xl font-semibold shadow-none border-border transition-all duration-200 gap-2"
+                                                className="w-full sm:w-auto h-9 rounded-md font-semibold text-xs shadow-none border-border transition-all duration-200 gap-1.5"
                                             >
-                                                <Printer className="h-4 w-4 text-primary" /> Print Reports <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                                                <Printer className="h-3.5 w-3.5 text-primary" /> Print Reports <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                                             </Button>
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="w-64 rounded-xl border-border shadow-md">
-                                            <DropdownMenuItem onClick={() => handlePrint()} className="rounded-lg cursor-pointer py-2.5">
-                                                <Printer className="mr-2.5 h-4 w-4 text-primary" />
+                                        <DropdownMenuContent align="end" className="w-64 rounded-md border-border shadow-md">
+                                            <DropdownMenuItem onClick={() => handlePrint()} className="rounded-sm cursor-pointer py-2">
+                                                <Printer className="mr-2 h-3.5 w-3.5 text-primary" />
                                                 <div>
                                                     <div className="font-semibold text-xs">Print Filtered List</div>
                                                     <div className="text-[10px] text-muted-foreground">Print currently displayed rows</div>
                                                 </div>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => handlePrint("pending")} className="rounded-lg cursor-pointer py-2.5 bg-amber-500/10 focus:bg-amber-500/20">
-                                                <Clock className="mr-2.5 h-4 w-4 text-amber-600" />
+                                            <DropdownMenuItem onClick={() => handlePrint("pending")} className="rounded-sm cursor-pointer py-2 bg-amber-500/10 focus:bg-amber-500/20">
+                                                <Clock className="mr-2 h-3.5 w-3.5 text-amber-600" />
                                                 <div>
                                                     <div className="font-semibold text-xs text-amber-700 dark:text-amber-400">Print Pending List Only</div>
                                                     <div className="text-[10px] text-amber-600/80">Teachers with unreturned scripts</div>
@@ -2220,34 +2220,34 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             {activeSubTab === "remuneration" && (
                 <>
                     {/* Top Filters & Exam Selector for Remuneration */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-2xl border border-border">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                             <Select value={selectedExam} onValueChange={setSelectedExam}>
-                                <SelectTrigger className="w-full sm:w-[240px] h-11 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                                <SelectTrigger className="w-full sm:w-[240px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                     <SelectValue placeholder="Select Exam" />
                                 </SelectTrigger>
-                                <SelectContent className="rounded-xl border-border shadow-md">
+                                <SelectContent className="rounded-md border-border shadow-md">
                                     {exams.map(e => (
-                                        <SelectItem key={e.id} value={e.id} className="rounded-lg">{e.name}</SelectItem>
+                                        <SelectItem key={e.id} value={e.id} className="rounded-sm text-xs">{e.name}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
 
                             {selectedExam && (
                                 <div className="relative w-full sm:w-[240px]">
-                                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                                     <Input
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         placeholder="Search teacher, subject..."
-                                        className="w-full h-11 pl-9 pr-8 rounded-xl border-0 bg-muted hover:bg-muted/80 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
+                                        className="w-full h-9 pl-8 pr-8 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
                                     />
                                     {searchQuery && (
                                         <button
                                             onClick={() => setSearchQuery("")}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 hover:text-red-700"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                                         >
-                                            <X className="h-3.5 w-3.5 text-red-500" strokeWidth={2} />
+                                            <X className="h-3.5 w-3.5" strokeWidth={2} />
                                         </button>
                                     )}
                                 </div>
@@ -2257,9 +2257,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         {selectedExam && teacherRemunerationList.length > 0 && (
                             <Button
                                 onClick={handlePrintRemunerationBill}
-                                className="h-11 px-5 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-none"
+                                className="h-9 px-4 rounded-md font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-none"
                             >
-                                <Printer className="h-4 w-4" /> Print Remuneration Bill
+                                <Printer className="h-3.5 w-3.5" /> Print Remuneration Bill
                             </Button>
                         )}
                     </div>

@@ -233,6 +233,105 @@ export interface LongitudinalStudentDelta {
   trajectory: "IMPROVED" | "DECLINED" | "UNCHANGED";
 }
 
+export type MarginalTransitionStatus = "IMPROVED_SOLID" | "RETAINED_MARGINAL" | "REGRESSED_FAIL";
+
+export interface MarginalSubjectTransition {
+  studentId: string;
+  name: string;
+  roll: string;
+  sectionName: string;
+  subjectId: string;
+  subjectName: string;
+  isOptional: boolean;
+  fullMarks: number;
+  passMarks: number;
+
+  baselineMarks: number;
+  baselineGrade: string;
+  baselineGradePoint: number;
+  baselineDeltaFromPass: number;
+
+  comparativeMarks: number;
+  comparativeGrade: string;
+  comparativeGradePoint: number;
+  comparativeDeltaFromPass: number;
+  comparativeIsPass: boolean;
+
+  marksDelta: number;
+  gradePointDelta: number;
+  transitionStatus: MarginalTransitionStatus;
+}
+
+export interface MarginalPassAnalytics {
+  totalMarginalCases: number;
+  improvedCount: number;
+  retainedCount: number;
+  regressedCount: number;
+  improvedPercentage: number;
+  retainedPercentage: number;
+  regressedPercentage: number;
+  transitions: MarginalSubjectTransition[];
+  subjectBreakdown: {
+    subjectId: string;
+    subjectName: string;
+    totalCases: number;
+    improvedCount: number;
+    retainedCount: number;
+    regressedCount: number;
+  }[];
+}
+
+export type FailureProgressionStatus =
+  | "DETERIORATED_FAIL"
+  | "IMPROVED_FAIL"
+  | "UNCHANGED_FAIL"
+  | "RECOVERED_PASS";
+
+export interface ChronicFailureTransition {
+  studentId: string;
+  name: string;
+  roll: string;
+  sectionName: string;
+  subjectId: string;
+  subjectName: string;
+  isOptional: boolean;
+  fullMarks: number;
+  passMarks: number;
+
+  baselineMarks: number;
+  baselineGrade: string;
+  baselineGradePoint: number;
+
+  comparativeMarks: number;
+  comparativeGrade: string;
+  comparativeGradePoint: number;
+  comparativeIsPass: boolean;
+
+  marksDelta: number;
+  gradePointDelta: number;
+  progressionStatus: FailureProgressionStatus;
+}
+
+export interface ChronicFailureAnalytics {
+  totalBaselineFailures: number;
+  deterioratedCount: number;
+  improvedFailCount: number;
+  unchangedFailCount: number;
+  recoveredCount: number;
+  deterioratedPercentage: number;
+  improvedFailPercentage: number;
+  recoveredPercentage: number;
+  transitions: ChronicFailureTransition[];
+  deterioratedTransitions: ChronicFailureTransition[];
+  subjectBreakdown: {
+    subjectId: string;
+    subjectName: string;
+    totalCases: number;
+    deterioratedCount: number;
+    recoveredCount: number;
+  }[];
+}
+
 export interface LongitudinalGrowthAnalytics {
   allStudents: LongitudinalStudentDelta[];
   progressors: LongitudinalStudentDelta[];
@@ -245,6 +344,8 @@ export interface LongitudinalGrowthAnalytics {
   unchangedCount: number;
   baselineExamName?: string;
   comparativeExamName?: string;
+  marginalPassAnalytics?: MarginalPassAnalytics;
+  chronicFailureAnalytics?: ChronicFailureAnalytics;
 }
 
 /**
@@ -920,6 +1021,209 @@ export function computeLongitudinalGrowth(
     });
   }
 
+  // ── Marginal Pass Progression Tracking ──
+  const BORDERLINE_MARGIN = 5;
+  const marginalTransitions: MarginalSubjectTransition[] = [];
+
+  for (const b of baselineStudents) {
+    const c = compMap.get(b.studentId);
+    if (!c) continue;
+
+    for (const bSub of b.subjectResults || []) {
+      const passM = bSub.passMarks || Math.round(bSub.fullMarks * 0.33);
+      const bDelta = bSub.marksObtained - passM;
+      const isMarginal = bSub.isPass && ((bDelta >= 0 && bDelta <= BORDERLINE_MARGIN) || bSub.grade === "D");
+      if (!isMarginal) continue;
+
+      const cSub = c.subjectResults?.find((s) => s.subjectId === bSub.subjectId);
+      if (!cSub) continue;
+
+      const cPassM = cSub.passMarks || Math.round(cSub.fullMarks * 0.33);
+      const cDelta = cSub.marksObtained - cPassM;
+
+      let transitionStatus: MarginalTransitionStatus = "RETAINED_MARGINAL";
+      if (!cSub.isPass) {
+        transitionStatus = "REGRESSED_FAIL";
+      } else if (cDelta > BORDERLINE_MARGIN && cSub.grade !== "D") {
+        transitionStatus = "IMPROVED_SOLID";
+      } else {
+        transitionStatus = "RETAINED_MARGINAL";
+      }
+
+      marginalTransitions.push({
+        studentId: b.studentId,
+        name: b.name,
+        roll: b.roll,
+        sectionName: b.sectionName,
+        subjectId: bSub.subjectId,
+        subjectName: bSub.subjectName,
+        isOptional: bSub.isOptional,
+        fullMarks: bSub.fullMarks,
+        passMarks: passM,
+        baselineMarks: bSub.marksObtained,
+        baselineGrade: bSub.grade,
+        baselineGradePoint: bSub.gradePoint,
+        baselineDeltaFromPass: Math.round(bDelta * 10) / 10,
+        comparativeMarks: cSub.marksObtained,
+        comparativeGrade: cSub.grade,
+        comparativeGradePoint: cSub.gradePoint,
+        comparativeDeltaFromPass: Math.round(cDelta * 10) / 10,
+        comparativeIsPass: cSub.isPass,
+        marksDelta: Math.round((cSub.marksObtained - bSub.marksObtained) * 10) / 10,
+        gradePointDelta: Math.round((cSub.gradePoint - bSub.gradePoint) * 100) / 100,
+        transitionStatus,
+      });
+    }
+  }
+
+  // Sort transitions by numerical roll ascending
+  marginalTransitions.sort((a, b) => {
+    const na = parseInt(a.roll, 10);
+    const nb = parseInt(b.roll, 10);
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+    return a.roll.localeCompare(b.roll, undefined, { numeric: true });
+  });
+
+  const totalMarginalCases = marginalTransitions.length;
+  const mImprovedCount = marginalTransitions.filter((t) => t.transitionStatus === "IMPROVED_SOLID").length;
+  const mRetainedCount = marginalTransitions.filter((t) => t.transitionStatus === "RETAINED_MARGINAL").length;
+  const mRegressedCount = marginalTransitions.filter((t) => t.transitionStatus === "REGRESSED_FAIL").length;
+
+  const subjectMap = new Map<string, { subjectId: string; subjectName: string; totalCases: number; improvedCount: number; retainedCount: number; regressedCount: number }>();
+  for (const t of marginalTransitions) {
+    let entry = subjectMap.get(t.subjectId);
+    if (!entry) {
+      entry = {
+        subjectId: t.subjectId,
+        subjectName: t.subjectName,
+        totalCases: 0,
+        improvedCount: 0,
+        retainedCount: 0,
+        regressedCount: 0,
+      };
+      subjectMap.set(t.subjectId, entry);
+    }
+    entry.totalCases++;
+    if (t.transitionStatus === "IMPROVED_SOLID") entry.improvedCount++;
+    else if (t.transitionStatus === "RETAINED_MARGINAL") entry.retainedCount++;
+    else if (t.transitionStatus === "REGRESSED_FAIL") entry.regressedCount++;
+  }
+
+  const subjectBreakdown = Array.from(subjectMap.values()).sort((a, b) => b.totalCases - a.totalCases);
+
+  const marginalPassAnalytics: MarginalPassAnalytics = {
+    totalMarginalCases,
+    improvedCount: mImprovedCount,
+    retainedCount: mRetainedCount,
+    regressedCount: mRegressedCount,
+    improvedPercentage: totalMarginalCases > 0 ? Math.round((mImprovedCount / totalMarginalCases) * 1000) / 10 : 0,
+    retainedPercentage: totalMarginalCases > 0 ? Math.round((mRetainedCount / totalMarginalCases) * 1000) / 10 : 0,
+    regressedPercentage: totalMarginalCases > 0 ? Math.round((mRegressedCount / totalMarginalCases) * 1000) / 10 : 0,
+    transitions: marginalTransitions,
+    subjectBreakdown,
+  };
+
+  // ── Chronic / Deteriorating Failure Tracking ──
+  // Evaluates students who failed a subject in the baseline examination
+  const failureTransitions: ChronicFailureTransition[] = [];
+
+  for (const b of baselineStudents) {
+    const c = compMap.get(b.studentId);
+    if (!c) continue;
+
+    for (const bSub of b.subjectResults || []) {
+      const passM = bSub.passMarks || Math.round(bSub.fullMarks * 0.33);
+      if (bSub.isPass) continue; // Only consider baseline failures
+
+      const cSub = c.subjectResults?.find((s) => s.subjectId === bSub.subjectId);
+      if (!cSub) continue;
+
+      const marksDelta = Math.round((cSub.marksObtained - bSub.marksObtained) * 10) / 10;
+      const gpDelta = Math.round((cSub.gradePoint - bSub.gradePoint) * 100) / 100;
+
+      let progressionStatus: FailureProgressionStatus;
+      if (cSub.isPass) {
+        progressionStatus = "RECOVERED_PASS";
+      } else if (marksDelta < 0) {
+        progressionStatus = "DETERIORATED_FAIL";
+      } else if (marksDelta > 0) {
+        progressionStatus = "IMPROVED_FAIL";
+      } else {
+        progressionStatus = "UNCHANGED_FAIL";
+      }
+
+      failureTransitions.push({
+        studentId: b.studentId,
+        name: b.name,
+        roll: b.roll,
+        sectionName: b.sectionName,
+        subjectId: bSub.subjectId,
+        subjectName: bSub.subjectName,
+        isOptional: bSub.isOptional,
+        fullMarks: bSub.fullMarks,
+        passMarks: passM,
+        baselineMarks: bSub.marksObtained,
+        baselineGrade: bSub.grade,
+        baselineGradePoint: bSub.gradePoint,
+        comparativeMarks: cSub.marksObtained,
+        comparativeGrade: cSub.grade,
+        comparativeGradePoint: cSub.gradePoint,
+        comparativeIsPass: cSub.isPass,
+        marksDelta,
+        gradePointDelta: gpDelta,
+        progressionStatus,
+      });
+    }
+  }
+
+  failureTransitions.sort((a, b) => {
+    const na = parseInt(a.roll, 10);
+    const nb = parseInt(b.roll, 10);
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+    return a.roll.localeCompare(b.roll, undefined, { numeric: true });
+  });
+
+  const totalBaselineFailures = failureTransitions.length;
+  const fDeterioratedCount = failureTransitions.filter((t) => t.progressionStatus === "DETERIORATED_FAIL").length;
+  const fImprovedFailCount = failureTransitions.filter((t) => t.progressionStatus === "IMPROVED_FAIL").length;
+  const fUnchangedFailCount = failureTransitions.filter((t) => t.progressionStatus === "UNCHANGED_FAIL").length;
+  const fRecoveredCount = failureTransitions.filter((t) => t.progressionStatus === "RECOVERED_PASS").length;
+
+  const fSubjectMap = new Map<string, { subjectId: string; subjectName: string; totalCases: number; deterioratedCount: number; recoveredCount: number }>();
+  for (const t of failureTransitions) {
+    let entry = fSubjectMap.get(t.subjectId);
+    if (!entry) {
+      entry = {
+        subjectId: t.subjectId,
+        subjectName: t.subjectName,
+        totalCases: 0,
+        deterioratedCount: 0,
+        recoveredCount: 0,
+      };
+      fSubjectMap.set(t.subjectId, entry);
+    }
+    entry.totalCases++;
+    if (t.progressionStatus === "DETERIORATED_FAIL") entry.deterioratedCount++;
+    else if (t.progressionStatus === "RECOVERED_PASS") entry.recoveredCount++;
+  }
+
+  const chronicSubjectBreakdown = Array.from(fSubjectMap.values()).sort((a, b) => b.deterioratedCount - a.deterioratedCount);
+  const deterioratedTransitions = failureTransitions.filter((t) => t.progressionStatus === "DETERIORATED_FAIL");
+
+  const chronicFailureAnalytics: ChronicFailureAnalytics = {
+    totalBaselineFailures,
+    deterioratedCount: fDeterioratedCount,
+    improvedFailCount: fImprovedFailCount,
+    unchangedFailCount: fUnchangedFailCount,
+    recoveredCount: fRecoveredCount,
+    deterioratedPercentage: totalBaselineFailures > 0 ? Math.round((fDeterioratedCount / totalBaselineFailures) * 1000) / 10 : 0,
+    improvedFailPercentage: totalBaselineFailures > 0 ? Math.round((fImprovedFailCount / totalBaselineFailures) * 1000) / 10 : 0,
+    recoveredPercentage: totalBaselineFailures > 0 ? Math.round((fRecoveredCount / totalBaselineFailures) * 1000) / 10 : 0,
+    transitions: failureTransitions,
+    deterioratedTransitions,
+    subjectBreakdown: chronicSubjectBreakdown,
+  };
+
   // Sort by numerical roll ascending
   const sortByRoll = (list: LongitudinalStudentDelta[]) =>
     [...list].sort((a, b) => {
@@ -949,5 +1253,7 @@ export function computeLongitudinalGrowth(
     unchangedCount,
     baselineExamName,
     comparativeExamName,
+    marginalPassAnalytics,
+    chronicFailureAnalytics,
   };
 }

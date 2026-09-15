@@ -12,10 +12,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Briefcase, Plus, Search, MapPin } from "lucide-react";
+import { Briefcase, Plus, Search, Eye, Pencil, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { AddressPicker } from "@/components/common/address-picker";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import dynamic from "next/dynamic";
 const StaffProfileSheet = dynamic(
     () => import("@/components/staff/staff-profile-sheet").then((m) => m.StaffProfileSheet),
@@ -33,6 +34,7 @@ export default function StaffPage() {
     const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
+    const [confirmState, setConfirmState] = useState<{ open: boolean; title: string; description: string; onConfirm: () => void }>({ open: false, title: "", description: "", onConfirm: () => {} });
 
     const [staffForm, setStaffForm] = useState({ id: "", name: "", phone: "", email: "", designation: "", address: "" });
 
@@ -126,40 +128,108 @@ export default function StaffPage() {
                     onAction={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}
                 />
             ) : (
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm flex items-center gap-2 text-foreground">
-                            <Briefcase size={16} strokeWidth={1.5} className=" text-muted-foreground" /> Staff List ({filteredStaff.length})
+                <Card className="rounded-lg border shadow-xs overflow-hidden">
+                    <CardHeader className="py-3 px-4 border-b border-border/60">
+                        <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                            <Briefcase size={16} strokeWidth={1.5} className="text-muted-foreground" /> Staff List ({filteredStaff.length})
                         </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div className="overflow-x-auto">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Staff Name</TableHead>
-                                        <TableHead>Designation</TableHead>
-                                        <TableHead>Phone Number</TableHead>
+                    <CardContent className="p-0">
+                        <Table containerClassName="border-0 rounded-none bg-transparent">
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Staff Name</TableHead>
+                                    <TableHead>Designation</TableHead>
+                                    <TableHead>Phone Number</TableHead>
+                                    <TableHead>Email</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {filteredStaff.map((s) => (
+                                    <TableRow key={s.id} className="hover:bg-muted/50">
+                                        <TableCell
+                                            className="font-medium text-foreground cursor-pointer"
+                                            onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
+                                        >
+                                            {s.name}
+                                        </TableCell>
+                                        <TableCell
+                                            className="text-muted-foreground text-xs cursor-pointer"
+                                            onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
+                                        >
+                                            {s.designation || "—"}
+                                        </TableCell>
+                                        <TableCell
+                                            className="text-muted-foreground tabular-nums text-xs cursor-pointer"
+                                            onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
+                                        >
+                                            {s.phone || "—"}
+                                        </TableCell>
+                                        <TableCell
+                                            className="text-muted-foreground text-xs cursor-pointer"
+                                            onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
+                                        >
+                                            {s.email || "—"}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex items-center justify-end gap-1">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-xs"
+                                                    onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
+                                                    aria-label={`View profile for ${s.name}`}
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-xs"
+                                                    onClick={() => {
+                                                        setStaffForm({
+                                                            id: s.id,
+                                                            name: s.name || "",
+                                                            phone: s.phone || "",
+                                                            email: s.email || "",
+                                                            designation: s.designation || "",
+                                                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                                            address: (s as any).address || "",
+                                                        });
+                                                        setStaffDialogOpen(true);
+                                                    }}
+                                                    aria-label={`Edit ${s.name}`}
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-xs"
+                                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                    onClick={() => {
+                                                        setConfirmState({
+                                                            open: true,
+                                                            title: `Delete ${s.name}?`,
+                                                            description: "Are you sure you want to delete this staff member? This action cannot be undone.",
+                                                            onConfirm: () => handleDeleteStaff(s.id),
+                                                        });
+                                                    }}
+                                                    aria-label={`Delete ${s.name}`}
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {filteredStaff.map((s) => (
-                                        <TableRow key={s.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}>
-                                            <TableCell className="font-medium">{s.name}</TableCell>
-                                            <TableCell className="text-muted-foreground">{s.designation || "—"}</TableCell>
-                                            <TableCell className="text-muted-foreground">{s.phone || "—"}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                                ))}
+                            </TableBody>
+                        </Table>
                     </CardContent>
                 </Card>
             )}
 
             {/* Staff Dialog */}
             <Dialog open={staffDialogOpen} onOpenChange={setStaffDialogOpen}>
-                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl p-4 sm:p-6">
+                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-lg p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg sm:text-xl font-bold">{staffForm.id ? "Edit" : "Add"} Staff</DialogTitle>
                     </DialogHeader>
@@ -193,7 +263,7 @@ export default function StaffPage() {
                             label="Staff Address"
                         />
 
-                        <Button onClick={handleSaveStaff} disabled={submitting} className="mt-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-semibold shadow-none">
+                        <Button onClick={handleSaveStaff} disabled={submitting} className="mt-2 font-semibold shadow-xs">
                             {submitting ? "Saving..." : staffForm.id ? "Update" : "Save"}
                         </Button>
                     </div>
@@ -212,11 +282,22 @@ export default function StaffPage() {
                         phone: s.phone || "",
                         email: s.email || "",
                         designation: s.designation || "",
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         address: (s as any).address || "",
                     });
                     setStaffDialogOpen(true);
                 }}
                 onRequestDelete={(s) => handleDeleteStaff(s.id)}
+            />
+
+            <ConfirmDialog
+                open={confirmState.open}
+                onOpenChange={(open) => setConfirmState(prev => ({ ...prev, open }))}
+                title={confirmState.title}
+                description={confirmState.description}
+                confirmLabel="Delete"
+                variant="destructive"
+                onConfirm={confirmState.onConfirm}
             />
         </div>
     );

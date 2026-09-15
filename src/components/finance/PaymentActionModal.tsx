@@ -129,9 +129,9 @@ export function PaymentActionModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-2xl p-6 border-border bg-card">
+      <DialogContent className="max-w-md rounded-lg p-6 border-border bg-card">
         <DialogHeader className="text-center space-y-2">
-          <div className="mx-auto w-12 h-12 rounded-2xl flex items-center justify-center bg-primary/10 text-primary mb-2">
+          <div className="mx-auto w-12 h-12 rounded-lg flex items-center justify-center bg-primary/10 text-primary mb-2">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <DialogTitle className="text-xl font-bold tracking-tight">
@@ -142,7 +142,7 @@ export function PaymentActionModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="my-4 space-y-4 rounded-xl bg-muted/40 p-4 border border-border/60">
+        <div className="my-4 space-y-4 rounded-md bg-muted/40 p-4 border border-border/60">
           <div className="flex justify-between items-center text-sm">
             <span className="text-muted-foreground">Total Payable Amount:</span>
             <span className="font-bold text-base text-foreground">
@@ -151,57 +151,57 @@ export function PaymentActionModal({
           </div>
 
           <div className="flex justify-between items-center text-sm">
-            <span className="text-muted-foreground">Payment Gateway:</span>
-            <span className="font-medium uppercase tracking-wider text-xs px-2 py-0.5 rounded bg-background border">
-              {gateway}
+            <span className="text-muted-foreground">Gateway / Channel:</span>
+            <span className="font-semibold uppercase tracking-wider text-xs">
+              {gateway || "Direct"}
             </span>
           </div>
 
-          {orderId && (
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">Order ID:</span>
-              <span className="font-mono text-xs text-muted-foreground">{orderId}</span>
-            </div>
-          )}
-
-          <div className="flex justify-between items-center text-sm pt-2 border-t border-border/40">
-            <span className="text-muted-foreground">Current Status:</span>
+          <div className="flex justify-between items-center text-sm">
+            <span className="text-muted-foreground">Payment Status:</span>
             <PaymentStatusBadge status={currentStatus} />
+          </div>
+
+          <div className="flex justify-between items-center text-sm">
+            <span className="text-muted-foreground">Reference / Order ID:</span>
+            <span className="font-mono text-xs truncate max-w-[200px]" title={orderId || "N/A"}>
+              {orderId || "N/A"}
+            </span>
           </div>
         </div>
 
-        <div className="text-center p-3 rounded-lg bg-background border text-xs text-muted-foreground">
+        <div className="text-center p-3 rounded-md bg-background border text-xs text-muted-foreground">
           {statusDetails.userMessageBn}
         </div>
 
         <DialogFooter className="flex flex-col sm:flex-row gap-2 mt-4">
           {redirectUrl && currentStatus === "INITIATED" && (
             <Button
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl gap-2 font-medium"
+              className="w-full bg-foreground text-background hover:bg-foreground/90 rounded-md gap-2 font-medium"
               onClick={() => window.open(redirectUrl, "_blank")}
             >
               <ExternalLink className="w-4 h-4" />
-              Pay Now (Gateway)
+              Proceed to Gateway
             </Button>
           )}
 
           <Button
             variant="outline"
-            className="w-full rounded-xl gap-2"
+            className="w-full rounded-md gap-2"
             onClick={handleManualCheck}
             disabled={checking}
           >
             {checking ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin text-foreground" />
             ) : (
               <RotateCcw className="w-4 h-4" />
             )}
-            Check Payment Status
+            Check Live Status
           </Button>
 
           <Button
             variant="secondary"
-            className="w-full rounded-xl"
+            className="w-full rounded-md"
             onClick={() => onOpenChange(false)}
           >
             Close
@@ -211,5 +211,3 @@ export function PaymentActionModal({
     </Dialog>
   );
 }
-
-export default PaymentActionModal;

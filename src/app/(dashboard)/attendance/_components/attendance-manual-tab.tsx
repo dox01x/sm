@@ -213,9 +213,9 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
     if (!selectedClass || !selectedSection) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
+            <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
                 <Pencil size={40} strokeWidth={1.5} className="text-muted-foreground/40 mx-auto mb-3" />
-                <p className="text-sm text-slate-400 font-medium">Select a class and section to enter attendance manually</p>
+                <p className="text-sm text-muted-foreground font-medium">Select a class and section to enter attendance manually</p>
             </div>
         );
     }
@@ -224,15 +224,15 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         return (
             <div className="space-y-4">
                 <div className="h-10 w-48 rounded-lg bg-muted animate-pulse" />
-                <div className="h-64 rounded-xl bg-muted animate-pulse" />
+                <div className="h-64 rounded-lg bg-muted animate-pulse" />
             </div>
         );
     }
 
     if (students.length === 0) {
         return (
-            <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-                <p className="text-sm text-slate-400">No students found for this class/section</p>
+            <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
+                <p className="text-sm text-muted-foreground">No students found for this class/section</p>
             </div>
         );
     }
@@ -247,38 +247,40 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search student..."
-                        className="pl-9 h-9 rounded-lg border border-input bg-card text-sm text-foreground shadow-xs"
+                        className="pl-9 h-9 rounded-md border border-input bg-card text-sm text-foreground shadow-xs"
                     />
                 </div>
                 <div className="flex items-center gap-2">
                     {hasChanges && (
-                        <span className="text-[10px] text-amber-600 font-bold uppercase tracking-widest flex items-center gap-1.5 mr-2">
+                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-widest flex items-center gap-1.5 mr-2">
                             <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
                             Unsaved changes
                         </span>
                     )}
                     <Button
                         variant="outline"
+                        size="sm"
                         onClick={() => void loadData()}
                         disabled={saving}
-                        className="h-9 rounded-lg border-border bg-card hover:bg-muted text-muted-foreground font-medium shadow-none"
+                        className="h-9 rounded-md font-medium shadow-xs"
                     >
-                        <RotateCcw size={16} strokeWidth={2} className="mr-2" />
+                        <RotateCcw size={15} strokeWidth={1.75} className="mr-1.5" />
                         Reset
                     </Button>
                     <Button
+                        size="sm"
                         onClick={() => void saveChanges()}
                         disabled={saving || !hasChanges}
-                        className="h-9 rounded-lg bg-primary hover:bg-primary/90 text-white font-medium shadow-none px-4"
+                        className="h-9 rounded-md font-semibold shadow-xs px-4"
                     >
                         {saving ? (
                             <>
-                                <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />
+                                <Loader2 size={15} strokeWidth={2} className="mr-1.5 animate-spin" />
                                 Saving…
                             </>
                         ) : (
                             <>
-                                <Save size={16} strokeWidth={2} className="mr-2" />
+                                <Save size={15} strokeWidth={1.75} className="mr-1.5" />
                                 Save All
                             </>
                         )}
@@ -288,7 +290,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
 
             {/* Grid */}
-            <div className="bg-card rounded-2xl border border-border shadow-none overflow-hidden">
+            <div className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                         <thead>
@@ -319,12 +321,12 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                 return (
                                     <tr
                                         key={student.id}
-                                        className={`border-t border-border hover:bg-muted transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-background"}`}
+                                        className={`border-t border-border hover:bg-muted/40 transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-card"}`}
                                     >
-                                        <td className="sticky left-0 z-10 bg-inherit py-2 px-3 font-mono font-bold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
+                                        <td className="sticky left-0 z-10 bg-card py-2 px-3 font-mono font-bold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
                                             {student.roll}
                                         </td>
-                                        <td className="sticky left-14 z-10 bg-inherit py-2 px-3 font-bold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
+                                        <td className="sticky left-14 z-10 bg-card py-2 px-3 font-bold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
                                             {student.name}
                                         </td>
                                         {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
@@ -335,20 +337,20 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                 <td
                                                     key={d}
                                                     className={`text-center py-2 px-0 cursor-pointer select-none transition-all duration-100 ${
-                                                        isChanged ? "bg-blue-50/50" : ""
+                                                        isChanged ? "bg-primary/10" : ""
                                                     }`}
                                                     onClick={() => toggleCell(student.id, d)}
                                                 >
                                                     {status === "P" ? (
-                                                        <span className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-lg bg-muted text-foreground font-black text-[10px] hover:bg-muted/80 transition-colors">
+                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-md bg-muted text-foreground font-black text-[10px] hover:bg-muted/80 transition-colors">
                                                             P
                                                         </span>
                                                     ) : status === "A" ? (
-                                                        <span className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-lg bg-red-100 text-red-600 font-black text-[10px] hover:bg-red-200 transition-colors">
+                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-md bg-destructive/10 text-destructive font-black text-[10px] hover:bg-destructive/20 transition-colors">
                                                             A
                                                         </span>
                                                     ) : (
-                                                        <span className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-lg hover:bg-muted text-muted-foreground/30 text-[10px] transition-colors">
+                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-md hover:bg-muted text-muted-foreground/30 text-[10px] transition-colors">
                                                             ·
                                                         </span>
                                                     )}

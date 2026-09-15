@@ -109,19 +109,21 @@ const MarksTableRow = React.memo(function MarksTableRow({
           (showPractical ? (parseFloat(entry.practical) || 0) : 0)
         : 0;
 
+    const isEven = rowIndex % 2 === 0;
+
     return (
         <tr
-            className={`border-b border-border/60 transition-colors ${
-                rowIndex % 2 === 0 ? "bg-card" : "bg-muted/15"
-            } hover:bg-muted/40`}
+            className={`group border-b border-border/60 transition-colors ${
+                isEven ? "bg-card" : "bg-muted/15"
+            } hover:bg-muted/30`}
         >
             {/* Roll */}
-            <td className="sticky left-0 z-10 bg-inherit px-3 py-2 font-mono text-xs text-muted-foreground w-16 text-center border-r border-border/60">
+            <td className="sticky left-0 z-10 bg-card group-hover:bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground w-16 text-center border-r border-border/60">
                 {student.roll}
             </td>
 
             {/* Name */}
-            <td className="sticky left-[64px] z-10 bg-inherit px-3 py-2 text-[13px] font-medium text-foreground whitespace-nowrap border-r border-border/60 max-w-[150px] truncate">
+            <td className="sticky left-[64px] z-10 bg-card group-hover:bg-muted/30 px-3 py-2 text-[13px] font-medium text-foreground whitespace-nowrap border-r border-border/60 max-w-[150px] truncate">
                 {student.name}
             </td>
 
@@ -234,12 +236,12 @@ const MarksTable = React.memo(function MarksTable({
         <div className="overflow-x-auto max-h-[calc(100vh-320px)] overflow-y-auto relative">
             <table className="w-full text-sm border-collapse">
                 {/* ── Sticky Header ── */}
-                <thead className="sticky top-0 z-20 bg-muted/60 border-b border-border">
+                <thead className="sticky top-0 z-20 bg-muted border-b border-border">
                     <tr>
-                        <th className="sticky left-0 z-30 bg-muted/95 text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-16 border-r border-border">
+                        <th className="sticky left-0 z-30 bg-muted text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-16 border-r border-border">
                             Roll
                         </th>
-                        <th className="sticky left-[64px] z-30 bg-muted/95 text-left px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider whitespace-nowrap border-r border-border">
+                        <th className="sticky left-[64px] z-30 bg-muted text-left px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider whitespace-nowrap border-r border-border">
                             Name
                         </th>
                         {!useDetailed && (

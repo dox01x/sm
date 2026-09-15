@@ -796,7 +796,7 @@ ${rowsHTML}
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-2xl border border-border shadow-2xl">
+            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-lg border border-border shadow-lg">
                 <DialogHeader className="border-b border-border/50 bg-muted/30 px-5 py-4 sm:px-6 sm:py-4 shrink-0">
                     <DialogTitle className="text-lg sm:text-xl font-bold">Teacher Profile</DialogTitle>
                     <DialogDescription className="text-xs sm:text-sm">
@@ -811,10 +811,10 @@ ${rowsHTML}
                 ) : (
                     <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-6 thin-scrollbar">
                         {/* Header Card */}
-                        <div className="rounded-2xl border-0 bg-muted/50 p-5">
+                        <div className="rounded-lg border border-border/50 bg-muted/40 p-5">
                             <div className="flex items-start justify-between gap-4 flex-wrap">
                                 <div className="flex items-center gap-4">
-                                    <div className="h-16 w-16 rounded-2xl flex items-center justify-center text-2xl font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                                    <div className="h-14 w-14 rounded-lg flex items-center justify-center text-xl font-bold bg-primary-soft text-primary border border-primary/20">
                                         {teacher?.name?.charAt(0)?.toUpperCase() || "T"}
                                     </div>
                                     <div>
