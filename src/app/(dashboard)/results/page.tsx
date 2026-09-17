@@ -556,33 +556,33 @@ export default function ResultsPage() {
 .rc-view,.rc-view .pg{font-family:'Poppins','Noto Sans Bengali',ui-sans-serif,system-ui,sans-serif;color:#0F172A;font-size:13px;line-height:1.52}
 .rc-view .pg{max-width:700px;margin:0 auto;padding:9mm 10mm;background:#ffffff;page-break-inside:avoid;break-inside:avoid}
 .rc-view .tb,.rc-view .bb{display:none}
-.rc-view .hdr{text-align:center;margin-bottom:10.5px}.rc-view .hdr img{height:47px;margin-bottom:3px}
-.rc-view .hdr h1{font-size:23px;font-weight:800;color:#0F172A;letter-spacing:0.5px;line-height:1.25}
+.rc-view .hdr{text-align:center;margin-bottom:10px}.rc-view .hdr img{height:84px;max-height:84px;width:auto;max-width:220px;object-fit:contain;margin:0 auto 3px;display:block}
+.rc-view .hdr h1{font-size:23px;font-weight:800;color:#0F172A;letter-spacing:0.5px;line-height:1.2;margin:0}
 .rc-view .hdr .ad{font-size:12px;font-weight:500;color:#0F172A;margin-top:2px;line-height:1.35}.rc-view .hdr .ct{font-size:11px;font-weight:500;color:#0F172A;margin-top:1px;line-height:1.35}
-.rc-view .tbar{border-top:2px solid #0F172A;border-bottom:2px solid #0F172A;border-left:none;border-right:none;padding:8px 12px;margin-top:10.5px;margin-bottom:8.5px;background:#EDF4FA;text-align:center}
+.rc-view .tbar{border-top:2px solid rgba(15, 23, 42, 0.6);border-bottom:2px solid rgba(15, 23, 42, 0.6);border-left:none;border-right:none;padding:8px 12px;margin-top:10.5px;margin-bottom:8.5px;background:#EDF4FA;text-align:center}
 .rc-view .tbar h2{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:1.3px;color:#0F172A;line-height:1.25}
 .rc-view .tbar .en{font-size:12px;font-weight:700;color:#0F172A;margin-top:2px;line-height:1.25}
 .rc-view .tbar .yr{font-size:11px;font-weight:600;color:#0F172A;margin-top:1px;line-height:1.25}
 .rc-view .itbl{width:100%;border-collapse:collapse;margin:11.5px 0;font-size:13px}
-.rc-view .itbl td{padding:4.8px 7px;border-bottom:1px solid #0F172A;line-height:1.35;color:#0F172A}
+.rc-view .itbl td{padding:4.8px 7px;border-bottom:1px solid rgba(15, 23, 42, 0.6);line-height:1.35;color:#0F172A}
 .rc-view .lb{color:#0F172A;width:20%;font-weight:600}.rc-view .vl{font-weight:700;width:30%;color:#0F172A}
-.rc-view .mtbl{width:100%;border-collapse:collapse;margin-bottom:10.5px;font-size:12px;border:1.5px solid #0F172A;page-break-inside:avoid;break-inside:avoid}
-.rc-view .mtbl th{background:#EDF4FA;color:#0F172A;padding:5.8px 8px;border:1px solid #0F172A;text-align:center;font-size:12px;font-weight:700;line-height:1.25}
-.rc-view .mtbl td{padding:4.5px 8px;border:1px solid #0F172A;font-size:12px;color:#0F172A;font-weight:500;line-height:1.35}
+.rc-view .mtbl{width:100%;border-collapse:collapse;margin-bottom:10.5px;font-size:12px;border:1.5px solid rgba(15, 23, 42, 0.6);page-break-inside:avoid;break-inside:avoid}
+.rc-view .mtbl th{background:#EDF4FA;color:#0F172A;padding:5.8px 8px;border:1px solid rgba(15, 23, 42, 0.6);text-align:center;font-size:12px;font-weight:700;line-height:1.25}
+.rc-view .mtbl td{padding:4.5px 8px;border:1px solid rgba(15, 23, 42, 0.6);font-size:12px;color:#0F172A;font-weight:500;line-height:1.35}
 .rc-view .mtbl tr.e{background:#ffffff}.rc-view .mtbl tr.o{background:#ffffff}
-.rc-view .mtbl tr.tot{background:#EDF4FA;font-weight:700;color:#0F172A}.rc-view .mtbl tr.tot td{border:1px solid #0F172A;color:#0F172A;font-weight:700}
-.rc-view .stbl{width:100%;border-collapse:collapse;border:1.5px solid #0F172A;margin-bottom:10.5px;font-size:12px;background:#ffffff;page-break-inside:avoid;break-inside:avoid}
-.rc-view .stbl td{padding:5.8px 7px;text-align:center;border-right:1px solid #0F172A;background:#ffffff;line-height:1.25;color:#0F172A}
+.rc-view .mtbl tr.tot{background:#EDF4FA;font-weight:700;color:#0F172A}.rc-view .mtbl tr.tot td{border:1px solid rgba(15, 23, 42, 0.6);color:#0F172A;font-weight:700}
+.rc-view .stbl{width:100%;border-collapse:collapse;border:1.5px solid rgba(15, 23, 42, 0.6);margin-bottom:10.5px;font-size:12px;background:#ffffff;page-break-inside:avoid;break-inside:avoid}
+.rc-view .stbl td{padding:5.8px 7px;text-align:center;border-right:1px solid rgba(15, 23, 42, 0.6);background:#ffffff;line-height:1.25;color:#0F172A}
 .rc-view .stbl td:last-child{border-right:none}
 .rc-view .sl{font-size:9.5px;font-weight:700;color:#0F172A;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
 .rc-view .sv{font-size:18px;font-weight:800;color:#0F172A;line-height:1.15}
 .rc-view .slabel{font-size:10.5px;font-weight:800;color:#0F172A;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;margin-top:10.5px}
-.rc-view .gtbl{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10.5px;border:1.5px solid #0F172A;page-break-inside:avoid;break-inside:avoid}
-.rc-view .gtbl th{background:#EDF4FA;padding:4.5px 6px;border:1px solid #0F172A;text-align:center;font-weight:700;color:#0F172A;line-height:1.2}
-.rc-view .gtbl td{padding:4.5px 6px;border:1px solid #0F172A;text-align:center;color:#0F172A;font-weight:500;background:#ffffff;line-height:1.2}
+.rc-view .gtbl{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10.5px;border:1.5px solid rgba(15, 23, 42, 0.6);page-break-inside:avoid;break-inside:avoid}
+.rc-view .gtbl th{background:#EDF4FA;padding:4.5px 6px;border:1px solid rgba(15, 23, 42, 0.6);text-align:center;font-weight:700;color:#0F172A;line-height:1.2}
+.rc-view .gtbl td{padding:4.5px 6px;border:1px solid rgba(15, 23, 42, 0.6);text-align:center;color:#0F172A;font-weight:500;background:#ffffff;line-height:1.2}
 .rc-view .sigs{width:100%;table-layout:fixed;margin-top:25px;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid}
 .rc-view .sigs td{text-align:center;vertical-align:top;color:#0F172A}
-.rc-view .sigb{width:150px;margin:0 auto;border-top:1.5px solid #0F172A;padding-top:4.7px;font-size:11px;font-weight:600;color:#0F172A;line-height:1.2}
+.rc-view .sigb{width:150px;margin:0 auto;border-top:1.5px solid rgba(15, 23, 42, 0.6);padding-top:4.7px;font-size:11px;font-weight:600;color:#0F172A;line-height:1.2}
 @media print{
 @page{size:A4 portrait;margin:0}
 body,.rc-view{color:#0F172A !important;background:#ffffff !important}
@@ -591,12 +591,12 @@ body,.rc-view{color:#0F172A !important;background:#ffffff !important}
 .rc-view .lb,.rc-view .vl,.rc-view .sl,.rc-view .slabel,.rc-view .sigb{color:#0F172A !important}
 .rc-view .mtbl td,.rc-view .gtbl td{color:#0F172A !important}
 .rc-view .mtbl th,.rc-view .gtbl th,.rc-view .tbar,.rc-view .mtbl tr.tot{background:#EDF4FA !important;color:#0F172A !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
-.rc-view .sigb{border-top-color:#0F172A !important}
+.rc-view .sigb{border-top-color:rgba(15, 23, 42, 0.6) !important}
 }`;
 
         const body = `<div class="pg">
 <div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo">` : ""}
+${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo" style="height:84px;max-height:84px;width:auto;max-width:220px;object-fit:contain;margin:0 auto 3px;display:block">` : ""}
 <h1>${schoolName}</h1>
 ${schoolAddress ? `<div class="ad">${schoolAddress}</div>` : ""}
 ${(schoolPhone || schoolEmail) ? `<div class="ct">${[schoolPhone ? "Phone: " + schoolPhone : "", schoolEmail ? "Email: " + schoolEmail : ""].filter(Boolean).join("  |  ")}</div>` : ""}
@@ -706,7 +706,7 @@ td{color:#000000 !important}
 }
 </style></head><body><div class="pg">
 <div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo" style="height:48px;margin:0 auto 4px;display:block">` : ""}
+${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo" style="height:64px;max-height:64px;width:auto;max-width:180px;object-fit:contain;margin:0 auto 6px;display:block">` : ""}
 <h1>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h1>
 ${schoolInfo?.address ? `<div class="ad">${schoolInfo.address}</div>` : ""}
 </div>
