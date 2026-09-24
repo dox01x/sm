@@ -153,19 +153,6 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       letter-spacing: 0.2px;
     }
 
-    /* Summary KPI Bar with bottom divider */
-    .meta-summary-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 6px;
-      margin-bottom: 8px;
-      padding-bottom: 5px;
-      border-bottom: 1px solid #000000;
-      font-size: 10.5px;
-      color: #000000;
-    }
-
     /* Academic Table - Standard Clean Grid, Zero Inner Boxes */
     table.data-table {
       width: 100%;
@@ -305,25 +292,6 @@ function renderHeader(meta: PrintReportMeta, title: string): string {
 }
 
 /**
- * Clean Single-Line Context & Summary Header
- */
-function renderContextAndSummary(overview: PrintClassOverview, meta: PrintReportMeta, totalRecords: number): string {
-  return `
-    <div class="meta-summary-row">
-      <div>
-        Total Assessed: <strong>${overview.totalAssessed}</strong>
-        &nbsp;|&nbsp; Passed All: <strong>${overview.passedAllCount} (${overview.passedAllPercentage}%)</strong>
-        &nbsp;|&nbsp; Failed in 1+ Subjects: <strong>${overview.failedAnyCount} (${overview.failedAnyPercentage}%)</strong>
-        ${overview.mostFailedSubject ? `&nbsp;|&nbsp; Most Challenging: <strong>${escapeHtml(overview.mostFailedSubject.subjectName)} (${overview.mostFailedSubject.failedCount} failed)</strong>` : ""}
-      </div>
-      <div>
-        ${meta.filterLabel ? `Roster Scope: <strong>${escapeHtml(meta.filterLabel)}</strong>` : `Candidates: <strong>${totalRecords}</strong>`}
-      </div>
-    </div>
-  `;
-}
-
-/**
  * Signature Blocks HTML (Omitted for clean compact data analytics)
  */
 function renderSignatures(_teacherLabel = "Class Teacher"): string {
@@ -348,7 +316,7 @@ function renderFooter(): string {
  */
 export function generateStudentFailureReportHtml(
   students: PrintStudentFailureRecord[],
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -404,7 +372,6 @@ export function generateStudentFailureReportHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, "Student-wise Examination Failure Breakdown Report")}
-          ${renderContextAndSummary(overview, meta, students.length)}
 
           <table class="data-table">
             <thead>
@@ -437,7 +404,7 @@ export function generateStudentFailureReportHtml(
  */
 export function generateSubjectDifficultyReportHtml(
   subjectStats: PrintSubjectStat[],
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -478,7 +445,6 @@ export function generateSubjectDifficultyReportHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, "Subject-wise Examination Performance & Failure Rankings")}
-          ${renderContextAndSummary(overview, meta, subjectStats.length)}
 
           <table class="data-table">
             <thead>
@@ -515,7 +481,7 @@ export function generateSubjectDifficultyReportHtml(
 export function generateComprehensiveAnalyticsReportHtml(
   students: PrintStudentFailureRecord[],
   subjectStats: PrintSubjectStat[],
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -596,7 +562,6 @@ export function generateComprehensiveAnalyticsReportHtml(
         <!-- PAGE 1: SUBJECT RANKINGS -->
         <div class="print-container page-break">
           ${renderHeader(meta, "Comprehensive Examination Analytics Report")}
-          ${renderContextAndSummary(overview, meta, subjectStats.length)}
 
           <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
             Section 1: Subject Performance & Failure Rankings
@@ -627,7 +592,6 @@ export function generateComprehensiveAnalyticsReportHtml(
         <!-- PAGE 2: STUDENT FAILURE ROSTER -->
         <div class="print-container">
           ${renderHeader(meta, "Student-wise Failure & Performance Roster")}
-          ${renderContextAndSummary(overview, meta, students.length)}
 
           <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
             Section 2: Student Examination Records
@@ -674,7 +638,7 @@ export function generateSubjectFailedStudentsHtml(
       grade: string;
     }[];
   },
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -710,12 +674,6 @@ export function generateSubjectFailedStudentsHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, `Failed Students Roster: ${subject.subjectName}`)}
-          ${renderContextAndSummary(overview, meta, subject.failedStudents.length)}
-
-          <div style="margin-bottom: 8px; font-size: 11px;">
-            Subject: <strong>${escapeHtml(subject.subjectName)}</strong> (Full Marks: <strong>${subject.fullMarks}</strong>) &nbsp;|&nbsp;
-            Total Failed Candidates: <strong>${subject.failedCount}</strong>
-          </div>
 
           <table class="data-table">
             <thead>
@@ -744,7 +702,7 @@ export function generateSubjectFailedStudentsHtml(
  */
 export function generateGpaDistributionReportHtml(
   distribution: GpaDistributionAnalytics,
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -793,7 +751,6 @@ export function generateGpaDistributionReportHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, "Grade & GPA Distribution Analysis")}
-          ${renderContextAndSummary(overview, meta, distribution.totalAssessed)}
 
           <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
             Section 1: Statistical Cohort Summary
@@ -882,7 +839,7 @@ export function generateRemedialRosterReportHtml(
   radar: BorderlineRadarAnalytics,
   subjectNameFilter: string | null,
   typeFilter: "all" | "marginal_pass" | "near_fail" = "all",
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -927,13 +884,6 @@ export function generateRemedialRosterReportHtml(
     )
     .join("");
 
-  const typeScope =
-    typeFilter === "near_fail"
-      ? "Near Fail (Failed by &le; 5 Marks)"
-      : typeFilter === "marginal_pass"
-      ? "Marginal Pass (Passed by &le; 5 Marks)"
-      : "All Boundary Incidents (&plusmn;5 Marks)";
-
   const reportTitle =
     typeFilter === "near_fail"
       ? `Near-Fail Remedial Coaching Roster${subjectNameFilter ? `: ${subjectNameFilter}` : ""}`
@@ -954,11 +904,6 @@ export function generateRemedialRosterReportHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, reportTitle)}
-          ${renderContextAndSummary(overview, meta, filteredRecords.length)}
-
-          <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
-            Targeted Candidates: ${filteredRecords.length} records &nbsp;|&nbsp; Scope: <strong>${typeScope}</strong>
-          </div>
 
           <table class="data-table">
             <thead>
@@ -991,7 +936,7 @@ export function generateRemedialRosterReportHtml(
  */
 export function generateSectionBenchmarkReportHtml(
   benchmark: SectionBenchmarkAnalytics,
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "landscape";
@@ -1051,7 +996,6 @@ export function generateSectionBenchmarkReportHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, "Cross-Section Academic Comparative Benchmark")}
-          ${renderContextAndSummary(overview, meta, overview.totalAssessed)}
 
           <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
             Section 1: Section-Wise Key Performance Indicators
@@ -1106,7 +1050,7 @@ export function generateSectionBenchmarkReportHtml(
  */
 export function generateMeritExcellenceReportHtml(
   merit: MeritExcellenceAnalytics,
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -1158,7 +1102,6 @@ export function generateMeritExcellenceReportHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, "Official Merit & Academic Excellence Roster")}
-          ${renderContextAndSummary(overview, meta, merit.topRankers.length)}
 
           <div style="font-size: 11px; font-weight: bold; margin-bottom: 6px;">
             Section 1: Class Top Rankers (Rank 1 to ${merit.topRankers.length})
@@ -1213,7 +1156,7 @@ export function generateMeritExcellenceReportHtml(
  */
 export function generateLongitudinalGrowthReportHtml(
   growth: LongitudinalGrowthAnalytics,
-  overview: PrintClassOverview,
+  _overview: PrintClassOverview,
   meta: PrintReportMeta
 ): string {
   const orientation = meta.orientation || "portrait";
@@ -1267,7 +1210,6 @@ export function generateLongitudinalGrowthReportHtml(
       <body>
         <div class="print-container">
           ${renderHeader(meta, "Term-over-Term Longitudinal Progress Roster")}
-          ${renderContextAndSummary(overview, meta, growth.allStudents.length)}
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 10px; font-weight: 600; border: 1px solid #000000; padding: 5px 8px; background: #ffffff; color: #000000;">
             <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
