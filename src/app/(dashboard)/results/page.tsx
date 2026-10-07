@@ -12,7 +12,7 @@ import {
 } from "@/lib/supabase/select-columns";
 import type { Class, Section, Exam, Student, Subject, Mark, GradingRule, SchoolInfo, ExamSubjectConfig } from "@/lib/database.types";
 import { getCachedClasses, getCachedExams, getCachedGradingRules, getCachedSchoolInfo, getCachedExamConfigs, getCachedSections } from "@/lib/cache/master-data-cache";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -490,6 +490,11 @@ export default function ResultsPage() {
         const schoolAddress = escapeHtml(schoolInfo?.address);
         const schoolPhone = escapeHtml(schoolInfo?.phone);
         const schoolEmail = escapeHtml(schoolInfo?.email);
+        const schoolHeaderMeta = [
+            schoolAddress,
+            schoolPhone ? `Phone: <span class="num">${schoolPhone}</span>` : "",
+            schoolEmail ? `Email: ${schoolEmail}` : ""
+        ].filter(Boolean).join(" &bull; ");
 
         const grading100Map = new Map<string, GradingRule>();
         const sourceRules = gradingRules.length > 0 ? gradingRules : (ALL_DEFAULT_GRADING as unknown as GradingRule[]);
@@ -504,7 +509,7 @@ export default function ResultsPage() {
 
         let gradingHtml = "";
         if (grading100.length > 0) {
-            gradingHtml = `<div class="slabel">Grading Scale</div><table class="gtbl"><tr>${grading100.map((g) => `<th>${g.grade}</th>`).join("")}</tr><tr>${grading100.map((g) => `<td>${g.min_marks}-${g.max_marks}%</td>`).join("")}</tr><tr>${grading100.map((g) => `<td>GP ${g.grade_point}</td>`).join("")}</tr></table>`;
+            gradingHtml = `<div class="slabel">Grading Scale Reference</div><table class="gtbl"><tr>${grading100.map((g) => `<th>${g.grade}</th>`).join("")}</tr><tr>${grading100.map((g) => `<td>${g.min_marks}-${g.max_marks}%</td>`).join("")}</tr><tr>${grading100.map((g) => `<td>GP ${g.grade_point}</td>`).join("")}</tr></table>`;
         }
 
         let marksHtml = "";
@@ -514,9 +519,9 @@ export default function ResultsPage() {
 
             const rows = allSubs.map((s, i) => {
                 const mctTd = hasMctCols
-                    ? `<td style="text-align:center">${s.mctObtained !== undefined ? s.mctObtained : "-"}</td><td style="text-align:center">${s.semesterObtained !== undefined ? s.semesterObtained : "-"}</td>`
+                    ? `<td style="text-align:center">${s.mctObtained !== undefined ? s.mctObtained : "—"}</td><td style="text-align:center">${s.semesterObtained !== undefined ? s.semesterObtained : "—"}</td>`
                     : "";
-                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;color:#0F172A;font-weight:600">${i + 1}</td><td style="text-align:left !important">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#0F172A;font-size:11px;font-weight:600">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:600">${escapeHtml(s.grade)}</td><td style="text-align:center;font-family:monospace">${s.gradePoint.toFixed(2)}</td></tr>`;
+                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;font-weight:600">${i + 1}</td><td style="text-align:left !important;font-weight:600">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#555555;font-size:8pt;font-weight:600">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:700">${escapeHtml(s.grade)}</td><td style="text-align:center;font-weight:600">${s.gradePoint.toFixed(2)}</td></tr>`;
             }).join("");
 
             const tObt = allSubs.reduce((sum, s) => sum + s.weightedObtained, 0);
@@ -525,10 +530,10 @@ export default function ResultsPage() {
             const tMct = allSubs.reduce((sum, s) => sum + (s.mctObtained || 0), 0);
             const tSem = allSubs.reduce((sum, s) => sum + (s.semesterObtained || 0), 0);
 
-            const mctTh = hasMctCols ? `<th style="text-align:center;width:50px">MCT</th><th style="text-align:center;width:60px">Semester</th>` : "";
+            const mctTh = hasMctCols ? `<th style="text-align:center;width:45px">MCT</th><th style="text-align:center;width:55px">Semester</th>` : "";
             const mctTotTd = hasMctCols ? `<td style="text-align:center">${Math.round(tMct * 100) / 100}</td><td style="text-align:center">${Math.round(tSem * 100) / 100}</td>` : "";
 
-            marksHtml = `<div class="slabel">Subject Results</div><table class="mtbl"><thead><tr><th style="text-align:center;width:30px">SL</th><th style="text-align:left !important">Subject</th><th style="text-align:center;width:50px">Full</th>${mctTh}<th style="text-align:center;width:60px">Total</th><th style="text-align:center;width:50px">Grade</th><th style="text-align:center;width:45px">GP</th></tr></thead><tbody>${rows}<tr class="tot"><td colspan="2" style="text-align:left !important">Total</td><td style="text-align:center">${tFull}</td>${mctTotTd}<td style="text-align:center">${Math.round(tObt * 100) / 100}</td><td style="text-align:center">-</td><td style="text-align:center;font-family:monospace">${tGp.toFixed(2)}</td></tr></tbody></table>`;
+            marksHtml = `<div class="slabel">Subject Results &amp; Marks Distribution</div><table class="mtbl"><thead><tr><th style="text-align:center;width:30px">SL</th><th style="text-align:left !important">Subject</th><th style="text-align:center;width:45px">Full</th>${mctTh}<th style="text-align:center;width:55px">Total</th><th style="text-align:center;width:45px">Grade</th><th style="text-align:center;width:45px">GP</th></tr></thead><tbody>${rows}<tr class="tot"><td colspan="2" style="text-align:left !important">Total</td><td style="text-align:center">${tFull}</td>${mctTotTd}<td style="text-align:center">${Math.round(tObt * 100) / 100}</td><td style="text-align:center">—</td><td style="text-align:center">${tGp.toFixed(2)}</td></tr></tbody></table>`;
         }
 
         let breakdownHtml = "";
@@ -545,77 +550,409 @@ export default function ResultsPage() {
             const totalRawGpa = r.semesterBreakdown.reduce((s, b) => s + b.gpa, 0);
             const totalWm = r.semesterBreakdown.reduce((s, b) => s + Math.round(b.totalMarks * (b.weight / 100) * 100 + 0.0001) / 100, 0);
             const totalWg = r.semesterBreakdown.reduce((s, b) => s + Math.round(b.gpa * (b.weight / 100) * 100 + 0.0001) / 100, 0);
-            breakdownHtml = `<table class="mtbl"><thead><tr><th style="text-align:center">Semester</th><th style="text-align:center">Percentage</th><th style="text-align:center">Raw Total</th>${hasOptional ? '<th style="text-align:center">Raw Base GPA</th>' : ""}<th style="text-align:center">${hasOptional ? "Raw Final GPA" : "Raw GPA"}</th><th style="text-align:center">Weighted Marks</th><th style="text-align:center">${hasOptional ? "Weighted Final GPA" : "Weighted GPA"}</th></tr></thead><tbody>${bRows}<tr class="tot"><td style="text-align:center">Final</td><td style="text-align:center">100.00%</td><td style="text-align:center">${Math.round(totalRaw * 100) / 100}</td>${hasOptional ? `<td style="text-align:center">${Math.round(totalRawBaseGpa * 100) / 100}</td>` : ""}<td style="text-align:center">${Math.round(totalRawGpa * 100) / 100}</td><td style="text-align:center">${Math.round(totalWm * 100) / 100}</td><td style="text-align:center">${Math.round(totalWg * 100) / 100}</td></tr></tbody></table>`;
+            breakdownHtml = `<div class="slabel">Semester Weighted Performance Breakdown</div><table class="mtbl"><thead><tr><th style="text-align:center">Semester</th><th style="text-align:center">Weight</th><th style="text-align:center">Raw Total</th>${hasOptional ? '<th style="text-align:center">Raw Base GPA</th>' : ""}<th style="text-align:center">${hasOptional ? "Raw Final GPA" : "Raw GPA"}</th><th style="text-align:center">Weighted Marks</th><th style="text-align:center">${hasOptional ? "Weighted Final GPA" : "Weighted GPA"}</th></tr></thead><tbody>${bRows}<tr class="tot"><td style="text-align:center">Final</td><td style="text-align:center">100.00%</td><td style="text-align:center">${Math.round(totalRaw * 100) / 100}</td>${hasOptional ? `<td style="text-align:center">${Math.round(totalRawBaseGpa * 100) / 100}</td>` : ""}<td style="text-align:center">${Math.round(totalRawGpa * 100) / 100}</td><td style="text-align:center">${Math.round(totalWm * 100) / 100}</td><td style="text-align:center">${Math.round(totalWg * 100) / 100}</td></tr></tbody></table>`;
         }
 
         const posHtml = (showPosition || isFinal)
-            ? `<tr><td class="lb">Position</td><td class="vl">${r.position ? getPositionSuffix(r.position) : "-"}</td><td class="lb">Total Students</td><td class="vl">${results.length}</td></tr>`
+            ? `<tr><td class="lb">Position</td><td class="vl num">${r.position ? getPositionSuffix(r.position) : "—"}</td><td class="lb">Total Students</td><td class="vl num">${results.length}</td></tr>`
             : "";
 
-        const css = `.rc-view *{margin:0;padding:0;box-sizing:border-box}
-.rc-view,.rc-view .pg{font-family:'Poppins','Noto Sans Bengali',ui-sans-serif,system-ui,sans-serif;color:#0F172A;font-size:13px;line-height:1.52}
-.rc-view .pg{max-width:700px;margin:0 auto;padding:9mm 10mm;background:#ffffff;page-break-inside:avoid;break-inside:avoid}
-.rc-view .tb,.rc-view .bb{display:none}
-.rc-view .hdr{text-align:center;margin-bottom:10px}.rc-view .hdr img{height:84px;max-height:84px;width:auto;max-width:220px;object-fit:contain;margin:0 auto 3px;display:block}
-.rc-view .hdr h1{font-size:23px;font-weight:800;color:#0F172A;letter-spacing:0.5px;line-height:1.2;margin:0}
-.rc-view .hdr .ad{font-size:12px;font-weight:500;color:#0F172A;margin-top:2px;line-height:1.35}.rc-view .hdr .ct{font-size:11px;font-weight:500;color:#0F172A;margin-top:1px;line-height:1.35}
-.rc-view .tbar{border-top:2px solid rgba(15, 23, 42, 0.6);border-bottom:2px solid rgba(15, 23, 42, 0.6);border-left:none;border-right:none;padding:8px 12px;margin-top:10.5px;margin-bottom:8.5px;background:#EDF4FA;text-align:center}
-.rc-view .tbar h2{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:1.3px;color:#0F172A;line-height:1.25}
-.rc-view .tbar .en{font-size:12px;font-weight:700;color:#0F172A;margin-top:2px;line-height:1.25}
-.rc-view .tbar .yr{font-size:11px;font-weight:600;color:#0F172A;margin-top:1px;line-height:1.25}
-.rc-view .itbl{width:100%;border-collapse:collapse;margin:11.5px 0;font-size:13px}
-.rc-view .itbl td{padding:4.8px 7px;border-bottom:1px solid rgba(15, 23, 42, 0.6);line-height:1.35;color:#0F172A}
-.rc-view .lb{color:#0F172A;width:20%;font-weight:600}.rc-view .vl{font-weight:700;width:30%;color:#0F172A}
-.rc-view .mtbl{width:100%;border-collapse:collapse;margin-bottom:10.5px;font-size:12px;border:1.5px solid rgba(15, 23, 42, 0.6);page-break-inside:avoid;break-inside:avoid}
-.rc-view .mtbl th{background:#EDF4FA;color:#0F172A;padding:5.8px 8px;border:1px solid rgba(15, 23, 42, 0.6);text-align:center;font-size:12px;font-weight:700;line-height:1.25}
-.rc-view .mtbl td{padding:4.5px 8px;border:1px solid rgba(15, 23, 42, 0.6);font-size:12px;color:#0F172A;font-weight:500;line-height:1.35}
-.rc-view .mtbl tr.e{background:#ffffff}.rc-view .mtbl tr.o{background:#ffffff}
-.rc-view .mtbl tr.tot{background:#EDF4FA;font-weight:700;color:#0F172A}.rc-view .mtbl tr.tot td{border:1px solid rgba(15, 23, 42, 0.6);color:#0F172A;font-weight:700}
-.rc-view .stbl{width:100%;border-collapse:collapse;border:1.5px solid rgba(15, 23, 42, 0.6);margin-bottom:10.5px;font-size:12px;background:#ffffff;page-break-inside:avoid;break-inside:avoid}
-.rc-view .stbl td{padding:5.8px 7px;text-align:center;border-right:1px solid rgba(15, 23, 42, 0.6);background:#ffffff;line-height:1.25;color:#0F172A}
-.rc-view .stbl td:last-child{border-right:none}
-.rc-view .sl{font-size:9.5px;font-weight:700;color:#0F172A;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
-.rc-view .sv{font-size:18px;font-weight:800;color:#0F172A;line-height:1.15}
-.rc-view .slabel{font-size:10.5px;font-weight:800;color:#0F172A;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;margin-top:10.5px}
-.rc-view .gtbl{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10.5px;border:1.5px solid rgba(15, 23, 42, 0.6);page-break-inside:avoid;break-inside:avoid}
-.rc-view .gtbl th{background:#EDF4FA;padding:4.5px 6px;border:1px solid rgba(15, 23, 42, 0.6);text-align:center;font-weight:700;color:#0F172A;line-height:1.2}
-.rc-view .gtbl td{padding:4.5px 6px;border:1px solid rgba(15, 23, 42, 0.6);text-align:center;color:#0F172A;font-weight:500;background:#ffffff;line-height:1.2}
-.rc-view .sigs{width:100%;table-layout:fixed;margin-top:25px;border-collapse:collapse;page-break-inside:avoid;break-inside:avoid}
-.rc-view .sigs td{text-align:center;vertical-align:top;color:#0F172A}
-.rc-view .sigb{width:150px;margin:0 auto;border-top:1.5px solid rgba(15, 23, 42, 0.6);padding-top:4.7px;font-size:11px;font-weight:600;color:#0F172A;line-height:1.2}
-@media print{
-@page{size:A4 portrait;margin:0}
-body,.rc-view{color:#0F172A !important;background:#ffffff !important}
-.rc-view .pg{color:#0F172A !important;padding:9mm 10mm !important;max-width:100% !important;page-break-inside:avoid !important;break-inside:avoid !important}
-.rc-view .hdr h1,.rc-view .tbar h2,.rc-view .sv{color:#0F172A !important}
-.rc-view .lb,.rc-view .vl,.rc-view .sl,.rc-view .slabel,.rc-view .sigb{color:#0F172A !important}
-.rc-view .mtbl td,.rc-view .gtbl td{color:#0F172A !important}
-.rc-view .mtbl th,.rc-view .gtbl th,.rc-view .tbar,.rc-view .mtbl tr.tot{background:#EDF4FA !important;color:#0F172A !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
-.rc-view .sigb{border-top-color:rgba(15, 23, 42, 0.6) !important}
-}`;
+        const css = `
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap');
+.rc-view {
+    --p-font-serif: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --p-font-sans: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --p-font-mono: 'Source Sans 3', var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --p-ink: #111111;
+    --p-ink-2: #333333;
+    --p-ink-3: #555555;
+    --p-rule: #111111;
+    --p-hair: #666666;
+    --p-fill: #F2F2F2;
+    --p-fill-2: #E6E6E6;
+    --p-accent: #155E47;
+    --p-border: #CBD5E1;
+    color: #111111;
+    background: #ffffff;
+}
+.rc-view * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: var(--p-font-serif);
+}
+.rc-view, .rc-view .pg {
+    font-family: var(--p-font-serif);
+    color: #111111;
+    font-size: 10pt;
+    line-height: 1.4;
+}
+.rc-view .pg {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 6mm 8mm;
+    background: #ffffff;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.rc-view .tb, .rc-view .bb { display: none; }
+.rc-view .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 2mm;
+    text-align: left;
+}
+.rc-view .hdr img {
+    height: 60px;
+    max-height: 60px;
+    width: auto;
+    max-width: 120px;
+    object-fit: contain;
+    margin: 0;
+    display: block;
+    flex-shrink: 0;
+}
+.rc-view .hdr-info { text-align: left; }
+.rc-view .hdr h1 {
+    font-family: var(--p-font-serif) !important;
+    font-size: 16pt;
+    font-weight: 700;
+    color: #111111;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
+    margin: 0;
+    text-transform: uppercase;
+}
+.rc-view .hdr .ad {
+    font-size: 8.5pt;
+    font-weight: 500;
+    color: #333333;
+    margin-top: 1mm;
+    line-height: 1.35;
+}
+.rc-view .hdr .ct {
+    font-size: 8pt;
+    font-weight: 500;
+    color: #555555;
+    margin-top: 0.5mm;
+    line-height: 1.35;
+}
+.rc-view .double-rule {
+    position: relative;
+    width: 100%;
+    margin-top: 2.5mm;
+    margin-bottom: 3.5mm;
+    border-top: 1pt solid #111111;
+}
+.rc-view .tbar {
+    text-align: center;
+    margin-top: 2mm;
+    margin-bottom: 4mm;
+}
+.rc-view .tbar h2 {
+    font-family: var(--p-font-serif) !important;
+    font-size: 13.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #111111;
+    line-height: 1.25;
+}
+.rc-view .tbar .en {
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: #155E47;
+    margin-top: 1mm;
+    line-height: 1.25;
+}
+.rc-view .tbar .yr {
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #555555;
+    margin-top: 0.5mm;
+    line-height: 1.25;
+}
+.rc-view .title-accent {
+    width: 30mm;
+    height: 1.2mm;
+    background-color: #155E47;
+    margin: 1.5mm auto 0 auto;
+    border-radius: 0.5px;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+.rc-view .itbl {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 3mm 0 4mm 0;
+    font-size: 9pt;
+    border: 0.75pt solid #111111;
+}
+.rc-view .itbl td {
+    padding: 1.8mm 2.5mm;
+    border: 0.25pt solid #CBD5E1;
+    line-height: 1.35;
+    color: #111111;
+    white-space: nowrap;
+}
+.rc-view .itbl .lb {
+    background: #F2F2F2 !important;
+    color: #333333;
+    width: 22%;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 8pt;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    border-right: 0.25pt solid #CBD5E1;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+.rc-view .itbl .vl {
+    font-weight: 700;
+    width: 28%;
+    color: #111111;
+    white-space: nowrap;
+}
+.rc-view .slabel {
+    font-size: 8.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #333333;
+    margin-bottom: 1.5mm;
+    margin-top: 3.5mm;
+}
+.rc-view .mtbl {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 3.5mm;
+    font-size: 9pt;
+    border: 0.75pt solid #111111;
+    font-variant-numeric: tabular-nums;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.rc-view .mtbl th {
+    background: #F2F2F2 !important;
+    color: #111111 !important;
+    padding: 1.8mm 2.5mm;
+    border: 0.35pt solid #666666;
+    border-bottom: 0.75pt solid #111111;
+    font-size: 8.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    white-space: nowrap;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+.rc-view .mtbl td {
+    padding: 1.6mm 2.5mm;
+    border: 0.25pt solid #CBD5E1;
+    font-size: 9pt;
+    color: #111111;
+    font-weight: 500;
+    line-height: 1.35;
+}
+.rc-view .mtbl tr.e { background: #ffffff; }
+.rc-view .mtbl tr.o { background: #fafafa; }
+.rc-view .mtbl tr.tot {
+    background: #F2F2F2 !important;
+    font-weight: 700;
+    color: #111111;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+.rc-view .mtbl tr.tot td {
+    border-top: 0.75pt solid #111111;
+    border-bottom: 0.75pt solid #111111;
+    color: #111111;
+    font-weight: 700;
+}
+.rc-view .stbl {
+    width: 100%;
+    border-collapse: collapse;
+    border: 0.75pt solid #111111;
+    margin-bottom: 3.5mm;
+    background: #ffffff;
+    font-variant-numeric: tabular-nums;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.rc-view .stbl td {
+    padding: 2mm 2.5mm;
+    text-align: center;
+    border-right: 0.35pt solid #666666;
+    background: #ffffff;
+    line-height: 1.2;
+    color: #111111;
+}
+.rc-view .stbl td:last-child { border-right: none; }
+.rc-view .sl {
+    font-size: 8pt;
+    font-weight: 700;
+    color: #555555;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 1mm;
+    white-space: nowrap;
+}
+.rc-view .sv {
+    font-size: 14pt;
+    font-weight: 800;
+    color: #111111;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+.rc-view .sv-accent {
+    color: #155E47 !important;
+}
+.rc-view .gtbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8pt;
+    margin-bottom: 3.5mm;
+    border: 0.5pt solid #666666;
+    font-variant-numeric: tabular-nums;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.rc-view .gtbl th {
+    background: #F2F2F2 !important;
+    padding: 1.4mm 2mm;
+    border: 0.25pt solid #94A3B8;
+    text-align: center;
+    font-weight: 700;
+    color: #111111;
+    font-size: 8pt;
+    line-height: 1.2;
+    white-space: nowrap;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+.rc-view .gtbl td {
+    padding: 1.2mm 2mm;
+    border: 0.25pt solid #94A3B8;
+    text-align: center;
+    color: #333333;
+    font-weight: 600;
+    background: #ffffff;
+    line-height: 1.2;
+}
+.rc-view .sigs {
+    width: 100%;
+    table-layout: fixed;
+    margin-top: 7mm;
+    border-collapse: collapse;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.rc-view .sigs td {
+    text-align: center;
+    vertical-align: bottom;
+    color: #111111;
+    padding: 0 4mm;
+}
+.rc-view .sig-space {
+    height: 15mm;
+    margin-bottom: 1.5mm;
+}
+.rc-view .sigb {
+    width: 45mm;
+    margin: 0 auto;
+    border-top: 0.5pt solid #111111;
+    padding-top: 1.5mm;
+    font-size: 9pt;
+    font-weight: 700;
+    color: #111111;
+    line-height: 1.2;
+}
+
+.rc-view .num,
+.rc-view .sv,
+.rc-view .yr,
+.rc-view .mtbl td:not(:nth-child(2)),
+.rc-view .mtbl tr.tot td:not(:first-child),
+.rc-view .gtbl td,
+.rc-view .itbl .vl.num {
+    font-family: var(--p-font-sans) !important;
+    font-variant-numeric: tabular-nums;
+}
+@media print {
+    @page { size: A4 portrait; margin: 8mm 10mm; }
+    body, .rc-view {
+        color: #111111 !important;
+        background: #ffffff !important;
+    }
+    .rc-view .pg {
+        color: #111111 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    .rc-view .hdr h1, .rc-view .tbar h2, .rc-view .sv { color: #111111 !important; }
+    .rc-view .sv-accent { color: #155E47 !important; }
+    .rc-view .lb, .rc-view .vl, .rc-view .sl, .rc-view .slabel, .rc-view .sigb { color: #111111 !important; }
+    .rc-view .mtbl td, .rc-view .gtbl td { color: #111111 !important; }
+    .rc-view .num,
+    .rc-view .sv,
+    .rc-view .yr,
+    .rc-view .mtbl td:not(:nth-child(2)),
+    .rc-view .mtbl tr.tot td:not(:first-child),
+    .rc-view .gtbl td,
+    .rc-view .itbl .vl.num {
+        font-family: var(--p-font-sans) !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .rc-view .mtbl th, .rc-view .gtbl th, .rc-view .itbl .lb, .rc-view .mtbl tr.tot {
+        background: #F2F2F2 !important;
+        color: #111111 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .rc-view .title-accent {
+        background-color: #155E47 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .rc-view .sigb { border-top-color: #111111 !important; }
+}
+@media screen and (max-width: 640px) {
+    .rc-view .pg {
+        padding: 4mm 3mm !important;
+    }
+}
+`;
 
         const body = `<div class="pg">
 <div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo" style="height:84px;max-height:84px;width:auto;max-width:220px;object-fit:contain;margin:0 auto 3px;display:block">` : ""}
+${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo">` : ""}
+<div class="hdr-info" style="${schoolInfo?.logo_url ? 'text-align:left;' : 'text-align:center;'}">
 <h1>${schoolName}</h1>
-${schoolAddress ? `<div class="ad">${schoolAddress}</div>` : ""}
-${(schoolPhone || schoolEmail) ? `<div class="ct">${[schoolPhone ? "Phone: " + schoolPhone : "", schoolEmail ? "Email: " + schoolEmail : ""].filter(Boolean).join("  |  ")}</div>` : ""}
-<div class="tbar"><h2>${isFinal ? "Final Academic Result" : "Academic Report Card"}</h2><div class="en">${en}</div><div class="yr">Academic Year: ${escapeHtml(selectedAcademicYear)}</div></div>
+${schoolHeaderMeta ? `<div class="ad">${schoolHeaderMeta}</div>` : ""}
 </div>
+</div>
+<div class="double-rule"></div>
+<div class="tbar"><h2>${isFinal ? "Final Academic Result" : "Academic Report Card"}</h2><div class="en">${en}</div><div class="yr">Academic Year: <span class="num">${escapeHtml(selectedAcademicYear)}</span></div><div class="title-accent"></div></div>
 <table class="itbl"><tr><td class="lb">Student Name</td><td class="vl">${studentName}</td><td class="lb">Class</td><td class="vl">${cn}</td></tr>
-<tr><td class="lb">Roll No.</td><td class="vl">${studentRoll}</td><td class="lb">Section</td><td class="vl">${sn || "-"}</td></tr>
+<tr><td class="lb">Roll No.</td><td class="vl num">${studentRoll}</td><td class="lb">Section</td><td class="vl">${sn || "—"}</td></tr>
 ${posHtml}</table>
 ${marksHtml}${breakdownHtml}
 <table class="stbl"><tr class="st"><td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">Total Marks</div><div class="sv">${r.totalMarks}/${r.totalFullMarks}</div></td>
 <td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">Percentage</div><div class="sv">${r.percentage.toFixed(2)}%</div></td>
 ${hasOptional ? `<td style="width:20%"><div class="sl">Base GPA</div><div class="sv">${r.baseGpa.toFixed(2)}</div></td>` : ""}
-<td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">${hasOptional ? "Final GPA" : "GPA"}</div><div class="sv">${r.displayGpa.toFixed(2)}</div></td>
+<td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">${hasOptional ? "Final GPA" : "GPA"}</div><div class="sv sv-accent">${r.displayGpa.toFixed(2)}</div></td>
 <td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">Grade</div><div class="sv">${r.grade}</div></td></tr></table>
 ${gradingHtml}
 <table class="sigs"><tr>
-<td><div class="sigb">Class Teacher</div></td>
-<td><div class="sigb">Principal</div></td>
-<td><div class="sigb">Guardian</div></td>
+<td><div class="sig-space"></div><div class="sigb">Class Teacher</div></td>
+<td><div class="sig-space"></div><div class="sigb">Principal</div></td>
+<td><div class="sig-space"></div><div class="sigb">Guardian</div></td>
 </tr></table>
 </div>`;
 
@@ -625,9 +962,8 @@ ${gradingHtml}
     const handlePrint = (r: StudentRankedResult) => {
         const { css, body } = generateCardHtml(r);
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report Card - ${escapeHtml(r.student.name)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-@page{size:A4 portrait;margin:0}
+@page{size:A4 portrait;margin:8mm 10mm}
 ${css}
 body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important}
 </style></head><body><div class="rc-view">${body}</div></body></html>`;
@@ -652,17 +988,17 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
         });
 
         const summaryHtml = `<div style="text-align:center;">
-<div style="margin-top:24px;font-size:12px;font-weight:800;color:#0F172A;text-transform:uppercase;margin-bottom:8px;letter-spacing:1px;">Grade Summary</div>
-<table style="width:100%;max-width:700px;border:1.5px solid #CBD8E6;border-collapse:collapse;margin:0 auto 20px auto;">
+<div style="margin-top:20px;font-size:9pt;font-weight:700;color:#333333;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.05em;">Grade Summary</div>
+<table style="width:100%;max-width:700px;border:0.75pt solid #111111;border-collapse:collapse;margin:0 auto 20px auto;font-variant-numeric:tabular-nums;">
     <tr>
-        <th style="background:#EDF4FA !important;color:#0F172A !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Grade</th>
-        ${gradesList.map((g) => `<th style="background:#EDF4FA !important;color:#0F172A !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">${g}</th>`).join("")}
-        <th style="background:#EDF4FA !important;color:#0F172A !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;text-align:center;font-weight:700;">Total</th>
+        <th style="background:#F2F2F2 !important;color:#111111 !important;padding:6px 8px;border:0.35pt solid #666666;font-size:8.5pt;text-align:center;font-weight:700;text-transform:uppercase;">Grade</th>
+        ${gradesList.map((g) => `<th style="background:#F2F2F2 !important;color:#111111 !important;padding:6px 8px;border:0.35pt solid #666666;font-size:8.5pt;text-align:center;font-weight:700;">${g}</th>`).join("")}
+        <th style="background:#F2F2F2 !important;color:#111111 !important;padding:6px 8px;border:0.35pt solid #666666;font-size:8.5pt;text-align:center;font-weight:700;text-transform:uppercase;">Total</th>
     </tr>
     <tr>
-        <td style="background:#ffffff !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:12px;font-weight:700;text-align:center;color:#0F172A !important;">Students</td>
-        ${gradesList.map((g) => `<td style="padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#0F172A !important;">${gradeCounts[g]}</td>`).join("")}
-        <td style="background:#EDF4FA !important;padding:6px 8px;border:1px solid #CBD8E6;font-size:13px;font-weight:700;text-align:center;color:#0F172A !important;">${sorted.length}</td>
+        <td style="background:#F2F2F2 !important;padding:6px 8px;border:0.25pt solid #CBD5E1;font-size:8.5pt;font-weight:700;text-align:center;color:#333333 !important;text-transform:uppercase;">Students</td>
+        ${gradesList.map((g) => `<td style="padding:6px 8px;border:0.25pt solid #CBD5E1;font-size:9pt;font-weight:700;text-align:center;color:#111111 !important;">${gradeCounts[g]}</td>`).join("")}
+        <td style="background:#F2F2F2 !important;padding:6px 8px;border:0.25pt solid #CBD5E1;font-size:9pt;font-weight:700;text-align:center;color:#111111 !important;">${sorted.length}</td>
     </tr>
 </table>
 </div>`;
@@ -676,42 +1012,84 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                 <td style="font-weight:700">${r.totalMarks}</td>
                 <td style="font-weight:600">${r.displayGpa.toFixed(2)}</td>
                 <td style="font-weight:700;${r.grade === "F" ? "color:#dc2626 !important" : ""}">${r.grade}</td>
-                ${(showPosition || isFinal) ? `<td style="font-weight:600">${r.position ? getPositionSuffix(r.position) : "-"}</td>` : ""}
+                ${(showPosition || isFinal) ? `<td style="font-weight:600">${r.position ? getPositionSuffix(r.position) : "—"}</td>` : ""}
             </tr>`;
         }).join("");
 
+        const schoolHeaderMeta = [
+            schoolInfo?.address ? escapeHtml(schoolInfo.address) : "",
+            schoolInfo?.phone ? `Phone: <span class="num">${escapeHtml(schoolInfo.phone)}</span>` : "",
+            schoolInfo?.email ? `Email: ${escapeHtml(schoolInfo.email)}` : ""
+        ].filter(Boolean).join(" &bull; ");
+
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Result - ${cn} - ${en}</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<style>@page{size:A4 portrait;margin:0}*{margin:0;padding:0;box-sizing:border-box}
-body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important;font-family:'Poppins',sans-serif;color:#0F172A;font-size:13px}
-.pg{max-width:750px;margin:0 auto;padding:12mm 10mm}
-.tb,.bb{display:none}
-.hdr{text-align:center;margin-bottom:12px}
-.hdr h1{font-size:22px;font-weight:800;color:#0F172A;letter-spacing:0.5px}
-.hdr .ad{font-size:12px;font-weight:500;color:#1E293B}.hdr .ct{font-size:11px;font-weight:500;color:#1E293B}
-.tbar{border:1px solid #CBD8E6;border-radius:4px;padding:6px 0;margin:10px 0;background:#EDF4FA !important;text-align:center}
-.tbar h2{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#0F172A}
-.tbar .en{font-size:12px;color:#0F172A;margin-top:1px;font-weight:700}
-.info{font-size:12px;color:#0F172A;font-weight:600;margin-bottom:8px}
-table{width:100%;border-collapse:collapse;font-size:12px;border:1.5px solid #CBD8E6}
-th{background:#EDF4FA !important;color:#0F172A !important;padding:7px 8px;border:1px solid #CBD8E6;text-align:center;white-space:nowrap;font-weight:700}
-td{text-align:center;padding:5px 8px;border:1px solid #CBD8E6;color:#0F172A;font-weight:500}
-tr.e{background:#ffffff !important}
-tr.o{background:#ffffff !important}
-@media print{
-body{color:#000000 !important}
-th{background:#EDF4FA !important;color:#000000 !important}
-td{color:#000000 !important}
-.hdr h1,.tbar h2,.info{color:#000000 !important}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+@page { size: A4 portrait; margin: 8mm 10mm; }
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color: #111111;
+    background: #ffffff;
+    font-size: 9.5pt;
+    line-height: 1.4;
+}
+.pg { max-width: 750px; margin: 0 auto; padding: 6mm 8mm; }
+.hdr { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 2mm; }
+.hdr img { height: 60px; max-height: 60px; width: auto; max-width: 120px; object-fit: contain; flex-shrink: 0; }
+.hdr-info { text-align: left; }
+.hdr h1 { font-size: 16pt; font-weight: 700; color: #111111; text-transform: uppercase; margin: 0; line-height: 1.2; letter-spacing: 0.3px; }
+.hdr .ad { font-size: 8.5pt; color: #333333; margin-top: 1mm; }
+.hdr .ct { font-size: 8pt; color: #555555; margin-top: 0.5mm; }
+.double-rule {
+    position: relative;
+    width: 100%;
+    margin-top: 2.5mm;
+    margin-bottom: 3.5mm;
+    border-top: 1pt solid #111111;
+}
+.tbar { text-align: center; margin-top: 2mm; margin-bottom: 4mm; }
+.tbar h2 { font-size: 13.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #111111; }
+.tbar .en { font-size: 9.5pt; font-weight: 700; color: #155E47; margin-top: 1mm; }
+.title-accent { width: 30mm; height: 1.2mm; background-color: #155E47; margin: 1.5mm auto 0 auto; border-radius: 0.5px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+.info { font-size: 9pt; color: #555555; font-weight: 600; margin-bottom: 2mm; }
+table { width: 100%; border-collapse: collapse; font-size: 9pt; border: 0.75pt solid #111111; font-variant-numeric: tabular-nums; }
+th { background: #F2F2F2 !important; color: #111111 !important; padding: 1.8mm 2.5mm; border: 0.35pt solid #666666; border-bottom: 0.75pt solid #111111; text-align: center; white-space: nowrap; font-weight: 700; text-transform: uppercase; font-size: 8.5pt; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+td { text-align: center; padding: 1.6mm 2.5mm; border: 0.25pt solid #CBD5E1; color: #111111; font-weight: 500; font-size: 9pt; }
+table th:not(:nth-child(2)),
+table td:not(:nth-child(2)),
+.num {
+    font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    font-variant-numeric: tabular-nums;
+}
+tr.e { background: #ffffff !important; }
+tr.o { background: #fafafa !important; }
+@media print {
+    body { color: #111111 !important; background: #ffffff !important; }
+    th { background: #F2F2F2 !important; color: #111111 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    td { color: #111111 !important; }
+    table th:not(:nth-child(2)),
+    table td:not(:nth-child(2)),
+    .num {
+        font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .hdr h1, .tbar h2 { color: #111111 !important; }
+    .title-accent { background-color: #155E47 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }
 </style></head><body><div class="pg">
 <div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo" style="height:64px;max-height:64px;width:auto;max-width:180px;object-fit:contain;margin:0 auto 6px;display:block">` : ""}
+${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo">` : ""}
+<div class="hdr-info" style="${schoolInfo?.logo_url ? 'text-align:left;' : 'text-align:center;'}">
 <h1>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h1>
-${schoolInfo?.address ? `<div class="ad">${schoolInfo.address}</div>` : ""}
+${schoolHeaderMeta ? `<div class="ad">${schoolHeaderMeta}</div>` : ""}
 </div>
-<div class="tbar"><h2>Result Sheet</h2><div class="en">${en} — ${cn}${sn ? " (" + sn + ")" : ""}</div><div class="en" style="font-size:11px;margin-top:2px">Active Academic Year: ${selectedAcademicYear}</div></div>
-<div class="info">Total Students: ${sorted.length}</div>
+</div>
+<div class="double-rule"></div>
+<div class="tbar"><h2>Result Sheet</h2><div class="en">${en} — ${cn}${sn ? " (" + sn + ")" : ""}</div><div class="en" style="font-size:8.5pt;font-weight:600;color:#555555;margin-top:2px">Active Academic Year: ${selectedAcademicYear}</div><div class="title-accent"></div></div>
 <table>
 <thead><tr>
 <th style="width:50px">Roll</th><th style="text-align:left !important">Name</th>
@@ -724,6 +1102,13 @@ ${(showPosition || isFinal) ? '<th style="width:55px">Position</th>' : ""}
 <tbody>${rows}</tbody>
 </table>
 ${summaryHtml}
+<table class="sigs" style="width:100%;table-layout:fixed;margin-top:7mm;border-collapse:collapse;border:none;">
+<tr>
+<td style="text-align:center;vertical-align:bottom;color:#111111;padding:0 4mm;border:none;"><div style="height:16mm;"></div><div style="width:45mm;margin:0 auto;border-top:0.5pt solid #111111;padding-top:1.5mm;font-size:9pt;font-weight:700;color:#111111;">Prepared By</div></td>
+<td style="text-align:center;vertical-align:bottom;color:#111111;padding:0 4mm;border:none;"><div style="height:16mm;"></div><div style="width:45mm;margin:0 auto;border-top:0.5pt solid #111111;padding-top:1.5mm;font-size:9pt;font-weight:700;color:#111111;">Checked By</div></td>
+<td style="text-align:center;vertical-align:bottom;color:#111111;padding:0 4mm;border:none;"><div style="height:16mm;"></div><div style="width:45mm;margin:0 auto;border-top:0.5pt solid #111111;padding-top:1.5mm;font-size:9pt;font-weight:700;color:#111111;">Principal</div></td>
+</tr>
+</table>
 </div></body></html>`;
 
         printHtml(html);
@@ -737,10 +1122,9 @@ ${summaryHtml}
         const pages = sorted.map((r) => generateCardHtml(r).body).join("");
 
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report Cards</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-@page{size:A4 portrait;margin:0}
-@media print{.pg{page-break-after:always}.pg:last-child{page-break-after:auto}}
+@page{size:A4 portrait;margin:8mm 10mm}
+@media print{.pg{page-break-after:always;break-after:page;}.pg:last-child{page-break-after:auto;break-after:auto;}}
 ${css}
 body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important}
 </style></head><body><div class="rc-view">${pages}</div></body></html>`;
@@ -778,8 +1162,6 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
         <div className="space-y-6">
             <PageHeader
                 icon={ChartBar}
-                iconBg="bg-primary/10"
-                iconColor="text-primary"
                 title="Results & Tabulation"
                 subtitle="Compute, view, analyze, and publish exam and final results."
                 actions={
@@ -911,42 +1293,26 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
 
             {generated && results.length > 0 && (
                 <Card className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
-                    <CardHeader className="py-3 px-4 border-b border-border">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                            <CardTitle className="text-sm sm:text-base flex items-center gap-2 flex-wrap">
-                                <span className="font-semibold">{classes.find((c) => c.id === selectedClass)?.name}</span>
-                                {selectedSection && selectedSection !== "all" && (
-                                    <span className="text-muted-foreground font-normal">
-                                        ({sections.find((s) => s.id === selectedSection)?.name})
-                                    </span>
-                                )}
-                                <span className="text-muted-foreground">•</span>
-                                <span>{isFinal ? "Final Result" : selectedExamObj?.name}</span>
-                                {isFinal && <span className="text-xs text-muted-foreground font-normal">(Annual)</span>}
-                                {isSemester && <span className="text-xs text-muted-foreground font-normal">(Combined)</span>}
-                                <span className="text-xs text-muted-foreground font-mono font-normal">
-                                    • {results.length} students
-                                </span>
-                            </CardTitle>
-
-                            <div className="flex gap-2 flex-wrap items-center w-full sm:w-auto">
-                                <Input
-                                    placeholder="Search student or roll..."
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="w-full sm:w-[200px] h-8 rounded-md bg-background border-border text-xs"
-                                />
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium shadow-xs" onClick={handleDownloadCSV}>
-                                    <DownloadSimple size={13} className="mr-1.5" />
-                                    Export CSV
+                    <CardHeader className="py-3 px-3 sm:px-4 border-b border-border">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full">
+                            <Input
+                                placeholder="Search student or roll..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full sm:w-[220px] h-8 rounded-md bg-background border-border text-xs"
+                            />
+                            <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium shadow-xs px-2 sm:px-3 justify-center" onClick={handleDownloadCSV}>
+                                    <DownloadSimple size={13} className="mr-1 sm:mr-1.5 shrink-0" />
+                                    <span><span className="hidden sm:inline">Export </span>CSV</span>
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium shadow-xs" onClick={handlePrintAll}>
-                                    <Printer size={13} className="mr-1.5" />
-                                    Tabulation Sheet
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium shadow-xs px-2 sm:px-3 justify-center" onClick={handlePrintAll}>
+                                    <Printer size={13} className="mr-1 sm:mr-1.5 shrink-0" />
+                                    <span>Tabulation<span className="hidden sm:inline"> Sheet</span></span>
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-xs font-medium shadow-xs" onClick={handlePrintAllCards}>
-                                    <Printer size={13} className="mr-1.5" />
-                                    Marksheet Cards
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium shadow-xs px-2 sm:px-3 justify-center" onClick={handlePrintAllCards}>
+                                    <Printer size={13} className="mr-1 sm:mr-1.5 shrink-0" />
+                                    <span><span className="hidden sm:inline">Marksheet </span>Cards</span>
                                 </Button>
                             </div>
                         </div>
@@ -988,7 +1354,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                                             <TableCell className="text-center font-mono whitespace-nowrap">{r.percentage.toFixed(2)}%</TableCell>
                                             <TableCell className="text-center font-mono font-semibold">{r.displayGpa.toFixed(2)}</TableCell>
                                             <TableCell className="text-center">
-                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold ${style.bg} ${style.text} ${style.border}`}>
+                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
                                                     {r.grade}
                                                 </span>
                                             </TableCell>
@@ -1023,8 +1389,8 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                     className="w-full max-h-[95vh] overflow-y-auto p-0 bg-card outline-none rounded-lg border border-border shadow-lg [&::-webkit-scrollbar]:hidden [&>button]:hidden"
                     style={{ msOverflowStyle: "none", scrollbarWidth: "none", maxWidth: "780px", width: "100%" }}
                 >
-                    <div className="flex justify-between items-center px-6 py-4 sticky top-0 bg-card z-10 border-b border-border">
-                        <DialogTitle className="text-base font-bold text-foreground">Report Card Preview</DialogTitle>
+                    <div className="flex justify-between items-center px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-card z-10 border-b border-border">
+                        <DialogTitle className="text-sm sm:text-base font-bold text-foreground">Report Card Preview</DialogTitle>
                         <div className="flex items-center gap-2">
                             <Button
                                 variant="outline"
@@ -1045,10 +1411,12 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                     {reportStudent && (() => {
                         const { css, body } = generateCardHtml(reportStudent);
                         return (
-                            <div
-                                className="rc-view p-4"
-                                dangerouslySetInnerHTML={{ __html: `<style>${css}</style>${body}` }}
-                            />
+                            <div className="w-full overflow-x-auto p-2 sm:p-4">
+                                <div
+                                    className="rc-view min-w-[540px] sm:min-w-0"
+                                    dangerouslySetInnerHTML={{ __html: `<style>${css}</style>${body}` }}
+                                />
+                            </div>
                         );
                     })()}
                 </DialogContent>

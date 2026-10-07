@@ -18,57 +18,36 @@ function Tabs({
   )
 }
 
-type TabsVariant = "underline" | "pills";
-
-const TabsVariantContext = React.createContext<TabsVariant>("underline");
-
 function TabsList({
   className,
-  variant = "underline",
   children,
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.List> & {
-  variant?: TabsVariant;
-}) {
+}: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
-    <TabsVariantContext.Provider value={variant}>
-      <TabsPrimitive.List
-        data-slot="tabs-list"
-        data-variant={variant}
-        className={cn(
-          variant === "pills"
-            ? "bg-muted/60 rounded-lg p-1 h-auto flex w-max md:w-full md:flex-wrap border border-border/70 shadow-none gap-1 overflow-x-auto thin-scrollbar"
-            : "inline-flex w-full sm:w-fit items-center gap-1 border-b border-border/80 text-muted-foreground overflow-x-auto thin-scrollbar pb-0.5",
-          className
-        )}
-        {...props}
-      >
-        {children}
-      </TabsPrimitive.List>
-    </TabsVariantContext.Provider>
+    <TabsPrimitive.List
+      data-slot="tabs-list"
+      className={cn(
+        "flex w-full items-center gap-6 border-b border-[#E3DFD6] text-[#66706B] overflow-x-auto thin-scrollbar h-[44px] p-0 bg-transparent",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </TabsPrimitive.List>
   )
 }
 
 function TabsTrigger({
   className,
-  variant,
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.Trigger> & {
-  variant?: TabsVariant;
-}) {
-  const contextVariant = React.useContext(TabsVariantContext);
-  const activeVariant = variant ?? contextVariant;
-
+}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
-      data-variant={activeVariant}
       className={cn(
-        "relative inline-flex items-center justify-center gap-2 whitespace-nowrap transition-all duration-150 cursor-pointer select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        activeVariant === "pills"
-          ? "rounded-md text-xs font-semibold px-3.5 py-1.5 data-[state=active]:bg-card data-[state=active]:shadow-xs data-[state=active]:text-foreground text-muted-foreground hover:text-foreground transition-all"
-          : "px-3.5 pb-2.5 pt-1.5 text-xs sm:text-[13px] font-medium border-b-2 border-transparent -mb-px text-muted-foreground hover:text-foreground hover:bg-muted/30 rounded-t-md data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:font-semibold",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "relative inline-flex items-center justify-center gap-2 whitespace-nowrap h-[44px] px-1 text-[15px] font-medium border-b-2 border-transparent -mb-[1px] text-[#66706B] hover:text-[#1C2321] transition-colors cursor-pointer select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
+        "data-[state=active]:text-[#155E47] data-[state=active]:border-[#155E47] data-[state=active]:font-semibold",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2",
         className
       )}
       {...props}

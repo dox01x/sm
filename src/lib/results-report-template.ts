@@ -81,9 +81,11 @@ export interface PrintReportMeta {
  */
 function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
   return `
+    @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap');
+
     @page {
       size: A4 ${orientation};
-      margin: ${orientation === "landscape" ? "10mm 12mm" : "12mm 14mm"};
+      margin: ${orientation === "landscape" ? "12mm" : "12mm 15mm 14mm"};
     }
     *, *::before, *::after {
       box-sizing: border-box;
@@ -93,13 +95,20 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       print-color-adjust: exact !important;
     }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
       color: #000000;
       background-color: #ffffff;
       font-size: ${orientation === "landscape" ? "11px" : "11px"};
       line-height: 1.4;
       -webkit-font-smoothing: antialiased;
       padding: 0;
+    }
+    table, th, td, div, span, p, h1, h2, h3, h4, h5, h6 {
+      font-family: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      font-weight: 700;
     }
     .print-container {
       width: 100%;
@@ -110,8 +119,8 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
     /* Clean Institutional Header - No Outer Boxes */
     .header-block {
       text-align: center;
-      padding-bottom: 8px;
-      margin-bottom: 6px;
+      padding-bottom: 4px;
+      margin-bottom: 4px;
     }
     .header-logo {
       height: 44px;
@@ -140,14 +149,14 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       color: #000000;
       text-transform: uppercase;
       letter-spacing: 0.6px;
-      margin-top: 5px;
+      margin-top: 3px;
       display: block;
     }
     .report-subtitle {
       font-size: 13px;
       font-weight: 600;
       color: #000000;
-      margin-top: 3px;
+      margin-top: 2px;
       margin-bottom: 3px;
       text-align: center;
       letter-spacing: 0.2px;
@@ -215,8 +224,8 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
     .signatures-block {
       display: flex;
       justify-content: space-between;
-      margin-top: 40px;
-      padding-top: 15px;
+      margin-top: 30px;
+      padding-top: 10px;
       page-break-inside: avoid;
     }
     .signature-item {
@@ -252,7 +261,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
 }
 
 /**
- * Institutional Header HTML - Clean, zero boxes
+ * Institutional Header HTML - Clean, zero boxes, double rule and accent line
  */
 function renderHeader(meta: PrintReportMeta, title: string): string {
   const schoolName = meta.schoolInfo?.name || "Academic Institution";
@@ -285,24 +294,50 @@ function renderHeader(meta: PrintReportMeta, title: string): string {
       ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" class="header-logo">` : ""}
       <h1 class="school-name">${escapeHtml(schoolName)}</h1>
       ${contactPieces.length > 0 ? `<div class="school-meta">${contactPieces.join(" • ")}</div>` : ""}
+      <div style="margin: 2.5mm 0 3.5mm; border-top: 1pt solid #111111;"></div>
       <div class="report-title">${escapeHtml(title)}</div>
+      <div style="width: 30mm; height: 1.2mm; background-color: #155E47; margin: 1.5mm auto 2mm;"></div>
       ${subtitlePieces.length > 0 ? `<div class="report-subtitle">${subtitlePieces.join(" &nbsp;•&nbsp; ")}</div>` : ""}
     </div>
   `;
 }
 
 /**
- * Signature Blocks HTML (Omitted for clean compact data analytics)
+ * Signature Blocks HTML per Section 2.8 and 3.9
  */
-function renderSignatures(_teacherLabel = "Class Teacher"): string {
-  return "";
+function renderSignatures(teacherLabel = "Prepared By / Teacher"): string {
+  return `
+    <div class="signatures-block" style="display: flex; justify-content: space-between; margin-top: 12mm; page-break-inside: avoid;">
+      <div class="signature-item" style="width: 45mm; text-align: center;">
+        <div style="height: 18mm;"></div>
+        <div style="border-top: 0.5pt solid #111; padding-top: 1.5mm; font-size: 9.5pt; font-weight: 700; text-transform: uppercase;">${escapeHtml(teacherLabel)}</div>
+        <div style="font-size: 8pt; color: #555;">Evaluator</div>
+      </div>
+      <div class="signature-item" style="width: 45mm; text-align: center;">
+        <div style="height: 18mm;"></div>
+        <div style="border-top: 0.5pt solid #111; padding-top: 1.5mm; font-size: 9.5pt; font-weight: 700; text-transform: uppercase;">Exam Controller</div>
+        <div style="font-size: 8pt; color: #555;">Audit & Verification</div>
+      </div>
+      <div class="signature-item" style="width: 45mm; text-align: center;">
+        <div style="height: 18mm;"></div>
+        <div style="border-top: 0.5pt solid #111; padding-top: 1.5mm; font-size: 9.5pt; font-weight: 700; text-transform: uppercase;">Headmaster / Principal</div>
+        <div style="font-size: 8pt; color: #555;">Institutional Authority</div>
+      </div>
+    </div>
+  `;
 }
 
 /**
- * Footer HTML (Omitted for clean compact data analytics)
+ * Footer HTML per Section 2.8 and 3.9
  */
 function renderFooter(): string {
-  return "";
+  const currentDate = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return `
+    <div class="print-footer" style="margin-top: 6mm; padding-top: 2mm; border-top: 0.25pt solid #666; display: flex; justify-content: space-between; font-size: 8pt; color: #555; page-break-inside: avoid;">
+      <div>Official Exam Analytics & Evaluation Audit • Printed: ${currentDate}</div>
+      <div>Confidential Institutional Academic Record</div>
+    </div>
+  `;
 }
 
 /**
@@ -339,16 +374,16 @@ export function generateStudentFailureReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+          <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${escapeHtml(st.roll)}</td>
           <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600;">${st.totalSubjectsAssessed}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 600;">${st.totalSubjectsAssessed}</td>
           <td style="text-align: center; font-weight: 700;">
             ${isFailed ? `${st.failedCount} Failed` : "0"}
           </td>
           <td style="text-align: left;">
             ${failedSubjectsText}
           </td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700;">
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700;">
             ${st.percentage}%
           </td>
           <td style="text-align: center; font-weight: 700;">
@@ -363,6 +398,9 @@ export function generateStudentFailureReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Student Failure Breakdown — ${escapeHtml(meta.className)} — ${escapeHtml(meta.examName)}</title>
         <style>
@@ -414,19 +452,19 @@ export function generateSubjectDifficultyReportHtml(
     .map((s, idx) => {
       return `
         <tr>
-          <td style="text-align: center; font-weight: 800; font-family: monospace;">#${idx + 1}</td>
+          <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">#${idx + 1}</td>
           <td style="font-weight: 700; text-align: left;">
             ${escapeHtml(s.subjectName)}
             ${s.isOptional ? ` <span style="font-size: 8.5px; font-weight: normal;">(Optional)</span>` : ""}
           </td>
-          <td style="text-align: center; font-family: monospace;">${s.fullMarks}</td>
-          <td style="text-align: center; font-family: monospace;">${s.totalAppeared}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600;">${s.passedCount}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 800;">${s.failedCount}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.fullMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.totalAppeared}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 600;">${s.passedCount}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 800;">${s.failedCount}</td>
           <td style="text-align: center; font-weight: 800;">${s.failureRate}%</td>
-          <td style="text-align: center; font-family: monospace;">${s.passRate}%</td>
-          <td style="text-align: center; font-family: monospace;">${s.averageMarks}</td>
-          <td style="text-align: center; font-family: monospace; font-size: 9.5px;">${s.highestMarks} / ${s.lowestMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.passRate}%</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.averageMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 9.5px;">${s.highestMarks} / ${s.lowestMarks}</td>
         </tr>
       `;
     })
@@ -436,6 +474,9 @@ export function generateSubjectDifficultyReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Subject Failure Analytics — ${escapeHtml(meta.className)}</title>
         <style>
@@ -498,15 +539,15 @@ export function generateComprehensiveAnalyticsReportHtml(
     .map((s, idx) => {
       return `
         <tr>
-          <td style="text-align: center; font-weight: 800; font-family: monospace;">#${idx + 1}</td>
+          <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">#${idx + 1}</td>
           <td style="font-weight: 700; text-align: left;">${escapeHtml(s.subjectName)}${s.isOptional ? " (Opt)" : ""}</td>
-          <td style="text-align: center; font-family: monospace;">${s.fullMarks}</td>
-          <td style="text-align: center; font-family: monospace;">${s.totalAppeared}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600;">${s.passedCount}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 800;">${s.failedCount}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.fullMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.totalAppeared}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 600;">${s.passedCount}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 800;">${s.failedCount}</td>
           <td style="text-align: center; font-weight: 800;">${s.failureRate}%</td>
-          <td style="text-align: center; font-family: monospace;">${s.averageMarks}</td>
-          <td style="text-align: center; font-family: monospace;">${s.highestMarks} / ${s.lowestMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.averageMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.highestMarks} / ${s.lowestMarks}</td>
         </tr>
       `;
     })
@@ -528,16 +569,16 @@ export function generateComprehensiveAnalyticsReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+          <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${escapeHtml(st.roll)}</td>
           <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600;">${st.totalSubjectsAssessed}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 600;">${st.totalSubjectsAssessed}</td>
           <td style="text-align: center; font-weight: 700;">
             ${isFailed ? `${st.failedCount} Failed` : "0"}
           </td>
           <td style="text-align: left;">
             ${failedSubjectsText}
           </td>
-          <td style="text-align: center; font-family: monospace; font-weight: 800;">
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 800;">
             ${st.percentage}%
           </td>
           <td style="text-align: center; font-weight: 700;">
@@ -552,6 +593,9 @@ export function generateComprehensiveAnalyticsReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Comprehensive Examination Analytics — ${escapeHtml(meta.className)}</title>
         <style>
@@ -648,9 +692,9 @@ export function generateSubjectFailedStudentsHtml(
     .map(
       (st) => `
       <tr>
-        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+        <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${escapeHtml(st.roll)}</td>
         <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
-        <td style="text-align: center; font-family: monospace; font-weight: 800;">
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 800;">
           ${st.marksObtained} / ${subject.fullMarks}
         </td>
         <td style="text-align: center; font-weight: 700;">
@@ -665,6 +709,9 @@ export function generateSubjectFailedStudentsHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Failed Students List — ${escapeHtml(subject.subjectName)}</title>
         <style>
@@ -713,11 +760,11 @@ export function generateGpaDistributionReportHtml(
       (tier) => `
       <tr>
         <td style="text-align: center; font-weight: 800; font-size: 11px;">${escapeHtml(tier.grade)}</td>
-        <td style="text-align: center; font-weight: 700; font-family: monospace;">${tier.gradePoint.toFixed(2)}</td>
+        <td style="text-align: center; font-weight: 700; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${tier.gradePoint.toFixed(2)}</td>
         <td style="text-align: left;">${escapeHtml(tier.label)}</td>
-        <td style="text-align: center; font-family: monospace;">&ge; ${tier.minPercentage}%</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${tier.count}</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${tier.percentage}%</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">&ge; ${tier.minPercentage}%</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${tier.count}</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${tier.percentage}%</td>
       </tr>
     `
     )
@@ -727,12 +774,12 @@ export function generateGpaDistributionReportHtml(
     .map(
       (st, idx) => `
       <tr>
-        <td style="text-align: center; font-weight: bold; font-family: monospace;">${idx + 1}</td>
-        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+        <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${idx + 1}</td>
+        <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${escapeHtml(st.roll)}</td>
         <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
         <td style="text-align: center;">${escapeHtml(st.sectionName)}</td>
-        <td style="text-align: center; font-family: monospace; font-weight: 700;">${st.totalMarks}</td>
-        <td style="text-align: center; font-family: monospace; font-weight: 800;">${st.percentage}%</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700;">${st.totalMarks}</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 800;">${st.percentage}%</td>
       </tr>
     `
     )
@@ -742,6 +789,9 @@ export function generateGpaDistributionReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Grade & GPA Distribution — ${escapeHtml(meta.className)}</title>
         <style>
@@ -769,12 +819,12 @@ export function generateGpaDistributionReportHtml(
             </thead>
             <tbody>
               <tr>
-                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.totalAssessed}</td>
-                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.meanGpa.toFixed(2)}</td>
-                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.medianGpa.toFixed(2)}</td>
-                <td style="text-align: center; font-weight: 800; font-family: monospace;">&plusmn;${distribution.standardDeviationGpa.toFixed(2)}</td>
-                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.qualityPassCount} (${distribution.qualityPassRate}%)</td>
-                <td style="text-align: center; font-weight: 800; font-family: monospace;">${distribution.goldenAplusCount}</td>
+                <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${distribution.totalAssessed}</td>
+                <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${distribution.meanGpa.toFixed(2)}</td>
+                <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${distribution.medianGpa.toFixed(2)}</td>
+                <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">&plusmn;${distribution.standardDeviationGpa.toFixed(2)}</td>
+                <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${distribution.qualityPassCount} (${distribution.qualityPassRate}%)</td>
+                <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${distribution.goldenAplusCount}</td>
               </tr>
             </tbody>
           </table>
@@ -867,13 +917,13 @@ export function generateRemedialRosterReportHtml(
     .map(
       (r, idx) => `
       <tr>
-        <td style="text-align: center; font-weight: bold; font-family: monospace;">${idx + 1}</td>
-        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(r.roll)}</td>
+        <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${idx + 1}</td>
+        <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${escapeHtml(r.roll)}</td>
         <td style="font-weight: 700; text-align: left;">${escapeHtml(r.name)}</td>
         <td style="text-align: left; font-weight: 600;">${escapeHtml(r.subjectName)}</td>
-        <td style="text-align: center; font-family: monospace;">${r.marksObtained} / ${r.fullMarks}</td>
-        <td style="text-align: center; font-family: monospace;">${r.passMarks}</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${r.marksObtained} / ${r.fullMarks}</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${r.passMarks}</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">
           ${r.deltaFromPass >= 0 ? `+${r.deltaFromPass}` : `${r.deltaFromPass}`}
         </td>
         <td style="text-align: center; font-weight: 700;">
@@ -895,6 +945,9 @@ export function generateRemedialRosterReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Remedial Action Roster — ${escapeHtml(meta.className)}</title>
         <style>
@@ -951,12 +1004,12 @@ export function generateSectionBenchmarkReportHtml(
       (s) => `
       <tr>
         <td style="font-weight: 800; text-align: left;">${escapeHtml(s.sectionName)}</td>
-        <td style="text-align: center; font-family: monospace;">${s.totalAssessed}</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.averageGpa.toFixed(2)}</td>
-        <td style="text-align: center; font-family: monospace;">${s.averageTotalMarks}</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.passRate}% (${s.passCount})</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.failRate}% (${s.failCount})</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${s.goldenAplusCount}</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.totalAssessed}</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.averageGpa.toFixed(2)}</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.averageTotalMarks}</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.passRate}% (${s.passCount})</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.failRate}% (${s.failCount})</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${s.goldenAplusCount}</td>
       </tr>
     `
     )
@@ -967,17 +1020,17 @@ export function generateSectionBenchmarkReportHtml(
       const secCells = sub.sectionStats
         .map(
           (st) =>
-            `<td style="text-align: center; font-family: monospace;">${st.appearedCount > 0 ? `${st.averageMarks} (${st.passRate}%)` : "-"}</td>`
+            `<td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${st.appearedCount > 0 ? `${st.averageMarks} (${st.passRate}%)` : "-"}</td>`
         )
         .join("");
 
       return `
         <tr>
           <td style="font-weight: 700; text-align: left;">${escapeHtml(sub.subjectName)}</td>
-          <td style="text-align: center; font-weight: 800; font-family: monospace;">${sub.cohortAverageMarks}</td>
-          <td style="text-align: center; font-weight: 800; font-family: monospace;">${sub.cohortPassRate}%</td>
+          <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${sub.cohortAverageMarks}</td>
+          <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${sub.cohortPassRate}%</td>
           ${secCells}
-          <td style="text-align: center; font-weight: 800; font-family: monospace;">&plusmn;${sub.variancePercentage}%</td>
+          <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">&plusmn;${sub.variancePercentage}%</td>
         </tr>
       `;
     })
@@ -987,6 +1040,9 @@ export function generateSectionBenchmarkReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Section Benchmark — ${escapeHtml(meta.className)}</title>
         <style>
@@ -1060,13 +1116,13 @@ export function generateMeritExcellenceReportHtml(
     .map(
       (st) => `
       <tr>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${st.rank}</td>
-        <td style="text-align: center; font-weight: bold; font-family: monospace;">${escapeHtml(st.roll)}</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${st.rank}</td>
+        <td style="text-align: center; font-weight: bold; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${escapeHtml(st.roll)}</td>
         <td style="font-weight: 700; text-align: left;">${escapeHtml(st.name)}</td>
         <td style="text-align: center;">${escapeHtml(st.sectionName)}</td>
-        <td style="text-align: center; font-family: monospace; font-weight: 700;">${st.totalMarks} / ${st.totalFullMarks}</td>
-        <td style="text-align: center; font-family: monospace; font-weight: 800;">${st.percentage}%</td>
-        <td style="text-align: center; font-weight: 800; font-family: monospace;">${st.gpa.toFixed(2)}</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700;">${st.totalMarks} / ${st.totalFullMarks}</td>
+        <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 800;">${st.percentage}%</td>
+        <td style="text-align: center; font-weight: 800; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;">${st.gpa.toFixed(2)}</td>
         <td style="text-align: center; font-weight: 800;">${escapeHtml(st.grade)}</td>
         <td style="text-align: center; font-size: 9px; font-weight: bold;">
           ${st.isGoldenAplus ? "GOLDEN A+" : "-"}
@@ -1082,7 +1138,7 @@ export function generateMeritExcellenceReportHtml(
       return `
         <tr>
           <td style="font-weight: 700; text-align: left;">${escapeHtml(c.subjectName)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 800;">${c.highestMarks} / ${c.fullMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 800;">${c.highestMarks} / ${c.fullMarks}</td>
           <td style="text-align: left; font-size: 10px;">${escapeHtml(topNames || "-")}</td>
         </tr>
       `;
@@ -1093,6 +1149,9 @@ export function generateMeritExcellenceReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8">
         <title>Merit & Academic Excellence — ${escapeHtml(meta.className)}</title>
         <style>
@@ -1176,15 +1235,15 @@ export function generateLongitudinalGrowthReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-weight: 700; font-family: monospace; font-size: 11px;">${escapeHtml(s.roll)}</td>
+          <td style="text-align: center; font-weight: 700; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 11px;">${escapeHtml(s.roll)}</td>
           <td style="font-weight: 600; text-align: left; font-size: 11px;">${escapeHtml(s.name)}</td>
           ${!isSpecificSection ? `<td style="text-align: center; font-size: 11px;">${escapeHtml(s.sectionName)}</td>` : ""}
-          <td style="text-align: center; font-family: monospace; font-size: 11px;">${s.baselineGpa.toFixed(2)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${s.comparativeGpa.toFixed(2)}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${gpaDeltaStr}</td>
-          <td style="text-align: center; font-family: monospace; font-size: 11px;">${s.baselineMarks}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600; font-size: 11px;">${s.comparativeMarks}</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 600; font-size: 11px;">${marksDeltaStr}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 11px;">${s.baselineGpa.toFixed(2)}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11px;">${s.comparativeGpa.toFixed(2)}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11px;">${gpaDeltaStr}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 11px;">${s.baselineMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 11px;">${s.comparativeMarks}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 11px;">${marksDeltaStr}</td>
           <td style="text-align: center; font-weight: 700; font-size: 11px;">${statusStr}</td>
         </tr>
       `;
@@ -1195,6 +1254,9 @@ export function generateLongitudinalGrowthReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8" />
         <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Longitudinal Growth</title>
         <style>
@@ -1275,13 +1337,13 @@ export function generateMarginalPassReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-weight: 700; font-family: monospace; font-size: 11px;">${escapeHtml(t.roll)}</td>
+          <td style="text-align: center; font-weight: 700; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 11px;">${escapeHtml(t.roll)}</td>
           <td style="font-weight: 600; text-align: left; font-size: 11px;">${escapeHtml(t.name)}</td>
           ${!isSpecificSection ? `<td style="text-align: center; font-size: 11px;">${escapeHtml(t.sectionName)}</td>` : ""}
           <td style="text-align: left; font-weight: 600; font-size: 11px;">${escapeHtml(t.subjectName)}${t.isOptional ? " (Opt)" : ""}</td>
-          <td style="text-align: center; font-family: monospace; font-size: 11px;">${t.baselineMarks} (${t.baselineGrade})</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${t.comparativeMarks} (${t.comparativeGrade})</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${marksDeltaStr}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 11px;">${t.baselineMarks} (${t.baselineGrade})</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11px;">${t.comparativeMarks} (${t.comparativeGrade})</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11px;">${marksDeltaStr}</td>
           <td style="text-align: center; font-weight: 700; font-size: 11px;">${statusLabel}</td>
         </tr>
       `;
@@ -1292,6 +1354,9 @@ export function generateMarginalPassReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8" />
         <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Marginal Pass Trajectory</title>
         <style>
@@ -1380,13 +1445,13 @@ export function generateDeterioratingFailuresReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-weight: 700; font-family: monospace; font-size: 11px;">${escapeHtml(t.roll)}</td>
+          <td style="text-align: center; font-weight: 700; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 11px;">${escapeHtml(t.roll)}</td>
           <td style="font-weight: 600; text-align: left; font-size: 11px;">${escapeHtml(t.name)}</td>
           ${!isSpecificSection ? `<td style="text-align: center; font-size: 11px;">${escapeHtml(t.sectionName)}</td>` : ""}
           <td style="text-align: left; font-weight: 600; font-size: 11px;">${escapeHtml(t.subjectName)}${t.isOptional ? " (Opt)" : ""}</td>
-          <td style="text-align: center; font-family: monospace; font-size: 11px;">${t.baselineMarks} (${t.baselineGrade})</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${t.comparativeMarks} (${t.comparativeGrade})</td>
-          <td style="text-align: center; font-family: monospace; font-weight: 700; font-size: 11px;">${marksDeltaStr}</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-size: 11px;">${t.baselineMarks} (${t.baselineGrade})</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11px;">${t.comparativeMarks} (${t.comparativeGrade})</td>
+          <td style="text-align: center; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11px;">${marksDeltaStr}</td>
           <td style="text-align: center; font-weight: 700; font-size: 11px;">${statusLabel}</td>
         </tr>
       `;
@@ -1401,6 +1466,9 @@ export function generateDeterioratingFailuresReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
         <meta charset="utf-8" />
         <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Deteriorating Failures Trajectory</title>
         <style>

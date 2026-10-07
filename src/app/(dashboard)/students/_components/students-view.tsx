@@ -47,6 +47,10 @@ import {
     Phone,
     ChevronLeft,
     ChevronRight,
+    Printer,
+    FileText,
+    CreditCard,
+    ChevronDown,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -56,6 +60,20 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { prefetchStudentProfile } from "@/components/students/student-profile-sheet";
 import { AddressPicker } from "@/components/common/address-picker";
 import { Home, Bus, School, Clock, Building2 } from "lucide-react";
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { printHtml } from "@/lib/print-utils";
+import {
+    generateStudentRosterHtml,
+    generateBulkIdCardsHtml,
+    generateAdmissionFormHtml,
+} from "@/lib/print-document-builder";
+import { createClient } from "@/lib/supabase/client";
 import {
     saveStudentAction,
     quickAddStudentAction,
@@ -485,6 +503,65 @@ export function StudentsView({
     const rangeStart = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
     const rangeEnd = Math.min(totalCount, page * pageSize);
 
+    const handlePrintRoster = async () => {
+        if (!students || students.length === 0) {
+            toast.error("No students to print in current view");
+            return;
+        }
+        const supabase = createClient();
+        const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+        const currentClass = classes.find((c) => c.id === selectedClassId);
+        const currentSection = sections.find((s) => s.id === selectedSectionId);
+
+        const html = generateStudentRosterHtml({
+            className: currentClass?.name || "All Classes",
+            sectionName: currentSection?.name || undefined,
+            academicYear: String(new Date().getFullYear()),
+            students: students,
+            school: school,
+        });
+        printHtml(html);
+    };
+
+    const handlePrintBulkIdCards = async () => {
+        if (!students || students.length === 0) {
+            toast.error("No students to print in current view");
+            return;
+        }
+        const supabase = createClient();
+        const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+        const currentClass = classes.find((c) => c.id === selectedClassId);
+        const currentSection = sections.find((s) => s.id === selectedSectionId);
+
+        const cardsData = students.map((s) => ({
+            id: s.id,
+            name: s.name,
+            roll: s.roll,
+            studentId: s.student_id || s.roll,
+            className: currentClass?.name || "—",
+            sectionName: currentSection?.name || "—",
+            bloodGroup: s.blood_group || undefined,
+            guardianName: s.father_name || s.mother_name || undefined,
+            emergencyPhone: s.phone || undefined,
+            address: s.address || undefined,
+            academicYear: String(new Date().getFullYear()),
+        }));
+
+        const html = generateBulkIdCardsHtml(cardsData, school);
+        printHtml(html);
+    };
+
+    const handlePrintBlankAdmissionForm = async () => {
+        const supabase = createClient();
+        const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+        const currentClass = classes.find((c) => c.id === selectedClassId);
+        const html = generateAdmissionFormHtml(
+            currentClass ? { seekingClass: currentClass.name } : null,
+            school
+        );
+        printHtml(html);
+    };
+
     const fieldError = (key: string): string | undefined =>
         formState?.errors?.[key];
 
@@ -502,6 +579,30 @@ export function StudentsView({
                                     <RefreshCw className="h-3 w-3 mr-1.5 animate-spin" strokeWidth={2} /> Syncing
                                 </span>
                             )}
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline" className="gap-2">
+                                        <Printer className="h-4 w-4" strokeWidth={1.8} />
+                                        Print Documents
+                                        <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-56">
+                                    <DropdownMenuItem onClick={handlePrintRoster} disabled={!students.length} className="gap-2 cursor-pointer">
+                                        <FileText className="h-4 w-4 text-primary" />
+                                        <span>Class Roster Register</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={handlePrintBulkIdCards} disabled={!students.length} className="gap-2 cursor-pointer">
+                                        <CreditCard className="h-4 w-4 text-primary" />
+                                        <span>Bulk ID Cards (8-up A4)</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={handlePrintBlankAdmissionForm} className="gap-2 cursor-pointer">
+                                        <School className="h-4 w-4 text-primary" />
+                                        <span>Blank Admission Form</span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                             <Button
                                 variant="outline"
                                 onClick={() => setImportDialogOpen(true)}
@@ -522,15 +623,15 @@ export function StudentsView({
                 />
 
                 {/* Filter Funnel & Search Card */}
-                <div className="bg-card rounded-lg border border-border p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
+                <div className="bg-surface rounded-lg border border-border p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
                     <div className="flex items-end gap-3 flex-1 flex-wrap sm:flex-nowrap">
                         <div className="flex-1 min-w-[140px] space-y-1.5">
-                            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
+                            <Label className="text-xs font-semibold text-muted-foreground">Class</Label>
                             <Select
                                 value={selectedClassId}
                                 onValueChange={(v) => navigate({ classId: v, sectionId: null, page: null })}
                             >
-                                <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                                <SelectTrigger className="w-full bg-background border-border text-sm font-medium">
                                     <SelectValue placeholder="Select class" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -542,12 +643,12 @@ export function StudentsView({
                         </div>
 
                         <div className="flex-1 min-w-[140px] space-y-1.5">
-                            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Section</Label>
+                            <Label className="text-xs font-semibold text-muted-foreground">Section</Label>
                             <Select
                                 value={selectedSectionId}
                                 onValueChange={(v) => navigate({ sectionId: v, page: null })}
                             >
-                                <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                                <SelectTrigger className="w-full bg-background border-border text-sm font-medium">
                                     <SelectValue placeholder="Select section" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -560,17 +661,17 @@ export function StudentsView({
                     </div>
 
                     <div className="flex items-center gap-3 w-full md:w-auto">
-                        <div className="relative flex-1 md:w-64">
+                        <div className="relative flex-1 md:w-80">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                             <Input
                                 placeholder="Filter by name, roll, or ID..."
                                 value={searchInput}
                                 onChange={(e) => setSearchInput(e.target.value)}
-                                className="pl-9 h-9 bg-background border-border text-xs"
+                                className="pl-9 h-10 bg-background border-border text-sm"
                             />
                         </div>
                         {totalCount > 0 && (
-                            <span className="h-9 px-3 bg-muted/30 border border-border/50 text-muted-foreground font-medium rounded-md shrink-0 text-xs flex items-center">
+                            <span className="h-10 px-3 bg-[var(--surface-sunken)] border border-border text-foreground font-semibold rounded-md shrink-0 text-xs flex items-center">
                                 {rangeStart === rangeEnd
                                     ? `${rangeStart} of ${totalCount}`
                                     : `${rangeStart}–${rangeEnd}`}{" "}
@@ -582,24 +683,19 @@ export function StudentsView({
 
                 {/* Auto-sync indicator bar */}
                 {autoSyncEnabled && (
-                    <Card className="border-emerald-500/20 bg-emerald-500/5">
-                        <CardContent className="flex items-center justify-between py-3 px-4">
-                            <div className="flex items-center gap-2.5">
-                                <span className="relative flex h-2.5 w-2.5">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                                </span>
-                                <p className="text-xs sm:text-sm text-foreground font-medium">
-                                    Auto-Sync Active (every {syncIntervalSec}s)
-                                    {syncStatus === "syncing" && " — Syncing…"}
-                                    {lastSyncTime && syncStatus === "idle" && ` — Last sync: ${lastSyncTime.toLocaleTimeString()}`}
-                                </p>
-                            </div>
-                            <Button variant="outline" size="xs" onClick={() => setAutoSyncEnabled(false)}>
-                                Stop Sync
-                            </Button>
-                        </CardContent>
-                    </Card>
+                    <div className="rounded-lg border border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] p-3 px-4 flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                            <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+                            <p className="text-xs sm:text-sm text-[var(--badge-success-text)] font-medium">
+                                Auto-Sync Active (every {syncIntervalSec}s)
+                                {syncStatus === "syncing" && " — Syncing…"}
+                                {lastSyncTime && syncStatus === "idle" && ` — Last sync: ${lastSyncTime.toLocaleTimeString()}`}
+                            </p>
+                        </div>
+                        <Button variant="secondary" size="sm" onClick={() => setAutoSyncEnabled(false)}>
+                            Stop Sync
+                        </Button>
+                    </div>
                 )}
 
                 {/* Add / Edit Student Modal Dialog */}
@@ -976,136 +1072,174 @@ export function StudentsView({
 
                 {/* Empty State */}
                 {!isNavigating && students.length === 0 && selectedSectionId && (
-                    <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card">
-                        <div className="h-10 w-10 rounded-md bg-muted text-foreground border border-border flex items-center justify-center mb-3 mx-auto">
-                            <GraduationCap size={20} strokeWidth={1.8} />
+                    <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                        <div className="text-muted-foreground mb-3 flex items-center justify-center">
+                            <GraduationCap className="w-10 h-10" strokeWidth={1.5} />
                         </div>
                         <h3 className="font-semibold text-base text-foreground mb-1">
                             {searchQuery ? "No students match your search" : "No students found in this section"}
                         </h3>
-                        <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto mb-5">
+                        <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                             {searchQuery
                                 ? "Try a different name, roll number, or student ID."
                                 : "Add students manually using the quick-add bar or import via CSV/Google Sheets."}
                         </p>
                         {!searchQuery && (
-                            <Button onClick={openCreateDialog} size="sm" className="gap-1.5">
-                                <Plus size={15} /> Add First Student
+                            <Button onClick={openCreateDialog} size="default" className="gap-2">
+                                <Plus size={16} /> Add First Student
                             </Button>
                         )}
                     </div>
                 )}
 
-                {/* Student Records Table */}
+                {/* Student Records List (Mobile Item Cards & Desktop Table) */}
                 {students.length > 0 && (
-                    <Card className={`rounded-lg overflow-hidden border border-border shadow-xs transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
-                        <CardContent className="p-0">
+                    <div className={`rounded-lg overflow-hidden border border-border bg-surface transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
+                        {/* Mobile Item Cards (< 768px) */}
+                        <div className="md:hidden divide-y divide-border">
+                            {sortedStudents.map((student) => (
+                                <div
+                                    key={student.id}
+                                    className="flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors"
+                                    onMouseEnter={() => prefetchStudentProfile(student.id)}
+                                    onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
+                                >
+                                    <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center font-bold text-sm shrink-0">
+                                        {student.name.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="font-semibold text-base text-foreground truncate">
+                                            {student.name}
+                                        </p>
+                                        <p className="text-sm text-muted-foreground truncate">
+                                            Roll {student.roll} {student.student_id ? `· ID: ${student.student_id}` : ""}
+                                        </p>
+                                    </div>
+                                    {student.group_name && student.group_name !== "None" ? (
+                                        <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground shrink-0">
+                                            {student.group_name}
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-muted-foreground shrink-0">
+                                            General
+                                        </span>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Desktop Table (>= 768px) */}
+                        <div className="hidden md:block">
                             <Table containerClassName="border-0 rounded-none bg-transparent">
                                 <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-16 text-center">Roll</TableHead>
-                                        <TableHead>Student Name</TableHead>
-                                        <TableHead className="hidden sm:table-cell">Student ID</TableHead>
-                                        <TableHead className="hidden md:table-cell">Gender</TableHead>
-                                        <TableHead className="hidden lg:table-cell">Contact Phone</TableHead>
-                                        <TableHead>Stream / Group</TableHead>
+                                    <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
+                                        <TableHead className="w-20 text-center font-semibold text-[13px] text-muted-foreground">Roll</TableHead>
+                                        <TableHead className="font-semibold text-[13px] text-muted-foreground">Student Name</TableHead>
+                                        <TableHead className="font-semibold text-[13px] text-muted-foreground">Student ID</TableHead>
+                                        <TableHead className="font-semibold text-[13px] text-muted-foreground">Gender</TableHead>
+                                        <TableHead className="font-semibold text-[13px] text-muted-foreground">Contact Phone</TableHead>
+                                        <TableHead className="font-semibold text-[13px] text-muted-foreground">Stream / Group</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {sortedStudents.map((student) => (
                                         <TableRow
                                             key={student.id}
-                                            className="cursor-pointer hover:bg-muted/40 transition-colors group"
+                                            className="h-[48px] cursor-pointer hover:bg-[var(--surface-hover)] transition-colors group border-b border-border"
                                             onMouseEnter={() => prefetchStudentProfile(student.id)}
                                             onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                         >
-                                            <TableCell className="text-center font-mono text-xs font-medium text-muted-foreground">
+                                            <TableCell className="text-center font-mono text-sm font-semibold text-muted-foreground">
                                                 {student.roll}
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2.5">
-                                                    <div className="h-7 w-7 rounded-md bg-muted text-foreground border border-border flex items-center justify-center font-medium text-xs shrink-0">
+                                                    <div className="h-7 w-7 rounded-md bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center font-semibold text-xs shrink-0">
                                                         {student.name.charAt(0).toUpperCase()}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="font-medium text-sm text-foreground truncate group-hover:text-primary transition-colors">
+                                                        <p className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors">
                                                             {student.name}
                                                         </p>
                                                         {student.father_name && (
-                                                            <p className="text-[11px] text-muted-foreground truncate">
+                                                            <p className="text-xs text-muted-foreground truncate">
                                                                 S/D of {student.father_name}
                                                             </p>
                                                         )}
                                                     </div>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="font-mono text-xs text-muted-foreground hidden sm:table-cell">
-                                                {student.student_id || "-"}
+                                            <TableCell className="font-mono text-sm text-muted-foreground">
+                                                {student.student_id || "—"}
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground text-xs hidden md:table-cell">
-                                                {student.gender || "-"}
+                                            <TableCell className="text-muted-foreground text-sm">
+                                                {student.gender || "—"}
                                             </TableCell>
-                                            <TableCell className="font-mono text-xs text-muted-foreground hidden lg:table-cell">
+                                            <TableCell className="font-mono text-sm text-muted-foreground">
                                                 {student.phone ? (
-                                                    <span className="flex items-center gap-1">
-                                                        <Phone size={11} /> {student.phone}
+                                                    <span className="flex items-center gap-1.5">
+                                                        <Phone size={13} className="text-muted-foreground" /> {student.phone}
                                                     </span>
-                                                ) : "-"}
+                                                ) : "—"}
                                             </TableCell>
-                                            <TableCell className="text-xs font-medium text-foreground">
+                                            <TableCell className="text-sm font-medium text-foreground">
                                                 {student.group_name && student.group_name !== "None" ? (
-                                                    student.group_name
+                                                    <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground">
+                                                        {student.group_name}
+                                                    </span>
                                                 ) : (
-                                                    <span className="text-muted-foreground">General</span>
+                                                    <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-muted-foreground">
+                                                        General
+                                                    </span>
                                                 )}
                                             </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
+                        </div>
 
-                            {/* Quick-Add Row */}
-                            <form
-                                ref={quickAddFormRef}
-                                action={qaAction}
-                                className="flex items-center gap-2 p-3 bg-muted/20 border-t border-border"
-                            >
-                                <input type="hidden" name="class_id" value={selectedClassId} />
-                                <input type="hidden" name="section_id" value={selectedSectionId} />
-                                <Input
-                                    ref={quickAddRollRef}
-                                    name="roll"
-                                    placeholder="Roll"
-                                    value={quickAdd.roll}
-                                    onChange={(e) => setQuickAdd({ ...quickAdd, roll: e.target.value })}
-                                    className="w-20 h-9 text-xs text-center font-mono font-bold bg-background"
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            document.getElementById("quick-add-name")?.focus();
-                                        }
-                                    }}
-                                />
-                                <Input
-                                    id="quick-add-name"
-                                    name="name"
-                                    placeholder={qaPending ? "Adding..." : "Student name (Press Enter to add)"}
-                                    value={quickAdd.name}
-                                    onChange={(e) => setQuickAdd({ ...quickAdd, name: e.target.value })}
-                                    className="flex-1 h-9 text-xs bg-background"
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            quickAddFormRef.current?.requestSubmit();
-                                        }
-                                    }}
-                                />
-                                <span className="text-[10px] text-muted-foreground font-semibold px-2 hidden sm:inline select-none">
-                                    Press ↵
-                                </span>
-                            </form>
-                        </CardContent>
-                    </Card>
+                        {/* Quick-Add Row */}
+                        <form
+                            ref={quickAddFormRef}
+                            action={qaAction}
+                            className="flex items-center gap-2 p-3 bg-[var(--surface-sunken)] border-t border-border"
+                        >
+                            <input type="hidden" name="class_id" value={selectedClassId} />
+                            <input type="hidden" name="section_id" value={selectedSectionId} />
+                            <Input
+                                ref={quickAddRollRef}
+                                name="roll"
+                                placeholder="Roll"
+                                value={quickAdd.roll}
+                                onChange={(e) => setQuickAdd({ ...quickAdd, roll: e.target.value })}
+                                className="w-20 h-10 text-sm text-center font-mono font-bold bg-background"
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        document.getElementById("quick-add-name")?.focus();
+                                    }
+                                }}
+                            />
+                            <Input
+                                id="quick-add-name"
+                                name="name"
+                                placeholder={qaPending ? "Adding..." : "Student name (Press Enter to add)"}
+                                value={quickAdd.name}
+                                onChange={(e) => setQuickAdd({ ...quickAdd, name: e.target.value })}
+                                className="flex-1 h-10 text-sm bg-background"
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        quickAddFormRef.current?.requestSubmit();
+                                    }
+                                }}
+                            />
+                            <span className="text-xs text-muted-foreground font-semibold px-2 hidden sm:inline select-none">
+                                Press ↵
+                            </span>
+                        </form>
+                    </div>
                 )}
 
                 {/* Pagination */}

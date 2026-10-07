@@ -275,47 +275,45 @@ export default function ClassesPage() {
 
             {/* Empty State */}
             {!loading && classes.length === 0 && (
-                <div className="rounded-lg border border-dashed border-border p-10 sm:p-12 text-center bg-card shadow-xs">
-                    <div className="h-10 w-10 rounded-md bg-muted text-foreground border border-border flex items-center justify-center mb-3 mx-auto">
-                        <Buildings size={20} strokeWidth={1.8} />
+                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                    <div className="text-muted-foreground mb-3 flex items-center justify-center">
+                        <Buildings className="w-10 h-10" strokeWidth={1.5} />
                     </div>
                     <h3 className="font-semibold text-base text-foreground mb-1">No classes created yet</h3>
-                    <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto mb-5">
+                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                         Add your institution&apos;s grades or classes to begin registering students.
                     </p>
-                    <Button onClick={() => setDialogOpen(true)} size="sm" className="gap-1.5">
-                        <Plus size={15} /> Add First Class
+                    <Button onClick={() => setDialogOpen(true)} size="default" className="gap-2">
+                        <Plus size={16} /> Add First Class
                     </Button>
                 </div>
             )}
 
             {/* Classes Table */}
             {classes.length > 0 && (
-                <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
+                <div className="rounded-lg border border-border bg-surface overflow-hidden">
                     <Table containerClassName="border-0 rounded-none bg-transparent">
                         <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-48">Class Name</TableHead>
-                                <TableHead className="w-28 text-center">Grade Level</TableHead>
-                                <TableHead>Configured Sections</TableHead>
-                                <TableHead className="w-24 text-center">Sections</TableHead>
-                                <TableHead className="w-36 text-right">Actions</TableHead>
+                            <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
+                                <TableHead className="w-48 font-semibold text-[13px] text-muted-foreground">Class Name</TableHead>
+                                <TableHead className="w-28 text-center font-semibold text-[13px] text-muted-foreground">Grade Level</TableHead>
+                                <TableHead className="font-semibold text-[13px] text-muted-foreground">Configured Sections</TableHead>
+                                <TableHead className="w-24 text-center font-semibold text-[13px] text-muted-foreground">Sections</TableHead>
+                                <TableHead className="w-36 text-right font-semibold text-[13px] text-muted-foreground">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {classes.map((cls) => (
-                                <TableRow key={cls.id} className="hover:bg-muted/40 transition-colors">
+                                <TableRow key={cls.id} className="h-[48px] hover:bg-[var(--surface-hover)] transition-colors border-b border-border">
                                     <TableCell className="font-semibold text-foreground">
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="h-8 w-8 rounded-md bg-primary-soft text-primary border border-primary/20 flex items-center justify-center shrink-0">
-                                                <Buildings size={15} strokeWidth={2} />
-                                            </div>
+                                        <div className="flex items-center gap-2">
+                                            <Buildings size={16} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
                                             <Link href={`/classes/${cls.id}`} className="hover:text-primary transition-colors truncate">
                                                 {cls.name}
                                             </Link>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                    <TableCell className="text-center font-mono text-sm text-muted-foreground">
                                         {cls.numeric_value ?? "—"}
                                     </TableCell>
                                     <TableCell>

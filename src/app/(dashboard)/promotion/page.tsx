@@ -204,19 +204,19 @@ export default function PromotionPage() {
 
     return (
         <div className="space-y-6">
-            <PageHeader icon={ArrowUpCircle} iconBg="bg-primary/10" iconColor="text-primary" title="Yearly Promotion" subtitle="Promote students to the next academic year safely." />
+            <PageHeader icon={ArrowUpCircle} title="Yearly Promotion" subtitle="Promote students to the next academic year safely." />
 
             {/* Stepper */}
-            <div className="flex items-center gap-0 overflow-x-auto pb-2">
+            <div className="flex items-center gap-1 overflow-x-auto pb-2">
                 {STEPS.map((s, i) => (
                     <div key={s} className="flex items-center">
-                        <div className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 ${i === step ? "bg-primary text-primary-foreground shadow-none" : i < step ? "bg-muted text-foreground" : "bg-transparent text-muted-foreground"}`}>
-                            <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-black ${i === step ? "bg-white/20 text-primary-foreground" : i < step ? "bg-muted/80 text-foreground" : "bg-muted text-muted-foreground"}`}>
-                                {i < step ? <CheckCircle2 size={16} strokeWidth={2.5} /> : i + 1}
+                        <div className={`flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${i === step ? "bg-primary text-primary-foreground" : i < step ? "bg-[var(--surface-sunken)] text-foreground border border-border" : "bg-transparent text-muted-foreground"}`}>
+                            <div className={`h-5 w-5 rounded-full flex items-center justify-center text-[11px] font-bold ${i === step ? "bg-white/20 text-primary-foreground" : i < step ? "text-primary" : "text-muted-foreground"}`}>
+                                {i < step ? <CheckCircle2 size={14} strokeWidth={2} /> : i + 1}
                             </div>
                             <span className="hidden sm:inline">{s}</span>
                         </div>
-                        {i < STEPS.length - 1 && <ChevronRight size={16} strokeWidth={2} className="text-muted-foreground/40 mx-1 shrink-0" />}
+                        {i < STEPS.length - 1 && <ChevronRight size={14} strokeWidth={1.5} className="text-muted-foreground/40 mx-1 shrink-0" />}
                     </div>
                 ))}
             </div>
@@ -275,20 +275,20 @@ export default function PromotionPage() {
                         <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Info size={18} strokeWidth={2} className="text-muted-foreground" />Current Status</CardTitle></CardHeader>
                         <CardContent>
                             <div className="grid gap-3 md:grid-cols-3">
-                                <div className="rounded-xl border-0 p-4 bg-muted">
-                                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Calendar Year</p>
-                                    <p className="text-lg font-black text-foreground">{currentYear}</p>
-                                    <p className="text-[11px] font-bold text-muted-foreground/60 mt-0.5">Calendar year</p>
+                                <div className="rounded-lg border border-border p-4 bg-muted">
+                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Calendar Year</p>
+                                    <p className="text-xl font-semibold text-foreground">{currentYear}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">Calendar year</p>
                                 </div>
-                                <div className={`rounded-xl border-0 p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-muted' : 'bg-red-50/50'}`}>
-                                    <p className={`text-[10px] uppercase tracking-widest font-bold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-red-600'}`}>Active Academic Year</p>
-                                    <p className={`text-lg font-black ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-red-900'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
-                                    <p className={`text-[11px] font-bold mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground/60' : 'text-red-700/80'}`}>Active academic year in system</p>
+                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-muted border-border' : 'bg-red-50/50 border-red-200'}`}>
+                                    <p className={`text-[11px] uppercase tracking-wider font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-red-600'}`}>Active Academic Year</p>
+                                    <p className={`text-xl font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-red-900'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
+                                    <p className={`text-xs mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-red-700'}`}>Active academic year in system</p>
                                 </div>
-                                <div className="rounded-xl border-0 p-4 bg-muted">
-                                    <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Next Year</p>
-                                    <p className="text-lg font-black text-foreground">{targetYear}</p>
-                                    <p className="text-[11px] font-bold text-muted-foreground/60 mt-0.5">Year after promotion</p>
+                                <div className="rounded-lg border border-border p-4 bg-muted">
+                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Next Year</p>
+                                    <p className="text-xl font-semibold text-foreground">{targetYear}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">Year after promotion</p>
                                 </div>
                             </div>
                         </CardContent>
@@ -339,14 +339,12 @@ export default function PromotionPage() {
                             { label: "New Examinee", value: preview.total_new_examinee, icon: GraduationCap, color: "text-muted-foreground", bg: "bg-muted" },
                             { label: "To Archive", value: preview.total_archive, icon: Archive, color: "text-muted-foreground", bg: "bg-muted/50" },
                         ].map((s) => (
-                            <Card key={s.label} className="border border-border shadow-none bg-card rounded-xl">
+                            <Card key={s.label} className="border border-border shadow-none bg-card rounded-lg">
                                 <CardContent className="py-4 flex items-center gap-3">
-                                    <div className={`h-10 w-10 rounded-xl ${s.bg} flex items-center justify-center`}>
-                                        <s.icon size={20} strokeWidth={2} className={`${s.color}`} />
-                                    </div>
+                                    <s.icon size={20} strokeWidth={1.5} className={`${s.color} shrink-0`} />
                                     <div>
-                                        <p className="text-2xl font-black text-foreground">{s.value}</p>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{s.label}</p>
+                                        <p className="text-2xl font-display font-semibold text-foreground">{s.value}</p>
+                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</p>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -447,15 +445,15 @@ export default function PromotionPage() {
                             <div className="h-20 w-20 rounded-full bg-emerald-100/80 flex items-center justify-center mx-auto mb-2">
                                 <CheckCircle2 size={40} strokeWidth={2} className="text-emerald-600" />
                             </div>
-                            <h2 className="text-2xl font-black text-emerald-900 dark:text-emerald-300 tracking-tight">Promotion Completed Successfully!</h2>
-                            <p className="text-sm font-bold text-emerald-700/80 dark:text-emerald-400">{result.academic_year_from} → {result.academic_year_to}</p>
+                            <h2 className="text-2xl font-serif font-semibold text-emerald-900 dark:text-emerald-300 tracking-tight">Promotion Completed Successfully!</h2>
+                            <p className="text-sm font-medium text-emerald-700/80 dark:text-emerald-400">{result.academic_year_from} → {result.academic_year_to}</p>
                         </CardContent>
                     </Card>
 
                     <div className="grid gap-3 md:grid-cols-3">
-                        <Card className="border border-border shadow-none bg-card rounded-xl"><CardContent className="py-6 text-center"><p className="text-4xl font-black text-foreground">{result.promoted}</p><p className="text-[11px] font-bold tracking-widest uppercase text-muted-foreground mt-2">Students Promoted</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-xl"><CardContent className="py-6 text-center"><p className="text-4xl font-black text-foreground">{result.new_examinee}</p><p className="text-[11px] font-bold tracking-widest uppercase text-muted-foreground mt-2">New Examinee</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-xl"><CardContent className="py-6 text-center"><p className="text-4xl font-black text-muted-foreground/60">{result.archived}</p><p className="text-[11px] font-bold tracking-widest uppercase text-muted-foreground/60 mt-2">Archived</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="text-3xl font-display font-semibold text-foreground">{result.promoted}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Students Promoted</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="text-3xl font-display font-semibold text-foreground">{result.new_examinee}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">New Examinee</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="text-3xl font-display font-semibold text-muted-foreground/60">{result.archived}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground/60 mt-2">Archived</p></CardContent></Card>
                     </div>
 
                     <div className="flex gap-3">

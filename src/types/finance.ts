@@ -213,7 +213,7 @@ export interface TuitionReceiptData {
 }
 
 export interface SalarySlipData {
-  school: { name: string; address: string; phone: string; logo_url?: string };
+  school: { name: string; address: string; phone: string; logo_url?: string; email?: string; website?: string };
   slip_number: string;
   staff: { name: string; designation: string; phone: string };
   month_name: string;

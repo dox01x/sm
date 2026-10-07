@@ -719,7 +719,7 @@ export default function CollectTuitionPage() {
           <PrintReceipt
             data={lastReceipt}
             format={receiptFormat}
-            className="w-full max-w-2xl"
+            className="w-full max-w-3xl"
           />
         </div>
       </div>
@@ -894,7 +894,7 @@ export default function CollectTuitionPage() {
                                 <div>
                                   <div className="flex items-center gap-1.5">
                                     <p className="font-bold text-foreground">{p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-GB') : '-'}</p>
-                                    {isVoid && <Badge className="bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300 border-0 text-[8px] font-black px-1.5 h-4">VOIDED</Badge>}
+                                    {isVoid && <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[9px] font-semibold px-1.5 h-4">VOIDED</Badge>}
                                   </div>
                                   <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{p.receipt_number}</p>
                                 </div>
@@ -1144,7 +1144,7 @@ export default function CollectTuitionPage() {
                     <Input
                       type="number"
                       dir="rtl"
-                      className="w-32 h-10 bg-background shadow-xs border border-border focus-visible:ring-2 focus-visible:ring-ring/30 font-mono font-black text-lg text-foreground"
+                      className="w-32 h-10 bg-background shadow-none border border-border focus-visible:ring-1 focus-visible:ring-ring/30 font-mono font-semibold text-lg text-foreground rounded-md"
                       value={amountPaidStr}
                       onChange={(e) => setAmountPaidStr(e.target.value)}
                       placeholder={netPayable.toString()}
@@ -1153,37 +1153,37 @@ export default function CollectTuitionPage() {
 
                   {remainingDue > 0 && (
                     <div className="flex justify-between items-center pt-3 border-t border-dashed border-red-200 dark:border-red-900">
-                      <span className="text-sm font-bold text-red-600 dark:text-red-400 tracking-tight">Remaining Due</span>
-                      <span className="text-xl font-black text-red-600 dark:text-red-400 font-mono tracking-tighter">{formatTaka(remainingDue)}</span>
+                      <span className="text-sm font-semibold text-red-600 dark:text-red-400 tracking-tight">Remaining Due</span>
+                      <span className="text-xl font-semibold text-red-600 dark:text-red-400 font-mono tracking-tighter">{formatTaka(remainingDue)}</span>
                     </div>
                  )}
                 </div>
 
                 {/* Method & Notes */}
                 <div className="space-y-3 px-1">
-                  <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Payment Method & Reference</Label>
+                  <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Payment Method & Reference</Label>
                   <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                    <SelectTrigger className="bg-muted border-0 shadow-none h-11 font-semibold text-foreground rounded-xl focus:ring-1 focus:ring-ring/30"><SelectValue /></SelectTrigger>
-                    <SelectContent className="border-border shadow-md rounded-xl">
-                      <SelectItem value="cash" className="rounded-lg">Cash Payment</SelectItem>
-                      <SelectItem value="bank" className="rounded-lg">Bank Transfer</SelectItem>
-                      <SelectItem value="mobile_banking" className="rounded-lg">bKash / Nagad / Rocket</SelectItem>
+                    <SelectTrigger className="bg-background border border-border shadow-none h-11 font-medium text-foreground rounded-md focus:ring-1 focus:ring-ring/30"><SelectValue /></SelectTrigger>
+                    <SelectContent className="border-border shadow-md rounded-lg">
+                      <SelectItem value="cash" className="rounded-md">Cash Payment</SelectItem>
+                      <SelectItem value="bank" className="rounded-md">Bank Transfer</SelectItem>
+                      <SelectItem value="mobile_banking" className="rounded-md">bKash / Nagad / Rocket</SelectItem>
                     </SelectContent>
                   </Select>
                   <Input
                     value={note}
                     onChange={e => setNote(e.target.value)}
                     placeholder="Optional remarks (e.g. bKash TrxID)"
-                    className="bg-muted border-0 shadow-none h-11 rounded-xl focus-visible:ring-1 focus-visible:ring-ring/30 font-medium"
+                    className="bg-background border border-border shadow-none h-11 rounded-md focus-visible:ring-1 focus-visible:ring-ring/30 font-medium"
                   />
 
                   <Button
                     size="lg"
-                    className="w-full h-12 mt-2 text-base font-bold bg-primary text-primary-foreground shadow-none rounded-xl hover:bg-primary/90 transition-colors"
+                    className="w-full h-11 mt-2 text-base font-semibold bg-primary text-primary-foreground shadow-none rounded-md hover:bg-primary/90 transition-colors"
                     onClick={handleSubmit}
                     disabled={submitting || (activeFees.length === 0 && arrearsToPayNum === 0)}
                   >
-                    {submitting ? <Loader2 size={20} strokeWidth={1.5} className="mr-2 animate-spin" /> : <CheckCircle2 size={20} strokeWidth={2} className="mr-2" />}
+                    {submitting ? <Loader2 size={18} strokeWidth={1.5} className="mr-2 animate-spin" /> : <CheckCircle2 size={18} strokeWidth={2} className="mr-2" />}
                     Confirm Payment & Generate Receipt
                   </Button>
                 </div>

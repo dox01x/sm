@@ -102,23 +102,23 @@ export default function YearlyReportPage() {
             <p className="text-muted-foreground font-bold mt-1 text-sm">Year: {report.year}</p>
           </div>
 
-          {/* Top KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-             <div className="bg-muted/50 border border-border p-5 rounded-xl text-center flex flex-col justify-center items-center shadow-none">
-                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Starting Bal.</p>
-                 <p className="text-xl font-black font-mono text-foreground">{formatTaka(report.start_balance)}</p>
+          {/* Top KPI Strip */}
+          <div className="bg-card border border-border rounded-lg grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border mb-8 shadow-none">
+             <div className="p-5 text-center flex flex-col justify-center items-center">
+                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Starting Bal.</p>
+                 <p className="text-xl font-display font-semibold text-foreground tabular-nums">{formatTaka(report.start_balance)}</p>
              </div>
-             <div className="bg-muted/50 border border-border p-5 rounded-xl text-center flex flex-col justify-center items-center shadow-none">
-                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Total Income</p>
-                 <p className="text-xl font-black font-mono text-foreground">{formatTaka(report.total_income)}</p>
+             <div className="p-5 text-center flex flex-col justify-center items-center">
+                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Total Income</p>
+                 <p className="text-xl font-display font-semibold text-foreground tabular-nums">{formatTaka(report.total_income)}</p>
              </div>
-             <div className="bg-muted/50 border border-border p-5 rounded-xl text-center flex flex-col justify-center items-center shadow-none">
-                 <p className="text-[10px] uppercase tracking-widest text-red-600 font-bold mb-1">Total Expense</p>
-                 <p className="text-xl font-black font-mono text-red-600">{formatTaka(report.total_expense)}</p>
+             <div className="p-5 text-center flex flex-col justify-center items-center">
+                 <p className="text-[11px] uppercase tracking-wider text-red-600 font-semibold mb-1">Total Expense</p>
+                 <p className="text-xl font-display font-semibold text-red-600 tabular-nums">{formatTaka(report.total_expense)}</p>
              </div>
-             <div className="bg-muted/50 border border-border p-5 rounded-xl text-center flex flex-col justify-center items-center shadow-none">
-                 <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Net Profit / Loss</p>
-                 <p className={`text-xl font-black font-mono ${report.net_balance >= 0 ? 'text-foreground' : 'text-red-600'}`}>
+             <div className="p-5 text-center flex flex-col justify-center items-center">
+                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Net Profit / Loss</p>
+                 <p className={`text-xl font-display font-semibold tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-red-600'}`}>
                     {report.net_balance >= 0 ? '+' : ''}{formatTaka(report.net_balance)}
                  </p>
              </div>
@@ -149,9 +149,9 @@ export default function YearlyReportPage() {
                   ))}
                   <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
                       <TableCell className="font-bold text-[11px] text-foreground uppercase tracking-widest">Total</TableCell>
-                      <TableCell className="text-right font-black font-mono text-foreground">{formatTaka(report.total_income)}</TableCell>
-                      <TableCell className="text-right font-black font-mono text-red-600">{formatTaka(report.total_expense)}</TableCell>
-                      <TableCell className={`text-right font-black font-mono text-lg tracking-tight ${report.net_balance >= 0 ? 'text-foreground' : 'text-red-600'}`}>
+                      <TableCell className="text-right font-semibold font-mono text-foreground">{formatTaka(report.total_income)}</TableCell>
+                      <TableCell className="text-right font-semibold font-mono text-red-600">{formatTaka(report.total_expense)}</TableCell>
+                      <TableCell className={`text-right font-semibold font-mono text-base tracking-tight ${report.net_balance >= 0 ? 'text-foreground' : 'text-red-600'}`}>
                          {formatTaka(report.net_balance)}
                       </TableCell>
                   </TableRow>
@@ -162,8 +162,10 @@ export default function YearlyReportPage() {
           <style dangerouslySetInnerHTML={{__html: `
             @media print {
               body * { visibility: hidden; }
-              .print\\:block, .print\\:block * { visibility: visible; }
-              .print\\:block { position: absolute; left: 0; top: 0; background: white; margin: 0; padding: 20px; width: 100%; box-shadow: none; border: none; }
+              .print\\:block, .print\\:block * { visibility: visible; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; }
+              .print\\:block { position: absolute; left: 0; top: 0; background: white; margin: 0; padding: 20px; width: 100%; box-shadow: none; border: none; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; }
+              .print\\:block .font-display { font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif !important; }
+              .print\\:block td:not(:first-child), .print\\:block .tabular-nums { font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif !important; font-variant-numeric: tabular-nums; }
             }
           `}} />
         </div>

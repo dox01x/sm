@@ -132,17 +132,7 @@ export function FinanceWidgets({
                       }
                     }}
                   >
-                    <defs>
-                      <linearGradient id="colorCashMinimal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--foreground)" stopOpacity={0.12} />
-                        <stop offset="95%" stopColor="var(--foreground)" stopOpacity={0.0} />
-                      </linearGradient>
-                      <linearGradient id="colorOnlineMinimal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--muted-foreground)" stopOpacity={0.15} />
-                        <stop offset="95%" stopColor="var(--muted-foreground)" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} opacity={0.6} />
+                    <CartesianGrid stroke="#E3DFD6" strokeDasharray="3 3" vertical={false} opacity={0.8} />
                     <XAxis dataKey="formattedDate" stroke="var(--muted-foreground)" opacity={0.6} fontSize={10} tickLine={false} axisLine={false} />
                     <YAxis stroke="var(--muted-foreground)" opacity={0.6} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v >= 1000 ? `${v / 1000}k` : v}`} />
                     <RechartsTooltip
@@ -164,18 +154,18 @@ export function FinanceWidgets({
                     <Area
                       type="monotone"
                       dataKey="cash"
-                      stroke="var(--foreground)"
+                      stroke="#155E47"
                       strokeWidth={1.8}
-                      fillOpacity={1}
-                      fill="url(#colorCashMinimal)"
+                      fill="#155E47"
+                      fillOpacity={0.06}
                     />
                     <Area
                       type="monotone"
                       dataKey="online"
-                      stroke="var(--muted-foreground)"
+                      stroke="#234E73"
                       strokeWidth={1.8}
-                      fillOpacity={1}
-                      fill="url(#colorOnlineMinimal)"
+                      fill="#234E73"
+                      fillOpacity={0.06}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -271,12 +261,12 @@ export function FinanceWidgets({
             <div className="space-y-2 mt-2">
               <div className="p-3 rounded-md bg-muted/25 border border-border">
                 <p className="text-[11px] text-muted-foreground">Today&apos;s Cash Intake</p>
-                <p className="text-xl font-semibold font-mono text-foreground tabular-nums mt-0.5">BDT {todayCollection.cash.toLocaleString()}</p>
+                <p className="text-xl font-bold font-mono text-foreground tabular-nums mt-0.5">BDT {todayCollection.cash.toLocaleString()}</p>
               </div>
               <div className="p-2.5 rounded-md bg-muted/15 border border-border/60 flex justify-between items-center text-xs">
                 <div>
                   <p className="text-[10.5px] text-muted-foreground">Period Cash Total</p>
-                  <p className="font-semibold font-mono text-foreground tabular-nums">BDT {cashCollection.toLocaleString()}</p>
+                  <p className="font-bold font-mono text-foreground tabular-nums">BDT {cashCollection.toLocaleString()}</p>
                 </div>
                 <Button size="xs" variant="outline" asChild className="text-[11px] gap-1 font-medium">
                   <Link href="/finance/daily-closing">

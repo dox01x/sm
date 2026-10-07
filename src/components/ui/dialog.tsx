@@ -39,7 +39,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[rgba(28,35,33,0.45)] transition-opacity duration-150",
         className
       )}
       {...props}
@@ -61,7 +61,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-card text-card-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98] fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-1.5rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto thin-scrollbar translate-x-[-50%] translate-y-[-50%] gap-4 sm:gap-5 rounded-lg border border-border p-4.5 sm:p-6 shadow-lg duration-150 outline-none",
+          "bg-white text-[#1C2321] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[480px] max-h-[90vh] overflow-y-auto thin-scrollbar translate-x-[-50%] translate-y-[-50%] gap-5 rounded-[12px] border border-[#E3DFD6] p-6 shadow-[0_8px_24px_rgba(28,35,33,0.14)] duration-150 outline-none",
           className
         )}
         {...props}
@@ -70,9 +70,9 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-3.5 right-3.5 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground hover:bg-muted focus:outline-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-4 right-4 rounded-[4px] p-1.5 text-[#66706B] transition-colors hover:text-[#1C2321] hover:bg-[#F1EEE7] focus:outline-none focus:ring-2 focus:ring-[#155E47] disabled:pointer-events-none"
           >
-            <XIcon strokeWidth={1.8} />
+            <XIcon size={18} strokeWidth={1.8} />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}
@@ -85,7 +85,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-1 text-left", className)}
+      className={cn("flex flex-col gap-1.5 text-left", className)}
       {...props}
     />
   )
@@ -103,7 +103,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end pt-2 border-t border-border/40",
+        "flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pt-3 border-t border-[#E3DFD6]",
         className
       )}
       {...props}
@@ -111,7 +111,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="secondary">Close</Button>
         </DialogPrimitive.Close>
       )}
     </div>
@@ -125,7 +125,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-base sm:text-lg leading-tight font-semibold text-foreground tracking-tight", className)}
+      className={cn("text-[18px] leading-tight font-sans font-semibold text-[#1C2321] tracking-tight", className)}
       {...props}
     />
   )
@@ -138,7 +138,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn("text-muted-foreground text-xs sm:text-sm", className)}
+      className={cn("text-[#66706B] text-[14px] leading-normal", className)}
       {...props}
     />
   )

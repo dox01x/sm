@@ -14,6 +14,14 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { printHtml } from "@/lib/print-utils";
 import {
+    renderCompactHeader,
+    renderDocTitle,
+    renderDocFooter,
+    renderSignatureBlocks,
+    wrapInPrintHtml
+} from "@/lib/print-document-builder";
+import { escapeHtml } from "@/lib/utils";
+import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
@@ -686,10 +694,11 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }
 
         const currentExam = exams.find(e => e.id === selectedExam);
-        const examName = currentExam ? currentExam.name : "EXAM";
+        const examName = currentExam ? currentExam.name : "EXAMINATION";
         const shiftText = getShiftLabel(selectedShift);
+        const rangesMap = calculateAllocatedRanges();
 
-        const roomsMap = new Map<string, { room: RoomCapacity; items: { className: string; sectionName: string; count: number }[] }>();
+        const roomsMap = new Map<string, { room: RoomCapacity; items: { className: string; sectionName: string; count: number; rollRange: string }[] }>();
 
         allocations.forEach(alloc => {
             if (alloc.allocated_students <= 0) return;
@@ -698,106 +707,106 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             const sec = sections.find(s => s.id === alloc.section_id);
             if (!room || !cls || !sec) return;
 
+            const info = rangesMap.get(`${alloc.room_id}||${alloc.class_id}||${alloc.section_id}`);
             const current = roomsMap.get(room.id) || { room, items: [] };
             current.items.push({
                 className: cls.name,
                 sectionName: sec.name,
-                count: alloc.allocated_students
+                count: alloc.allocated_students,
+                rollRange: info?.rollRange || `Total: ${alloc.allocated_students}`
             });
             roomsMap.set(room.id, current);
         });
 
-        const sName = schoolInfo?.name || "SCHOOL / COLLEGE NAME";
-        const sAddr = schoolInfo?.address || "Institution Address";
-
-        let cardsHtml = "";
-        Array.from(roomsMap.values()).forEach(({ room, items }) => {
+        const cardsHtml = Array.from(roomsMap.values()).map(({ room, items }, idx, arr) => {
             const totalInRoom = items.reduce((sum, i) => sum + i.count, 0);
-            cardsHtml += `
-                <div class="door-card">
-                    <div class="card-header">
-                        <div class="school-title">${sName}</div>
-                        <div class="school-sub">${sAddr}</div>
-                        <div class="badge">EXAM HALL DOOR NOTICE</div>
-                    </div>
-                    <div class="meta-row">
-                        <div><strong>EXAM:</strong> ${examName}</div>
-                        <div><strong>SHIFT / TIME:</strong> ${shiftText}</div>
-                    </div>
-                    <div class="room-hero">
-                        <div class="room-name">${room.name}</div>
-                        <div class="room-cap">Total Capacity: ${room.capacity} | Allocated Students: ${totalInRoom}</div>
-                    </div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Class</th>
-                                <th>Section</th>
-                                <th style="text-align:center;">Students</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${items.map(item => `
-                                <tr>
-                                    <td style="font-weight:700;">${item.className}</td>
-                                    <td>${item.sectionName.replace(/^Section\s+/i, '')}</td>
-                                    <td style="text-align:center; font-weight:800;">${item.count}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                    <div class="card-footer">
-                        <div>Printed Date: ${new Date().toLocaleDateString()}</div>
-                        <div class="sig-box">
-                            <div class="sig-line">Exam Controller / Headmaster</div>
+            const headerHtml = renderCompactHeader(schoolInfo, { centered: true, showGovLine: false });
+            const sigHtml = renderSignatureBlocks([
+                { title: "Invigilator / Hall Supervisor" },
+                { title: "Exam Controller / Head Teacher", showSealCircle: true }
+            ]);
+
+            return `
+                <div class="pd-page pd-door-card-page" style="page-break-after: ${idx < arr.length - 1 ? 'always' : 'auto'}; break-after: ${idx < arr.length - 1 ? 'page' : 'auto'}; min-height: 175mm; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        ${headerHtml}
+                        <div class="pd-meta-row" style="margin-top: 10px; margin-bottom: 12px; background: var(--p-fill); padding: 9px 16px; border: 0.5pt solid var(--p-hair); border-radius: 4px; font-size: 11.5pt;">
+                            <div><strong style="color: var(--p-ink-2);">EXAMINATION:</strong> <span style="font-weight: 700; color: var(--p-ink);">${escapeHtml(examName)}</span></div>
+                            <div><strong style="color: var(--p-ink-2);">SHIFT / TIMING:</strong> <span style="font-weight: 700; color: var(--p-ink);">${escapeHtml(shiftText)}</span></div>
                         </div>
+
+                        <div style="text-align: center; margin: 12px 0 18px 0; border: 1.5pt solid var(--p-ink); border-radius: 6px; padding: 14px 20px; background: #ffffff;">
+                            <div style="font-size: 12pt; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--p-accent); margin-bottom: 4px;">EXAM HALL DOOR NOTICE</div>
+                            <div style="font-size: 42pt; font-weight: 800; line-height: 1.1; font-family: var(--p-font-serif, serif); letter-spacing: 0.5px; color: var(--p-ink);">${escapeHtml(room.name)}</div>
+                            <div style="font-size: 11.5pt; font-weight: 600; color: var(--p-ink-2); margin-top: 6px;">Total Capacity: ${room.capacity} Candidates &nbsp;|&nbsp; Seated Candidates: <strong>${totalInRoom}</strong></div>
+                        </div>
+
+                        <table class="pd-table" style="margin-bottom: 16px; width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 25%; font-size: 11.5pt; padding: 2.8mm 3.5mm;">Class</th>
+                                    <th style="width: 20%; font-size: 11.5pt; padding: 2.8mm 3.5mm;">Section</th>
+                                    <th style="text-align: center; width: 20%; font-size: 11.5pt; padding: 2.8mm 3.5mm;">Allocated Candidates</th>
+                                    <th style="text-align: right; width: 35%; font-size: 11.5pt; padding: 2.8mm 3.5mm;">Roll Number Range</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${items.map(item => `
+                                    <tr>
+                                        <td style="font-weight: 700; font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(item.className)}</td>
+                                        <td style="font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(item.sectionName.replace(/^Section\s+/i, ''))}</td>
+                                        <td style="text-align: center; font-weight: 700; font-size: 13.5pt; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; padding: 2.8mm 3.5mm;">${item.count}</td>
+                                        <td style="text-align: right; font-weight: 700; font-size: 13.5pt; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent); padding: 2.8mm 3.5mm;">${escapeHtml(item.rollRange)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style="margin-top: auto; padding-top: 12px;">
+                        ${sigHtml}
                     </div>
                 </div>
             `;
-        });
+        }).join('');
 
-        const html = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Exam Hall Door Notice Cards</title>
-            <style>
-                @page { size: A4 portrait; margin: 10mm; }
-                body { font-family: 'Segoe UI', Arial, sans-serif; color: #000000; margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; }
-                .door-card {
-                    border: 3px double #000000;
-                    border-radius: 12px;
-                    padding: 24px;
-                    margin-bottom: 24px;
-                    box-sizing: border-box;
-                    page-break-inside: avoid;
-                    color: #000000;
+        const fullHtml = wrapInPrintHtml({
+            title: `Door Notice Cards - ${examName}`,
+            orientation: "landscape",
+            body: cardsHtml,
+            extraCss: `
+                .pd-door-card-page .pd-header-compact {
+                    justify-content: center !important;
+                    text-align: center !important;
+                    padding-bottom: 2.5mm;
+                    margin-bottom: 3.5mm;
                 }
-                .card-header { text-align: center; border-bottom: 2px solid #000000; padding-bottom: 12px; margin-bottom: 16px; }
-                .school-title { font-size: 22px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #000000; }
-                .school-sub { font-size: 12px; color: #000000; margin-top: 2px; }
-                .badge { display: inline-block; background: transparent; color: #000000; font-size: 13px; font-weight: 800; padding: 4px 14px; margin-top: 8px; letter-spacing: 1px; text-transform: uppercase; }
-                .meta-row { display: flex; justify-content: space-between; font-size: 13px; background: transparent; padding: 10px 14px; border-radius: 8px; border: 1px solid #000000; margin-bottom: 16px; color: #000000; }
-                .room-hero { text-align: center; background: transparent; border: 2px solid #000000; border-radius: 10px; padding: 12px; margin-bottom: 16px; color: #000000; }
-                .room-name { font-size: 36px; font-weight: 900; color: #000000; }
-                .room-cap { font-size: 12px; font-weight: 600; color: #000000; margin-top: 2px; }
-                table { width: 100%; border-collapse: collapse; margin-top: 8px; color: #000000; }
-                th, td { border: 1.5px solid #000000; padding: 10px 12px; font-size: 13px; text-align: left; color: #000000; }
-                th { background: #ffffff; font-weight: 700; text-transform: uppercase; font-size: 11px; color: #000000; }
-                .card-footer { margin-top: 24px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; color: #000000; }
-                .sig-box { text-align: center; }
-                .sig-line { border-top: 1.5px dashed #000000; width: 180px; padding-top: 4px; font-weight: 600; color: #000000; }
-            </style>
-        </head>
-        <body>
-            ${cardsHtml}
-        </body>
-        </html>
-        `;
-        printHtml(html);
+                .pd-door-card-page .pd-header-compact-logo {
+                    width: 18mm;
+                    height: 18mm;
+                }
+                .pd-door-card-page .pd-header-compact-info h2 {
+                    font-size: 17pt;
+                    font-weight: 800;
+                    letter-spacing: 0.5px;
+                }
+                .pd-door-card-page .pd-header-compact-info p {
+                    font-size: 9.5pt;
+                    margin-top: 1mm;
+                }
+                .pd-door-card-page .pd-sig-block {
+                    width: 58mm;
+                }
+                .pd-door-card-page .pd-sig-title {
+                    font-size: 11pt;
+                    font-weight: 700;
+                }
+            `
+        });
+        printHtml(fullHtml);
     };
 
-    // Print Handler 2: Desk Stickers / Slips (Purely Class & Section based, No Shift dependency)
+    // Print Handler 2: Desk Stickers / Slips
     const handlePrintDeskStickers = (
         filterClassId: string = "all",
         filterSectionId: string = "all"
@@ -832,8 +841,8 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         });
 
         const currentExam = exams.find(e => e.id === selectedExam);
-        const examName = currentExam ? currentExam.name : "EXAM";
-        const sName = schoolInfo?.name || "SCHOOL NAME";
+        const examName = currentExam ? currentExam.name : "EXAMINATION";
+        const sName = schoolInfo?.name || "SCHOOL / COLLEGE NAME";
 
         interface DeskSlip {
             className: string;
@@ -848,159 +857,80 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             return {
                 className: cls?.name || "",
                 sectionName: sec?.name || "",
-                studentRoll: stud.roll || "",
+                studentRoll: stud.roll || "—",
                 studentName: stud.name || ""
             };
         });
 
         let pagesHtml = '';
-        for (let i = 0; i < deskSlips.length; i += 10) {
-            const pageSlips = deskSlips.slice(i, i + 10);
+        for (let i = 0; i < deskSlips.length; i += 8) {
+            const pageSlips = deskSlips.slice(i, i + 8);
             const slipsInPageHtml = pageSlips.map(slip => `
-                <div class="desk-slip">
-                    <div class="slip-school">${sName}</div>
-                    <div class="slip-exam">${examName}</div>
-                    <div class="slip-line">
-                        <span class="slip-label">Name:</span> <span class="slip-val">${slip.studentName ? slip.studentName : '___________________________'}</span>
+                <div class="pd-desk-slip" style="border: 0.75pt dashed #475569; border-radius: 5px; padding: 4.5mm 6mm; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; height: 64mm; box-sizing: border-box; overflow: hidden;">
+                    <div style="border-bottom: 0.75pt solid var(--p-ink, #111111); padding-bottom: 2mm; text-align: center;">
+                        <div style="font-size: 11.5pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--p-ink, #111111); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(sName)}</div>
+                        <div style="font-size: 9pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--p-accent, #155E47); margin-top: 1.5mm;">${escapeHtml(examName)}</div>
                     </div>
-                    <div class="slip-line">
-                        <span class="slip-label">Class:</span> <span class="slip-val">${slip.className}</span>
-                        &nbsp;&nbsp;&nbsp;&nbsp;
-                        <span class="slip-label">Section:</span> <span class="slip-val">${slip.sectionName}</span>
-                        &nbsp;&nbsp;&nbsp;&nbsp;
-                        <span class="slip-label">Roll:</span> <span class="slip-val">${slip.studentRoll}</span>
+                    <div style="margin-top: 3mm; line-height: 1.4; display: flex; flex-direction: column; justify-content: space-around; flex: 1;">
+                        <div style="font-size: 12pt; font-weight: 700; color: var(--p-ink, #111111); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; margin-right: 4px;">Name:</span> ${escapeHtml(slip.studentName || "—")}
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 2.5mm;">
+                            <div style="font-size: 11pt; color: var(--p-ink, #111111); line-height: 1.3;">
+                                <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; color: #64748b;">Class:</span> <strong style="font-weight: 700;">${escapeHtml(slip.className)}</strong>
+                                ${slip.sectionName ? `&nbsp;|&nbsp; <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; color: #64748b;">Sec:</span> <strong style="font-weight: 700;">${escapeHtml(slip.sectionName.replace(/^Section\s+/i, ''))}</strong>` : ''}
+                            </div>
+                            <div style="font-size: 11pt; color: var(--p-ink, #111111); white-space: nowrap; line-height: 1.3;">
+                                <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; color: #64748b; margin-right: 4px;">Roll:</span>
+                                <strong style="font-size: 12pt; font-weight: 700; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${escapeHtml(slip.studentRoll)}</strong>
+                            </div>
+                        </div>
                     </div>
                 </div>
             `).join('');
 
-            const scissorSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`;
+            const scissorSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`;
+
+            const isLastPage = i + 8 >= deskSlips.length;
             pagesHtml += `
-                <div class="page">
-                    <div class="center-cut-line"><span class="scissor-center">${scissorSvg}</span></div>
-                    <div class="row-cut-line row-cut-1"><span class="scissor-row">${scissorSvg}</span></div>
-                    <div class="row-cut-line row-cut-2"><span class="scissor-row">${scissorSvg}</span></div>
-                    <div class="row-cut-line row-cut-3"><span class="scissor-row">${scissorSvg}</span></div>
-                    <div class="row-cut-line row-cut-4"><span class="scissor-row">${scissorSvg}</span></div>
-                    <div class="grid">
+                <div class="pd-desk-page" style="position: relative; page-break-after: ${isLastPage ? 'auto' : 'always'}; break-after: ${isLastPage ? 'auto' : 'page'}; height: 272mm; max-height: 272mm; overflow: hidden; box-sizing: border-box;">
+                    <div class="center-cut-line" style="position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.6pt dashed #94a3b8; pointer-events: none; z-index: 10;">
+                        <span style="position: absolute; top: 2px; left: -6px; background: #ffffff; padding: 2px 0; transform: rotate(-90deg);">${scissorSvg}</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 64mm); gap: 4.5mm 8mm; width: 100%; box-sizing: border-box;">
                         ${slipsInPageHtml}
                     </div>
                 </div>
             `;
         }
 
-        const html = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Desk Stickers / Slips</title>
-            <style>
-                @page { size: A4 portrait; margin: 6mm; }
-                body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; color: #000000; }
-                .page { position: relative; page-break-after: always; page-break-inside: avoid; box-sizing: border-box; height: 285mm; overflow: hidden; }
-                .page:last-child { page-break-after: auto; }
-                .center-cut-line {
-                    position: absolute;
-                    top: 0;
-                    bottom: 0;
-                    left: 50%;
-                    transform: translateX(-50%);
-                    border-left: 1.5px dashed #64748b;
-                    z-index: 10;
-                    pointer-events: none;
+        const fullHtml = wrapInPrintHtml({
+            title: `Desk Slips - ${examName}`,
+            orientation: "portrait",
+            body: pagesHtml,
+            extraCss: `
+                @page {
+                    size: A4 portrait;
+                    margin: 8mm 10mm;
                 }
-                .scissor-center {
-                    position: absolute;
-                    top: 2px;
-                    left: -7px;
-                    background: #ffffff;
-                    font-size: 13px;
-                    color: #475569;
-                    padding: 2px 0;
-                    transform: rotate(-90deg);
+                body {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
                 }
-                .row-cut-line {
-                    position: absolute;
-                    left: 0;
-                    right: 0;
-                    border-top: 1.5px dashed #64748b;
-                    z-index: 10;
-                    pointer-events: none;
+                .pd-page {
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    max-width: 100% !important;
+                    width: 100% !important;
                 }
-                .scissor-row {
-                    position: absolute;
-                    left: 2px;
-                    top: -9px;
-                    background: #ffffff;
-                    font-size: 13px;
-                    color: #475569;
-                    padding: 0 2px;
+                .pd-desk-page {
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
                 }
-                .row-cut-1 { top: 54.75mm; }
-                .row-cut-2 { top: 113.25mm; }
-                .row-cut-3 { top: 171.75mm; }
-                .row-cut-4 { top: 230.25mm; }
-
-                .grid { 
-                    display: grid; 
-                    grid-template-columns: repeat(2, 93mm); 
-                    grid-template-rows: repeat(5, 51mm); 
-                    gap: 7.5mm 10mm; 
-                    height: 285mm;
-                    box-sizing: border-box;
-                    justify-content: center;
-                }
-                .desk-slip {
-                    border: 1.5px dashed #64748b;
-                    border-radius: 8px;
-                    padding: 6px 12px;
-                    text-align: left;
-                    background: transparent;
-                    box-sizing: border-box;
-                    display: flex;
-                    flex-direction: column;
-                    justify-content: space-evenly;
-                    height: 51mm;
-                    overflow: hidden;
-                }
-                .slip-school { 
-                    font-size: 14.5px; 
-                    font-weight: 800; 
-                    color: #000000; 
-                    text-transform: uppercase; 
-                    text-align: center; 
-                    letter-spacing: 0.2px; 
-                    line-height: 1.15;
-                }
-                .slip-exam { 
-                    font-size: 12.5px; 
-                    font-weight: 700; 
-                    color: #000000; 
-                    text-transform: uppercase; 
-                    text-align: center; 
-                    border-bottom: 1.5px solid #000000; 
-                    padding-bottom: 3px; 
-                    margin-bottom: 4px; 
-                    letter-spacing: 0.4px;
-                }
-                .slip-line { 
-                    font-size: 16px; 
-                    color: #000000; 
-                    margin-bottom: 2px; 
-                    line-height: 1.5; 
-                    white-space: nowrap; 
-                    overflow: hidden; 
-                    text-overflow: ellipsis; 
-                }
-                .slip-label { font-weight: 700; color: #000000; }
-                .slip-val { font-weight: 900; color: #000000; font-size: 17px; }
-            </style>
-        </head>
-        <body>
-            ${pagesHtml}
-        </body>
-        </html>
-        `;
-        printHtml(html);
+            `
+        });
+        printHtml(fullHtml);
     };
 
     // Print Handler 3: Master Seat Plan Sheet
@@ -1011,14 +941,12 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }
 
         const currentExam = exams.find(e => e.id === selectedExam);
-        const examName = currentExam ? currentExam.name : "EXAM";
+        const examName = currentExam ? currentExam.name : "EXAMINATION";
         const shiftText = getShiftLabel(selectedShift);
         const rangesMap = calculateAllocatedRanges();
 
-        const sName = schoolInfo?.name || "SCHOOL / COLLEGE NAME";
-        const sAddr = schoolInfo?.address || "Institution Address";
-
         let totalAllocated = 0;
+        let totalCapacity = 0;
 
         const roomsMap = new Map<string, { room: RoomCapacity; items: { className: string; sectionName: string; count: number; rollRange: string }[] }>();
 
@@ -1041,76 +969,97 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             roomsMap.set(room.id, current);
         });
 
+        Array.from(roomsMap.values()).forEach(({ room }) => {
+            totalCapacity += (room.capacity || 0);
+        });
+
         const rowsHtml = Array.from(roomsMap.values()).map(({ room, items }) => {
             const roomTotal = items.reduce((sum, i) => sum + i.count, 0);
-            const classesSummary = items.map(i => `${i.className} (${i.sectionName})`).join(", ");
-            const rollRangesSummary = items.map(i => `${i.className}-${i.sectionName}: ${i.rollRange}`).join("<br/>");
+            const classesSummary = items.map(i => `${escapeHtml(i.className)} (${escapeHtml(i.sectionName.replace(/^Section\s+/i, ''))})`).join(", ");
+            const rollRangesSummary = items.map(i => `<span style="font-weight: 600;">${escapeHtml(i.className)} (${escapeHtml(i.sectionName.replace(/^Section\s+/i, ''))}):</span> <span style="font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--p-accent);">${escapeHtml(i.rollRange)}</span>`).join("<br/>");
 
             return `
                 <tr>
-                    <td style="font-weight:800; font-size:14px; color:#000000;">${room.name}</td>
-                    <td style="text-align:center;">${room.capacity}</td>
-                    <td style="text-align:center; font-weight:800;">${roomTotal}</td>
-                    <td style="font-weight:600;">${classesSummary}</td>
-                    <td class="roll-range">${rollRangesSummary}</td>
+                    <td style="font-weight: 700; color: var(--p-ink);">${escapeHtml(room.name)}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${room.capacity}</td>
+                    <td style="text-align: center; font-weight: 700; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${roomTotal}</td>
+                    <td>${classesSummary}</td>
+                    <td style="font-size: 8.5pt; line-height: 1.4;">${rollRangesSummary}</td>
                 </tr>
             `;
         }).join('');
 
-        const html = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Master Exam Seat Plan Sheet</title>
-            <style>
-                @page { size: A4 portrait; margin: 12mm; }
-                body { font-family: 'Segoe UI', Arial, sans-serif; color: #000000; margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; }
-                .header { text-align: center; border-bottom: 2px solid #000000; padding-bottom: 12px; margin-bottom: 16px; }
-                .school-title { font-size: 24px; font-weight: 800; text-transform: uppercase; color: #000000; }
-                .school-sub { font-size: 12px; color: #000000; margin-top: 2px; }
-                .title-badge { display: inline-block; background: #000000; color: #fff; font-size: 13px; font-weight: 800; padding: 6px 20px; border-radius: 20px; margin-top: 10px; letter-spacing: 1px; }
-                .meta-bar { display: flex; justify-content: space-between; background: #f1f5f9; padding: 10px 16px; border-radius: 8px; border: 1px solid #000000; margin-bottom: 16px; font-size: 13px; font-weight: 600; color: #000000; }
-                table { width: 100%; border-collapse: collapse; margin-top: 12px; color: #000000; }
-                th, td { border: 1.5px solid #000000; padding: 10px 12px; font-size: 12px; text-align: left; color: #000000; }
-                th { background: #e2e8f0; font-weight: 700; text-transform: uppercase; font-size: 11px; color: #000000; }
-                .roll-range { font-family: monospace; font-size: 12px; font-weight: 700; color: #000000; line-height: 1.4; }
-                .footer-sig { margin-top: 40px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #000000; }
-                .sig-line { border-top: 1.5px dashed #000000; width: 180px; text-align: center; padding-top: 4px; color: #000000; }
-            </style>
-        </head>
-        <body>
-            <div class="header">
-                <div class="school-title">${sName}</div>
-                <div class="school-sub">${sAddr}</div>
-                <div class="title-badge">MASTER EXAM SEAT PLAN SHEET</div>
+        const headerHtml = renderCompactHeader(schoolInfo);
+        const titleHtml = renderDocTitle("MASTER EXAM SEAT PLAN SHEET", `${examName} • ${shiftText}`);
+        const sigHtml = renderSignatureBlocks([
+            { title: "Exam Committee Member" },
+            { title: "Exam Controller" },
+            { title: "Head Teacher / Principal", showSealCircle: true }
+        ]);
+        const footerHtml = renderDocFooter({
+            docNo: `SEATPLAN-${selectedExam.substring(0, 8).toUpperCase()}`,
+            timestamp: new Date().toLocaleString(),
+            website: (schoolInfo as any)?.website
+        });
+
+        const bodyHtml = `
+            <div class="pd-page">
+                ${headerHtml}
+                ${titleHtml}
+
+                <div class="pd-meta-row" style="margin-bottom: 12px;">
+                    <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
+                    <div><strong>SHIFT / TIMING:</strong> ${escapeHtml(shiftText)}</div>
+                    <div><strong>TOTAL ROOMS:</strong> ${roomsMap.size}</div>
+                    <div><strong>TOTAL CANDIDATES:</strong> ${totalAllocated}</div>
+                </div>
+
+                <div style="text-align: center; margin-bottom: 14px;">
+                    <span style="display: inline-block; padding: 4px 16px; border: 0.5pt dashed var(--p-hair); font-size: 8.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--p-ink-2); background: var(--p-fill);">
+                        ▲ Teacher's Desk / Front Direction Indicator ▲
+                    </span>
+                </div>
+
+                <table class="pd-table" style="margin-bottom: 16px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 18%;">Room / Hall Name</th>
+                            <th style="text-align: center; width: 10%;">Capacity</th>
+                            <th style="text-align: center; width: 12%;">Allocated</th>
+                            <th style="width: 25%;">Classes & Sections</th>
+                            <th style="width: 35%;">Roll Number Ranges</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="pd-total-row">
+                            <td>TOTAL SUMMARY</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalCapacity}</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalAllocated}</td>
+                            <td colspan="2" style="font-size: 8.5pt; color: var(--p-ink-2); font-weight: normal;">
+                                Total ${roomsMap.size} examination hall(s) configured for ${examName}.
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <div style="margin-top: 30px;">
+                    ${sigHtml}
+                </div>
+                <div style="margin-top: 16px;">
+                    ${footerHtml}
+                </div>
             </div>
-            <div class="meta-bar">
-                <div>EXAM: ${examName}</div>
-                <div>SHIFT: ${shiftText}</div>
-                <div>TOTAL SEATED STUDENTS: ${totalAllocated}</div>
-            </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Room / Hall Name</th>
-                        <th style="text-align:center;">Capacity</th>
-                        <th style="text-align:center;">Allocated</th>
-                        <th>Classes & Sections</th>
-                        <th>Roll Ranges</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${rowsHtml}
-                </tbody>
-            </table>
-            <div class="footer-sig">
-                <div>Printed Date: ${new Date().toLocaleDateString()}</div>
-                <div class="sig-line">Exam Controller / Headmaster Signature</div>
-            </div>
-        </body>
-        </html>
         `;
-        printHtml(html);
+
+        const fullHtml = wrapInPrintHtml({
+            title: `Master Seat Plan - ${examName}`,
+            orientation: "landscape",
+            body: bodyHtml
+        });
+        printHtml(fullHtml);
     };
 
     // Print Handler 4: Student Seat Audit Sheet (for Invigilators / Verification)
@@ -1121,11 +1070,8 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }
 
         const currentExam = exams.find(e => e.id === selectedExam);
-        const examName = currentExam ? currentExam.name : "EXAM";
+        const examName = currentExam ? currentExam.name : "EXAMINATION";
         const shiftText = getShiftLabel(selectedShift);
-
-        const sName = schoolInfo?.name || "SCHOOL NAME";
-        const sAddr = schoolInfo?.address || "Address";
 
         interface RoomAuditData {
             roomName: string;
@@ -1209,40 +1155,56 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             });
         });
 
-        let tablesHtml = "";
-        roomAuditMap.forEach(audit => {
+        const pagesHtml = Array.from(roomAuditMap.values()).map((audit, idx, arr) => {
             const rowsHtml = audit.students.map(s => `
                 <tr>
-                    <td style="font-weight:700; text-align:center;">Bench #${s.benchNo} (${s.position})</td>
-                    <td style="font-weight:700; color:#000000; text-align:center;">${s.roll}</td>
-                    <td style="font-weight:700;">${s.name}</td>
-                    <td style="text-align:center;">${s.className} (${s.sectionName})</td>
-                    <td style="width:120px; border-bottom:1px dashed #000000;"></td>
+                    <td style="font-weight: 600; text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">Bench #${s.benchNo} (${s.position})</td>
+                    <td style="font-weight: 700; text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
+                    <td style="font-weight: 600;">${escapeHtml(s.name)}</td>
+                    <td style="text-align: center;">${escapeHtml(s.className)} (${escapeHtml(s.sectionName.replace(/^Section\s+/i, ''))})</td>
+                    <td style="width: 110px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
+                    <td style="width: 90px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
                 </tr>
             `).join('');
 
-            tablesHtml += `
-                <div class="room-page">
-                    <div class="header">
-                        <div class="school-name">${sName}</div>
-                        <div class="sub-title">${sAddr}</div>
-                        <div class="exam-title">${examName} — STUDENT SEAT AUDIT & VERIFICATION SHEET</div>
+            const headerHtml = renderCompactHeader(schoolInfo);
+            const titleHtml = renderDocTitle("STUDENT SEAT AUDIT & VERIFICATION SHEET", `Room: ${audit.roomName} • ${examName} • ${shiftText}`);
+            const sigHtml = renderSignatureBlocks([
+                { title: "Room Invigilator" },
+                { title: "Hall Controller / Center Secretary", showSealCircle: true }
+            ]);
+            const footerHtml = renderDocFooter({
+                docNo: `AUDIT-${audit.roomName.toUpperCase().replace(/\s+/g, '-')}`,
+                timestamp: new Date().toLocaleString(),
+                website: (schoolInfo as any)?.website
+            });
+
+            return `
+                <div class="pd-page" style="page-break-after: ${idx < arr.length - 1 ? 'always' : 'auto'};">
+                    ${headerHtml}
+                    ${titleHtml}
+
+                    <div class="pd-meta-row" style="margin-bottom: 10px;">
+                        <div><strong>HALL / ROOM:</strong> ${escapeHtml(audit.roomName)}</div>
+                        <div><strong>SHIFT / TIME:</strong> ${escapeHtml(shiftText)}</div>
+                        <div><strong>TOTAL CANDIDATES:</strong> ${audit.students.length} / ${audit.capacity}</div>
                     </div>
 
-                    <div class="meta-row">
-                        <div><strong>HALL / ROOM:</strong> ${audit.roomName}</div>
-                        <div><strong>SHIFT:</strong> ${shiftText}</div>
-                        <div><strong>TOTAL SEATED:</strong> ${audit.students.length} / ${audit.capacity}</div>
+                    <div style="text-align: center; margin-bottom: 12px;">
+                        <span style="display: inline-block; padding: 3px 14px; border: 0.5pt dashed var(--p-hair); font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--p-ink-2); background: var(--p-fill);">
+                            ▲ Teacher's Desk / Front Direction ▲
+                        </span>
                     </div>
 
-                    <table>
+                    <table class="pd-table" style="margin-bottom: 16px;">
                         <thead>
                             <tr>
-                                <th style="width:160px; text-align:center;">Bench & Position</th>
-                                <th style="width:70px; text-align:center;">Roll</th>
-                                <th>Student Name</th>
-                                <th style="width:130px; text-align:center;">Class & Section</th>
-                                <th style="width:120px;">Invigilator Sign</th>
+                                <th style="width: 18%; text-align: center;">Bench & Position</th>
+                                <th style="width: 10%; text-align: center;">Roll</th>
+                                <th style="width: 30%;">Candidate Name</th>
+                                <th style="width: 18%; text-align: center;">Class & Section</th>
+                                <th style="width: 12%; text-align: center;">Candidate Sign</th>
+                                <th style="width: 12%; text-align: center;">Invigilator Sign</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1250,64 +1212,44 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         </tbody>
                     </table>
 
-                    <div class="footer">
-                        <div>Invigilator Signature: _______________________</div>
-                        <div>Hall Controller Signature: _______________________</div>
+                    <div style="margin-top: 30px;">
+                        ${sigHtml}
+                    </div>
+                    <div style="margin-top: 14px;">
+                        ${footerHtml}
                     </div>
                 </div>
             `;
+        }).join('');
+
+        const fullHtml = wrapInPrintHtml({
+            title: `Seat Audit Sheets - ${examName}`,
+            orientation: "portrait",
+            body: pagesHtml
         });
-
-        const html = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Student Seat Audit Sheet</title>
-            <style>
-                @page { size: A4 portrait; margin: 10mm; }
-                body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 0; color: #000000; background: #fff; -webkit-print-color-adjust: exact; }
-                .room-page { page-break-after: always; box-sizing: border-box; }
-                .room-page:last-child { page-break-after: auto; }
-                .header { text-align: center; border-bottom: 2px solid #000000; padding-bottom: 8px; margin-bottom: 12px; }
-                .school-name { font-size: 18px; font-weight: 800; text-transform: uppercase; color: #000000; }
-                .sub-title { font-size: 11px; color: #000000; }
-                .exam-title { font-size: 13px; font-weight: 700; color: #000000; margin-top: 4px; text-transform: uppercase; }
-                .meta-row { display: flex; justify-content: space-between; background: #f8fafc; padding: 8px 12px; border-radius: 6px; border: 1px solid #000000; font-size: 12px; margin-bottom: 12px; color: #000000; }
-                table { width: 100%; border-collapse: collapse; font-size: 12px; color: #000000; }
-                th, td { border: 1px solid #000000; padding: 6px 8px; text-align: left; color: #000000; }
-                th { background: #f1f5f9; font-weight: 700; text-transform: uppercase; font-size: 11px; color: #000000; }
-                .footer { margin-top: 24px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; padding-top: 12px; color: #000000; }
-            </style>
-        </head>
-        <body>
-            ${tablesHtml}
-        </body>
-        </html>
-        `;
-
-        printHtml(html);
+        printHtml(fullHtml);
     };
 
     return (
         <div className="space-y-4">
             <div className="flex items-center gap-3 flex-wrap">
                 <Select value={selectedExam} onValueChange={setSelectedExam}>
-                    <SelectTrigger className="w-full sm:w-[200px] h-11 rounded-xl border-0 bg-muted text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                    <SelectTrigger className="w-full sm:w-[200px] h-11 rounded-xl border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
                         <SelectValue placeholder="Select Exam" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-border shadow-md">
-                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-lg">{e.name}</SelectItem>)}
+                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-md font-medium">{e.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedExam || availableShifts.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[260px] h-11 rounded-xl border-0 bg-muted text-foreground font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                    <SelectTrigger className="w-full sm:w-[260px] h-11 rounded-xl border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
                         <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-border shadow-md">
                         {availableShifts.map((s, idx) => {
                             const label = getShiftLabel(s) || `Shift ${idx + 1}`;
-                            return <SelectItem key={s} value={s} className="rounded-lg">{label}</SelectItem>;
+                            return <SelectItem key={s} value={s} className="rounded-md font-medium">{label}</SelectItem>;
                         })}
                     </SelectContent>
                 </Select>

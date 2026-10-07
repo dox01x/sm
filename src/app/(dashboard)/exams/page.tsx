@@ -93,37 +93,37 @@ export default function ExamsPage() {
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
                 <div className="w-full overflow-x-auto pb-1">
-                    <TabsList variant="pills" className="w-max md:w-full md:flex-wrap">
+                    <TabsList className="w-max md:w-full justify-start">
                         <TabsTrigger value="dashboard">
-                            <LayoutDashboard className="h-3.5 w-3.5" />
+                            <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />
                             Dashboard
                         </TabsTrigger>
                         <TabsTrigger value="exams">
-                            <ClipboardList className="h-3.5 w-3.5" />
+                            <ClipboardList className="h-4 w-4" strokeWidth={1.5} />
                             Exam Terms
                         </TabsTrigger>
                         <TabsTrigger value="subjectConfig">
-                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
                             Subject Config
                         </TabsTrigger>
                         <TabsTrigger value="grading">
-                            <Medal className="h-3.5 w-3.5" />
+                            <Medal className="h-4 w-4" strokeWidth={1.5} />
                             Grading System
                         </TabsTrigger>
                         <TabsTrigger value="rooms">
-                            <Building2 className="h-3.5 w-3.5" />
+                            <Building2 className="h-4 w-4" strokeWidth={1.5} />
                             Rooms
                         </TabsTrigger>
                         <TabsTrigger value="seatPlan">
-                            <Users className="h-3.5 w-3.5" />
+                            <Users className="h-4 w-4" strokeWidth={1.5} />
                             Seat Plan
                         </TabsTrigger>
                         <TabsTrigger value="examDuties">
-                            <Briefcase className="h-3.5 w-3.5" />
+                            <Briefcase className="h-4 w-4" strokeWidth={1.5} />
                             Duties
                         </TabsTrigger>
                         <TabsTrigger value="paperChecking">
-                            <FileCheck className="h-3.5 w-3.5" />
+                            <FileCheck className="h-4 w-4" strokeWidth={1.5} />
                             Paper Checking
                         </TabsTrigger>
                     </TabsList>

@@ -4,6 +4,7 @@
 import { useEffect, useState, useMemo, useCallback, type MouseEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
+import { wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import {
     CLASS_COLUMNS,
     CLASS_ROUTINE_COLUMNS,
@@ -347,7 +348,7 @@ export default function RoutinePage() {
                     const a = group[i], b = group[j];
                     if (timesOverlap(a.start_time, a.end_time, b.start_time, b.end_time)) {
                         if (a.class_id === b.class_id) continue;
-                        conflicts.push({ teacherName: getName(teachers, a.teacher_id), day: DAY_NAMES[a.day_of_week] || `Day ${a.day_of_week}`, details: `${formatTime12(a.start_time)}-${formatTime12(a.end_time)} ↔ ${formatTime12(b.start_time)}-${formatTime12(b.end_time)}` });
+                        conflicts.push({ teacherName: getName(teachers, a.teacher_id), day: DAY_NAMES[a.day_of_week] || `Day ${a.day_of_week}`, details: `${formatTime12(a.start_time)} - ${formatTime12(a.end_time)} vs ${formatTime12(b.start_time)} - ${formatTime12(b.end_time)}` });
                     }
                 }
             }
@@ -379,13 +380,12 @@ export default function RoutinePage() {
     }, [allRoutines, teachers, classes]);
 
     const handlePrint = () => {
-        // Build table HTML from current data (Clean unified cells without colored boxes or accent lines)
         const headerCells = periodSlots
             .map(
                 (slot) =>
-                    `<th>
-                        <div class="p-num">PERIOD ${slot.period}</div>
-                        <div class="p-time">${formatTime12(slot.start)} – ${formatTime12(slot.end)}</div>
+                    `<th class="pd-text-center">
+                        <div style="font-weight: 700; font-size: 9.5pt;">Period ${slot.period}</div>
+                        <div style="font-size: 8pt; color: var(--p-ink-2); font-weight: 500;">${formatTime12(slot.start)} – ${formatTime12(slot.end)}</div>
                     </th>`
             )
             .join("");
@@ -395,17 +395,17 @@ export default function RoutinePage() {
                 const cells = periodSlots
                     .map((slot) => {
                         const entries = findRoutinesForSlot(dayIndex, slot);
-                        if (entries.length === 0) return `<td class="empty"><span class="dash">&ndash;</span></td>`;
+                        if (entries.length === 0) return `<td class="pd-text-center" style="color: var(--p-ink-3); font-size: 11pt;">—</td>`;
                         if (viewMode === "class") {
                             const parts = entries.map((entry) => {
                                 const teacher = getTeacher(entry.teacher_id);
                                 const subjName = getName(allSubjects, entry.subject_id);
                                 return `
-                                    <div class="cell-content">
-                                        <div class="subj">${subjName}</div>
-                                        <div class="tchr-info">
-                                            <span class="tchr-name">${teacher?.name || ""}</span>
-                                            ${teacher?.phone ? `<span class="tchr-ph">${teacher.phone}</span>` : ""}
+                                    <div style="padding: 1.5mm 0; text-align: center;">
+                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${subjName}</div>
+                                        <div style="font-size: 8.5pt; color: var(--p-ink-2); margin-top: 0.8mm; line-height: 1.1;">
+                                            <span>${teacher?.name || ""}</span>
+                                            ${teacher?.phone ? `<span style="font-family: monospace; font-size: 7.5pt; display: block; color: var(--p-ink-3);">${teacher.phone}</span>` : ""}
                                         </div>
                                     </div>
                                 `;
@@ -415,10 +415,10 @@ export default function RoutinePage() {
                             const parts = entries.map((entry) => {
                                 const subjName = getName(allSubjects, entry.subject_id);
                                 return `
-                                    <div class="cell-content">
-                                        <div class="subj">${getName(classes, entry.class_id)} (${getName(allSections, entry.section_id)})</div>
-                                        <div class="tchr-info">
-                                            <span class="tchr-name">${subjName}</span>
+                                    <div style="padding: 1.5mm 0; text-align: center;">
+                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${getName(classes, entry.class_id)} (${getName(allSections, entry.section_id)})</div>
+                                        <div style="font-size: 8.5pt; color: var(--p-ink-2); margin-top: 0.8mm; line-height: 1.1;">
+                                            <span>${subjName}</span>
                                         </div>
                                     </div>
                                 `;
@@ -427,95 +427,55 @@ export default function RoutinePage() {
                         }
                     })
                     .join("");
-                return `<tr><td class="day-col">${dayName}</td>${cells}</tr>`;
+                return `<tr><td class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill);">${dayName}</td>${cells}</tr>`;
             })
             .join("");
 
-        const title =
+        const subTitleText =
             viewMode === "class"
-                ? `CLASS: ${selectedClassName.toUpperCase()} &bull; SECTION: ${selectedSectionName.toUpperCase()}`
-                : `TEACHER: ${getName(teachers, selectedTeacher).toUpperCase()}`;
+                ? `Class: ${selectedClassName} • Section: ${selectedSectionName}`
+                : `Faculty Member: ${getName(teachers, selectedTeacher)}`;
 
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Class Routine - ${viewMode === "class" ? `${selectedClassName}-${selectedSectionName}` : getName(teachers, selectedTeacher)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-@page { size: A4 landscape; margin: 6mm 8mm; }
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Plus Jakarta Sans', sans-serif; color: #0f172a; font-size: 11px; line-height: 1.4; background: #fff; padding: 6px 12px; }
+        const currentDateStr = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
-.pg { width: 100%; max-width: 1100px; margin: 0 auto; }
+        const bodyContent = `
+            ${renderCompactHeader(schoolInfo, {
+                centered: true,
+                noBorder: true
+            })}
 
-/* Institutional Header */
-.hdr { text-align: center; margin-bottom: 6px; }
-.hdr img { height: 44px; margin: 0 auto 3px; display: block; }
-.hdr h1 { font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: 0.6px; margin: 0; text-transform: uppercase; }
-.hdr .ad { font-size: 10px; color: #64748b; margin-top: 2px; font-weight: 500; }
+            ${renderDocTitle("Class Routine & Schedule", subTitleText)}
 
-/* Clean Title Ribbon */
-.tbar { display: flex; align-items: center; justify-content: space-between; background: #f8fafc !important; border: 1.5px solid #334155; padding: 7px 16px; margin: 8px 0 10px 0; border-radius: 6px; }
-.tbar .badge-title { font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #0f172a; }
-.tbar .badge-scope { font-size: 12px; font-weight: 700; color: #0f172a; letter-spacing: 0.5px; }
-.tbar .badge-meta { font-size: 10px; font-weight: 600; color: #475569; }
+            <table class="pd-table" style="margin-top: 3mm; margin-bottom: 5mm;">
+                <thead>
+                    <tr>
+                        <th class="pd-text-center" style="width: 28mm;">Day</th>
+                        ${headerCells}
+                    </tr>
+                </thead>
+                <tbody>
+                    ${bodyRows}
+                </tbody>
+            </table>
 
-/* Routine Table Grid with Clear Crisp Borders */
-table { width: 100%; border-collapse: collapse; border: 1.5px solid #334155; background: #ffffff; }
+            ${renderSignatureBlocks([
+                { title: "Class Teacher" },
+                { title: "Academic In-Charge" },
+                { title: "Principal / Headmaster", showSealCircle: true }
+            ])}
 
-thead th { background: #f1f5f9 !important; color: #0f172a; padding: 8px 4px; text-align: center; border: 1px solid #334155; vertical-align: middle; }
-thead th.day-th { width: 95px; min-width: 95px; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; border: 1px solid #334155; }
+            ${renderDocFooter({
+                hideDocNo: true,
+                hidePageText: true,
+                website: "Official Institutional Weekly Class Schedule • Valid Without Physical Signature"
+            })}
+        `;
 
-.p-num { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: #0f172a; }
-.p-time { font-size: 8.5px; font-weight: 500; color: #475569; margin-top: 1px; }
-
-tbody tr { height: 54px; }
-tbody td { padding: 6px 4px; text-align: center; vertical-align: middle; border: 1px solid #334155; background: #ffffff; }
-
-td.day-col { font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; width: 95px; min-width: 95px; color: #0f172a; background: #f8fafc !important; border: 1px solid #334155; text-align: center; }
-td.empty { background: #ffffff !important; color: #94a3b8; font-size: 16px; font-weight: 300; }
-
-/* Direct Cell Content without inner boxes or colored backgrounds */
-.cell-content { padding: 2px 0; text-align: center; }
-.subj { font-weight: 700; font-size: 11.5px; color: #0f172a; line-height: 1.25; }
-.tchr-info { margin-top: 2px; }
-.tchr-name { font-size: 9.5px; font-weight: 500; color: #475569; line-height: 1.1; display: block; }
-.tchr-ph { font-size: 8px; color: #64748b; display: block; margin-top: 1px; font-family: monospace; }
-
-/* Signature Section */
-.sigs { width: 100%; table-layout: fixed; margin-top: 32px; border-collapse: collapse; border: none; }
-.sigs td { text-align: center; vertical-align: top; border: none; padding: 0 15px; }
-.sigb { width: 150px; margin: 0 auto; border-top: 1.5px solid #334155; padding-top: 4px; font-size: 10px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.5px; }
-
-.footer-note { text-align: center; font-size: 8.5px; color: #94a3b8; margin-top: 14px; font-weight: 500; letter-spacing: 0.4px; }
-</style></head><body>
-<div class="pg">
-
-<div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
-<h1>${schoolInfo?.name || "School Name"}</h1>
-<p class="ad">${schoolInfo?.address || ""}${schoolInfo?.phone ? " &bull; Phone: " + schoolInfo.phone : ""}${schoolInfo?.email ? " &bull; " + schoolInfo.email : ""}</p>
-</div>
-
-<div class="tbar">
-<div class="badge-title">Weekly Class Schedule</div>
-<div class="badge-scope">${title}</div>
-<div class="badge-meta">Issued: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</div>
-</div>
-
-<table>
-<thead><tr><th class="day-th">Day</th>${headerCells}</tr></thead>
-<tbody>${bodyRows}</tbody>
-</table>
-
-<table class="sigs">
-<tr>
-<td><div class="sigb">Class Teacher</div></td>
-<td><div class="sigb">Academic In-Charge</div></td>
-<td><div class="sigb">Principal / Headmaster</div></td>
-</tr>
-</table>
-
-<div class="footer-note">Computer Generated Official Schedule &bull; Valid Without Manual Signature</div>
-</div>
-</body></html>`;
+        const html = wrapInPrintHtml({
+            title: `Class_Routine_${viewMode === "class" ? `${selectedClassName}_${selectedSectionName}` : getName(teachers, selectedTeacher)}`,
+            body: bodyContent,
+            orientation: "landscape"
+        });
 
         printHtml(html);
     };

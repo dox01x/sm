@@ -3,6 +3,14 @@
 import { useEffect, useState, useCallback } from "react";
 import { printHtml } from "@/lib/print-utils";
 import { escapeHtml } from "@/lib/utils";
+import {
+    renderFullHeader,
+    renderDocTitle,
+    renderMetaRow,
+    renderSignatureBlocks,
+    renderDocFooter,
+    wrapInPrintHtml
+} from "@/lib/print-document-builder";
 import type { Notice } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -112,49 +120,73 @@ export default function NoticeBoardPage() {
 
     const handlePrintNotice = (n: Notice) => {
         void (async () => {
-        let school: { name?: string; address?: string; phone?: string; email?: string } | null = null;
-        try {
-            const res = await fetch("/api/school-info");
-            const json = await res.json();
-            if (json?.success && json.data) school = json.data;
-        } catch {
-            school = null;
-        }
+            let school: { name?: string; address?: string; phone?: string; email?: string; logo_url?: string; website?: string; eiin?: string; school_code?: string; estd?: string } | null = null;
+            try {
+                const res = await fetch("/api/school-info");
+                const json = await res.json();
+                if (json?.success && json.data) school = json.data;
+            } catch {
+                school = null;
+            }
 
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(n.title)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<style>
-@page{size:A4 portrait;margin:15mm}
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Poppins',sans-serif;color:#1a202c;line-height:1.7}
-.school{text-align:center;border-bottom:2px solid #1a365d;padding-bottom:10px;margin-bottom:14px}
-.school .name{font-size:18px;color:#0f172a;font-weight:800;letter-spacing:.2px}
-.school .line{font-size:11px;color:#475569;margin-top:2px}
-.header{text-align:center;margin:10px 0 16px 0}
-.header h1{font-size:16px;color:#1a365d;letter-spacing:2px}
-.meta{display:flex;justify-content:space-between;font-size:11px;color:#718096;margin-bottom:16px}
-.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
-.title{font-size:20px;font-weight:700;margin-bottom:12px;color:#2d3748}
-.content{font-size:13px;white-space:pre-wrap;color:#4a5568}
-.footer{margin-top:40px;border-top:1px solid #e2e8f0;padding-top:12px;text-align:center;font-size:10px;color:#a0aec0}
-</style></head><body>
-<div class="school">
-  <div class="name">${escapeHtml(school?.name ? school.name : "School")}</div>
-  ${school?.address ? `<div class="line">${escapeHtml(school.address)}</div>` : ``}
-  <div class="line">
-    ${school?.phone ? `Phone: ${escapeHtml(school.phone)}` : ``}
-    ${school?.phone && school?.email ? ` &nbsp; • &nbsp; ` : ``}
-    ${school?.email ? `Email: ${escapeHtml(school.email)}` : ``}
-  </div>
-</div>
-<div class="header"><h1>NOTICE</h1></div>
-<div class="meta"><span>Date: ${(() => { const _d = new Date(n.created_at); return `${_d.getDate().toString().padStart(2,'0')}/${(_d.getMonth()+1).toString().padStart(2,'0')}/${_d.getFullYear()}`; })()}</span><span>Audience: ${escapeHtml(n.audience.charAt(0).toUpperCase() + n.audience.slice(1))}</span></div>
-<div class="title">${escapeHtml(n.title)}</div>
-<div class="content">${escapeHtml(n.content)}</div>
-<div class="footer">This is a system-generated notice.</div>
-</body></html>`;
+            const noticeDate = new Date(n.created_at);
+            const dateStr = !isNaN(noticeDate.getTime())
+                ? noticeDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
+                : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
 
-        printHtml(html);
+            const refNo = `REF: ${new Date().getFullYear()}/NOT-${n.id.substring(0, 6).toUpperCase()}`;
+            const audienceText = n.audience.charAt(0).toUpperCase() + n.audience.slice(1);
+
+            const headerHtml = renderFullHeader(school);
+            const metaHtml = renderMetaRow({
+                serialNo: refNo,
+                date: dateStr,
+                rightExtra: `Audience: ${audienceText}`
+            });
+            const titleHtml = renderDocTitle("OFFICIAL NOTICE", n.priority !== "normal" ? `Priority: ${n.priority.toUpperCase()}` : undefined);
+            const sigHtml = renderSignatureBlocks([
+                { title: "Head Teacher / Principal", showSealCircle: true }
+            ]);
+            const footerHtml = renderDocFooter({
+                docNo: refNo,
+                timestamp: new Date().toLocaleString(),
+                website: school?.website
+            });
+
+            const bodyHtml = `
+                <div class="pd-page">
+                    ${headerHtml}
+                    ${metaHtml}
+                    ${titleHtml}
+
+                    <div style="margin: 18px 0 12px 0; font-size: 12pt; font-weight: 700; color: var(--p-ink); border-bottom: 0.5pt solid var(--p-hair); padding-bottom: 6px;">
+                        Subject: ${escapeHtml(n.title)}
+                    </div>
+
+                    <div style="font-size: 10pt; font-weight: 600; color: var(--p-ink-2); margin-bottom: 16px;">
+                        Target Audience: All ${escapeHtml(audienceText)}
+                    </div>
+
+                    <div style="font-size: 11pt; line-height: 1.8; color: var(--p-ink); white-space: pre-wrap; margin-bottom: 40px; text-align: justify;">
+${escapeHtml(n.content)}
+                    </div>
+
+                    <div style="margin-top: 50px;">
+                        ${sigHtml}
+                    </div>
+
+                    <div style="margin-top: 30px;">
+                        ${footerHtml}
+                    </div>
+                </div>
+            `;
+
+            const fullHtml = wrapInPrintHtml({
+                title: `Notice - ${n.title}`,
+                orientation: "portrait",
+                body: bodyHtml
+            });
+            printHtml(fullHtml);
         })();
     };
 

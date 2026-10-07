@@ -5,22 +5,32 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded border px-2 py-0.5 text-[11px] font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[2px] transition-colors overflow-hidden leading-tight",
+  "inline-flex items-center justify-center rounded-[4px] border px-2 h-[24px] text-[13px] font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none transition-none overflow-hidden leading-none select-none tracking-normal",
   {
     variants: {
       variant: {
-        default: "bg-muted text-foreground border-border",
+        default:
+          "bg-[#EEECE6] text-[#4F5A56] border-[#D8D4C9]",
         secondary:
-          "bg-muted/60 text-muted-foreground border-border/60",
+          "bg-[#EEECE6] text-[#4F5A56] border-[#D8D4C9]",
+        neutral:
+          "bg-[#EEECE6] text-[#4F5A56] border-[#D8D4C9]",
         destructive:
-          "bg-error-soft text-destructive border-destructive/30",
+          "bg-[#FBE9E6] text-[#A32D22] border-[#EBBDB6]",
+        danger:
+          "bg-[#FBE9E6] text-[#A32D22] border-[#EBBDB6]",
         outline:
-          "border-border text-foreground bg-transparent",
-        ghost: "text-text-muted border-transparent",
-        link: "text-primary hover:opacity-80 border-transparent transition-opacity",
-        success: "bg-success-soft text-success border-success/30",
-        warning: "bg-warning-soft text-warning border-warning/30",
-        info: "bg-muted text-muted-foreground border-border",
+          "bg-white text-[#1C2321] border-[#CFC9BC]",
+        ghost:
+          "text-[#4F5A56] border-transparent bg-transparent",
+        link:
+          "text-[#155E47] border-transparent bg-transparent underline-offset-2 hover:underline",
+        success:
+          "bg-[#E6F1EA] text-[#1D6B3F] border-[#BBD8C5]",
+        warning:
+          "bg-[#FBF1DC] text-[#7A4F00] border-[#EBCF93]",
+        info:
+          "bg-[#E6EEF5] text-[#234E73] border-[#B9CCDD]",
       },
     },
     defaultVariants: {

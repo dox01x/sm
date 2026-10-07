@@ -388,13 +388,13 @@ export default function PaymentsPage() {
 
       {/* Print Receipt Dialog */}
       <Dialog open={showReceiptModal} onOpenChange={setShowReceiptModal}>
-        <DialogContent className="max-w-2xl p-6 rounded-2xl border-border bg-card">
+        <DialogContent className="w-[96vw] max-w-4xl sm:max-w-4xl p-6 rounded-2xl border-border bg-card">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold">Payment Receipt Preview</DialogTitle>
           </DialogHeader>
           {selectedReceipt && (
             <div className="space-y-4">
-              <div className="border border-border rounded-xl p-3 bg-white text-slate-800">
+              <div className="border border-border rounded-xl p-3 bg-white text-slate-800 overflow-x-auto">
                 <PrintReceipt data={selectedReceipt} format={receiptFormat} />
               </div>
               <DialogFooter className="flex gap-2 sm:justify-end">

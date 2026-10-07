@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, GraduationCap, Building2, Users } from "lucide-react";
+import { ArrowLeft, GraduationCap, Building2, Users, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
+import { printHtml } from "@/lib/print-utils";
+import { wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
+import { escapeHtml } from "@/lib/utils";
 
 export default function StudentDemographicsReportPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,6 +37,62 @@ export default function StudentDemographicsReportPage() {
     loadData();
   }, []);
 
+  const handlePrintReport = async () => {
+    const supabase = createClient();
+    const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+    const yearStr = String(new Date().getFullYear());
+    
+    const rowsHtml = classes.map((cls, idx) => `
+      <tr>
+        <td class="pd-text-center pd-mono" style="width: 14mm;">${idx + 1}</td>
+        <td style="font-weight: 600;">${escapeHtml(cls.name)}</td>
+        <td class="pd-num pd-mono" style="font-weight: 700; width: 35mm;">${cls.students?.length || 0}</td>
+      </tr>
+    `).join("");
+
+    const totalStudents = classes.reduce((sum, c) => sum + (c.students?.length || 0), 0);
+
+    const body = `
+      ${renderCompactHeader(school)}
+      ${renderDocTitle("STUDENT ENROLLMENT & DEMOGRAPHICS REPORT", `Academic Session: ${yearStr} • Total Enrolled Students: ${totalStudents}`)}
+      
+      <table class="pd-table" style="margin-top: 4mm; margin-bottom: 6mm;">
+        <thead>
+          <tr>
+            <th class="pd-text-center" style="width: 14mm;">Sl</th>
+            <th>Grade / Class Level</th>
+            <th class="pd-num" style="width: 35mm;">Enrolled Students</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+          <tr style="border-top: 1pt solid var(--p-rule); background: var(--p-fill);">
+            <td colspan="2" style="font-weight: 700; text-align: right;">Total Enrollment:</td>
+            <td class="pd-num pd-mono" style="font-weight: 800; font-size: 11pt; color: var(--p-accent);">${totalStudents}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      ${renderSignatureBlocks([
+        { title: "Academic In-Charge" },
+        { title: "Head Teacher / Principal", showSealCircle: true },
+      ])}
+
+      ${renderDocFooter({
+        docNo: `EnrollmentReport-${yearStr}`,
+        website: (school as any)?.website || "Official Institutional Academic Demographic Record",
+      })}
+    `;
+
+    const html = wrapInPrintHtml({
+      title: `Student_Enrollment_Report_${yearStr}`,
+      body,
+      orientation: "portrait",
+    });
+
+    printHtml(html);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -41,11 +100,16 @@ export default function StudentDemographicsReportPage() {
         title="Student Enrollment & Demographics"
         subtitle="Institutional enrollment statistics, grade distributions, and cohort capacity utilization."
         actions={
-          <Button asChild variant="outline" size="sm" className="rounded-xl gap-1.5 font-semibold">
-            <Link href="/reports">
-              <ArrowLeft className="w-4 h-4" /> All Reports
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={handlePrintReport} disabled={loading || classes.length === 0} className="gap-1.5 font-semibold">
+              <Printer className="w-4 h-4" /> Print Report
+            </Button>
+            <Button asChild variant="outline" size="sm" className="gap-1.5 font-semibold">
+              <Link href="/reports">
+                <ArrowLeft className="w-4 h-4" /> All Reports
+              </Link>
+            </Button>
+          </div>
         }
       />
 

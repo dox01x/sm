@@ -82,7 +82,7 @@ export function AttendanceWidgets({
           <div className="my-3 p-3.5 rounded-md bg-muted/25 border border-border">
             <div className="flex items-baseline justify-between mb-2">
               <div>
-                <span className="text-2xl sm:text-3xl font-semibold font-mono text-foreground tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-3xl font-bold font-mono text-foreground tracking-tight tabular-nums">
                   {today.present}
                 </span>
                 <span className="text-xs text-muted-foreground ml-1.5">
@@ -160,10 +160,10 @@ export function AttendanceWidgets({
                     <Line
                       type="monotone"
                       dataKey="rate"
-                      stroke="#0F766E"
+                      stroke="#155E47"
                       strokeWidth={2}
                       dot={false}
-                      activeDot={{ r: 3, stroke: "var(--background)", strokeWidth: 2 }}
+                      activeDot={{ r: 3, stroke: "#FFFFFF", strokeWidth: 2 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>

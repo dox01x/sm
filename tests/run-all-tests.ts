@@ -22,6 +22,7 @@ async function runAll() {
     { name: "Payment Security, Anti-Tampering & BOLA Tests", path: "./security/payment-security.test.ts" },
     { name: "10 End-to-End Production Scenarios Tests", path: "./integration/payment-production-scenarios.test.ts" },
     { name: "Academic Calculator Tests", path: "./unit/academic-calculator.test.ts" },
+    { name: "12 Comprehensive Academic Audit Scenarios", path: "./unit/academic-12-scenarios.test.ts" },
     { name: "Publish Results Validation Unit Tests", path: "./unit/publish-results.test.ts" },
     { name: "Guardian & Student Portal Auth & Scoping Tests", path: "./integration/portal-auth.test.ts" },
     { name: "Geo Address Parser & Formatter Unit Tests", path: "./unit/geo-address.test.ts" },

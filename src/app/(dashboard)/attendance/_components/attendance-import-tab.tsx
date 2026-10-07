@@ -348,20 +348,20 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
 
             {/* Import Results */}
             {lastImport && (
-                <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-none">
-                    <p className="text-sm font-bold text-foreground tracking-tight">Import Results</p>
+                <div className="rounded-lg border border-border bg-card p-4 space-y-3 shadow-none">
+                    <p className="text-sm font-semibold text-foreground tracking-tight">Import Results</p>
                     <div className="grid grid-cols-3 gap-3">
-                        <div className="rounded-xl border-0 bg-muted p-3 text-center">
-                            <p className="text-xl font-black text-foreground tabular-nums">{lastImport.imported_records}</p>
-                            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-0.5">Imported</p>
+                        <div className="rounded-md border border-border bg-muted/40 p-3 text-center">
+                            <p className="text-xl font-display font-semibold text-foreground tabular-nums">{lastImport.imported_records}</p>
+                            <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">Imported</p>
                         </div>
-                        <div className="rounded-xl border-0 bg-muted p-3 text-center">
-                            <p className="text-xl font-black text-foreground tabular-nums">{lastImport.matched_students_rows}</p>
-                            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-0.5">Matched</p>
+                        <div className="rounded-md border border-border bg-muted/40 p-3 text-center">
+                            <p className="text-xl font-display font-semibold text-foreground tabular-nums">{lastImport.matched_students_rows}</p>
+                            <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">Matched</p>
                         </div>
-                        <div className="rounded-xl border-0 bg-muted p-3 text-center">
-                            <p className="text-xl font-black text-muted-foreground/60 tabular-nums">{lastImport.skipped_rows}</p>
-                            <p className="text-[10px] text-muted-foreground/60 font-bold uppercase tracking-widest mt-0.5">Skipped</p>
+                        <div className="rounded-md border border-border bg-muted/40 p-3 text-center">
+                            <p className="text-xl font-display font-semibold text-muted-foreground/60 tabular-nums">{lastImport.skipped_rows}</p>
+                            <p className="text-[11px] text-muted-foreground/60 font-semibold uppercase tracking-wider mt-0.5">Skipped</p>
                         </div>
                     </div>
                     <div className="text-xs font-bold text-muted-foreground px-1">

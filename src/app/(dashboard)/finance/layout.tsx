@@ -18,15 +18,17 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
 
   if (!allowed) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center">
-        <div className="w-12 h-12 bg-destructive/10 rounded-xl flex items-center justify-center">
-          <ShieldAlert className="w-6 h-6 text-destructive" strokeWidth={1.5} />
-        </div>
-        <div>
-          <h1 className="text-lg font-semibold text-foreground">Access Denied</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-sm">
-            Finance Management is restricted to Admin and Accountant roles.
-          </p>
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
+        <div className="max-w-md w-full text-center space-y-4 bg-surface p-8 rounded-lg border border-border">
+          <div className="text-destructive flex items-center justify-center">
+            <ShieldAlert className="w-10 h-10" strokeWidth={1.5} />
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-xl font-serif font-bold text-foreground">Access Denied</h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Finance Management is restricted to Admin and Accountant roles.
+            </p>
+          </div>
         </div>
       </div>
     );

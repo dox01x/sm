@@ -3,6 +3,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
+import {
+    renderCompactHeader,
+    renderDocTitle,
+    renderDocFooter,
+    renderSignatureBlocks,
+    wrapInPrintHtml
+} from "@/lib/print-document-builder";
+import { escapeHtml } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -691,81 +699,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     }, [examSchedules, classes, subjects, routines, teachers]);
 
     const handlePrint = () => {
-        const totalRowsCount = printRows.reduce((acc, row) => acc + row.teachers.length, 0);
-
-        // Calculate available printable space
-        let rowHeight = 33;
-        let fontSize = 12.5;
-        let subFontSize = 11.5;
-        let cellPaddingY = 5;
-        const cellPaddingX = 8;
-        let headerFontSize = 12.5;
-        let headerPaddingY = 6;
-
-        if (totalRowsCount <= 28) {
-            const targetTableHeight = 792;
-            const calculatedHeight = Math.floor(targetTableHeight / Math.max(1, totalRowsCount));
-            rowHeight = Math.min(59, Math.max(26, calculatedHeight));
-
-            if (rowHeight >= 48) {
-                fontSize = 14;
-                subFontSize = 13;
-                cellPaddingY = 9;
-                headerFontSize = 14;
-                headerPaddingY = 8;
-            } else if (rowHeight >= 38) {
-                fontSize = 13.5;
-                subFontSize = 12.5;
-                cellPaddingY = 7;
-                headerFontSize = 13.5;
-                headerPaddingY = 7;
-            } else if (rowHeight >= 31) {
-                fontSize = 12.5;
-                subFontSize = 11.5;
-                cellPaddingY = 5;
-                headerFontSize = 12.5;
-                headerPaddingY = 6;
-            } else {
-                fontSize = 11.5;
-                subFontSize = 10.5;
-                cellPaddingY = 3.5;
-                headerFontSize = 11.5;
-                headerPaddingY = 5;
-            }
-        } else {
-            rowHeight = 33;
-            fontSize = 12;
-            subFontSize = 11;
-            cellPaddingY = 4.5;
-            headerFontSize = 12;
-            headerPaddingY = 5.5;
-        }
-
-        const thStyle = `border:1.5px solid #000;padding:${headerPaddingY}px ${cellPaddingX}px;text-align:center;font-weight:800;background:#f8fafc;font-size:${headerFontSize}px`;
-        const tdBaseStyle = `border:1px solid #000;padding:${cellPaddingY}px ${cellPaddingX}px;vertical-align:middle;font-size:${fontSize}px;line-height:1.3;`;
-        const tdSubStyle = `border:1px solid #000;padding:${cellPaddingY}px ${cellPaddingX}px;vertical-align:middle;font-size:${subFontSize}px;line-height:1.35;`;
-
-        // Build table rows HTML
-        let tableRowsHtml = "";
-        if (printRows.length > 0) {
-            printRows.forEach((row, roomIdx) => {
-                row.teachers.forEach((teacher, tIdx) => {
-                    tableRowsHtml += "<tr>";
-                    if (tIdx === 0) {
-                        tableRowsHtml += `<td style="${tdBaseStyle};text-align:center;font-weight:700" rowspan="${row.teachers.length}">${roomIdx + 1}</td>`;
-                        tableRowsHtml += `<td style="${tdBaseStyle};text-align:center;font-weight:800;font-size:${fontSize + 1}px" rowspan="${row.teachers.length}">${row.roomName}</td>`;
-                        tableRowsHtml += `<td style="${tdSubStyle}" rowspan="${row.teachers.length}">${row.classText}</td>`;
-                        tableRowsHtml += `<td style="${tdSubStyle}" rowspan="${row.teachers.length}">${row.subjectText}</td>`;
-                    }
-                    tableRowsHtml += `<td style="${tdBaseStyle};font-weight:600;height:${rowHeight}px">${teacher.name}</td>`;
-                    tableRowsHtml += `<td style="border:1px solid #000;padding:${cellPaddingY}px ${cellPaddingX}px;vertical-align:middle;width:145px;height:${rowHeight}px"></td>`;
-                    tableRowsHtml += "</tr>";
-                });
-            });
-        } else {
-            tableRowsHtml = `<tr><td colspan="6" style="border:1px solid #000;padding:12px;text-align:center;font-size:${fontSize}px">No duties assigned</td></tr>`;
-        }
-
         const dateObj = new Date(selectedDate + 'T00:00:00');
         const dayName = !isNaN(dateObj.getTime())
             ? dateObj.toLocaleDateString('en-GB', { weekday: 'long' })
@@ -775,87 +708,80 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             : selectedDate;
 
         const currentShiftName = getShiftName(selectedShift);
-        const shiftTimeFormatted = shiftTimes[0] && shiftTimes[1] ? `${formatTime(shiftTimes[0])} &mdash; ${formatTime(shiftTimes[1])}` : "";
-        const subheaderParts = [
-            selectedExamName,
-            currentShiftName,
-            shiftTimeFormatted
-        ].filter(Boolean);
-        const subheaderHtml = subheaderParts.join(" &bull; ");
+        const shiftTimeFormatted = shiftTimes[0] && shiftTimes[1] ? `${formatTime(shiftTimes[0])} — ${formatTime(shiftTimes[1])}` : "";
 
-        const html = `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>Exam Hall Guard Duty List</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            color: #000;
-            padding: 0;
-            background: #fff;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
+        // Build table rows HTML
+        let tableRowsHtml = "";
+        if (printRows.length > 0) {
+            printRows.forEach((row, roomIdx) => {
+                row.teachers.forEach((teacher, tIdx) => {
+                    tableRowsHtml += "<tr>";
+                    if (tIdx === 0) {
+                        tableRowsHtml += `<td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;" rowspan="${row.teachers.length}">${(roomIdx + 1).toString().padStart(2, '0')}</td>`;
+                        tableRowsHtml += `<td style="text-align: center; font-weight: 800; font-size: 11pt; color: var(--p-ink);" rowspan="${row.teachers.length}">${escapeHtml(row.roomName)}</td>`;
+                        tableRowsHtml += `<td rowspan="${row.teachers.length}">${row.classText}</td>`;
+                        tableRowsHtml += `<td rowspan="${row.teachers.length}">${row.subjectText}</td>`;
+                    }
+                    tableRowsHtml += `<td style="font-weight: 600; color: var(--p-ink);">${escapeHtml(teacher.name)}</td>`;
+                    tableRowsHtml += `<td style="width: 140px; border-bottom: 0.5pt dashed var(--p-hair);"></td>`;
+                    tableRowsHtml += "</tr>";
+                });
+            });
+        } else {
+            tableRowsHtml = `<tr><td colspan="6" style="padding: 16px; text-align: center; color: var(--p-ink-3);">No duties assigned for this session</td></tr>`;
         }
-        @page {
-            size: A4 portrait;
-            margin: 8mm 10mm 6mm 10mm;
-        }
-        @media print {
-            body { padding: 0; }
-            thead { display: table-header-group; }
-            tr { page-break-inside: avoid; }
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-    </style>
-</head>
-<body>
-    <!-- School Header -->
-    <div style="text-align:center;margin-bottom:8px">
-        <h1 style="font-size:22px;font-weight:900;text-transform:uppercase;letter-spacing:0.6px;margin:0;line-height:1.2;color:#000">${schoolInfo?.name || "School Name"}</h1>
-        <p style="font-size:11.5px;font-weight:500;color:#333;margin-top:2px">${schoolInfo?.address || ""} ${schoolInfo?.phone ? "• " + schoolInfo.phone : ""}</p>
-    </div>
 
-    <!-- Report Header Bar -->
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:5px;margin-bottom:10px">
-        <div>
-            <div style="font-size:22px;font-weight:900;text-transform:uppercase;letter-spacing:-0.2px;line-height:1.1;color:#000;margin-bottom:3px">HALL GUARD DUTY</div>
-            <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#000">${subheaderHtml}</div>
-        </div>
-        <div style="text-align:right">
-            <div style="font-size:20px;font-weight:900;color:#000;line-height:1.1;margin-bottom:3px">${dayName}</div>
-            <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#000">${formattedDateStr}</div>
-        </div>
-    </div>
+        const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
+        const shiftInfoText = currentShiftName
+            ? ` • ${currentShiftName}${shiftTimeFormatted ? ` (${shiftTimeFormatted})` : ''}`
+            : '';
+        const titleHtml = renderDocTitle("EXAMINATION HALL GUARD DUTY ROSTER", `${selectedExamName} • ${dayName}, ${formattedDateStr}${shiftInfoText}`);
 
-    <!-- Duty Table -->
-    <table>
-        <thead>
-            <tr>
-                <th style="${thStyle};width:50px">Sl. No.</th>
-                <th style="${thStyle};width:85px">Hall / Room</th>
-                <th style="${thStyle}">Class (Section)</th>
-                <th style="${thStyle}">Subject</th>
-                <th style="${thStyle}">Invigilator Name</th>
-                <th style="${thStyle};width:145px">Signature</th>
-            </tr>
-        </thead>
-        <tbody>${tableRowsHtml}</tbody>
-    </table>
+        const bodyHtml = `
+            <div class="pd-page">
+                ${headerHtml}
+                ${titleHtml}
 
-    <!-- Footer -->
-    <div style="text-align:center;font-size:10px;color:#333;margin-top:12px;font-weight:600;letter-spacing:0.5px">
-        <p>Computer generated on ${new Date().toLocaleDateString('en-GB')}. No signature required.</p>
-    </div>
-</body>
-</html>`;
+                <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 45px; text-align: center;">Sl.</th>
+                            <th style="width: 80px; text-align: center;">Hall</th>
+                            <th style="width: 20%;">Class (Section)</th>
+                            <th style="width: 25%;">Subject</th>
+                            <th style="width: 28%;">Invigilator Name</th>
+                            <th style="width: 140px; text-align: center;">Signature</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tableRowsHtml}
+                    </tbody>
+                </table>
 
-        printHtml(html);
+                <div style="margin-top: 14px; text-align: right; font-family: var(--p-font-serif); font-size: 8pt; color: var(--p-ink-3);">
+                    Valid without physical signature
+                </div>
+            </div>
+        `;
+
+        const fullHtml = wrapInPrintHtml({
+            title: `Hall Guard Duty - ${formattedDateStr}`,
+            orientation: "portrait",
+            body: bodyHtml,
+            extraCss: `
+                .pd-header-compact {
+                    justify-content: center !important;
+                    text-align: center !important;
+                }
+                .pd-doc-subtitle {
+                    font-size: 11pt !important;
+                    font-weight: 700 !important;
+                    color: var(--p-ink) !important;
+                    margin-top: 1.5mm !important;
+                }
+            `
+        });
+        printHtml(fullHtml);
     };
 
     const handlePrintTotalDutyCounts = () => {
@@ -905,259 +831,94 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             const amount = t.count * examDutyRate;
             return `
                 <tr>
-                    <td class="text-center font-mono">${(index + 1).toString().padStart(2, "0")}</td>
-                    <td class="font-bold teacher-name">${t.name}${t.isGuest ? ' <span style="font-size:9px;color:#b45309;font-weight:700;background:#fef3c7;padding:1px 4px;border-radius:3px;">(Guest)</span>' : ''}</td>
-                    <td class="teacher-designation">${t.designation}</td>
-                    <td class="text-center font-mono">${t.phone}</td>
-                    <td class="text-center font-mono font-bold">${t.count}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${(index + 1).toString().padStart(2, "0")}</td>
+                    <td style="font-weight: 600; color: var(--p-ink);">${escapeHtml(t.name)}${t.isGuest ? ' <span style="font-size: 8pt; color: var(--p-accent); font-weight: 700; border: 0.5pt solid var(--p-accent); padding: 1px 4px; border-radius: 3px;">Guest</span>' : ''}</td>
+                    <td style="text-align: center; font-weight: 700; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${t.count}</td>
                     ${hasRate ? `
-                    <td class="text-center font-mono font-bold">${examDutyRate}</td>
-                    <td class="text-right font-mono font-bold">${amount.toLocaleString()}</td>
+                    <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${examDutyRate}</td>
+                    <td style="text-align: right; font-weight: 700; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${amount.toLocaleString()}</td>
                     ` : ""}
-                    <td class="sig-cell"></td>
+                    <td style="width: 140px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
                 </tr>
             `;
         }).join("");
 
-        const reportTitle = hasRate ? "TOTAL DUTY & REMUNERATION BILL" : "TOTAL DUTY SUMMARY";
+        const reportTitle = hasRate ? "EXAMINATION DUTY & REMUNERATION BILL" : "EXAMINATION DUTY SUMMARY";
 
-        const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>${reportTitle} - ${selectedExamName}</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            color: #0f172a;
-            background: #ffffff;
-            font-size: 12px;
-            line-height: 1.4;
-            padding: 5mm 8mm;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }
-        @page {
-            size: A4 portrait;
-            margin: 5mm 6mm;
-        }
-        
-        .school-title {
-            font-size: 21px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #0f172a;
-            margin: 0;
-            line-height: 1.2;
-        }
-        .school-subtitle {
-            font-size: 11.5px;
-            color: #475569;
-            margin-top: 2px;
-        }
+        const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
+        const titleHtml = renderDocTitle(reportTitle, `${selectedExamName}${examDateRangeText ? ` • ${examDateRangeText}` : ""}`);
+        const sigHtml = renderSignatureBlocks([
+            { title: "Prepared By" },
+            { title: "Exam Controller" },
+            { title: "Principal / Headmaster", showSealCircle: true }
+        ]);
+        const footerHtml = renderDocFooter({
+            docNo: `DUTY-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
+            timestamp: new Date().toLocaleString(),
+            website: (schoolInfo as any)?.website
+        });
 
-        .report-header-center {
-            text-align: center;
-            margin: 3px 0 12px 0;
-            border-bottom: 1.5px solid #0f172a;
-            padding-bottom: 7px;
-        }
-        .report-exam-title {
-            font-size: 16.5px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: #0f172a;
-            margin-bottom: 2px;
-        }
-        .report-exam-dates {
-            font-size: 11.5px;
-            font-weight: 600;
-            color: #475569;
-            margin-bottom: 3px;
-        }
-        .report-doc-title {
-            font-size: 13.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.7px;
-            color: #334155;
-            margin-bottom: 3px;
-        }
+        const bodyHtml = `
+            <div class="pd-page">
+                ${headerHtml}
+                ${titleHtml}
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 11.5px;
-            margin-bottom: 18px;
-        }
-        th {
-            background: #f1f5f9;
-            color: #0f172a;
-            font-weight: 700;
-            text-transform: uppercase;
-            font-size: 10.5px;
-            letter-spacing: 0.5px;
-            padding: 6px 7px;
-            border: 1px solid #94a3b8;
-            text-align: left;
-            white-space: nowrap;
-        }
-        th.text-center, td.text-center {
-            text-align: center;
-            white-space: nowrap;
-        }
-        th.text-right, td.text-right {
-            text-align: right;
-            white-space: nowrap;
-        }
-        td {
-            padding: 5px 7px;
-            border: 1px solid #cbd5e1;
-            vertical-align: middle;
-            color: #1e293b;
-            white-space: nowrap;
-        }
-        td.teacher-name {
-            white-space: nowrap;
-            font-weight: 600;
-        }
-        td.teacher-designation {
-            white-space: nowrap;
-        }
-        tr:nth-child(even) td {
-            background: #fbfcfe;
-        }
-        .font-mono {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        }
-        .font-bold {
-            font-weight: 600;
-        }
-        tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .footer-row td {
-            background: #f1f5f9 !important;
-            font-weight: 800;
-            font-size: 12px;
-            border-top: 2px solid #0f172a;
-            color: #0f172a;
-        }
+                <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 45px; text-align: center;">Sl.</th>
+                            <th>Teacher Name</th>
+                            <th style="width: 90px; text-align: center;">Duties</th>
+                            ${hasRate ? `
+                            <th style="width: 100px; text-align: right;">Rate (BDT)</th>
+                            <th style="width: 120px; text-align: right;">Amount (BDT)</th>
+                            ` : ""}
+                            <th style="width: 140px; text-align: center;">Signature</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tableRowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="pd-total-row">
+                            <td colspan="2" style="text-align: right; padding-right: 12px;">GRAND TOTAL</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${totalDuties}</td>
+                            ${hasRate ? `
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">—</td>
+                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${grandTotalAmount.toLocaleString()}</td>
+                            ` : ""}
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
 
-        .signatures {
-            width: 100%;
-            margin-top: 30px;
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .sig-table {
-            width: 100%;
-            border-collapse: collapse;
-            border: none;
-        }
-        .sig-table td {
-            border: none;
-            background: transparent !important;
-            text-align: center;
-            padding: 0 15px;
-            vertical-align: top;
-        }
-        .sig-line {
-            width: 150px;
-            margin: 0 auto;
-            border-top: 1.5px solid #0f172a;
-            padding-top: 5px;
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #0f172a;
-        }
+                <div style="margin-top: 32px;">
+                    ${sigHtml}
+                </div>
+                <div style="margin-top: 16px;">
+                    ${footerHtml}
+                </div>
+            </div>
+        `;
 
-        .print-footer {
-            margin-top: 12px;
-            text-align: center;
-            font-size: 8.5px;
-            color: #94a3b8;
-            border-top: 1px dashed #cbd5e1;
-            padding-top: 5px;
-            letter-spacing: 0.3px;
-        }
-    </style>
-</head>
-<body>
-    <!-- School Header -->
-    <div style="text-align:center;margin-bottom:14px">
-        <h1 style="font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px;margin:0;line-height:1.2;color:#000">${schoolInfo?.name || "School Name"}</h1>
-        <p style="font-size:11px;font-weight:500;color:#222;margin-top:2px">${schoolInfo?.address || ""} ${schoolInfo?.phone ? "• " + schoolInfo.phone : ""}</p>
-    </div>
-
-    <!-- Report Header Bar -->
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #000;padding-bottom:8px;margin-bottom:16px">
-        <div>
-            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">${reportTitle}</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${selectedExamName}${examDateRangeText ? ` &bull; ${examDateRangeText}` : ""}${hasRate ? ` &bull; Rate: Tk ${examDutyRate}/Duty` : ""}</div>
-        </div>
-        <div style="text-align:right">
-            <div style="font-size:22px;font-weight:900;color:#000;line-height:1.1;margin-bottom:4px">${new Date().toLocaleDateString('en-GB', { weekday: 'long' })}</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()}</div>
-        </div>
-    </div>
-
-    <!-- Duty Table -->
-    <table>
-        <thead>
-            <tr>
-                <th style="width: 36px" class="text-center">Sl.</th>
-                <th style="white-space: nowrap;">Teacher Name</th>
-                <th style="white-space: nowrap;">Designation</th>
-                <th style="width: 100px" class="text-center">Contact</th>
-                <th style="width: 85px" class="text-center">Duties</th>
-                ${hasRate ? `
-                <th style="width: 75px" class="text-center">Rate (Tk)</th>
-                <th style="width: 95px" class="text-right">Amount (Tk)</th>
-                ` : ""}
-                <th style="width: 120px" class="sig-cell text-center">Signature</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${tableRowsHtml}
-            <tr class="footer-row">
-                <td colspan="4" class="text-right font-bold" style="padding-right: 12px;">GRAND TOTAL</td>
-                <td class="text-center font-mono font-bold" style="font-size: 13px;">${totalDuties}</td>
-                ${hasRate ? `
-                <td class="text-center font-mono font-bold">—</td>
-                <td class="text-right font-mono font-bold" style="font-size: 13px;">${grandTotalAmount.toLocaleString()}</td>
-                ` : ""}
-                <td></td>
-            </tr>
-        </tbody>
-    </table>
-
-    <!-- Signature Block -->
-    <div class="signatures">
-        <table class="sig-table">
-            <tr>
-                <td><div class="sig-line">Prepared By</div></td>
-                <td><div class="sig-line">Exam Controller</div></td>
-                <td><div class="sig-line">Principal / Headmaster</div></td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- Footer Note -->
-    <div class="print-footer">
-        Computer Generated Official Duty Report • ${schoolInfo?.name || "School"} Result & Exam Management System
-    </div>
-</body>
-</html>`;
-
-        printHtml(html);
+        const fullHtml = wrapInPrintHtml({
+            title: `${reportTitle} - ${selectedExamName}`,
+            orientation: "portrait",
+            body: bodyHtml,
+            extraCss: `
+                .pd-header-compact {
+                    justify-content: center !important;
+                    text-align: center !important;
+                }
+                .pd-doc-subtitle {
+                    font-size: 11pt !important;
+                    font-weight: 700 !important;
+                    color: var(--p-ink) !important;
+                    margin-top: 1.5mm !important;
+                }
+            `
+        });
+        printHtml(fullHtml);
     };
 
     // Print Individual Teacher Duty Slip
@@ -1184,160 +945,85 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             const dayName = !isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString('en-GB', { weekday: 'long' }) : '—';
             return `
                 <tr>
-                    <td style="border:1px solid #000;padding:6px 8px;text-align:center;font-family:monospace;font-weight:600">${d.sl.toString().padStart(2, '0')}</td>
-                    <td style="border:1px solid #000;padding:6px 8px;font-weight:700">${formatDate(d.date)}</td>
-                    <td style="border:1px solid #000;padding:6px 8px;text-align:center">${dayName}</td>
-                    <td style="border:1px solid #000;padding:6px 8px;text-align:center">
-                        <div style="font-weight:700">${getShiftName(d.startTime + '||' + d.endTime)}</div>
-                        <div style="font-size:10px;color:#475569;font-family:monospace">(${formatTime(d.startTime)} — ${formatTime(d.endTime)})</div>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${d.sl.toString().padStart(2, '0')}</td>
+                    <td style="font-weight: 700;">${formatDate(d.date)}</td>
+                    <td style="text-align: center;">${dayName}</td>
+                    <td style="text-align: center;">
+                        <div style="font-weight: 700;">${escapeHtml(getShiftName(d.startTime + '||' + d.endTime))}</div>
+                        <div style="font-size: 8pt; color: var(--p-ink-2); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">(${formatTime(d.startTime)} — ${formatTime(d.endTime)})</div>
                     </td>
-                    <td style="border:1px solid #000;padding:6px 8px;text-align:center;font-weight:700;font-size:13px">${d.roomName}</td>
-                    <td style="border:1px solid #000;padding:6px 8px;width:120px"></td>
+                    <td style="text-align: center; font-weight: 700; font-size: 11pt; color: var(--p-ink);">${escapeHtml(d.roomName)}</td>
+                    <td style="width: 110px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
                 </tr>
             `;
         }).join('');
 
-        const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Teacher Duty Schedule - ${t.name}</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            color: #000;
-            background: #fff;
-            padding: 20px 40px;
-            font-size: 12px;
-            line-height: 1.4;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }
-        @page { size: A4 portrait; margin: 10mm; }
-        @media print { body { padding: 20px; } }
-        .school-title {
-            font-size: 18px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .meta-grid {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 14px;
-            font-size: 11.5px;
-            background: #f8fafc;
-            padding: 8px 12px;
-            border: 1px solid #000;
-            border-radius: 4px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 11.5px;
-            margin-bottom: 20px;
-        }
-        th {
-            background: #f1f5f9;
-            padding: 7px 8px;
-            border: 1px solid #000;
-            font-size: 10.5px;
-            text-transform: uppercase;
-            font-weight: 700;
-        }
-        td {
-            padding: 6px 8px;
-            border: 1px solid #000;
-        }
-        .sig-section {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 40px;
-            padding: 0 10px;
-        }
-        .sig-box {
-            text-align: center;
-            width: 140px;
-            border-top: 1.5px solid #000;
-            padding-top: 4px;
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-        .print-footer {
-            margin-top: 20px;
-            text-align: center;
-            font-size: 9.5px;
-            color: #666;
-            border-top: 1px dashed #999;
-            padding-top: 6px;
-        }
-    </style>
-</head>
-<body>
-    <!-- School Header -->
-    <div style="text-align:center;margin-bottom:14px">
-        <h1 style="font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px;margin:0;line-height:1.2;color:#000">${schoolInfo?.name || "School Name"}</h1>
-        <p style="font-size:11px;font-weight:500;color:#222;margin-top:2px">${schoolInfo?.address || ""} ${schoolInfo?.phone ? "• " + schoolInfo.phone : ""}</p>
-    </div>
+        const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
+        const titleHtml = renderDocTitle("TEACHER DUTY SCHEDULE & VOUCHER", `${selectedExamName}${examDateRangeText ? ` • ${examDateRangeText}` : ""}`);
+        const sigHtml = renderSignatureBlocks([
+            { title: "Teacher's Signature" },
+            { title: "Exam Controller" },
+            { title: "Head of Institute", showSealCircle: true }
+        ]);
+        const footerHtml = renderDocFooter({
+            docNo: `SLIP-${t.name.toUpperCase().replace(/\s+/g, '-')}`,
+            timestamp: new Date().toLocaleString(),
+            website: (schoolInfo as any)?.website
+        });
 
-    <!-- Report Header Bar -->
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #000;padding-bottom:8px;margin-bottom:14px">
-        <div>
-            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">DUTY SCHEDULE ${hasRate ? "&amp; BILL" : ""}</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${selectedExamName}${examDateRangeText ? ` &bull; ${examDateRangeText}` : ""}</div>
-        </div>
-        <div style="text-align:right">
-            <div style="font-size:22px;font-weight:900;color:#000;line-height:1.1;margin-bottom:4px">${new Date().toLocaleDateString('en-GB', { weekday: 'long' })}</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()}</div>
-        </div>
-    </div>
+        const bodyHtml = `
+            <div class="pd-page">
+                ${headerHtml}
+                ${titleHtml}
 
-    <div class="meta-grid">
-        <div>
-            <div>Teacher Name: <strong>${t.name}</strong></div>
-            <div>Designation: <strong>${t.designation || "—"}</strong></div>
-            <div>Contact: <strong>${t.phone || "—"}</strong></div>
-        </div>
-        <div style="text-align:right">
-            <div>Total Assigned Duties: <strong style="font-size:13px">${teacherDuties.length}</strong></div>
-            ${hasRate ? `<div>Rate per Duty: <strong>BDT ${examDutyRate}</strong></div>` : ""}
-            ${hasRate ? `<div>Total Remuneration: <strong style="font-size:13px;color:#000">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ""}
-            <div>Report Date: <strong>${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</strong></div>
-        </div>
-    </div>
+                <div class="pd-meta-row" style="margin-bottom: 12px; background: var(--p-fill); padding: 10px 14px; border: 0.5pt solid var(--p-hair); border-radius: 4px;">
+                    <div>
+                        <div>Teacher: <strong style="color: var(--p-ink); font-size: 11pt;">${escapeHtml(t.name)}</strong></div>
+                        <div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Designation: <strong>${escapeHtml(t.designation || "—")}</strong> &nbsp;|&nbsp; Contact: <strong>${escapeHtml(t.phone || "—")}</strong></div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div>Total Duties: <strong style="color: var(--p-ink); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-size: 12pt;">${teacherDuties.length}</strong></div>
+                        ${hasRate ? `<div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Rate: BDT ${examDutyRate} &nbsp;|&nbsp; Total: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ''}
+                    </div>
+                </div>
 
-    <table>
-        <thead>
-            <tr>
-                <th style="width:40px;text-align:center">Sl.</th>
-                <th style="width:110px">Exam Date</th>
-                <th style="width:90px;text-align:center">Day</th>
-                <th style="width:140px;text-align:center">Shift / Time</th>
-                <th style="text-align:center">Assigned Hall / Room</th>
-                <th style="width:110px;text-align:center">Signature</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${dutyRowsHtml}
-        </tbody>
-    </table>
+                <table class="pd-table" style="margin-bottom: 16px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px; text-align: center;">Sl.</th>
+                            <th style="width: 120px;">Exam Date</th>
+                            <th style="width: 90px; text-align: center;">Day</th>
+                            <th style="width: 150px; text-align: center;">Shift / Time</th>
+                            <th style="text-align: center;">Assigned Hall / Room</th>
+                            <th style="width: 110px; text-align: center;">Signature</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${dutyRowsHtml}
+                    </tbody>
+                </table>
 
-    <div class="sig-section">
-        <div class="sig-box">Teacher's Signature</div>
-        <div class="sig-box">Exam Controller</div>
-        <div class="sig-box">Head of Institute</div>
-    </div>
+                <div style="margin-top: 32px;">
+                    ${sigHtml}
+                </div>
+                <div style="margin-top: 16px;">
+                    ${footerHtml}
+                </div>
+            </div>
+        `;
 
-    <div class="print-footer">
-        Official Teacher Duty Schedule • ${schoolInfo?.name || "School"}
-    </div>
-</body>
-</html>`;
-
-        printHtml(html);
+        const fullHtml = wrapInPrintHtml({
+            title: `Teacher Duty Schedule - ${t.name}`,
+            orientation: "portrait",
+            body: bodyHtml,
+            extraCss: `
+                .pd-header-compact {
+                    justify-content: center !important;
+                    text-align: center !important;
+                }
+            `
+        });
+        printHtml(fullHtml);
     };
 
     const selectedExamName = exams.find(e => e.id === selectedExam)?.name || "";
@@ -1372,13 +1058,13 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
             const classText = detail.seatedClasses.length > 0
                 ? detail.seatedClasses.map(sc =>
-                    `${sc.class_name}${sc.section_name ? ` (${sc.section_name})` : ""}`
+                    `${escapeHtml(sc.class_name)}${sc.section_name ? ` (${escapeHtml(sc.section_name)})` : ""}`
                 ).join("<br />")
                 : "—";
 
             const subjectText = detail.examSubjects.length > 0
                 ? detail.examSubjects.map(es => {
-                    return `${es.class_name}: ${es.subject_name}`;
+                    return `${escapeHtml(es.class_name)}: ${escapeHtml(es.subject_name)}`;
                 }).join("<br />")
                 : "—";
 
@@ -1406,27 +1092,27 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
                 <Select value={selectedExam} onValueChange={setSelectedExam}>
-                    <SelectTrigger className="w-full sm:w-[200px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[200px] h-9.5 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
                         <SelectValue placeholder="Select Exam" />
                     </SelectTrigger>
                     <SelectContent className="rounded-md border-border shadow-md">
-                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-sm text-xs">{e.name}</SelectItem>)}
+                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-sm">{e.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedDate} onValueChange={setSelectedDate} disabled={!selectedExam || availableDates.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[180px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[180px] h-9.5 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
                         <SelectValue placeholder="Select Date" />
                     </SelectTrigger>
                     <SelectContent className="rounded-md border-border shadow-md">
                         {availableDates.map(d => (
-                            <SelectItem key={d} value={d} className="rounded-sm text-xs">{formatDate(d)}</SelectItem>
+                            <SelectItem key={d} value={d} className="rounded-sm">{formatDate(d)}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedDate || availableShifts.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[260px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[260px] h-9.5 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
                         <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
                     <SelectContent className="rounded-md border-border shadow-md">
@@ -1434,7 +1120,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                             const sTimes = s.split("||");
                             const timeStr = sTimes[0] && sTimes[1] ? ` (${formatTime(sTimes[0])} – ${formatTime(sTimes[1])})` : "";
                             return (
-                                <SelectItem key={s} value={s} className="rounded-sm text-xs">
+                                <SelectItem key={s} value={s} className="rounded-sm">
                                     {getShiftName(s, idx)}{timeStr}
                                 </SelectItem>
                             );

@@ -26,6 +26,14 @@ import { toast } from "sonner";
 import { printHtml } from "@/lib/print-utils";
 import { formatTaka } from "@/lib/finance-utils";
 import { escapeHtml } from "@/lib/utils";
+import { generateTuitionReceiptHtml } from "@/lib/finance-receipt-template";
+import {
+  renderCompactHeader,
+  renderDocTitle,
+  renderSignatureBlocks,
+  renderDocFooter,
+  wrapInPrintHtml,
+} from "@/lib/print-document-builder";
 
 export interface PortalStudent {
   id: string;
@@ -210,94 +218,106 @@ function StudentPortalDashboardContent() {
     const gpa = examResult?.gpa ? Number(examResult.gpa).toFixed(2) : "-";
     const grade = examResult?.grade || "-";
 
-    const rowsHtml = examMarks
+    const headerHtml = renderCompactHeader(schoolInfo);
+    const titleHtml = renderDocTitle("Academic Progress Report / Marksheet", `Exam: ${escapeHtml(exam.name)}`);
+
+    const studentInfoHtml = `
+      <table class="pd-table" style="margin-bottom: 4mm;">
+        <tbody>
+          <tr>
+            <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student Name</td>
+            <td style="width: 30%; font-weight: 700;">${escapeHtml(student.name)}</td>
+            <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Class & Section</td>
+            <td style="width: 30%; font-weight: 600;">${escapeHtml(student.classes?.name || "")} (${escapeHtml(student.sections?.name || "")})</td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Roll Number</td>
+            <td style="font-weight: 700;">${escapeHtml(student.roll)}</td>
+            <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student ID</td>
+            <td style="font-weight: 600;">${escapeHtml(student.student_id || "—")}</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+
+    const summaryTableHtml = `
+      <table class="pd-table" style="margin-top: 4mm; margin-bottom: 5mm; text-align: center;">
+        <tbody>
+          <tr style="background: var(--p-fill);">
+            <td style="width: 33%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Total Marks Obtained</td>
+            <td style="width: 33%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Grade Point Average (GPA)</td>
+            <td style="width: 34%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Overall Letter Grade</td>
+          </tr>
+          <tr>
+            <td style="font-size: 13pt; font-weight: 700;">${totalMarks} / ${totalFullMarks}</td>
+            <td style="font-size: 13pt; font-weight: 700; color: var(--p-accent);">${gpa}</td>
+            <td style="font-size: 13pt; font-weight: 700;">${grade}</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+
+    const rowsFormattedHtml = examMarks
       .map(
         (m, idx) => `
-      <tr style="border-bottom: 1px solid #e2e8f0;">
-        <td style="padding: 8px 10px; text-align: center;">${idx + 1}</td>
-        <td style="padding: 8px 10px; font-weight: 600;">${escapeHtml(m.subjects?.name || "Subject")}</td>
-        <td style="padding: 8px 10px; text-align: center;">${m.subjects?.full_marks || 100}</td>
-        <td style="padding: 8px 10px; text-align: center;">${m.theory ?? "-"}</td>
-        <td style="padding: 8px 10px; text-align: center;">${m.mcq ?? "-"}</td>
-        <td style="padding: 8px 10px; text-align: center;">${m.practical ?? "-"}</td>
-        <td style="padding: 8px 10px; text-align: center; font-weight: bold; color: #1e3a5f;">${m.total ?? 0}</td>
+      <tr>
+        <td class="pd-text-center">${idx + 1}</td>
+        <td style="text-align: left; font-weight: 600;">${escapeHtml(m.subjects?.name || "Subject")}</td>
+        <td class="pd-num">${m.subjects?.full_marks || 100}</td>
+        <td class="pd-num">${m.theory ?? "—"}</td>
+        <td class="pd-num">${m.mcq ?? "—"}</td>
+        <td class="pd-num">${m.practical ?? "—"}</td>
+        <td class="pd-num" style="font-weight: 700;">${m.total ?? 0}</td>
       </tr>
     `
       )
       .join("");
 
-    const html = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Official Transcript - ${escapeHtml(student.name)} - ${escapeHtml(exam.name)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 12mm; }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1e293b; padding: 15px; font-size: 13px; line-height: 1.5; }
-    .header { text-align: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 12px; margin-bottom: 15px; }
-    .header h1 { font-size: 22px; color: #1e3a5f; font-weight: bold; margin-bottom: 3px; }
-    .header p { font-size: 11px; color: #1e293b; font-weight: 500; }
-    .title-box { background: #edf4fa; border: 1px solid #cbd5e1; text-align: center; padding: 6px; margin-bottom: 15px; border-radius: 6px; }
-    .title-box h2 { font-size: 15px; color: #0f172a; text-transform: uppercase; letter-spacing: 1px; font-weight: 800; }
-    .student-info { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 12px; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; color: #0f172a; }
-    .table-wrap { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px; border: 1px solid #cbd5e1; }
-    .table-wrap th { background: #edf4fa; color: #0f172a; padding: 8px 10px; font-size: 11px; text-transform: uppercase; border: 1px solid #cbd5e1; font-weight: 700; }
-    .table-wrap td { border: 1px solid #cbd5e1; padding: 6px 10px; color: #0f172a; font-weight: 500; }
-    .summary-card { display: flex; justify-content: space-around; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px; border-radius: 6px; margin-bottom: 30px; font-size: 13px; font-weight: bold; color: #166534; }
-    .signatures { display: flex; justify-content: space-between; margin-top: 50px; padding-top: 10px; }
-    .sig-line { width: 140px; border-top: 1.5px solid #0f172a; text-align: center; font-size: 11px; font-weight: 600; color: #0f172a; padding-top: 4px; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h1>
-    <p>${escapeHtml(schoolInfo?.address || "")} • ${escapeHtml(schoolInfo?.phone || "")}</p>
-  </div>
-  <div class="title-box">
-    <h2>Academic Progress Report / Marksheet</h2>
-    <p style="font-size: 11px; color: #475569; margin-top: 2px;">${escapeHtml(exam.name)}</p>
-  </div>
-  <div class="student-info">
-    <div>
-      <p><strong>Student Name:</strong> ${escapeHtml(student.name)}</p>
-      <p><strong>Roll Number:</strong> ${escapeHtml(student.roll)}</p>
-      <p><strong>Student ID:</strong> ${escapeHtml(student.student_id || "N/A")}</p>
-    </div>
-    <div style="text-align: right;">
-      <p><strong>Class:</strong> ${escapeHtml(student.classes?.name || "")} (${escapeHtml(student.sections?.name || "")})</p>
-      <p><strong>Father's Name:</strong> ${escapeHtml(student.father_name || "N/A")}</p>
-      <p><strong>Date Issued:</strong> ${new Date().toLocaleDateString()}</p>
-    </div>
-  </div>
-  <table class="table-wrap">
-    <thead>
-      <tr>
-        <th style="width: 30px;">SL</th>
-        <th style="text-align: left;">Subject</th>
-        <th>Full</th>
-        <th>Theory</th>
-        <th>MCQ</th>
-        <th>Practical</th>
-        <th>Total</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rowsHtml}
-    </tbody>
-  </table>
-  <div class="summary-card">
-    <div>Total Marks: ${totalMarks} / ${totalFullMarks}</div>
-    <div>Grade Point Average (GPA): ${gpa}</div>
-    <div>Letter Grade: ${grade}</div>
-  </div>
-  <div class="signatures">
-    <div class="sig-line">Class Teacher</div>
-    <div class="sig-line">Headmaster / Principal</div>
-    <div class="sig-line">Guardian Signature</div>
-  </div>
-</body>
-</html>`;
+    const tableHtml = `
+      <table class="pd-table" style="margin-bottom: 4mm;">
+        <thead>
+          <tr>
+            <th class="pd-text-center" style="width: 10mm;">#</th>
+            <th style="text-align: left;">Subject</th>
+            <th class="pd-num" style="width: 22mm;">Full Marks</th>
+            <th class="pd-num" style="width: 20mm;">Theory</th>
+            <th class="pd-num" style="width: 20mm;">MCQ</th>
+            <th class="pd-num" style="width: 20mm;">Practical</th>
+            <th class="pd-num" style="width: 22mm;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsFormattedHtml}
+        </tbody>
+      </table>
+    `;
+
+    const sigsHtml = renderSignatureBlocks([
+      { title: "Class Teacher" },
+      { title: "Exam Controller / Principal", showSealCircle: true },
+      { title: "Guardian Signature" }
+    ]);
+
+    const footerHtml = renderDocFooter({
+      docNo: `Transcript-${student.roll}-${exam.id.slice(0, 8)}`,
+      website: "Official Student Academic Transcript • Verified Against Institutional Database"
+    });
+
+    const bodyContent = `
+      ${headerHtml}
+      ${titleHtml}
+      ${studentInfoHtml}
+      ${tableHtml}
+      ${summaryTableHtml}
+      ${sigsHtml}
+      ${footerHtml}
+    `;
+
+    const html = wrapInPrintHtml({
+      title: `Transcript_${student.name}_${exam.name}`,
+      body: bodyContent,
+      orientation: "portrait"
+    });
 
     printHtml(html);
   }
@@ -307,79 +327,37 @@ function StudentPortalDashboardContent() {
     if (!data || !data.student) return;
     const { student, schoolInfo } = data;
 
-    const descriptionText = Array.isArray(payment.fee_details) && payment.fee_details.length > 0
-      ? payment.fee_details.map((f: Record<string, unknown>) => f.type ? `${String(f.type).toUpperCase()}${f.month ? ` (Month ${f.month})` : ''}` : '').filter(Boolean).join(", ")
-      : (payment.fee_type || "Tuition / Educational Fees");
+    const receiptHtml = generateTuitionReceiptHtml({
+      receipt_number: payment.receipt_number,
+      payment_date: payment.payment_date,
+      payment_method: payment.payment_method || "Cash",
+      fee_type: payment.fee_type || "Tuition Fee",
+      amount_due: Number((payment as any).amount_due || payment.amount_paid || 0),
+      amount_paid: Number(payment.amount_paid || 0),
+      discount: Number((payment as any).discount || 0),
+      fine: Number((payment as any).fine || 0),
+      status: (payment.status as any) || "paid",
+      fee_details: payment.fee_details as any,
+      month_name: payment.month ? String(payment.month) : undefined,
+      student: {
+        name: student.name,
+        roll: String(student.roll || ""),
+        student_id: student.student_id,
+        class_name: student.classes?.name || "",
+        section: student.sections?.name || "",
+      },
+      year: (payment as any).year || new Date(payment.payment_date).getFullYear(),
+      collected_by: "Accounts Office",
+      is_computer_generated: true,
+      school: {
+        name: schoolInfo?.name || "Academic Institution",
+        address: schoolInfo?.address || "",
+        phone: schoolInfo?.phone || "",
+        logo_url: schoolInfo?.logo_url,
+      },
+    }, { format: "standard" });
 
-    const html = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Payment Receipt - ${payment.receipt_number}</title>
-  <style>
-    @page { size: A5 landscape; margin: 10mm; }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', sans-serif; padding: 15px; font-size: 13px; color: #1e293b; }
-    .receipt-box { border: 2px solid #1e3a5f; padding: 15px; border-radius: 8px; }
-    .header { text-align: center; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 10px; }
-    .header h2 { font-size: 18px; color: #1e3a5f; }
-    .title { background: #f1f5f9; text-align: center; padding: 4px; font-weight: bold; text-transform: uppercase; font-size: 12px; margin-bottom: 12px; }
-    .details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; margin-bottom: 15px; }
-    .payment-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
-    .payment-table th, .payment-table td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
-    .payment-table th { background: #f8fafc; font-size: 11px; }
-    .total-row { font-weight: bold; background: #f0fdf4; color: #166534; }
-    .footer { display: flex; justify-content: space-between; margin-top: 30px; font-size: 11px; }
-  </style>
-</head>
-<body>
-  <div class="receipt-box">
-    <div class="header">
-      <h2>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h2>
-      <p style="font-size: 11px; color: #64748b;">${escapeHtml(schoolInfo?.address || "")}</p>
-    </div>
-    <div class="title">Official Fee Payment Receipt (Guardian Copy)</div>
-    <div class="details">
-      <div>
-        <p><strong>Receipt No:</strong> ${escapeHtml(payment.receipt_number)}</p>
-        <p><strong>Student Name:</strong> ${escapeHtml(student.name)}</p>
-        <p><strong>Roll No:</strong> ${escapeHtml(student.roll)} | <strong>Class:</strong> ${escapeHtml(student.classes?.name || "")}</p>
-      </div>
-      <div style="text-align: right;">
-        <p><strong>Payment Date:</strong> ${new Date(payment.payment_date).toLocaleDateString()}</p>
-        <p><strong>Fee Type:</strong> ${escapeHtml(payment.fee_type || "Tuition Fee")}</p>
-        <p><strong>Month/Year:</strong> ${payment.month ? payment.month + " " : ""}${payment.year || ""}</p>
-      </div>
-    </div>
-    <table class="payment-table">
-      <thead>
-        <tr>
-          <th>Description</th>
-          <th>Payment Method</th>
-          <th style="text-align: right;">Amount Paid</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>${escapeHtml(descriptionText)}</td>
-          <td style="text-transform: capitalize;">${escapeHtml(payment.payment_method || "Cash")}</td>
-          <td style="text-align: right; font-weight: bold;">${formatTaka(Number(payment.amount_paid) || 0)}</td>
-        </tr>
-        <tr class="total-row">
-          <td colspan="2">Net Received Amount</td>
-          <td style="text-align: right;">${formatTaka(Number(payment.amount_paid) || 0)}</td>
-        </tr>
-      </tbody>
-    </table>
-    <div class="footer">
-      <div>Authorized Cashier / Accountant</div>
-      <div>Guardian Signature</div>
-    </div>
-  </div>
-</body>
-</html>`;
-
-    printHtml(html);
+    printHtml(receiptHtml);
   }
 
   if (loading) {
@@ -409,7 +387,7 @@ function StudentPortalDashboardContent() {
   return (
     <div className="min-h-screen bg-muted/20 pb-16">
       {/* Top Portal Navigation Header */}
-      <header className="sticky top-0 z-30 w-full border-b border-border/80 bg-background/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 w-full border-b border-border bg-background">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-md bg-primary flex items-center justify-center text-primary-foreground">

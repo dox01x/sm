@@ -18,7 +18,6 @@ import { isNavItemVisible, ROLE_LABELS_EN } from "@/lib/rbac";
 import { NAV_GROUPS, isActive, type NavItem, type NavGroup } from "@/config/navigation";
 import { NotificationPopover, UserDropdown } from "./header";
 import { MobileSearchTrigger } from "./command-palette";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 const SidebarNavItem = memo(function SidebarNavItem({
     item,
@@ -35,29 +34,26 @@ const SidebarNavItem = memo(function SidebarNavItem({
     const Icon = item.icon;
 
     return (
-        <li>
+        <li className="my-[2px]">
             <Link
                 href={item.href}
                 onClick={onNavigate}
                 title={collapsed ? item.title : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                    "group relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-all duration-150",
-                    collapsed ? "justify-center p-2.5 mx-1" : "px-3 py-2 mx-1.5",
+                    "group relative flex items-center h-[44px] rounded-[6px] text-[15px] font-medium transition-colors select-none",
+                    collapsed ? "justify-center px-0 mx-1" : "px-3 mx-2 gap-3",
                     active
-                        ? "bg-sidebar-active text-foreground font-semibold shadow-xs"
-                        : "text-sidebar-text hover:bg-sidebar-hover hover:text-foreground active:scale-[0.98]"
+                        ? "bg-[#E4EFE9] text-[#155E47] font-semibold"
+                        : "text-[#4F5A56] hover:bg-[#F1EEE7] hover:text-[#1C2321]"
                 )}
             >
-                {active && !collapsed && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-foreground rounded-r" />
-                )}
                 <Icon
-                    size={17}
-                    strokeWidth={active ? 2.2 : 1.6}
+                    size={20}
+                    strokeWidth={1.5}
                     className={cn(
                         "shrink-0 transition-colors",
-                        active ? "text-foreground" : "text-sidebar-icons group-hover:text-foreground"
+                        active ? "text-[#155E47]" : "text-[#66706B] group-hover:text-[#1C2321]"
                     )}
                     aria-hidden="true"
                 />
@@ -65,7 +61,7 @@ const SidebarNavItem = memo(function SidebarNavItem({
                     <div className="flex items-center justify-between flex-1 min-w-0">
                         <span className="truncate">{item.title}</span>
                         {item.badge && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-md font-semibold bg-muted text-foreground border border-border">
+                            <span className="text-[12px] px-1.5 py-0.5 rounded-[4px] font-medium bg-[#E6F1EA] text-[#1D6B3F] border border-[#BBD8C5]">
                                 {item.badge}
                             </span>
                         )}
@@ -73,7 +69,7 @@ const SidebarNavItem = memo(function SidebarNavItem({
                 )}
                 {collapsed && (
                     <div
-                        className="absolute left-full ml-2 px-2.5 py-1 bg-card text-foreground border border-border text-[11px] font-medium rounded-md opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 whitespace-nowrap z-50 pointer-events-none shadow-md"
+                        className="absolute left-full ml-2 px-2.5 py-1 bg-white text-[#1C2321] border border-[#E3DFD6] text-[12px] font-medium rounded-[4px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all whitespace-nowrap z-50 pointer-events-none shadow-[0_4px_16px_rgba(28,35,33,0.12)]"
                         role="tooltip"
                     >
                         {item.title}
@@ -104,16 +100,14 @@ function SidebarNavGroup({
         [group.items, pathname]
     );
 
-    // If an item is active inside this section, keep it open
     const open = isExpanded || hasActiveChild;
-    const GroupIcon = group.icon;
     const isMain = group.id === "main";
 
     if (collapsed) {
         return (
-            <div className="mt-3 first:mt-1">
-                <div className="mx-2 mb-2 border-t border-sidebar-border" />
-                <ul className="space-y-0.5" role="list">
+            <div className="mt-4 first:mt-1">
+                <div className="mx-2 mb-2 border-t border-[#E3DFD6]" />
+                <ul className="space-y-[2px]" role="list">
                     {group.items.map((item) => (
                         <SidebarNavItem
                             key={item.href}
@@ -129,54 +123,31 @@ function SidebarNavGroup({
     }
 
     return (
-        <div className="mt-4 first:mt-1">
+        <div className="mt-6 first:mt-2">
             {!isMain ? (
                 <button
                     type="button"
                     onClick={() => onToggleExpand(group.id)}
-                    className="w-full flex items-center justify-between px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-sidebar-text/80 hover:text-foreground hover:bg-sidebar-hover rounded-lg transition-colors select-none group/header"
+                    className="w-full flex items-center justify-between px-3 py-1 text-[13px] font-medium text-[#66706B] hover:text-[#1C2321] transition-colors select-none group/header"
                     aria-expanded={open}
                 >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                        {GroupIcon && (
-                            <GroupIcon
-                                size={13}
-                                className={cn(
-                                    "shrink-0 transition-colors",
-                                    hasActiveChild ? "text-sidebar-primary" : "text-sidebar-icons group-hover/header:text-foreground"
-                                )}
-                            />
-                        )}
-                        <span className={cn(
-                            "truncate tracking-wider",
-                            hasActiveChild ? "text-foreground font-extrabold" : ""
-                        )}>
-                            {group.label}
-                        </span>
-                    </div>
-
+                    <span className="truncate">{group.label}</span>
                     <div className="flex items-center shrink-0">
                         {open ? (
-                            <ChevronDown size={13} className="text-sidebar-icons group-hover/header:text-foreground transition-transform" />
+                            <ChevronDown size={14} className="text-[#66706B]" />
                         ) : (
-                            <ChevronRight size={13} className="text-sidebar-icons group-hover/header:text-foreground transition-transform" />
+                            <ChevronRight size={14} className="text-[#66706B]" />
                         )}
                     </div>
                 </button>
             ) : (
-                <div className="px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-sidebar-text/70 select-none">
+                <div className="px-3 mb-1 text-[13px] font-medium text-[#66706B] select-none">
                     {group.label}
                 </div>
             )}
 
             {(open || isMain) && (
-                <ul
-                    className={cn(
-                        "space-y-0.5 mt-0.5",
-                        !isMain && "pl-1.5 border-l border-border/40 ml-3.5 my-1"
-                    )}
-                    role="list"
-                >
+                <ul className="space-y-[2px] mt-1" role="list">
                     {group.items.map((item) => (
                         <SidebarNavItem
                             key={item.href}
@@ -230,7 +201,6 @@ export function Sidebar() {
     const closeMobile = useCallback(() => setMobileOpen(false), []);
     const openMobile = useCallback(() => setMobileOpen(true), []);
 
-    // Listen for custom event from MobileBottomNav
     useEffect(() => {
         const handler = () => openMobile();
         window.addEventListener("open-mobile-sidebar", handler);
@@ -278,17 +248,16 @@ export function Sidebar() {
 
     return (
         <>
-            {/* Mobile Header Bar */}
-            <header className="lg:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between h-14 px-3.5 sm:px-4 bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
-                <Link href="/dashboard" className="flex items-center gap-2 min-w-0">
-                    <div className="h-7 w-7 rounded-md bg-sidebar-primary/10 border border-sidebar-primary/20 flex items-center justify-center shrink-0">
-                        <GraduationCap size={15} strokeWidth={2} className="text-sidebar-primary" />
+            {/* Mobile Header Bar (Height 56px, no blur) */}
+            <header className="lg:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between h-[56px] px-4 bg-white border-b border-[#E3DFD6]">
+                <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-8 w-8 rounded-[6px] bg-[#E4EFE9] border border-[#BBD8C5] flex items-center justify-center shrink-0">
+                        <GraduationCap size={18} strokeWidth={1.8} className="text-[#155E47]" />
                     </div>
-                    <span className="font-semibold text-sm text-foreground truncate">School Management</span>
+                    <span className="font-semibold text-[16px] text-[#1C2321] truncate">School Management</span>
                 </Link>
 
-                <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                    <ThemeToggle />
+                <div className="flex items-center gap-2 shrink-0">
                     <MobileSearchTrigger />
                     <NotificationPopover />
                     <UserDropdown />
@@ -298,7 +267,7 @@ export function Sidebar() {
             {/* Mobile Overlay */}
             {mobileOpen && (
                 <div
-                    className="lg:hidden fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs transition-opacity duration-200"
+                    className="lg:hidden fixed inset-0 z-50 bg-[rgba(28,35,33,0.45)] transition-opacity duration-150"
                     onClick={closeMobile}
                     aria-hidden="true"
                 />
@@ -309,22 +278,22 @@ export function Sidebar() {
                 id="mobile-sidebar"
                 aria-label="Main navigation"
                 className={cn(
-                    "fixed top-0 left-0 z-50 h-screen bg-sidebar text-sidebar-text border-r border-sidebar-border transition-all duration-200 ease-out lg:sticky lg:z-auto flex flex-col shadow-xl lg:shadow-none",
-                    collapsed ? "w-[68px]" : "w-[252px]",
-                    mobileOpen ? "translate-x-0 w-[280px] max-w-[85vw]" : "-translate-x-full lg:translate-x-0"
+                    "fixed top-0 left-0 z-50 h-screen bg-white text-[#1C2321] border-r border-[#E3DFD6] transition-all duration-150 ease-out lg:sticky lg:z-auto flex flex-col",
+                    collapsed ? "w-[64px]" : "w-[240px]",
+                    mobileOpen ? "translate-x-0 w-[280px] max-w-[85vw] shadow-[0_8px_24px_rgba(28,35,33,0.14)]" : "-translate-x-full lg:translate-x-0"
                 )}
             >
-                {/* Logo & Brand Header */}
+                {/* Logo & Brand Header: Height 64px, Logo 32px, Name 16px/600 max 2 lines */}
                 <div className={cn(
-                    "flex items-center gap-2.5 shrink-0 border-b border-sidebar-border h-14 transition-all",
-                    collapsed ? "justify-center px-2" : "px-4.5"
+                    "flex items-center gap-3 shrink-0 border-b border-[#E3DFD6] h-[64px]",
+                    collapsed ? "justify-center px-2" : "px-4"
                 )}>
-                    <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-8 w-8 rounded-md bg-sidebar-primary/10 border border-sidebar-primary/20 flex items-center justify-center shrink-0">
-                            <GraduationCap size={17} strokeWidth={2} className="text-sidebar-primary" />
+                    <Link href="/dashboard" className="flex items-center gap-3 min-w-0">
+                        <div className="h-[32px] w-[32px] rounded-[6px] bg-[#E4EFE9] border border-[#BBD8C5] flex items-center justify-center shrink-0">
+                            <GraduationCap size={18} strokeWidth={1.8} className="text-[#155E47]" />
                         </div>
                         {!collapsed && (
-                            <span className="font-semibold text-[14px] text-foreground leading-tight truncate tracking-tight">
+                            <span className="font-semibold text-[16px] text-[#1C2321] leading-tight line-clamp-2">
                                 School Management
                             </span>
                         )}
@@ -333,7 +302,7 @@ export function Sidebar() {
                     <button
                         type="button"
                         onClick={closeMobile}
-                        className="lg:hidden ml-auto p-1.5 text-muted-foreground hover:text-foreground hover:bg-sidebar-hover rounded-md transition-colors"
+                        className="lg:hidden ml-auto p-1.5 text-[#66706B] hover:text-[#1C2321] hover:bg-[#F1EEE7] rounded-[4px] transition-colors"
                         aria-label="Close sidebar"
                     >
                         <X size={18} strokeWidth={1.8} />
@@ -341,9 +310,8 @@ export function Sidebar() {
                 </div>
 
                 {/* Navigation Items */}
-                <div className="flex-1 overflow-y-auto px-1.5 py-2 thin-scrollbar" role="navigation">
+                <div className="flex-1 overflow-y-auto px-1 py-3 thin-scrollbar" role="navigation">
                     {filteredNavGroups.map((group) => {
-                        // By default, group is open unless explicitly marked collapsed in state
                         const isExpanded = !collapsedGroups[group.id];
                         return (
                             <SidebarNavGroup
@@ -360,29 +328,29 @@ export function Sidebar() {
                 </div>
 
                 {/* Bottom User / Toggle Bar */}
-                <div className={cn("shrink-0 border-t border-sidebar-border bg-sidebar/95", collapsed ? "p-2" : "p-3")}>
+                <div className={cn("shrink-0 border-t border-[#E3DFD6] bg-white", collapsed ? "p-2" : "p-3")}>
                     {!collapsed && (
-                        <div className="flex items-center gap-2.5 mb-2 px-2 py-1.5 rounded-lg hover:bg-sidebar-hover transition-colors">
-                            <div className="h-8 w-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary text-xs font-semibold">
+                        <div className="flex items-center gap-2.5 mb-2 px-2 py-1.5 rounded-[6px] hover:bg-[#F1EEE7] transition-colors">
+                            <div className="h-8 w-8 rounded-[4px] bg-[#E4EFE9] border border-[#BBD8C5] flex items-center justify-center shrink-0 text-[#155E47] text-xs font-semibold">
                                 {displayName.charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0 flex-1">
-                                <p className="text-[13px] font-medium text-foreground truncate">{displayName}</p>
-                                <p className="text-[10.5px] font-medium text-muted-foreground truncate">{roleLabel}</p>
+                                <p className="text-[13px] font-medium text-[#1C2321] truncate">{displayName}</p>
+                                <p className="text-[11px] text-[#66706B] truncate">{roleLabel}</p>
                             </div>
                             <Link
                                 href="/settings"
-                                className="p-1 text-muted-foreground hover:text-foreground rounded transition-colors"
+                                className="p-1.5 text-[#66706B] hover:text-[#1C2321] rounded-[4px] transition-colors"
                                 title="Settings"
                             >
-                                <Settings size={15} strokeWidth={1.6} />
+                                <Settings size={16} strokeWidth={1.5} />
                             </Link>
                         </div>
                     )}
                     <button
                         type="button"
                         onClick={toggleCollapsed}
-                        className="hidden lg:flex items-center justify-center w-full gap-2 px-2 py-1.5 rounded-lg text-sidebar-text hover:text-foreground hover:bg-sidebar-hover transition-colors text-xs font-medium"
+                        className="hidden lg:flex items-center justify-center w-full gap-2 px-2 py-2 rounded-[6px] text-[#4F5A56] hover:text-[#1C2321] hover:bg-[#F1EEE7] transition-colors text-[13px] font-medium"
                         title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                         aria-expanded={!collapsed}
                     >

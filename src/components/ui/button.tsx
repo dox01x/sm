@@ -5,32 +5,39 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive cursor-pointer select-none",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[6px] font-medium transition-colors duration-120 disabled:pointer-events-none disabled:bg-[#E9E6DE] disabled:text-[#8A918D] disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer select-none",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover shadow-xs",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-error-hover focus-visible:ring-destructive/40 shadow-xs",
-        outline:
-          "border border-border-strong bg-card text-text-secondary hover:bg-muted hover:text-foreground shadow-xs",
+        default:
+          "bg-[#155E47] text-white hover:bg-[#104A38] active:bg-[#0C3A2C]",
+        primary:
+          "bg-[#155E47] text-white hover:bg-[#104A38] active:bg-[#0C3A2C]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary-hover shadow-xs",
-        warning:
-          "bg-warning text-white hover:bg-warning-hover focus-visible:ring-warning/40 shadow-xs",
+          "bg-white border border-[#CFC9BC] text-[#1C2321] hover:bg-[#F1EEE7]",
+        outline:
+          "bg-white border border-[#CFC9BC] text-[#1C2321] hover:bg-[#F1EEE7]",
         ghost:
-          "hover:bg-muted hover:text-foreground",
-        link: "text-primary hover:text-primary/80 transition-colors",
+          "bg-transparent border-transparent text-[#155E47] hover:bg-[#E4EFE9]",
+        destructive:
+          "bg-[#B3382C] text-white hover:bg-[#962E24]",
+        danger:
+          "bg-[#B3382C] text-white hover:bg-[#962E24]",
+        "danger-secondary":
+          "bg-white border border-[#EBBDB6] text-[#A32D22] hover:bg-[#FBE9E6]",
+        link:
+          "text-[#155E47] hover:underline p-0 h-auto min-w-0 font-medium",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-7 gap-1 rounded-md px-2.5 text-xs has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 rounded-lg gap-1.5 px-3 text-[13px] has-[>svg]:px-2.5",
-        lg: "h-10 rounded-lg px-5 text-[14px] has-[>svg]:px-4",
-        icon: "size-9 rounded-lg",
-        "icon-xs": "size-7 rounded-md [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-sm": "size-8 rounded-lg",
-        "icon-lg": "size-10 rounded-lg",
+        default: "h-[44px] min-w-[80px] px-4 text-[15px]",
+        md: "h-[44px] min-w-[80px] px-4 text-[15px]",
+        sm: "h-[36px] min-w-[72px] px-3 text-[14px]",
+        xs: "h-[32px] px-2.5 text-[13px]",
+        lg: "h-[48px] min-w-[96px] px-6 text-[15px]",
+        icon: "size-[44px] min-w-0 p-0",
+        "icon-sm": "size-[36px] min-w-0 p-0 [&_svg]:size-4",
+        "icon-xs": "size-[32px] min-w-0 p-0 [&_svg]:size-3.5",
+        "icon-lg": "size-[48px] min-w-0 p-0",
       },
     },
     defaultVariants: {

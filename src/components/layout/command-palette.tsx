@@ -461,18 +461,18 @@ export function SearchTrigger({ className }: { className?: string }) {
         <button
             type="button"
             onClick={openCommandPalette}
-            aria-label="Open search and command palette"
+            aria-label="Search"
             className={cn(
-                "flex h-9 min-w-44 items-center gap-2 rounded-lg border border-border px-3 text-sm text-muted-foreground",
-                "transition-colors duration-150 hover:border-primary/30 hover:bg-muted/60 hover:text-foreground",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                "flex h-[40px] w-64 xl:w-80 max-w-[320px] items-center gap-2 rounded-[6px] border border-[#CFC9BC] bg-white px-3 text-[14px] text-[#66706B]",
+                "transition-colors hover:border-[#1C2321] hover:text-[#1C2321]",
+                "focus-visible:outline-none focus-visible:border-[#155E47] focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2",
                 className
             )}
         >
-            <Search className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="truncate">Search…</span>
-            <kbd className="ml-auto hidden xl:inline-block select-none rounded border border-border bg-muted/80 px-1.5 py-0.5 text-[10px] font-medium">
-                ⌘K
+            <Search className="h-4 w-4 shrink-0 text-[#66706B]" aria-hidden />
+            <span className="truncate">Search records...</span>
+            <kbd className="ml-auto hidden xl:inline-block select-none rounded-[4px] border border-[#E3DFD6] bg-[#F1EEE7] px-1.5 py-0.5 text-[11px] font-mono text-[#66706B]">
+                Ctrl K
             </kbd>
         </button>
     );
@@ -485,9 +485,9 @@ export function MobileSearchTrigger() {
             type="button"
             onClick={openCommandPalette}
             aria-label="Search"
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="flex h-[40px] w-[40px] items-center justify-center rounded-[6px] text-[#66706B] transition-colors hover:bg-[#F1EEE7] hover:text-[#1C2321] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E47]"
         >
-            <Search size={19} strokeWidth={1.7} aria-hidden />
+            <Search size={18} strokeWidth={1.8} aria-hidden />
         </button>
     );
 }

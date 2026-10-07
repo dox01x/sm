@@ -8,11 +8,11 @@ import type { Student } from "@/types/student";
 
 export function StudentCard({ student }: { student: Student }) {
   return (
-    <Card className="hover:shadow-md transition-all border-border/60 hover:border-primary/40 group">
+    <Card className="border-border hover:border-foreground/30 transition-colors group">
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg border border-primary/20">
+            <div className="w-10 h-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center font-bold text-sm shrink-0">
               {student.name ? student.name.charAt(0).toUpperCase() : <User className="w-5 h-5" />}
             </div>
             <div>

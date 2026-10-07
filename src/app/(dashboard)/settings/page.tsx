@@ -526,119 +526,94 @@ export default function SettingsPage() {
             {/* Top Page Header */}
             <PageHeader
                 icon={Settings}
-                iconBg="bg-primary/10 border-primary/20 text-primary"
                 title="System Settings"
                 subtitle="School profile, grading preferences, evaluation rates, and administrative controls."
                 actions={
                     <div className="flex items-center gap-2">
                         {dbConnected === true && (
-                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 text-xs font-semibold px-3 py-1 gap-1.5">
-                                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                            <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--badge-success-bg)] border border-[var(--badge-success-border)] text-[var(--badge-success-text)]">
                                 Database Connected
-                            </Badge>
+                            </span>
                         )}
                         {dbConnected === false && (
-                            <Badge variant="outline" className="bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20 text-xs font-semibold px-3 py-1 gap-1.5">
-                                <AlertCircle className="h-3.5 w-3.5 text-rose-500" />
+                            <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--badge-error-bg)] border border-[var(--badge-error-border)] text-[var(--badge-error-text)] gap-1">
+                                <AlertCircle className="h-3.5 w-3.5" />
                                 Database Offline
-                            </Badge>
+                            </span>
                         )}
-                        <Badge variant="secondary" className="font-mono text-xs font-bold px-3 py-1">
+                        <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground font-mono">
                             Session: {schoolInfo.current_academic_year || currentYearStr}
-                        </Badge>
+                        </span>
                     </div>
                 }
             />
 
             {/* Connection Warning Banner */}
             {dbConnected === false && (
-                <Card className="border border-rose-200 dark:border-rose-900 bg-rose-500/10 shadow-none rounded-2xl">
-                    <CardContent className="flex items-start gap-3 py-4">
-                        <AlertCircle className="h-5 w-5 text-rose-500 mt-0.5 shrink-0" />
-                        <div>
-                            <p className="text-sm font-bold text-rose-900 dark:text-rose-300">Database Connection Failed</p>
-                            <p className="text-xs text-rose-800/80 dark:text-rose-300/80 mt-1 font-medium">
-                                Please check your Supabase credentials in <code className="bg-rose-100 dark:bg-rose-950 px-1 py-0.5 rounded text-rose-900 dark:text-rose-200">.env.local</code> and make sure the database is running properly.
-                            </p>
-                        </div>
-                    </CardContent>
-                </Card>
+                <div className="border border-[var(--badge-error-border)] bg-[var(--badge-error-bg)] rounded-lg p-4 flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
+                    <div>
+                        <p className="text-sm font-semibold text-destructive">Database Connection Failed</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                            Please check your Supabase credentials in <code className="bg-surface px-1 py-0.5 rounded border border-border font-mono">.env.local</code> and make sure the database is running properly.
+                        </p>
+                    </div>
+                </div>
             )}
 
             {/* Promotion Year Reminder Banner */}
             {shouldShowPromotionReminder && (
-                <Card className="border border-amber-300 dark:border-amber-900 bg-amber-500/10 shadow-none rounded-2xl animate-in fade-in slide-in-from-top-2">
-                    <CardContent className="py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0">
-                                <Bell className="h-5 w-5" />
-                            </div>
-                            <div>
-                                <p className="text-sm font-bold text-amber-950 dark:text-amber-200">
-                                    New Calendar Year ({promotionCurrentYear}) Active
-                                </p>
-                                <p className="text-xs text-amber-800/90 dark:text-amber-300/90">
-                                    The active academic session is currently set to <span className="font-bold font-mono">{schoolInfo.current_academic_year}</span>. Execute yearly promotion when ready.
-                                </p>
-                            </div>
+                <div className="border border-[var(--badge-warning-border)] bg-[var(--badge-warning-bg)] rounded-lg p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <Bell className="h-5 w-5 text-[var(--badge-warning-text)] shrink-0" />
+                        <div>
+                            <p className="text-sm font-semibold text-[var(--badge-warning-text)]">
+                                New Calendar Year ({promotionCurrentYear}) Active
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                The active academic session is currently set to <span className="font-semibold font-mono">{schoolInfo.current_academic_year}</span>. Execute yearly promotion when ready.
+                            </p>
                         </div>
-                        <div className="flex gap-2 shrink-0">
-                            <Button asChild size="sm" className="bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-none">
-                                <Link href="/promotion">
-                                    Promote Students <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                                </Link>
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={dismissReminder} className="text-amber-900 dark:text-amber-300 hover:bg-amber-500/20 font-semibold rounded-xl">
-                                Dismiss
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                        <Button asChild size="sm">
+                            <Link href="/promotion">
+                                Promote Students <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                            </Link>
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={dismissReminder}>
+                            Dismiss
+                        </Button>
+                    </div>
+                </div>
             )}
 
             {/* Main Tabs Navigation */}
             <Tabs defaultValue="school" className="space-y-6">
-                <TabsList className="bg-muted/70 p-1.5 rounded-2xl h-auto flex flex-wrap gap-1 border border-border/50">
-                    <TabsTrigger
-                        value="school"
-                        className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all gap-2"
-                    >
-                        <Building2 className="h-4 w-4" />
-                        School Profile
-                    </TabsTrigger>
-
-                    <TabsTrigger
-                        value="academic"
-                        className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all gap-2"
-                    >
-                        <SlidersHorizontal className="h-4 w-4" />
-                        Academic & Rules
-                    </TabsTrigger>
-
-                    <TabsTrigger
-                        value="duty"
-                        className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all gap-2"
-                    >
-                        <Coins className="h-4 w-4" />
-                        Exam Duties & Rates
-                    </TabsTrigger>
-
-                    <TabsTrigger
-                        value="evaluation"
-                        className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all gap-2"
-                    >
-                        <FileCheck className="h-4 w-4" />
-                        Script Evaluation & Oral
-                    </TabsTrigger>
-
-                    <TabsTrigger
-                        value="security"
-                        className="rounded-xl text-xs font-bold px-4 py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground text-muted-foreground transition-all gap-2"
-                    >
-                        <Shield className="h-4 w-4" />
-                        Access & Security
-                    </TabsTrigger>
-                </TabsList>
+                <div className="w-full overflow-x-auto pb-1">
+                    <TabsList className="w-max md:w-full justify-start">
+                        <TabsTrigger value="school" className="gap-2">
+                            <Building2 className="h-4 w-4" strokeWidth={1.5} />
+                            School Profile
+                        </TabsTrigger>
+                        <TabsTrigger value="academic" className="gap-2">
+                            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
+                            Academic & Rules
+                        </TabsTrigger>
+                        <TabsTrigger value="duty" className="gap-2">
+                            <Coins className="h-4 w-4" strokeWidth={1.5} />
+                            Exam Duties & Rates
+                        </TabsTrigger>
+                        <TabsTrigger value="evaluation" className="gap-2">
+                            <FileCheck className="h-4 w-4" strokeWidth={1.5} />
+                            Script Evaluation & Oral
+                        </TabsTrigger>
+                        <TabsTrigger value="security" className="gap-2">
+                            <Shield className="h-4 w-4" strokeWidth={1.5} />
+                            Access & Security
+                        </TabsTrigger>
+                    </TabsList>
+                </div>
 
                 {/* ═══════════════════════════════════════════════════════
                     TAB 1: SCHOOL PROFILE

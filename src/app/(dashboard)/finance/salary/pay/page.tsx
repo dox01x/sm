@@ -178,7 +178,7 @@ export default function PaySalaryPage() {
         </div>
 
         <div className="bg-muted/40 p-4 sm:p-8 rounded-lg border border-border flex justify-center">
-          <PrintSlip data={lastSlip} className="w-full max-w-2xl" />
+          <PrintSlip data={lastSlip} className="w-full max-w-3xl" />
         </div>
       </div>
     );
@@ -189,7 +189,6 @@ export default function PaySalaryPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Coins}
-        iconBg="bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
         title="Teacher Payroll Disbursement"
         subtitle="Compute and disburse verified monthly salary for teaching faculty with printable pay slips."
       />

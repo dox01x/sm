@@ -51,9 +51,9 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-muted/20">
-      <div className="w-full max-w-md space-y-6 bg-card p-8 rounded-2xl border border-border shadow-lg">
+      <div className="w-full max-w-md space-y-6 bg-card p-8 rounded-lg border border-border">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-md bg-primary/10 text-primary flex items-center justify-center mx-auto">
             <GraduationCap className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Reset Password</h1>

@@ -394,7 +394,7 @@ export function getGradeBadgeStyle(grade: string): { bg: string; text: string; b
         case "A+":
             return { bg: "bg-success-soft", text: "text-success font-bold", border: "border-success/30" };
         case "A":
-            return { bg: "bg-secondary-soft", text: "text-secondary font-bold", border: "border-secondary/30" };
+            return { bg: "bg-primary-soft", text: "text-primary font-bold", border: "border-primary/30" };
         case "A-":
         case "B":
             return { bg: "bg-info-soft", text: "text-info font-bold", border: "border-info/30" };

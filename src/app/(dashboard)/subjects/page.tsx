@@ -217,13 +217,11 @@ export default function SubjectsPage() {
             />
 
             {/* Class Funnel Selector */}
-            <div className="bg-card rounded-lg border border-border/80 p-4 sm:p-5 shadow-xs flex items-center justify-between gap-4 flex-wrap">
+            <div className="bg-surface rounded-lg border border-border p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="p-2 rounded-md bg-primary/10 text-primary border border-primary/20 shrink-0">
-                        <Layers size={18} strokeWidth={2} />
-                    </div>
+                    <Layers size={18} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
                     <div>
-                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">Select Class</p>
+                        <p className="text-xs font-semibold text-muted-foreground">Select Class</p>
                         <p className="text-sm font-semibold text-foreground">
                             {classes.find(c => c.id === selectedClass)?.name || "Select a class"}
                         </p>
@@ -232,7 +230,7 @@ export default function SubjectsPage() {
 
                 <div className="w-full sm:w-64">
                     <Select value={selectedClass} onValueChange={setSelectedClass}>
-                        <SelectTrigger className="w-full bg-background border-border">
+                        <SelectTrigger className="w-full bg-background border-border text-sm">
                             <SelectValue placeholder="Choose class" />
                         </SelectTrigger>
                         <SelectContent>
@@ -403,111 +401,109 @@ export default function SubjectsPage() {
 
             {/* Subject List Table */}
             {selectedClass && subjects.length > 0 && (
-                <Card className="rounded-lg border shadow-xs overflow-hidden">
-                    <CardContent className="p-0">
-                        <Table containerClassName="border-0 rounded-none bg-transparent">
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Subject Name</TableHead>
-                                    <TableHead className="text-center">Full Marks</TableHead>
-                                    <TableHead className="text-center">Pass Marks</TableHead>
-                                    <TableHead className="text-center">Theory</TableHead>
-                                    <TableHead className="text-center">MCQ</TableHead>
-                                    <TableHead className="text-center">Practical</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
+                <div className="rounded-lg border border-border bg-surface overflow-hidden">
+                    <Table containerClassName="border-0 rounded-none bg-transparent">
+                        <TableHeader>
+                            <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
+                                <TableHead className="font-semibold text-[13px] text-muted-foreground">Subject Name</TableHead>
+                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Full Marks</TableHead>
+                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Pass Marks</TableHead>
+                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Theory</TableHead>
+                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">MCQ</TableHead>
+                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Practical</TableHead>
+                                <TableHead className="text-right font-semibold text-[13px] text-muted-foreground">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {subjects.map((subject) => (
+                                <TableRow key={subject.id} className="h-[48px] hover:bg-[var(--surface-hover)] border-b border-border transition-colors">
+                                    <TableCell className="font-semibold text-foreground">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <span>{subject.name}</span>
+                                            {subject.group_name && (
+                                                <span className="text-xs font-medium text-muted-foreground">
+                                                    ({subject.group_name})
+                                                </span>
+                                            )}
+                                            {subject.is_optional && (
+                                                <span className="text-xs text-muted-foreground font-normal">
+                                                    • Optional
+                                                </span>
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-center font-bold text-foreground tabular-nums">
+                                        {subject.full_marks}
+                                    </TableCell>
+                                    <TableCell className="text-center font-medium text-muted-foreground tabular-nums">
+                                        {subject.pass_marks}
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                        {subject.has_theory ? (
+                                            <span className="font-mono text-sm tabular-nums text-foreground">
+                                                {subject.theory_marks}
+                                            </span>
+                                        ) : (
+                                            <span className="text-muted-foreground/40">—</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                        {subject.has_mcq ? (
+                                            <span className="font-mono text-sm tabular-nums text-foreground">
+                                                {subject.mcq_marks}
+                                            </span>
+                                        ) : (
+                                            <span className="text-muted-foreground/40">—</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                        {subject.has_practical ? (
+                                            <span className="font-mono text-sm tabular-nums text-foreground">
+                                                {subject.practical_marks}
+                                            </span>
+                                        ) : (
+                                            <span className="text-muted-foreground/40">—</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <div className="flex justify-end gap-1">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                onClick={() => openEdit(subject)}
+                                                aria-label={`Edit ${subject.name}`}
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                onClick={() => handleDelete(subject)}
+                                                aria-label={`Delete ${subject.name}`}
+                                            >
+                                                <Trash size={14} strokeWidth={1.5} />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
                                 </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {subjects.map((subject) => (
-                                    <TableRow key={subject.id}>
-                                        <TableCell className="font-semibold text-foreground">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                <span>{subject.name}</span>
-                                                {subject.group_name && (
-                                                    <span className="text-[11px] font-medium text-muted-foreground">
-                                                        ({subject.group_name})
-                                                    </span>
-                                                )}
-                                                {subject.is_optional && (
-                                                    <span className="text-[11px] text-muted-foreground font-normal">
-                                                        • Optional
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-center font-bold text-foreground tabular-nums">
-                                            {subject.full_marks}
-                                        </TableCell>
-                                        <TableCell className="text-center font-medium text-muted-foreground tabular-nums">
-                                            {subject.pass_marks}
-                                        </TableCell>
-                                        <TableCell className="text-center">
-                                            {subject.has_theory ? (
-                                                <span className="font-mono text-xs tabular-nums text-foreground">
-                                                    {subject.theory_marks}
-                                                </span>
-                                            ) : (
-                                                <span className="text-muted-foreground/40">-</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-center">
-                                            {subject.has_mcq ? (
-                                                <span className="font-mono text-xs tabular-nums text-foreground">
-                                                    {subject.mcq_marks}
-                                                </span>
-                                            ) : (
-                                                <span className="text-muted-foreground/40">-</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-center">
-                                            {subject.has_practical ? (
-                                                <span className="font-mono text-xs tabular-nums text-foreground">
-                                                    {subject.practical_marks}
-                                                </span>
-                                            ) : (
-                                                <span className="text-muted-foreground/40">-</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    onClick={() => openEdit(subject)}
-                                                    aria-label={`Edit ${subject.name}`}
-                                                >
-                                                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                                    onClick={() => handleDelete(subject)}
-                                                    aria-label={`Delete ${subject.name}`}
-                                                >
-                                                    <Trash size={14} strokeWidth={1.8} />
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
             )}
 
             {/* Empty State */}
             {selectedClass && subjects.length === 0 && !loading && (
-                <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card shadow-xs">
-                    <div className="h-12 w-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-4 mx-auto">
-                        <BookOpen size={24} strokeWidth={1.8} />
+                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                    <div className="text-muted-foreground mb-3 flex items-center justify-center">
+                        <BookOpen className="w-10 h-10" strokeWidth={1.5} />
                     </div>
-                    <h3 className="font-bold text-lg text-foreground mb-1">No subjects found</h3>
-                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-6">
+                    <h3 className="font-semibold text-base text-foreground mb-1">No subjects found</h3>
+                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                         Add subjects for this class along with their marks and grading configuration.
                     </p>
-                    <Button onClick={() => setDialogOpen(true)} className="gap-2">
+                    <Button onClick={() => setDialogOpen(true)} size="default" className="gap-2">
                         <Plus size={16} /> Add First Subject
                     </Button>
                 </div>

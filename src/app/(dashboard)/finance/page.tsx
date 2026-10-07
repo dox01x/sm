@@ -91,24 +91,19 @@ export default async function FinanceDashboard() {
         }
       />
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-        {stats.map((stat) => (
-          <Card key={stat.caption} className={`rounded-lg p-4 sm:p-5 border-border shadow-xs hover:border-foreground/30 transition-all ${stat.spanClass ?? ""}`}>
-            <CardContent className="p-0">
-              <div className="flex items-center justify-between mb-3">
-                <div className={`p-2 rounded-md border ${stat.badgeClass}`}>
-                  <stat.Icon size={18} strokeWidth={2} />
-                </div>
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">{stat.label}</span>
-              </div>
-              <div className={`text-xl sm:text-2xl font-bold tracking-tight tabular-nums ${stat.valueClass}`}>
+      {/* Stats Number Strip (Section 4.3 Item 2) */}
+      <div className="bg-surface rounded-lg border border-border overflow-hidden">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-border">
+          {stats.map((stat) => (
+            <div key={stat.caption} className="p-5 sm:p-6 flex flex-col justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{stat.label}</span>
+              <div className={`text-2xl sm:text-3xl font-serif font-bold tracking-tight tabular-nums my-1.5 ${stat.valueClass}`}>
                 {formatCurrency(stat.value)}
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5 font-medium">{stat.caption}</p>
-            </CardContent>
-          </Card>
-        ))}
+              <p className="text-xs text-muted-foreground font-medium">{stat.caption}</p>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Quick Actions + Recent Payments */}
@@ -119,12 +114,12 @@ export default async function FinanceDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             {quickLinks.map(link => (
               <Link key={link.href} href={link.href} className="group block focus-visible:outline-none">
-                <div className="bg-card rounded-lg p-3.5 sm:p-4 border border-border shadow-xs hover:border-foreground/30 hover:shadow-sm transition-all text-center h-full flex flex-col items-center justify-center active:scale-[0.98]">
-                  <div className="h-9 w-9 rounded-md bg-muted text-foreground border border-border group-hover:border-foreground/40 flex items-center justify-center mb-2.5 transition-colors">
-                    <link.icon size={18} strokeWidth={1.8} />
+                <div className="bg-surface rounded-lg p-4 border border-border hover:border-foreground/30 transition-colors text-center h-full flex flex-col items-center justify-center">
+                  <div className="text-muted-foreground group-hover:text-primary mb-2 transition-colors">
+                    <link.icon size={20} strokeWidth={1.5} />
                   </div>
-                  <h4 className="text-xs sm:text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{link.label}</h4>
-                  <p className="text-[10.5px] text-muted-foreground mt-0.5 truncate max-w-full">{link.desc}</p>
+                  <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{link.label}</h4>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-full">{link.desc}</p>
                 </div>
               </Link>
             ))}
@@ -134,20 +129,20 @@ export default async function FinanceDashboard() {
         {/* Recent Payments */}
         <div className="lg:col-span-4 space-y-3">
           <h3 className="text-base font-semibold text-foreground tracking-tight">Recent Collections</h3>
-          <div className="bg-card rounded-lg p-4 sm:p-5 border border-border shadow-xs h-full flex flex-col justify-between">
-            <div className="space-y-2">
+          <div className="bg-surface rounded-lg p-5 border border-border h-full flex flex-col justify-between">
+            <div className="divide-y divide-border/60">
               {recentPayments.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-8 text-center">No payment records yet</p>
               ) : (
                 recentPayments.map((p, i) => {
                   const studentName = Array.isArray(p.students) ? p.students[0]?.name : p.students?.name;
                   return (
-                    <div key={`${p.receipt_number}-${i}`} className="flex justify-between items-center p-2.5 rounded-md bg-muted/40 border border-border/50">
+                    <div key={`${p.receipt_number}-${i}`} className="flex justify-between items-center py-2.5">
                       <div className="min-w-0 flex-1 mr-2">
-                        <p className="text-xs font-semibold text-foreground truncate">{studentName || 'Student'}</p>
-                        <p className="text-[10.5px] text-muted-foreground mt-0.5 truncate">{p.class_name} • {p.receipt_number}</p>
+                        <p className="text-sm font-semibold text-foreground truncate">{studentName || 'Student'}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 truncate">{p.class_name} • {p.receipt_number}</p>
                       </div>
-                      <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-bold tabular-nums shrink-0">
+                      <span className="font-mono text-sm text-primary font-semibold tabular-nums shrink-0">
                         +{formatTaka(p.amount_paid)}
                       </span>
                     </div>
@@ -155,8 +150,8 @@ export default async function FinanceDashboard() {
                 })
               )}
             </div>
-            <div className="pt-3 mt-3 border-t border-border/60">
-              <Link href="/finance/tuition/collect" className="text-xs font-semibold text-primary hover:text-primary/80 transition-colors flex items-center justify-center gap-1">
+            <div className="pt-3 mt-3 border-t border-border">
+              <Link href="/finance/tuition/collect" className="text-xs font-semibold text-primary hover:text-primary-hover transition-colors flex items-center justify-center gap-1">
                 Collect New Fee <ArrowUpRight size={13} />
               </Link>
             </div>

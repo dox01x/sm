@@ -16,6 +16,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Pencil, Shield, Trash2, BarChart3, TrendingUp, Users, BookOpen, Loader2, Printer, MapPin } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
+import {
+    renderCompactHeader,
+    renderDocTitle,
+    renderSignatureBlocks,
+    renderDocFooter,
+    wrapInPrintHtml,
+} from "@/lib/print-document-builder";
 import { AddressPicker } from "@/components/common/address-picker";
 
 type TeacherProfileProps = {
@@ -663,133 +670,114 @@ export function TeacherProfileSheet({
     const handlePrintPerformanceReport = () => {
         if (!teacher || subjectPerformance.length === 0) return;
 
-        const schoolName = schoolInfo?.name || "School Management";
-        const schoolAddress = schoolInfo?.address || "";
-        const schoolPhone = schoolInfo?.phone || "";
-
         const selectedExamObj = availableExams.find((e) => e.id === selectedExamId);
         const examLabel = selectedExamId === "all" ? "All Evaluated Exams" : selectedExamObj?.name || selectedExamId;
 
-        const reportTitle = "TEACHER'S STUDENT PERFORMANCE REPORT";
-
         const rowsHTML = subjectPerformance
-            .map((perf, idx) => {
-                const rowClass = idx % 2 === 0 ? "e" : "o";
+            .map((perf) => {
                 return `
-                    <tr class="${rowClass}">
-                        <td class="left"><strong>${perf.subjectName}</strong></td>
-                        <td>${perf.className} / ${perf.sectionName}</td>
-                        <td><strong>${perf.totalStudents}</strong></td>
-                        <td style="color: #15803d; font-weight: 700;">${perf.passedCount}</td>
-                        <td style="color: #b91c1c; font-weight: 700;">${perf.failedCount}</td>
-                        <td><span class="${perf.passPercentage >= 60 ? "badge-up" : perf.passPercentage >= 40 ? "badge-mid" : "badge-down"}">${perf.passPercentage}%</span></td>
-                        <td><strong>${perf.averageMarks}</strong></td>
-                        <td><strong>${perf.highestMarks}</strong></td>
+                    <tr>
+                        <td style="text-align: left; font-weight: 600;">${perf.subjectName}</td>
+                        <td class="pd-text-center">${perf.className} / ${perf.sectionName}</td>
+                        <td class="pd-num"><strong>${perf.totalStudents}</strong></td>
+                        <td class="pd-num" style="font-weight: 700;">${perf.passedCount}</td>
+                        <td class="pd-num" style="font-weight: 700;">${perf.failedCount}</td>
+                        <td class="pd-num" style="font-weight: 700;">${perf.passPercentage}%</td>
+                        <td class="pd-num">${perf.averageMarks}</td>
+                        <td class="pd-num"><strong>${perf.highestMarks}</strong></td>
                     </tr>
                 `;
             })
             .join("");
 
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Performance Report - ${teacher.name}</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-@page { size: A4 portrait; margin: 5mm 8mm; }
-body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Poppins', sans-serif; color: #1e293b; font-size: 12px; background: #fff; margin: 0; padding: 0; }
-.pg { max-width: 780px; margin: 0 auto; padding: 5mm 8mm; box-sizing: border-box; }
-.tb { border-top: 3px double #1a365d; border-bottom: 1.5px solid #1a365d; height: 3px; margin-bottom: 6px; }
-.bb { border-top: 1.5px solid #1a365d; border-bottom: 3px double #1a365d; height: 3px; margin-top: 15px; }
+        const headerHtml = renderCompactHeader(schoolInfo);
+        const titleHtml = renderDocTitle("Teacher Student Performance Report", `Evaluation Scope: ${examLabel} • Academic Year: ${academicYear}`);
 
-.hdr { text-align: center; margin-bottom: 6px; }
-.hdr img { height: 42px; margin: 0 auto 3px; display: block; }
-.hdr h1 { font-size: 20px; font-weight: 700; color: #1e3a5f; letter-spacing: 0.5px; margin: 0; }
-.hdr .ad { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+        const metaTableHtml = `
+            <table class="pd-table" style="margin-bottom: 4mm;">
+                <tbody>
+                    <tr>
+                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Faculty Name</td>
+                        <td style="width: 30%; font-weight: 700;">${teacher.name}</td>
+                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Designation</td>
+                        <td style="width: 30%; font-weight: 600;">${teacher.designation || "Teacher"}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Subject Specialty</td>
+                        <td style="font-weight: 600;">${teacher.subject_specialty || "—"}</td>
+                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Contact Phone</td>
+                        <td style="font-weight: 600;">${teacher.phone || "—"}</td>
+                    </tr>
+                </tbody>
+            </table>
+        `;
 
-.tbar { background: #f0f5ff !important; color: #1e3a5f !important; border: 1px solid #cbd5e1; text-align: center; padding: 6px 10px; margin: 6px 0 10px 0; border-radius: 6px; }
-.tbar h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; margin: 0; color: #1e3a5f !important; }
-.tbar .sub { font-size: 10px; color: #64748b !important; margin-top: 2px; }
+        const statTableHtml = `
+            <table class="pd-table" style="margin-bottom: 5mm; text-align: center;">
+                <tbody>
+                    <tr style="background: var(--p-fill);">
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Total Students</td>
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Overall Pass Rate</td>
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Overall Avg Score</td>
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Subjects Taught</td>
+                    </tr>
+                    <tr>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${perfSummary.totalStudents}</td>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${perfSummary.overallPassRate}%</td>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${perfSummary.avgScore}</td>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-accent);">${subjectPerformance.length}</td>
+                    </tr>
+                </tbody>
+            </table>
+        `;
 
-.itbl { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 11.5px; border: 1px solid #cbd5e1; border-radius: 4px; overflow: hidden; background: #f8fafc; }
-.itbl td { padding: 4.5px 8px; border: 1px solid #cbd5e1; }
-.itbl .lb { color: #64748b; font-weight: 600; width: 20%; text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.5px; }
-.itbl .vl { font-weight: 700; width: 30%; color: #0f172a; font-size: 11.5px; }
+        const performanceTableHtml = `
+            <div style="font-size: 10.5pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase; color: var(--p-ink);">Subject-wise Student Performance Details</div>
+            <table class="pd-table" style="margin-bottom: 5mm;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left; width: 45mm;">Subject</th>
+                        <th class="pd-text-center">Class / Section</th>
+                        <th class="pd-num">Students</th>
+                        <th class="pd-num">Passed</th>
+                        <th class="pd-num">Failed</th>
+                        <th class="pd-num">Pass Rate</th>
+                        <th class="pd-num">Avg Mark</th>
+                        <th class="pd-num">Highest</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHTML}
+                </tbody>
+            </table>
+        `;
 
-.stbl { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; margin-bottom: 12px; font-size: 11.5px; border-radius: 6px; overflow: hidden; }
-.stbl td { padding: 8px 6px; text-align: center; background: #f0f5ff !important; border-right: 1px solid #cbd5e1; }
-.stbl td:last-child { border-right: none; }
-.stbl .sl { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
-.stbl .sv { font-size: 17px; font-weight: 800; color: #1e3a5f; margin-top: 2px; }
+        const sigsHtml = renderSignatureBlocks([
+            { title: "Subject Teacher" },
+            { title: "Exam Controller" },
+            { title: "Head of Institution / Principal", showSealCircle: true },
+        ]);
 
-.sec-hdr { font-size: 12px; font-weight: 800; color: #1e3a5f; text-transform: uppercase; letter-spacing: 0.5px; margin: 12px 0 6px 0; border-left: 3px solid #2563eb; padding-left: 6px; }
+        const footerHtml = renderDocFooter({
+            docNo: `FacultyPerf-${teacher.id.slice(0, 8)}-${academicYear}`,
+            website: "Official Faculty Academic Performance Audit • Valid Without Physical Signature",
+        });
 
-.mtbl { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 11.5px; border: 1px solid #cbd5e1; }
-.mtbl th { background: #e8edf5 !important; color: #1e3a5f !important; padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 700; font-size: 11px; text-transform: uppercase; }
-.mtbl th.left { text-align: left; }
-.mtbl td { padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center; color: #334155; }
-.mtbl td.left { text-align: left; }
-.mtbl tr.e { background: #ffffff !important; }
-.mtbl tr.o { background: #f8fafc !important; }
+        const bodyContent = `
+            ${headerHtml}
+            ${titleHtml}
+            ${metaTableHtml}
+            ${statTableHtml}
+            ${performanceTableHtml}
+            ${sigsHtml}
+            ${footerHtml}
+        `;
 
-.badge-up { background: #dcfce7 !important; color: #15803d !important; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: inline-block; font-size: 10px; }
-.badge-mid { background: #fef3c7 !important; color: #b45309 !important; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: inline-block; font-size: 10px; }
-.badge-down { background: #fee2e2 !important; color: #b91c1c !important; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: inline-block; font-size: 10px; }
-
-.sigs { width: 100%; table-layout: fixed; margin-top: 35px; border-collapse: collapse; }
-.sigs td { text-align: center; vertical-align: top; }
-.sigb { width: 150px; margin: 0 auto; border-top: 1.5px solid #334155; padding-top: 4px; font-size: 11px; font-weight: 700; color: #334155; text-transform: uppercase; }
-</style></head><body><div class="pg">
-<div class="tb"></div>
-<div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
-<h1>${schoolName}</h1>
-${schoolAddress ? `<div class="ad">${schoolAddress} ${schoolPhone ? `| Phone: ${schoolPhone}` : ""}</div>` : ""}
-</div>
-
-<div class="tbar">
-<h2>${reportTitle}</h2>
-<div class="sub">Evaluation Scope: <strong>${examLabel}</strong> | Academic Year: <strong>${academicYear}</strong> | Date: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</div>
-</div>
-
-<table class="itbl">
-<tr><td class="lb">Teacher Name</td><td class="vl">${teacher.name}</td><td class="lb">Designation</td><td class="vl">${teacher.designation || "Teacher"}</td></tr>
-<tr><td class="lb">Subject Specialty</td><td class="vl">${teacher.subject_specialty || "-"}</td><td class="lb">Phone</td><td class="vl">${teacher.phone || "-"}</td></tr>
-</table>
-
-<table class="stbl">
-<tr>
-<td style="width:25%"><div class="sl">Total Students Evaluated</div><div class="sv">${perfSummary.totalStudents}</div></td>
-<td style="width:25%"><div class="sl">Overall Pass Rate</div><div class="sv" style="color: ${perfSummary.overallPassRate >= 60 ? "#15803d" : perfSummary.overallPassRate >= 40 ? "#b45309" : "#b91c1c"}">${perfSummary.overallPassRate}%</div></td>
-<td style="width:25%"><div class="sl">Overall Average Score</div><div class="sv">${perfSummary.avgScore}</div></td>
-<td style="width:25%"><div class="sl">Total Subjects Taught</div><div class="sv">${subjectPerformance.length}</div></td>
-</tr>
-</table>
-
-<div class="sec-hdr">Subject-wise Student Performance Details</div>
-<table class="mtbl">
-<thead>
-<tr>
-<th class="left">Subject</th>
-<th>Class / Section</th>
-<th>Students</th>
-<th>Passed</th>
-<th>Failed</th>
-<th>Pass Rate</th>
-<th>Average Mark</th>
-<th>Highest Mark</th>
-</tr>
-</thead>
-<tbody>
-${rowsHTML}
-</tbody>
-</table>
-
-<table class="sigs">
-<tr>
-<td><div class="sigb">Subject Teacher</div></td>
-<td><div class="sigb">Exam Controller</div></td>
-<td><div class="sigb">Head of Institution</div></td>
-</tr>
-</table>
-<div class="bb"></div></div></body></html>`;
+        const html = wrapInPrintHtml({
+            title: `Performance_Report_${teacher.name}`,
+            body: bodyContent,
+            orientation: "portrait",
+        });
 
         printHtml(html);
     };
@@ -825,7 +813,11 @@ ${rowsHTML}
                                         </p>
                                     </div>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Button size="sm" variant="secondary" onClick={handlePrintPerformanceReport} className="gap-1.5">
+                                        <Printer className="h-4 w-4" strokeWidth={1.5} />
+                                        Print Audit Report
+                                    </Button>
                                     <Button size="sm" onClick={() => teacher && onRequestEdit?.(teacher)}>
                                         <Pencil className="h-4 w-4 mr-1" strokeWidth={1.2} />Edit
                                     </Button>

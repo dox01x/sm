@@ -10,6 +10,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { CalendarCheck, Printer, ArrowLeft, AlertTriangle as Warning } from "lucide-react";
 import Link from "next/link";
+import { printHtml } from "@/lib/print-utils";
+import {
+    renderCompactHeader,
+    renderDocTitle,
+    renderSignatureBlocks,
+    renderDocFooter,
+    wrapInPrintHtml,
+} from "@/lib/print-document-builder";
 
 const DAY_NAMES_EN = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 
@@ -102,6 +110,108 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
         );
     }
 
+    const handlePrint = async () => {
+        if (!teacher) return;
+        let schoolInfo: any = null;
+        try {
+            const { data } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+            schoolInfo = data;
+        } catch {
+            // ignore
+        }
+
+        const headerHtml = renderCompactHeader(schoolInfo, {
+            centered: true,
+            noBorder: true
+        });
+        const titleHtml = renderDocTitle(
+            "Faculty Weekly Class Schedule",
+            `Faculty Member: ${teacher.name} (${teacher.designation || "Teacher"})${teacher.subject_specialty ? ` • Subject: ${teacher.subject_specialty}` : ""}`
+        );
+
+        const rowsHtml = DAY_NAMES_EN.map((dayName, dayIndex) => {
+            const dayEntries = entries
+                .filter((e) => e.day_of_week === dayIndex)
+                .sort((a, b) => timeToMinutes(a.start_time) - timeToMinutes(b.start_time));
+
+            if (dayEntries.length === 0) {
+                return `
+                    <tr>
+                        <td class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill);">${dayName}</td>
+                        <td colspan="5" class="pd-text-center" style="color: var(--p-ink-3); font-style: italic;">No classes scheduled</td>
+                    </tr>
+                `;
+            }
+
+            return dayEntries.map((e, idx) => `
+                <tr>
+                    ${idx === 0 ? `<td rowspan="${dayEntries.length}" class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill); vertical-align: middle;">${dayName}</td>` : ""}
+                    <td class="pd-text-center" style="font-family: monospace; font-weight: 600; width: 35mm;">
+                        ${formatTime12(e.start_time)} – ${formatTime12(e.end_time)}
+                    </td>
+                    <td style="font-weight: 700; width: 40mm;">
+                        ${e.classes?.name || "—"} (${e.sections?.name || "—"})
+                    </td>
+                    <td style="font-weight: 600;">
+                        ${e.subjects?.name || "—"}
+                    </td>
+                    <td class="pd-text-center" style="width: 30mm;">
+                        ${e.rooms?.name || "—"}
+                    </td>
+                    <td class="pd-text-center" style="width: 25mm; font-size: 8.5pt; color: var(--p-ink-2);">
+                        ${conflicts.has(e.id) ? '<span style="font-weight: 700;">Conflict</span>' : 'Regular'}
+                    </td>
+                </tr>
+            `).join("");
+        }).join("");
+
+        const tableHtml = `
+            <table class="pd-table" style="margin-top: 4mm; margin-bottom: 5mm;">
+                <thead>
+                    <tr>
+                        <th class="pd-text-center" style="width: 28mm;">Day</th>
+                        <th class="pd-text-center" style="width: 35mm;">Time Period</th>
+                        <th style="width: 40mm;">Class & Section</th>
+                        <th>Subject Name</th>
+                        <th class="pd-text-center" style="width: 30mm;">Room No</th>
+                        <th class="pd-text-center" style="width: 25mm;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                </tbody>
+            </table>
+        `;
+
+        const sigsHtml = renderSignatureBlocks([
+            { title: "Teacher's Signature" },
+            { title: "Academic In-Charge" },
+            { title: "Principal / Headmaster", showSealCircle: true }
+        ]);
+
+        const footerHtml = renderDocFooter({
+            hideDocNo: true,
+            hidePageText: true,
+            website: "Official Institutional Faculty Weekly Routine • Valid Without Physical Signature"
+        });
+
+        const bodyContent = `
+            ${headerHtml}
+            ${titleHtml}
+            ${tableHtml}
+            ${sigsHtml}
+            ${footerHtml}
+        `;
+
+        const html = wrapInPrintHtml({
+            title: `Routine_${teacher.name.replace(/\s+/g, "_")}`,
+            body: bodyContent,
+            orientation: "landscape"
+        });
+
+        printHtml(html);
+    };
+
     return (
         <div className="space-y-6">
             {/* Header */}
@@ -136,21 +246,10 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
                             {warnings.size} warnings
                         </Badge>
                     )}
-                    <Button variant="outline" size="sm" onClick={() => {
-                        document.body.classList.add("printing-routine");
-                        setTimeout(() => { window.print(); document.body.classList.remove("printing-routine"); }, 100);
-                    }} className="gap-1.5">
+                    <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
                         <Printer size={16} strokeWidth={1.5} className=" " />
                         Print
                     </Button>
-                </div>
-            </div>
-
-            {/* Print header */}
-            <div className="print-header">
-                <div className="text-center border-b-2 border-black pb-3 mb-3">
-                    <h2 className="text-lg font-bold">{teacher.name} — Weekly Routine</h2>
-                    <p className="text-sm">{teacher.designation} · {teacher.subject_specialty}</p>
                 </div>
             </div>
 

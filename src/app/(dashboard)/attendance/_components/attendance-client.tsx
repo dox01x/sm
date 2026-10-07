@@ -105,8 +105,6 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
             {/* Page Header */}
             <PageHeader
                 icon={CalendarCheck}
-                iconBg="bg-primary/10"
-                iconColor="text-primary"
                 title="Attendance"
                 subtitle="View reports, import from Google Sheets, or enter attendance manually."
             />

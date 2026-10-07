@@ -18,8 +18,27 @@ const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
     loading: () => <div className="h-64 rounded-xl bg-muted/60 animate-pulse" />,
 });
 import { toast } from "sonner";
-import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, MapPin, School } from "lucide-react";
+import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, MapPin, School, FileText, Award, CreditCard, ChevronDown } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
+import {
+    renderCompactHeader,
+    renderDocTitle,
+    renderSignatureBlocks,
+    renderDocFooter,
+    wrapInPrintHtml,
+    generateStudentIdCardHtml,
+    generateTestimonialHtml,
+    generateTransferCertificateHtml,
+    generateAdmissionFormHtml,
+    generateHonorCertificateHtml,
+} from "@/lib/print-document-builder";
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { formatTaka, isPaymentVoid } from "@/lib/finance-utils";
 import { AddressPicker } from "@/components/common/address-picker";
 
@@ -715,48 +734,41 @@ export function StudentProfileSheet({
     };
 
     // Elevated Print Academic Performance Report Generator (Dynamic based on selected mode)
+    // Elevated Print Academic Performance Report Generator (Dynamic based on selected mode)
     const handlePrintReport = (mode?: ExamCategory | "all") => {
         if (!student) return;
         const printMode = mode || selectedCategoryTab;
 
-        const schoolName = schoolInfo?.name || "School Management";
-        const schoolAddress = schoolInfo?.address || "";
-        const schoolPhone = schoolInfo?.phone || "";
-
-        const reportTitle = "STUDENT ACADEMIC PERFORMANCE REPORT";
-
         const renderComparisonTableHTML = (title: string, list: CategoryComparison[]) => {
             if (list.length === 0) return "";
             const rowsHTML = list
-                .map((comp, i) => {
+                .map((comp) => {
                     const pctSign = comp.changePercentage > 0 ? "+" : "";
                     const markSign = comp.changeTotalMarks > 0 ? "+" : "";
-                    const badgeClass = comp.direction === "up" ? "badge-up" : comp.direction === "down" ? "badge-down" : "badge-same";
                     const arrow = comp.direction === "up" ? "▲" : comp.direction === "down" ? "▼" : "●";
-                    const rowClass = i % 2 === 0 ? "e" : "o";
 
                     return `
-                        <tr class="${rowClass}">
-                            <td class="left"><strong>${comp.fromExam}</strong> → <strong>${comp.toExam}</strong></td>
-                            <td>${comp.fromPercentage.toFixed(2)}%</td>
-                            <td>${comp.toPercentage.toFixed(2)}%</td>
-                            <td><span class="${badgeClass}">${arrow} ${pctSign}${comp.changePercentage.toFixed(2)}%</span></td>
-                            <td><strong>${markSign}${comp.changeTotalMarks.toFixed(2)}</strong> Marks</td>
+                        <tr>
+                            <td style="text-align: left;"><strong>${comp.fromExam}</strong> → <strong>${comp.toExam}</strong></td>
+                            <td class="pd-num">${comp.fromPercentage.toFixed(2)}%</td>
+                            <td class="pd-num">${comp.toPercentage.toFixed(2)}%</td>
+                            <td class="pd-text-center" style="font-weight: 700;">${arrow} ${pctSign}${comp.changePercentage.toFixed(2)}%</td>
+                            <td class="pd-num"><strong>${markSign}${comp.changeTotalMarks.toFixed(2)}</strong></td>
                         </tr>
                     `;
                 })
                 .join("");
 
             return `
-                <div class="sec-hdr">${title}</div>
-                <table class="mtbl">
+                <div style="font-size: 10.5pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase; color: var(--p-ink);">${title}</div>
+                <table class="pd-table" style="margin-bottom: 4mm;">
                     <thead>
                         <tr>
-                            <th class="left">Exam Transition</th>
-                            <th>Previous %</th>
-                            <th>Current %</th>
-                            <th>Percentage Difference</th>
-                            <th>Marks Difference</th>
+                            <th style="text-align: left;">Exam Transition</th>
+                            <th class="pd-num">Previous %</th>
+                            <th class="pd-num">Current %</th>
+                            <th class="pd-text-center">Difference %</th>
+                            <th class="pd-num">Marks Diff</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -770,29 +782,27 @@ export function StudentProfileSheet({
             if (trendObj.orderedExams.length === 0 || trendObj.rows.length === 0) return "";
 
             const headerHTML = trendObj.orderedExams
-                .map((e) => `<th>${e.name}</th>`)
+                .map((e) => `<th class="pd-text-center">${e.name}</th>`)
                 .join("");
 
             const rowsHTML = trendObj.rows
-                .map((row, i) => {
-                    const rowClass = i % 2 === 0 ? "e" : "o";
+                .map((row) => {
                     const cellsHTML = row.marksByExam
                         .map((m) => {
-                            if (m.total <= 0) return `<td class="text-muted">—</td>`;
+                            if (m.total <= 0) return `<td class="pd-text-center" style="color: var(--p-ink-3);">—</td>`;
                             let changeBadge = "";
                             if (m.change !== null) {
                                 const sign = m.change > 0 ? "+" : "";
-                                const badgeClass = m.change > 0 ? "badge-up" : m.change < 0 ? "badge-down" : "badge-same";
                                 const arrow = m.change > 0 ? "▲" : m.change < 0 ? "▼" : "●";
-                                changeBadge = `<br/><span class="${badgeClass}">${arrow} ${sign}${m.change.toFixed(2)}</span>`;
+                                changeBadge = `<div style="font-size: 7.5pt; color: var(--p-ink-2); font-weight: 600;">${arrow} ${sign}${m.change.toFixed(1)}</div>`;
                             }
-                            return `<td><strong>${m.total}</strong>${changeBadge}</td>`;
+                            return `<td class="pd-text-center"><strong>${m.total}</strong>${changeBadge}</td>`;
                         })
                         .join("");
 
                     return `
-                        <tr class="${rowClass}">
-                            <td class="left"><strong>${row.subjectName}</strong></td>
+                        <tr>
+                            <td style="text-align: left; font-weight: 600;">${row.subjectName}</td>
                             ${cellsHTML}
                         </tr>
                     `;
@@ -800,11 +810,11 @@ export function StudentProfileSheet({
                 .join("");
 
             return `
-                <div class="sec-hdr">Subject-wise Marks & Mark Differences</div>
-                <table class="mtbl">
+                <div style="font-size: 10.5pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase; color: var(--p-ink);">Subject-wise Marks & Mark Differences</div>
+                <table class="pd-table" style="margin-bottom: 5mm;">
                     <thead>
                         <tr>
-                            <th class="left">Subject</th>
+                            <th style="text-align: left; width: 45mm;">Subject</th>
                             ${headerHTML}
                         </tr>
                     </thead>
@@ -829,122 +839,161 @@ export function StudentProfileSheet({
             comparisonHTML += renderComparisonTableHTML("Previous Standalone Exams Performance Comparison", categorizedComparisons.standalone);
         }
         const activeTrend = printMode === "all" ? subjectTrend : categorizedSubjectTrends[printMode];
-        const totalRowsCount = activeTrend.rows.length;
         const subjectHTML = renderSubjectTrendHTML(activeTrend);
 
-        let tblFontSize = "12px";
-        let tblCellPadding = "4px 6px";
-        let sigsMarginTop = "20px";
-        let secHdrMargin = "10px 0 5px 0";
-        let stblPadding = "6px 5px";
+        const headerHtml = renderCompactHeader(schoolInfo);
+        const titleHtml = renderDocTitle("Student Academic Performance Report", `Academic Year: ${new Date().getFullYear()} • Student ID: ${student.student_id || student.roll}`);
 
-        if (totalRowsCount <= 8) {
-            tblFontSize = "12.5px";
-            tblCellPadding = "6.5px 7px";
-            sigsMarginTop = "32px";
-            secHdrMargin = "12px 0 6px 0";
-            stblPadding = "7.5px 6px";
-        } else if (totalRowsCount <= 12) {
-            tblFontSize = "12px";
-            tblCellPadding = "4.5px 6px";
-            sigsMarginTop = "24px";
-            secHdrMargin = "10px 0 5px 0";
-            stblPadding = "6px 5px";
-        } else {
-            // 13+ subjects (e.g. 14 subjects)
-            tblFontSize = "11.5px";
-            tblCellPadding = "3px 6px";
-            sigsMarginTop = "16px";
-            secHdrMargin = "8px 0 4px 0";
-            stblPadding = "5px 4px";
-        }
+        const metaTableHtml = `
+            <table class="pd-table" style="margin-bottom: 4mm;">
+                <tbody>
+                    <tr>
+                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student Name</td>
+                        <td style="width: 30%; font-weight: 700;">${student.name}</td>
+                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Class & Section</td>
+                        <td style="width: 30%; font-weight: 600;">${currentClass?.name || "—"} (${currentSection?.name || "—"})</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Roll Number</td>
+                        <td style="font-weight: 700;">${student.roll}</td>
+                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student ID</td>
+                        <td style="font-weight: 600;">${student.student_id || "—"}</td>
+                    </tr>
+                </tbody>
+            </table>
+        `;
 
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Academic Report - ${student.name}</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-@page { size: A4 portrait; margin: 3mm 5mm; }
-body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Poppins', sans-serif; color: #1e293b; font-size: 12px; background: #fff; margin: 0; padding: 0; }
-.pg { max-width: 750px; margin: 0 auto; padding: 3mm 5mm; box-sizing: border-box; page-break-inside: avoid !important; break-inside: avoid !important; }
-.tb { border-top: 3px double #1a365d; border-bottom: 1.5px solid #1a365d; height: 3px; margin-bottom: 5px; }
-.bb { border-top: 1.5px solid #1a365d; border-bottom: 3px double #1a365d; height: 3px; margin-top: 10px; }
+        const statTableHtml = `
+            <table class="pd-table" style="margin-bottom: 5mm; text-align: center;">
+                <tbody>
+                    <tr style="background: var(--p-fill);">
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Current GPA</td>
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Attendance Rate</td>
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Exams Evaluated</td>
+                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Current Status</td>
+                    </tr>
+                    <tr>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${currentGpa}</td>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${attendanceSummary.percentage}%</td>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${results.length}</td>
+                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-accent);">ACTIVE</td>
+                    </tr>
+                </tbody>
+            </table>
+        `;
 
-.hdr { text-align: center; margin-bottom: 5px; }
-.hdr img { height: 38px; margin: 0 auto 2px; display: block; }
-.hdr h1 { font-size: 19px; font-weight: 700; color: #1e3a5f; letter-spacing: 0.5px; margin: 0; }
-.hdr .ad { font-size: 10px; color: #64748b; margin-top: 1px; }
+        const sigsHtml = renderSignatureBlocks([
+            { title: "Class Teacher" },
+            { title: "Exam Controller" },
+            { title: "Principal / Headmaster", showSealCircle: true },
+        ]);
 
-.tbar { background: #f0f5ff !important; color: #1e3a5f !important; border: 1px solid #cbd5e1; text-align: center; padding: 4px 8px; margin: 5px 0 7px 0; border-radius: 6px; }
-.tbar h2 { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; margin: 0; color: #1e3a5f !important; }
-.tbar .sub { font-size: 9.5px; color: #64748b !important; margin-top: 1px; }
+        const footerHtml = renderDocFooter({
+            docNo: `AcademicReport-${student.roll}-${new Date().getFullYear()}`,
+            website: "Official Student Academic Performance Record • Verified Against Institutional Database",
+        });
 
-.itbl { width: 100%; border-collapse: collapse; margin-bottom: 7px; font-size: 11.5px; border: 1px solid #cbd5e1; border-radius: 4px; overflow: hidden; background: #f8fafc; }
-.itbl td { padding: 3.5px 7px; border: 1px solid #cbd5e1; }
-.itbl .lb { color: #64748b; font-weight: 600; width: 22%; text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.5px; }
-.itbl .vl { font-weight: 700; width: 28%; color: #0f172a; font-size: 11.5px; }
+        const bodyContent = `
+            ${headerHtml}
+            ${titleHtml}
+            ${metaTableHtml}
+            ${statTableHtml}
+            ${comparisonHTML}
+            ${subjectHTML}
+            ${sigsHtml}
+            ${footerHtml}
+        `;
 
-.stbl { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; margin-bottom: 7px; font-size: 11.5px; border-radius: 4px; overflow: hidden; }
-.stbl td { padding: ${stblPadding}; text-align: center; background: #f0f5ff !important; border-right: 1px solid #cbd5e1; }
-.stbl td:last-child { border-right: none; }
-.stbl .sl { font-size: 9.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
-.stbl .sv { font-size: 15px; font-weight: 800; color: #1e3a5f; margin-top: 1px; }
+        const html = wrapInPrintHtml({
+            title: `Academic_Report_${student.name}_${student.roll}`,
+            body: bodyContent,
+            orientation: "portrait",
+        });
 
-.sec-hdr { font-size: 11.5px; font-weight: 800; color: #1e3a5f; text-transform: uppercase; letter-spacing: 0.5px; margin: ${secHdrMargin}; border-left: 3px solid #2563eb; padding-left: 6px; }
+        printHtml(html);
+    };
 
-.mtbl { width: 100%; border-collapse: collapse; margin-bottom: 7px; font-size: ${tblFontSize}; border: 1px solid #cbd5e1; page-break-inside: avoid !important; break-inside: avoid !important; }
-.mtbl th { background: #e8edf5 !important; color: #1e3a5f !important; padding: ${tblCellPadding}; border: 1px solid #cbd5e1; text-align: center; font-weight: 700; font-size: ${tblFontSize}; text-transform: uppercase; }
-.mtbl th.left { text-align: left; }
-.mtbl td { padding: ${tblCellPadding}; border: 1px solid #cbd5e1; text-align: center; color: #334155; font-size: ${tblFontSize}; }
-.mtbl td.left { text-align: left; }
-.mtbl tr.e { background: #ffffff !important; }
-.mtbl tr.o { background: #f8fafc !important; }
-.mtbl .text-muted { color: #94a3b8; }
+    const handlePrintIdCard = () => {
+        if (!student) return;
+        const html = generateStudentIdCardHtml({
+            id: student.id,
+            name: student.name,
+            roll: student.roll,
+            studentId: student.student_id || student.roll,
+            className: currentClass?.name || "—",
+            sectionName: currentSection?.name || "—",
+            bloodGroup: student.blood_group || undefined,
+            guardianName: student.father_name || student.mother_name || undefined,
+            emergencyPhone: student.phone || undefined,
+            address: student.address || undefined,
+            academicYear: String(new Date().getFullYear()),
+        }, schoolInfo);
+        printHtml(html);
+    };
 
-.badge-up { background: #dcfce7 !important; color: #15803d !important; font-weight: 700; padding: 1px 4px; border-radius: 3px; display: inline-block; font-size: 9px; }
-.badge-down { background: #fee2e2 !important; color: #b91c1c !important; font-weight: 700; padding: 1px 4px; border-radius: 3px; display: inline-block; font-size: 9px; }
-.badge-same { background: #f1f5f9 !important; color: #475569 !important; font-weight: 700; padding: 1px 4px; border-radius: 3px; display: inline-block; font-size: 9px; }
+    const handlePrintTestimonial = () => {
+        if (!student) return;
+        const html = generateTestimonialHtml({
+            studentName: student.name,
+            fatherName: student.father_name || undefined,
+            motherName: student.mother_name || undefined,
+            address: student.address || undefined,
+            roll: student.roll,
+            studentId: student.student_id || undefined,
+            className: currentClass?.name || "—",
+            sectionName: currentSection?.name || undefined,
+            academicYear: String(new Date().getFullYear()),
+            dateOfBirth: student.date_of_birth || undefined,
+        }, schoolInfo);
+        printHtml(html);
+    };
 
-.sigs { width: 100%; table-layout: fixed; margin-top: ${sigsMarginTop}; border-collapse: collapse; page-break-inside: avoid !important; break-inside: avoid !important; }
-.sigs td { text-align: center; vertical-align: top; }
-.sigb { width: 140px; margin: 0 auto; border-top: 1.5px solid #334155; padding-top: 3px; font-size: 10.5px; font-weight: 700; color: #334155; text-transform: uppercase; }
-</style></head><body><div class="pg">
-<div class="tb"></div>
-<div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
-<h1>${schoolName}</h1>
-${schoolAddress ? `<div class="ad">${schoolAddress} ${schoolPhone ? `| Phone: ${schoolPhone}` : ""}</div>` : ""}
-</div>
+    const handlePrintTransferCertificate = () => {
+        if (!student) return;
+        const html = generateTransferCertificateHtml({
+            studentName: student.name,
+            fatherName: student.father_name || undefined,
+            motherName: student.mother_name || undefined,
+            roll: student.roll,
+            admissionNo: student.student_id || `ADM-${student.roll}`,
+            lastClass: currentClass?.name || "—",
+            sectionName: currentSection?.name || undefined,
+            dateOfBirth: student.date_of_birth || undefined,
+            academicYear: String(new Date().getFullYear()),
+            duesCleared: financialStats.pendingDue <= 0,
+        }, schoolInfo);
+        printHtml(html);
+    };
 
-<div class="tbar">
-<h2>${reportTitle}</h2>
-<div class="sub">Academic Year: ${new Date().getFullYear()} | Issued on: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</div>
-</div>
+    const handlePrintAdmissionForm = () => {
+        if (!student) return;
+        const html = generateAdmissionFormHtml({
+            formNo: student.student_id ? `ADM-${student.student_id}` : undefined,
+            seekingClass: currentClass?.name || undefined,
+            studentName: student.name,
+            gender: student.gender || undefined,
+            dateOfBirth: student.date_of_birth || undefined,
+            bloodGroup: student.blood_group || undefined,
+            fatherName: student.father_name || undefined,
+            motherName: student.mother_name || undefined,
+            fatherPhone: student.phone || undefined,
+            emergencyContact: student.phone || undefined,
+            presentAddress: student.address || undefined,
+            permanentAddress: student.address || undefined,
+        }, schoolInfo);
+        printHtml(html);
+    };
 
-<table class="itbl">
-<tr><td class="lb">Student Name</td><td class="vl">${student.name}</td><td class="lb">Class / Sec</td><td class="vl">${currentClass?.name || "-"} (${currentSection?.name || "-"})</td></tr>
-<tr><td class="lb">Roll Number</td><td class="vl">${student.roll}</td><td class="lb">Student ID</td><td class="vl">${student.student_id || "-"}</td></tr>
-</table>
-
-<table class="stbl">
-<tr>
-<td style="width:25%"><div class="sl">Current GPA</div><div class="sv">${currentGpa}</div></td>
-<td style="width:25%"><div class="sl">Attendance Rate</div><div class="sv">${attendanceSummary.percentage}%</div></td>
-<td style="width:25%"><div class="sl">Exams Evaluated</div><div class="sv">${results.length}</div></td>
-<td style="width:25%"><div class="sl">Status</div><div class="sv" style="color:#16a34a">ACTIVE</div></td>
-</tr>
-</table>
-
-${comparisonHTML}
-${subjectHTML}
-
-<table class="sigs">
-<tr>
-<td><div class="sigb">Class Teacher</div></td>
-<td><div class="sigb">Exam Controller</div></td>
-<td><div class="sigb">Principal</div></td>
-</tr>
-</table>
-<div class="bb"></div></div></body></html>`;
-
+    const handlePrintHonorCertificate = () => {
+        if (!student) return;
+        const html = generateHonorCertificateHtml({
+            studentName: student.name,
+            className: currentClass?.name || "—",
+            sectionName: currentSection?.name || undefined,
+            roll: student.roll,
+            achievement: `Outstanding Academic Excellence & Exemplary Discipline (GPA: ${currentGpa})`,
+            academicYear: String(new Date().getFullYear()),
+        }, schoolInfo);
         printHtml(html);
     };
 
@@ -985,171 +1034,208 @@ ${subjectHTML}
                     </div>
                 ) : (
                     <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6 thin-scrollbar">
-                        <div className="rounded-lg border border-border bg-muted/30 p-4 sm:p-5">
-                                <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
-                                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                                        <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-md bg-muted text-foreground border border-border flex items-center justify-center text-lg sm:text-xl font-semibold shrink-0">
-                                            {student.name.charAt(0).toUpperCase()}
-                                        </div>
-                                        <div className="min-w-0">
-                                            <h3 className="text-base sm:text-xl font-semibold text-foreground truncate">{student.name}</h3>
-                                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                                <span className="font-semibold text-foreground">Roll: <span className="font-mono">{student.roll}</span></span>
-                                                <span>•</span>
-                                                <span>{currentClass?.name || "-"}</span>
-                                                <span>•</span>
-                                                <span>{currentSection?.name || "-"}</span>
-                                                {student.student_id && (
-                                                    <>
-                                                        <span>•</span>
-                                                        <span className="font-mono">{student.student_id}</span>
-                                                    </>
-                                                )}
-                                            </div>
-                                            <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
-
-                                                {/* Residence Type Badge */}
-                                                <Badge
-                                                    variant="outline"
-                                                    className="rounded-md font-medium text-xs flex items-center gap-1 bg-muted/50 border-border text-foreground"
-                                                >
-                                                    {student.residence_type === "residential" ? (
-                                                        <>
-                                                            <Building2 size={12} /> Residential
-                                                        </>
-                                                    ) : student.residence_type === "day_care" ? (
-                                                        <>
-                                                            <Clock size={12} /> Day Care
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <School size={12} /> Non-Residential
-                                                        </>
-                                                    )}
-                                                </Badge>
-
-                                                {/* Transport Badge */}
-                                                {student.uses_transport && (
-                                                    <Badge variant="outline" className="rounded-md font-medium text-xs flex items-center gap-1 bg-muted/50 border-border text-foreground">
-                                                        <Bus size={12} /> Transport: {student.transport_route || "Yes"}
-                                                    </Badge>
-                                                )}
-                                            </div>
-                                        </div>
+                        {/* Profile Header Card */}
+                        <div className="rounded-lg border border-border bg-surface p-5 sm:p-6">
+                            <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
+                                <div className="flex items-center gap-4 min-w-0">
+                                    <div className="h-16 w-16 rounded-lg bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center text-2xl font-serif font-bold shrink-0">
+                                        {student.name.charAt(0).toUpperCase()}
                                     </div>
-                                    <div className="flex gap-2 flex-wrap w-full sm:w-auto">
-                                        <Button size="sm" variant="outline" className="border-0 bg-muted hover:bg-muted/80 text-foreground text-xs h-8" onClick={() => handlePrintReport(selectedCategoryTab)}>
-                                            <Printer className="h-3.5 w-3.5 mr-1" strokeWidth={1.4} />Print Academic Report
-                                        </Button>
-                                        <Button size="sm" variant="outline" className="border-0 bg-muted hover:bg-muted/80 text-foreground text-xs h-8" onClick={() => onRequestTransfer?.(student)}>
-                                            <MoveRight className="h-3.5 w-3.5 mr-1" strokeWidth={1.4} />Transfer
-                                        </Button>
-                                        <Button size="sm" className="text-xs h-8" onClick={() => onRequestEdit?.(student)}>
-                                            <Pencil className="h-3.5 w-3.5 mr-1" strokeWidth={1.4} />Edit
-                                        </Button>
+                                    <div className="min-w-0">
+                                        <h1 className="text-xl sm:text-2xl font-serif font-bold text-foreground truncate">{student.name}</h1>
+                                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                            <span className="font-semibold text-foreground">Roll: <span className="font-mono">{student.roll}</span></span>
+                                            <span>•</span>
+                                            <span>{currentClass?.name || "—"}</span>
+                                            <span>•</span>
+                                            <span>{currentSection?.name || "—"}</span>
+                                            {student.student_id && (
+                                                <>
+                                                    <span>•</span>
+                                                    <span className="font-mono">{student.student_id}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                            {/* Residence Type Badge */}
+                                            <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground">
+                                                {student.residence_type === "residential"
+                                                    ? "Residential"
+                                                    : student.residence_type === "day_care"
+                                                    ? "Day Care"
+                                                    : "Non-Residential"}
+                                            </span>
+
+                                            {/* Transport Badge */}
+                                            {student.uses_transport && (
+                                                <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--badge-info-bg)] border border-[var(--badge-info-border)] text-[var(--badge-info-text)]">
+                                                    Transport: {student.transport_route || "Enrolled"}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
+                                <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button size="sm" variant="secondary" className="gap-1.5">
+                                                <Printer className="h-4 w-4" strokeWidth={1.5} />
+                                                Print Documents
+                                                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="w-60">
+                                            <DropdownMenuItem onClick={handlePrintIdCard} className="gap-2 cursor-pointer">
+                                                <CreditCard className="h-4 w-4 text-primary" />
+                                                <span>Student ID Card (CR80)</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={handlePrintTestimonial} className="gap-2 cursor-pointer">
+                                                <FileText className="h-4 w-4 text-primary" />
+                                                <span>Testimonial / Certificate</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={handlePrintTransferCertificate} className="gap-2 cursor-pointer">
+                                                <MoveRight className="h-4 w-4 text-primary" />
+                                                <span>Transfer Certificate (TC)</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={handlePrintAdmissionForm} className="gap-2 cursor-pointer">
+                                                <School className="h-4 w-4 text-primary" />
+                                                <span>Admission Form (Archival)</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={handlePrintHonorCertificate} className="gap-2 cursor-pointer">
+                                                <Award className="h-4 w-4 text-primary" />
+                                                <span>Certificate of Merit</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem onClick={() => handlePrintReport(selectedCategoryTab)} className="gap-2 cursor-pointer">
+                                                <Printer className="h-4 w-4 text-primary" />
+                                                <span>Academic Progress Report</span>
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => onRequestTransfer?.(student)}>
+                                        <MoveRight className="h-4 w-4" strokeWidth={1.5} />
+                                        Transfer
+                                    </Button>
+                                    <Button size="sm" className="gap-1.5" onClick={() => onRequestEdit?.(student)}>
+                                        <Pencil className="h-4 w-4" strokeWidth={1.5} />
+                                        Edit Profile
+                                    </Button>
+                                </div>
                             </div>
+                        </div>
 
-                            <Tabs defaultValue="overview" className="space-y-4">
-                                <TabsList className="w-full justify-start overflow-x-auto bg-muted border-0 rounded-xl p-1">
-                                    <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Overview</TabsTrigger>
-                                    <TabsTrigger value="academic" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Academic</TabsTrigger>
-                                    <TabsTrigger value="attendance" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Attendance</TabsTrigger>
-                                    <TabsTrigger value="fees" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Fees</TabsTrigger>
-                                    <TabsTrigger value="actions" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Actions</TabsTrigger>
-                                </TabsList>
+                        <Tabs defaultValue="overview" className="space-y-5">
+                            <TabsList className="w-full justify-start overflow-x-auto">
+                                <TabsTrigger value="overview">Overview</TabsTrigger>
+                                <TabsTrigger value="academic">Academic Progress</TabsTrigger>
+                                <TabsTrigger value="attendance">Attendance</TabsTrigger>
+                                <TabsTrigger value="fees">Fee Records</TabsTrigger>
+                                <TabsTrigger value="actions">Administrative Actions</TabsTrigger>
+                            </TabsList>
 
-                                <TabsContent value="overview" className="space-y-4">
-                                    <div className="grid gap-4 md:grid-cols-2">
-                                        <Card>
-                                            <CardHeader><CardTitle className="text-sm">Personal & Parent Info</CardTitle></CardHeader>
-                                            <CardContent className="grid grid-cols-2 gap-4 text-sm">
-                                                <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Gender</p><p className="font-medium">{student.gender || "-"}</p></div>
-                                                <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">DOB</p><p className="font-medium">{student.date_of_birth || "-"}</p></div>
-                                                <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Father</p><p className="font-medium">{student.father_name || "-"}</p></div>
-                                                <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Mother</p><p className="font-medium">{student.mother_name || "-"}</p></div>
-                                                <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Phone</p><p className="font-medium">{student.phone || "-"}</p></div>
-                                                <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Blood Group</p><p className="font-medium">{student.blood_group || "-"}</p></div>
-                                                <div className="col-span-2">
-                                                    <p className="text-muted-foreground text-xs uppercase tracking-wider mb-1 flex items-center gap-1">
-                                                        <MapPin size={12} className="text-primary" /> Full Address
-                                                    </p>
-                                                    <p className="font-medium leading-relaxed">{student.address || "No address provided"}</p>
+                            <TabsContent value="overview" className="space-y-5">
+                                {/* Label - Value Two-Column Sections */}
+                                <div className="grid gap-5 md:grid-cols-2">
+                                    {/* Personal & Parent Info */}
+                                    <div className="rounded-lg border border-border bg-surface p-5 space-y-1">
+                                        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pb-2 border-b border-border">
+                                            Personal & Parent Details
+                                        </h2>
+                                        <div className="divide-y divide-border/60">
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Gender</span>
+                                                <span className="text-sm text-foreground font-medium">{student.gender || "—"}</span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Date of Birth</span>
+                                                <span className="text-sm text-foreground font-medium">{student.date_of_birth || "—"}</span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Father&apos;s Name</span>
+                                                <span className="text-sm text-foreground font-medium">{student.father_name || "—"}</span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Mother&apos;s Name</span>
+                                                <span className="text-sm text-foreground font-medium">{student.mother_name || "—"}</span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Contact Phone</span>
+                                                <span className="text-sm text-foreground font-medium font-mono">{student.phone || "—"}</span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Blood Group</span>
+                                                <span className="text-sm text-foreground font-medium">{student.blood_group || "—"}</span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Address</span>
+                                                <span className="text-sm text-foreground font-medium leading-relaxed">{student.address || "No address provided"}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Residence & Transport Info */}
+                                    <div className="rounded-lg border border-border bg-surface p-5 space-y-1">
+                                        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pb-2 border-b border-border">
+                                            Residence & Transport
+                                        </h2>
+                                        <div className="divide-y divide-border/60">
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Residence Type</span>
+                                                <span className="text-sm text-foreground font-medium capitalize">
+                                                    {student.residence_type === "residential"
+                                                        ? "Residential"
+                                                        : student.residence_type === "day_care"
+                                                        ? "Day Care"
+                                                        : "Non-Residential"}
+                                                </span>
+                                            </div>
+                                            {student.residence_type === "residential" ? (
+                                                <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                    <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Dormitory Info</span>
+                                                    <span className="text-sm text-foreground font-medium">{student.dormitory_info || "—"}</span>
                                                 </div>
-                                            </CardContent>
-                                        </Card>
-
-                                        {/* Residence & Transport Info Card */}
-                                        <Card>
-                                            <CardHeader>
-                                                <CardTitle className="text-sm flex items-center gap-1.5">
-                                                    <Home size={15} className="text-primary" />
-                                                    Residence & Transport Info
-                                                </CardTitle>
-                                            </CardHeader>
-                                            <CardContent className="space-y-3 text-sm">
-                                                <div className="flex items-center justify-between border-b border-border/50 pb-2.5">
-                                                    <span className="text-muted-foreground text-xs">Residence Type</span>
-                                                    <span className="font-bold capitalize">
-                                                        {student.residence_type === "residential"
-                                                            ? "Residential"
-                                                            : student.residence_type === "day_care"
-                                                            ? "Day Care"
-                                                            : "Non-Residential"}
-                                                    </span>
-                                                </div>
-
-                                                {student.residence_type === "residential" ? (
-                                                    <div className="space-y-2 pt-1">
-                                                        <div>
-                                                            <p className="text-muted-foreground text-xs mb-1">Hostel / Dormitory & Room Details</p>
-                                                            <p className="font-medium text-foreground bg-muted/40 p-2.5 rounded-xl border border-border/50">
-                                                                {student.dormitory_info || "No dormitory info provided"}
-                                                            </p>
-                                                        </div>
+                                            ) : (
+                                                <>
+                                                    <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                        <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">School Transport</span>
+                                                        <span className="text-sm text-foreground font-medium">
+                                                            {student.uses_transport ? "Active (Yes)" : "Not Used"}
+                                                        </span>
                                                     </div>
-                                                ) : (
-                                                    <div className="space-y-2.5 pt-1">
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="text-muted-foreground text-xs">School Transport</span>
-                                                            <Badge
-                                                                variant="outline"
-                                                                className={`text-xs font-semibold ${
-                                                                    student.uses_transport
-                                                                        ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                                                        : "bg-muted text-muted-foreground"
-                                                                }`}
-                                                            >
-                                                                {student.uses_transport ? "Active (Yes)" : "Not Used (No)"}
-                                                            </Badge>
-                                                        </div>
-                                                        {student.uses_transport && (
-                                                            <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-xl border border-border/50 text-xs">
-                                                                <div>
-                                                                    <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">Route</p>
-                                                                    <p className="font-medium text-foreground">{student.transport_route || "-"}</p>
-                                                                </div>
-                                                                <div>
-                                                                    <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">Pickup Point</p>
-                                                                    <p className="font-medium text-foreground">{student.pickup_point || "-"}</p>
-                                                                </div>
-                                                                <div className="col-span-2 pt-1 border-t border-border/40">
-                                                                    <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">Vehicle / Bus No</p>
-                                                                    <p className="font-medium text-foreground">{student.vehicle_no || "-"}</p>
-                                                                </div>
+                                                    {student.uses_transport && (
+                                                        <>
+                                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Route</span>
+                                                                <span className="text-sm text-foreground font-medium">{student.transport_route || "—"}</span>
                                                             </div>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </CardContent>
-                                        </Card>
+                                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Pickup Point</span>
+                                                                <span className="text-sm text-foreground font-medium">{student.pickup_point || "—"}</span>
+                                                            </div>
+                                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Vehicle / Bus</span>
+                                                                <span className="text-sm text-foreground font-medium">{student.vehicle_no || "—"}</span>
+                                                            </div>
+                                                        </>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
                                     </div>
-                                    <div className="grid gap-4 md:grid-cols-2">
-                                        <Card><CardContent className="p-5 flex flex-col justify-center h-full"><p className="text-sm font-medium text-muted-foreground mb-2">Attendance %</p><p className="text-4xl font-bold text-foreground">{attendanceSummary.percentage}%</p></CardContent></Card>
-                                        <Card><CardContent className="p-5 flex flex-col justify-center h-full"><p className="text-sm font-medium text-muted-foreground mb-2">Current GPA</p><p className="text-4xl font-bold text-foreground">{currentGpa}</p></CardContent></Card>
+                                </div>
+
+                                {/* 2-Segment KPI Strip */}
+                                <div className="rounded-lg border border-border bg-surface grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border">
+                                    <div className="p-5 flex flex-col justify-center">
+                                        <p className="text-sm font-medium text-muted-foreground mb-1">Attendance Rate</p>
+                                        <p className="text-3xl font-serif font-bold text-foreground">{attendanceSummary.percentage}%</p>
                                     </div>
-                                </TabsContent>
+                                    <div className="p-5 flex flex-col justify-center">
+                                        <p className="text-sm font-medium text-muted-foreground mb-1">Current Cumulative GPA</p>
+                                        <p className="text-3xl font-serif font-bold text-foreground">{currentGpa}</p>
+                                    </div>
+                                </div>
+                            </TabsContent>
 
                                 <TabsContent value="academic" className="space-y-4">
                                     {/* Action & Filter Bar for Academic Tab */}
@@ -1433,8 +1519,8 @@ ${subjectHTML}
                                                 <p className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400">{formatTaka(financialStats.totalDiscount)}</p>
                                             </div>
                                             <div className="rounded-xl border-0 bg-red-50 dark:bg-red-950/30 p-3.5">
-                                                <p className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">Pending Due</p>
-                                                <p className="text-lg font-black font-mono text-red-600 dark:text-red-400">{formatTaka(financialStats.pendingDue)}</p>
+                                                <p className="text-[11px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">Pending Due</p>
+                                                <p className="text-lg font-semibold font-mono text-red-600 dark:text-red-400">{formatTaka(financialStats.pendingDue)}</p>
                                             </div>
                                         </CardContent>
                                     </Card>
@@ -1451,7 +1537,7 @@ ${subjectHTML}
                                                             <div className="flex items-center gap-2">
                                                                 <p className="text-sm font-bold text-foreground">{f.fee_type}</p>
                                                                 {isVoid ? (
-                                                                    <Badge className="bg-red-100 text-red-800 border-0 text-[8px] font-black px-1.5 h-4">VOIDED</Badge>
+                                                                    <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[9px] font-semibold px-1.5 h-4">VOIDED</Badge>
                                                                 ) : (
                                                                     <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[8px] font-bold px-1.5 h-4">PAID</Badge>
                                                                 )}
@@ -1627,6 +1713,41 @@ ${subjectHTML}
                                                 <Input value={actionForm.transferRoll} onChange={(e) => setActionForm((p) => ({ ...p, transferRoll: e.target.value }))} />
                                             </div>
                                             <div className="md:col-span-3 mt-2"><Button variant="outline" onClick={handleTransferInline} disabled={saving}>{saving ? "Processing..." : "Transfer Student"}</Button></div>
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card>
+                                        <CardHeader className="pb-3">
+                                            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                                                <FileText className="h-4 w-4 text-primary" />
+                                                Official Institutional Documents & Certificates
+                                            </CardTitle>
+                                        </CardHeader>
+                                        <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                            <Button variant="outline" size="sm" onClick={handlePrintIdCard} className="justify-start gap-2 h-10">
+                                                <CreditCard className="h-4 w-4 text-primary shrink-0" />
+                                                <span>Student ID Card (CR80)</span>
+                                            </Button>
+                                            <Button variant="outline" size="sm" onClick={handlePrintTestimonial} className="justify-start gap-2 h-10">
+                                                <FileText className="h-4 w-4 text-primary shrink-0" />
+                                                <span>Testimonial / Certificate</span>
+                                            </Button>
+                                            <Button variant="outline" size="sm" onClick={handlePrintTransferCertificate} className="justify-start gap-2 h-10">
+                                                <MoveRight className="h-4 w-4 text-primary shrink-0" />
+                                                <span>Transfer Certificate (TC)</span>
+                                            </Button>
+                                            <Button variant="outline" size="sm" onClick={handlePrintAdmissionForm} className="justify-start gap-2 h-10">
+                                                <School className="h-4 w-4 text-primary shrink-0" />
+                                                <span>Admission Form (Archival)</span>
+                                            </Button>
+                                            <Button variant="outline" size="sm" onClick={handlePrintHonorCertificate} className="justify-start gap-2 h-10">
+                                                <Award className="h-4 w-4 text-primary shrink-0" />
+                                                <span>Certificate of Merit</span>
+                                            </Button>
+                                            <Button variant="outline" size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="justify-start gap-2 h-10">
+                                                <Printer className="h-4 w-4 text-primary shrink-0" />
+                                                <span>Academic Progress Report</span>
+                                            </Button>
                                         </CardContent>
                                     </Card>
 

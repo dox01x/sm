@@ -290,21 +290,21 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
 
             {/* Grid */}
-            <div className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
+            <div className="bg-surface rounded-lg border border-border overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                         <thead>
-                            <tr className="bg-muted">
-                                <th className="sticky left-0 z-20 bg-muted text-left py-3 px-3 font-bold text-muted-foreground uppercase tracking-widest text-[10px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
+                            <tr className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
+                                <th className="sticky left-0 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
                                     Roll
                                 </th>
-                                <th className="sticky left-14 z-20 bg-muted text-left py-3 px-3 font-bold text-muted-foreground uppercase tracking-widest text-[10px] min-w-[120px] max-w-[140px] border-r border-border">
+                                <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] min-w-[120px] max-w-[140px] border-r border-border">
                                     Name
                                 </th>
                                 {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
                                     <th
                                         key={d}
-                                        className="text-center py-3 px-0 font-bold text-muted-foreground/60 w-[32px] min-w-[32px] cursor-pointer hover:text-foreground transition-colors"
+                                        className="text-center py-2 px-0 font-semibold text-muted-foreground w-[32px] min-w-[32px] cursor-pointer hover:text-foreground transition-colors"
                                         title={`Click to mark all Present for day ${d}. Ctrl+Click for all Absent.`}
                                         onClick={(e) => {
                                             markAllForDay(d, e.ctrlKey || e.metaKey ? "A" : "P");
@@ -321,12 +321,12 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                 return (
                                     <tr
                                         key={student.id}
-                                        className={`border-t border-border hover:bg-muted/40 transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-card"}`}
+                                        className={`border-b border-border hover:bg-[var(--surface-hover)] transition-colors ${idx % 2 === 0 ? "bg-surface" : "bg-surface"}`}
                                     >
-                                        <td className="sticky left-0 z-10 bg-card py-2 px-3 font-mono font-bold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
+                                        <td className="sticky left-0 z-10 bg-surface py-2 px-3 font-mono font-semibold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
                                             {student.roll}
                                         </td>
-                                        <td className="sticky left-14 z-10 bg-card py-2 px-3 font-bold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
+                                        <td className="sticky left-14 z-10 bg-surface py-2 px-3 font-semibold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-xs">
                                             {student.name}
                                         </td>
                                         {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
@@ -336,21 +336,21 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                             return (
                                                 <td
                                                     key={d}
-                                                    className={`text-center py-2 px-0 cursor-pointer select-none transition-all duration-100 ${
-                                                        isChanged ? "bg-primary/10" : ""
+                                                    className={`text-center py-1.5 px-0 cursor-pointer select-none transition-colors ${
+                                                        isChanged ? "bg-[var(--primary-tint)]" : ""
                                                     }`}
                                                     onClick={() => toggleCell(student.id, d)}
                                                 >
                                                     {status === "P" ? (
-                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-md bg-muted text-foreground font-black text-[10px] hover:bg-muted/80 transition-colors">
+                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[10px]">
                                                             P
                                                         </span>
                                                     ) : status === "A" ? (
-                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-md bg-destructive/10 text-destructive font-black text-[10px] hover:bg-destructive/20 transition-colors">
+                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[10px]">
                                                             A
                                                         </span>
                                                     ) : (
-                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-md hover:bg-muted text-muted-foreground/30 text-[10px] transition-colors">
+                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm text-muted-foreground/40 text-xs">
                                                             ·
                                                         </span>
                                                     )}

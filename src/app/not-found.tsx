@@ -9,33 +9,22 @@ export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center p-4">
-      <div className="max-w-md w-full text-center space-y-6 bg-card p-8 rounded-xl border border-border shadow-xs">
-        <div className="w-14 h-14 rounded-xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
-          <FileQuestion className="w-7 h-7" strokeWidth={1.8} />
+    <div className="min-h-[70vh] flex items-center justify-center p-4">
+      <div className="max-w-md w-full text-center space-y-4 bg-surface p-8 rounded-lg border border-border">
+        <div className="text-muted-foreground flex items-center justify-center">
+          <FileQuestion className="w-10 h-10" strokeWidth={1.5} />
         </div>
-        <div className="space-y-2">
-          <span className="text-3xl font-extrabold text-primary tracking-tight">404</span>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Page Not Found</h2>
+        <div className="space-y-1">
+          <h1 className="text-xl font-serif font-bold text-foreground">Page Not Found</h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            The requested institutional resource could not be found or has been relocated.
+            The requested page does not exist or has been moved.
           </p>
         </div>
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="gap-1.5 rounded-lg text-xs font-semibold"
-            onClick={() => router.back()}
-          >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.8} /> Go Back
-          </Button>
-          <Button
-            asChild
-            className="gap-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground"
-          >
-            <Link href="/dashboard">
-              <LayoutGrid className="w-4 h-4" strokeWidth={1.8} /> Return to Dashboard
+        <div className="pt-2 flex justify-center">
+          <Button asChild size="default">
+            <Link href="/dashboard" className="gap-2">
+              <LayoutGrid className="w-4 h-4" strokeWidth={1.5} />
+              Return to Dashboard
             </Link>
           </Button>
         </div>

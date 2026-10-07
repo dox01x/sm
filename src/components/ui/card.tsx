@@ -7,7 +7,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "bg-card text-card-foreground flex flex-col rounded-lg border border-border shadow-xs transition-colors",
+        "bg-white text-[#1C2321] flex flex-col rounded-[8px] border border-[#E3DFD6] shadow-none transition-none",
         className
       )}
       {...props}
@@ -20,7 +20,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-1.5 p-5 pb-0 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-5",
+        "flex flex-col gap-1.5 p-4 sm:p-6 pb-0 [.border-b]:pb-4 sm:[.border-b]:pb-6",
         className
       )}
       {...props}
@@ -32,7 +32,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-tight font-semibold text-[15px] sm:text-base text-foreground tracking-tight", className)}
+      className={cn("leading-snug font-semibold text-[17px] text-[#1C2321] tracking-tight", className)}
       {...props}
     />
   )
@@ -42,7 +42,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-muted-foreground text-xs sm:text-[13px] leading-relaxed", className)}
+      className={cn("text-[#66706B] text-[14px] leading-normal", className)}
       {...props}
     />
   )
@@ -52,10 +52,7 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-action"
-      className={cn(
-        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
-        className
-      )}
+      className={cn("self-start justify-self-end", className)}
       {...props}
     />
   )
@@ -65,7 +62,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("p-5", className)}
+      className={cn("p-4 sm:p-6", className)}
       {...props}
     />
   )
@@ -75,7 +72,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={cn("flex items-center p-5 pt-0 [.border-t]:pt-5", className)}
+      className={cn("flex items-center p-4 sm:p-6 pt-0 [.border-t]:pt-4 sm:[.border-t]:pt-6", className)}
       {...props}
     />
   )

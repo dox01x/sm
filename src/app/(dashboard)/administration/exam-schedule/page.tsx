@@ -4,6 +4,7 @@
 import { useEffect, useState, useMemo, useCallback, useRef, type MouseEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
+import { wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import {
     CLASS_COLUMNS,
     EXAM_COLUMNS,
@@ -442,18 +443,18 @@ export default function ExamSchedulePage() {
         // Build table header cells from exam dates
         const headerCells = examDates.map((date) => {
             const { date: formatted, day } = formatDateDisplay(date);
-            return `<th><div class="p-num">${formatted}</div><div class="p-time">${day}</div></th>`;
+            return `<th class="pd-text-center"><div style="font-weight: 700; font-size: 9.5pt;">${formatted}</div><div style="font-size: 8pt; color: var(--p-ink-2); font-weight: 500;">${day}</div></th>`;
         }).join("");
 
         // Build table body rows
         const bodyRows = shiftClasses.map((cls) => {
             const cells = examDates.map((date) => {
                 const entries = findSchedules(cls.id, date);
-                if (entries.length === 0) return `<td class="empty">—</td>`;
-                const parts = entries.map((entry) => `<div class="subj">${getName(subjectsByClass[cls.id] || [], entry.subject_id)}</div>`);
-                return `<td>${parts.join('<div class="multi-sep"></div>')}</td>`;
+                if (entries.length === 0) return `<td class="pd-text-center" style="color: var(--p-ink-3); font-size: 11pt;">—</td>`;
+                const parts = entries.map((entry) => `<div style="font-weight: 600; font-size: 10pt; color: var(--p-ink);">${getName(subjectsByClass[cls.id] || [], entry.subject_id)}</div>`);
+                return `<td class="pd-text-center">${parts.join('<div style="border-top: 0.25pt dashed var(--p-hair); margin: 2mm 0;"></div>')}</td>`;
             }).join("");
-            return `<tr><td class="day-col">${cls.name}</td>${cells}</tr>`;
+            return `<tr><td class="pd-text-center" style="font-weight: 700; width: 26mm; background-color: var(--p-fill);">${cls.name}</td>${cells}</tr>`;
         }).join("");
 
         // Build instructions HTML
@@ -464,101 +465,58 @@ export default function ExamSchedulePage() {
                 if (inst.bold) style += "font-weight:700;";
                 if (inst.italic) style += "font-style:italic;";
                 if (inst.underline) style += "text-decoration:underline;";
-                return `<li><span class="inst-num">${idx + 1}.</span> <span style="${style}">${inst.text}</span></li>`;
+                return `<li style="font-size: 8.5pt; color: var(--p-ink-2); margin-bottom: 1mm;"><span style="font-weight: 700; color: var(--p-ink);">${idx + 1}.</span> <span style="${style}">${inst.text}</span></li>`;
             }).join("");
             instructionsHtml = `
-                <div class="inst-section">
-                    <h4>Instructions</h4>
-                    <ul>${items}</ul>
+                <div style="margin-top: 4mm; border: 0.5pt solid var(--p-hair); background: #fafafa; padding: 2.5mm 4mm; border-radius: 2px;">
+                    <div style="font-family: var(--p-font-serif, serif); font-size: 9pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink); margin-bottom: 1.5mm;">
+                        Candidate Instructions
+                    </div>
+                    <ul style="list-style: none; padding: 0; margin: 0;">${items}</ul>
                 </div>
             `;
         }
 
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Exam Schedule - ${examName}</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-@page { size: A4 landscape; margin: 6mm 8mm; }
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; font-family: 'Plus Jakarta Sans', sans-serif; color: #0f172a; font-size: 11px; line-height: 1.4; background: #fff; padding: 6px 12px; }
+        const shiftSubtitle = `${getShiftDisplayName(selectedShift)} • Time: ${formatTime12(selectedShift.start_time)} to ${formatTime12(selectedShift.end_time)}`;
 
-.pg { width: 100%; max-width: 1100px; margin: 0 auto; }
+        const bodyContent = `
+            ${renderCompactHeader(schoolInfo, {
+                rightSlotHtml: `<div class="pd-sans" style="font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Issued: ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</div>`
+            })}
 
-/* Institutional Header */
-.hdr { text-align: center; margin-bottom: 6px; }
-.hdr img { height: 44px; margin: 0 auto 3px; display: block; }
-.hdr h1 { font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: 0.6px; margin: 0; text-transform: uppercase; }
-.hdr .ad { font-size: 10px; color: #64748b; margin-top: 2px; font-weight: 500; }
+            ${renderDocTitle(examName || "Examination Schedule", shiftSubtitle)}
 
-/* Clean Title Ribbon */
-.tbar { display: flex; align-items: center; justify-content: space-between; background: #f8fafc !important; border: 1.5px solid #334155; padding: 7px 16px; margin: 8px 0 10px 0; border-radius: 6px; }
-.tbar .badge-title { font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #0f172a; }
-.tbar .badge-scope { font-size: 12px; font-weight: 700; color: #0f172a; letter-spacing: 0.5px; }
-.tbar .badge-meta { font-size: 10px; font-weight: 600; color: #475569; }
+            <table class="pd-table" style="margin-top: 3mm; margin-bottom: 4mm;">
+                <thead>
+                    <tr>
+                        <th class="pd-text-center" style="width: 26mm;">Class</th>
+                        ${headerCells}
+                    </tr>
+                </thead>
+                <tbody>
+                    ${bodyRows}
+                </tbody>
+            </table>
 
-/* Routine Table Grid with Clear Crisp Borders */
-table.main-table { width: 100%; border-collapse: collapse; border: 1.5px solid #334155; background: #ffffff; }
+            ${instructionsHtml}
 
-table.main-table thead th { background: #f1f5f9 !important; color: #0f172a; padding: 8px 4px; text-align: center; border: 1px solid #334155; vertical-align: middle; }
-table.main-table thead th.day-th { width: 90px; min-width: 90px; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; border: 1px solid #334155; }
+            ${renderSignatureBlocks([
+                { title: "Exam Controller" },
+                { title: "Academic In-Charge" },
+                { title: "Principal / Headmaster", showSealCircle: true }
+            ])}
 
-.p-num { font-size: 9.5px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: #0f172a; }
-.p-time { font-size: 8px; font-weight: 600; color: #475569; margin-top: 1px; text-transform: uppercase; }
+            ${renderDocFooter({
+                docNo: `ExamSchedule-${examName?.replace(/\s+/g, "_") || "General"}`,
+                website: "Official Institutional Examination Schedule • Valid Without Physical Signature"
+            })}
+        `;
 
-table.main-table tbody tr { min-height: 40px; }
-table.main-table tbody td { padding: 6px 4px; text-align: center; vertical-align: middle; border: 1px solid #334155; background: #ffffff; }
-
-td.day-col { font-weight: 800; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; width: 90px; min-width: 90px; color: #0f172a; background: #f8fafc !important; border: 1px solid #334155; text-align: center; }
-td.empty { background: #ffffff !important; color: #94a3b8; font-size: 14px; font-weight: 300; }
-
-.subj { font-weight: 700; font-size: 10.5px; color: #0f172a; line-height: 1.25; }
-.multi-sep { border-top: 1px dashed #cbd5e1; margin: 3px 0; }
-
-/* Instructions */
-.inst-section { margin-top: 10px; background: #f8fafc !important; border: 1.5px solid #334155; border-radius: 6px; padding: 8px 14px; }
-.inst-section h4 { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #0f172a; margin-bottom: 4px; }
-.inst-section ul { list-style: none; padding: 0; color: #334155; }
-.inst-section li { font-size: 9.5px; line-height: 1.4; display: flex; align-items: flex-start; gap: 4px; color: #334155; }
-.inst-num { font-weight: 800; min-width: 16px; color: #0f172a; }
-
-/* Signature Section */
-.sigs { width: 100%; table-layout: fixed; margin-top: 28px; border-collapse: collapse; border: none; }
-.sigs td { text-align: center; vertical-align: top; border: none; padding: 0 15px; }
-.sigb { width: 150px; margin: 0 auto; border-top: 1.5px solid #334155; padding-top: 4px; font-size: 10px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.5px; }
-
-.footer-note { text-align: center; font-size: 8.5px; color: #94a3b8; margin-top: 12px; font-weight: 500; letter-spacing: 0.4px; }
-</style></head><body>
-<div class="pg">
-
-<div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${schoolInfo.logo_url}" alt="Logo">` : ""}
-<h1>${schoolInfo?.name || "School Name"}</h1>
-<p class="ad">${schoolInfo?.address || ""}${schoolInfo?.phone ? " &bull; Phone: " + schoolInfo.phone : ""}${schoolInfo?.email ? " &bull; " + schoolInfo.email : ""}</p>
-</div>
-
-<div class="tbar">
-<div class="badge-title">${examName}</div>
-<div class="badge-scope">${getShiftDisplayName(selectedShift).toUpperCase()} &bull; TIME: ${formatTime12(selectedShift.start_time)} TO ${formatTime12(selectedShift.end_time)}</div>
-<div class="badge-meta">Issued: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</div>
-</div>
-
-<table class="main-table">
-<thead><tr><th class="day-th">Class</th>${headerCells}</tr></thead>
-<tbody>${bodyRows}</tbody>
-</table>
-
-${instructionsHtml}
-
-<table class="sigs">
-<tr>
-<td><div class="sigb">Exam Controller</div></td>
-<td><div class="sigb">Academic In-Charge</div></td>
-<td><div class="sigb">Principal / Headmaster</div></td>
-</tr>
-</table>
-
-<div class="footer-note">Computer Generated Official Schedule &bull; Valid Without Manual Signature</div>
-</div>
-</body></html>`;
+        const html = wrapInPrintHtml({
+            title: `Exam_Schedule_${examName?.replace(/\s+/g, "_")}`,
+            body: bodyContent,
+            orientation: "landscape"
+        });
 
         printHtml(html);
     };

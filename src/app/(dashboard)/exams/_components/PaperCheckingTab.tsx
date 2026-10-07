@@ -3,6 +3,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
+import {
+    renderCompactHeader,
+    renderDocTitle,
+    renderDocFooter,
+    renderSignatureBlocks,
+    wrapInPrintHtml
+} from "@/lib/print-document-builder";
+import { escapeHtml } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1002,7 +1010,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             return;
         }
 
-        const examName = exams.find(e => e.id === selectedExam)?.name || "Exam";
+        const examName = exams.find(e => e.id === selectedExam)?.name || "Examination";
         let tableRowsHtml = "";
         let slCount = 0;
         teacherRemunerationList.forEach((teacherData) => {
@@ -1013,265 +1021,115 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 const isRecheck = item.dutyType === "recheck";
                 tableRowsHtml += `
                     <tr>
-                        ${isFirst ? `<td rowspan="${rowCount}" style="border:1px solid #000;padding:5px 3px;text-align:center;font-family:monospace;vertical-align:middle;font-weight:700">${slCount.toString().padStart(2, "0")}</td>` : ""}
-                        ${isFirst ? `<td rowspan="${rowCount}" style="border:1px solid #000;padding:5px 6px;font-weight:700;vertical-align:middle;text-align:left">${teacherData.teacherName}</td>` : ""}
-                        <td style="border:1px solid #000;padding:5px 4px;text-align:left">${item.className}</td>
-                        <td style="border:1px solid #000;padding:5px 4px;text-align:left">${item.subjectName}${isRecheck ? ` <br><span style="font-size:9.5px;font-weight:700;color:#1e3a8a">(Recheck)</span>` : ""}</td>
-                        <td style="border:1px solid #000;padding:5px 3px;text-align:center;font-weight:700;font-family:monospace">${item.copies}</td>
-                        <td style="border:1px solid #000;padding:5px 3px;text-align:center;font-family:monospace">${!isRecheck ? `BDT ${item.mainRate}` : `—`}</td>
-                        <td style="border:1px solid #000;padding:5px 3px;text-align:center;font-weight:${!isRecheck ? 'bold' : 'normal'};font-family:monospace">${!isRecheck ? `BDT ${item.mainAmount.toLocaleString()}` : `—`}</td>
-                        <td style="border:1px solid #000;padding:5px 3px;text-align:center;font-family:monospace">${isRecheck ? `BDT ${item.recheckRate}` : `—`}</td>
-                        <td style="border:1px solid #000;padding:5px 3px;text-align:center;font-weight:${isRecheck ? 'bold' : 'normal'};font-family:monospace">${isRecheck ? `BDT ${item.recheckAmount.toLocaleString()}` : `—`}</td>
-                        <td style="border:1px solid #000;padding:5px 3px;text-align:center;font-weight:bold;font-family:monospace">BDT ${item.totalAmount.toLocaleString()}</td>
-                        ${isFirst ? `<td rowspan="${rowCount}" style="border:1px solid #000;padding:5px 3px;width:75px;vertical-align:middle;text-align:center"></td>` : ""}
+                        ${isFirst ? `<td rowspan="${rowCount}" style="text-align:center;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;vertical-align:middle;font-weight:700">${slCount.toString().padStart(2, "0")}</td>` : ""}
+                        ${isFirst ? `<td rowspan="${rowCount}" style="font-weight:700;vertical-align:middle;color:var(--p-ink);">${escapeHtml(teacherData.teacherName)}</td>` : ""}
+                        <td>${escapeHtml(item.className)}</td>
+                        <td>${escapeHtml(item.subjectName)}${isRecheck ? ` <span style="font-size:8pt;font-weight:700;color:var(--p-accent);border:0.5pt solid var(--p-accent);padding:1px 4px;border-radius:2px;margin-left:4px;">Recheck</span>` : ""}</td>
+                        <td style="text-align:center;font-weight:700;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${item.copies}</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${!isRecheck ? `${item.mainRate}` : `—`}</td>
+                        <td style="text-align:right;font-weight:${!isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${!isRecheck ? `${item.mainAmount.toLocaleString()}` : `—`}</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? `${item.recheckRate}` : `—`}</td>
+                        <td style="text-align:right;font-weight:${isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? `${item.recheckAmount.toLocaleString()}` : `—`}</td>
+                        <td style="text-align:right;font-weight:bold;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${item.totalAmount.toLocaleString()}</td>
+                        ${isFirst ? `<td rowspan="${rowCount}" style="width:110px;vertical-align:middle;text-align:center;border-bottom:0.5pt dashed var(--p-hair);"></td>` : ""}
                     </tr>
                 `;
             });
             if (rowCount > 1) {
                 tableRowsHtml += `
-                    <tr style="background:#f8fafc;font-weight:bold">
-                        <td colspan="4" style="border:1px solid #000;padding:4px 6px;text-align:right;font-size:10.5px;color:#000">Subtotal (${teacherData.teacherName}):</td>
-                        <td style="border:1px solid #000;padding:4px 3px;text-align:center;font-family:monospace;font-size:11px">${teacherData.totalCopies}</td>
-                        <td style="border:1px solid #000;padding:4px 3px;text-align:center;color:#666">—</td>
-                        <td style="border:1px solid #000;padding:4px 3px;text-align:center;font-family:monospace;font-size:11px">BDT ${teacherData.mainAmount.toLocaleString()}</td>
-                        <td style="border:1px solid #000;padding:4px 3px;text-align:center;color:#666">—</td>
-                        <td style="border:1px solid #000;padding:4px 3px;text-align:center;font-family:monospace;font-size:11px;color:#1e3a8a">BDT ${teacherData.recheckAmount.toLocaleString()}</td>
-                        <td style="border:1px solid #000;padding:4px 3px;text-align:center;font-family:monospace;font-size:11px;font-weight:900">BDT ${teacherData.totalAmount.toLocaleString()}</td>
-                        <td style="border:1px solid #000;padding:4px 3px"></td>
+                    <tr style="background:var(--p-fill);font-weight:bold">
+                        <td colspan="4" style="text-align:right;font-size:8.5pt;color:var(--p-ink-2);">Subtotal (${escapeHtml(teacherData.teacherName)}):</td>
+                        <td style="text-align:center;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.totalCopies}</td>
+                        <td style="text-align:center;color:var(--p-ink-3)">—</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.mainAmount.toLocaleString()}</td>
+                        <td style="text-align:center;color:var(--p-ink-3)">—</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.recheckAmount.toLocaleString()}</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;font-weight:700">${teacherData.totalAmount.toLocaleString()}</td>
+                        <td></td>
                     </tr>
                 `;
             }
         });
 
-        const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Paper Checking Remuneration Bill - ${examName}</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            color: #000000;
-            background: #ffffff;
-            font-size: 11px;
-            line-height: 1.3;
-            padding: 10mm 12mm;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }
-        @page {
-            size: A4 portrait;
-            margin: 8mm 10mm;
-        }
-        
-        .header-container {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            margin-bottom: 6px;
-            padding-bottom: 2px;
-            text-align: center;
-        }
-        .header-logo {
-            position: absolute;
-            left: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            max-height: 48px;
-            max-width: 48px;
-            object-fit: contain;
-        }
-        .school-title {
-            font-size: 20px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin: 0;
-            line-height: 1.2;
-        }
-        .school-subtitle {
-            font-size: 11px;
-            color: #333333;
-            margin-top: 2px;
-        }
-        .exam-name-header {
-            font-size: 16px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: #000000;
-            margin-top: 4px;
-        }
+        const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
+        const titleHtml = renderDocTitle("EXAMINATION SCRIPT EVALUATION REMUNERATION BILL", examName);
+        const sigHtml = renderSignatureBlocks([
+            { title: "Prepared By" },
+            { title: "Exam Controller / In-Charge" },
+            { title: "Principal / Headmaster", showSealCircle: true }
+        ]);
+        const footerHtml = renderDocFooter({
+            docNo: `EVAL-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
+            timestamp: new Date().toLocaleString(),
+            website: (schoolInfo as any)?.website
+        });
 
-        .report-header-center {
-            text-align: center;
-            margin: 4px 0 14px 0;
-            border-bottom: 1.5px solid #000000;
-            padding-bottom: 8px;
-        }
-        .report-title {
-            font-size: 14px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #000000;
-            margin-bottom: 0;
-        }
+        const bodyHtml = `
+            <div class="pd-page">
+                ${headerHtml}
+                ${titleHtml}
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 11px;
-            margin-bottom: 20px;
-        }
-        th {
-            background: #ffffff;
-            color: #000;
-            font-weight: 700;
-            text-transform: uppercase;
-            font-size: 9.5px;
-            letter-spacing: 0.2px;
-            padding: 5px 3px;
-            border: 1px solid #000;
-            text-align: center;
-            vertical-align: middle;
-            line-height: 1.2;
-        }
-        td {
-            padding: 5px 4px;
-            border: 1px solid #000;
-            vertical-align: middle;
-            text-align: center;
-            font-size: 11px;
-            line-height: 1.25;
-        }
-        td.text-left {
-            text-align: left;
-            padding-left: 6px;
-        }
-        tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .footer-row td {
-            background: #f1f5f9 !important;
-            font-weight: 900;
-            font-size: 12px;
-            border-top: 2px solid #000;
-        }
+                <div class="pd-meta-row" style="margin-bottom: 12px;">
+                    <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
+                    <div><strong>TOTAL EXAMINERS:</strong> ${remunerationStats.totalTeachers}</div>
+                    <div><strong>TOTAL SCRIPTS:</strong> ${remunerationStats.totalCopies}</div>
+                    <div><strong>GRAND TOTAL PAYABLE:</strong> BDT ${remunerationStats.totalAmount.toLocaleString()}</div>
+                </div>
 
-        .signatures {
-            width: 100%;
-            margin-top: 36px;
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .sig-table {
-            width: 100%;
-            border-collapse: collapse;
-            border: none;
-        }
-        .sig-table td {
-            border: none;
-            background: transparent !important;
-            text-align: center;
-            padding: 0 15px;
-            vertical-align: top;
-        }
-        .sig-line {
-            width: 155px;
-            margin: 0 auto;
-            border-top: 1.5px solid #000;
-            padding-top: 4px;
-            font-size: 9.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
+                <table class="pd-table" style="margin-bottom: 16px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 35px; text-align: center;">Sl.</th>
+                            <th style="width: 18%;">Examiner Teacher</th>
+                            <th style="width: 10%;">Class</th>
+                            <th style="width: 18%;">Subject</th>
+                            <th style="width: 7%; text-align: center;">Scripts</th>
+                            <th style="width: 7%; text-align: right;">Main Rate</th>
+                            <th style="width: 9%; text-align: right;">Main Amt</th>
+                            <th style="width: 7%; text-align: right;">Recheck Rate</th>
+                            <th style="width: 9%; text-align: right;">Recheck Amt</th>
+                            <th style="width: 10%; text-align: right;">Total (BDT)</th>
+                            <th style="width: 100px; text-align: center;">Signature</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tableRowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="pd-total-row">
+                            <td colspan="4" style="text-align: right; padding-right: 12px;">GRAND TOTAL SUMMARY</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${remunerationStats.totalCopies}</td>
+                            <td style="text-align: center;">—</td>
+                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${remunerationStats.totalMainAmount.toLocaleString()}</td>
+                            <td style="text-align: center;">—</td>
+                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${remunerationStats.totalRecheckAmount.toLocaleString()}</td>
+                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 800;">${remunerationStats.totalAmount.toLocaleString()}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
 
-        .print-footer {
-            margin-top: 14px;
-            text-align: center;
-            font-size: 8.5px;
-            color: #666;
-            border-top: 1px dashed #999;
-            padding-top: 5px;
-        }
-    </style>
-</head>
-<body>
-    <!-- School Header -->
-    <div style="text-align:center;margin-bottom:14px">
-        <h1 style="font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px;margin:0;line-height:1.2;color:#000">${schoolInfo?.name || "School Name"}</h1>
-        <p style="font-size:11px;font-weight:500;color:#222;margin-top:2px">${schoolInfo?.address || ""} ${schoolInfo?.phone ? "• " + schoolInfo.phone : ""}</p>
-    </div>
+                <div style="margin-top: 32px;">
+                    ${sigHtml}
+                </div>
+                <div style="margin-top: 16px;">
+                    ${footerHtml}
+                </div>
+            </div>
+        `;
 
-    <!-- Report Header Bar -->
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #000;padding-bottom:8px;margin-bottom:16px">
-        <div>
-            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">REMUNERATION BILL</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${examName} &bull; PAPER EVALUATION &amp; RECHECKING</div>
-        </div>
-        <div style="text-align:right">
-            <div style="font-size:22px;font-weight:900;color:#000;line-height:1.1;margin-bottom:4px">${new Date().toLocaleDateString('en-GB', { weekday: 'long' })}</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()}</div>
-        </div>
-    </div>
-
-    <!-- Bill Table -->
-    <table>
-        <thead>
-            <tr>
-                <th style="width: 28px">SL.</th>
-                <th style="width: 85px" class="text-left">TEACHER<br>NAME</th>
-                <th style="width: 85px" class="text-left">CLASS &amp;<br>SECTION</th>
-                <th style="width: 80px" class="text-left">SUBJECT</th>
-                <th style="width: 42px">COPIES</th>
-                <th style="width: 50px">RATE</th>
-                <th style="width: 68px">MAIN<br>AMOUNT</th>
-                <th style="width: 62px">RECHECK<br>RATE</th>
-                <th style="width: 62px">RECHECK<br>AMT</th>
-                <th style="width: 68px">TOTAL<br>AMOUNT</th>
-                <th style="width: 75px">SIGNATURE<br>/ REMARKS</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${tableRowsHtml}
-            <tr class="footer-row">
-                <td colspan="4" style="text-align: right; padding-right: 10px;">GRAND TOTAL</td>
-                <td style="font-family:monospace; text-align: center;">${remunerationStats.totalCopies}</td>
-                <td style="font-family:monospace; font-size:9px; text-align: center;">Class-wise</td>
-                <td style="font-family:monospace; text-align: center;">BDT ${remunerationStats.totalMainAmount.toLocaleString()}</td>
-                <td style="font-family:monospace; font-size:9px; text-align: center;">Class-wise</td>
-                <td style="font-family:monospace; color:#1e3a8a; text-align: center;">BDT ${remunerationStats.totalRecheckAmount.toLocaleString()}</td>
-                <td style="font-family:monospace; font-size:11.5px; font-weight:900; text-align: center;">BDT ${remunerationStats.totalAmount.toLocaleString()}</td>
-                <td></td>
-            </tr>
-        </tbody>
-    </table>
-
-    <!-- Signature Block -->
-    <div class="signatures">
-        <table class="sig-table">
-            <tr>
-                <td><div class="sig-line">Prepared By</div></td>
-                <td><div class="sig-line">Exam Controller / In-Charge</div></td>
-                <td><div class="sig-line">Principal / Headmaster</div></td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- Footer Note -->
-    <div class="print-footer">
-        Computer Generated Official Remuneration Document • ${schoolInfo?.name || "School"}
-    </div>
-</body>
-</html>`;
-
-        printHtml(html);
+        const fullHtml = wrapInPrintHtml({
+            title: `Remuneration Bill - ${examName}`,
+            orientation: "landscape",
+            body: bodyHtml,
+            extraCss: `
+                .pd-header-compact {
+                    justify-content: center !important;
+                    text-align: center !important;
+                }
+            `
+        });
+        printHtml(fullHtml);
     };
 
     // Print Individual Teacher Remuneration Slip / Voucher (Clean English, No Emojis)
@@ -1295,182 +1153,99 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         totalCopies: number;
         totalAmount: number;
     }) => {
-        const examName = exams.find(e => e.id === selectedExam)?.name || "Exam";
+        const examName = exams.find(e => e.id === selectedExam)?.name || "Examination";
 
         let itemRows = "";
         teacherData.items.forEach((item, idx) => {
             const isRecheck = item.dutyType === "recheck";
             itemRows += `
                 <tr>
-                    <td style="border:1px solid #000;padding:6px;text-align:center;font-family:monospace">${idx + 1}</td>
-                    <td style="border:1px solid #000;padding:6px;font-weight:600">${item.className}</td>
-                    <td style="border:1px solid #000;padding:6px">${item.subjectName}</td>
-                    <td style="border:1px solid #000;padding:6px;text-align:center;font-size:10.5px;font-weight:700">${isRecheck ? '<span style="color:#1e3a8a">Recheck</span>' : 'Main Checking'}</td>
-                    <td style="border:1px solid #000;padding:6px;text-align:center;font-family:monospace;font-weight:600">${item.copies}</td>
-                    <td style="border:1px solid #000;padding:6px;text-align:center;font-family:monospace">BDT ${isRecheck ? item.recheckRate : item.mainRate}</td>
-                    <td style="border:1px solid #000;padding:6px;text-align:right;font-family:monospace;font-weight:bold">BDT ${item.totalAmount.toLocaleString()}</td>
+                    <td style="text-align:center;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;font-weight:700;">${idx + 1}</td>
+                    <td style="font-weight:600;">${escapeHtml(item.className)}</td>
+                    <td>${escapeHtml(item.subjectName)}</td>
+                    <td style="text-align:center;font-size:8.5pt;font-weight:700;">${isRecheck ? '<span style="color:var(--p-accent);">Recheck</span>' : 'Main Checking'}</td>
+                    <td style="text-align:center;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;font-weight:700;">${item.copies}</td>
+                    <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? item.recheckRate : item.mainRate}</td>
+                    <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;font-weight:bold;">${item.totalAmount.toLocaleString()}</td>
                 </tr>
             `;
         });
 
-        const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Paper Checking Voucher - ${teacherData.teacherName}</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            color: #000;
-            background: #fff;
-            font-size: 11.5px;
-            padding: 12mm 15mm;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }
-        @page { size: A4 portrait; margin: 10mm; }
-        .voucher-box {
-            border: 1.5px solid #000;
-            border-radius: 6px;
-            padding: 16px;
-        }
-        .header-container {
-            text-align: center;
-            border-bottom: 2px solid #000;
-            padding-bottom: 10px;
-            margin-bottom: 12px;
-        }
-        .school-title {
-            font-size: 18px;
-            font-weight: 900;
-            text-transform: uppercase;
-        }
-        .school-subtitle {
-            font-size: 10.5px;
-            color: #333;
-        }
-        .exam-name-header {
-            font-size: 15px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: #000;
-            margin-top: 5px;
-        }
-        .voucher-title {
-            text-align: center;
-            font-size: 13.5px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            margin: 6px 0 14px 0;
-            padding-bottom: 4px;
-            border-bottom: 1.5px solid #000;
-        }
-        .meta-grid {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 14px;
-            font-size: 11.5px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 11px;
-            margin-bottom: 16px;
-        }
-        th {
-            background: #f1f5f9;
-            padding: 6px;
-            border: 1px solid #000;
-            font-size: 10px;
-            text-transform: uppercase;
-        }
-        td {
-            padding: 6px;
-            border: 1px solid #000;
-        }
-        .sig-section {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 40px;
-            text-align: center;
-        }
-        .sig-box {
-            width: 160px;
-            border-top: 1.5px solid #000;
-            padding-top: 4px;
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-    </style>
-</head>
-<body>
-    <div class="voucher-box">
-        <!-- School Header -->
-        <div style="text-align:center;margin-bottom:14px">
-            <h1 style="font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px;margin:0;line-height:1.2;color:#000">${schoolInfo?.name || "School Name"}</h1>
-            <p style="font-size:11px;font-weight:500;color:#222;margin-top:2px">${schoolInfo?.address || ""} ${schoolInfo?.phone ? "• " + schoolInfo.phone : ""}</p>
-        </div>
+        const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
+        const titleHtml = renderDocTitle("EXAMINER REMUNERATION VOUCHER", examName);
+        const sigHtml = renderSignatureBlocks([
+            { title: "Examiner / Receiver Sign" },
+            { title: "Exam Controller / In-Charge" },
+            { title: "Principal / Headmaster", showSealCircle: true }
+        ]);
+        const footerHtml = renderDocFooter({
+            docNo: `VOUCHER-${teacherData.teacherName.toUpperCase().replace(/\s+/g, '-')}`,
+            timestamp: new Date().toLocaleString(),
+            website: (schoolInfo as any)?.website
+        });
 
-        <!-- Report Header Bar -->
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #000;padding-bottom:8px;margin-bottom:14px">
-            <div>
-                <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">REMUNERATION BILL</div>
-                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${examName} &bull; ${teacherData.teacherName}</div>
+        const bodyHtml = `
+            <div class="pd-page">
+                ${headerHtml}
+                ${titleHtml}
+
+                <div class="pd-meta-row" style="margin-bottom: 12px; background: var(--p-fill); padding: 10px 14px; border: 0.5pt solid var(--p-hair); border-radius: 4px;">
+                    <div>
+                        <div>Examiner: <strong style="color: var(--p-ink); font-size: 11pt;">${escapeHtml(teacherData.teacherName)}</strong></div>
+                        <div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Examination: <strong>${escapeHtml(examName)}</strong></div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div>Total Scripts Checked: <strong style="color: var(--p-ink); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-size: 12pt;">${teacherData.totalCopies}</strong></div>
+                        <div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Net Payable: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">BDT ${teacherData.totalAmount.toLocaleString()}</strong></div>
+                    </div>
+                </div>
+
+                <table class="pd-table" style="margin-bottom: 16px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px; text-align: center;">Sl.</th>
+                            <th style="width: 20%;">Class</th>
+                            <th style="width: 30%;">Subject</th>
+                            <th style="width: 18%; text-align: center;">Duty Type</th>
+                            <th style="width: 12%; text-align: center;">Copies</th>
+                            <th style="width: 12%; text-align: right;">Rate (BDT)</th>
+                            <th style="width: 16%; text-align: right;">Amount (BDT)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemRows}
+                    </tbody>
+                    <tfoot>
+                        <tr class="pd-total-row">
+                            <td colspan="4" style="text-align: right; padding-right: 12px;">TOTAL PAYABLE AMOUNT</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.totalCopies}</td>
+                            <td style="text-align: right; font-size: 8pt; color: var(--p-ink-2);">Summary</td>
+                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 800; font-size: 11pt;">${teacherData.totalAmount.toLocaleString()}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <div style="margin-top: 32px;">
+                    ${sigHtml}
+                </div>
+                <div style="margin-top: 16px;">
+                    ${footerHtml}
+                </div>
             </div>
-            <div style="text-align:right">
-                <div style="font-size:22px;font-weight:900;color:#000;line-height:1.1;margin-bottom:4px">${new Date().toLocaleDateString('en-GB', { weekday: 'long' })}</div>
-                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()}</div>
-            </div>
-        </div>
+        `;
 
-        <div class="meta-grid">
-            <div>
-                <div><strong>Teacher Name:</strong> <span style="font-size:12.5px;font-weight:700">${teacherData.teacherName}</span></div>
-            </div>
-            <div style="text-align: right">
-                <div><strong>Date:</strong> ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
-                <div><strong>Scope:</strong> Evaluated &amp; Rechecked Scripts</div>
-            </div>
-        </div>
-
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 35px">Sl.</th>
-                    <th>Class &amp; Section</th>
-                    <th>Subject</th>
-                    <th style="width: 130px; text-align:center">Duty Scope</th>
-                    <th style="width: 65px; text-align:center">Copies</th>
-                    <th style="width: 70px; text-align:center">Rate</th>
-                    <th style="width: 95px; text-align:right">Amount</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${itemRows}
-                <tr style="background:#f1f5f9; font-weight:bold">
-                    <td colspan="4" style="text-align:right; font-weight:bold">TOTAL PAYABLE AMOUNT</td>
-                    <td style="text-align:center; font-family:monospace">${teacherData.totalCopies}</td>
-                    <td style="text-align:center; font-family:monospace; font-size:10px">Class-wise</td>
-                    <td style="text-align:right; font-family:monospace; font-size:12px">BDT ${teacherData.totalAmount.toLocaleString()}</td>
-                </tr>
-            </tbody>
-        </table>
-
-        <div class="sig-section">
-            <div class="sig-box">Teacher / Receiver Signature</div>
-            <div class="sig-box">Exam Controller / In-Charge</div>
-            <div class="sig-box">Principal / Headmaster</div>
-        </div>
-    </div>
-</body>
-</html>`;
-
-        printHtml(html);
+        const fullHtml = wrapInPrintHtml({
+            title: `Paper Checking Voucher - ${teacherData.teacherName}`,
+            orientation: "portrait",
+            body: bodyHtml,
+            extraCss: `
+                .pd-header-compact {
+                    justify-content: center !important;
+                    text-align: center !important;
+                }
+            `
+        });
+        printHtml(fullHtml);
     };
 
     // Print Distribution List (Clean English, No Emojis)
@@ -1489,7 +1264,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             return;
         }
 
-        const examName = exams.find(e => e.id === selectedExam)?.name || "";
+        const examName = exams.find(e => e.id === selectedExam)?.name || "Examination";
         const filterTitle = statusToUse === "pending" 
             ? "Pending Paper Checking List" 
             : statusToUse === "returned" 
@@ -1498,10 +1273,11 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             ? "Unassigned Exam Paper List" 
             : "Paper Checking Distribution List";
 
+        const totalCopies = rowsToPrint.reduce((sum, r) => sum + (r.total_copies || 0), 0);
+
         let rowsHtml = "";
         rowsToPrint.forEach((d, idx) => {
             const isVirtual = d.status === "pending_distribution";
-            const statusBg = isVirtual ? "#e2e8f0" : d.status === "returned" ? "#d4edda" : "#fff3cd";
             const statusText = isVirtual ? "Not Assigned" : d.status === "returned" ? "Returned" : "Pending Return";
             
             const teacherId = isVirtual 
@@ -1511,86 +1287,94 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             const teacherPhone = teacherId ? (teachers.find(t => t.id === teacherId)?.phone || "") : "";
 
             rowsHtml += `<tr>
-                <td style="border:1px solid #000;padding:5px 6px;text-align:center">${idx + 1}</td>
-                <td style="border:1px solid #000;padding:5px 6px;font-weight:bold">${getClassNameWithSection(d)}</td>
-                <td style="border:1px solid #000;padding:5px 6px">${getSubjectName(d.subject_id)}</td>
-                <td style="border:1px solid #000;padding:5px 6px">${teacherName} ${teacherPhone ? `<br/><span style="font-size:9px;color:#555">Phone: ${teacherPhone}</span>` : ""}</td>
-                <td style="border:1px solid #000;padding:5px 6px;text-align:center;font-weight:bold">${isVirtual ? "0" : d.total_copies}</td>
-                <td style="border:1px solid #000;padding:5px 6px;text-align:center">${isVirtual || d.date_given === "1970-01-01" ? "—" : formatDate(d.date_given)}</td>
-                <td style="border:1px solid #000;padding:5px 6px;text-align:center">${!isVirtual && d.date_returned ? formatDate(d.date_returned) : "—"}</td>
-                <td style="border:1px solid #000;padding:5px 6px;text-align:center"><span style="background:${statusBg};padding:2px 8px;border-radius:4px;font-size:10px;font-weight:bold">${statusText}</span></td>
-                <td style="border:1px solid #000;padding:5px 6px;font-size:10px">${d.notes || ""}</td>
+                <td style="text-align:center;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;font-weight:700;">${idx + 1}</td>
+                <td style="font-weight:700;color:var(--p-ink);">${escapeHtml(getClassNameWithSection(d))}</td>
+                <td>${escapeHtml(getSubjectName(d.subject_id))}</td>
+                <td>
+                    <div style="font-weight:600;">${escapeHtml(teacherName)}</div>
+                    ${teacherPhone ? `<div style="font-size:7.5pt;color:var(--p-ink-3);font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">Contact: ${escapeHtml(teacherPhone)}</div>` : ''}
+                </td>
+                <td style="text-align:center;font-weight:700;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${isVirtual ? "0" : d.total_copies}</td>
+                <td style="text-align:center;font-size:8.5pt;">${isVirtual || d.date_given === "1970-01-01" ? "—" : formatDate(d.date_given)}</td>
+                <td style="text-align:center;font-size:8.5pt;">${!isVirtual && d.date_returned ? formatDate(d.date_returned) : "—"}</td>
+                <td style="text-align:center;font-size:8.5pt;font-weight:600;color:var(--p-ink);">${statusText}</td>
+                <td style="font-size:8pt;color:var(--p-ink-2);">${escapeHtml(d.notes || "—")}</td>
             </tr>`;
         });
 
-        const thStyle = `border:1px solid #000;padding:6px 6px;text-align:center;font-weight:bold;background:#f0f0f0;font-size:11px`;
-        const totalPendingCopies = rowsToPrint.filter(r => r.status === "pending").reduce((sum, r) => sum + r.total_copies, 0);
-        const dateObj = selectedDate !== "all" ? new Date(selectedDate + 'T00:00:00') : new Date();
-        const dayName = !isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString('en-GB', { weekday: 'long' }) : '';
-        const formattedDateStr = !isNaN(dateObj.getTime())
-            ? dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
-            : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase();
+        const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
+        const titleHtml = renderDocTitle("ANSWER SCRIPT DISTRIBUTION & AUDIT SHEET", `${examName} • ${filterTitle}`);
+        const sigHtml = renderSignatureBlocks([
+            { title: "Distribution Custodian" },
+            { title: "Exam Controller" },
+            { title: "Head Teacher / Center Secretary", showSealCircle: true }
+        ]);
+        const footerHtml = renderDocFooter({
+            docNo: `DISTRIB-${selectedExam.substring(0, 8).toUpperCase()}`,
+            timestamp: new Date().toLocaleString(),
+            website: (schoolInfo as any)?.website
+        });
 
-        const html = `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>${filterTitle}</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #000; padding: 6mm 10mm; font-size: 11.5px; }
-        @page { size: A4 portrait; margin: 8mm 10mm; }
-    </style>
-</head>
-<body>
-    <!-- School Header -->
-    <div style="text-align:center;margin-bottom:14px">
-        <h1 style="font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px;margin:0;line-height:1.2;color:#000">${schoolInfo?.name || "School Name"}</h1>
-        <p style="font-size:11px;font-weight:500;color:#222;margin-top:2px">${schoolInfo?.address || ""} ${schoolInfo?.phone ? "• " + schoolInfo.phone : ""}</p>
-    </div>
+        const bodyHtml = `
+            <div class="pd-page">
+                ${headerHtml}
+                ${titleHtml}
 
-    <!-- Report Header Bar -->
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #000;padding-bottom:8px;margin-bottom:16px">
-        <div>
-            <div style="font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:-0.3px;line-height:1.1;color:#000;margin-bottom:4px">${filterTitle.toUpperCase()}</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${examName}${selectedDate !== "all" ? ` &bull; ${formatDate(selectedDate)}` : ""} &bull; ${rowsToPrint.length} ENTRIES (${totalPendingCopies} SCRIPTS)</div>
-        </div>
-        <div style="text-align:right">
-            <div style="font-size:22px;font-weight:900;color:#000;line-height:1.1;margin-bottom:4px">${dayName}</div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#000">${formattedDateStr}</div>
-        </div>
-    </div>
+                <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 35px; text-align: center;">Sl.</th>
+                            <th style="width: 15%;">Class & Section</th>
+                            <th style="width: 18%;">Subject</th>
+                            <th style="width: 20%;">Examiner Teacher</th>
+                            <th style="width: 8%; text-align: center;">Copies</th>
+                            <th style="width: 10%; text-align: center;">Date Given</th>
+                            <th style="width: 10%; text-align: center;">Date Returned</th>
+                            <th style="width: 10%; text-align: center;">Status</th>
+                            <th style="width: 12%;">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="pd-total-row">
+                            <td colspan="4" style="text-align: right; padding-right: 12px;">TOTAL SCRIPTS SUMMARY</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${totalCopies}</td>
+                            <td colspan="4" style="font-size: 8pt; color: var(--p-ink-2); font-weight: normal;">
+                                Total ${rowsToPrint.length} distribution records listed.
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
 
-    <table style="width:100%;border-collapse:collapse;font-size:11px">
-        <thead>
-            <tr>
-                <th style="${thStyle}">Sl.</th>
-                <th style="${thStyle}">Class & Section</th>
-                <th style="${thStyle}">Subject</th>
-                <th style="${thStyle}">Examiner Teacher</th>
-                <th style="${thStyle}">Copies</th>
-                <th style="${thStyle}">Date Given</th>
-                <th style="${thStyle}">Date Returned</th>
-                <th style="${thStyle}">Status</th>
-                <th style="${thStyle}">Remarks</th>
-            </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-    </table>
+                <div style="margin-top: 32px;">
+                    ${sigHtml}
+                </div>
+                <div style="margin-top: 16px;">
+                    ${footerHtml}
+                </div>
+            </div>
+        `;
 
-    <div style="margin-top:35px;display:flex;justify-content:space-between;font-size:11px">
-        <div>
-            <div style="border-top:1px solid #000;width:160px;text-align:center;padding-top:4px">Report Generated Date</div>
-        </div>
-        <div>
-            <div style="border-top:1px solid #000;width:250px;text-align:center;padding-top:4px">Head Teacher / Exam Controller's Signature</div>
-        </div>
-    </div>
-</body>
-</html>`;
-
-        printHtml(html);
+        const fullHtml = wrapInPrintHtml({
+            title: `${filterTitle} - ${examName}`,
+            orientation: "portrait",
+            body: bodyHtml,
+            extraCss: `
+                .pd-header-compact {
+                    justify-content: center !important;
+                    text-align: center !important;
+                }
+                .pd-doc-subtitle {
+                    font-size: 11pt !important;
+                    font-weight: 700 !important;
+                    color: var(--p-ink) !important;
+                    margin-top: 1.5mm !important;
+                }
+            `
+        });
+        printHtml(fullHtml);
     };
 
     return (
@@ -1816,40 +1600,40 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                         className={`shadow-none border-border rounded-xl cursor-pointer transition-all ${selectedStatus === "all" ? 'ring-2 ring-primary border-transparent' : 'hover:border-primary/50'}`}
                                     >
                                         <CardContent className="p-4 text-center">
-                                            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Total Assigned</p>
-                                            <p className="text-2xl font-black text-foreground">{stats.total}</p>
-                                            <p className="text-[10px] text-muted-foreground mt-0.5">{stats.totalCopies} total copies</p>
+                                            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Total Assigned</p>
+                                            <p className="text-2xl font-display font-semibold text-foreground tabular-nums">{stats.total}</p>
+                                            <p className="text-xs text-muted-foreground mt-0.5">{stats.totalCopies} total copies</p>
                                         </CardContent>
                                     </Card>
-                                    <Card className="shadow-none border-border rounded-xl">
+                                    <Card className="shadow-none border-border rounded-lg">
                                         <CardContent className="p-4 text-center">
-                                            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Total Copies</p>
-                                            <p className="text-2xl font-black text-foreground">{stats.totalCopies}</p>
-                                            <p className="text-[10px] text-muted-foreground mt-0.5">Distributed to teachers</p>
+                                            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Total Copies</p>
+                                            <p className="text-2xl font-display font-semibold text-foreground tabular-nums">{stats.totalCopies}</p>
+                                            <p className="text-xs text-muted-foreground mt-0.5">Distributed to teachers</p>
                                         </CardContent>
                                     </Card>
                                     <Card 
                                         onClick={() => setSelectedStatus("pending")}
-                                        className={`shadow-none rounded-xl bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800 cursor-pointer transition-all ${selectedStatus === "pending" ? 'ring-2 ring-amber-500 border-transparent' : 'hover:border-amber-400'}`}
+                                        className={`shadow-none rounded-lg bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800 cursor-pointer transition-all ${selectedStatus === "pending" ? 'ring-2 ring-amber-500 border-transparent' : 'hover:border-amber-400'}`}
                                     >
                                         <CardContent className="p-4 text-center">
-                                            <p className="text-[10px] uppercase tracking-widest text-amber-600 font-bold mb-1 flex items-center justify-center gap-1">
+                                            <p className="text-[11px] uppercase tracking-wider text-amber-700 font-semibold mb-1 flex items-center justify-center gap-1">
                                                 <Clock className="h-3 w-3" /> Pending Returns
                                             </p>
-                                            <p className="text-2xl font-black text-amber-600">{stats.pending}</p>
-                                            <p className="text-[10px] text-amber-600/80 font-medium mt-0.5">{stats.pendingCopies} unreturned copies</p>
+                                            <p className="text-2xl font-display font-semibold text-amber-700 tabular-nums">{stats.pending}</p>
+                                            <p className="text-xs text-amber-700/80 font-medium mt-0.5">{stats.pendingCopies} unreturned copies</p>
                                         </CardContent>
                                     </Card>
                                     <Card 
                                         onClick={() => setSelectedStatus("returned")}
-                                        className={`shadow-none rounded-xl bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 cursor-pointer transition-all ${selectedStatus === "returned" ? 'ring-2 ring-emerald-500 border-transparent' : 'hover:border-emerald-400'}`}
+                                        className={`shadow-none rounded-lg bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 cursor-pointer transition-all ${selectedStatus === "returned" ? 'ring-2 ring-emerald-500 border-transparent' : 'hover:border-emerald-400'}`}
                                     >
                                         <CardContent className="p-4 text-center">
-                                            <p className="text-[10px] uppercase tracking-widest text-emerald-600 font-bold mb-1 flex items-center justify-center gap-1">
+                                            <p className="text-[11px] uppercase tracking-wider text-emerald-700 font-semibold mb-1 flex items-center justify-center gap-1">
                                                 <CheckCircle className="h-3 w-3" /> Returned Papers
                                             </p>
-                                            <p className="text-2xl font-black text-emerald-600">{stats.returned}</p>
-                                            <p className="text-[10px] text-emerald-600/80 font-medium mt-0.5">{stats.returnedCopies} checked copies</p>
+                                            <p className="text-2xl font-display font-semibold text-emerald-700 tabular-nums">{stats.returned}</p>
+                                            <p className="text-xs text-emerald-700/80 font-medium mt-0.5">{stats.returnedCopies} checked copies</p>
                                         </CardContent>
                                     </Card>
                                 </div>
@@ -1920,7 +1704,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                             <TableHead className="text-xs px-2">Returned</TableHead>
                                                             <TableHead className="text-xs text-center px-2">Status</TableHead>
                                                             <TableHead className="text-xs px-2">Remarks</TableHead>
-                                                            <TableHead className="text-xs text-center w-[85px] sticky right-0 bg-muted/80 backdrop-blur-xs z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)]">
+                                                            <TableHead className="text-xs text-center w-[85px] sticky right-0 bg-muted z-20 border-l border-border">
                                                                 Actions
                                                             </TableHead>
                                                         </TableRow>
@@ -2291,33 +2075,33 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     </CardContent>
                                 </Card>
 
-                                <Card className="shadow-none border-border rounded-xl bg-card">
+                                <Card className="shadow-none border-border rounded-lg bg-card">
                                     <CardContent className="p-4 text-center">
-                                        <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Evaluators &amp; Recheckers</p>
-                                        <p className="text-2xl font-black text-foreground">{remunerationStats.totalTeachers}</p>
-                                        <p className="text-[10px] text-muted-foreground mt-0.5">Teachers in bill</p>
+                                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Evaluators &amp; Recheckers</p>
+                                        <p className="text-2xl font-display font-semibold text-foreground tabular-nums">{remunerationStats.totalTeachers}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">Teachers in bill</p>
                                     </CardContent>
                                 </Card>
 
-                                <Card className="shadow-none border-border rounded-xl bg-card">
+                                <Card className="shadow-none border-border rounded-lg bg-card">
                                     <CardContent className="p-4 text-center">
-                                        <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Main vs Recheck Amount</p>
-                                        <p className="text-xs font-bold text-foreground">
-                                            Main: <span className="font-mono text-emerald-600">BDT {remunerationStats.totalMainAmount.toLocaleString()}</span>
+                                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Main vs Recheck Amount</p>
+                                        <p className="text-xs font-semibold text-foreground">
+                                            Main: <span className="font-mono text-emerald-700">BDT {remunerationStats.totalMainAmount.toLocaleString()}</span>
                                         </p>
-                                        <p className="text-xs font-bold text-foreground mt-0.5">
+                                        <p className="text-xs font-semibold text-foreground mt-0.5">
                                             Recheck: <span className="font-mono text-primary">BDT {remunerationStats.totalRecheckAmount.toLocaleString()}</span>
                                         </p>
                                     </CardContent>
                                 </Card>
 
-                                <Card className="shadow-none border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-900/10 rounded-xl">
+                                <Card className="shadow-none border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-900/10 rounded-lg">
                                     <CardContent className="p-4 text-center">
-                                        <p className="text-[10px] uppercase tracking-widest text-emerald-600 dark:text-emerald-400 font-bold mb-1 flex items-center justify-center gap-1">
+                                        <p className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold mb-1 flex items-center justify-center gap-1">
                                             <Coins className="h-3.5 w-3.5" /> Total Remuneration Bill
                                         </p>
-                                        <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">BDT {remunerationStats.totalAmount.toLocaleString()}</p>
-                                        <p className="text-[10px] text-emerald-600/80 font-medium mt-0.5">{remunerationStats.totalCopies} total scripts evaluated</p>
+                                        <p className="text-2xl font-display font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">BDT {remunerationStats.totalAmount.toLocaleString()}</p>
+                                        <p className="text-xs text-emerald-700/80 font-medium mt-0.5">{remunerationStats.totalCopies} total scripts evaluated</p>
                                     </CardContent>
                                 </Card>
                             </div>
@@ -2497,26 +2281,26 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                 })}
                                             </TableBody>
                                             <TableFooter>
-                                                <TableRow className="bg-muted/70 font-black border-t-2 border-border text-foreground">
-                                                    <TableCell colSpan={5} className="text-xs font-black text-right px-2 py-2.5">
+                                                <TableRow className="bg-muted/70 font-semibold border-t-2 border-border text-foreground">
+                                                    <TableCell colSpan={5} className="text-xs font-semibold text-right px-2 py-2.5">
                                                         GRAND TOTAL
                                                     </TableCell>
-                                                    <TableCell className="text-xs font-black text-center font-mono px-1.5 py-2.5">
+                                                    <TableCell className="text-xs font-semibold text-center font-mono px-1.5 py-2.5">
                                                         {remunerationStats.totalCopies}
                                                     </TableCell>
-                                                    <TableCell className="text-xs font-black text-center font-mono text-[10px] px-1.5 py-2.5">
+                                                    <TableCell className="text-xs font-medium text-center font-mono text-[10px] px-1.5 py-2.5">
                                                         Class-wise
                                                     </TableCell>
-                                                    <TableCell className="text-xs font-black text-right font-mono px-2 py-2.5">
+                                                    <TableCell className="text-xs font-semibold text-right font-mono px-2 py-2.5">
                                                         BDT {remunerationStats.totalMainAmount.toLocaleString()}
                                                     </TableCell>
-                                                    <TableCell className="text-xs font-black text-center font-mono text-[10px] px-1.5 py-2.5">
+                                                    <TableCell className="text-xs font-medium text-center font-mono text-[10px] px-1.5 py-2.5">
                                                         Class-wise
                                                     </TableCell>
-                                                    <TableCell className="text-xs font-black text-right font-mono text-primary px-2 py-2.5">
+                                                    <TableCell className="text-xs font-semibold text-right font-mono text-primary px-2 py-2.5">
                                                         BDT {remunerationStats.totalRecheckAmount.toLocaleString()}
                                                     </TableCell>
-                                                    <TableCell className="text-xs font-black text-right font-mono text-emerald-600 dark:text-emerald-400 px-2.5 py-2.5 whitespace-nowrap" style={{ fontSize: "13px" }}>
+                                                    <TableCell className="text-xs font-semibold text-right font-mono text-emerald-700 dark:text-emerald-400 px-2.5 py-2.5 whitespace-nowrap" style={{ fontSize: "13px" }}>
                                                         BDT {remunerationStats.totalAmount.toLocaleString()}
                                                     </TableCell>
                                                     <TableCell className="border-l border-border/40 bg-background/30 px-1 py-2.5"></TableCell>

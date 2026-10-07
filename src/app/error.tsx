@@ -18,8 +18,8 @@ export default function GlobalError({
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-4">
-      <div className="max-w-md w-full text-center space-y-5 bg-card p-8 rounded-2xl border border-destructive/20 shadow-lg">
-        <div className="w-14 h-14 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
+      <div className="max-w-md w-full text-center space-y-5 bg-card p-8 rounded-lg border border-border">
+        <div className="w-12 h-12 rounded-md bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
           <AlertCircle className="w-7 h-7" />
         </div>
         <div className="space-y-2">

@@ -156,14 +156,13 @@ export default function FeeStructurePage() {
     <div className="space-y-6">
       <PageHeader
         icon={CircleDollarSign}
-        iconBg="bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
         title="Fee Structure Management"
         subtitle="Configure institutional tuition rates, examination fees, and session charges by grade."
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Form Card */}
-        <Card className="lg:col-span-4 border-border shadow-xs rounded-xl h-fit overflow-hidden">
+        <Card className="lg:col-span-4 border-border shadow-none rounded-lg h-fit overflow-hidden">
           <CardHeader className="bg-muted/30 border-b border-border py-4">
             <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <Plus size={16} strokeWidth={2} /> Add Fee Item
@@ -185,12 +184,12 @@ export default function FeeStructurePage() {
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Class / Grade *</Label>
                 <Select value={form.class_name} onValueChange={v => setForm({...form, class_name: v})}>
-                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select class" />
                   </SelectTrigger>
                   <SelectContent className="border-border rounded-xl">
                     {classes.map(c => (
-                      <SelectItem key={c.id} value={c.name} className="text-xs">{c.name}</SelectItem>
+                      <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -198,18 +197,18 @@ export default function FeeStructurePage() {
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Fee Type *</Label>
                 <Select value={form.fee_type} onValueChange={v => setForm({...form, fee_type: v as FeeType})}>
-                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-xs font-medium">
+                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select fee type" />
                   </SelectTrigger>
                   <SelectContent className="border-border rounded-xl">
-                    <SelectItem value="tuition" className="text-xs">Tuition Fee (Monthly)</SelectItem>
-                    <SelectItem value="session" className="text-xs">Session / Admission Fee (Yearly)</SelectItem>
-                    <SelectItem value="mct_exam" className="text-xs">MCT Exam Fee (Per Exam)</SelectItem>
-                    <SelectItem value="semester_exam" className="text-xs">Semester Exam Fee (Per Exam)</SelectItem>
-                    <SelectItem value="hostel" className="text-xs">Hostel Fee (Monthly)</SelectItem>
-                    <SelectItem value="transport" className="text-xs">Transport Fee (Monthly)</SelectItem>
-                    <SelectItem value="boarding" className="text-xs">Boarding Fee (Monthly)</SelectItem>
-                    <SelectItem value="other" className="text-xs">Other Custom Fee</SelectItem>
+                    <SelectItem value="tuition">Tuition Fee (Monthly)</SelectItem>
+                    <SelectItem value="session">Session / Admission Fee (Yearly)</SelectItem>
+                    <SelectItem value="mct_exam">MCT Exam Fee (Per Exam)</SelectItem>
+                    <SelectItem value="semester_exam">Semester Exam Fee (Per Exam)</SelectItem>
+                    <SelectItem value="hostel">Hostel Fee (Monthly)</SelectItem>
+                    <SelectItem value="transport">Transport Fee (Monthly)</SelectItem>
+                    <SelectItem value="boarding">Boarding Fee (Monthly)</SelectItem>
+                    <SelectItem value="other">Other Custom Fee</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

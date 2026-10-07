@@ -22,7 +22,6 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { ROLE_LABELS_EN } from "@/lib/rbac";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     "/dashboard": { title: "Dashboard", category: "Overview" },
@@ -122,50 +121,50 @@ export function NotificationPopover() {
             <PopoverTrigger asChild>
                 <button
                     type="button"
-                    className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted active:scale-95 transition-all"
+                    className="relative size-[40px] flex items-center justify-center rounded-[6px] text-[#66706B] hover:text-[#1C2321] hover:bg-[#F1EEE7] transition-colors"
                     aria-label={hasNotices ? "Notifications, has new items" : "Notifications"}
                 >
                     <Bell size={18} strokeWidth={1.7} aria-hidden="true" />
                     {hasNotices && (
                         <span
-                            className="absolute top-1.5 right-1.5 h-2 w-2 bg-destructive rounded-full ring-2 ring-card animate-pulse"
+                            className="absolute top-2 right-2 size-2 bg-[#B3382C] rounded-full ring-2 ring-white"
                             aria-hidden="true"
                         />
                     )}
                 </button>
             </PopoverTrigger>
-            <PopoverContent align="end" sideOffset={8} className="w-[calc(100vw-24px)] max-w-80 sm:w-80 p-0 overflow-hidden shadow-xl border border-border z-50 mr-2 sm:mr-0">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/40">
+            <PopoverContent align="end" sideOffset={6} className="w-[calc(100vw-24px)] max-w-80 sm:w-80 p-0 overflow-hidden shadow-[0_4px_16px_rgba(28,35,33,0.12)] border border-[#E3DFD6] z-50 mr-2 sm:mr-0 rounded-[8px] bg-white">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-[#E3DFD6] bg-[#F1EEE7]">
                     <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-sm text-foreground">Notifications</h3>
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                        <h3 className="font-semibold text-[14px] text-[#1C2321]">Notifications</h3>
+                        <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
                             {noticesList.length || (hasNotices ? "New" : "0")}
                         </Badge>
                     </div>
                     <Link
                         href="/administration/notice"
-                        className="text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
+                        className="text-[12px] font-medium text-[#155E47] hover:underline"
                     >
                         View all
                     </Link>
                 </div>
                 <div className="max-h-[300px] overflow-y-auto thin-scrollbar">
                     {noticesList.length === 0 ? (
-                        <div className="p-8 text-center text-sm text-muted-foreground">
+                        <div className="p-8 text-center text-sm text-[#66706B]">
                             {noticesLoaded ? "No active notices" : "Checking notices…"}
                         </div>
                     ) : (
-                        <div className="divide-y divide-border/60">
+                        <div className="divide-y divide-[#E3DFD6]">
                             {noticesList.map((n) => (
-                                <div key={n.id} className="px-4 py-3 hover:bg-muted/40 transition-colors">
+                                <div key={n.id} className="px-4 py-3 hover:bg-[#FAF8F3] transition-colors">
                                     <div className="flex items-start justify-between gap-2 mb-1">
-                                        <h4 className="text-[13px] font-medium leading-snug text-foreground line-clamp-1">{n.title}</h4>
-                                        <span className="text-[10.5px] font-medium text-muted-foreground whitespace-nowrap shrink-0">
+                                        <h4 className="text-[13px] font-medium leading-snug text-[#1C2321] line-clamp-1">{n.title}</h4>
+                                        <span className="text-[11px] text-[#66706B] whitespace-nowrap shrink-0">
                                             {new Date(n.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
                                         </span>
                                     </div>
                                     {n.content && (
-                                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                                        <p className="text-xs text-[#66706B] line-clamp-2 leading-relaxed">
                                             {n.content}
                                         </p>
                                     )}
@@ -199,26 +198,26 @@ export function UserDropdown() {
             <DropdownMenuTrigger asChild>
                 <button
                     type="button"
-                    className="h-8 w-8 rounded-full bg-muted border border-border hover:border-foreground/30 flex items-center justify-center text-xs font-medium text-foreground transition-colors active:scale-95"
+                    className="size-[32px] rounded-[4px] bg-[#E4EFE9] border border-[#BBD8C5] hover:border-[#155E47] flex items-center justify-center text-xs font-semibold text-[#155E47] transition-colors"
                     aria-label="Account menu"
                 >
                     {displayName.charAt(0).toUpperCase()}
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={8} className="w-56 p-1.5 shadow-md border-border z-50 mr-2 sm:mr-0 rounded-lg">
-                <div className="px-3 py-2 bg-muted/40 rounded-md mb-1">
-                    <p className="font-medium text-[13px] text-foreground truncate">{displayName}</p>
-                    {email && <p className="text-[11px] text-muted-foreground truncate mt-0.5">{email}</p>}
+            <DropdownMenuContent align="end" sideOffset={6} className="w-56 p-1.5 shadow-[0_4px_16px_rgba(28,35,33,0.12)] border-[#E3DFD6] z-50 mr-2 sm:mr-0 rounded-[8px] bg-white">
+                <div className="px-3 py-2 bg-[#F1EEE7] rounded-[4px] mb-1">
+                    <p className="font-semibold text-[13px] text-[#1C2321] truncate">{displayName}</p>
+                    {email && <p className="text-[11px] text-[#66706B] truncate mt-0.5">{email}</p>}
                     <div className="mt-1.5">
-                        <Badge variant="outline" className="text-[10px] font-normal bg-background">
-                            <ShieldCheck size={11} className="text-success mr-1" /> {roleLabel}
+                        <Badge variant="outline" className="text-[11px] font-normal bg-white">
+                            <ShieldCheck size={12} className="text-[#1D6B3F] mr-1" /> {roleLabel}
                         </Badge>
                     </div>
                 </div>
 
-                <DropdownMenuItem asChild className="cursor-pointer text-xs rounded-md">
+                <DropdownMenuItem asChild className="cursor-pointer text-[13px]">
                     <Link href="/settings" className="flex items-center gap-2">
-                        <Settings size={14} strokeWidth={1.7} />
+                        <Settings size={15} strokeWidth={1.5} />
                         Settings & Preferences
                     </Link>
                 </DropdownMenuItem>
@@ -227,9 +226,10 @@ export function UserDropdown() {
 
                 <DropdownMenuItem
                     onClick={() => void handleSignOut()}
-                    className="gap-2 cursor-pointer text-xs text-destructive focus:text-destructive focus:bg-destructive/10 rounded-md"
+                    variant="destructive"
+                    className="gap-2 cursor-pointer text-[13px]"
                 >
-                    <LogOut size={14} strokeWidth={1.7} />
+                    <LogOut size={15} strokeWidth={1.5} />
                     Sign Out
                 </DropdownMenuItem>
             </DropdownMenuContent>
@@ -242,20 +242,19 @@ export function Header() {
     const meta = getPageMeta(pathname);
 
     return (
-        <header className="hidden lg:flex bg-card border-b border-border h-14 px-6 items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
+        <header className="hidden lg:flex bg-white border-b border-[#E3DFD6] h-[56px] px-6 items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
             <div className="min-w-0 flex items-center gap-2">
                 {meta.category && (
                     <>
-                        <span className="text-xs font-medium text-muted-foreground">{meta.category}</span>
-                        <span className="text-muted-foreground/40 text-xs font-medium">/</span>
+                        <span className="text-[13px] font-medium text-[#66706B]">{meta.category}</span>
+                        <span className="text-[#CFC9BC] text-[13px]">/</span>
                     </>
                 )}
-                <h2 className="text-[14.5px] font-semibold text-foreground truncate">{meta.title}</h2>
+                <h2 className="text-[15px] font-semibold text-[#1C2321] truncate">{meta.title}</h2>
             </div>
 
-            <div className="flex items-center gap-2 flex-1 min-w-0 justify-end">
+            <div className="flex items-center gap-3 flex-1 min-w-0 justify-end">
                 <SearchTrigger />
-                <ThemeToggle />
                 <NotificationPopover />
                 <UserDropdown />
             </div>

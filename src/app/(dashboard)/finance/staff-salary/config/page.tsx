@@ -161,7 +161,7 @@ export default function StaffSalaryConfigPage() {
                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
                   <div className="space-y-2 border border-border p-5 rounded-xl bg-muted/50/30">
                     <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1 block mb-3">Basic Salary</Label>
-                    <Input type="number" className="w-48 font-mono text-lg font-black h-11 rounded-xl bg-background border border-border shadow-none focus-visible:ring-1 focus-visible:ring-ring/30" value={basicSalary} onChange={e => setBasicSalary(e.target.value)} />
+                    <Input type="number" className="w-48 font-mono text-base font-semibold h-11 rounded-md bg-background border border-border shadow-none focus-visible:ring-1 focus-visible:ring-ring/30" value={basicSalary} onChange={e => setBasicSalary(e.target.value)} />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -239,7 +239,7 @@ export default function StaffSalaryConfigPage() {
               </div>
               <div className="pt-4 mt-2 border-t border-border flex justify-between items-center">
                 <span className="font-bold text-foreground">Net Salary</span>
-                <span className="font-black font-mono text-xl text-foreground">{net.toLocaleString('en-IN')} TK</span>
+                <span className="font-semibold font-mono text-xl text-foreground">BDT {net.toLocaleString('en-IN')}</span>
               </div>
             </CardContent>
           </Card>

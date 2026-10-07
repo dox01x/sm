@@ -197,8 +197,8 @@ export default function MonthlyReportPage() {
 
           {/* Net */}
           <div className="text-center pt-6 border-t-2 border-border">
-            <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1">Net Balance</p>
-            <p className={`text-5xl font-black font-mono tracking-tight ${report.net_balance >= 0 ? 'text-foreground' : 'text-red-600'}`}>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">Net Balance</p>
+            <p className={`text-4xl sm:text-5xl font-display font-semibold tracking-tight tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-red-600'}`}>
               {report.net_balance >= 0 ? '+' : ''}{formatTaka(report.net_balance)}
             </p>
           </div>

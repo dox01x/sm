@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -22,59 +22,55 @@ export function AttentionCenter({ alerts }: Props) {
   if (!alerts || alerts.length === 0) return null;
 
   return (
-    <div className="space-y-2.5" role="region" aria-label="Actionable Alerts Center">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <AlertTriangle size={14} strokeWidth={1.8} className="text-warning" />
-          <span className="text-foreground font-semibold">Attention Center</span>
-          <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
-            {alerts.length}
-          </Badge>
+    <div className="bg-white rounded-[8px] border border-[#E3DFD6] overflow-hidden mb-6" role="region" aria-label="Actionable Alerts Center">
+      <div className="flex items-center justify-between px-5 h-[48px] bg-[#F1EEE7] border-b border-[#E3DFD6]">
+        <div className="flex items-center gap-2">
+          <AlertCircle size={16} className="text-[#7A4F00]" />
+          <h3 className="text-[14px] font-semibold text-[#1C2321]">Action Items & Attention Alerts</h3>
         </div>
+        <Badge variant="neutral" className="text-[11px]">
+          {alerts.length} Pending
+        </Badge>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="divide-y divide-[#E3DFD6]">
         {alerts.map((alert) => {
-          let borderStyle = "border-border";
-          const bgStyle = "bg-card";
-          let priorityLabel = "Info";
-          let badgeVariant: "default" | "secondary" | "destructive" | "outline" | "warning" = "outline";
+          let badgeVariant: "destructive" | "warning" | "info" = "info";
+          let labelText = "Notice";
 
           if (alert.priority === "critical") {
-            borderStyle = "border-destructive/40 bg-error-soft/20 hover:border-destructive/60";
-            priorityLabel = "Action Required";
             badgeVariant = "destructive";
+            labelText = "Action Required";
           } else if (alert.priority === "warning") {
-            borderStyle = "border-warning/30 bg-warning-soft/20 hover:border-warning/50";
-            priorityLabel = "Notice";
             badgeVariant = "warning";
+            labelText = "Attention";
           }
 
           return (
             <div
               key={alert.id}
-              className={`p-3.5 rounded-lg border ${borderStyle} ${bgStyle} shadow-xs flex flex-col justify-between transition-all duration-150`}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:px-5 hover:bg-[#FAF8F3] transition-colors"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <Badge variant={badgeVariant} className="text-[10px] uppercase font-mono font-medium px-1.5 py-0">
-                    {priorityLabel}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <Badge variant={badgeVariant} className="text-[11px]">
+                    {labelText}
                   </Badge>
+                  <h4 className="text-[14px] font-semibold text-[#1C2321] truncate">{alert.title}</h4>
                 </div>
-                <h3 className="text-xs font-semibold text-foreground leading-snug line-clamp-1">{alert.title}</h3>
-                <p className="text-[11.5px] text-muted-foreground mt-1 line-clamp-2 leading-relaxed">{alert.description}</p>
+                <p className="text-[13px] text-[#66706B] leading-relaxed line-clamp-1">{alert.description}</p>
               </div>
 
-              <div className="pt-2.5 mt-2 flex items-center justify-end">
+              <div className="shrink-0 pt-1 sm:pt-0">
                 <Button
-                  size="xs"
-                  variant={alert.priority === "critical" ? "destructive" : "outline"}
+                  size="sm"
+                  variant={alert.priority === "critical" ? "destructive" : "secondary"}
                   asChild
-                  className="text-xs h-7 gap-1 font-medium"
+                  className="h-[36px] text-[13px] gap-1.5"
                 >
                   <Link href={alert.actionHref}>
                     {alert.actionLabel}
-                    <ArrowRight size={11} strokeWidth={1.8} />
+                    <ArrowRight size={13} strokeWidth={1.8} />
                   </Link>
                 </Button>
               </div>

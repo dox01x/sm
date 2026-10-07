@@ -180,7 +180,7 @@ export default function OverdueTuitionPage() {
                     </TableCell>
                     <TableCell className="text-right font-mono font-bold text-foreground text-sm">{formatTaka(item.amount_due)}</TableCell>
                     <TableCell className="text-right font-mono font-bold text-muted-foreground text-sm">{formatTaka(item.amount_paid)}</TableCell>
-                    <TableCell className="text-right font-mono font-black text-red-500 text-sm">{formatTaka(item.outstanding)}</TableCell>
+                    <TableCell className="text-right font-mono font-semibold text-red-600 text-sm">{formatTaka(item.outstanding)}</TableCell>
                     <TableCell className="text-right">
                       <Badge variant="outline" className={`border-0 uppercase tracking-widest font-bold shadow-none rounded-md px-2 py-0.5 text-[9px] ${item.days_overdue > 30 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
                         {item.days_overdue}d

@@ -176,7 +176,7 @@ export default function StaffPaySalaryPage() {
         </div>
 
         <div className="bg-muted/40 p-4 sm:p-8 rounded-lg border border-border flex justify-center">
-          <PrintSlip data={lastSlip} className="w-full max-w-2xl" />
+          <PrintSlip data={lastSlip} className="w-full max-w-3xl" />
         </div>
       </div>
     );
@@ -186,7 +186,6 @@ export default function StaffPaySalaryPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Banknote}
-        iconBg="bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
         title="Support Staff Payroll Disbursement"
         subtitle="Compute and disburse verified monthly salary for administrative and general staff."
       />

@@ -14,7 +14,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -89,44 +88,45 @@ export function DashboardHeader({
   }, [updateFreshness]);
 
   const now = new Date();
-  const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 17 ? "Good afternoon" : "Good evening";
   const dateStr = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   const roleLabel = ROLE_LABELS_EN[role as keyof typeof ROLE_LABELS_EN] || role;
 
   return (
-    <div className="space-y-4">
-      {/* Top Banner: Greeting, School & Freshness */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="mb-6 pb-4 border-b border-[#E3DFD6]">
+      {/* Signature 40px × 3px Green Accent Bar */}
+      <div className="w-[40px] h-[3px] bg-[#155E47] mb-2" />
+
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
-              {greeting}, {userName}
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-serif text-[24px] sm:text-[28px] font-semibold text-[#1C2321] tracking-tight leading-tight">
+              Institutional Dashboard
             </h1>
-            <Badge variant="outline" className="text-xs font-semibold bg-primary/5 text-primary border-primary/20">
-              <ShieldCheck size={12} className="mr-1 inline text-emerald-500" />
-              {roleLabel}
+            <Badge variant="outline" className="text-[12px] bg-white text-[#4F5A56] border-[#CFC9BC]">
+              <ShieldCheck size={12} className="mr-1 inline text-[#1D6B3F]" />
+              {roleLabel} · {userName}
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 flex items-center gap-2 flex-wrap">
+          <p className="text-[14px] text-[#66706B] mt-1 flex items-center gap-2 flex-wrap">
             <span>{dateStr}</span>
-            {academicYear && <span>· Academic Session {academicYear}</span>}
+            {academicYear && <span>· Session {academicYear}</span>}
             {schoolName && <span>· {schoolName}</span>}
           </p>
         </div>
 
         {/* Global Controls: Filters, Refresh, Export */}
-        <div className="flex items-center gap-2 flex-wrap self-start md:self-auto">
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
           {/* Class Filter */}
           {role !== "class_teacher" && classes && classes.length > 0 && (
             <Select
               value={selectedClassId || "all"}
               onValueChange={(val) => onClassChange(val === "all" ? undefined : val)}
             >
-              <SelectTrigger className="h-8.5 text-xs min-w-[130px] sm:min-w-[140px] bg-card border-border/80 px-2.5">
-                <Filter size={12} className="mr-1 text-muted-foreground shrink-0" />
+              <SelectTrigger size="sm" className="h-[36px] text-[13px] w-[130px] bg-white border-[#CFC9BC]">
+                <Filter size={13} className="mr-1 text-[#66706B] shrink-0" />
                 <SelectValue placeholder="All Classes" />
               </SelectTrigger>
-              <SelectContent className="text-xs">
+              <SelectContent>
                 <SelectItem value="all">All Classes</SelectItem>
                 {classes.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
@@ -139,11 +139,11 @@ export function DashboardHeader({
 
           {/* Date Range Selector */}
           <Select value={range} onValueChange={(val) => onRangeChange(val as DateRangePreset)}>
-            <SelectTrigger className="h-8.5 text-xs min-w-[135px] sm:min-w-[145px] bg-card border-border/80 px-2.5">
-              <Calendar size={12} className="mr-1 text-muted-foreground shrink-0" />
+            <SelectTrigger size="sm" className="h-[36px] text-[13px] w-[140px] bg-white border-[#CFC9BC]">
+              <Calendar size={13} className="mr-1 text-[#66706B] shrink-0" />
               <SelectValue>{RANGE_LABELS[range]}</SelectValue>
             </SelectTrigger>
-            <SelectContent className="text-xs">
+            <SelectContent>
               <SelectItem value="today">Today</SelectItem>
               <SelectItem value="yesterday">Yesterday</SelectItem>
               <SelectItem value="7d">Last 7 Days</SelectItem>
@@ -159,42 +159,36 @@ export function DashboardHeader({
           {role !== "class_teacher" && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8.5 text-xs gap-1.5 bg-card">
-                  <Download size={13} className="text-muted-foreground" />
-                  <span className="hidden sm:inline">Export</span>
+                <Button variant="secondary" size="sm" className="h-[36px] px-3 text-[13px] gap-1.5 font-medium">
+                  <Download size={13} className="text-[#66706B]" />
+                  <span>Export</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="text-xs w-48">
+              <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuItem onClick={() => onExport("summary", "csv")}>
                   Summary Overview (CSV)
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onExport("summary", "json")}>
-                  Summary Overview (JSON)
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => onExport("transactions", "csv")}>
                   Transactions Log (CSV)
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onExport("due", "csv")}>
-                  Outstanding Dues (CSV)
+                  Defaulter Register (CSV)
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
 
-          {/* Refresh Button with Freshness indicator */}
+          {/* Manual Refresh */}
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="h-8.5 text-xs gap-1.5 bg-card"
-            title={`Updated ${freshnessText}`}
+            className="h-[36px] px-3 text-[13px] gap-1.5"
+            title={`Last updated ${freshnessText}`}
           >
-            <RotateCw size={13} className={`${isRefreshing ? "animate-spin text-primary" : "text-muted-foreground"}`} />
-            <span className="text-[11px] font-medium text-muted-foreground hidden sm:inline">
-              {freshnessText}
-            </span>
+            <RotateCw size={13} className={isRefreshing ? "animate-spin text-[#155E47]" : "text-[#66706B]"} />
+            <span className="hidden sm:inline">{isRefreshing ? "Refreshing..." : "Refresh"}</span>
           </Button>
         </div>
       </div>

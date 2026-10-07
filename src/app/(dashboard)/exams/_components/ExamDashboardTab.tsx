@@ -251,7 +251,7 @@ export function ExamDashboardTab({
                         </SelectTrigger>
                         <SelectContent className="rounded-lg border-border shadow-md">
                             {exams.map(e => (
-                                <SelectItem key={e.id} value={e.id} className="rounded-md font-medium">
+                                <SelectItem key={e.id} value={e.id} className="rounded-md font-medium text-xs">
                                     {e.name}
                                 </SelectItem>
                             ))}

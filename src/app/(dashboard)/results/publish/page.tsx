@@ -90,7 +90,7 @@ export default function PublishResultsPage() {
           <div className="col-span-full py-16 text-center text-muted-foreground">No exams found.</div>
         ) : (
           exams.map((exam) => (
-            <Card key={exam.id} className="border-border/60 shadow-sm hover:shadow-md transition-all">
+            <Card key={exam.id} className="border-border hover:border-border-strong transition-colors">
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-base font-bold">{exam.name}</CardTitle>

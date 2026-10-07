@@ -7,7 +7,7 @@ import type { StudentResultSummary } from "@/types/result";
 
 export function ResultCard({ summary }: { summary: StudentResultSummary }) {
   return (
-    <Card className="border-border/60 shadow-sm hover:shadow-md transition-all">
+    <Card className="border-border hover:border-border-strong transition-colors">
       <CardHeader className="p-5 pb-3 flex flex-row items-center justify-between border-b border-border/40">
         <div>
           <CardTitle className="text-base font-bold flex items-center gap-2">
@@ -37,7 +37,7 @@ export function ResultCard({ summary }: { summary: StudentResultSummary }) {
                 <span className="text-muted-foreground">{sub.obtained}/{sub.max}</span>
                 <span className="font-semibold w-7 text-right">{sub.grade}</span>
                 {sub.passed ? (
-                  <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                  <CheckCircle className="w-3.5 h-3.5 text-primary" />
                 ) : (
                   <XCircle className="w-3.5 h-3.5 text-destructive" />
                 )}

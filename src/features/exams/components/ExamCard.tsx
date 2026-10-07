@@ -9,13 +9,11 @@ import type { Exam } from "@/types/exam";
 
 export function ExamCard({ exam }: { exam: Exam }) {
   return (
-    <Card className="hover:shadow-md transition-all border-border/60 hover:border-primary/40 group">
+    <Card className="border-border hover:border-foreground/30 transition-colors group">
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
-              <ClipboardList className="w-5 h-5" />
-            </div>
+            <ClipboardList className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" strokeWidth={1.5} />
             <div>
               <Link href={`/exams/${exam.id}`} className="font-semibold text-base hover:text-primary transition-colors">
                 {exam.name}

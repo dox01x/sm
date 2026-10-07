@@ -70,16 +70,14 @@ export default function AdministrationPage() {
                     const Icon = mod.icon;
                     return (
                         <Link key={mod.href} href={mod.href} className="group">
-                            <Card className="h-full transition-all duration-150 border border-border rounded-xl bg-card shadow-xs hover:border-primary/40">
+                            <Card className="h-full transition-all duration-150 border border-border rounded-lg bg-card shadow-none hover:border-primary">
                                 <CardContent className="p-5 flex flex-col gap-3">
                                     <div className="flex items-center gap-3">
-                                        <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                            <Icon className="h-5 w-5" strokeWidth={1.8} />
-                                        </div>
+                                        <Icon className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" strokeWidth={1.5} />
                                         <div className="flex-1 min-w-0">
                                             <h3 className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">{mod.title}</h3>
                                         </div>
-                                        <ArrowRight size={15} strokeWidth={1.8} className="text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                                        <ArrowRight size={15} strokeWidth={1.5} className="text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                                     </div>
                                     <p className="text-xs text-muted-foreground leading-relaxed">
                                         {mod.description}
