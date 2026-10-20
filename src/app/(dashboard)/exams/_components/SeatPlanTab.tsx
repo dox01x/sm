@@ -866,38 +866,58 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         for (let i = 0; i < deskSlips.length; i += 8) {
             const pageSlips = deskSlips.slice(i, i + 8);
             const slipsInPageHtml = pageSlips.map(slip => `
-                <div class="pd-desk-slip" style="border: 0.75pt dashed #475569; border-radius: 5px; padding: 4.5mm 6mm; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; height: 64mm; box-sizing: border-box; overflow: hidden;">
-                    <div style="border-bottom: 0.75pt solid var(--p-ink, #111111); padding-bottom: 2mm; text-align: center;">
-                        <div style="font-size: 11.5pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--p-ink, #111111); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(sName)}</div>
-                        <div style="font-size: 9pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--p-accent, #155E47); margin-top: 1.5mm;">${escapeHtml(examName)}</div>
+                <div class="pd-desk-slip" style="border: 0.75pt dashed #000000; border-radius: 4px; padding: 4.5mm 6mm; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; height: 64mm; box-sizing: border-box; overflow: hidden;">
+                    <div style="border-bottom: 0.75pt solid #000000; padding-bottom: 2mm; text-align: center;">
+                        <div style="font-size: 13pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #000000; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(sName)}</div>
+                        <div style="font-size: 10pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #000000; margin-top: 1.5mm;">${escapeHtml(examName)}</div>
                     </div>
-                    <div style="margin-top: 3mm; line-height: 1.4; display: flex; flex-direction: column; justify-content: space-around; flex: 1;">
-                        <div style="font-size: 12pt; font-weight: 700; color: var(--p-ink, #111111); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                            <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; margin-right: 4px;">Name:</span> ${escapeHtml(slip.studentName || "—")}
+                    <div style="margin-top: 3.5mm; line-height: 1.4; display: flex; flex-direction: column; justify-content: space-around; flex: 1;">
+                        <div style="font-size: 13pt; font-weight: 700; color: #000000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 6px;">NAME:</span>
+                            <span style="font-weight: 800; font-size: 13pt; color: #000000;">${escapeHtml(slip.studentName || "—")}</span>
                         </div>
-                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 2.5mm;">
-                            <div style="font-size: 11pt; color: var(--p-ink, #111111); line-height: 1.3;">
-                                <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; color: #64748b;">Class:</span> <strong style="font-weight: 700;">${escapeHtml(slip.className)}</strong>
-                                ${slip.sectionName ? `&nbsp;|&nbsp; <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; color: #64748b;">Sec:</span> <strong style="font-weight: 700;">${escapeHtml(slip.sectionName.replace(/^Section\s+/i, ''))}</strong>` : ''}
+                        <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; width: 100%; margin-top: 2.5mm;">
+                            <div style="justify-self: start; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">CLASS:</span>
+                                <strong style="font-size: 13pt; font-weight: 800; color: #000000;">${escapeHtml(slip.className)}</strong>
                             </div>
-                            <div style="font-size: 11pt; color: var(--p-ink, #111111); white-space: nowrap; line-height: 1.3;">
-                                <span style="font-size: 9.5pt; font-weight: 600; text-transform: uppercase; color: #64748b; margin-right: 4px;">Roll:</span>
-                                <strong style="font-size: 12pt; font-weight: 700; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${escapeHtml(slip.studentRoll)}</strong>
+                            <div style="justify-self: center; text-align: center; white-space: nowrap; padding: 0 4px;">
+                                ${slip.sectionName ? `
+                                    <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">SEC:</span>
+                                    <strong style="font-size: 13pt; font-weight: 800; color: #000000;">${escapeHtml(slip.sectionName.replace(/^Section\s+/i, ''))}</strong>
+                                ` : ''}
+                            </div>
+                            <div style="justify-self: end; text-align: right; white-space: nowrap;">
+                                <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">ROLL:</span>
+                                <strong style="font-size: 14pt; font-weight: 800; color: #000000; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${escapeHtml(slip.studentRoll)}</strong>
                             </div>
                         </div>
                     </div>
                 </div>
             `).join('');
 
-            const scissorSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`;
+            const scissorSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`;
 
             const isLastPage = i + 8 >= deskSlips.length;
             pagesHtml += `
                 <div class="pd-desk-page" style="position: relative; page-break-after: ${isLastPage ? 'auto' : 'always'}; break-after: ${isLastPage ? 'auto' : 'page'}; height: 272mm; max-height: 272mm; overflow: hidden; box-sizing: border-box;">
-                    <div class="center-cut-line" style="position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.6pt dashed #94a3b8; pointer-events: none; z-index: 10;">
-                        <span style="position: absolute; top: 2px; left: -6px; background: #ffffff; padding: 2px 0; transform: rotate(-90deg);">${scissorSvg}</span>
+                    <!-- Vertical cut line down center between columns -->
+                    <div class="center-cut-line" style="position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.75pt dashed #000000; pointer-events: none; z-index: 10;">
+                        <span style="position: absolute; top: 2px; left: -6px; background: #ffffff; padding: 2px 0; transform: rotate(90deg);">${scissorSvg}</span>
                     </div>
-                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 64mm); gap: 4.5mm 8mm; width: 100%; box-sizing: border-box;">
+
+                    <!-- Horizontal cut lines between rows -->
+                    <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 66.5mm; border-top: 0.75pt dashed #000000; pointer-events: none; z-index: 10;">
+                        <span style="position: absolute; left: 2px; top: -6px; background: #ffffff; padding: 0 2px;">${scissorSvg}</span>
+                    </div>
+                    <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 135.5mm; border-top: 0.75pt dashed #000000; pointer-events: none; z-index: 10;">
+                        <span style="position: absolute; left: 2px; top: -6px; background: #ffffff; padding: 0 2px;">${scissorSvg}</span>
+                    </div>
+                    <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 204.5mm; border-top: 0.75pt dashed #000000; pointer-events: none; z-index: 10;">
+                        <span style="position: absolute; left: 2px; top: -6px; background: #ffffff; padding: 0 2px;">${scissorSvg}</span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 64mm); gap: 5mm 8mm; width: 100%; box-sizing: border-box;">
                         ${slipsInPageHtml}
                     </div>
                 </div>
@@ -917,6 +937,8 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                     margin: 0 !important;
                     padding: 0 !important;
                     background: #ffffff !important;
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
                 }
                 .pd-page {
                     padding: 0 !important;
