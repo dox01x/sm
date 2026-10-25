@@ -38,6 +38,54 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
+const PAYMENT_STATS_PAGE_SIZE = 1000;
+
+type BrowserSupabase = ReturnType<typeof createClient>;
+
+interface PaymentStats {
+  totalCollected: number;
+  totalCompletedCount: number;
+  totalVoidCount: number;
+}
+
+async function fetchPaymentStats(supabase: BrowserSupabase): Promise<PaymentStats> {
+  const { count, error: countError } = await supabase
+    .from("tuition_payments")
+    .select("id", { count: "exact", head: true });
+
+  if (countError) throw countError;
+
+  const pages = Math.ceil((count || 0) / PAYMENT_STATS_PAGE_SIZE);
+  const pageResults = await Promise.all(
+    Array.from({ length: pages }, (_, page) =>
+      supabase
+        .from("tuition_payments")
+        .select("status, amount_paid")
+        .order("id", { ascending: true })
+        .range(page * PAYMENT_STATS_PAGE_SIZE, page * PAYMENT_STATS_PAGE_SIZE + PAYMENT_STATS_PAGE_SIZE - 1)
+    )
+  );
+
+  let totalCollected = 0;
+  let totalCompletedCount = 0;
+  let totalVoidCount = 0;
+
+  for (const { data, error } of pageResults) {
+    if (error) throw error;
+
+    for (const payment of data || []) {
+      if (payment.status === "void" || payment.status === "refunded") {
+        totalVoidCount++;
+      } else {
+        totalCompletedCount++;
+        totalCollected = roundCurrency(totalCollected + Number(payment.amount_paid || 0));
+      }
+    }
+  }
+
+  return { totalCollected, totalCompletedCount, totalVoidCount };
+}
+
 export default function PaymentsPage() {
   const supabase = createClient();
 
@@ -77,7 +125,7 @@ export default function PaymentsPage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [paymentsRes, ordersRes, schoolRes] = await Promise.all([
+      const [paymentsRes, ordersRes, schoolRes, allTimeStats] = await Promise.all([
         supabase
           .from("tuition_payments")
           .select("*, students(name, roll, classes(name), sections(name))")
@@ -95,6 +143,7 @@ export default function PaymentsPage() {
           .select("name, address, phone, logo_url")
           .limit(1)
           .maybeSingle(),
+        fetchPaymentStats(supabase).catch(() => null),
       ]);
 
       const rawPayments = paymentsRes.data || [];
@@ -111,7 +160,7 @@ export default function PaymentsPage() {
       setUnsettledOrders(ordersRes.data || []);
       if (schoolRes.data) setSchoolInfo(schoolRes.data);
 
-      // Compute statistics
+      // Fall back to the latest 100 rows only if the all-time stats request failed.
       let collected = 0;
       let completedCount = 0;
       let voidCount = 0;
@@ -128,9 +177,9 @@ export default function PaymentsPage() {
       });
 
       setStats({
-        totalCollected: collected,
-        totalCompletedCount: completedCount,
-        totalVoidCount: voidCount,
+        totalCollected: allTimeStats?.totalCollected ?? collected,
+        totalCompletedCount: allTimeStats?.totalCompletedCount ?? completedCount,
+        totalVoidCount: allTimeStats?.totalVoidCount ?? voidCount,
         totalPendingCount: (ordersRes.data || []).length,
       });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -254,13 +303,7 @@ export default function PaymentsPage() {
         subtitle="Manage online and counter school fee collections, receipts, and financial reconciliation"
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={handleRunReconciliation}
-              disabled={reconciling}
-            >
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleRunReconciliation} disabled={reconciling} >
               {reconciling ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
               ) : (
@@ -280,7 +323,7 @@ export default function PaymentsPage() {
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card ">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <CheckCircle2 size={18} strokeWidth={1.8} />
@@ -294,7 +337,7 @@ export default function PaymentsPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card ">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <Receipt size={18} strokeWidth={1.8} />
@@ -308,7 +351,7 @@ export default function PaymentsPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card ">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <Clock size={18} strokeWidth={1.8} />
@@ -322,7 +365,7 @@ export default function PaymentsPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card shadow-xs">
+        <Card className="rounded-lg p-4 border-border bg-card ">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <RotateCcw size={18} strokeWidth={1.8} />
@@ -352,13 +395,7 @@ export default function PaymentsPage() {
                 </p>
               </div>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="rounded-xl border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
-              onClick={handleRunReconciliation}
-              disabled={reconciling}
-            >
+            <Button size="sm" variant="outline" className=" border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10" onClick={handleRunReconciliation} disabled={reconciling} >
               Reconcile Now
             </Button>
           </div>
@@ -366,7 +403,7 @@ export default function PaymentsPage() {
       )}
 
       {/* Payment History Section */}
-      <Card className="rounded-2xl border-border bg-card shadow-xs">
+      <Card className="rounded-lg border-border bg-card ">
         <CardHeader className="p-5 pb-3">
           <CardTitle className="text-base font-bold flex items-center gap-2">
             <FileText className="w-4 h-4 text-primary" />
@@ -388,26 +425,25 @@ export default function PaymentsPage() {
 
       {/* Print Receipt Dialog */}
       <Dialog open={showReceiptModal} onOpenChange={setShowReceiptModal}>
-        <DialogContent className="w-[96vw] max-w-4xl sm:max-w-4xl p-6 rounded-2xl border-border bg-card">
+        <DialogContent className="w-[96vw] max-w-4xl sm:max-w-4xl p-6 border-border bg-card">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold">Payment Receipt Preview</DialogTitle>
           </DialogHeader>
           {selectedReceipt && (
             <div className="space-y-4">
-              <div className="border border-border rounded-xl p-3 bg-white text-slate-800 overflow-x-auto">
+              <div className="border border-border rounded-lg p-3 bg-white text-slate-800 overflow-x-auto">
                 <PrintReceipt data={selectedReceipt} format={receiptFormat} />
               </div>
               <DialogFooter className="flex gap-2 sm:justify-end">
-                <Button variant="outline" className="rounded-xl" onClick={() => setShowReceiptModal(false)}>
+                <Button variant="outline" onClick={() => setShowReceiptModal(false)}>
                   Close
                 </Button>
-                <Button
-                  onClick={() => {
-                    const html = generateTuitionReceiptHtml(selectedReceipt, { format: receiptFormat });
-                    printHtml(html);
-                  }}
-                  className="rounded-xl gap-1.5 bg-primary text-primary-foreground"
-                >
+                <Button onClick={() => {
+ const html = generateTuitionReceiptHtml(selectedReceipt, { format: receiptFormat });
+ printHtml(html);
+ }}
+ className="rounded-lg gap-1.5 bg-primary text-primary-foreground"
+ >
                   <Printer className="w-4 h-4" />
                   Print Receipt
                 </Button>
@@ -419,7 +455,7 @@ export default function PaymentsPage() {
 
       {/* Voiding / Refund Confirmation Dialog */}
       <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-6 border-border">
+        <DialogContent className="max-w-md p-6 border-border">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-destructive">
               Void Payment Confirmation
@@ -432,12 +468,9 @@ export default function PaymentsPage() {
           <div className="space-y-4 my-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Reason for Voiding *</Label>
-              <Input
-                placeholder="e.g. Duplicate entry / Incorrect student selected"
-                value={voidReason}
-                onChange={(e) => setVoidReason(e.target.value)}
-                className="rounded-xl"
-              />
+              <Input placeholder="e.g. Duplicate entry / Incorrect student selected" value={voidReason} onChange={(e) => setVoidReason(e.target.value)}
+
+ />
             </div>
             <p className="text-xs text-muted-foreground bg-muted/50 p-2.5 rounded-lg border">
               Warning: Voiding this payment will mark the receipt as void and automatically reverse the corresponding income entry.
@@ -445,19 +478,11 @@ export default function PaymentsPage() {
           </div>
 
           <DialogFooter className="flex gap-2">
-            <Button
-              variant="outline"
-              className="rounded-xl"
-              onClick={() => setVoidDialogOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setVoidDialogOpen(false)}
+ >
               Cancel
             </Button>
-            <Button
-              variant="destructive"
-              className="rounded-xl"
-              onClick={handleConfirmVoid}
-              disabled={voiding || voidReason.trim().length < 3}
-            >
+            <Button variant="destructive" onClick={handleConfirmVoid} disabled={voiding || voidReason.trim().length < 3} >
               {voiding ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
               Confirm Void
             </Button>

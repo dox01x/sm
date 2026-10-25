@@ -5,7 +5,7 @@ import zlib from "zlib";
 const b = fs.readFileSync(path.resolve("./scratch/test-docs/11-result-card.pdf"));
 const s = b.toString("latin1");
 
-let streamMatches: number[] = [];
+const streamMatches: number[] = [];
 let idx = 0;
 while ((idx = s.indexOf("stream", idx)) !== -1) {
   // Find byte after newline

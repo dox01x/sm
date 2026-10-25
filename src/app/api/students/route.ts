@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { isUuid } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,13 @@ export async function GET(request: Request) {
     const classId = searchParams.get("class_id");
     const sectionId = searchParams.get("section_id");
 
+    if (classId && classId !== "_all" && !isUuid(classId)) {
+      return NextResponse.json({ error: "Invalid class_id" }, { status: 400 });
+    }
+    if (sectionId && sectionId !== "_all" && !isUuid(sectionId)) {
+      return NextResponse.json({ error: "Invalid section_id" }, { status: 400 });
+    }
+
     let query = supabase
       .from("students")
       .select("*, classes(id, name), sections(id, name)")
@@ -22,7 +30,10 @@ export async function GET(request: Request) {
     if (sectionId) query = query.eq("section_id", sectionId);
 
     const { data, error } = await query;
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error) {
+      console.error("GET /api/students failed:", error);
+      return NextResponse.json({ error: "Failed to load students" }, { status: 500 });
+    }
 
     const sortedData = (data || []).slice().sort((a: { roll?: string | number | null }, b: { roll?: string | number | null }) => {
       const rA = parseInt(String(a.roll || "").replace(/\D/g, ""), 10);
@@ -35,7 +46,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ data: sortedData });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("GET /api/students error:", err);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

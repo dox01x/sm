@@ -252,7 +252,7 @@ export default function TeacherShiftPage() {
             />
 
             <Tabs defaultValue="shifts">
-                <TabsList className="bg-muted border-0 rounded-xl p-1 mb-4">
+                <TabsList className="bg-muted border-0 rounded-lg p-1 mb-4">
                     <TabsTrigger value="shifts" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Duty Roster</TabsTrigger>
                     <TabsTrigger value="leaves" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">
                         Leave Requests
@@ -266,10 +266,10 @@ export default function TeacherShiftPage() {
 
                 <TabsContent value="shifts" className="space-y-4">
                     <div className="flex justify-end">
-                        <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => {
-                            setShiftForm({ id: "", teacher_id: "", shift_date: "", start_time: "08:00", end_time: "14:00", duty_type: "regular", notes: "" });
-                            setShiftDialogOpen(true);
-                        }}>
+                        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-200 " onClick={() => {
+ setShiftForm({ id: "", teacher_id: "", shift_date: "", start_time: "08:00", end_time: "14:00", duty_type: "regular", notes: "" });
+ setShiftDialogOpen(true);
+ }}>
                             <Plus size={16} strokeWidth={1.2} className=" mr-1" /> Add Shift
                         </Button>
                     </div>
@@ -331,11 +331,11 @@ export default function TeacherShiftPage() {
 
                 <TabsContent value="leaves" className="space-y-4">
                     <div className="flex justify-end">
-                        <Button className="bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all duration-200 " onClick={() => {
-                            setLeaveForm({ teacher_id: "", start_date: "", end_date: "", reason: "" });
-                            setProxyAssignments({});
-                            setLeaveDialogOpen(true);
-                        }}>
+                        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-200 " onClick={() => {
+ setLeaveForm({ teacher_id: "", start_date: "", end_date: "", reason: "" });
+ setProxyAssignments({});
+ setLeaveDialogOpen(true);
+ }}>
                             <Plus size={16} strokeWidth={1.2} className=" mr-1" /> Request Leave
                         </Button>
                     </div>
@@ -485,13 +485,13 @@ export default function TeacherShiftPage() {
                                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                                     const subjectItem = (c.routine.subjects as any)?.name || "Subject";
                                     return (
-                                        <div key={i} className="flex flex-col gap-2 p-3 rounded-xl bg-muted/50 border-0">
+                                        <div key={i} className="flex flex-col gap-2 p-3 rounded-lg bg-muted/50 border-0">
                                             <div className="flex justify-between items-center text-xs text-muted-foreground font-medium">
                                                 <span>{c.date} ({c.routine.start_time} - {c.routine.end_time})</span>
                                                 <Badge variant="outline" className="text-[10px] bg-card border border-border text-foreground">{classItem} - {subjectItem}</Badge>
                                             </div>
                                             <Select value={proxyAssignments[key] || "unassigned"} onValueChange={(v) => setProxyAssignments(p => ({ ...p, [key]: v }))}>
-                                                <SelectTrigger className="h-9 text-xs rounded-lg border border-border bg-card shadow-xs font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
+                                                <SelectTrigger className="h-9 text-xs border border-border bg-card shadow-xs font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="unassigned" disabled>Select Proxy Teacher</SelectItem>
                                                     {teachers.filter(t => t.id !== leaveForm.teacher_id).map((t) => (

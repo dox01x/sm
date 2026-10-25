@@ -217,7 +217,7 @@ export function LongitudinalGrowthTab({
   return (
     <div className="space-y-6">
       {/* Comparative Selection Bar */}
-      <div className="p-4 rounded-xl bg-card border border-border shadow-xs">
+      <div className="p-4 rounded-lg bg-card border border-border">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -259,13 +259,7 @@ export function LongitudinalGrowthTab({
               </SelectContent>
             </Select>
 
-            <Button
-              variant="default"
-              size="sm"
-              disabled={!comparativeExamId || loading}
-              onClick={onCompute}
-              className="h-8 text-xs font-semibold gap-1.5 px-3 shadow-xs shrink-0"
-            >
+            <Button variant="default" size="sm" disabled={!comparativeExamId || loading} onClick={onCompute} className="h-8 text-xs gap-1.5 px-3 shrink-0" >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               {loading ? "Comparing..." : "Compute Trajectory"}
             </Button>
@@ -274,8 +268,8 @@ export function LongitudinalGrowthTab({
       </div>
 
       {!growth && !loading && (
-        <div className="rounded-xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
+        <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+          <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
             <TrendingUp className="w-6 h-6" />
           </div>
           <h3 className="font-bold text-base text-foreground mb-1">
@@ -291,11 +285,7 @@ export function LongitudinalGrowthTab({
         <>
           {/* Summary KPI Cards (Clickable filters) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card
-              className={`border-border shadow-xs cursor-pointer transition-all hover:border-primary/50 ${
-                viewMode === "roster" && filterTrajectory === "all" ? "ring-2 ring-primary/20 bg-primary/5" : ""
-              }`}
-              onClick={() => {
+            <Card className={`border-border cursor-pointer transition-all hover:border-primary/50 ${ viewMode === "roster" && filterTrajectory === "all" ? "ring-2 ring-primary/20 bg-primary/5" : "" }`} onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory("all");
               }}
@@ -329,11 +319,7 @@ export function LongitudinalGrowthTab({
               </CardContent>
             </Card>
 
-            <Card
-              className={`border-border shadow-xs cursor-pointer transition-all hover:border-emerald-500/50 ${
-                viewMode === "roster" && filterTrajectory === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : ""
-              }`}
-              onClick={() => {
+            <Card className={`border-border cursor-pointer transition-all hover:border-emerald-500/50 ${ viewMode === "roster" && filterTrajectory === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`} onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "improved" ? "all" : "improved");
               }}
@@ -359,11 +345,7 @@ export function LongitudinalGrowthTab({
               </CardContent>
             </Card>
 
-            <Card
-              className={`border-border shadow-xs cursor-pointer transition-all hover:border-rose-500/50 ${
-                viewMode === "roster" && filterTrajectory === "declined" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : ""
-              }`}
-              onClick={() => {
+            <Card className={`border-border cursor-pointer transition-all hover:border-rose-500/50 ${ viewMode === "roster" && filterTrajectory === "declined" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`} onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "declined" ? "all" : "declined");
               }}
@@ -389,11 +371,7 @@ export function LongitudinalGrowthTab({
               </CardContent>
             </Card>
 
-            <Card
-              className={`border-border shadow-xs cursor-pointer transition-all hover:border-muted-foreground/50 ${
-                viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : ""
-              }`}
-              onClick={() => {
+            <Card className={`border-border cursor-pointer transition-all hover:border-muted-foreground/50 ${ viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`} onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "unchanged" ? "all" : "unchanged");
               }}
@@ -439,7 +417,7 @@ export function LongitudinalGrowthTab({
                     <h4 className="text-sm font-semibold text-foreground">
                       Marginal-Pass Subject Trajectory ({marginalAnalytics.totalMarginalCases} Cases Identified in {growth.baselineExamName || "Baseline"})
                     </h4>
-                    <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-medium rounded-md">
+                    <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-medium ">
                       Subject Transition Analytics
                     </Badge>
                   </div>
@@ -451,13 +429,7 @@ export function LongitudinalGrowthTab({
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  variant={viewMode === "marginal" ? "default" : "outline"}
-                  size="sm"
-                  className={`h-8 text-xs font-semibold gap-1.5 rounded-md ${
-                    viewMode === "marginal" ? "bg-amber-600 hover:bg-amber-700 text-white" : "border-amber-500/40 text-foreground"
-                  }`}
-                >
+                <Button variant={viewMode === "marginal" ? "default" : "outline"} size="sm" className={`h-8 text-xs gap-1.5 rounded-md ${ viewMode === "marginal" ? "bg-amber-600 hover:bg-amber-700 text-white" : "border-amber-500/40 text-foreground" }`} >
                   <span>{viewMode === "marginal" ? "Viewing Marginal Tracker" : "Inspect Marginal Transitions"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
@@ -494,13 +466,7 @@ export function LongitudinalGrowthTab({
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  variant={viewMode === "deteriorating" ? "default" : "outline"}
-                  size="sm"
-                  className={`h-8 text-xs font-semibold gap-1.5 ${
-                    viewMode === "deteriorating" ? "bg-rose-600 hover:bg-rose-700 text-white" : "border-rose-500/40 text-foreground"
-                  }`}
-                >
+                <Button variant={viewMode === "deteriorating" ? "default" : "outline"} size="sm" className={`h-8 text-xs gap-1.5 ${ viewMode === "deteriorating" ? "bg-rose-600 hover:bg-rose-700 text-white" : "border-rose-500/40 text-foreground" }`} >
                   <span>{viewMode === "deteriorating" ? "Viewing Deteriorating Failures" : "Inspect Deteriorating Failures"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
@@ -513,138 +479,102 @@ export function LongitudinalGrowthTab({
             {/* Trajectory Category Pills / Sub-filter Pills */}
             {viewMode === "deteriorating" ? (
               <div className="flex items-center gap-1.5 flex-wrap">
-                <Button
-                  variant={chronicStatusFilter === "deteriorated" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setChronicStatusFilter("deteriorated")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    chronicStatusFilter === "deteriorated"
-                      ? "bg-rose-600 hover:bg-rose-700 text-white"
-                      : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                  }`}
-                >
+                <Button variant={chronicStatusFilter === "deteriorated" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("deteriorated")}
+ className={`h-8 text-xs px-3 ${
+ chronicStatusFilter === "deteriorated"
+ ? "bg-rose-600 hover:bg-rose-700 text-white"
+ : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+ }`}
+ >
                   Deteriorated Failures ({chronicAnalytics?.deterioratedCount || 0})
                 </Button>
-                <Button
-                  variant={chronicStatusFilter === "improved_fail" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setChronicStatusFilter("improved_fail")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    chronicStatusFilter === "improved_fail"
-                      ? "bg-amber-600 hover:bg-amber-700 text-white"
-                      : "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                  }`}
-                >
+                <Button variant={chronicStatusFilter === "improved_fail" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("improved_fail")}
+ className={`h-8 text-xs px-3 ${
+ chronicStatusFilter === "improved_fail"
+ ? "bg-amber-600 hover:bg-amber-700 text-white"
+ : "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+ }`}
+ >
                   Failed with Marks Gain ({chronicAnalytics?.improvedFailCount || 0})
                 </Button>
-                <Button
-                  variant={chronicStatusFilter === "recovered" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setChronicStatusFilter("recovered")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    chronicStatusFilter === "recovered"
-                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                  }`}
-                >
+                <Button variant={chronicStatusFilter === "recovered" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("recovered")}
+ className={`h-8 text-xs px-3 ${
+ chronicStatusFilter === "recovered"
+ ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+ : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+ }`}
+ >
                   Recovered to Pass ({chronicAnalytics?.recoveredCount || 0})
                 </Button>
-                <Button
-                  variant={chronicStatusFilter === "all" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setChronicStatusFilter("all")}
-                  className="h-8 text-xs font-semibold px-3"
-                >
+                <Button variant={chronicStatusFilter === "all" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("all")}
+ className="h-8 text-xs px-3"
+ >
                   All Baseline Failures ({chronicAnalytics?.totalBaselineFailures || 0})
                 </Button>
               </div>
             ) : viewMode === "marginal" ? (
               <div className="flex items-center gap-1.5 flex-wrap">
-                <Button
-                  variant={marginalStatusFilter === "all" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setMarginalStatusFilter("all")}
-                  className="h-8 text-xs font-semibold px-3"
-                >
+                <Button variant={marginalStatusFilter === "all" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("all")}
+ className="h-8 text-xs px-3"
+ >
                   All Marginal ({marginalAnalytics?.totalMarginalCases || 0})
                 </Button>
-                <Button
-                  variant={marginalStatusFilter === "improved" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setMarginalStatusFilter("improved")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    marginalStatusFilter === "improved"
-                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                  }`}
-                >
+                <Button variant={marginalStatusFilter === "improved" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("improved")}
+ className={`h-8 text-xs px-3 ${
+ marginalStatusFilter === "improved"
+ ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+ : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+ }`}
+ >
                   Solid Pass ({marginalAnalytics?.improvedCount || 0})
                 </Button>
-                <Button
-                  variant={marginalStatusFilter === "retained" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setMarginalStatusFilter("retained")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    marginalStatusFilter === "retained"
-                      ? "bg-amber-600 hover:bg-amber-700 text-white"
-                      : "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                  }`}
-                >
+                <Button variant={marginalStatusFilter === "retained" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("retained")}
+ className={`h-8 text-xs px-3 ${
+ marginalStatusFilter === "retained"
+ ? "bg-amber-600 hover:bg-amber-700 text-white"
+ : "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+ }`}
+ >
                   Still Marginal ({marginalAnalytics?.retainedCount || 0})
                 </Button>
-                <Button
-                  variant={marginalStatusFilter === "regressed" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setMarginalStatusFilter("regressed")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    marginalStatusFilter === "regressed"
-                      ? "bg-rose-600 hover:bg-rose-700 text-white"
-                      : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                  }`}
-                >
+                <Button variant={marginalStatusFilter === "regressed" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("regressed")}
+ className={`h-8 text-xs px-3 ${
+ marginalStatusFilter === "regressed"
+ ? "bg-rose-600 hover:bg-rose-700 text-white"
+ : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+ }`}
+ >
                   Failed / Regressed ({marginalAnalytics?.regressedCount || 0})
                 </Button>
               </div>
             ) : (
               <div className="flex items-center gap-1.5 flex-wrap">
-                <Button
-                  variant={filterTrajectory === "all" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setFilterTrajectory("all")}
-                  className="h-8 text-xs font-semibold px-3"
-                >
+                <Button variant={filterTrajectory === "all" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("all")}
+ className="h-8 text-xs px-3"
+ >
                   All Students ({totalCount})
                 </Button>
-                <Button
-                  variant={filterTrajectory === "improved" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setFilterTrajectory("improved")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    filterTrajectory === "improved"
-                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                  }`}
-                >
+                <Button variant={filterTrajectory === "improved" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("improved")}
+ className={`h-8 text-xs px-3 ${
+ filterTrajectory === "improved"
+ ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+ : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+ }`}
+ >
                   Improved ({growth.improvedCount})
                 </Button>
-                <Button
-                  variant={filterTrajectory === "declined" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setFilterTrajectory("declined")}
-                  className={`h-8 text-xs font-semibold px-3 ${
-                    filterTrajectory === "declined"
-                      ? "bg-rose-600 hover:bg-rose-700 text-white"
-                      : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                  }`}
-                >
+                <Button variant={filterTrajectory === "declined" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("declined")}
+ className={`h-8 text-xs px-3 ${
+ filterTrajectory === "declined"
+ ? "bg-rose-600 hover:bg-rose-700 text-white"
+ : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+ }`}
+ >
                   Declined ({growth.declinedCount})
                 </Button>
-                <Button
-                  variant={filterTrajectory === "unchanged" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setFilterTrajectory("unchanged")}
-                  className="h-8 text-xs font-semibold px-3"
-                >
+                <Button variant={filterTrajectory === "unchanged" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("unchanged")}
+ className="h-8 text-xs px-3"
+ >
                   Stable ({growth.unchangedCount})
                 </Button>
               </div>
@@ -691,18 +621,9 @@ export function LongitudinalGrowthTab({
               {/* Search Bar */}
               <div className="relative w-full sm:w-48">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                <Input
-                  placeholder={
-                    viewMode === "deteriorating"
-                      ? "Search student or subject..."
-                      : viewMode === "marginal"
-                      ? "Search student or subject..."
-                      : "Search student or roll..."
-                  }
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-8 text-xs bg-background"
-                />
+                <Input placeholder={ viewMode === "deteriorating" ? "Search student or subject..." : viewMode === "marginal" ? "Search student or subject..." : "Search student or roll..." } value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
               </div>
 
               {/* Sort Dropdown (For roster view) */}
@@ -723,33 +644,24 @@ export function LongitudinalGrowthTab({
 
               {/* View Switcher */}
               <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 shrink-0">
-                <Button
-                  variant={viewMode === "roster" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setViewMode("roster")}
-                  className="h-7 px-2.5 text-xs font-semibold gap-1"
-                  title="Full Cohort Roster (Sorted by Roll)"
-                >
+                <Button variant={viewMode === "roster" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("roster")}
+ className="h-7 px-2.5 text-xs gap-1"
+ title="Full Cohort Roster (Sorted by Roll)"
+ >
                   <LayoutList className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Roster</span>
                 </Button>
-                <Button
-                  variant={viewMode === "split" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setViewMode("split")}
-                  className="h-7 px-2.5 text-xs font-semibold gap-1"
-                  title="Highlights Split View"
-                >
+                <Button variant={viewMode === "split" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("split")}
+ className="h-7 px-2.5 text-xs gap-1"
+ title="Highlights Split View"
+ >
                   <Columns2 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Highlights</span>
                 </Button>
-                <Button
-                  variant={viewMode === "marginal" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setViewMode("marginal")}
-                  className="h-7 px-2.5 text-xs font-semibold gap-1.5 relative"
-                  title="Marginal-Pass Subject Trajectory Tracker"
-                >
+                <Button variant={viewMode === "marginal" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("marginal")}
+ className="h-7 px-2.5 text-xs gap-1.5 relative"
+ title="Marginal-Pass Subject Trajectory Tracker"
+ >
                   <Target className="w-3.5 h-3.5 text-amber-500" />
                   <span className="hidden sm:inline">Marginal</span>
                   {marginalAnalytics && marginalAnalytics.totalMarginalCases > 0 && (
@@ -758,13 +670,10 @@ export function LongitudinalGrowthTab({
                     </span>
                   )}
                 </Button>
-                <Button
-                  variant={viewMode === "deteriorating" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setViewMode("deteriorating")}
-                  className="h-7 px-2.5 text-xs font-semibold gap-1.5 relative"
-                  title="Persistent Deteriorating Failures Tracker"
-                >
+                <Button variant={viewMode === "deteriorating" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("deteriorating")}
+ className="h-7 px-2.5 text-xs gap-1.5 relative"
+ title="Persistent Deteriorating Failures Tracker"
+ >
                   <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
                   <span className="hidden sm:inline">Deteriorating</span>
                   {chronicAnalytics && chronicAnalytics.deterioratedCount > 0 && (
@@ -777,20 +686,17 @@ export function LongitudinalGrowthTab({
 
               {/* Print Button */}
               {onPrint && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    onPrint(
-                      viewMode === "deteriorating"
-                        ? "deteriorating"
-                        : viewMode === "marginal"
-                        ? "marginal"
-                        : "roster"
-                    )
-                  }
-                  className="h-8 text-xs font-semibold gap-1.5 px-3 bg-background hover:bg-muted shadow-xs shrink-0"
-                >
+                <Button variant="outline" size="sm" onClick={() =>
+ onPrint(
+ viewMode === "deteriorating"
+ ? "deteriorating"
+ : viewMode === "marginal"
+ ? "marginal"
+ : "roster"
+ )
+ }
+ className="h-8 text-xs gap-1.5 px-3 bg-background hover:bg-muted shadow-xs shrink-0"
+ >
                   <Printer className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>
                     {viewMode === "deteriorating"
@@ -806,7 +712,7 @@ export function LongitudinalGrowthTab({
 
           {/* VIEW MODE 1: UNIFIED COHORT PROGRESS ROSTER (SORTED BY ROLL) */}
           {viewMode === "roster" && (
-            <Card className="border-border shadow-xs overflow-hidden">
+            <Card className="border-border overflow-hidden">
               <CardHeader className="py-3 px-4 border-b border-border bg-muted/20">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
@@ -829,22 +735,22 @@ export function LongitudinalGrowthTab({
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead className="w-16 font-bold text-xs">Roll</TableHead>
-                      <TableHead className="font-bold text-xs">Student Name</TableHead>
-                      <TableHead className="w-20 font-bold text-xs text-center">Sec</TableHead>
-                      <TableHead className="w-44 font-bold text-xs text-center">
+                      <TableHead className="w-16 ">Roll</TableHead>
+                      <TableHead>Student Name</TableHead>
+                      <TableHead className="w-20 text-center">Sec</TableHead>
+                      <TableHead className="w-44 text-center">
                         {growth.baselineExamName && growth.comparativeExamName
                           ? `${growth.baselineExamName.toUpperCase()} ➔ ${growth.comparativeExamName.toUpperCase()} (GPA)`
                           : "GPA Trajectory"}
                       </TableHead>
-                      <TableHead className="w-24 font-bold text-xs text-center">GPA Delta</TableHead>
-                      <TableHead className="w-44 font-bold text-xs text-center">
+                      <TableHead className="w-24 text-center">GPA Delta</TableHead>
+                      <TableHead className="w-44 text-center">
                         {growth.baselineExamName && growth.comparativeExamName
                           ? `${growth.baselineExamName.toUpperCase()} ➔ ${growth.comparativeExamName.toUpperCase()} (Marks)`
                           : "Marks Trajectory"}
                       </TableHead>
-                      <TableHead className="w-24 font-bold text-xs text-center">Marks Delta</TableHead>
-                      <TableHead className="w-28 font-bold text-xs text-center">Status</TableHead>
+                      <TableHead className="w-24 text-center">Marks Delta</TableHead>
+                      <TableHead className="w-28 text-center">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -930,26 +836,17 @@ export function LongitudinalGrowthTab({
                             {/* Status Badge */}
                             <TableCell className="text-center">
                               {isImproved ? (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[11px] font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1"
-                                >
+                                <Badge variant="outline" className="text-[11px] font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1" >
                                   <TrendingUp className="w-3 h-3" />
                                   Improved
                                 </Badge>
                               ) : isDeclined ? (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[11px] font-semibold border-rose-500/40 text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/30 gap-1"
-                                >
+                                <Badge variant="outline" className="text-[11px] font-semibold border-rose-500/40 text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/30 gap-1" >
                                   <TrendingDown className="w-3 h-3" />
                                   Declined
                                 </Badge>
                               ) : (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[11px] font-semibold border-muted-foreground/30 text-muted-foreground bg-muted/40 gap-1"
-                                >
+                                <Badge variant="outline" className="text-[11px] font-semibold border-muted-foreground/30 text-muted-foreground bg-muted/40 gap-1" >
                                   <Minus className="w-3 h-3" />
                                   Stable
                                 </Badge>
@@ -975,7 +872,7 @@ export function LongitudinalGrowthTab({
           {viewMode === "split" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Progressors Table */}
-              <Card className="border-emerald-500/30 shadow-xs overflow-hidden">
+              <Card className="border-emerald-500/30 overflow-hidden">
                 <CardHeader className="py-3 px-4 bg-emerald-50/30 dark:bg-emerald-950/20 border-b border-emerald-500/20">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
@@ -991,15 +888,15 @@ export function LongitudinalGrowthTab({
                   <Table>
                     <TableHeader className="bg-muted/30">
                       <TableRow>
-                        <TableHead className="w-14 font-bold text-xs">Roll</TableHead>
-                        <TableHead className="font-bold text-xs">Student Name</TableHead>
-                        <TableHead className="w-16 font-bold text-xs text-center">Sec</TableHead>
-                        <TableHead className="w-32 font-bold text-xs text-center">
+                        <TableHead className="w-14 ">Roll</TableHead>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead className="w-16 text-center">Sec</TableHead>
+                        <TableHead className="w-32 text-center">
                           {growth.baselineExamName && growth.comparativeExamName
                             ? `${growth.baselineExamName} ➔ ${growth.comparativeExamName}`
                             : "GPA Trajectory"}
                         </TableHead>
-                        <TableHead className="w-20 font-bold text-xs text-center">Delta</TableHead>
+                        <TableHead className="w-20 text-center">Delta</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1034,7 +931,7 @@ export function LongitudinalGrowthTab({
               </Card>
 
               {/* Regressors Table */}
-              <Card className="border-rose-500/30 shadow-xs overflow-hidden">
+              <Card className="border-rose-500/30 overflow-hidden">
                 <CardHeader className="py-3 px-4 bg-rose-50/30 dark:bg-rose-950/20 border-b border-rose-500/20">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-400 flex items-center gap-2">
@@ -1050,15 +947,15 @@ export function LongitudinalGrowthTab({
                   <Table>
                     <TableHeader className="bg-muted/30">
                       <TableRow>
-                        <TableHead className="w-14 font-bold text-xs">Roll</TableHead>
-                        <TableHead className="font-bold text-xs">Student Name</TableHead>
-                        <TableHead className="w-16 font-bold text-xs text-center">Sec</TableHead>
-                        <TableHead className="w-32 font-bold text-xs text-center">
+                        <TableHead className="w-14 ">Roll</TableHead>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead className="w-16 text-center">Sec</TableHead>
+                        <TableHead className="w-32 text-center">
                           {growth.baselineExamName && growth.comparativeExamName
                             ? `${growth.baselineExamName} ➔ ${growth.comparativeExamName}`
                             : "GPA Trajectory"}
                         </TableHead>
-                        <TableHead className="w-20 font-bold text-xs text-center">Delta</TableHead>
+                        <TableHead className="w-20 text-center">Delta</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1100,11 +997,7 @@ export function LongitudinalGrowthTab({
               {/* Marginal Pass Summary KPI Cards */}
               {marginalAnalytics && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Card
-                    className={`border-border shadow-xs cursor-pointer transition-all hover:border-amber-500/50 ${
-                      marginalStatusFilter === "all" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : ""
-                    }`}
-                    onClick={() => setMarginalStatusFilter("all")}
+                  <Card className={`border-border cursor-pointer transition-all hover:border-amber-500/50 ${ marginalStatusFilter === "all" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`} onClick={() => setMarginalStatusFilter("all")}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
@@ -1127,11 +1020,7 @@ export function LongitudinalGrowthTab({
                     </CardContent>
                   </Card>
 
-                  <Card
-                    className={`border-border shadow-xs cursor-pointer transition-all hover:border-emerald-500/50 ${
-                      marginalStatusFilter === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : ""
-                    }`}
-                    onClick={() => setMarginalStatusFilter(marginalStatusFilter === "improved" ? "all" : "improved")}
+                  <Card className={`border-border cursor-pointer transition-all hover:border-emerald-500/50 ${ marginalStatusFilter === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`} onClick={() => setMarginalStatusFilter(marginalStatusFilter === "improved" ? "all" : "improved")}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
@@ -1156,11 +1045,7 @@ export function LongitudinalGrowthTab({
                     </CardContent>
                   </Card>
 
-                  <Card
-                    className={`border-border shadow-xs cursor-pointer transition-all hover:border-amber-500/50 ${
-                      marginalStatusFilter === "retained" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : ""
-                    }`}
-                    onClick={() => setMarginalStatusFilter(marginalStatusFilter === "retained" ? "all" : "retained")}
+                  <Card className={`border-border cursor-pointer transition-all hover:border-amber-500/50 ${ marginalStatusFilter === "retained" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`} onClick={() => setMarginalStatusFilter(marginalStatusFilter === "retained" ? "all" : "retained")}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
@@ -1185,11 +1070,7 @@ export function LongitudinalGrowthTab({
                     </CardContent>
                   </Card>
 
-                  <Card
-                    className={`border-border shadow-xs cursor-pointer transition-all hover:border-rose-500/50 ${
-                      marginalStatusFilter === "regressed" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : ""
-                    }`}
-                    onClick={() => setMarginalStatusFilter(marginalStatusFilter === "regressed" ? "all" : "regressed")}
+                  <Card className={`border-border cursor-pointer transition-all hover:border-rose-500/50 ${ marginalStatusFilter === "regressed" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`} onClick={() => setMarginalStatusFilter(marginalStatusFilter === "regressed" ? "all" : "regressed")}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
@@ -1217,7 +1098,7 @@ export function LongitudinalGrowthTab({
               )}
 
               {/* Detailed Marginal Progression Table */}
-              <Card className="border-border shadow-xs overflow-hidden">
+              <Card className="border-border overflow-hidden">
                 <CardHeader className="py-3 px-4 border-b border-border bg-muted/20">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
@@ -1240,19 +1121,19 @@ export function LongitudinalGrowthTab({
                   <Table>
                     <TableHeader className="bg-muted/40">
                       <TableRow>
-                        <TableHead className="w-16 font-bold text-xs">Roll</TableHead>
-                        <TableHead className="font-bold text-xs">Student Name</TableHead>
-                        <TableHead className="w-20 font-bold text-xs text-center">Sec</TableHead>
-                        <TableHead className="w-44 font-bold text-xs">Subject</TableHead>
-                        <TableHead className="w-36 font-bold text-xs text-center">
+                        <TableHead className="w-16 ">Roll</TableHead>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead className="w-20 text-center">Sec</TableHead>
+                        <TableHead className="w-44 ">Subject</TableHead>
+                        <TableHead className="w-36 text-center">
                           {growth.baselineExamName || "Base Exam"} Score
                         </TableHead>
-                        <TableHead className="w-36 font-bold text-xs text-center">
+                        <TableHead className="w-36 text-center">
                           {growth.comparativeExamName || "Target Exam"} Score
                         </TableHead>
-                        <TableHead className="w-24 font-bold text-xs text-center">Marks Delta</TableHead>
-                        <TableHead className="w-40 font-bold text-xs text-center">Transition Status</TableHead>
-                        <TableHead className="w-48 font-bold text-xs">Intervention Guidance</TableHead>
+                        <TableHead className="w-24 text-center">Marks Delta</TableHead>
+                        <TableHead className="w-40 text-center">Transition Status</TableHead>
+                        <TableHead className="w-48 ">Intervention Guidance</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1327,26 +1208,17 @@ export function LongitudinalGrowthTab({
                               {/* Transition Status Badge */}
                               <TableCell className="text-center">
                                 {isImproved ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[11px] font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1"
-                                  >
+                                  <Badge variant="outline" className="text-[11px] font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1" >
                                     <CheckCircle2 className="w-3 h-3" />
                                     Solid Pass (Improved)
                                   </Badge>
                                 ) : isRegressed ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[11px] font-semibold border-rose-500/40 text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/30 gap-1"
-                                  >
+                                  <Badge variant="outline" className="text-[11px] font-semibold border-rose-500/40 text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/30 gap-1" >
                                     <AlertTriangle className="w-3 h-3" />
                                     Failed (Regressed)
                                   </Badge>
                                 ) : (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[11px] font-semibold border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 gap-1"
-                                  >
+                                  <Badge variant="outline" className="text-[11px] font-semibold border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 gap-1" >
                                     <Minus className="w-3 h-3" />
                                     Still Marginal
                                   </Badge>
@@ -1394,11 +1266,7 @@ export function LongitudinalGrowthTab({
             <div className="space-y-6">
               {/* 4 Summary KPI Cards for Deteriorating Failure Tracking */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card
-                  className={`border-border shadow-xs cursor-pointer transition-all hover:border-rose-500/50 ${
-                    chronicStatusFilter === "deteriorated" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : ""
-                  }`}
-                  onClick={() => setChronicStatusFilter(chronicStatusFilter === "deteriorated" ? "all" : "deteriorated")}
+                <Card className={`border-border cursor-pointer transition-all hover:border-rose-500/50 ${ chronicStatusFilter === "deteriorated" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`} onClick={() => setChronicStatusFilter(chronicStatusFilter === "deteriorated" ? "all" : "deteriorated")}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
@@ -1423,11 +1291,7 @@ export function LongitudinalGrowthTab({
                   </CardContent>
                 </Card>
 
-                <Card
-                  className={`border-border shadow-xs cursor-pointer transition-all hover:border-amber-500/50 ${
-                    chronicStatusFilter === "improved_fail" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : ""
-                  }`}
-                  onClick={() => setChronicStatusFilter(chronicStatusFilter === "improved_fail" ? "all" : "improved_fail")}
+                <Card className={`border-border cursor-pointer transition-all hover:border-amber-500/50 ${ chronicStatusFilter === "improved_fail" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`} onClick={() => setChronicStatusFilter(chronicStatusFilter === "improved_fail" ? "all" : "improved_fail")}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
@@ -1452,11 +1316,7 @@ export function LongitudinalGrowthTab({
                   </CardContent>
                 </Card>
 
-                <Card
-                  className={`border-border shadow-xs cursor-pointer transition-all hover:border-emerald-500/50 ${
-                    chronicStatusFilter === "recovered" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : ""
-                  }`}
-                  onClick={() => setChronicStatusFilter(chronicStatusFilter === "recovered" ? "all" : "recovered")}
+                <Card className={`border-border cursor-pointer transition-all hover:border-emerald-500/50 ${ chronicStatusFilter === "recovered" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`} onClick={() => setChronicStatusFilter(chronicStatusFilter === "recovered" ? "all" : "recovered")}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
@@ -1481,11 +1341,7 @@ export function LongitudinalGrowthTab({
                   </CardContent>
                 </Card>
 
-                <Card
-                  className={`border-border shadow-xs cursor-pointer transition-all hover:border-muted-foreground/50 ${
-                    chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : ""
-                  }`}
-                  onClick={() => setChronicStatusFilter("all")}
+                <Card className={`border-border cursor-pointer transition-all hover:border-muted-foreground/50 ${ chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`} onClick={() => setChronicStatusFilter("all")}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
@@ -1510,7 +1366,7 @@ export function LongitudinalGrowthTab({
               </div>
 
               {/* Detailed Deteriorating Failures Table */}
-              <Card className="border-border shadow-xs overflow-hidden">
+              <Card className="border-border overflow-hidden">
                 <CardHeader className="py-3 px-4 border-b border-border bg-muted/20">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
@@ -1533,19 +1389,19 @@ export function LongitudinalGrowthTab({
                   <Table>
                     <TableHeader className="bg-muted/40">
                       <TableRow>
-                        <TableHead className="w-16 font-bold text-xs">Roll</TableHead>
-                        <TableHead className="font-bold text-xs">Student Name</TableHead>
-                        <TableHead className="w-20 font-bold text-xs text-center">Sec</TableHead>
-                        <TableHead className="w-44 font-bold text-xs">Subject</TableHead>
-                        <TableHead className="w-36 font-bold text-xs text-center">
+                        <TableHead className="w-16 ">Roll</TableHead>
+                        <TableHead>Student Name</TableHead>
+                        <TableHead className="w-20 text-center">Sec</TableHead>
+                        <TableHead className="w-44 ">Subject</TableHead>
+                        <TableHead className="w-36 text-center">
                           {growth.baselineExamName || "Base Exam"} Score
                         </TableHead>
-                        <TableHead className="w-36 font-bold text-xs text-center">
+                        <TableHead className="w-36 text-center">
                           {growth.comparativeExamName || "Target Exam"} Score
                         </TableHead>
-                        <TableHead className="w-24 font-bold text-xs text-center">Marks Delta</TableHead>
-                        <TableHead className="w-44 font-bold text-xs text-center">Progression Status</TableHead>
-                        <TableHead className="w-52 font-bold text-xs">Remedial Action Guidance</TableHead>
+                        <TableHead className="w-24 text-center">Marks Delta</TableHead>
+                        <TableHead className="w-44 text-center">Progression Status</TableHead>
+                        <TableHead className="w-52 ">Remedial Action Guidance</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1585,14 +1441,7 @@ export function LongitudinalGrowthTab({
                                 <div className={`font-bold ${isRecovered ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                                   {t.comparativeMarks} <span className="text-muted-foreground font-normal">/ {t.fullMarks}</span>
                                 </div>
-                                <Badge
-                                  variant="outline"
-                                  className={`text-[10px] px-1 py-0 mt-0.5 ${
-                                    isRecovered
-                                      ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
-                                      : "border-rose-500/30 text-rose-600 bg-rose-500/10"
-                                  }`}
-                                >
+                                <Badge variant="outline" className={`text-[10px] px-1 py-0 mt-0.5 ${ isRecovered ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10" : "border-rose-500/30 text-rose-600 bg-rose-500/10" }`} >
                                   Grade {t.comparativeGrade}
                                 </Badge>
                               </TableCell>

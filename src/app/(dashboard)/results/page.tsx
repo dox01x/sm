@@ -3,7 +3,9 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { escapeHtml } from "@/lib/utils";
+import { csvRow } from "@/lib/csv";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { printHtml } from "@/lib/print-utils";
 import {
     MARK_COLUMNS,
@@ -336,17 +338,27 @@ export default function ResultsPage() {
 
             // Attendance tie-breaker data
             const studentIds = studentsToUse.map((s) => s.id);
-            const { data: attendanceData } = await supabase
-                .from("attendance_records")
-                .select("student_id, status")
-                .in("student_id", studentIds)
-                .eq("status", "P");
+            const buildAttendanceQuery = () =>
+                supabase
+                    .from("attendance_records")
+                    .select("id, student_id, status")
+                    .in("student_id", studentIds)
+                    .eq("status", "P")
+                    .order("id");
+            const { data: attendanceData, error: attendanceError } =
+                await fetchAllPages<{ student_id: string; status: string }>((from, to) =>
+                    buildAttendanceQuery().range(from, to)
+                );
+
+            if (attendanceError) {
+                toast.error("Failed to load attendance tie-breaker data. Results were not generated.");
+                setProcessing(false);
+                return;
+            }
 
             const attendanceMap: Record<string, number> = {};
-            if (attendanceData) {
-                for (const att of attendanceData) {
-                    attendanceMap[att.student_id] = (attendanceMap[att.student_id] || 0) + 1;
-                }
+            for (const att of attendanceData || []) {
+                attendanceMap[att.student_id] = (attendanceMap[att.student_id] || 0) + 1;
             }
 
             let studentResults: StudentRankedResult[];
@@ -558,7 +570,7 @@ export default function ResultsPage() {
             : "";
 
         const css = `
-@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap');
+@import url('/fonts/source-sans-3.css');
 .rc-view {
     --p-font-serif: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --p-font-sans: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -1023,9 +1035,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
         ].filter(Boolean).join(" &bull; ");
 
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Result - ${cn} - ${en}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/source-sans-3.css" rel="stylesheet">
 <style>
 @page { size: A4 portrait; margin: 8mm 10mm; }
 * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -1069,6 +1079,7 @@ tr.e { background: #ffffff !important; }
 tr.o { background: #fafafa !important; }
 @media print {
     body { color: #111111 !important; background: #ffffff !important; }
+    .pg { max-width: 100% !important; padding: 0 !important; }
     th { background: #F2F2F2 !important; color: #111111 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     td { color: #111111 !important; }
     table th:not(:nth-child(2)),
@@ -1136,10 +1147,10 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
         const cn = classes.find((c) => c.id === selectedClass)?.name || "Class";
         const en = isFinal ? "Final_Result" : selectedExamObj?.name?.replace(/\s+/g, "_") || "Exam";
         const hasSection = !selectedSection || selectedSection === "all";
-        const header = ["Roll", "Name", ...(hasSection ? ["Section"] : []), "Total", "Full", "Percentage", "GPA", "Grade", ...(showPosition || isFinal ? ["Position"] : [])].join(",");
-        const rows = results.map((r) => [
+        const header = csvRow(["Roll", "Name", ...(hasSection ? ["Section"] : []), "Total", "Full", "Percentage", "GPA", "Grade", ...(showPosition || isFinal ? ["Position"] : [])]);
+        const rows = results.map((r) => csvRow([
             r.student.roll,
-            `"${r.student.name}"`,
+            r.student.name,
             ...(hasSection ? [sections.find((s) => s.id === r.student.section_id)?.name || "-"] : []),
             r.totalMarks,
             r.totalFullMarks,
@@ -1147,7 +1158,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
             r.displayGpa.toFixed(2),
             r.grade,
             ...(showPosition || isFinal ? [r.position || "-"] : []),
-        ].join(","));
+        ]));
         const csv = [header, ...rows].join("\n");
         const blob = new Blob([csv], { type: "text/csv" });
         const url = URL.createObjectURL(blob);
@@ -1165,7 +1176,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                 title="Results & Tabulation"
                 subtitle="Compute, view, analyze, and publish exam and final results."
                 actions={
-                    <Button asChild variant="outline" size="sm" className="gap-1.5 font-semibold text-xs rounded-md shadow-xs">
+                    <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs rounded-md ">
                         <Link href="/results/publish">
                             <Megaphone size={14} className="text-primary" /> Publish / Manage Visibility
                         </Link>
@@ -1247,11 +1258,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                     <p className="text-xs text-muted-foreground">
                         Select class and examination term to compute tabulation sheet and GPA.
                     </p>
-                    <Button
-                        onClick={handleGenerate}
-                        disabled={!selectedClass || !selectedExam || processing}
-                        className="gap-2 font-semibold shadow-xs w-full sm:w-auto"
-                    >
+                    <Button onClick={handleGenerate} disabled={!selectedClass || !selectedExam || processing} className="gap-2 w-full sm:w-auto" >
                         <Sparkles size={16} strokeWidth={2} />
                         {processing ? "Computing Results..." : "Compute Results"}
                     </Button>
@@ -1292,25 +1299,22 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
             )}
 
             {generated && results.length > 0 && (
-                <Card className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
+                <Card className="bg-card rounded-lg border border-border overflow-hidden">
                     <CardHeader className="py-3 px-3 sm:px-4 border-b border-border">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full">
-                            <Input
-                                placeholder="Search student or roll..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full sm:w-[220px] h-8 rounded-md bg-background border-border text-xs"
-                            />
+                            <Input placeholder="Search student or roll..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ className="w-full sm:w-[220px] h-8 bg-background border-border text-xs"
+ />
                             <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium shadow-xs px-2 sm:px-3 justify-center" onClick={handleDownloadCSV}>
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium px-2 sm:px-3 justify-center" onClick={handleDownloadCSV}>
                                     <DownloadSimple size={13} className="mr-1 sm:mr-1.5 shrink-0" />
                                     <span><span className="hidden sm:inline">Export </span>CSV</span>
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium shadow-xs px-2 sm:px-3 justify-center" onClick={handlePrintAll}>
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium px-2 sm:px-3 justify-center" onClick={handlePrintAll}>
                                     <Printer size={13} className="mr-1 sm:mr-1.5 shrink-0" />
                                     <span>Tabulation<span className="hidden sm:inline"> Sheet</span></span>
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium shadow-xs px-2 sm:px-3 justify-center" onClick={handlePrintAllCards}>
+                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium px-2 sm:px-3 justify-center" onClick={handlePrintAllCards}>
                                     <Printer size={13} className="mr-1 sm:mr-1.5 shrink-0" />
                                     <span><span className="hidden sm:inline">Marksheet </span>Cards</span>
                                 </Button>
@@ -1364,12 +1368,8 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                                                 </TableCell>
                                             )}
                                             <TableCell className="text-center">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="rounded-md hover:bg-muted font-medium text-xs h-8"
-                                                    onClick={() => setReportStudent(r)}
-                                                >
+                                                <Button variant="ghost" size="sm" className="rounded-md hover:bg-muted font-medium text-xs h-8" onClick={() => setReportStudent(r)}
+ >
                                                     <Eye size={14} strokeWidth={1.5} className="mr-1.5 hidden sm:inline" />
                                                     View
                                                 </Button>
@@ -1385,19 +1385,14 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
 
             {/* Report Card Preview Dialog */}
             <Dialog open={!!reportStudent} onOpenChange={(o) => (!o ? setReportStudent(null) : null)}>
-                <DialogContent
-                    className="w-full max-h-[95vh] overflow-y-auto p-0 bg-card outline-none rounded-lg border border-border shadow-lg [&::-webkit-scrollbar]:hidden [&>button]:hidden"
+                <DialogContent className="w-full max-h-[95vh] overflow-y-auto p-0 bg-card outline-none border border-border [&::-webkit-scrollbar]:hidden [&>button]:hidden"
                     style={{ msOverflowStyle: "none", scrollbarWidth: "none", maxWidth: "780px", width: "100%" }}
                 >
                     <div className="flex justify-between items-center px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-card z-10 border-b border-border">
                         <DialogTitle className="text-sm sm:text-base font-bold text-foreground">Report Card Preview</DialogTitle>
                         <div className="flex items-center gap-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 rounded-md font-semibold text-xs shadow-xs"
-                                onClick={() => reportStudent && handlePrint(reportStudent)}
-                            >
+                            <Button variant="outline" size="sm" className="h-8 rounded-md text-xs " onClick={() => reportStudent && handlePrint(reportStudent)}
+ >
                                 <Printer size={15} strokeWidth={1.5} className="mr-1.5" />
                                 Print
                             </Button>

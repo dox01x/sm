@@ -86,15 +86,15 @@ export default function ForgotPasswordPage() {
               <div className="relative">
                 <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  id="email"
-                  type="email"
-                  placeholder="admin@school.com"
-                  className="pl-9"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={loading}
-                  required
-                />
+ id="email"
+ type="email"
+ placeholder="admin@school.com"
+ className="pl-9"
+ value={email}
+ onChange={(e) => setEmail(e.target.value)}
+ disabled={loading}
+ required
+ />
               </div>
             </div>
 

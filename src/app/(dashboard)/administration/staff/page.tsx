@@ -106,15 +106,10 @@ export default function StaffPage() {
             <div className="flex justify-between items-center flex-wrap gap-2">
                 <div className="relative w-full max-w-xs sm:w-56">
                     <Search size={16} strokeWidth={1.75} className="absolute left-2.5 top-2.5 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Search staff..."
-                        className="pl-8 h-9 text-sm"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+                    <Input type="search" placeholder="Search staff..." className="pl-8 h-9 text-sm" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ />
                 </div>
-                <Button className="font-semibold shadow-xs" onClick={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}>
+                <Button onClick={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}>
                     <Plus size={16} strokeWidth={1.75} className="mr-1" /> Add Staff
                 </Button>
             </div>
@@ -128,7 +123,7 @@ export default function StaffPage() {
                     onAction={() => { setStaffForm({ id: "", name: "", phone: "", email: "", designation: "", address: "" }); setStaffDialogOpen(true); }}
                 />
             ) : (
-                <Card className="rounded-lg border shadow-xs overflow-hidden">
+                <Card className="rounded-lg border overflow-hidden">
                     <CardHeader className="py-3 px-4 border-b border-border/60">
                         <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
                             <Briefcase size={16} strokeWidth={1.5} className="text-muted-foreground" /> Staff List ({filteredStaff.length})
@@ -174,47 +169,37 @@ export default function StaffPage() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-1">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
-                                                    aria-label={`View profile for ${s.name}`}
-                                                >
+                                                <Button variant="ghost" size="icon-xs" onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
+ aria-label={`View profile for ${s.name}`}
+ >
                                                     <Eye className="h-3.5 w-3.5" strokeWidth={1.8} />
                                                 </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    onClick={() => {
-                                                        setStaffForm({
-                                                            id: s.id,
-                                                            name: s.name || "",
-                                                            phone: s.phone || "",
-                                                            email: s.email || "",
-                                                            designation: s.designation || "",
-                                                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                                            address: (s as any).address || "",
-                                                        });
-                                                        setStaffDialogOpen(true);
-                                                    }}
-                                                    aria-label={`Edit ${s.name}`}
-                                                >
+                                                <Button variant="ghost" size="icon-xs" onClick={() => {
+ setStaffForm({
+ id: s.id,
+ name: s.name || "",
+ phone: s.phone || "",
+ email: s.email || "",
+ designation: s.designation || "",
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ address: (s as any).address || "",
+ });
+ setStaffDialogOpen(true);
+ }}
+ aria-label={`Edit ${s.name}`}
+ >
                                                     <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
                                                 </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                                    onClick={() => {
-                                                        setConfirmState({
-                                                            open: true,
-                                                            title: `Delete ${s.name}?`,
-                                                            description: "Are you sure you want to delete this staff member? This action cannot be undone.",
-                                                            onConfirm: () => handleDeleteStaff(s.id),
-                                                        });
-                                                    }}
-                                                    aria-label={`Delete ${s.name}`}
-                                                >
+                                                <Button variant="ghost" size="icon-xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => {
+ setConfirmState({
+ open: true,
+ title: `Delete ${s.name}?`,
+ description: "Are you sure you want to delete this staff member? This action cannot be undone.",
+ onConfirm: () => handleDeleteStaff(s.id),
+ });
+ }}
+ aria-label={`Delete ${s.name}`}
+ >
                                                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                                                 </Button>
                                             </div>
@@ -229,7 +214,7 @@ export default function StaffPage() {
 
             {/* Staff Dialog */}
             <Dialog open={staffDialogOpen} onOpenChange={setStaffDialogOpen}>
-                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-lg p-4 sm:p-6">
+                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg sm:text-xl font-bold">{staffForm.id ? "Edit" : "Add"} Staff</DialogTitle>
                     </DialogHeader>
@@ -263,7 +248,7 @@ export default function StaffPage() {
                             label="Staff Address"
                         />
 
-                        <Button onClick={handleSaveStaff} disabled={submitting} className="mt-2 font-semibold shadow-xs">
+                        <Button onClick={handleSaveStaff} disabled={submitting} className="mt-2 ">
                             {submitting ? "Saving..." : staffForm.id ? "Update" : "Save"}
                         </Button>
                     </div>

@@ -63,11 +63,11 @@ export function AttentionCenter({ alerts }: Props) {
 
               <div className="shrink-0 pt-1 sm:pt-0">
                 <Button
-                  size="sm"
-                  variant={alert.priority === "critical" ? "destructive" : "secondary"}
-                  asChild
-                  className="h-[36px] text-[13px] gap-1.5"
-                >
+ size="sm"
+ variant={alert.priority === "critical" ? "destructive" : "secondary"}
+ asChild
+ className="h-[36px] text-[13px] gap-1.5"
+ >
                   <Link href={alert.actionHref}>
                     {alert.actionLabel}
                     <ArrowRight size={13} strokeWidth={1.8} />

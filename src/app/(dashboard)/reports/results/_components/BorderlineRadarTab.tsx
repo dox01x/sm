@@ -93,8 +93,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
     <div className="space-y-6">
       {/* 4-Tier Risk Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card
-          onClick={() => setRiskTierFilter(riskTierFilter === "HIGH" ? "all" : "HIGH")}
+        <Card onClick={() => setRiskTierFilter(riskTierFilter === "HIGH" ? "all" : "HIGH")}
           className={`border-border shadow-xs cursor-pointer transition-all ${
             riskTierFilter === "HIGH" ? "ring-2 ring-rose-500 bg-rose-50/20 dark:bg-rose-950/20" : "hover:border-rose-300"
           }`}
@@ -120,8 +119,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           </CardContent>
         </Card>
 
-        <Card
-          onClick={() => setRiskTierFilter(riskTierFilter === "MODERATE" ? "all" : "MODERATE")}
+        <Card onClick={() => setRiskTierFilter(riskTierFilter === "MODERATE" ? "all" : "MODERATE")}
           className={`border-border shadow-xs cursor-pointer transition-all ${
             riskTierFilter === "MODERATE" ? "ring-2 ring-amber-500 bg-amber-50/20 dark:bg-amber-950/20" : "hover:border-amber-300"
           }`}
@@ -147,8 +145,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           </CardContent>
         </Card>
 
-        <Card
-          onClick={() => setRiskTierFilter(riskTierFilter === "STABLE" ? "all" : "STABLE")}
+        <Card onClick={() => setRiskTierFilter(riskTierFilter === "STABLE" ? "all" : "STABLE")}
           className={`border-border shadow-xs cursor-pointer transition-all ${
             riskTierFilter === "STABLE" ? "ring-2 ring-blue-500 bg-blue-50/20 dark:bg-blue-950/20" : "hover:border-blue-300"
           }`}
@@ -174,8 +171,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           </CardContent>
         </Card>
 
-        <Card
-          onClick={() => setRiskTierFilter(riskTierFilter === "HIGH_ACHIEVER" ? "all" : "HIGH_ACHIEVER")}
+        <Card onClick={() => setRiskTierFilter(riskTierFilter === "HIGH_ACHIEVER" ? "all" : "HIGH_ACHIEVER")}
           className={`border-border shadow-xs cursor-pointer transition-all ${
             riskTierFilter === "HIGH_ACHIEVER" ? "ring-2 ring-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/20" : "hover:border-emerald-300"
           }`}
@@ -203,10 +199,10 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
       </div>
 
       {/* Remedial Cohort Action Banner */}
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+      <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
               <Target className="w-5 h-5" />
             </div>
             <div>
@@ -234,12 +230,9 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
               </SelectContent>
             </Select>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPrintRemedial(subjectFilter === "all" ? null : subjectFilter, typeFilter)}
-              className="h-8 text-xs font-semibold gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
-            >
+            <Button variant="outline" size="sm" onClick={() => onPrintRemedial(subjectFilter === "all" ? null : subjectFilter, typeFilter)}
+ className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
+ >
               <Printer className="w-3.5 h-3.5 text-primary" />
               {typeFilter === "near_fail"
                 ? `Print Near-Fail Roster (${filteredBorderline.length})`
@@ -252,7 +245,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
       </div>
 
       {/* Marginal Pass & Near Fail Radar Table */}
-      <Card className="border-border shadow-xs overflow-hidden">
+      <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -304,21 +297,15 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
 
               <div className="relative w-full sm:w-56">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                <Input
-                  placeholder="Search student or roll..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-8 text-xs bg-background"
-                />
+                <Input placeholder="Search student or roll..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
               </div>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPrintRemedial(subjectFilter === "all" ? null : subjectFilter, typeFilter)}
-                className="h-8 text-xs font-semibold gap-1.5 px-2.5 border-border hover:bg-muted/60 shrink-0"
-                title="Print current filtered list"
-              >
+              <Button variant="outline" size="sm" onClick={() => onPrintRemedial(subjectFilter === "all" ? null : subjectFilter, typeFilter)}
+ className="h-8 text-xs gap-1.5 px-2.5 border-border hover:bg-muted/60 shrink-0"
+ title="Print current filtered list"
+ >
                 <Printer className="w-3.5 h-3.5 text-primary" />
                 Print A4
               </Button>
@@ -331,14 +318,14 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="w-16 font-bold text-xs">Roll</TableHead>
-                  <TableHead className="font-bold text-xs">Student Name</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Section</TableHead>
-                  <TableHead className="font-bold text-xs">Subject</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-center">Marks / Full</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Pass Mark</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Delta</TableHead>
-                  <TableHead className="w-32 font-bold text-xs text-center">Classification</TableHead>
+                  <TableHead className="w-16 ">Roll</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead className="w-24 text-center">Section</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead className="w-28 text-center">Marks / Full</TableHead>
+                  <TableHead className="w-24 text-center">Pass Mark</TableHead>
+                  <TableHead className="w-24 text-center">Delta</TableHead>
+                  <TableHead className="w-32 text-center">Classification</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -353,7 +340,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                         <TableCell>
                           <span className="text-xs font-medium text-foreground">{record.subjectName}</span>
                           {record.isOptional && (
-                            <Badge variant="outline" className="ml-1.5 text-[9px] py-0 px-1 font-mono">
+                            <Badge variant="outline" className="ml-1.5 text-[10px] py-0 px-1 font-mono">
                               Optional
                             </Badge>
                           )}
@@ -376,14 +363,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                           </span>
                         </TableCell>
                         <TableCell className="text-center">
-                          <Badge
-                            variant={isNearFail ? "destructive" : "secondary"}
-                            className={`text-[10px] font-bold py-0.5 px-2 ${
-                              isNearFail
-                                ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                            }`}
-                          >
+                          <Badge variant={isNearFail ? "destructive" : "secondary"} className={`text-[10px] font-bold py-0.5 px-2 ${ isNearFail ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" }`} >
                             {isNearFail ? "Near Fail" : "Marginal Pass"}
                           </Badge>
                         </TableCell>
@@ -404,7 +384,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
       </Card>
 
       {/* Student Risk Classification Breakdown */}
-      <Card className="border-border shadow-xs overflow-hidden">
+      <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -442,12 +422,12 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="w-16 font-bold text-xs">Roll</TableHead>
-                  <TableHead className="font-bold text-xs">Student Name</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Section</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">GPA / Grade</TableHead>
-                  <TableHead className="w-32 font-bold text-xs text-center">Risk Tier</TableHead>
-                  <TableHead className="font-bold text-xs">Diagnosis & Academic Vulnerabilities</TableHead>
+                  <TableHead className="w-16 ">Roll</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead className="w-24 text-center">Section</TableHead>
+                  <TableHead className="w-24 text-center">GPA / Grade</TableHead>
+                  <TableHead className="w-32 text-center">Risk Tier</TableHead>
+                  <TableHead>Diagnosis & Academic Vulnerabilities</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -465,18 +445,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                           <span className="font-bold">{st.gpa.toFixed(2)}</span> ({st.grade})
                         </TableCell>
                         <TableCell className="text-center">
-                          <Badge
-                            variant={isHigh ? "destructive" : isMod ? "secondary" : "outline"}
-                            className={`text-[10px] font-bold py-0.5 px-2 ${
-                              isHigh
-                                ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-                                : isMod
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                                : isTop
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                : ""
-                            }`}
-                          >
+                          <Badge variant={isHigh ? "destructive" : isMod ? "secondary" : "outline"} className={`text-[10px] font-bold py-0.5 px-2 ${ isHigh ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300" : isMod ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" : isTop ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "" }`} >
                             {st.riskTier.replace("_", " ")}
                           </Badge>
                         </TableCell>

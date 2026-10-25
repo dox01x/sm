@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import dynamic from "next/dynamic";
 const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
     ssr: false,
-    loading: () => <div className="h-64 rounded-xl bg-muted/60 animate-pulse" />,
+    loading: () => <div className="h-64 rounded-lg bg-muted/60 animate-pulse" />,
 });
 import { toast } from "sonner";
 import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, MapPin, School, FileText, Award, CreditCard, ChevronDown } from "lucide-react";
@@ -1004,16 +1004,7 @@ export function StudentProfileSheet({
         const formatted = `${sign}${change.toFixed(2)}${suffix}`;
 
         return (
-            <Badge
-                variant="secondary"
-                className={`border-0 rounded-lg font-bold text-xs px-2.5 py-1 ${
-                    isUp
-                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                        : isDown
-                        ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300"
-                        : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-                }`}
-            >
+            <Badge variant="secondary" className={`border-0 font-bold text-xs px-2.5 py-1 ${ isUp ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" : isDown ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400" }`} >
                 {isUp ? "▲ " : isDown ? "▼ " : "● "}
                 {formatted}
             </Badge>
@@ -1022,7 +1013,7 @@ export function StudentProfileSheet({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-xl border border-border shadow-lg">
+            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background border border-border ">
                 <DialogHeader className="border-b border-border bg-muted/30 px-4 py-3 sm:px-6 sm:py-4 shrink-0">
                     <DialogTitle className="text-base sm:text-lg font-semibold">Student Profile</DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">Academic progress, examination records, attendance, and administrative records.</DialogDescription>
@@ -1125,7 +1116,7 @@ export function StudentProfileSheet({
                         </div>
 
                         <Tabs defaultValue="overview" className="space-y-5">
-                            <TabsList className="w-full justify-start overflow-x-auto">
+                            <TabsList className="w-full justify-start overflow-x-auto no-scrollbar">
                                 <TabsTrigger value="overview">Overview</TabsTrigger>
                                 <TabsTrigger value="academic">Academic Progress</TabsTrigger>
                                 <TabsTrigger value="attendance">Attendance</TabsTrigger>
@@ -1239,34 +1230,34 @@ export function StudentProfileSheet({
 
                                 <TabsContent value="academic" className="space-y-4">
                                     {/* Action & Filter Bar for Academic Tab */}
-                                    <div className="flex items-center justify-between flex-wrap gap-3 bg-muted/40 p-3.5 rounded-xl border border-border/40">
+                                    <div className="flex items-center justify-between flex-wrap gap-3 bg-muted/40 p-3.5 rounded-lg border border-border/40">
                                         <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border/60 flex-wrap">
                                             <Button
-                                                size="sm"
-                                                variant={selectedCategoryTab === "all" ? "default" : "ghost"}
-                                                className="h-8 text-xs font-semibold px-3 rounded-md"
-                                                onClick={() => setSelectedCategoryTab("all")}
-                                            >
+ size="sm"
+ variant={selectedCategoryTab === "all" ? "default" : "ghost"}
+ className="h-8 text-xs px-3 rounded-md"
+ onClick={() => setSelectedCategoryTab("all")}
+ >
                                                 All Examinations
                                             </Button>
                                             <Button
-                                                size="sm"
-                                                variant={selectedCategoryTab === "mct" ? "default" : "ghost"}
-                                                className="h-8 text-xs font-semibold px-3 rounded-md"
-                                                onClick={() => setSelectedCategoryTab("mct")}
-                                            >
+ size="sm"
+ variant={selectedCategoryTab === "mct" ? "default" : "ghost"}
+ className="h-8 text-xs px-3 rounded-md"
+ onClick={() => setSelectedCategoryTab("mct")}
+ >
                                                 MCT vs MCT
                                             </Button>
                                             <Button
-                                                size="sm"
-                                                variant={selectedCategoryTab === "semesterAndStandalone" ? "default" : "ghost"}
-                                                className="h-8 text-xs font-semibold px-3 rounded-md"
-                                                onClick={() => setSelectedCategoryTab("semesterAndStandalone")}
-                                            >
+ size="sm"
+ variant={selectedCategoryTab === "semesterAndStandalone" ? "default" : "ghost"}
+ className="h-8 text-xs px-3 rounded-md"
+ onClick={() => setSelectedCategoryTab("semesterAndStandalone")}
+ >
                                                 Semester vs Semester vs Standalone
                                             </Button>
                                         </div>
-                                        <Button size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="gap-1.5 shadow-sm font-semibold">
+                                        <Button size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="gap-1.5 shadow-sm ">
                                             <Printer className="h-4 w-4" />
                                             Print
                                         </Button>
@@ -1494,31 +1485,31 @@ export function StudentProfileSheet({
                                         <CardHeader className="flex flex-row items-center justify-between pb-2">
                                             <CardTitle className="text-sm font-bold">Financial Summary ({new Date().getFullYear()})</CardTitle>
                                             <Button 
-                                                size="sm" 
-                                                className="h-8 rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-xs"
-                                                onClick={() => {
-                                                    if (student) {
-                                                        window.location.href = `/finance/tuition/collect?student_id=${student.id}`;
-                                                    }
-                                                }}
-                                            >
+ size="sm" 
+ className="h-8 bg-primary text-primary-foreground hover:bg-primary/90 text-xs"
+ onClick={() => {
+ if (student) {
+ window.location.href = `/finance/tuition/collect?student_id=${student.id}`;
+ }
+ }}
+ >
                                                 Collect Fees
                                             </Button>
                                         </CardHeader>
                                         <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                                            <div className="rounded-xl border-0 bg-muted/60 p-3.5">
+                                            <div className="rounded-lg border-0 bg-muted/60 p-3.5">
                                                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Annual Fee</p>
                                                 <p className="text-lg font-bold font-mono text-foreground">{formatTaka(financialStats.annualAssigned)}</p>
                                             </div>
-                                            <div className="rounded-xl border-0 bg-muted/60 p-3.5">
+                                            <div className="rounded-lg border-0 bg-muted/60 p-3.5">
                                                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Total Paid</p>
                                                 <p className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">{formatTaka(financialStats.totalPaid)}</p>
                                             </div>
-                                            <div className="rounded-xl border-0 bg-muted/60 p-3.5">
+                                            <div className="rounded-lg border-0 bg-muted/60 p-3.5">
                                                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Total Discount</p>
                                                 <p className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400">{formatTaka(financialStats.totalDiscount)}</p>
                                             </div>
-                                            <div className="rounded-xl border-0 bg-red-50 dark:bg-red-950/30 p-3.5">
+                                            <div className="rounded-lg border-0 bg-red-50 dark:bg-red-950/30 p-3.5">
                                                 <p className="text-[11px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">Pending Due</p>
                                                 <p className="text-lg font-semibold font-mono text-red-600 dark:text-red-400">{formatTaka(financialStats.pendingDue)}</p>
                                             </div>
@@ -1537,7 +1528,7 @@ export function StudentProfileSheet({
                                                             <div className="flex items-center gap-2">
                                                                 <p className="text-sm font-bold text-foreground">{f.fee_type}</p>
                                                                 {isVoid ? (
-                                                                    <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[9px] font-semibold px-1.5 h-4">VOIDED</Badge>
+                                                                    <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-semibold px-1.5 h-4">VOIDED</Badge>
                                                                 ) : (
                                                                     <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[8px] font-bold px-1.5 h-4">PAID</Badge>
                                                                 )}
@@ -1568,7 +1559,7 @@ export function StudentProfileSheet({
                                             </div>
 
                                             {/* Residence Type & Transport Section */}
-                                            <div className="rounded-2xl border border-border/80 bg-muted/20 p-3.5 space-y-3">
+                                            <div className="rounded-lg border border-border/80 bg-muted/20 p-3.5 space-y-3">
                                                 <div className="flex items-center justify-between">
                                                     <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                                                         <Home size={15} className="text-primary" />
@@ -1588,7 +1579,7 @@ export function StudentProfileSheet({
                                                                 key={opt.value}
                                                                 type="button"
                                                                 onClick={() => setActionForm((p) => ({ ...p, residence_type: opt.value }))}
-                                                                className={`flex items-center justify-center gap-1.5 p-2 rounded-xl border text-xs font-semibold transition-all ${
+                                                                className={`flex items-center justify-center gap-1.5 p-2 rounded-lg border text-xs font-semibold transition-all ${
                                                                     isSelected
                                                                         ? "bg-primary text-primary-foreground border-primary shadow-xs"
                                                                         : "bg-background hover:bg-muted text-muted-foreground border-border"
@@ -1637,30 +1628,21 @@ export function StudentProfileSheet({
                                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                                                                 <div className="space-y-1">
                                                                     <Label className="text-[10px] text-muted-foreground font-medium">Route</Label>
-                                                                    <Input
-                                                                        placeholder="e.g. Route 4 (Agrabad - Campus)"
-                                                                        value={actionForm.transport_route}
-                                                                        onChange={(e) => setActionForm((p) => ({ ...p, transport_route: e.target.value }))}
-                                                                        className="h-8 text-xs"
-                                                                    />
+                                                                    <Input placeholder="e.g. Route 4 (Agrabad - Campus)" value={actionForm.transport_route} onChange={(e) => setActionForm((p) => ({ ...p, transport_route: e.target.value }))}
+ className="h-8 text-xs"
+ />
                                                                 </div>
                                                                 <div className="space-y-1">
                                                                     <Label className="text-[10px] text-muted-foreground font-medium">Pickup Point</Label>
-                                                                    <Input
-                                                                        placeholder="e.g. GEC Circle"
-                                                                        value={actionForm.pickup_point}
-                                                                        onChange={(e) => setActionForm((p) => ({ ...p, pickup_point: e.target.value }))}
-                                                                        className="h-8 text-xs"
-                                                                    />
+                                                                    <Input placeholder="e.g. GEC Circle" value={actionForm.pickup_point} onChange={(e) => setActionForm((p) => ({ ...p, pickup_point: e.target.value }))}
+ className="h-8 text-xs"
+ />
                                                                 </div>
                                                                 <div className="space-y-1">
                                                                     <Label className="text-[10px] text-muted-foreground font-medium">Vehicle / Bus No</Label>
-                                                                    <Input
-                                                                        placeholder="e.g. Bus-05"
-                                                                        value={actionForm.vehicle_no}
-                                                                        onChange={(e) => setActionForm((p) => ({ ...p, vehicle_no: e.target.value }))}
-                                                                        className="h-8 text-xs"
-                                                                    />
+                                                                    <Input placeholder="e.g. Bus-05" value={actionForm.vehicle_no} onChange={(e) => setActionForm((p) => ({ ...p, vehicle_no: e.target.value }))}
+ className="h-8 text-xs"
+ />
                                                                 </div>
                                                             </div>
                                                         )}
@@ -1670,12 +1652,9 @@ export function StudentProfileSheet({
                                                 {actionForm.residence_type === "residential" && (
                                                     <div className="pt-2 border-t border-border/50 space-y-1">
                                                         <Label className="text-xs font-medium text-foreground">Hostel / Dormitory & Room Details</Label>
-                                                        <Input
-                                                            placeholder="e.g. Hall A, 3rd Floor, Room 302"
-                                                            value={actionForm.dormitory_info}
-                                                            onChange={(e) => setActionForm((p) => ({ ...p, dormitory_info: e.target.value }))}
-                                                            className="h-8 text-xs"
-                                                        />
+                                                        <Input placeholder="e.g. Hall A, 3rd Floor, Room 302" value={actionForm.dormitory_info} onChange={(e) => setActionForm((p) => ({ ...p, dormitory_info: e.target.value }))}
+ className="h-8 text-xs"
+ />
                                                     </div>
                                                 )}
                                             </div>

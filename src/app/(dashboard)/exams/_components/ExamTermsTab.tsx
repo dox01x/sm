@@ -417,7 +417,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                 className="flex flex-col sm:flex-row sm:items-center justify-between rounded-lg border border-border bg-card p-3 group hover:border-primary/40 hover:bg-muted/30 transition-all duration-200 gap-3"
             >
                 <div className="flex items-center gap-3">
-                    <Badge variant="outline" className={`text-[10px] rounded-md uppercase tracking-wider ${getTypeBadgeStyle(exam.exam_type)}`}>
+                    <Badge variant="outline" className={`text-[10px] uppercase tracking-wider ${getTypeBadgeStyle(exam.exam_type)}`}>
                         {getTypeLabel(exam.exam_type)}
                     </Badge>
                     <div>
@@ -445,32 +445,20 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                 </div>
 
                 <div className="flex items-center gap-1 self-end sm:self-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 px-2 text-xs font-semibold gap-1 text-muted-foreground hover:text-foreground rounded-lg"
-                        onClick={() => openClone(exam)}
-                        title="Duplicate this exam configuration"
-                    >
+                    <Button variant="ghost" size="sm" className="h-8 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground " onClick={() => openClone(exam)}
+ title="Duplicate this exam configuration"
+ >
                         <Copy size={13} />
                         <span className="hidden md:inline">Duplicate</span>
                     </Button>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
-                        onClick={() => openEdit(exam)}
-                        title="Edit exam"
-                    >
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted" onClick={() => openEdit(exam)}
+ title="Edit exam"
+ >
                         <Pencil size={13} strokeWidth={1.5} />
                     </Button>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
-                        onClick={() => initiateDelete(exam)}
-                        title="Delete exam"
-                    >
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => initiateDelete(exam)}
+ title="Delete exam"
+ >
                         <Trash size={13} strokeWidth={1.5} />
                     </Button>
                 </div>
@@ -491,18 +479,13 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     {/* Search */}
                     <div className="relative w-full sm:w-56">
                         <Search size={14} className="absolute left-3 top-2.5 text-muted-foreground" />
-                        <Input
-                            type="search"
-                            placeholder="Search exams..."
-                            className="pl-9 h-9 text-xs rounded-md bg-muted/40 border-border/80"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                        />
+                        <Input type="search" placeholder="Search exams..." className="pl-9 h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ />
                     </div>
 
                     {/* Type Filter */}
                     <Select value={typeFilter} onValueChange={setTypeFilter}>
-                        <SelectTrigger className="h-9 w-[140px] text-xs font-medium rounded-md bg-muted/40 border-border/80">
+                        <SelectTrigger className="h-9 w-[140px] text-xs font-medium bg-muted/40 border-border/80">
                             <SelectValue placeholder="Exam Type" />
                         </SelectTrigger>
                         <SelectContent className="rounded-md border-border shadow-md">
@@ -515,7 +498,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                     {/* Term Filter */}
                     <Select value={termFilter} onValueChange={setTermFilter}>
-                        <SelectTrigger className="h-9 w-[130px] text-xs font-medium rounded-md bg-muted/40 border-border/80">
+                        <SelectTrigger className="h-9 w-[130px] text-xs font-medium bg-muted/40 border-border/80">
                             <SelectValue placeholder="Term" />
                         </SelectTrigger>
                         <SelectContent className="rounded-md border-border shadow-md">
@@ -529,15 +512,13 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                 </div>
 
                 {/* Add Exam Button */}
-                <Button
-                    className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 font-semibold text-xs h-9 px-3.5 shadow-none gap-1.5 self-end sm:self-center"
-                    onClick={() => {
-                        setForm({ name: "", exam_type: "semester", term: 1 });
-                        setNameError("");
-                        setEditingExam(null);
-                        setDialogOpen(true);
-                    }}
-                >
+                <Button className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-xs h-9 px-3.5 shadow-none gap-1.5 self-end sm:self-center" onClick={() => {
+ setForm({ name: "", exam_type: "semester", term: 1 });
+ setNameError("");
+ setEditingExam(null);
+ setDialogOpen(true);
+ }}
+ >
                     <Plus size={15} /> Add Exam
                 </Button>
             </div>
@@ -572,7 +553,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                 <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                                     <span>Term {term} Examination Series</span>
                                 </CardTitle>
-                                <Badge variant="secondary" className="text-[10px] font-semibold rounded-md">
+                                <Badge variant="secondary" className="text-[10px] font-semibold ">
                                     {[mct, semester, ...others].filter(Boolean).length} Exams
                                 </Badge>
                             </CardHeader>
@@ -599,7 +580,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                 <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Standalone &amp; Custom Exams
                                 </CardTitle>
-                                <Badge variant="secondary" className="text-[10px] font-semibold rounded-md">
+                                <Badge variant="secondary" className="text-[10px] font-semibold ">
                                     {standaloneExams.length} Exams
                                 </Badge>
                             </CardHeader>
@@ -622,7 +603,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     }
                 }}
             >
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold">
                             {editingExam ? "Edit Exam" : "Create New Exam"}
@@ -641,16 +622,12 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     >
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">Exam Name *</Label>
-                            <Input
-                                id="exam-name-input"
-                                placeholder='e.g., "1st Semester Exam", "1st MCT", "Pre-Test"'
-                                value={form.name}
-                                onChange={(e) => {
-                                    setForm({ ...form, name: e.target.value });
-                                    if (nameError) setNameError("");
-                                }}
-                                className={`h-9 rounded-md text-xs ${nameError ? "border-destructive focus-visible:ring-destructive" : ""}`}
-                            />
+                            <Input id="exam-name-input" placeholder='e.g., "1st Semester Exam", "1st MCT", "Pre-Test"' value={form.name} onChange={(e) => {
+ setForm({ ...form, name: e.target.value });
+ if (nameError) setNameError("");
+ }}
+ className={`h-9 text-xs ${nameError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+ />
                             {nameError && (
                                 <p className="text-[11px] text-destructive font-medium">{nameError}</p>
                             )}
@@ -663,7 +640,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                     value={form.exam_type}
                                     onValueChange={(v) => setForm({ ...form, exam_type: v })}
                                 >
-                                    <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
+                                    <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent className="rounded-md border-border shadow-md">
@@ -681,7 +658,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                         value={(form.term || 1).toString()}
                                         onValueChange={(v) => setForm({ ...form, term: parseInt(v, 10) })}
                                     >
-                                        <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
+                                        <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent className="rounded-md border-border shadow-md">
@@ -703,19 +680,11 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                         <DialogFooter className="gap-2 pt-2">
                             <DialogClose asChild>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="border-border text-foreground font-semibold rounded-md text-xs"
-                                >
+                                <Button type="button" variant="outline" className="border-border text-foreground rounded-md text-xs" >
                                     Cancel
                                 </Button>
                             </DialogClose>
-                            <Button
-                                type="submit"
-                                disabled={submitting}
-                                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md font-semibold text-xs shadow-none"
-                            >
+                            <Button type="submit" disabled={submitting} className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md text-xs shadow-none" >
                                 {submitting ? "Saving..." : editingExam ? "Update Exam" : "Create Exam"}
                             </Button>
                         </DialogFooter>
@@ -725,7 +694,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
             {/* Dialog: Duplicate / Clone Exam */}
             <Dialog open={cloneDialogOpen} onOpenChange={setCloneDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Copy size={18} className="text-primary" /> Duplicate Exam
@@ -738,12 +707,9 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     <div className="space-y-4 py-2">
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">New Exam Name *</Label>
-                            <Input
-                                placeholder='e.g., "2nd MCT", "2nd Semester Exam"'
-                                value={cloneForm.name}
-                                onChange={(e) => setCloneForm({ ...cloneForm, name: e.target.value })}
-                                className="h-9 rounded-md text-xs font-medium"
-                            />
+                            <Input placeholder='e.g., "2nd MCT", "2nd Semester Exam"' value={cloneForm.name} onChange={(e) => setCloneForm({ ...cloneForm, name: e.target.value })}
+ className="h-9 text-xs font-medium"
+ />
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
@@ -753,7 +719,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                     value={cloneForm.exam_type}
                                     onValueChange={(v) => setCloneForm({ ...cloneForm, exam_type: v })}
                                 >
-                                    <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
+                                    <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent className="rounded-md border-border shadow-md">
@@ -773,7 +739,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                             setCloneForm({ ...cloneForm, term: parseInt(v, 10) })
                                         }
                                     >
-                                        <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
+                                        <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent className="rounded-md border-border shadow-md">
@@ -811,18 +777,12 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     </div>
 
                     <DialogFooter className="gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => setCloneDialogOpen(false)}
-                            className="rounded-md text-xs font-semibold"
-                        >
+                        <Button variant="outline" onClick={() => setCloneDialogOpen(false)}
+ className="rounded-md text-xs "
+ >
                             Cancel
                         </Button>
-                        <Button
-                            onClick={handleCloneSave}
-                            disabled={cloning || !cloneForm.name.trim()}
-                            className="rounded-md text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-                        >
+                        <Button onClick={handleCloneSave} disabled={cloning || !cloneForm.name.trim()} className="rounded-md text-xs bg-primary text-primary-foreground hover:bg-primary/90" >
                             {cloning ? "Cloning..." : "Create Duplicated Exam"}
                         </Button>
                     </DialogFooter>
@@ -836,7 +796,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     if (!open) setDeleteModalState((prev) => ({ ...prev, open: false, exam: null }));
                 }}
             >
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2 text-destructive">
                             <AlertTriangle size={18} /> Delete &quot;{deleteModalState.exam?.name}&quot;?
@@ -895,18 +855,12 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     </div>
 
                     <DialogFooter className="gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => setDeleteModalState((prev) => ({ ...prev, open: false, exam: null }))}
-                            className="rounded-md text-xs font-semibold"
-                        >
+                        <Button variant="outline" onClick={() => setDeleteModalState((prev) => ({ ...prev, open: false, exam: null }))}
+ className="rounded-md text-xs "
+ >
                             Cancel
                         </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={executeDelete}
-                            className="rounded-md text-xs font-semibold"
-                        >
+                        <Button variant="destructive" onClick={executeDelete} className="rounded-md text-xs " >
                             Confirm Delete
                         </Button>
                     </DialogFooter>

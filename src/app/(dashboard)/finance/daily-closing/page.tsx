@@ -13,6 +13,7 @@ import { formatTaka, formatCurrency } from '@/lib/finance-utils';
 import { generateDailyClosingHtml } from '@/lib/finance-receipt-template';
 import { Loader2, Search, Printer, Banknote, CreditCard, Smartphone, Receipt, TrendingDown, Users, CalendarDays } from "lucide-react";
 import { createClient } from '@/lib/supabase/client';
+import { PageHeader } from "@/components/layout/page-header";
 
 export default function DailyClosingPage() {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -55,17 +56,17 @@ export default function DailyClosingPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground  mb-1">Daily Cash Closing</h1>
-        <p className="text-muted-foreground text-sm mt-1">End-of-day reconciliation — match software records with cash box.</p>
-      </div>
+      <PageHeader
+        title="Daily Cash Closing"
+        subtitle="End-of-day reconciliation — match software records with cash box."
+      />
 
       {/* Date Picker */}
       <Card className="bg-card rounded-lg border border-border shadow-none">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:max-w-xs">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Select Date</Label>
-            <Input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+            <Input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-9 border border-input bg-card font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
           </div>
           <Button onClick={loadData} disabled={loading} className="w-full md:w-auto h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-none px-4">
             {loading ? <Loader2 size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={15} strokeWidth={2.5} className="mr-2" />}
@@ -198,12 +199,12 @@ export default function DailyClosingPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground w-10">#</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Student</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Class</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Receipt</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Method</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground text-right">Amount</TableHead>
+                      <TableHead className=" w-10">#</TableHead>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Receipt</TableHead>
+                      <TableHead>Method</TableHead>
+                      <TableHead className=" text-right">Amount</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -238,10 +239,10 @@ export default function DailyClosingPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground w-10">#</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Category</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Description</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground text-right">Amount</TableHead>
+                      <TableHead className=" w-10">#</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead className=" text-right">Amount</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -272,10 +273,10 @@ export default function DailyClosingPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground w-10">#</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Staff</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Slip</TableHead>
-                      <TableHead className="text-xs uppercase tracking-wider font-semibold text-muted-foreground text-right">Amount</TableHead>
+                      <TableHead className=" w-10">#</TableHead>
+                      <TableHead>Staff</TableHead>
+                      <TableHead>Slip</TableHead>
+                      <TableHead className=" text-right">Amount</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

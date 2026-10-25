@@ -92,11 +92,16 @@ export async function middleware(request: NextRequest) {
             maxAge: 86400,
           });
         }
-      } catch {
-        // ignore profile lookup failure
+      } catch (err) {
+        // Fail closed: a failed profile lookup must not bypass the route guard.
+        console.error("Middleware profile lookup failed:", err);
       }
 
       if (role && !canAccessRoute(role, pathname)) {
+        return redirectWithCookies(request, supabaseResponse, "/dashboard?access=denied");
+      }
+      if (!role) {
+        console.error("Middleware: no role resolved for authenticated user", user.id);
         return redirectWithCookies(request, supabaseResponse, "/dashboard?access=denied");
       }
     }

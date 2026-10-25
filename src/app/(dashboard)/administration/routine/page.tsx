@@ -502,7 +502,7 @@ export default function RoutinePage() {
                 actions={
                     hasSelection ? (
                         <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-                            <Printer size={16} strokeWidth={1.5} className=" " /> Print
+                            <Printer size={16} strokeWidth={1.5} /> Print
                         </Button>
                     ) : undefined
                 }
@@ -556,7 +556,7 @@ export default function RoutinePage() {
                 ) : (
                     <Select value={selectedTeacher} onValueChange={setSelectedTeacher}><SelectTrigger className="w-full sm:w-[220px]"><SelectValue placeholder="Select Teacher" /></SelectTrigger><SelectContent>{teachers.map((t) => (<SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>))}</SelectContent></Select>
                 )}
-                {teachers.length === 0 && (<div className="flex items-center gap-1.5 text-amber-600 text-sm"><WarningCircle size={16} strokeWidth={1.5} className=" " /><span>Add teachers first</span></div>)}
+                {teachers.length === 0 && (<div className="flex items-center gap-1.5 text-amber-600 text-sm"><WarningCircle size={16} strokeWidth={1.5} /><span>Add teachers first</span></div>)}
             </div>
 
             {/* Print Header with School Info */}

@@ -4,22 +4,20 @@
 
 export type UserRole = "super_admin" | "admin" | "exam_controller" | "accountant" | "class_teacher";
 
-export const ROLE_LABELS_EN: Record<UserRole | "viewer", string> = {
+export const ROLE_LABELS_EN: Record<UserRole, string> = {
   super_admin: "Super Admin",
   admin: "Admin",
   exam_controller: "Exam Controller",
   accountant: "Accountant",
   class_teacher: "Class Teacher",
-  viewer: "Viewer",
 };
 
-export const ROLE_COLORS: Record<UserRole | "viewer", string> = {
+export const ROLE_COLORS: Record<UserRole, string> = {
   super_admin: "bg-foreground text-background font-semibold border-transparent",
   admin: "bg-muted text-foreground font-medium border-border",
   exam_controller: "bg-muted text-foreground font-medium border-border",
   accountant: "bg-muted text-foreground font-medium border-border",
   class_teacher: "bg-muted text-foreground font-medium border-border",
-  viewer: "bg-muted/50 text-muted-foreground border-border/60",
 };
 
 /**
@@ -83,6 +81,10 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/dashboard", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
 ];
 
+// User management is reserved for super_admin, even though admins bypass the
+// rest of the route matrix (the matching API routes/actions enforce this too).
+const SUPER_ADMIN_ONLY_PREFIXES = ["/settings/users", "/dashboard/users"];
+
 /**
  * Check if a role can access a given pathname.
  */
@@ -91,7 +93,11 @@ const SORTED_ROUTE_ACCESS = [...ROUTE_ACCESS].sort((a, b) => b.path.length - a.p
 
 export function canAccessRoute(role: UserRole | null | undefined, pathname: string): boolean {
   if (!role) return false;
-  if (role === "super_admin" || role === "admin") return true;
+  if (role === "super_admin") return true;
+  if (SUPER_ADMIN_ONLY_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    return false;
+  }
+  if (role === "admin") return true;
 
   for (const entry of SORTED_ROUTE_ACCESS) {
     if (pathname === entry.path || pathname.startsWith(entry.path + "/")) {

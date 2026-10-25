@@ -1256,19 +1256,19 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         <div className="space-y-4">
             <div className="flex items-center gap-3 flex-wrap">
                 <Select value={selectedExam} onValueChange={setSelectedExam}>
-                    <SelectTrigger className="w-full sm:w-[200px] h-11 rounded-xl border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                    <SelectTrigger className="w-full sm:w-[200px] h-11 border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
                         <SelectValue placeholder="Select Exam" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-border shadow-md">
+                    <SelectContent className="rounded-lg border-border shadow-md">
                         {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-md font-medium">{e.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedExam || availableShifts.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[260px] h-11 rounded-xl border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
+                    <SelectTrigger className="w-full sm:w-[260px] h-11 border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
                         <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-border shadow-md">
+                    <SelectContent className="rounded-lg border-border shadow-md">
                         {availableShifts.map((s, idx) => {
                             const label = getShiftLabel(s) || `Shift ${idx + 1}`;
                             return <SelectItem key={s} value={s} className="rounded-md font-medium">{label}</SelectItem>;
@@ -1279,15 +1279,11 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 <div className="w-full sm:w-auto flex gap-2 flex-wrap sm:ml-auto">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button 
-                                variant="outline"
-                                disabled={students.length === 0}
-                                className="w-full sm:w-auto h-11 rounded-xl font-semibold border-border text-foreground bg-background hover:bg-muted shadow-none transition-all duration-200"
-                            >
+                            <Button variant="outline" disabled={students.length === 0} className="w-full sm:w-auto h-11 border-border text-foreground bg-background hover:bg-muted shadow-none transition-all duration-200" >
                                 <Printer className="mr-2 h-4 w-4" /> Print Reports <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64 rounded-xl border-border shadow-md">
+                        <DropdownMenuContent align="end" className="w-64 rounded-lg border-border shadow-md">
                             <DropdownMenuItem onClick={handlePrintDoorNoticeCards} className="rounded-lg cursor-pointer py-2.5">
                                 <Printer className="mr-2.5 h-4 w-4 text-primary" />
                                 <div>
@@ -1319,27 +1315,21 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         </DropdownMenuContent>
                     </DropdownMenu>
 
-                    <Button 
-                        variant="outline" 
-                        onClick={() => setIsManualDialogOpen(true)} 
-                        disabled={!selectedShift || loading}
-                        className="w-full sm:w-auto h-11 rounded-xl font-semibold border-border text-foreground bg-background hover:bg-muted shadow-none transition-all duration-200"
-                    >
+                    <Button variant="outline" onClick={() => setIsManualDialogOpen(true)} 
+ disabled={!selectedShift || loading}
+ className="w-full sm:w-auto h-11 border-border text-foreground bg-background hover:bg-muted shadow-none transition-all duration-200"
+ >
                         <Plus className="mr-2 h-4 w-4" /> Add Allocation
                     </Button>
                     
-                    <Button 
-                        onClick={handleSave} 
-                        disabled={!selectedShift || saving || allocations.length === 0}
-                        className="w-full sm:w-auto h-11 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold shadow-none transition-all duration-200"
-                    >
+                    <Button onClick={handleSave} disabled={!selectedShift || saving || allocations.length === 0} className="w-full sm:w-auto h-11 bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200" >
                         <Save className="mr-2 h-4 w-4" /> Save Seat Plan
                     </Button>
                 </div>
             </div>
 
             {selectedExam && availableShifts.length === 0 && schedules.length === 0 && (
-                <div className="flex items-start gap-2 p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm mb-4">
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm mb-4">
                     <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                     <span className="text-amber-700 dark:text-amber-300">
                         No exam schedule found for this exam. Please create an exam schedule with shifts first from 
@@ -1349,7 +1339,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             )}
 
             {unconfiguredRooms.length > 0 && selectedShift && (
-                <div className="flex items-start gap-2 p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm mb-4">
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm mb-4">
                     <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                     <div>
                         <span className="font-semibold text-amber-700 dark:text-amber-300">
@@ -1367,7 +1357,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 <div className="flex flex-col lg:flex-row gap-6">
                     {/* Left Column: Student Demands box */}
                     <div className="w-full lg:w-80 shrink-0">
-                        <Card className="border-border shadow-none rounded-xl">
+                        <Card className="border-border shadow-none rounded-lg">
                             <CardHeader className="pb-3 border-b border-border/30">
                                 <CardTitle className="text-base font-bold text-foreground">Student Demands</CardTitle>
                                 <p className="text-xs text-muted-foreground">Specify total student counts for each class/section in this shift.</p>
@@ -1379,7 +1369,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                         const value = customDemands[key] ?? 0;
                                         const isScheduled = activeClassIds.has(d.class_id);
                                         return (
-                                            <div key={key} className={`flex items-center justify-between gap-3 text-sm py-1.5 px-2 rounded-xl border border-transparent transition-colors ${isScheduled ? 'bg-primary/5 border-primary/10' : ''}`}>
+                                            <div key={key} className={`flex items-center justify-between gap-3 text-sm py-1.5 px-2 rounded-lg border border-transparent transition-colors ${isScheduled ? 'bg-primary/5 border-primary/10' : ''}`}>
                                                 <div className="flex flex-col">
                                                     <span className={`font-semibold text-foreground ${isScheduled ? 'text-primary' : ''}`}>
                                                         {d.class_name} - {d.section_name}
@@ -1393,14 +1383,10 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                                         )}
                                                     </span>
                                                 </div>
-                                                <Input
-                                                    type="number"
-                                                    min="0"
-                                                    value={value || ""}
-                                                    onChange={(e) => handleUpdateCustomDemand(d.class_id, d.section_id, parseInt(e.target.value) || 0)}
-                                                    className={`w-20 h-9 text-center font-semibold rounded-lg bg-background text-foreground border-border focus:ring-1 ${isScheduled ? 'border-primary/20 focus:ring-primary' : ''}`}
-                                                    placeholder="0"
-                                                />
+                                                <Input type="number" min="0" value={value || ""} onChange={(e) => handleUpdateCustomDemand(d.class_id, d.section_id, parseInt(e.target.value) || 0)}
+ className={`w-20 h-9 text-center font-semibold bg-background text-foreground border-border focus:ring-1 ${isScheduled ? 'border-primary/20 focus:ring-primary' : ''}`}
+ placeholder="0"
+ />
                                             </div>
                                         );
                                     })}
@@ -1409,11 +1395,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                     )}
                                 </div>
                                 
-                                <Button 
-                                    onClick={handleAutoAllocate} 
-                                    disabled={loading || classDemands.length === 0}
-                                    className="w-full h-11 rounded-xl bg-secondary hover:bg-secondary/80 text-secondary-foreground font-semibold shadow-none transition-all duration-200"
-                                >
+                                <Button onClick={handleAutoAllocate} disabled={loading || classDemands.length === 0} className="w-full h-11 bg-secondary hover:bg-secondary/80 text-secondary-foreground shadow-none transition-all duration-200" >
                                     <Wand2 className="mr-2 h-4 w-4" /> Auto Allocate
                                 </Button>
                             </CardContent>
@@ -1423,7 +1405,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                     {/* Right Column: Rooms Grid and Unallocated Students list */}
                     <div className="flex-1 space-y-4">
                         {unallocatedDemands.length > 0 && (
-                            <Card className="border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 shadow-none rounded-xl">
+                            <Card className="border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 shadow-none rounded-lg">
                                 <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                                     <CardTitle className="text-base font-semibold text-amber-700 dark:text-amber-300">Unallocated Students</CardTitle>
                                     <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
@@ -1432,7 +1414,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                     <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">These students could not be placed due to insufficient room capacity.</p>
                                     <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
                                         {unallocatedDemands.map((u, idx) => (
-                                            <div key={idx} className="flex justify-between text-sm bg-white/50 dark:bg-black/20 px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800">
+                                            <div key={idx} className="flex justify-between text-sm bg-white/50 dark:bg-black/20 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800">
                                                 <span className="text-amber-800 dark:text-amber-200 font-medium">{u.name}</span>
                                                 <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">{u.count} Left</span>
                                             </div>
@@ -1451,10 +1433,10 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                 const isUnconfigured = room.tables_count === 0;
 
                                 return (
-                                    <Card key={room.id} className={`border-border shadow-none rounded-xl transition-colors ${isOver ? 'border-destructive' : ''} ${isUnconfigured ? 'opacity-50' : ''}`}>
+                                    <Card key={room.id} className={`border-border shadow-none rounded-lg transition-colors ${isOver ? 'border-destructive' : ''} ${isUnconfigured ? 'opacity-50' : ''}`}>
                                         <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                                             <CardTitle className="text-base font-semibold">{room.name}</CardTitle>
-                                            <Badge variant={isOver ? 'destructive' : isFull ? 'default' : 'secondary'} className="rounded-md">
+                                            <Badge variant={isOver ? 'destructive' : isFull ? 'default' : 'secondary'}>
                                                 {used} / {room.capacity}
                                             </Badge>
                                         </CardHeader>
@@ -1468,25 +1450,17 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                             {util?.sections && util.sections.length > 0 ? (
                                                 <div className="space-y-2">
                                                     {util.sections.map((s, idx) => (
-                                                        <div key={idx} className="flex items-center justify-between gap-2 text-sm bg-muted/50 pl-3 pr-2 py-1.5 rounded-xl border border-border/30">
+                                                        <div key={idx} className="flex items-center justify-between gap-2 text-sm bg-muted/50 pl-3 pr-2 py-1.5 rounded-lg border border-border/30">
                                                             <span className="font-semibold text-foreground truncate">{s.name}</span>
                                                             <div className="flex items-center gap-1.5 shrink-0">
-                                                                <Input
-                                                                    type="number"
-                                                                    min="0"
-                                                                    value={s.count}
-                                                                    onChange={(e) => {
-                                                                        const count = parseInt(e.target.value) || 0;
-                                                                        handleUpdateAllocationCount(room.id, s.class_id, s.section_id, count);
-                                                                    }}
-                                                                    className="w-16 h-8 text-center font-mono font-bold rounded-lg border-border bg-background text-foreground"
-                                                                />
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive rounded-lg"
-                                                                    onClick={() => handleRemoveAllocation(room.id, s.class_id, s.section_id)}
-                                                                >
+                                                                <Input type="number" min="0" value={s.count} onChange={(e) => {
+ const count = parseInt(e.target.value) || 0;
+ handleUpdateAllocationCount(room.id, s.class_id, s.section_id, count);
+ }}
+ className="w-16 h-8 text-center font-mono font-bold border-border bg-background text-foreground"
+ />
+                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive " onClick={() => handleRemoveAllocation(room.id, s.class_id, s.section_id)}
+ >
                                                                     <Trash2 className="h-4 w-4" />
                                                                 </Button>
                                                             </div>
@@ -1505,7 +1479,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 </div>
             )}
             <Dialog open={isManualDialogOpen} onOpenChange={setIsManualDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-xl">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle>Add Seat Allocation</DialogTitle>
                     </DialogHeader>
@@ -1513,7 +1487,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         <div className="grid gap-1.5">
                             <Label>Class</Label>
                             <Select value={manualClassId} onValueChange={(v) => { setManualClassId(v); setManualSectionId(""); }}>
-                                <SelectTrigger className="rounded-lg">
+                                <SelectTrigger>
                                     <SelectValue placeholder="Select Class" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-lg">
@@ -1527,7 +1501,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         <div className="grid gap-1.5">
                             <Label>Section</Label>
                             <Select value={manualSectionId} onValueChange={setManualSectionId} disabled={!manualClassId}>
-                                <SelectTrigger className="rounded-lg">
+                                <SelectTrigger>
                                     <SelectValue placeholder="Select Section" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-lg">
@@ -1548,7 +1522,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         <div className="grid gap-1.5">
                             <Label>Room / Hall</Label>
                             <Select value={manualRoomId} onValueChange={setManualRoomId}>
-                                <SelectTrigger className="rounded-lg">
+                                <SelectTrigger>
                                     <SelectValue placeholder="Select Room" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-lg">
@@ -1568,20 +1542,13 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
 
                         <div className="grid gap-1.5">
                             <Label>Number of Students</Label>
-                            <Input
-                                type="number"
-                                min="1"
-                                value={manualStudentCount || ""}
-                                onChange={(e) => setManualStudentCount(parseInt(e.target.value) || 0)}
-                                placeholder="e.g. 25"
-                                className="rounded-lg"
-                            />
+                            <Input type="number" min="1" value={manualStudentCount || ""} onChange={(e) => setManualStudentCount(parseInt(e.target.value) || 0)}
+ placeholder="e.g. 25"
+
+ />
                         </div>
 
-                        <Button 
-                            onClick={handleAddManualAllocation} 
-                            className="mt-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-semibold shadow-none"
-                        >
+                        <Button onClick={handleAddManualAllocation} className="mt-2 bg-primary text-primary-foreground hover:bg-primary/90 shadow-none" >
                             Add Allocation
                         </Button>
                     </div>
@@ -1590,7 +1557,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
 
             {/* Dialog for Printing Desk Slips strictly by Class / Section */}
             <Dialog open={isPrintDeskStickersDialogOpen} onOpenChange={setIsPrintDeskStickersDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-xl">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-foreground">
                             <Tag className="h-5 w-5 text-primary" /> Print Desk Stickers / Slips
@@ -1606,7 +1573,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                     setPrintSectionFilter("all"); 
                                 }}
                             >
-                                <SelectTrigger className="rounded-lg">
+                                <SelectTrigger>
                                     <SelectValue placeholder="All Classes" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-lg">
@@ -1624,7 +1591,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                 value={printSectionFilter} 
                                 onValueChange={setPrintSectionFilter}
                             >
-                                <SelectTrigger className="rounded-lg">
+                                <SelectTrigger>
                                     <SelectValue placeholder="All Sections" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-lg">
@@ -1636,29 +1603,26 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                             </Select>
                         </div>
 
-                        <div className="text-xs text-muted-foreground bg-muted/40 p-3 rounded-xl border border-border/40 flex items-center justify-between">
+                        <div className="text-xs text-muted-foreground bg-muted/40 p-3 rounded-lg border border-border/40 flex items-center justify-between">
                             <span>Matching Student Desk Slips:</span>
-                            <Badge variant="secondary" className="font-mono font-bold text-sm px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary border-0">
+                            <Badge variant="secondary" className="font-mono font-bold text-sm px-2.5 py-0.5 bg-primary/10 text-primary border-0">
                                 {matchingDeskSlipsCount} Slips
                             </Badge>
                         </div>
 
                         <div className="flex gap-2 justify-end mt-2">
-                            <Button 
-                                variant="outline" 
-                                onClick={() => setIsPrintDeskStickersDialogOpen(false)}
-                                className="rounded-xl font-semibold"
-                            >
+                            <Button variant="outline" onClick={() => setIsPrintDeskStickersDialogOpen(false)}
+
+ >
                                 Cancel
                             </Button>
-                            <Button 
-                                onClick={() => {
-                                    handlePrintDeskStickers(printClassFilter, printSectionFilter);
-                                    setIsPrintDeskStickersDialogOpen(false);
-                                }} 
-                                disabled={matchingDeskSlipsCount === 0}
-                                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-semibold shadow-none"
-                            >
+                            <Button onClick={() => {
+ handlePrintDeskStickers(printClassFilter, printSectionFilter);
+ setIsPrintDeskStickersDialogOpen(false);
+ }} 
+ disabled={matchingDeskSlipsCount === 0}
+ className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg shadow-none"
+ >
                                 <Printer className="mr-2 h-4 w-4" /> Print Slips ({matchingDeskSlipsCount})
                             </Button>
                         </div>

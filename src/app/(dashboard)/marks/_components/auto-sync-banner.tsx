@@ -26,7 +26,7 @@ const AutoSyncBanner = React.memo(function AutoSyncBanner({
     if (!enabled) return null;
 
     return (
-        <Card className="border-0 bg-emerald-50 shadow-none rounded-xl">
+        <Card className="border-0 bg-emerald-50 shadow-none rounded-lg">
             <CardContent className="flex items-center justify-between py-3">
                 <div className="flex items-center gap-2">
                     <span className="relative flex h-3 w-3">

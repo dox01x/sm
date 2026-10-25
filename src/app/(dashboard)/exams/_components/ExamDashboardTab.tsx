@@ -227,11 +227,11 @@ export function ExamDashboardTab({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-primary-soft/50 p-5 rounded-lg border border-primary/20 shadow-xs">
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="rounded-md bg-primary/10 text-primary border-primary/30 font-semibold px-2.5 py-0.5 text-xs">
+                        <Badge variant="outline" className=" bg-primary/10 text-primary border-primary/30 font-semibold px-2.5 py-0.5 text-xs">
                             <Layers className="h-3 w-3 mr-1" /> Dynamic Overview
                         </Badge>
                         {activeExam?.exam_type && (
-                            <Badge variant="secondary" className="rounded-md uppercase text-[10px] font-semibold tracking-wider">
+                            <Badge variant="secondary" className=" uppercase text-[10px] font-semibold tracking-wider">
                                 {activeExam.exam_type}
                             </Badge>
                         )}
@@ -246,7 +246,7 @@ export function ExamDashboardTab({
 
                 <div className="flex items-center gap-3">
                     <Select value={selectedExamId || activeExamId} onValueChange={setSelectedExamId}>
-                        <SelectTrigger className="w-[220px] h-9 rounded-md bg-card border-border/80 font-medium text-xs shadow-xs focus:ring-1 focus:ring-primary/20">
+                        <SelectTrigger className="w-[220px] h-9 bg-card border-border/80 font-medium text-xs shadow-xs focus:ring-1 focus:ring-primary/20">
                             <SelectValue placeholder="Select Exam Term" />
                         </SelectTrigger>
                         <SelectContent className="rounded-lg border-border shadow-md">
@@ -333,39 +333,27 @@ export function ExamDashboardTab({
                     <LayoutDashboard className="h-4 w-4 text-primary" /> Module Navigation:
                 </span>
 
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onSelectTab?.("seatPlan")}
-                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
-                >
+                <Button variant="outline" size="sm" onClick={() => onSelectTab?.("seatPlan")}
+ className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
+ >
                     <Users className="h-3.5 w-3.5 text-blue-500" /> Seating Allocation
                 </Button>
 
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onSelectTab?.("examDuties")}
-                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
-                >
+                <Button variant="outline" size="sm" onClick={() => onSelectTab?.("examDuties")}
+ className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
+ >
                     <Briefcase className="h-3.5 w-3.5 text-purple-500" /> Invigilation Duties
                 </Button>
 
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onSelectTab?.("paperChecking")}
-                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
-                >
+                <Button variant="outline" size="sm" onClick={() => onSelectTab?.("paperChecking")}
+ className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
+ >
                     <FileCheck className="h-3.5 w-3.5 text-amber-500" /> Paper Checking Status
                 </Button>
 
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onSelectTab?.("rooms")}
-                    className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
-                >
+                <Button variant="outline" size="sm" onClick={() => onSelectTab?.("rooms")}
+ className="h-8 rounded-md font-medium text-xs border-border/60 hover:bg-muted gap-1.5"
+ >
                     <Building2 className="h-3.5 w-3.5 text-emerald-500" /> Hall Rooms Setup
                 </Button>
             </div>
@@ -391,12 +379,9 @@ export function ExamDashboardTab({
                             <div className="py-12 text-center space-y-3">
                                 <Calendar className="h-10 w-10 text-muted-foreground/30 mx-auto" />
                                 <p className="text-xs text-muted-foreground font-medium">No exam schedules found for this exam term.</p>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => onSelectTab?.("exams")}
-                                    className="h-8 text-xs rounded-md font-medium"
-                                >
+                                <Button variant="outline" size="sm" onClick={() => onSelectTab?.("exams")}
+ className="h-8 text-xs rounded-md font-medium"
+ >
                                     <Plus className="h-3.5 w-3.5 mr-1" /> Add Exam Schedule
                                 </Button>
                             </div>
@@ -503,11 +488,9 @@ export function ExamDashboardTab({
                             )}
                         </div>
 
-                        <Button
-                            variant="ghost"
-                            onClick={() => onSelectTab?.("paperChecking")}
-                            className="w-full h-9 text-xs rounded-md font-medium text-primary hover:bg-primary/10 gap-1"
-                        >
+                        <Button variant="ghost" onClick={() => onSelectTab?.("paperChecking")}
+ className="w-full h-9 text-xs rounded-md font-medium text-primary hover:bg-primary/10 gap-1"
+ >
                             Manage Paper Distributions <ChevronRight className="h-3.5 w-3.5" />
                         </Button>
                     </CardContent>
@@ -522,12 +505,9 @@ export function ExamDashboardTab({
                         <Briefcase className="h-4 w-4 text-blue-500" />
                         <CardTitle className="text-base font-bold">Invigilation Duty Summary</CardTitle>
                     </div>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onSelectTab?.("examDuties")}
-                        className="h-8 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 rounded-md"
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => onSelectTab?.("examDuties")}
+ className="h-8 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 rounded-md"
+ >
                         View Full Duty Roster <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
                     </Button>
                 </CardHeader>
@@ -542,7 +522,7 @@ export function ExamDashboardTab({
                             {duties.slice(0, 8).map((duty, idx) => (
                                 <div key={duty.id || idx} className="p-3 rounded-md border border-border/40 bg-muted/20 space-y-1.5 text-xs">
                                     <div className="flex items-center justify-between">
-                                        <Badge variant="outline" className="text-[10px] rounded-md font-semibold border-blue-500/30 text-blue-600 dark:text-blue-400">
+                                        <Badge variant="outline" className="text-[10px] font-semibold border-blue-500/30 text-blue-600 dark:text-blue-400">
                                             {getRoomName(duty.room_id)}
                                         </Badge>
                                         <span className="text-[10px] text-muted-foreground font-mono">{duty.exam_date ? formatDate(duty.exam_date) : "—"}</span>

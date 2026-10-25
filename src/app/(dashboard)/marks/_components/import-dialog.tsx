@@ -127,7 +127,7 @@ const ImportDialog = React.memo(function ImportDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-card rounded-lg border-border shadow-lg sm:max-w-[500px]">
+            <DialogContent className="bg-card border-border sm:max-w-[500px]">
                 <DialogHeader>
                     <DialogTitle>Import Marks</DialogTitle>
                 </DialogHeader>
@@ -148,13 +148,7 @@ const ImportDialog = React.memo(function ImportDialog({
                             </strong>.
                         </p>
                         <div className="flex-1 flex justify-center items-center border-2 border-dashed rounded-lg p-8 hover:bg-muted/50 transition-colors relative">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={downloadSampleCSV}
-                                className="absolute top-4 right-4 rounded-md bg-muted border-0 hover:bg-muted/80"
-                                title="Download a sample CSV with student rolls"
-                            >
+                            <Button variant="outline" size="sm" onClick={downloadSampleCSV} className="absolute top-4 right-4 rounded-md bg-muted border-0 hover:bg-muted/80" title="Download a sample CSV with student rolls" >
                                 <DownloadSimple size={14} strokeWidth={1.5} className="mr-1" />
                                 Sample CSV
                             </Button>
@@ -174,25 +168,19 @@ const ImportDialog = React.memo(function ImportDialog({
                     {/* ── Google Sheets Tab ── */}
                     <TabsContent value="sheets" className="space-y-4 pt-4 min-h-[280px] flex flex-col">
                         <div className="space-y-3 flex-1">
-                            <Input
-                                placeholder="Sheet ID or Link (e.g. docs.google.com/...)"
-                                value={sheetsForm.sheetId}
-                                onChange={(e) => {
-                                    let val = e.target.value;
-                                    const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-                                    if (match) val = match[1];
-                                    onSheetsFormChange({ ...sheetsForm, sheetId: val });
-                                }}
-                                className="h-9 rounded-md bg-background border border-input px-3 text-sm"
-                            />
-                            <Input
-                                placeholder="Range (e.g. A1:C50)"
-                                value={sheetsForm.range}
-                                onChange={(e) =>
-                                    onSheetsFormChange({ ...sheetsForm, range: e.target.value })
-                                }
-                                className="h-9 rounded-md bg-background border border-input px-3 text-sm"
-                            />
+                            <Input placeholder="Sheet ID or Link (e.g. docs.google.com/...)" value={sheetsForm.sheetId} onChange={(e) => {
+ let val = e.target.value;
+ const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+ if (match) val = match[1];
+ onSheetsFormChange({ ...sheetsForm, sheetId: val });
+ }}
+ className="h-9 bg-background border border-input px-3 text-sm"
+ />
+                            <Input placeholder="Range (e.g. A1:C50)" value={sheetsForm.range} onChange={(e) =>
+ onSheetsFormChange({ ...sheetsForm, range: e.target.value })
+ }
+ className="h-9 bg-background border border-input px-3 text-sm"
+ />
 
                             {/* Auto-sync toggle */}
                             <div className="flex items-center justify-between bg-muted/30 border rounded-md p-2 mt-4">
@@ -214,16 +202,7 @@ const ImportDialog = React.memo(function ImportDialog({
                                         </div>
                                     )}
                                 </div>
-                                <Button
-                                    variant={autoSyncEnabled ? "secondary" : "outline"}
-                                    size="sm"
-                                    className={`h-7 px-2 text-xs rounded-md ${
-                                        autoSyncEnabled
-                                            ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 border-emerald-200"
-                                            : ""
-                                    }`}
-                                    onClick={onToggleAutoSync}
-                                >
+                                <Button variant={autoSyncEnabled ? "secondary" : "outline"} size="sm" className={`h-7 px-2 text-xs rounded-md ${ autoSyncEnabled ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 border-emerald-200" : "" }`} onClick={onToggleAutoSync} >
                                     <ArrowsClockwise
                                         className={`h-3 w-3 mr-1 ${
                                             autoSyncEnabled
@@ -245,7 +224,7 @@ const ImportDialog = React.memo(function ImportDialog({
                                 <DialogClose asChild>
                                     <Button variant="ghost" size="sm" className="rounded-md">Cancel</Button>
                                 </DialogClose>
-                                <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading} className="rounded-md shadow-xs font-semibold">
+                                <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading} className="rounded-md ">
                                     {sheetsLoading ? "…" : "Import Now"}
                                 </Button>
                             </div>

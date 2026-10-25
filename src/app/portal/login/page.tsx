@@ -145,13 +145,13 @@ export default function PortalLoginPage() {
                 Roll Number or Student ID <span className="text-[#66706B] font-normal text-xs">(Required)</span>
               </Label>
               <Input
-                id="identifier"
-                required
-                disabled={loading}
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="e.g. 01 or STU-2026-001"
-              />
+ id="identifier"
+ required
+ disabled={loading}
+ value={identifier}
+ onChange={(e) => setIdentifier(e.target.value)}
+ placeholder="e.g. 01 or STU-2026-001"
+ />
             </div>
 
             {/* Phone Number */}
@@ -160,14 +160,14 @@ export default function PortalLoginPage() {
                 Registered Phone Number <span className="text-[#66706B] font-normal text-xs">(Required)</span>
               </Label>
               <Input
-                id="phone"
-                type="tel"
-                required
-                disabled={loading}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="e.g. 017XXXXXXXX"
-              />
+ id="phone"
+ type="tel"
+ required
+ disabled={loading}
+ value={phone}
+ onChange={(e) => setPhone(e.target.value)}
+ placeholder="e.g. 017XXXXXXXX"
+ />
               <p className="text-[12px] text-[#66706B]">
                 Enter the phone number registered during student admission.
               </p>
@@ -175,11 +175,11 @@ export default function PortalLoginPage() {
 
             {/* Submit Button */}
             <Button
-              type="submit"
-              size="lg"
-              disabled={loading}
-              className="w-full h-[48px] text-[15px] font-medium rounded-[6px] bg-[#155E47] text-white hover:bg-[#104A38] active:bg-[#0C3A2C]"
-            >
+ type="submit"
+ size="lg"
+ disabled={loading}
+ className="w-full h-[48px] text-[15px] font-medium rounded-[6px] bg-[#155E47] text-white hover:bg-[#104A38] active:bg-[#0C3A2C]"
+ >
               {loading ? (
                 <div className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />

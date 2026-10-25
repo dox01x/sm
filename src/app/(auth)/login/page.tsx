@@ -100,22 +100,22 @@ function LoginForm() {
     }
 
     return (
-        <form onSubmit={handleSignIn} className="space-y-5">
+        <form onSubmit={handleSignIn} method="post" className="space-y-5">
             <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-[14px] font-medium text-[#1C2321]">
                     Email Address <span className="text-[#66706B] font-normal text-xs">(Required)</span>
                 </Label>
                 <Input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    disabled={loading}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@school.edu"
-                />
+ id="email"
+ name="email"
+ type="email"
+ autoComplete="email"
+ required
+ disabled={loading}
+ value={email}
+ onChange={(e) => setEmail(e.target.value)}
+ placeholder="name@school.edu"
+ />
             </div>
 
             <div className="space-y-1.5">
@@ -126,17 +126,17 @@ function LoginForm() {
                 </div>
                 <div className="relative">
                     <Input
-                        id="password"
-                        name="password"
-                        type={showPassword ? "text" : "password"}
-                        autoComplete="current-password"
-                        required
-                        disabled={loading}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="pr-11"
-                        placeholder="••••••••"
-                    />
+ id="password"
+ name="password"
+ type={showPassword ? "text" : "password"}
+ autoComplete="current-password"
+ required
+ disabled={loading}
+ value={password}
+ onChange={(e) => setPassword(e.target.value)}
+ className="pr-11"
+ placeholder="••••••••"
+ />
                     <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
@@ -150,11 +150,11 @@ function LoginForm() {
             </div>
 
             <Button
-                type="submit"
-                size="lg"
-                className="w-full h-[48px] text-[15px] font-medium rounded-[6px] bg-[#155E47] text-white hover:bg-[#104A38] active:bg-[#0C3A2C]"
-                disabled={loading}
-            >
+ type="submit"
+ size="lg"
+ className="w-full h-[48px] text-[15px] font-medium rounded-[6px] bg-[#155E47] text-white hover:bg-[#104A38] active:bg-[#0C3A2C]"
+ disabled={loading}
+ >
                 {loading ? (
                     <div className="flex items-center gap-2">
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -167,13 +167,13 @@ function LoginForm() {
 
             {allowSignUp && (
                 <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    className="w-full h-[48px] text-[15px]"
-                    disabled={loading}
-                    onClick={handleSignUp}
-                >
+ type="button"
+ variant="secondary"
+ size="lg"
+ className="w-full h-[48px] text-[15px]"
+ disabled={loading}
+ onClick={handleSignUp}
+ >
                     Create Account
                 </Button>
             )}

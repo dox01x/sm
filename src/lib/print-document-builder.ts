@@ -72,7 +72,7 @@ export interface WrapPrintHtmlOptions {
  * Embedded CSS matching print-docs.css for hidden iframe printing
  */
 export const PRINT_DOCS_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap');
+  @import url('/fonts/source-sans-3.css');
 
   :root {
     --p-font-serif: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -726,7 +726,7 @@ export const PRINT_DOCS_CSS = `
     text-transform: uppercase;
     letter-spacing: 0.04em;
     border-left: 2.5pt solid var(--p-accent);
-    margin-top: 3mm;
+    margin-top: 2mm;
     margin-bottom: 2mm;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -1021,9 +1021,7 @@ export function wrapInPrintHtml(options: WrapPrintHtmlOptions): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="/fonts/source-sans-3.css" rel="stylesheet">
   <title>${escapeHtml(options.title)}</title>
   <style>
     ${PRINT_DOCS_CSS}
@@ -1243,7 +1241,7 @@ export function generateTransferCertificateHtml(data: TransferCertificateData, s
 
   const headerHtml = renderFullHeader(school);
   const metaHtml = renderMetaRow({
-    serialNo: `Certificate No: ${serialNo}`,
+    serialNo,
     leftExtra: `<span style="margin-left: 3mm; font-size: 8.5pt; color: var(--p-ink-2);">Book No: <strong>${escapeHtml(bookNo)}</strong> • Adm No: <strong>${escapeHtml(admissionNo)}</strong></span>`,
     date: dateStr,
   });
@@ -1686,10 +1684,14 @@ export interface AdmissionFormData {
 export function generateAdmissionFormHtml(data: AdmissionFormData | null, school: SchoolInfo | null): string {
   const formNo = data?.formNo || `ADM-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
   const dateStr = data?.applicationDate || new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
+  const normalizedGender = (data?.gender || "").trim().toLowerCase();
+  const isMale = normalizedGender === "male" || normalizedGender === "m";
+  const isFemale = normalizedGender === "female" || normalizedGender === "f";
+  const isOther = normalizedGender !== "" && !isMale && !isFemale;
   const headerHtml = renderFullHeader(school);
 
   const body = `
-    <div style="padding: 1mm 3mm;">
+    <div style="padding: 0 3mm;">
       ${headerHtml}
 
       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3mm;">
@@ -1727,9 +1729,9 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
         <div class="pd-form-field">
           <span class="pd-form-field-label">Gender</span>
           <div class="pd-form-field-line">
-            <span class="pd-checkbox-square">${data?.gender?.toLowerCase() === "male" ? "✓" : ""}</span> Male &nbsp;&nbsp;&nbsp;
-            <span class="pd-checkbox-square">${data?.gender?.toLowerCase() === "female" ? "✓" : ""}</span> Female &nbsp;&nbsp;&nbsp;
-            <span class="pd-checkbox-square">${data?.gender && !["male", "female"].includes(data.gender.toLowerCase()) ? "✓" : ""}</span> Other
+            <span class="pd-checkbox-square">${isMale ? "✓" : ""}</span> Male &nbsp;&nbsp;&nbsp;
+            <span class="pd-checkbox-square">${isFemale ? "✓" : ""}</span> Female &nbsp;&nbsp;&nbsp;
+            <span class="pd-checkbox-square">${isOther ? "✓" : ""}</span> Other
           </div>
         </div>
         <div class="pd-form-field">
@@ -1827,12 +1829,12 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
 
       <!-- 5. Declaration & Signatures -->
       <div class="pd-form-section-banner">5. Declaration & Undertaking</div>
-      <div style="font-family: var(--p-font-serif); font-size: 8pt; color: var(--p-ink-2); line-height: 1.4; margin-bottom: 6mm;">
+      <div style="font-family: var(--p-font-serif); font-size: 8pt; color: var(--p-ink-2); line-height: 1.4; margin-bottom: 4mm;">
         I solemnly affirm that the information provided in this admission form is complete, accurate, and truthful to the best of my knowledge.
         If admitted, the student and guardians pledge to strictly conform to all disciplinary standards, code of conduct, and fee payment regulations of the institution.
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 6mm;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4mm;">
         <div class="pd-sig-block">
           <div class="pd-sig-space" style="height: 16mm;"></div>
           <div class="pd-sig-line">

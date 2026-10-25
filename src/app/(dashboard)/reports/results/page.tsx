@@ -27,6 +27,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { csvRow } from "@/lib/csv";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -867,7 +868,7 @@ export default function ResultsReportsPage() {
 
     if (activeTab === "students") {
       if (studentFailureList.length === 0) return;
-      const headers = [
+      const headers = csvRow([
         "Roll",
         "Student Name",
         "Section",
@@ -882,23 +883,23 @@ export default function ResultsReportsPage() {
         "Full Marks",
         "Percentage",
         "Status",
-      ].join(",");
+      ]);
 
       const rows = studentFailureList.map((s) =>
-        [
+        csvRow([
           s.roll,
-          `"${s.name}"`,
-          `"${s.sectionName}"`,
+          s.name,
+          s.sectionName,
           s.totalSubjectsAssessed,
           s.passedCount,
           s.failedCount,
-          `"${s.failedSubjects.map((sub) => `${sub.name}${sub.isOptional ? " (Opt)" : ""}`).join("; ") || "None"}"`,
+          s.failedSubjects.map((sub) => `${sub.name}${sub.isOptional ? " (Opt)" : ""}`).join("; ") || "None",
           ...(classOverview?.isCombinedEvaluation ? [s.mctTotal ?? 0, s.semesterTotal ?? 0] : []),
           s.totalMarks,
           s.totalFullMarks,
           s.percentage,
           s.status,
-        ].join(",")
+        ])
       );
 
       const csvContent = [headers, ...rows].join("\n");
@@ -911,7 +912,7 @@ export default function ResultsReportsPage() {
       URL.revokeObjectURL(url);
     } else {
       if (subjectStats.length === 0) return;
-      const headers = [
+      const headers = csvRow([
         "Rank",
         "Subject",
         "Full Marks",
@@ -923,12 +924,12 @@ export default function ResultsReportsPage() {
         "Average Score",
         "Highest Score",
         "Lowest Score",
-      ].join(",");
+      ]);
 
       const rows = subjectStats.map((s, idx) =>
-        [
+        csvRow([
           idx + 1,
-          `"${s.subjectName}"`,
+          s.subjectName,
           s.fullMarks,
           s.totalAppeared,
           s.passedCount,
@@ -938,7 +939,7 @@ export default function ResultsReportsPage() {
           s.averageMarks,
           s.highestMarks,
           s.lowestMarks,
-        ].join(",")
+        ])
       );
 
       const csvContent = [headers, ...rows].join("\n");
@@ -1360,29 +1361,20 @@ export default function ResultsReportsPage() {
         subtitle="Cohort-level subject failure rates, student failure breakdown, challenging subject identification, and vulnerable student tracking."
         actions={
           <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="rounded-xl gap-1.5 font-semibold text-xs">
+            <Button asChild variant="outline" size="sm" className=" gap-1.5 text-xs">
               <Link href="/reports">
                 <ArrowLeft className="w-3.5 h-3.5" /> All Reports
               </Link>
             </Button>
             {analyzed && classOverview && (
               <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExportCSV}
-                  className="rounded-xl gap-1.5 font-semibold text-xs"
-                >
+                <Button variant="outline" size="sm" onClick={handleExportCSV} className=" gap-1.5 text-xs" >
                   <Download className="w-3.5 h-3.5" /> Export CSV
                 </Button>
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="rounded-xl gap-1.5 font-semibold text-xs shadow-xs"
-                    >
+                    <Button variant="default" size="sm" className=" gap-1.5 text-xs " >
                       <Printer className="w-3.5 h-3.5" /> Print A4 Report <ChevronDown className="w-3 h-3 opacity-70" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -1445,7 +1437,7 @@ export default function ResultsReportsPage() {
       />
 
       {/* Cohort Selector Card */}
-      <div className="bg-card rounded-xl border border-border shadow-xs p-4 sm:p-5">
+              <div className="bg-card rounded-lg border border-border p-4 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="space-y-1.5">
             <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
@@ -1574,11 +1566,7 @@ export default function ResultsReportsPage() {
           <p className="text-xs text-muted-foreground">
             Select a class and examination term to inspect most failed subjects and individual student failure counts.
           </p>
-          <Button
-            onClick={handleAnalyze}
-            disabled={!selectedClass || !selectedExam || analyzing || loadingMaster}
-            className="gap-2 font-semibold shadow-none w-full sm:w-auto h-9 text-xs rounded-md"
-          >
+          <Button onClick={handleAnalyze} disabled={!selectedClass || !selectedExam || analyzing || loadingMaster} className="gap-2 shadow-none w-full sm:w-auto h-9 text-xs rounded-md" >
             <BarChart3 className="w-4 h-4" />
             {analyzing ? "Computing Analytics..." : "Analyze Class Performance"}
           </Button>
@@ -1587,8 +1575,8 @@ export default function ResultsReportsPage() {
 
       {/* Initial Prompt State */}
       {!analyzed && !analyzing && (
-        <div className="rounded-xl border border-dashed border-border p-12 text-center bg-card/40">
-          <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
+              <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+          <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
             <BarChart2 className="w-6 h-6" />
           </div>
           <h3 className="font-bold text-base text-foreground mb-1">
@@ -1603,14 +1591,14 @@ export default function ResultsReportsPage() {
       {/* Loading Skeleton */}
       {analyzing && (
         <div className="space-y-4">
-          <div className="h-28 bg-muted/60 rounded-xl animate-pulse" />
+          <div className="h-28 bg-muted/60 rounded-lg animate-pulse" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="h-24 bg-muted/60 rounded-xl animate-pulse" />
-            <div className="h-24 bg-muted/60 rounded-xl animate-pulse" />
-            <div className="h-24 bg-muted/60 rounded-xl animate-pulse" />
-            <div className="h-24 bg-muted/60 rounded-xl animate-pulse" />
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
           </div>
-          <div className="h-64 bg-muted/60 rounded-xl animate-pulse" />
+          <div className="h-64 bg-muted/60 rounded-lg animate-pulse" />
         </div>
       )}
 
@@ -1619,7 +1607,7 @@ export default function ResultsReportsPage() {
         <div className="space-y-6">
           {/* Key Metric Overview Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="border-border shadow-xs">
+            <Card className="border-border ">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1641,7 +1629,7 @@ export default function ResultsReportsPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-border shadow-xs">
+            <Card className="border-border ">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1665,7 +1653,7 @@ export default function ResultsReportsPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-border shadow-xs">
+            <Card className="border-border ">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1689,7 +1677,7 @@ export default function ResultsReportsPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-border shadow-xs">
+            <Card className="border-border ">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1715,8 +1703,8 @@ export default function ResultsReportsPage() {
 
           {/* Main Analytical Views Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-            <div className="border-b border-border/80 pb-3 overflow-x-auto">
-              <TabsList className="bg-muted/60 p-1 rounded-xl inline-flex w-max">
+            <div className="border-b border-border/80 pb-3 overflow-x-auto no-scrollbar">
+              <TabsList className="bg-muted/60 p-1 rounded-lg inline-flex w-max">
                 <TabsTrigger value="subjects" className="gap-1.5 text-xs rounded-lg font-semibold">
                   <BookOpen className="w-3.5 h-3.5" />
                   Subject Difficulty ({subjectStats.length})
@@ -1754,7 +1742,7 @@ export default function ResultsReportsPage() {
 
             {/* TAB 1: SUBJECT DIFFICULTY & FAILURE RATES */}
             <TabsContent value="subjects" className="space-y-4">
-              <Card className="border-border shadow-xs overflow-hidden">
+              <Card className="border-border overflow-hidden">
                 <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -1770,20 +1758,14 @@ export default function ResultsReportsPage() {
                       <div className="w-full sm:w-64">
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                          <Input
-                            placeholder="Search subject..."
-                            value={subjectSearchQuery}
-                            onChange={(e) => setSubjectSearchQuery(e.target.value)}
-                            className="pl-8 h-8 text-xs bg-background"
-                          />
+                          <Input placeholder="Search subject..." value={subjectSearchQuery} onChange={(e) => setSubjectSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
                         </div>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handlePrintSubjectRankings("portrait")}
-                        className="h-8 text-xs font-semibold gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
-                      >
+                      <Button variant="outline" size="sm" onClick={() => handlePrintSubjectRankings("portrait")}
+ className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
+ >
                         <Printer className="w-3.5 h-3.5 text-primary" />
                         Print A4
                       </Button>
@@ -1796,7 +1778,7 @@ export default function ResultsReportsPage() {
                     <Table>
                       <TableHeader>
                         <TableRow className="bg-muted/30">
-                          <TableHead className="w-14 text-center font-bold">Rank</TableHead>
+                          <TableHead className="w-14 text-center ">Rank</TableHead>
                           <TableHead className="min-w-[180px]">Subject Details</TableHead>
                           <TableHead className="text-center w-24">Appeared</TableHead>
                           <TableHead className="text-center w-24">Passed</TableHead>
@@ -1842,7 +1824,7 @@ export default function ResultsReportsPage() {
                                   <div className="font-semibold text-foreground text-xs sm:text-sm">
                                     {stat.subjectName}
                                     {stat.isOptional && (
-                                      <Badge variant="outline" className="ml-1.5 text-[9px] font-normal py-0">
+                                      <Badge variant="outline" className="ml-1.5 text-[10px] font-normal py-0">
                                         Optional
                                       </Badge>
                                     )}
@@ -1892,10 +1874,7 @@ export default function ResultsReportsPage() {
                                 </TableCell>
 
                                 <TableCell className="text-center">
-                                  <Badge
-                                    variant="outline"
-                                    className={`font-mono font-bold text-[11px] ${
-                                      stat.failureRate >= 25
+                                  <Badge variant="outline" className={`font-mono font-bold text-[11px] ${ stat.failureRate >= 25
                                         ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300"
                                         : stat.failureRate >= 10
                                         ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300"
@@ -1912,12 +1891,9 @@ export default function ResultsReportsPage() {
 
                                 <TableCell className="text-center">
                                   {stat.failedCount > 0 ? (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => setInspectingSubject(stat)}
-                                      className="h-7 text-xs font-semibold px-2.5 rounded-lg border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                                    >
+                                    <Button variant="outline" size="sm" onClick={() => setInspectingSubject(stat)}
+ className="h-7 text-xs px-2.5 rounded-lg border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+ >
                                       Failed Students ({stat.failedCount})
                                     </Button>
                                   ) : (
@@ -1939,7 +1915,7 @@ export default function ResultsReportsPage() {
 
             {/* TAB 2: STUDENT FAILURE BREAKDOWN (ROSTER) */}
             <TabsContent value="students" className="space-y-4">
-              <Card className="border-border shadow-xs overflow-hidden">
+              <Card className="border-border overflow-hidden">
                 <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div>
@@ -1993,22 +1969,15 @@ export default function ResultsReportsPage() {
                       <div className="w-full sm:w-56">
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                          <Input
-                            placeholder="Search roll, name, subject..."
-                            value={studentSearchQuery}
-                            onChange={(e) => setStudentSearchQuery(e.target.value)}
-                            className="pl-8 h-8 text-xs bg-background"
-                          />
+                          <Input placeholder="Search roll, name, subject..." value={studentSearchQuery} onChange={(e) => setStudentSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
                         </div>
                       </div>
 
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs font-semibold gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
-                          >
+                          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
                             <Printer className="w-3.5 h-3.5 text-primary" />
                             Print A4 Sheet
                             <ChevronDown className="w-3 h-3 opacity-60" />
@@ -2057,7 +2026,7 @@ export default function ResultsReportsPage() {
                     <Table>
                       <TableHeader>
                         <TableRow className="bg-muted/30">
-                          <TableHead className="w-14 font-mono text-center font-bold">Roll</TableHead>
+                          <TableHead className="w-14 font-mono text-center ">Roll</TableHead>
                           <TableHead className="min-w-[170px]">Student Name</TableHead>
                           {(!selectedSection || selectedSection === "all") && (
                             <TableHead className="text-center w-20">Section</TableHead>
@@ -2110,17 +2079,11 @@ export default function ResultsReportsPage() {
 
                               <TableCell className="text-center">
                                 {st.failedCount > 0 ? (
-                                  <Badge
-                                    variant="destructive"
-                                    className="font-bold text-xs py-0.5 px-2 bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900"
-                                  >
+                                  <Badge variant="destructive" className="font-bold text-xs py-0.5 px-2 bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900" >
                                     {st.failedCount} {st.failedCount === 1 ? "Subject" : "Subjects"} Failed
                                   </Badge>
                                 ) : (
-                                  <Badge
-                                    variant="secondary"
-                                    className="font-semibold text-xs py-0.5 px-2 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900"
-                                  >
+                                  <Badge variant="secondary" className="font-semibold text-xs py-0.5 px-2 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900" >
                                     0 Failed
                                   </Badge>
                                 )}
@@ -2136,7 +2099,7 @@ export default function ResultsReportsPage() {
                                       >
                                         {sub.name}
                                         {sub.isOptional && (
-                                          <span className="text-[9px] font-normal text-rose-600 dark:text-rose-400">
+                                          <span className="text-[10px] font-normal text-rose-600 dark:text-rose-400">
                                             (Opt)
                                           </span>
                                         )}
@@ -2258,12 +2221,9 @@ export default function ResultsReportsPage() {
                 Failed Students — {inspectingSubject?.subjectName}
               </DialogTitle>
               {inspectingSubject && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handlePrintSubjectInspection(inspectingSubject)}
-                  className="h-7 text-xs font-semibold gap-1.5 px-2.5 rounded-lg border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                >
+                <Button variant="outline" size="sm" onClick={() => handlePrintSubjectInspection(inspectingSubject)}
+ className="h-7 text-xs gap-1.5 px-2.5 rounded-lg border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+ >
                   <Printer className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                   Print A4 List
                 </Button>
@@ -2288,10 +2248,10 @@ export default function ResultsReportsPage() {
                   <TableHead className="w-20 text-center">Section</TableHead>
                   {classOverview?.isCombinedEvaluation && (
                     <>
-                      <TableHead className="w-24 text-center font-mono text-xs">
+                      <TableHead className="w-24 text-center font-mono ">
                         {classOverview.mctExamName || "MCT"}
                       </TableHead>
-                      <TableHead className="w-24 text-center font-mono text-xs">
+                      <TableHead className="w-24 text-center font-mono ">
                         {classOverview.semesterExamName || "Semester"}
                       </TableHead>
                     </>
@@ -2349,12 +2309,9 @@ export default function ResultsReportsPage() {
               <Info className="w-3.5 h-3.5" />
               Click any student&apos;s name to open their individual profile.
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setInspectingSubject(null)}
-              className="text-xs"
-            >
+            <Button variant="outline" size="sm" onClick={() => setInspectingSubject(null)}
+ className="text-xs"
+ >
               Close
             </Button>
           </div>

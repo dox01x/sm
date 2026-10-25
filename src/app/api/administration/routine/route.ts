@@ -1,6 +1,7 @@
 import { requireAuth, requireRole } from "@/lib/api-auth";
 import { CLASS_ROUTINE_COLUMNS } from "@/lib/supabase/select-columns";
 import { timeToMinutes, timesOverlap } from "@/lib/conflict-detector";
+import { isUuid } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -11,31 +12,42 @@ export async function GET(request: NextRequest) {
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
-        const { searchParams } = new URL(request.url);
-        const classId = searchParams.get("class_id");
-        const sectionId = searchParams.get("section_id");
-        const teacherId = searchParams.get("teacher_id");
+    const { searchParams } = new URL(request.url);
+    const classId = searchParams.get("class_id");
+    const sectionId = searchParams.get("section_id");
+    const teacherId = searchParams.get("teacher_id");
 
-        let query = supabase
-            .from("class_routines")
-            .select(CLASS_ROUTINE_COLUMNS)
-            .order("day_of_week")
-            .order("start_time");
-
-        if (classId) query = query.eq("class_id", classId);
-        if (sectionId) query = query.eq("section_id", sectionId);
-        if (teacherId) query = query.eq("teacher_id", teacherId);
-
-        const { data, error } = await query;
-
-        if (error) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-        }
-        return NextResponse.json({ success: true, data });
-    } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+    if (classId && !isUuid(classId)) {
+      return NextResponse.json({ success: false, error: "Invalid class_id" }, { status: 400 });
     }
+    if (sectionId && !isUuid(sectionId)) {
+      return NextResponse.json({ success: false, error: "Invalid section_id" }, { status: 400 });
+    }
+    if (teacherId && !isUuid(teacherId)) {
+      return NextResponse.json({ success: false, error: "Invalid teacher_id" }, { status: 400 });
+    }
+
+    let query = supabase
+      .from("class_routines")
+      .select(CLASS_ROUTINE_COLUMNS)
+      .order("day_of_week")
+      .order("start_time");
+
+    if (classId) query = query.eq("class_id", classId);
+    if (sectionId) query = query.eq("section_id", sectionId);
+    if (teacherId) query = query.eq("teacher_id", teacherId);
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error("GET /api/administration/routine failed:", error);
+      return NextResponse.json({ success: false, error: "Failed to load routine" }, { status: 500 });
+    }
+    return NextResponse.json({ success: true, data });
+  } catch (err: unknown) {
+    console.error("GET /api/administration/routine error:", err);
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {

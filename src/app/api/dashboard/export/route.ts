@@ -10,6 +10,7 @@ import {
   type UserRoleContext,
 } from "@/lib/dashboard/dashboard-service";
 import type { UserRole } from "@/lib/rbac";
+import { csvRow } from "@/lib/csv";
 
 export const dynamic = "force-dynamic";
 
@@ -48,35 +49,49 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "Unauthorized to export financial transactions" }, { status: 403 });
       }
 
+      // PostgREST caps a single response at 1,000 rows by default. Walk all pages
+      // so a large date range cannot silently truncate the exported CSV.
+      const PAGE_SIZE = 1000;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: rawPayments } = await (supabase as any)
-        .from("tuition_payments")
-        .select("receipt_number, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status")
-        .gte("payment_date", bounds.current.startIso)
-        .lte("payment_date", bounds.current.endIso)
-        .order("payment_date", { ascending: false });
+      const rawPayments: any[] = [];
+      for (let from = 0; ; from += PAGE_SIZE) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await (supabase as any)
+          .from("tuition_payments")
+          .select("id, receipt_number, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status")
+          .gte("payment_date", bounds.current.startIso)
+          .lte("payment_date", bounds.current.endIso)
+          .order("payment_date", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1);
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const payments = ((rawPayments || []) as any[]).filter((p) => p.status !== "void");
+        if (error) throw error;
+
+        const page = (data || []) as Record<string, unknown>[];
+        rawPayments.push(...page);
+        if (page.length < PAGE_SIZE) break;
+      }
+
+      const payments = rawPayments.filter((p) => p.status !== "void");
 
       if (format === "json") {
         return NextResponse.json({ success: true, data: payments });
       }
 
       // Generate CSV
-      const headers = ["Receipt Number", "Student Name", "Roll", "Class", "Fee Type", "Amount (BDT)", "Payment Method", "Date"];
-      const rows = payments.map((p) => [
-        `"${p.receipt_number}"`,
-        `"${(p.student_name || "").replace(/"/g, '""')}"`,
-        `"${p.roll || ""}"`,
-        `"${p.class_name}"`,
-        `"${p.fee_type}"`,
-        p.amount_paid,
-        `"${(p.payment_method || "cash").toUpperCase()}"`,
-        `"${new Date(p.payment_date).toISOString().slice(0, 10)}"`,
-      ]);
+    const headers = csvRow(["Receipt Number", "Student Name", "Roll", "Class", "Fee Type", "Amount (BDT)", "Payment Method", "Date"]);
+    const rows = payments.map((p) => csvRow([
+      p.receipt_number,
+      p.student_name || "",
+      p.roll || "",
+      p.class_name,
+      p.fee_type,
+      p.amount_paid,
+      (p.payment_method || "cash").toUpperCase(),
+      new Date(p.payment_date).toISOString().slice(0, 10),
+    ]));
 
-      const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = [headers, ...rows].join("\n");
       return new NextResponse(csvContent, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
@@ -95,10 +110,10 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ success: true, data: dueList });
       }
 
-      const headers = ["Class Name", "Expected Fees (BDT)", "Collected (BDT)", "Outstanding Due (BDT)"];
-      const rows = dueList.map((d) => [`"${d.className}"`, d.expected, d.collected, d.due]);
+    const headers = csvRow(["Class Name", "Expected Fees (BDT)", "Collected (BDT)", "Outstanding Due (BDT)"]);
+    const rows = dueList.map((d) => csvRow([d.className, d.expected, d.collected, d.due]));
 
-      const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = [headers, ...rows].join("\n");
       return new NextResponse(csvContent, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
@@ -145,7 +160,7 @@ export async function GET(request: NextRequest) {
         rows.push(["Total Outstanding Due (BDT)", finance.totalOutstandingDue]);
       }
 
-      const csvContent = [headers.join(","), ...rows.map((r) => [r[0], r[1]].join(","))].join("\n");
+      const csvContent = [csvRow(headers), ...rows.map((r) => csvRow([r[0], r[1]]))].join("\n");
       return new NextResponse(csvContent, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",

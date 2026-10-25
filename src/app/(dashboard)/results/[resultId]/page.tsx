@@ -94,7 +94,7 @@ export default function ResultDetailPage({
         </div>
       </div>
 
-      <Card className="max-w-3xl mx-auto border border-border shadow-sm p-4 sm:p-8 bg-card">
+      <Card className="max-w-3xl mx-auto border border-border p-4 sm:p-8 bg-card">
         <div className="text-center pb-5 sm:pb-6 border-b border-border/60">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-primary">Academic Transcript</h2>
           <p className="text-xs text-muted-foreground">Academic Progress Report & Marksheet</p>

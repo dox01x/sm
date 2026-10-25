@@ -116,8 +116,8 @@ export async function POST(request: NextRequest) {
                 conflicts,
             },
         });
-    } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
-    }
+  } catch (err: unknown) {
+    console.error("POST /api/administration/routine/conflict-check error:", err);
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+  }
 }

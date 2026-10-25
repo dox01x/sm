@@ -180,13 +180,13 @@ export function DashboardHeader({
 
           {/* Manual Refresh */}
           <Button
-            variant="secondary"
-            size="sm"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            className="h-[36px] px-3 text-[13px] gap-1.5"
-            title={`Last updated ${freshnessText}`}
-          >
+ variant="secondary"
+ size="sm"
+ onClick={onRefresh}
+ disabled={isRefreshing}
+ className="h-[36px] px-3 text-[13px] gap-1.5"
+ title={`Last updated ${freshnessText}`}
+ >
             <RotateCw size={13} className={isRefreshing ? "animate-spin text-[#155E47]" : "text-[#66706B]"} />
             <span className="hidden sm:inline">{isRefreshing ? "Refreshing..." : "Refresh"}</span>
           </Button>

@@ -120,13 +120,43 @@ export function printHtml(html: string) {
     iframeDoc.open();
     iframeDoc.write(html);
     iframeDoc.close();
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => {
-        document.body.removeChild(iframe);
-      }, 1000);
-    }, 400);
+
+    const waitFor = (promise: Promise<unknown>, ms: number) =>
+      Promise.race([promise.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, ms))]);
+
+    const printWhenReady = async () => {
+      try {
+        const win = iframe.contentWindow;
+        const doc = iframe.contentDocument;
+        if (!win || !doc) return;
+
+        await waitFor(doc.fonts?.ready ?? Promise.resolve(), 2000);
+
+        const images = Array.from(doc.images || []);
+        await waitFor(
+          Promise.all(
+            images.map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise<void>((resolve) => {
+                    img.addEventListener("load", () => resolve(), { once: true });
+                    img.addEventListener("error", () => resolve(), { once: true });
+                  })
+            )
+          ),
+          2000
+        );
+
+        win.focus();
+        win.print();
+      } finally {
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1000);
+      }
+    };
+
+    setTimeout(printWhenReady, 150);
   }
 }
 

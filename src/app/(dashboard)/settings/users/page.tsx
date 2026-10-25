@@ -217,7 +217,7 @@ export default function UsersPage() {
     if (!isSuperAdmin(role)) {
         return (
             <div className="flex flex-col items-center justify-center py-20 gap-4">
-                <div className="h-16 w-16 rounded-xl bg-red-500/10 flex items-center justify-center">
+                <div className="h-16 w-16 rounded-lg bg-red-500/10 flex items-center justify-center">
                     <AlertTriangle size={32} strokeWidth={1.5} className="text-red-500" />
                 </div>
                 <h2 className="text-xl font-bold text-foreground">Access Denied</h2>
@@ -233,10 +233,9 @@ export default function UsersPage() {
                 title="User Management"
                 subtitle={`${users.length} users registered`}
                 actions={
-                    <Button
-                        onClick={() => { resetCreateForm(); setShowCreateDialog(true); }}
-                        className="bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 font-semibold shadow-none transition-all duration-200 "
-                    >
+                    <Button onClick={() => { resetCreateForm(); setShowCreateDialog(true); }}
+ className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200 "
+ >
                         <Plus size={16} strokeWidth={2} className="mr-1.5" />
                         Add User
                     </Button>
@@ -244,7 +243,7 @@ export default function UsersPage() {
             />
 
             {/* Users Table */}
-            <div className="bg-card rounded-2xl border border-border overflow-hidden">
+            <div className="bg-card rounded-lg border border-border overflow-hidden">
                 {loading ? (
                     <div className="flex items-center justify-center py-20">
                         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -356,47 +355,33 @@ export default function UsersPage() {
                     <form onSubmit={handleCreateUser} className="space-y-4 mt-2">
                         <div className="space-y-2">
                             <Label htmlFor="create-name">Full Name</Label>
-                            <Input
-                                id="create-name"
-                                value={createFullName}
-                                onChange={(e) => setCreateFullName(e.target.value)}
-                                placeholder="Muhammad Ali"
-                                className="h-10"
-                            />
+                            <Input id="create-name" value={createFullName} onChange={(e) => setCreateFullName(e.target.value)}
+ placeholder="Muhammad Ali"
+ className="h-10"
+ />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="create-email">
                                 <span className="flex items-center gap-1.5"><Mail size={14} /> Email</span>
                             </Label>
-                            <Input
-                                id="create-email"
-                                type="email"
-                                required
-                                value={createEmail}
-                                onChange={(e) => setCreateEmail(e.target.value)}
-                                placeholder="user@school.edu"
-                                className="h-10"
-                            />
+                            <Input id="create-email" type="email" required value={createEmail} onChange={(e) => setCreateEmail(e.target.value)}
+ placeholder="user@school.edu"
+ className="h-10"
+ />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="create-password">
                                 <span className="flex items-center gap-1.5"><KeyRound size={14} /> Password</span>
                             </Label>
-                            <Input
-                                id="create-password"
-                                type="password"
-                                required
-                                minLength={6}
-                                value={createPassword}
-                                onChange={(e) => setCreatePassword(e.target.value)}
-                                placeholder="Min 6 characters"
-                                className="h-10"
-                            />
+                            <Input id="create-password" type="password" required minLength={6} value={createPassword} onChange={(e) => setCreatePassword(e.target.value)}
+ placeholder="Min 6 characters"
+ className="h-10"
+ />
                         </div>
                         <div className="space-y-2">
                             <Label>Role</Label>
                             <Select value={createRole} onValueChange={(v) => setCreateRole(v as UserRole)}>
-                                <SelectTrigger className="h-10">
+                                <SelectTrigger>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -417,7 +402,7 @@ export default function UsersPage() {
                             <div className="space-y-2">
                                 <Label>Class Assignments</Label>
                                 <p className="text-xs text-muted-foreground">Select which class/section this teacher manages</p>
-                                <div className="max-h-[200px] overflow-y-auto border border-border rounded-xl p-2 space-y-1">
+                                <div className="max-h-[200px] overflow-y-auto border border-border rounded-lg p-2 space-y-1">
                                     {classSections.length === 0 ? (
                                         <p className="text-xs text-muted-foreground text-center py-4">No classes found. Create classes first.</p>
                                     ) : classSections.map(cs => {
@@ -471,17 +456,14 @@ export default function UsersPage() {
                     <form onSubmit={handleUpdateUser} className="space-y-4 mt-2">
                         <div className="space-y-2">
                             <Label htmlFor="edit-name">Full Name</Label>
-                            <Input
-                                id="edit-name"
-                                value={editFullName}
-                                onChange={(e) => setEditFullName(e.target.value)}
-                                className="h-10"
-                            />
+                            <Input id="edit-name" value={editFullName} onChange={(e) => setEditFullName(e.target.value)}
+ className="h-10"
+ />
                         </div>
                         <div className="space-y-2">
                             <Label>Role</Label>
                             <Select value={editRole} onValueChange={(v) => setEditRole(v as UserRole)}>
-                                <SelectTrigger className="h-10">
+                                <SelectTrigger>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -501,7 +483,7 @@ export default function UsersPage() {
                         {editRole === "class_teacher" && (
                             <div className="space-y-2">
                                 <Label>Class Assignments</Label>
-                                <div className="max-h-[200px] overflow-y-auto border border-border rounded-xl p-2 space-y-1">
+                                <div className="max-h-[200px] overflow-y-auto border border-border rounded-lg p-2 space-y-1">
                                     {classSections.map(cs => {
                                         const selected = editAssignments.some(a => a.class_id === cs.class_id && a.section_id === cs.section_id);
                                         return (
@@ -555,12 +537,10 @@ export default function UsersPage() {
                         <Button type="button" variant="outline" onClick={() => setShowDeleteDialog(false)}>
                             Cancel
                         </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={() => void handleDeleteUser()}
-                            disabled={actionLoading}
-                            className="gap-2"
-                        >
+                        <Button variant="destructive" onClick={() => void handleDeleteUser()}
+ disabled={actionLoading}
+ className="gap-2"
+ >
                             {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 size={16} />}
                             Delete
                         </Button>

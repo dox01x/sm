@@ -717,13 +717,13 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 row.teachers.forEach((teacher, tIdx) => {
                     tableRowsHtml += "<tr>";
                     if (tIdx === 0) {
-                        tableRowsHtml += `<td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;" rowspan="${row.teachers.length}">${(roomIdx + 1).toString().padStart(2, '0')}</td>`;
-                        tableRowsHtml += `<td style="text-align: center; font-weight: 800; font-size: 11pt; color: var(--p-ink);" rowspan="${row.teachers.length}">${escapeHtml(row.roomName)}</td>`;
+                        tableRowsHtml += `<td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11pt;" rowspan="${row.teachers.length}">${(roomIdx + 1).toString().padStart(2, '0')}</td>`;
+                        tableRowsHtml += `<td style="text-align: center; font-weight: 800; font-size: 13pt; color: var(--p-ink);" rowspan="${row.teachers.length}">${escapeHtml(row.roomName)}</td>`;
                         tableRowsHtml += `<td rowspan="${row.teachers.length}">${row.classText}</td>`;
-                        tableRowsHtml += `<td rowspan="${row.teachers.length}">${row.subjectText}</td>`;
+                        tableRowsHtml += `<td rowspan="${row.teachers.length}" style="white-space: nowrap;">${row.subjectText}</td>`;
                     }
-                    tableRowsHtml += `<td style="font-weight: 600; color: var(--p-ink);">${escapeHtml(teacher.name)}</td>`;
-                    tableRowsHtml += `<td style="width: 140px; border-bottom: 0.5pt dashed var(--p-hair);"></td>`;
+                    tableRowsHtml += `<td style="font-weight: 600; font-size: 11pt; color: var(--p-ink);">${escapeHtml(teacher.name)}</td>`;
+                    tableRowsHtml += `<td style="border-bottom: 0.5pt dashed var(--p-hair);"></td>`;
                     tableRowsHtml += "</tr>";
                 });
             });
@@ -745,12 +745,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
                     <thead>
                         <tr>
-                            <th style="width: 45px; text-align: center;">Sl.</th>
-                            <th style="width: 80px; text-align: center;">Hall</th>
-                            <th style="width: 20%;">Class (Section)</th>
-                            <th style="width: 25%;">Subject</th>
-                            <th style="width: 28%;">Invigilator Name</th>
-                            <th style="width: 140px; text-align: center;">Signature</th>
+                            <th style="width: 42px; text-align: center;">Sl.</th>
+                            <th style="width: 65px; text-align: center;">Hall</th>
+                            <th style="width: 22%;">Class (Section)</th>
+                            <th style="width: 22%;">Subject</th>
+                            <th style="white-space: nowrap;">Invigilator Name</th>
+                            <th style="width: 140px; min-width: 130px; text-align: center;">Signature</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -758,9 +758,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     </tbody>
                 </table>
 
-                <div style="margin-top: 14px; text-align: right; font-family: var(--p-font-serif); font-size: 8pt; color: var(--p-ink-3);">
-                    Valid without physical signature
-                </div>
             </div>
         `;
 
@@ -773,11 +770,43 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     justify-content: center !important;
                     text-align: center !important;
                 }
+                .pd-header-compact-info h2 {
+                    font-size: 18pt !important;
+                    font-weight: 800 !important;
+                }
+                .pd-header-compact-info p {
+                    font-size: 9pt !important;
+                }
+                .pd-doc-title {
+                    font-size: 16.5pt !important;
+                    font-weight: 700 !important;
+                    letter-spacing: 0.5px !important;
+                    line-height: 1.3 !important;
+                }
                 .pd-doc-subtitle {
                     font-size: 11pt !important;
-                    font-weight: 700 !important;
-                    color: var(--p-ink) !important;
-                    margin-top: 1.5mm !important;
+                    font-weight: 600 !important;
+                    color: var(--p-ink-2) !important;
+                    margin-top: 1.2mm !important;
+                }
+                .pd-title-accent {
+                    width: 34mm !important;
+                    height: 1.3mm !important;
+                    margin-top: 2mm !important;
+                }
+                .pd-table {
+                    font-size: 11pt !important;
+                }
+                .pd-table th {
+                    font-size: 10.5pt !important;
+                    font-weight: 800 !important;
+                    padding: 2.2mm 2.4mm !important;
+                    letter-spacing: 0.03em !important;
+                }
+                .pd-table td {
+                    font-size: 10.5pt !important;
+                    padding: 2.2mm 2.4mm !important;
+                    line-height: 1.4 !important;
                 }
             `
         });
@@ -838,7 +867,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${examDutyRate}</td>
                     <td style="text-align: right; font-weight: 700; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${amount.toLocaleString()}</td>
                     ` : ""}
-                    <td style="width: 140px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
+                    <td style="width: 180px; min-width: 175px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
                 </tr>
             `;
         }).join("");
@@ -866,14 +895,14 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
                     <thead>
                         <tr>
-                            <th style="width: 45px; text-align: center;">Sl.</th>
+                            <th style="width: 48px; text-align: center;">Sl.</th>
                             <th>Teacher Name</th>
                             <th style="width: 90px; text-align: center;">Duties</th>
                             ${hasRate ? `
                             <th style="width: 100px; text-align: right;">Rate (BDT)</th>
                             <th style="width: 120px; text-align: right;">Amount (BDT)</th>
                             ` : ""}
-                            <th style="width: 140px; text-align: center;">Signature</th>
+                            <th style="width: 180px; min-width: 175px; text-align: center;">Signature</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -910,11 +939,42 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     justify-content: center !important;
                     text-align: center !important;
                 }
+                .pd-header-compact-info h2 {
+                    font-size: 18pt !important;
+                    font-weight: 800 !important;
+                }
+                .pd-header-compact-info p {
+                    font-size: 9pt !important;
+                }
+                .pd-doc-title {
+                    font-size: 16.5pt !important;
+                    font-weight: 700 !important;
+                    letter-spacing: 0.5px !important;
+                    line-height: 1.3 !important;
+                }
                 .pd-doc-subtitle {
                     font-size: 11pt !important;
-                    font-weight: 700 !important;
-                    color: var(--p-ink) !important;
-                    margin-top: 1.5mm !important;
+                    font-weight: 600 !important;
+                    color: var(--p-ink-2) !important;
+                    margin-top: 1.2mm !important;
+                }
+                .pd-title-accent {
+                    width: 34mm !important;
+                    height: 1.3mm !important;
+                    margin-top: 2mm !important;
+                }
+                .pd-table {
+                    font-size: 11pt !important;
+                }
+                .pd-table th {
+                    font-size: 10.5pt !important;
+                    font-weight: 800 !important;
+                    padding: 2.4mm 3mm !important;
+                    letter-spacing: 0.03em !important;
+                }
+                .pd-table td {
+                    font-size: 11pt !important;
+                    padding: 2.5mm 3.2mm !important;
                 }
             `
         });
@@ -953,7 +1013,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                         <div style="font-size: 8pt; color: var(--p-ink-2); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">(${formatTime(d.startTime)} — ${formatTime(d.endTime)})</div>
                     </td>
                     <td style="text-align: center; font-weight: 700; font-size: 11pt; color: var(--p-ink);">${escapeHtml(d.roomName)}</td>
-                    <td style="width: 110px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
+                    <td style="width: 150px; min-width: 140px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
                 </tr>
             `;
         }).join('');
@@ -979,23 +1039,23 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <div class="pd-meta-row" style="margin-bottom: 12px; background: var(--p-fill); padding: 10px 14px; border: 0.5pt solid var(--p-hair); border-radius: 4px;">
                     <div>
                         <div>Teacher: <strong style="color: var(--p-ink); font-size: 11pt;">${escapeHtml(t.name)}</strong></div>
-                        <div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Designation: <strong>${escapeHtml(t.designation || "—")}</strong> &nbsp;|&nbsp; Contact: <strong>${escapeHtml(t.phone || "—")}</strong></div>
+                        <div style="font-size: 9.5pt; color: var(--p-ink-2); margin-top: 2px;">Designation: <strong>${escapeHtml(t.designation || "—")}</strong> &nbsp;|&nbsp; Contact: <strong>${escapeHtml(t.phone || "—")}</strong></div>
                     </div>
                     <div style="text-align: right;">
                         <div>Total Duties: <strong style="color: var(--p-ink); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-size: 12pt;">${teacherDuties.length}</strong></div>
-                        ${hasRate ? `<div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Rate: BDT ${examDutyRate} &nbsp;|&nbsp; Total: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ''}
+                        ${hasRate ? `<div style="font-size: 9.5pt; color: var(--p-ink-2); margin-top: 2px;">Rate: BDT ${examDutyRate} &nbsp;|&nbsp; Total: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ''}
                     </div>
                 </div>
 
                 <table class="pd-table" style="margin-bottom: 16px;">
                     <thead>
                         <tr>
-                            <th style="width: 40px; text-align: center;">Sl.</th>
-                            <th style="width: 120px;">Exam Date</th>
-                            <th style="width: 90px; text-align: center;">Day</th>
-                            <th style="width: 150px; text-align: center;">Shift / Time</th>
+                            <th style="width: 44px; text-align: center;">Sl.</th>
+                            <th style="width: 125px;">Exam Date</th>
+                            <th style="width: 95px; text-align: center;">Day</th>
+                            <th style="width: 155px; text-align: center;">Shift / Time</th>
                             <th style="text-align: center;">Assigned Hall / Room</th>
-                            <th style="width: 110px; text-align: center;">Signature</th>
+                            <th style="width: 150px; min-width: 140px; text-align: center;">Signature</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1020,6 +1080,38 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 .pd-header-compact {
                     justify-content: center !important;
                     text-align: center !important;
+                }
+                .pd-header-compact-info h2 {
+                    font-size: 18pt !important;
+                    font-weight: 800 !important;
+                }
+                .pd-doc-title {
+                    font-size: 16.5pt !important;
+                    font-weight: 700 !important;
+                    letter-spacing: 0.5px !important;
+                }
+                .pd-doc-subtitle {
+                    font-size: 11pt !important;
+                    font-weight: 600 !important;
+                    color: var(--p-ink-2) !important;
+                    margin-top: 1.2mm !important;
+                }
+                .pd-title-accent {
+                    width: 34mm !important;
+                    height: 1.3mm !important;
+                    margin-top: 2mm !important;
+                }
+                .pd-table {
+                    font-size: 10.5pt !important;
+                }
+                .pd-table th {
+                    font-size: 10pt !important;
+                    font-weight: 800 !important;
+                    padding: 2.2mm 2.8mm !important;
+                }
+                .pd-table td {
+                    font-size: 10.5pt !important;
+                    padding: 2.2mm 2.8mm !important;
                 }
             `
         });
@@ -1062,11 +1154,48 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 ).join("<br />")
                 : "—";
 
-            const subjectText = detail.examSubjects.length > 0
-                ? detail.examSubjects.map(es => {
-                    return `${escapeHtml(es.class_name)}: ${escapeHtml(es.subject_name)}`;
-                }).join("<br />")
-                : "—";
+            // Group subjects by class name
+            const classOrder: string[] = [];
+            const subjectsByClass = new Map<string, { className: string; subjects: string[] }>();
+
+            // Preserve class order matching seatedClasses
+            detail.seatedClasses.forEach(sc => {
+                const key = sc.class_name.trim();
+                if (key && !classOrder.includes(key)) {
+                    classOrder.push(key);
+                }
+            });
+
+            // Group subjects and deduplicate
+            detail.examSubjects.forEach(es => {
+                const key = es.class_name.trim();
+                if (!subjectsByClass.has(key)) {
+                    subjectsByClass.set(key, {
+                        className: es.class_name.trim(),
+                        subjects: []
+                    });
+                    if (!classOrder.includes(key)) {
+                        classOrder.push(key);
+                    }
+                }
+                const group = subjectsByClass.get(key)!;
+                const subName = es.subject_name.trim();
+                if (subName && !group.subjects.includes(subName)) {
+                    group.subjects.push(subName);
+                }
+            });
+
+            const subjectLines: string[] = [];
+            classOrder.forEach(key => {
+                const group = subjectsByClass.get(key);
+                if (group && group.subjects.length > 0) {
+                    group.subjects.forEach(sub => {
+                        subjectLines.push(`${escapeHtml(group.className)}: ${escapeHtml(sub)}`);
+                    });
+                }
+            });
+
+            const subjectText = subjectLines.length > 0 ? subjectLines.join("<br />") : "—";
 
             const teacherList = detail.assignedTeachers.map(tid => {
                 const t = teachers.find(x => x.id === tid);
@@ -1092,7 +1221,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
                 <Select value={selectedExam} onValueChange={setSelectedExam}>
-                    <SelectTrigger className="w-full sm:w-[200px] h-9.5 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[200px] h-9.5 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
                         <SelectValue placeholder="Select Exam" />
                     </SelectTrigger>
                     <SelectContent className="rounded-md border-border shadow-md">
@@ -1101,7 +1230,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 </Select>
 
                 <Select value={selectedDate} onValueChange={setSelectedDate} disabled={!selectedExam || availableDates.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[180px] h-9.5 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[180px] h-9.5 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
                         <SelectValue placeholder="Select Date" />
                     </SelectTrigger>
                     <SelectContent className="rounded-md border-border shadow-md">
@@ -1112,7 +1241,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 </Select>
 
                 <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedDate || availableShifts.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[260px] h-9.5 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[260px] h-9.5 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
                         <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
                     <SelectContent className="rounded-md border-border shadow-md">
@@ -1130,36 +1259,23 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
                 <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap sm:flex-nowrap gap-2 items-center">
                     {selectedShift && duties.length > 0 && (
-                        <Button
-                            variant="outline"
-                            onClick={handlePrint}
-                            className="w-full sm:w-auto h-9 rounded-md font-semibold text-xs shadow-none border-border transition-all duration-200 gap-1.5"
-                        >
+                        <Button variant="outline" onClick={handlePrint} className="w-full sm:w-auto h-9 rounded-md text-xs shadow-none border-border transition-all duration-200 gap-1.5" >
                             <Printer className="h-3.5 w-3.5" /> Print Shift Duty List
                         </Button>
                     )}
                     {selectedExam && (
-                        <Button
-                            variant="outline"
-                            onClick={handlePrintTotalDutyCounts}
-                            className="w-full sm:w-auto h-9 rounded-md font-semibold text-xs shadow-none border-border transition-all duration-200 gap-1.5"
-                            title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts Report"}
-                        >
+                        <Button variant="outline" onClick={handlePrintTotalDutyCounts} className="w-full sm:w-auto h-9 rounded-md text-xs shadow-none border-border transition-all duration-200 gap-1.5" title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts Report"} >
                             <Printer className="h-3.5 w-3.5" /> {hasDutyRate ? "Print Duty Bill" : "Print Total Duties"}
                         </Button>
                     )}
-                    <Button 
-                        onClick={handleSave} 
-                        disabled={!selectedShift || saving}
-                        className="w-full sm:w-auto h-9 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-semibold text-xs shadow-none transition-all duration-200"
-                    >
+                    <Button onClick={handleSave} disabled={!selectedShift || saving} className="w-full sm:w-auto h-9 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs shadow-none transition-all duration-200" >
                         <Save className="mr-1.5 h-3.5 w-3.5" /> Save Duties
                     </Button>
                 </div>
             </div>
 
             {selectedExam && availableDates.length === 0 && schedules.length === 0 && (
-                <div className="flex items-start gap-2 p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm">
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm">
                     <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                     <span className="text-amber-700 dark:text-amber-300">
                         No exam schedule found for this exam. Please create an exam schedule with shifts first from 
@@ -1172,7 +1288,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <>
                     {/* Subject summary for this shift */}
                     {shiftSubjectsSummary.length > 0 && (
-                        <Card className="shadow-none border-border rounded-xl bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800">
+                        <Card className="shadow-none border-border rounded-lg bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800">
                             <CardContent className="py-3 px-4">
                                 <p className="text-xs font-semibold text-blue-700 dark:text-blue-300 mb-2">Subjects in this shift:</p>
                                 <div className="flex flex-wrap gap-2">
@@ -1181,7 +1297,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                             ? ` (${s.teacher_names.join(", ")})` 
                                              : "";
                                         return (
-                                            <Badge key={idx} variant="secondary" className="rounded-lg text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 border-0">
+                                            <Badge key={idx} variant="secondary" className=" text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 border-0">
                                                 {s.class_name}: {s.subject_name}{teacherSuffix}
                                             </Badge>
                                         );
@@ -1208,13 +1324,13 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                         .filter(t => !roomDutiesList.some(d => d.teacher_id === t.id));
                                         
                                     return (
-                                        <Card key={detail.room.id} className="shadow-none border-border rounded-xl">
+                                        <Card key={detail.room.id} className="shadow-none border-border rounded-lg">
                                             <CardHeader className="py-3 bg-muted/30 border-b border-border rounded-t-2xl">
                                                 <CardTitle className="text-sm">{detail.room.name}</CardTitle>
                                                 {detail.seatedClasses.length > 0 && (
                                                     <div className="flex flex-wrap gap-1 mt-1.5">
                                                         {detail.seatedClasses.map((sc, idx) => (
-                                                            <Badge key={idx} variant="outline" className="text-[10px] rounded-md border-border font-normal px-1.5 py-0">
+                                                            <Badge key={idx} variant="outline" className="text-[10px] border-border font-normal px-1.5 py-0">
                                                                 {sc.class_name}{sc.section_name ? ` (${sc.section_name})` : ""} — {sc.allocated_students} students
                                                             </Badge>
                                                         ))}
@@ -1222,16 +1338,26 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                 )}
                                                 {detail.examSubjects.length > 0 && (
                                                      <div className="flex flex-wrap gap-1 mt-1">
-                                                         {detail.examSubjects.map((es, idx) => {
-                                                             const teacherSuffix = es.teacher_names.length > 0 
-                                                                 ? ` (${es.teacher_names.join(", ")})` 
-                                                                 : "";
-                                                             return (
-                                                                 <Badge key={idx} className="text-[10px] rounded-md bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-0 font-normal px-1.5 py-0">
-                                                                     {es.class_name}: {es.subject_name}{teacherSuffix}
-                                                                 </Badge>
+                                                         {(() => {
+                                                             const grouped = new Map<string, { className: string; subjects: string[] }>();
+                                                             detail.examSubjects.forEach(es => {
+                                                                 const key = es.class_name.trim();
+                                                                 if (!grouped.has(key)) {
+                                                                     grouped.set(key, { className: es.class_name.trim(), subjects: [] });
+                                                                 }
+                                                                 const sub = es.subject_name.trim();
+                                                                 if (sub && !grouped.get(key)!.subjects.includes(sub)) {
+                                                                     grouped.get(key)!.subjects.push(sub);
+                                                                 }
+                                                             });
+                                                             return Array.from(grouped.values()).flatMap((g, idx) => 
+                                                                 g.subjects.map((sub, sIdx) => (
+                                                                     <Badge key={`${idx}-${sIdx}`} className="text-[10px] bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-0 font-normal px-1.5 py-0">
+                                                                         {g.className}: {sub}
+                                                                     </Badge>
+                                                                 ))
                                                              );
-                                                         })}
+                                                         })()}
                                                      </div>
                                                  )}
                                             </CardHeader>
@@ -1241,7 +1367,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                         const teacher = teachers.find(t => t.id === d.teacher_id);
                                                         const count = liveDutyCounts[d.teacher_id] || 0;
                                                         return (
-                                                            <Badge key={d.teacher_id} variant="secondary" className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1 rounded-md text-xs font-medium">
+                                                            <Badge key={d.teacher_id} variant="secondary" className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1 text-xs font-medium">
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => teacher && setSelectedTeacherForModal(teacher)}
@@ -1275,10 +1401,10 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                     key={`${detail.room.id}-${selectKeyRef.current}`}
                                                     onValueChange={(val) => handleAssignTeacher(detail.room.id, val)}
                                                 >
-                                                    <SelectTrigger className="h-8 text-xs rounded-lg">
+                                                    <SelectTrigger className="h-8 text-xs ">
                                                         <SelectValue placeholder="Add Teacher..." />
                                                     </SelectTrigger>
-                                                    <SelectContent className="rounded-xl">
+                                                    <SelectContent className="rounded-lg">
                                                         {availableForRoom.length === 0 ? (
                                                             <SelectItem value="_none" disabled className="text-xs text-muted-foreground">
                                                                 No available teachers
@@ -1308,7 +1434,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                         </div>
 
                         <div>
-                            <Card className="shadow-none border-border sticky top-4 rounded-xl">
+                            <Card className="shadow-none border-border sticky top-4 rounded-lg">
                                 <CardHeader className="py-3 px-4 bg-muted/30 border-b border-border rounded-t-2xl flex flex-row items-center justify-between space-y-0">
                                     <div className="space-y-0.5">
                                         <CardTitle className="text-sm font-semibold">Total Duty Counts</CardTitle>
@@ -1318,13 +1444,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                             </p>
                                         )}
                                     </div>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={handlePrintTotalDutyCounts}
-                                        className="h-7 px-2.5 text-xs font-semibold gap-1.5 rounded-lg shadow-none border-border hover:bg-background transition-colors"
-                                        title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts"}
-                                    >
+                                    <Button variant="outline" size="sm" onClick={handlePrintTotalDutyCounts} className="h-7 px-2.5 text-xs gap-1.5 shadow-none border-border hover:bg-background transition-colors" title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts"} >
                                         <Printer className="h-3.5 w-3.5" />
                                         Print
                                     </Button>
@@ -1401,20 +1521,16 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                                     <TableCell className="text-xs font-medium">
                                                                         <div className="flex items-center gap-1.5 flex-wrap">
                                                                             <span>{g.name}</span>
-                                                                            <span className="text-[9px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-1 py-0.2 rounded">
+                                                                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-1 py-0.2 rounded">
                                                                                 Guest
                                                                             </span>
                                                                         </div>
                                                                     </TableCell>
                                                                     <TableCell className="text-center">
-                                                                        <Input
-                                                                            type="number"
-                                                                            min="0"
-                                                                            value={g.duties}
-                                                                            onChange={(e) => handleUpdateGuestDuties(g.id, parseInt(e.target.value) || 0)}
-                                                                            className="h-6 w-12 mx-auto text-xs font-mono font-bold text-center bg-card rounded px-1"
-                                                                            title="Adjust duties for this exam"
-                                                                        />
+                                                                        <Input type="number" min="0" value={g.duties} onChange={(e) => handleUpdateGuestDuties(g.id, parseInt(e.target.value) || 0)}
+ className="h-6 w-12 mx-auto text-xs font-mono font-bold text-center bg-card rounded px-1"
+ title="Adjust duties for this exam"
+ />
                                                                     </TableCell>
                                                                     {hasDutyRate && (
                                                                         <TableCell className="text-right font-mono text-xs font-semibold text-foreground">
@@ -1459,7 +1575,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
             {/* Individual Teacher Duty Schedule Modal */}
             <Dialog open={!!selectedTeacherForModal} onOpenChange={(open) => !open && setSelectedTeacherForModal(null)}>
-                <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 overflow-hidden rounded-lg border-border shadow-lg">
+                <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 overflow-hidden border-border ">
                     {selectedTeacherForModal && (() => {
                         const t = selectedTeacherForModal;
                         const tDuties = getTeacherDuties(t.id);
@@ -1499,11 +1615,11 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                             <Table>
                                                 <TableHeader>
                                                     <TableRow className="bg-muted/30 hover:bg-muted/30 border-b border-border">
-                                                        <TableHead className="w-12 text-center font-bold text-xs">#</TableHead>
-                                                        <TableHead className="font-bold text-xs">Date &amp; Day</TableHead>
-                                                        <TableHead className="font-bold text-xs">Shift &amp; Time</TableHead>
-                                                        <TableHead className="text-center font-bold text-xs">Hall / Room</TableHead>
-                                                        <TableHead className="text-right font-bold text-xs pr-5">Action</TableHead>
+                                                        <TableHead className="w-12 text-center ">#</TableHead>
+                                                        <TableHead>Date &amp; Day</TableHead>
+                                                        <TableHead>Shift &amp; Time</TableHead>
+                                                        <TableHead className="text-center ">Hall / Room</TableHead>
+                                                        <TableHead className="text-right pr-5">Action</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
@@ -1530,22 +1646,19 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                                     </span>
                                                                 </TableCell>
                                                                 <TableCell className="text-center text-xs py-3">
-                                                                    <Badge variant="secondary" className="font-bold text-xs px-2.5 py-0.5 rounded-lg border border-border/50">
+                                                                    <Badge variant="secondary" className="font-bold text-xs px-2.5 py-0.5 border border-border/50">
                                                                         {d.roomName}
                                                                     </Badge>
                                                                 </TableCell>
                                                                 <TableCell className="text-right py-3 pr-5">
-                                                                    <Button
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        onClick={() => {
-                                                                            setSelectedDate(d.date);
-                                                                            setSelectedShift(`${d.startTime}||${d.endTime}`);
-                                                                            setSelectedTeacherForModal(null);
-                                                                            toast.info(`Switched to ${formatDate(d.date)} (${getShiftName(d.startTime + "||" + d.endTime)})`);
-                                                                        }}
-                                                                        className="h-8 px-3 text-xs font-semibold gap-1.5 text-primary hover:text-primary hover:bg-primary/10 border-primary/20 rounded-lg shadow-none"
-                                                                    >
+                                                                    <Button variant="outline" size="sm" onClick={() => {
+ setSelectedDate(d.date);
+ setSelectedShift(`${d.startTime}||${d.endTime}`);
+ setSelectedTeacherForModal(null);
+ toast.info(`Switched to ${formatDate(d.date)} (${getShiftName(d.startTime + "||" + d.endTime)})`);
+ }}
+ className="h-8 px-3 text-xs gap-1.5 text-primary hover:text-primary hover:bg-primary/10 border-primary/20 rounded-lg shadow-none"
+ >
                                                                         <ExternalLink className="h-3.5 w-3.5" /> Jump to Shift
                                                                     </Button>
                                                                 </TableCell>
@@ -1559,21 +1672,14 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                 </div>
 
                                 <div className="p-4 px-5 bg-muted/40 border-t border-border flex items-center justify-between">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={tDuties.length === 0}
-                                        onClick={() => handlePrintTeacherDutySlip(t)}
-                                        className="rounded-xl font-semibold gap-2 shadow-none h-9 px-4"
-                                    >
+                                    <Button variant="outline" size="sm" disabled={tDuties.length === 0} onClick={() => handlePrintTeacherDutySlip(t)}
+ className=" gap-2 shadow-none h-9 px-4"
+ >
                                         <Printer className="h-4 w-4" /> Print Duty Slip
                                     </Button>
-                                    <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        onClick={() => setSelectedTeacherForModal(null)}
-                                        className="rounded-xl px-5 font-semibold shadow-none h-9"
-                                    >
+                                    <Button variant="secondary" size="sm" onClick={() => setSelectedTeacherForModal(null)}
+ className="px-5 shadow-none h-9"
+ >
                                         Close
                                     </Button>
                                 </div>

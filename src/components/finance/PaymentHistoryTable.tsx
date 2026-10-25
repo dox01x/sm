@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { formatTaka } from "@/lib/finance-utils";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Printer, Search, Ban } from "lucide-react";
@@ -66,17 +67,14 @@ export function PaymentHistoryTable({
       <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by receipt no, student, roll..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 rounded-md bg-card border border-input shadow-xs h-9 text-xs sm:text-sm"
-          />
+          <Input placeholder="Search by receipt no, student, roll..." value={search} onChange={(e) => setSearch(e.target.value)}
+ className="pl-9 bg-card border border-input shadow-xs h-9 text-xs sm:text-sm"
+ />
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-44 rounded-md bg-card border border-input shadow-xs h-9 text-xs sm:text-sm">
+            <SelectTrigger className="w-full sm:w-44 bg-card border border-input shadow-xs h-9 text-xs sm:text-sm">
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
             <SelectContent className="rounded-lg border-border shadow-md">
@@ -92,7 +90,7 @@ export function PaymentHistoryTable({
       <div className="hidden md:block overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="text-xs uppercase bg-muted/50 text-muted-foreground border-b border-border">
+                        <thead className="text-[13px] bg-[#F1EEE7] text-[#66706B] border-b border-[#E3DFD6]">
               <tr>
                 <th className="px-4 py-3 font-semibold">Receipt No</th>
                 <th className="px-4 py-3 font-semibold">Student</th>
@@ -149,28 +147,35 @@ export function PaymentHistoryTable({
                           : "N/A"}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <PaymentStatusBadge status={isVoid ? "FAILED" : "SUCCESS"} />
+                        {isVoid ? (
+                          <Badge variant="outline" className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium border-border bg-muted text-muted-foreground" >
+                            <Ban className="w-3.5 h-3.5 mr-1" />
+                            Voided
+                          </Badge>
+                        ) : (
+                          <PaymentStatusBadge status="SUCCESS" />
+                        )}
                       </td>
                       {showActions && (
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-2.5 rounded-lg text-xs gap-1.5"
-                              onClick={() => onViewReceipt(p)}
-                            >
+ size="sm"
+ variant="outline"
+ className="h-8 px-2.5 rounded-lg text-xs gap-1.5"
+ onClick={() => onViewReceipt(p)}
+ >
                               <Printer className="w-3.5 h-3.5" />
                               Receipt
                             </Button>
                             {!isVoid && onVoidPayment && (
                               <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-8 px-2 rounded-lg text-xs text-destructive hover:bg-destructive/10"
-                                onClick={() => onVoidPayment(p)}
-                                title="Void / Cancel Payment"
-                              >
+ size="sm"
+ variant="ghost"
+ className="h-8 px-2 rounded-lg text-xs text-destructive hover:bg-destructive/10"
+ onClick={() => onVoidPayment(p)}
+ title="Void / Cancel Payment"
+ >
                                 <Ban className="w-3.5 h-3.5" />
                               </Button>
                             )}
@@ -213,7 +218,14 @@ export function PaymentHistoryTable({
                         {p.class_name} {p.section ? `(${p.section})` : ""} {p.roll ? `• Roll: ${p.roll}` : ""}
                       </div>
                     </div>
-                    <PaymentStatusBadge status={isVoid ? "FAILED" : "SUCCESS"} />
+                    {isVoid ? (
+                      <Badge variant="outline" className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium border-border bg-muted text-muted-foreground" >
+                        <Ban className="w-3.5 h-3.5 mr-1" />
+                        Voided
+                      </Badge>
+                    ) : (
+                      <PaymentStatusBadge status="SUCCESS" />
+                    )}
                   </div>
 
                   <div className="flex justify-between items-center text-sm pt-2 border-t border-border/50">
@@ -228,21 +240,21 @@ export function PaymentHistoryTable({
                   {showActions && (
                     <div className="flex items-center gap-2 pt-2">
                       <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full rounded-md text-xs gap-1.5"
-                        onClick={() => onViewReceipt(p)}
-                      >
+ size="sm"
+ variant="outline"
+ className="w-full rounded-md text-xs gap-1.5"
+ onClick={() => onViewReceipt(p)}
+ >
                         <Printer className="w-3.5 h-3.5" />
                         View Receipt
                       </Button>
                       {!isVoid && onVoidPayment && (
                         <Button
-                          size="sm"
-                          variant="ghost"
-                          className="rounded-md text-xs text-destructive hover:bg-destructive/10"
-                          onClick={() => onVoidPayment(p)}
-                        >
+ size="sm"
+ variant="ghost"
+ className="rounded-md text-xs text-destructive hover:bg-destructive/10"
+ onClick={() => onVoidPayment(p)}
+ >
                           <Ban className="w-3.5 h-3.5" />
                         </Button>
                       )}

@@ -1,6 +1,7 @@
 // API route: GET teacher schedule — fetches all routine entries for a specific teacher
 import { requireAuth } from "@/lib/api-auth";
 import { TEACHER_COLUMNS } from "@/lib/supabase/select-columns";
+import { isUuid } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +12,15 @@ export async function GET(request: NextRequest) {
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
-        const { searchParams } = new URL(request.url);
-        const teacherId = searchParams.get("teacher_id");
+    const { searchParams } = new URL(request.url);
+    const teacherId = searchParams.get("teacher_id");
 
-        if (!teacherId) {
-            return NextResponse.json({ success: false, error: "Missing teacher_id parameter" }, { status: 400 });
-        }
+    if (!teacherId) {
+      return NextResponse.json({ success: false, error: "Missing teacher_id parameter" }, { status: 400 });
+    }
+    if (!isUuid(teacherId)) {
+      return NextResponse.json({ success: false, error: "Invalid teacher_id" }, { status: 400 });
+    }
 
         // Get teacher info
         const { data: teacher, error: teacherError } = await supabase
@@ -43,19 +47,20 @@ export async function GET(request: NextRequest) {
             .order("day_of_week")
             .order("start_time");
 
-        if (entriesError) {
-            return NextResponse.json({ success: false, error: entriesError.message }, { status: 500 });
-        }
-
-        return NextResponse.json({
-            success: true,
-            data: {
-                teacher,
-                entries: entries || [],
-            },
-        });
-    } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+    if (entriesError) {
+      console.error("GET /api/administration/routine/by-teacher failed:", entriesError);
+      return NextResponse.json({ success: false, error: "Failed to load teacher schedule" }, { status: 500 });
     }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        teacher,
+        entries: entries || [],
+      },
+    });
+  } catch (err: unknown) {
+    console.error("GET /api/administration/routine/by-teacher error:", err);
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+  }
 }

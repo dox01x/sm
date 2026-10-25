@@ -17,9 +17,10 @@ export async function GET() {
             .limit(1)
             .maybeSingle();
 
-        if (error) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-        }
+    if (error) {
+      console.error("GET /api/administration/routine/settings failed:", error);
+      return NextResponse.json({ success: false, error: "Failed to load routine settings" }, { status: 500 });
+    }
 
         if (!data) {
             return NextResponse.json({
@@ -80,29 +81,35 @@ export async function PUT(request: NextRequest) {
             updated_at: new Date().toISOString(),
         };
 
-        let result;
-        if (existing) {
-            const { data, error } = await supabase
-                .from("routine_settings")
-                .update(updateData)
-                .eq("id", existing.id)
-                .select(ROUTINE_SETTINGS_COLUMNS)
-                .single();
-            if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-            result = data;
-        } else {
-            const { data, error } = await supabase
-                .from("routine_settings")
-                .insert(updateData)
-                .select(ROUTINE_SETTINGS_COLUMNS)
-                .single();
-            if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-            result = data;
-        }
-
-        return NextResponse.json({ success: true, data: result });
-    } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+    let result;
+    if (existing) {
+      const { data, error } = await supabase
+        .from("routine_settings")
+        .update(updateData)
+        .eq("id", existing.id)
+        .select(ROUTINE_SETTINGS_COLUMNS)
+        .single();
+      if (error) {
+        console.error("PUT /api/administration/routine/settings update failed:", error);
+        return NextResponse.json({ success: false, error: "Failed to save routine settings" }, { status: 500 });
+      }
+      result = data;
+    } else {
+      const { data, error } = await supabase
+        .from("routine_settings")
+        .insert(updateData)
+        .select(ROUTINE_SETTINGS_COLUMNS)
+        .single();
+      if (error) {
+        console.error("PUT /api/administration/routine/settings insert failed:", error);
+        return NextResponse.json({ success: false, error: "Failed to save routine settings" }, { status: 500 });
+      }
+      result = data;
     }
+
+    return NextResponse.json({ success: true, data: result });
+  } catch (err: unknown) {
+    console.error("PUT /api/administration/routine/settings error:", err);
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+  }
 }

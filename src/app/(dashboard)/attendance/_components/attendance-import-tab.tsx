@@ -232,31 +232,26 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Google Sheet ID or URL</Label>
-                    <Input
-                        value={sheetId}
-                        onChange={(e) => setSheetId(extractGoogleSheetId(e.target.value))}
-                        placeholder="Paste Sheet URL or ID..."
-                        className="h-9 rounded-md bg-background border border-input text-sm text-foreground shadow-xs"
-                    />
+                    <Input value={sheetId} onChange={(e) => setSheetId(extractGoogleSheetId(e.target.value))}
+ placeholder="Paste Sheet URL or ID..."
+ className="h-9 bg-background border border-input text-sm text-foreground shadow-xs"
+ />
                 </div>
                 <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Range</Label>
-                    <Input
-                        value={range}
-                        onChange={(e) => setRange(e.target.value)}
-                        placeholder="e.g. Sheet1!A1:AG60"
-                        className="h-9 rounded-md bg-background border border-input text-sm text-foreground shadow-xs"
-                    />
+                    <Input value={range} onChange={(e) => setRange(e.target.value)}
+ placeholder="e.g. Sheet1!A1:AG60"
+ className="h-9 bg-background border border-input text-sm text-foreground shadow-xs"
+ />
                 </div>
             </div>
 
             {/* Import Button */}
             <div className="flex items-center gap-3">
-                <Button
-                    onClick={() => void handleImport(false)}
-                    disabled={importing || !sheetId.trim() || !range.trim()}
-                    className="h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs px-5"
-                >
+                <Button onClick={() => void handleImport(false)}
+ disabled={importing || !sheetId.trim() || !range.trim()}
+ className="h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs px-5"
+ >
                     {importing ? (
                         <>
                             <Loader2 size={15} strokeWidth={2} className="mr-1.5 animate-spin" />
@@ -304,13 +299,10 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                         <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Interval (sec)</Label>
-                            <Input
-                                type="number"
-                                value={syncIntervalSec}
-                                onChange={(e) => setSyncIntervalSec(Math.max(10, Number(e.target.value)))}
-                                min={10}
-                                className="h-9 rounded-md bg-background border border-input text-sm text-foreground shadow-xs"
-                            />
+                            <Input type="number" value={syncIntervalSec} onChange={(e) => setSyncIntervalSec(Math.max(10, Number(e.target.value)))}
+ min={10}
+ className="h-9 bg-background border border-input text-sm text-foreground shadow-xs"
+ />
                         </div>
                         <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Status</Label>
@@ -369,7 +361,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                         {(lastImport.detected_dates || []).length > 10 ? "…" : ""}
                     </div>
                     {lastImport.warnings?.length > 0 && (
-                        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-2 shadow-none">
+                        <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 space-y-2 shadow-none">
                             <p className="text-xs font-bold text-red-800 flex items-center gap-2">
                                 <AlertCircle size={16} strokeWidth={2} className="text-red-600" />
                                 Warnings ({lastImport.warnings.length})

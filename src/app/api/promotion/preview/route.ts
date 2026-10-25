@@ -12,8 +12,9 @@ export async function GET() {
         const { data, error } = await supabase.rpc("preview_yearly_promotion");
 
         if (error) {
+            console.error("preview_yearly_promotion RPC failed:", error);
             return NextResponse.json(
-                { success: false, error: error.message },
+                { success: false, error: "Failed to load promotion preview" },
                 { status: 500 }
             );
         }
@@ -29,8 +30,9 @@ export async function GET() {
 
         return NextResponse.json({ success: true, data: result });
     } catch (err: unknown) {
+        console.error("GET /api/promotion/preview error:", err);
         return NextResponse.json(
-            { success: false, error: err instanceof Error ? err.message : "Preview failed" },
+            { success: false, error: "Preview failed" },
             { status: 500 }
         );
     }

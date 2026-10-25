@@ -236,18 +236,18 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
                     <Badge variant="secondary">{entries.length} classes/week</Badge>
                     {conflicts.size > 0 && (
                         <Badge variant="destructive" className="gap-1">
-                            <Warning size={12} strokeWidth={1.5} className=" " />
+                            <Warning size={12} strokeWidth={1.5} />
                             {conflicts.size} conflicts
                         </Badge>
                     )}
                     {warnings.size > 0 && (
                         <Badge variant="secondary" className="gap-1 bg-amber-500 text-white hover:bg-amber-600 border-none">
-                            <Warning size={12} strokeWidth={1.5} className=" " />
+                            <Warning size={12} strokeWidth={1.5} />
                             {warnings.size} warnings
                         </Badge>
                     )}
                     <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-                        <Printer size={16} strokeWidth={1.5} className=" " />
+                        <Printer size={16} strokeWidth={1.5} />
                         Print
                     </Button>
                 </div>

@@ -24,7 +24,7 @@ export default function StudentDemographicsReportPage() {
         setLoading(true);
         const supabase = createClient();
         const [{ data: cData }, { count }] = await Promise.all([
-          supabase.from("classes").select("*, students(id)"),
+          supabase.from("classes").select("*, students(count)"),
           supabase.from("students").select("*", { count: "exact", head: true }),
         ]);
 
@@ -46,11 +46,11 @@ export default function StudentDemographicsReportPage() {
       <tr>
         <td class="pd-text-center pd-mono" style="width: 14mm;">${idx + 1}</td>
         <td style="font-weight: 600;">${escapeHtml(cls.name)}</td>
-        <td class="pd-num pd-mono" style="font-weight: 700; width: 35mm;">${cls.students?.length || 0}</td>
+        <td class="pd-num pd-mono" style="font-weight: 700; width: 35mm;">${cls.students?.[0]?.count || 0}</td>
       </tr>
     `).join("");
 
-    const totalStudents = classes.reduce((sum, c) => sum + (c.students?.length || 0), 0);
+    const totalStudents = classes.reduce((sum, c) => sum + (c.students?.[0]?.count || 0), 0);
 
     const body = `
       ${renderCompactHeader(school)}
@@ -101,10 +101,10 @@ export default function StudentDemographicsReportPage() {
         subtitle="Institutional enrollment statistics, grade distributions, and cohort capacity utilization."
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handlePrintReport} disabled={loading || classes.length === 0} className="gap-1.5 font-semibold">
+            <Button variant="outline" size="sm" onClick={handlePrintReport} disabled={loading || classes.length === 0} className="gap-1.5 ">
               <Printer className="w-4 h-4" /> Print Report
             </Button>
-            <Button asChild variant="outline" size="sm" className="gap-1.5 font-semibold">
+            <Button asChild variant="outline" size="sm" className="gap-1.5 ">
               <Link href="/reports">
                 <ArrowLeft className="w-4 h-4" /> All Reports
               </Link>
@@ -114,9 +114,9 @@ export default function StudentDemographicsReportPage() {
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="border-border shadow-xs rounded-xl">
+        <Card className="border-border rounded-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <Users className="w-4 h-4 text-primary" /> Total Enrolled Students
             </CardTitle>
           </CardHeader>
@@ -128,9 +128,9 @@ export default function StudentDemographicsReportPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-xs rounded-xl">
+        <Card className="border-border rounded-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <Building2 className="w-4 h-4 text-primary" /> Academic Grades Configured
             </CardTitle>
           </CardHeader>
@@ -143,7 +143,7 @@ export default function StudentDemographicsReportPage() {
         </Card>
       </div>
 
-      <Card className="border-border shadow-xs rounded-xl overflow-hidden">
+      <Card className="border-border rounded-lg overflow-hidden">
         <CardHeader className="bg-muted/30 border-b border-border py-3 px-5">
           <CardTitle className="text-sm font-bold text-foreground">Class-wise Enrollment Distribution</CardTitle>
           <CardDescription className="text-xs text-muted-foreground">Roster sizes breakdown by grade</CardDescription>
@@ -152,9 +152,9 @@ export default function StudentDemographicsReportPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
-                <TableHead className="text-xs font-semibold text-muted-foreground px-5">Grade / Class</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground text-center px-5">Enrolled Students</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground text-right px-5">Action</TableHead>
+                <TableHead className=" px-5">Grade / Class</TableHead>
+                <TableHead className=" text-center px-5">Enrolled Students</TableHead>
+                <TableHead className=" text-right px-5">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -167,10 +167,10 @@ export default function StudentDemographicsReportPage() {
                   <TableRow key={cls.id} className="border-border hover:bg-muted/30">
                     <TableCell className="font-semibold text-xs text-foreground px-5">{cls.name}</TableCell>
                     <TableCell className="text-center font-mono font-bold text-xs text-primary px-5">
-                      {cls.students?.length || 0}
+                      {cls.students?.[0]?.count || 0}
                     </TableCell>
                     <TableCell className="text-right px-5">
-                      <Button asChild variant="ghost" size="sm" className="h-7 text-xs font-semibold text-primary">
+                      <Button asChild variant="ghost" size="sm" className="h-7 text-xs text-primary">
                         <Link href={`/classes/${cls.id}`}>
                           View Roster →
                         </Link>

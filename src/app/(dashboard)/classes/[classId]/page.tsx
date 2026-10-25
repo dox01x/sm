@@ -72,8 +72,8 @@ export default function ClassDetailPage({
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="h-10 w-48 bg-muted animate-pulse rounded-xl" />
-        <div className="h-48 bg-muted animate-pulse rounded-xl" />
+        <div className="h-10 w-48 bg-muted animate-pulse rounded-lg" />
+        <div className="h-48 bg-muted animate-pulse rounded-lg" />
       </div>
     );
   }
@@ -82,7 +82,7 @@ export default function ClassDetailPage({
     return (
       <div className="text-center py-16 space-y-4">
         <h2 className="text-lg font-bold text-foreground">Class Record Not Found</h2>
-        <Button asChild variant="outline" className="rounded-xl">
+        <Button asChild variant="outline">
           <Link href="/classes">
             <ArrowLeft className="w-4 h-4 mr-2" /> Return to Classes
           </Link>
@@ -98,7 +98,7 @@ export default function ClassDetailPage({
         title={cls.name}
         subtitle={`Grade Level ${cls.numeric_value || '—'} • ${sections.length} active sections • ${students.length} enrolled students`}
         actions={
-          <Button asChild variant="outline" size="sm" className="rounded-xl gap-1.5 font-semibold">
+          <Button asChild variant="outline" size="sm" className=" gap-1.5 ">
             <Link href="/classes">
               <ArrowLeft className="w-4 h-4" /> All Classes
             </Link>
@@ -108,9 +108,9 @@ export default function ClassDetailPage({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Sections Card */}
-        <Card className="md:col-span-1 rounded-xl border-border shadow-xs overflow-hidden">
+        <Card className="md:col-span-1 rounded-lg border-border overflow-hidden">
           <CardHeader className="bg-muted/30 border-b border-border py-3 px-4">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <Layers className="w-4 h-4 text-primary" /> Active Sections ({sections.length})
             </CardTitle>
           </CardHeader>
@@ -131,12 +131,12 @@ export default function ClassDetailPage({
         </Card>
 
         {/* Enrolled Students */}
-        <Card className="md:col-span-2 rounded-xl border-border shadow-xs overflow-hidden">
+        <Card className="md:col-span-2 rounded-lg border-border overflow-hidden">
           <CardHeader className="bg-muted/30 border-b border-border py-3 px-5 flex flex-row items-center justify-between">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <Users className="w-4 h-4 text-primary" /> Enrolled Students ({students.length})
             </CardTitle>
-            <Button asChild variant="ghost" size="sm" className="text-xs text-primary font-semibold h-7">
+            <Button asChild variant="ghost" size="sm" className="text-xs text-primary h-7">
               <Link href={`/students?classId=${cls.id}`}>
                 Manage in Directory →
               </Link>

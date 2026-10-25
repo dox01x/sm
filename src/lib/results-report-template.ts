@@ -81,7 +81,7 @@ export interface PrintReportMeta {
  */
 function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
   return `
-    @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap');
+    @import url('/fonts/source-sans-3.css');
 
     @page {
       size: A4 ${orientation};
@@ -398,9 +398,7 @@ export function generateStudentFailureReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Student Failure Breakdown — ${escapeHtml(meta.className)} — ${escapeHtml(meta.examName)}</title>
         <style>
@@ -474,9 +472,7 @@ export function generateSubjectDifficultyReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Subject Failure Analytics — ${escapeHtml(meta.className)}</title>
         <style>
@@ -593,9 +589,7 @@ export function generateComprehensiveAnalyticsReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Comprehensive Examination Analytics — ${escapeHtml(meta.className)}</title>
         <style>
@@ -709,9 +703,7 @@ export function generateSubjectFailedStudentsHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Failed Students List — ${escapeHtml(subject.subjectName)}</title>
         <style>
@@ -789,9 +781,7 @@ export function generateGpaDistributionReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Grade & GPA Distribution — ${escapeHtml(meta.className)}</title>
         <style>
@@ -945,9 +935,7 @@ export function generateRemedialRosterReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Remedial Action Roster — ${escapeHtml(meta.className)}</title>
         <style>
@@ -1040,9 +1028,7 @@ export function generateSectionBenchmarkReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Section Benchmark — ${escapeHtml(meta.className)}</title>
         <style>
@@ -1149,9 +1135,7 @@ export function generateMeritExcellenceReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8">
         <title>Merit & Academic Excellence — ${escapeHtml(meta.className)}</title>
         <style>
@@ -1254,9 +1238,7 @@ export function generateLongitudinalGrowthReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8" />
         <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Longitudinal Growth</title>
         <style>
@@ -1354,9 +1336,7 @@ export function generateMarginalPassReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8" />
         <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Marginal Pass Trajectory</title>
         <style>
@@ -1466,9 +1446,7 @@ export function generateDeterioratingFailuresReportHtml(
     <!DOCTYPE html>
     <html>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+        <link href="/fonts/source-sans-3.css" rel="stylesheet">
         <meta charset="utf-8" />
         <title>${escapeHtml(meta.schoolInfo?.name || "School")} - Deteriorating Failures Trajectory</title>
         <style>

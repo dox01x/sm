@@ -55,14 +55,19 @@ export function RoomsTab() {
                 .select("id, name, capacity, tables_count, seats_per_table, order_index")
                 .order("order_index");
             if (error) throw error;
-            const r = (data || []).map((row) => ({
-                id: row.id,
-                name: row.name,
-                capacity: row.capacity,
-                tables_count: row.tables_count ?? 0,
-                seats_per_table: row.seats_per_table ?? 2,
-                order_index: row.order_index ?? 0,
-            }));
+            const r = (data || []).map((row) => {
+                const tables = Number(row.tables_count) || 0;
+                const seats = Number(row.seats_per_table) || 2;
+                const capacity = tables > 0 ? tables * seats : (Number(row.capacity) || 0);
+                return {
+                    id: row.id,
+                    name: row.name,
+                    capacity,
+                    tables_count: tables,
+                    seats_per_table: seats,
+                    order_index: row.order_index ?? 0,
+                };
+            });
             setRooms(r);
         } catch {
             toast.error("Failed to load rooms");
@@ -174,31 +179,24 @@ export function RoomsTab() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-lg border border-border">
                 <div className="relative w-full max-w-xs sm:w-64">
                     <Search size={14} className="absolute left-3 top-2.5 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Search rooms..."
-                        className="pl-9 h-9 text-xs rounded-md bg-muted/40 border-border/80"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+                    <Input type="search" placeholder="Search rooms..." className="pl-9 h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ />
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-center">
-                    <Button
-                        className="bg-primary text-primary-foreground font-medium text-xs rounded-md hover:bg-primary/90 h-9 px-4 shadow-none gap-1.5"
-                        onClick={() => {
-                            setRoomForm({
-                                id: "",
-                                name: "",
-                                capacity: 40,
-                                tables_count: 20,
-                                seats_per_table: 2,
-                                order_index: rooms.length + 1,
-                            });
-                            setFormError("");
-                            setRoomDialogOpen(true);
-                        }}
-                    >
+                    <Button className="bg-primary text-primary-foreground font-medium text-xs rounded-md hover:bg-primary/90 h-9 px-4 shadow-none gap-1.5" onClick={() => {
+ setRoomForm({
+ id: "",
+ name: "",
+ capacity: 40,
+ tables_count: 20,
+ seats_per_table: 2,
+ order_index: rooms.length + 1,
+ });
+ setFormError("");
+ setRoomDialogOpen(true);
+ }}
+ >
                         <Plus size={15} /> Add Room
                     </Button>
                 </div>
@@ -259,7 +257,7 @@ export function RoomsTab() {
             ) : (
                 <Card className="rounded-lg shadow-none border-border bg-card overflow-hidden">
                     <CardHeader className="py-3 px-4 bg-muted/20 border-b border-border flex flex-row items-center justify-between">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                        <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                             <Building2 size={14} className="text-primary" /> Exam Halls &amp; Classrooms
                         </CardTitle>
                         <Badge variant="secondary" className="text-[10px] font-bold">
@@ -271,13 +269,13 @@ export function RoomsTab() {
                             <Table>
                                 <TableHeader>
                                     <TableRow className="bg-muted/30 hover:bg-muted/30">
-                                        <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground w-12 text-center">#</TableHead>
-                                        <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Room Name</TableHead>
-                                        <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground text-center">Tables / Benches</TableHead>
-                                        <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground text-center">Seats / Table</TableHead>
-                                        <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground text-center">Total Capacity</TableHead>
-                                        <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground text-center">Sort Order</TableHead>
-                                        <TableHead className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground text-right w-24">Actions</TableHead>
+                                        <TableHead className=" w-12 text-center">#</TableHead>
+                                        <TableHead>Room Name</TableHead>
+                                        <TableHead className=" text-center">Tables / Benches</TableHead>
+                                        <TableHead className=" text-center">Seats / Table</TableHead>
+                                        <TableHead className=" text-center">Total Capacity</TableHead>
+                                        <TableHead className=" text-center">Sort Order</TableHead>
+                                        <TableHead className=" text-right w-24">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -297,7 +295,7 @@ export function RoomsTab() {
                                             </TableCell>
                                             <TableCell className="text-center">
                                                 <Badge variant="outline" className="font-mono text-xs font-bold border-primary/30 text-primary">
-                                                    {room.capacity} seats
+                                                    {(room.tables_count > 0 ? room.tables_count * room.seats_per_table : room.capacity)} seats
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-center font-mono text-xs text-muted-foreground">
@@ -305,31 +303,26 @@ export function RoomsTab() {
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex items-center justify-end gap-1">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-                                                        onClick={() => {
-                                                            setRoomForm({
-                                                                id: room.id,
-                                                                name: room.name,
-                                                                capacity: room.capacity,
-                                                                tables_count: room.tables_count ?? 20,
-                                                                seats_per_table: room.seats_per_table ?? 2,
-                                                                order_index: room.order_index ?? 1,
-                                                            });
-                                                            setFormError("");
-                                                            setRoomDialogOpen(true);
-                                                        }}
-                                                    >
+                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" onClick={() => {
+ const computedCap = room.tables_count > 0
+ ? room.tables_count * (room.seats_per_table || 2)
+ : room.capacity;
+ setRoomForm({
+ id: room.id,
+ name: room.name,
+ capacity: computedCap,
+ tables_count: room.tables_count ?? 20,
+ seats_per_table: room.seats_per_table ?? 2,
+ order_index: room.order_index ?? 1,
+ });
+ setFormError("");
+ setRoomDialogOpen(true);
+ }}
+ >
                                                         <Pencil size={13} />
                                                     </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-                                                        onClick={() => setConfirmDeleteState({ open: true, room })}
-                                                    >
+                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDeleteState({ open: true, room })}
+ >
                                                         <Trash size={13} />
                                                     </Button>
                                                 </div>
@@ -345,7 +338,7 @@ export function RoomsTab() {
 
             {/* Dialog: Add/Edit Room */}
             <Dialog open={roomDialogOpen} onOpenChange={setRoomDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Building2 size={18} className="text-primary" />
@@ -365,74 +358,60 @@ export function RoomsTab() {
                     >
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">Room Name / Number *</Label>
-                            <Input
-                                value={roomForm.name}
-                                onChange={(e) => {
-                                    setRoomForm((p) => ({ ...p, name: e.target.value }));
-                                    if (formError) setFormError("");
-                                }}
-                                placeholder="e.g. Room 101, Main Auditorium, Hall A"
-                                className="rounded-md h-9 text-xs font-medium"
-                            />
+                            <Input value={roomForm.name} onChange={(e) => {
+ setRoomForm((p) => ({ ...p, name: e.target.value }));
+ if (formError) setFormError("");
+ }}
+ placeholder="e.g. Room 101, Main Auditorium, Hall A"
+ className=" h-9 text-xs font-medium"
+ />
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Number of Tables</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    value={roomForm.tables_count}
-                                    onChange={(e) =>
-                                        setRoomForm((p) => ({
-                                            ...p,
-                                            tables_count: parseInt(e.target.value, 10) || 0,
-                                        }))
-                                    }
-                                    placeholder="20"
-                                    className="rounded-md h-9 text-xs font-medium"
-                                />
+                                <Input type="number" min="0" value={roomForm.tables_count} onChange={(e) =>
+ setRoomForm((p) => ({
+ ...p,
+ tables_count: parseInt(e.target.value, 10) || 0,
+ }))
+ }
+ placeholder="20"
+ className=" h-9 text-xs font-medium"
+ />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Seats per Table</Label>
-                                <Input
-                                    type="number"
-                                    min="1"
-                                    value={roomForm.seats_per_table}
-                                    onChange={(e) =>
-                                        setRoomForm((p) => ({
-                                            ...p,
-                                            seats_per_table: parseInt(e.target.value, 10) || 1,
-                                        }))
-                                    }
-                                    placeholder="2"
-                                    className="rounded-md h-9 text-xs font-medium"
-                                />
+                                <Input type="number" min="1" value={roomForm.seats_per_table} onChange={(e) =>
+ setRoomForm((p) => ({
+ ...p,
+ seats_per_table: parseInt(e.target.value, 10) || 1,
+ }))
+ }
+ placeholder="2"
+ className=" h-9 text-xs font-medium"
+ />
                             </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Total Capacity</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    value={
-                                        roomForm.tables_count > 0
-                                            ? roomForm.tables_count * roomForm.seats_per_table
-                                            : roomForm.capacity
-                                    }
-                                    onChange={(e) =>
-                                        setRoomForm((p) => ({
-                                            ...p,
-                                            capacity: parseInt(e.target.value, 10) || 0,
-                                        }))
-                                    }
-                                    disabled={roomForm.tables_count > 0}
-                                    className={`rounded-md h-9 text-xs font-medium ${
-                                        roomForm.tables_count > 0 ? "bg-muted text-muted-foreground font-semibold" : ""
-                                    }`}
-                                />
+                                <Input type="number" min="0" value={ roomForm.tables_count > 0
+ ? roomForm.tables_count * roomForm.seats_per_table
+ : roomForm.capacity
+ }
+ onChange={(e) =>
+ setRoomForm((p) => ({
+ ...p,
+ capacity: parseInt(e.target.value, 10) || 0,
+ }))
+ }
+ disabled={roomForm.tables_count > 0}
+ className={` h-9 text-xs font-medium ${
+ roomForm.tables_count > 0 ? "bg-muted text-muted-foreground font-semibold" : ""
+ }`}
+ />
                                 {roomForm.tables_count > 0 && (
                                     <span className="text-[10px] text-muted-foreground italic">
                                         Calculated: {roomForm.tables_count} × {roomForm.seats_per_table}
@@ -441,18 +420,15 @@ export function RoomsTab() {
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Sort Order</Label>
-                                <Input
-                                    type="number"
-                                    value={roomForm.order_index}
-                                    onChange={(e) =>
-                                        setRoomForm((p) => ({
-                                            ...p,
-                                            order_index: parseInt(e.target.value, 10) || 0,
-                                        }))
-                                    }
-                                    placeholder="1"
-                                    className="rounded-md h-9 text-xs font-medium"
-                                />
+                                <Input type="number" value={roomForm.order_index} onChange={(e) =>
+ setRoomForm((p) => ({
+ ...p,
+ order_index: parseInt(e.target.value, 10) || 0,
+ }))
+ }
+ placeholder="1"
+ className=" h-9 text-xs font-medium"
+ />
                             </div>
                         </div>
 
@@ -462,19 +438,11 @@ export function RoomsTab() {
 
                         <DialogFooter className="gap-2 pt-2">
                             <DialogClose asChild>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="rounded-md text-xs font-medium h-9"
-                                >
+                                <Button type="button" variant="outline" className="rounded-md text-xs font-medium h-9" >
                                     Cancel
                                 </Button>
                             </DialogClose>
-                            <Button
-                                type="submit"
-                                disabled={submitting}
-                                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md font-medium text-xs shadow-none h-9"
-                            >
+                            <Button type="submit" disabled={submitting} className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md font-medium text-xs shadow-none h-9" >
                                 {submitting ? "Saving..." : roomForm.id ? "Update Room" : "Save Room"}
                             </Button>
                         </DialogFooter>

@@ -47,15 +47,32 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
             : Promise.resolve({ data: null }),
     ]);
 
-    const classes = (classesRes.data ?? []) as Class[];
-    const allSections = (sectionsRes.data ?? []) as Section[];
+  const classes = (classesRes.data ?? []) as Class[];
+  const allSections = (sectionsRes.data ?? []) as Section[];
 
-    const selectedClass = classes.find((c) => c.id === sp.classId) ?? classes[0] ?? null;
-    const sections = selectedClass
-        ? allSections.filter((s) => s.class_id === selectedClass.id)
-        : [];
-    const selectedSection =
-        sections.find((s) => s.id === sp.sectionId) ?? sections[0] ?? null;
+  const needsSmartDefault = !sp.classId || !sp.sectionId;
+  const enrollments = needsSmartDefault
+    ? (((await supabase.from("students").select("class_id, section_id")).data ?? []) as {
+        class_id: string | null;
+        section_id: string | null;
+      }[])
+    : [];
+
+  const defaultClass =
+    classes.find((c) => enrollments.some((e) => e.class_id === c.id)) ?? classes[0] ?? null;
+  const selectedClass = sp.classId
+    ? classes.find((c) => c.id === sp.classId) ?? defaultClass
+    : defaultClass;
+  const sections = selectedClass
+    ? allSections.filter((s) => s.class_id === selectedClass.id)
+    : [];
+  const defaultSection =
+    sections.find((s) =>
+      enrollments.some((e) => e.class_id === selectedClass?.id && e.section_id === s.id),
+    ) ?? sections[0] ?? null;
+  const selectedSection = sp.sectionId
+    ? sections.find((s) => s.id === sp.sectionId) ?? defaultSection
+    : defaultSection;
 
     let students: Student[] = [];
     let totalCount = 0;

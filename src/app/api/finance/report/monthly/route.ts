@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/api-auth';
 import { ApiResponse, MonthlyReport } from '@/types/finance';
 import { roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
+import { fetchAllPages } from '@/lib/supabase/fetch-all';
 
 interface CategoryAmountRow {
   category: string;
@@ -22,14 +23,14 @@ interface TuitionPaymentRow {
   amount_due: number;
   amount_paid: number;
   fee_type: string;
-  fee_details?: { type: string; amount?: number }[] | null;
-  status?: string;
-  note?: string;
-  void_reason?: string;
+  fee_details?: unknown;
+  status?: string | null;
+  note?: string | null;
+  void_reason?: string | null;
 }
 
 interface SalaryPaymentRow {
-  net_salary: number;
+  net_salary: number | null;
 }
 
 
@@ -56,26 +57,45 @@ export async function GET(request: Request) {
       feesRes,
       stdsRes
     ] = await Promise.all([
-      supabase.from('income_entries').select('category, amount').match({ month, year }),
-      supabase.from('expense_entries').select('category, amount').match({ month, year }),
-      supabase.from('salary_payments').select('net_salary').match({ month, year }),
+      fetchAllPages<CategoryAmountRow>((from, to) =>
+        supabase.from('income_entries').select('category, amount').match({ month, year }).order('id').range(from, to)
+      ),
+      fetchAllPages<CategoryAmountRow>((from, to) =>
+        supabase.from('expense_entries').select('category, amount').match({ month, year }).order('id').range(from, to)
+      ),
+      fetchAllPages<SalaryPaymentRow>((from, to) =>
+        supabase.from('salary_payments').select('net_salary').match({ month, year }).order('id').range(from, to)
+      ),
       (async () => {
         try {
-          return await supabase.from('staff_salary_payments').select('net_salary').match({ month, year });
+          const result = await fetchAllPages<SalaryPaymentRow>((from, to) =>
+            supabase.from('staff_salary_payments').select('net_salary').match({ month, year }).order('id').range(from, to)
+          );
+          return result.error ? { data: [], error: null } : result;
         } catch {
-          return { data: [] };
+          return { data: [], error: null };
         }
       })(),
-      supabase.from('tuition_payments').select('amount_due, amount_paid, fee_type, fee_details, status, note, void_reason').match({ month, year }),
-      supabase.from('fee_structure').select('class_name, amount').match({ fee_type: 'tuition', academic_year: year.toString(), is_active: true }),
-      supabase.from('students').select('id, classes(name)'),
+      fetchAllPages<TuitionPaymentRow>((from, to) =>
+        supabase.from('tuition_payments').select('amount_due, amount_paid, fee_type, fee_details, status, note, void_reason').match({ month, year }).order('id').range(from, to)
+      ),
+      fetchAllPages<FeeStructureRow>((from, to) =>
+        supabase.from('fee_structure').select('class_name, amount').match({ fee_type: 'tuition', academic_year: year.toString(), is_active: true }).order('id').range(from, to)
+      ),
+      fetchAllPages<StudentClassRow>((from, to) =>
+        supabase.from('students').select('id, classes(name)').order('id').range(from, to)
+      ),
     ]);
 
-    const incomeEntries = (incomeRes.data || []) as unknown as CategoryAmountRow[];
-    const expenseEntries = (expenseRes.data || []) as unknown as CategoryAmountRow[];
-    const salaryPayments = (salaryRes.data || []) as unknown as SalaryPaymentRow[];
-    const staffSalaryPayments = (staffSalaryRes.data || []) as unknown as SalaryPaymentRow[];
-    const tuitionPayments = ((tuitionRes.data || []) as unknown as TuitionPaymentRow[]).filter(p => !isPaymentVoid(p));
+    const firstError = [incomeRes, expenseRes, salaryRes, tuitionRes, feesRes, stdsRes]
+      .find((result) => result.error)?.error;
+    if (firstError) throw new Error(firstError.message);
+
+    const incomeEntries = incomeRes.data || [];
+    const expenseEntries = expenseRes.data || [];
+    const salaryPayments = salaryRes.data || [];
+    const staffSalaryPayments = staffSalaryRes.data || [];
+    const tuitionPayments = (tuitionRes.data || []).filter(p => !isPaymentVoid(p));
 
     const incomeMap = new Map<string, number>();
     const expenseMap = new Map<string, number>();

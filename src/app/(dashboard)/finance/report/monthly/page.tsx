@@ -75,7 +75,7 @@ export default function MonthlyReportPage() {
           <div className="space-y-1.5 w-full md:w-48">
             <Label className="text-xs text-muted-foreground font-semibold px-0.5">Month</Label>
             <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none">
+              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-border rounded-lg shadow-md">
@@ -88,7 +88,7 @@ export default function MonthlyReportPage() {
           <div className="space-y-1.5 w-full md:w-32">
             <Label className="text-xs text-muted-foreground font-semibold px-0.5">Year</Label>
             <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none">
+              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-border rounded-lg shadow-md">
@@ -180,7 +180,7 @@ export default function MonthlyReportPage() {
                     <p className="text-xs font-medium text-muted-foreground">Collected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_collected)}</span></p>
                     <p className="text-xs font-medium text-muted-foreground">Overdue: <span className="font-mono text-destructive font-semibold">{formatTaka(report.tuition_summary.total_overdue)}</span></p>
                 </div>
-                <Badge className="bg-muted hover:bg-muted/80 text-foreground border-0 rounded-md px-2 py-0.5 font-semibold text-xs">{report.tuition_summary.collection_rate}% collected</Badge>
+                <Badge className="bg-muted hover:bg-muted/80 text-foreground border-0 px-2 py-0.5 font-semibold text-xs">{report.tuition_summary.collection_rate}% collected</Badge>
               </CardContent>
             </Card>
             <Card className="shadow-none rounded-lg border border-border bg-muted/30">

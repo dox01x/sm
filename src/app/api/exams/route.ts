@@ -14,10 +14,13 @@ export async function GET() {
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error) {
+      console.error("GET /api/exams failed:", error);
+      return NextResponse.json({ error: "Failed to load exams" }, { status: 500 });
+    }
     return NextResponse.json({ data });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("GET /api/exams error:", err);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

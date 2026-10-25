@@ -58,6 +58,12 @@ export default function OverdueTuitionPage() {
     }
   };
 
+  // Auto-run the query on first load so the dashboard link lands on real data.
+  useEffect(() => {
+    void loadOverdue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const sendReminder = async (studentId: string, outstanding: number) => {
     if (!studentId) return;
     setSendingReminders(prev => [...prev, studentId]);
@@ -100,7 +106,7 @@ export default function OverdueTuitionPage() {
           <div className="space-y-1.5 w-full md:w-48">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Class</Label>
             <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
               <SelectContent className="border-border rounded-lg shadow-md">
                 <SelectItem value="all" className="rounded-md font-medium">All Classes</SelectItem>
                 {classes.map(c => <SelectItem key={c.id} value={c.name} className="rounded-md font-medium">{c.name}</SelectItem>)}
@@ -110,7 +116,7 @@ export default function OverdueTuitionPage() {
           <div className="space-y-1.5 w-full md:w-40">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Month</Label>
             <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
               <SelectContent className="border-border rounded-lg shadow-md">
                 {Array.from({length: 12}, (_, i) => i + 1).map(m => (
                   <SelectItem key={m} value={m.toString()} className="rounded-md font-medium">{getMonthName(m)}</SelectItem>
@@ -121,7 +127,7 @@ export default function OverdueTuitionPage() {
           <div className="space-y-1.5 w-full md:w-32">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Year</Label>
             <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
               <SelectContent className="border-border rounded-lg shadow-md">
                 {[currentYear - 1, currentYear, currentYear + 1].map(y => (
                   <SelectItem key={y} value={y.toString()} className="rounded-md font-medium">{y}</SelectItem>
@@ -159,12 +165,12 @@ export default function OverdueTuitionPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
-                  <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Student</TableHead>
-                  <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Class</TableHead>
-                  <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right">Due</TableHead>
-                  <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right">Paid</TableHead>
-                  <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right">Outstanding</TableHead>
-                  <TableHead className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground text-right">Days</TableHead>
+                  <TableHead className=" tracking-widest ">Student</TableHead>
+                  <TableHead className=" tracking-widest ">Class</TableHead>
+                  <TableHead className=" tracking-widest text-right">Due</TableHead>
+                  <TableHead className=" tracking-widest text-right">Paid</TableHead>
+                  <TableHead className=" tracking-widest text-right">Outstanding</TableHead>
+                  <TableHead className=" tracking-widest text-right">Days</TableHead>
                   <TableHead className="w-48"></TableHead>
                 </TableRow>
               </TableHeader>
@@ -176,25 +182,22 @@ export default function OverdueTuitionPage() {
                       <p className="text-[10px] font-bold text-muted-foreground/60">Roll: {item.student_info?.roll || 'N/A'}</p>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded-md shadow-none">{item.class_name}</Badge>
+                      <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 shadow-none">{item.class_name}</Badge>
                     </TableCell>
                     <TableCell className="text-right font-mono font-bold text-foreground text-sm">{formatTaka(item.amount_due)}</TableCell>
                     <TableCell className="text-right font-mono font-bold text-muted-foreground text-sm">{formatTaka(item.amount_paid)}</TableCell>
                     <TableCell className="text-right font-mono font-semibold text-red-600 text-sm">{formatTaka(item.outstanding)}</TableCell>
                     <TableCell className="text-right">
-                      <Badge variant="outline" className={`border-0 uppercase tracking-widest font-bold shadow-none rounded-md px-2 py-0.5 text-[9px] ${item.days_overdue > 30 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+                      <Badge variant="outline" className={`border-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
                         {item.days_overdue}d
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center gap-2 justify-end">
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          onClick={() => sendReminder(item.student_info?.id, item.outstanding)} 
-                          disabled={sendingReminders.includes(item.student_info?.id)}
-                          className="h-8 px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground font-bold shadow-none text-[10px] gap-1.5"
-                        >
+                        <Button size="sm" variant="outline" onClick={() => sendReminder(item.student_info?.id, item.outstanding)} 
+ disabled={sendingReminders.includes(item.student_info?.id)}
+ className="h-8 px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5"
+ >
                           {sendingReminders.includes(item.student_info?.id) ? (
                             <SpinnerGap size={12} strokeWidth={2} className="animate-spin text-muted-foreground" />
                           ) : (
@@ -203,7 +206,7 @@ export default function OverdueTuitionPage() {
                           Remind
                         </Button>
                         <Link href={`/finance/tuition/collect?student_id=${item.student_info?.id}`}>
-                          <Button size="sm" variant="outline" className="h-8 px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground font-bold shadow-none text-[10px] gap-1.5">
+                          <Button size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5">
                             Collect <ArrowSquareOut className="w-3 h-3" />
                           </Button>
                         </Link>

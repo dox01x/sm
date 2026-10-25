@@ -129,7 +129,7 @@ export function PaymentActionModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-lg p-6 border-border bg-card">
+      <DialogContent className="max-w-md p-6 border-border bg-card">
         <DialogHeader className="text-center space-y-2">
           <div className="mx-auto w-12 h-12 rounded-lg flex items-center justify-center bg-primary/10 text-primary mb-2">
             <ShieldCheck className="w-6 h-6" />
@@ -177,20 +177,20 @@ export function PaymentActionModal({
         <DialogFooter className="flex flex-col sm:flex-row gap-2 mt-4">
           {redirectUrl && currentStatus === "INITIATED" && (
             <Button
-              className="w-full bg-foreground text-background hover:bg-foreground/90 rounded-md gap-2 font-medium"
-              onClick={() => window.open(redirectUrl, "_blank")}
-            >
+ className="w-full bg-foreground text-background hover:bg-foreground/90 rounded-md gap-2 font-medium"
+ onClick={() => window.open(redirectUrl, "_blank")}
+ >
               <ExternalLink className="w-4 h-4" />
               Proceed to Gateway
             </Button>
           )}
 
           <Button
-            variant="outline"
-            className="w-full rounded-md gap-2"
-            onClick={handleManualCheck}
-            disabled={checking}
-          >
+ variant="outline"
+ className="w-full rounded-md gap-2"
+ onClick={handleManualCheck}
+ disabled={checking}
+ >
             {checking ? (
               <Loader2 className="w-4 h-4 animate-spin text-foreground" />
             ) : (
@@ -200,10 +200,10 @@ export function PaymentActionModal({
           </Button>
 
           <Button
-            variant="secondary"
-            className="w-full rounded-md"
-            onClick={() => onOpenChange(false)}
-          >
+ variant="secondary"
+ className="w-full rounded-md"
+ onClick={() => onOpenChange(false)}
+ >
             Close
           </Button>
         </DialogFooter>

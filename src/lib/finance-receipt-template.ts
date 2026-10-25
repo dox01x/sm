@@ -55,7 +55,7 @@ export function generateTuitionReceiptHtml(data: TuitionReceiptData, options: Re
     const posRows = feeItems.map((f) => `
       <tr>
         <td style="padding: 2px 0;">${f.type.replace('_', ' ')} ${f.month ? '(' + getMonthName(f.month) + ')' : ''}</td>
-        <td style="text-align: right; padding: 2px 0;" class="pd-mono" style="font-weight: 700;">${formatTaka(f.amount)}</td>
+        <td class="pd-mono" style="text-align: right; padding: 2px 0; font-weight: 700;">${formatTaka(f.amount)}</td>
       </tr>
     `).join('');
 

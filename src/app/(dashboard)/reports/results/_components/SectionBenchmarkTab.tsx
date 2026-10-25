@@ -39,8 +39,8 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
 
   if (!benchmark.hasMultipleSections) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-12 text-center bg-card/40">
-        <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
+      <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+        <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
           <Split className="w-6 h-6" />
         </div>
         <h3 className="font-bold text-base text-foreground mb-1">
@@ -62,12 +62,7 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
             <Split className="w-4 h-4 text-primary" />
             Section-Wise Performance Indicators ({benchmark.sections.length} Sections)
           </h4>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onPrint}
-            className="h-8 text-xs font-semibold gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
-          >
+          <Button variant="outline" size="sm" onClick={onPrint} className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
             <Printer className="w-3.5 h-3.5 text-primary" />
             Print Benchmark Report
           </Button>
@@ -78,7 +73,7 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
             const isHighPass = sec.passRate >= 80;
             const isLowPass = sec.passRate < 60;
             return (
-              <Card key={sec.sectionId} className="border-border shadow-xs hover:border-primary/40 transition-colors">
+              <Card key={sec.sectionId} className="border-border hover:border-primary/40 transition-colors">
                 <CardHeader className="p-4 pb-2 border-b border-border/60 bg-muted/10">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-sm font-bold text-foreground">
@@ -145,7 +140,7 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
       </div>
 
       {/* Subject-by-Subject Section Comparison Matrix */}
-      <Card className="border-border shadow-xs overflow-hidden">
+      <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -160,12 +155,9 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
 
             <div className="relative w-full sm:w-64">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-              <Input
-                placeholder="Search subject..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-8 text-xs bg-background"
-              />
+              <Input placeholder="Search subject..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
             </div>
           </div>
         </CardHeader>
@@ -175,15 +167,15 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="font-bold text-xs">Subject</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-center">Cohort Avg</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-center">Cohort Pass</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead className="w-28 text-center">Cohort Avg</TableHead>
+                  <TableHead className="w-28 text-center">Cohort Pass</TableHead>
                   {benchmark.sections.map((sec) => (
-                    <TableHead key={sec.sectionId} className="w-36 font-bold text-xs text-center">
+                    <TableHead key={sec.sectionId} className="w-36 text-center">
                       Sec {sec.sectionName} (Avg / Pass)
                     </TableHead>
                   ))}
-                  <TableHead className="w-28 font-bold text-xs text-center">Variance</TableHead>
+                  <TableHead className="w-28 text-center">Variance</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -195,7 +187,7 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
                         <TableCell className="font-semibold text-xs">
                           {sub.subjectName}
                           {sub.isOptional && (
-                            <Badge variant="outline" className="ml-1.5 text-[9px] py-0 px-1 font-mono">
+                            <Badge variant="outline" className="ml-1.5 text-[10px] py-0 px-1 font-mono">
                               Optional
                             </Badge>
                           )}

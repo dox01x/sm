@@ -37,7 +37,8 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-full items-center justify-between gap-2 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm font-medium text-[#1C2321] transition-colors whitespace-nowrap outline-none shadow-none hover:border-[#1C2321] focus-visible:outline-none focus-visible:border-[#155E47] focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:bg-[#F1EEE7] disabled:text-[#8A918D] data-[placeholder]:text-[#66706B] data-[size=default]:h-[38px] data-[size=sm]:h-[34px] data-[size=sm]:text-xs *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-[#66706B] [&_svg:not([class*='size-'])]:size-4 font-sans",
+        "flex w-full items-center justify-between gap-2 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm font-medium text-[#1C2321] transition-colors whitespace-nowrap outline-none shadow-none hover:border-[#1C2321] focus-visible:outline-none focus-visible:border-[#155E47] focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:bg-[#F1EEE7] disabled:text-[#8A918D] data-[placeholder]:text-[#66706B] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-[#66706B] [&_svg:not([class*='size-'])]:size-4 font-sans",
+        size === "sm" ? "h-[36px] text-xs" : "h-[44px]",
         className
       )}
       {...props}
@@ -63,7 +64,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "bg-white text-[#1C2321] font-sans data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-[#E3DFD6] shadow-[0_4px_16px_rgba(28,35,33,0.12)] p-1",
+          "bg-white text-[#1C2321] font-sans data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-lg border border-[#E3DFD6] shadow-[0_4px_16px_rgba(28,35,33,0.12)] p-1",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
           className

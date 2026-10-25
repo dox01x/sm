@@ -15,7 +15,7 @@ export function PromotionBanner({ academicYear }: Props) {
     if (!shouldShow) return null;
 
     return (
-        <div className="rounded-xl border border-border bg-card px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="rounded-lg border border-border bg-card px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
                 <Bell className="h-4 w-4 text-muted-foreground shrink-0" strokeWidth={1.5} />
                 <p className="text-sm text-foreground">

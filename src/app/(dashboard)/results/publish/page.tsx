@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
+import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { TableSkeleton } from "@/components/feedback/table-skeleton";
@@ -67,19 +68,17 @@ export default function PublishResultsPage() {
         ]}
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Publish Exam Results</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Control result visibility for students, teachers, and public scorecards.
-          </p>
-        </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/results">
-            <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Results
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Publish Exam Results"
+        subtitle="Control result visibility for students, teachers, and public scorecards."
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/results">
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Results
+            </Link>
+          </Button>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {loading ? (
@@ -95,7 +94,11 @@ export default function PublishResultsPage() {
                 <div>
                   <CardTitle className="text-base font-bold">{exam.name}</CardTitle>
                   <CardDescription className="text-xs">
-                    Academic Year {exam.academic_year} {exam.term && `• ${String(exam.term).replace("_", " ")}`}
+                    {exam.term
+                      ? `Term ${String(exam.term).replace("_", " ")}`
+                      : exam.exam_type
+                        ? String(exam.exam_type).replace("_", " ").toUpperCase()
+                        : "Exam"}
                   </CardDescription>
                 </div>
                 <Badge variant={exam.is_published ? "default" : "secondary"} className="text-xs">
@@ -106,14 +109,11 @@ export default function PublishResultsPage() {
                 <span className="text-xs text-muted-foreground">
                   {exam.is_published
                     ? "Marksheets and transcripts are currently visible."
-                    : "Scores are hidden from students & viewers."}
+                    : "Scores are hidden from students."}
                 </span>
-                <Button
-                  size="sm"
-                  variant={exam.is_published ? "outline" : "default"}
-                  onClick={() => handleTogglePublish(exam)}
-                  disabled={toggling === exam.id}
-                >
+                <Button size="sm" variant={exam.is_published ? "outline" : "default"} onClick={() => handleTogglePublish(exam)}
+ disabled={toggling === exam.id}
+ >
                   {exam.is_published ? "Unpublish" : "Publish Live"}
                 </Button>
               </CardContent>

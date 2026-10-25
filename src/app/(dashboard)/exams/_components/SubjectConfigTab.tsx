@@ -583,7 +583,7 @@ export function SubjectConfigTab({
                     <div className="space-y-1">
                         <Label className="text-xs font-semibold text-muted-foreground">Select Exam</Label>
                         <Select value={selectedExamId} onValueChange={handleExamChange}>
-                            <SelectTrigger className="w-[220px] h-9 rounded-md bg-muted/60 border-border/80 font-medium text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
+                            <SelectTrigger className="w-[220px] h-9 bg-muted/60 border-border/80 font-medium text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
                                 <SelectValue placeholder="Select Exam Term" />
                             </SelectTrigger>
                             <SelectContent className="rounded-lg border-border shadow-md">
@@ -599,7 +599,7 @@ export function SubjectConfigTab({
                     <div className="space-y-1">
                         <Label className="text-xs font-semibold text-muted-foreground">Select Class</Label>
                         <Select value={selectedClassId} onValueChange={handleClassChange}>
-                            <SelectTrigger className="w-[200px] h-9 rounded-md bg-muted/60 border-border/80 font-medium text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
+                            <SelectTrigger className="w-[200px] h-9 bg-muted/60 border-border/80 font-medium text-xs shadow-none hover:bg-muted focus:ring-1 focus:ring-primary">
                                 <SelectValue placeholder="Select Class" />
                             </SelectTrigger>
                             <SelectContent className="rounded-lg border-border shadow-md">
@@ -625,17 +625,12 @@ export function SubjectConfigTab({
                     {/* Bulk Tools Dropdown */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-10 rounded-xl text-xs font-semibold border-border gap-1.5 hover:bg-muted"
-                                disabled={!selectedExamId || !selectedClassId || subjects.length === 0}
-                            >
+                            <Button variant="outline" size="sm" className="h-10 text-xs border-border gap-1.5 hover:bg-muted" disabled={!selectedExamId || !selectedClassId || subjects.length === 0} >
                                 <Sliders size={14} />
                                 <span>Bulk Actions</span>
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56 rounded-xl border-border shadow-lg text-xs">
+                        <DropdownMenuContent align="end" className="w-56 rounded-lg border-border shadow-lg text-xs">
                             <DropdownMenuLabel className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                                 Marks & Weight Shortcuts
                             </DropdownMenuLabel>
@@ -693,15 +688,14 @@ export function SubjectConfigTab({
                     </DropdownMenu>
 
                     {/* Main Save Button */}
-                    <Button
-                        onClick={() => handleSave(false)}
-                        disabled={saving || !selectedExamId || !selectedClassId || subjects.length === 0}
-                        className={`h-10 px-4 rounded-xl font-bold text-xs gap-2 transition-all shadow-none ${
-                            isDirty
-                                ? "bg-primary text-primary-foreground hover:bg-primary/90 ring-2 ring-primary/20"
-                                : "bg-primary text-primary-foreground hover:bg-primary/90"
-                        }`}
-                    >
+                    <Button onClick={() => handleSave(false)}
+ disabled={saving || !selectedExamId || !selectedClassId || subjects.length === 0}
+ className={`h-10 px-4 text-xs gap-2 transition-all shadow-none ${
+ isDirty
+ ? "bg-primary text-primary-foreground hover:bg-primary/90 ring-2 ring-primary/20"
+ : "bg-primary text-primary-foreground hover:bg-primary/90"
+ }`}
+ >
                         <FloppyDisk size={15} />
                         <span>{saving ? "Saving..." : "Save Config"}</span>
                     </Button>
@@ -789,11 +783,11 @@ export function SubjectConfigTab({
                                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Status</p>
                                     <div className="flex items-center gap-1.5 pt-0.5">
                                         {metrics.hasInvalidValues ? (
-                                            <Badge variant="destructive" className="text-[10px] font-bold rounded-md gap-1">
+                                            <Badge variant="destructive" className="text-[10px] font-bold gap-1">
                                                 <AlertCircle size={12} /> Check Marks
                                             </Badge>
                                         ) : (
-                                            <Badge variant="outline" className="text-[10px] font-bold rounded-md border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1">
+                                            <Badge variant="outline" className="text-[10px] font-bold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1">
                                                 <CheckCircle2 size={12} /> Config Valid
                                             </Badge>
                                         )}
@@ -818,7 +812,7 @@ export function SubjectConfigTab({
                                     <span className="text-muted-foreground">/</span>
                                     <span>Class {activeClass?.name}</span>
                                 </CardTitle>
-                                <Badge variant="secondary" className="rounded-md text-[10px] font-bold">
+                                <Badge variant="secondary" className=" text-[10px] font-bold">
                                     {filteredActiveSubjects.length} of {activeSubjects.length} Active
                                 </Badge>
                             </div>
@@ -827,21 +821,16 @@ export function SubjectConfigTab({
                             <div className="flex items-center gap-2 flex-wrap">
                                 <div className="relative w-full sm:w-48">
                                     <Search size={14} className="absolute left-2.5 top-2.5 text-muted-foreground" />
-                                    <Input
-                                        type="search"
-                                        placeholder="Search subject..."
-                                        className="h-8 pl-8 text-xs rounded-xl bg-background border-border/80"
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                    />
+                                    <Input type="search" placeholder="Search subject..." className="h-8 pl-8 text-xs bg-background border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ />
                                 </div>
 
                                 {availableGroups.length > 0 && (
                                     <Select value={groupFilter} onValueChange={setGroupFilter}>
-                                        <SelectTrigger className="h-8 w-[130px] rounded-xl text-xs bg-background border-border/80 font-medium">
+                                        <SelectTrigger className="h-8 w-[130px] text-xs bg-background border-border/80 font-medium">
                                             <SelectValue placeholder="Stream/Group" />
                                         </SelectTrigger>
-                                        <SelectContent className="rounded-xl border-border shadow-md">
+                                        <SelectContent className="rounded-lg border-border shadow-md">
                                             <SelectItem value="all" className="text-xs">All Groups</SelectItem>
                                             <SelectItem value="none" className="text-xs">Common Only</SelectItem>
                                             {availableGroups.map((g) => (
@@ -863,12 +852,7 @@ export function SubjectConfigTab({
                                             : "No active subjects configured for this exam."}
                                     </p>
                                     {removedSubjects.length > 0 && (
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={handleIncludeAllSubjects}
-                                            className="h-8 text-xs rounded-xl font-semibold gap-1.5"
-                                        >
+                                        <Button variant="outline" size="sm" onClick={handleIncludeAllSubjects} className="h-8 text-xs gap-1.5" >
                                             <Plus size={13} /> Include All Subjects
                                         </Button>
                                     )}
@@ -878,23 +862,23 @@ export function SubjectConfigTab({
                                     <Table>
                                         <TableHeader>
                                             <TableRow className="bg-muted/30 hover:bg-muted/30">
-                                                <TableHead className="w-12 text-center text-xs font-bold">#</TableHead>
-                                                <TableHead className="text-xs font-bold">Subject Name</TableHead>
-                                                <TableHead className="text-center text-xs font-bold">Stream / Type</TableHead>
-                                                <TableHead className="text-center text-xs font-bold">Class Default</TableHead>
-                                                <TableHead className="text-center w-36 text-xs font-bold">
+                                                <TableHead className="w-12 text-center ">#</TableHead>
+                                                <TableHead>Subject Name</TableHead>
+                                                <TableHead className="text-center ">Stream / Type</TableHead>
+                                                <TableHead className="text-center ">Class Default</TableHead>
+                                                <TableHead className="text-center w-36 ">
                                                     Full Marks
                                                     <span className="block text-[10px] text-muted-foreground font-normal">Exam scale</span>
                                                 </TableHead>
-                                                <TableHead className="text-center w-36 text-xs font-bold">
+                                                <TableHead className="text-center w-36 ">
                                                     Weight %
                                                     <span className="block text-[10px] text-muted-foreground font-normal">Result contribution</span>
                                                 </TableHead>
-                                                <TableHead className="text-center text-xs font-bold">
+                                                <TableHead className="text-center ">
                                                     Effective Contrib.
                                                     <span className="block text-[10px] text-muted-foreground font-normal">Full × Weight</span>
                                                 </TableHead>
-                                                <TableHead className="w-14 text-center text-xs font-bold">Action</TableHead>
+                                                <TableHead className="w-14 text-center ">Action</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -933,54 +917,48 @@ export function SubjectConfigTab({
                                                             {sub.full_marks}
                                                         </TableCell>
                                                         <TableCell className="p-2">
-                                                            <Input
-                                                                ref={(el) => { inputRefs.current[`${sub.id}-full_marks`] = el; }}
-                                                                type="number"
-                                                                min={1}
-                                                                value={edit.full_marks}
-                                                                className={`text-center h-8.5 text-xs font-semibold rounded-lg ${
-                                                                    isFmInvalid ? "border-destructive focus-visible:ring-destructive" : ""
-                                                                }`}
-                                                                onChange={(e) =>
-                                                                    setConfigEdits((prev) => ({
-                                                                        ...prev,
-                                                                        [sub.id]: { ...prev[sub.id], full_marks: e.target.value },
-                                                                    }))
-                                                                }
-                                                                onKeyDown={(e) => handleKeyDown(e, sub.id, "full_marks")}
-                                                            />
+                                                            <Input ref={(el) => { inputRefs.current[`${sub.id}-full_marks`] = el; }}
+ type="number"
+ min={1}
+ value={edit.full_marks}
+ className={`text-center h-8.5 text-xs font-semibold ${
+ isFmInvalid ? "border-destructive focus-visible:ring-destructive" : ""
+ }`}
+ onChange={(e) =>
+ setConfigEdits((prev) => ({
+ ...prev,
+ [sub.id]: { ...prev[sub.id], full_marks: e.target.value },
+ }))
+ }
+ onKeyDown={(e) => handleKeyDown(e, sub.id, "full_marks")}
+ />
                                                         </TableCell>
                                                         <TableCell className="p-2">
-                                                            <Input
-                                                                ref={(el) => { inputRefs.current[`${sub.id}-weight_percent`] = el; }}
-                                                                type="number"
-                                                                min={0.1}
-                                                                max={100}
-                                                                step={1}
-                                                                value={edit.weight_percent}
-                                                                className={`text-center h-8.5 text-xs font-semibold rounded-lg ${
-                                                                    isWpInvalid ? "border-destructive focus-visible:ring-destructive" : ""
-                                                                }`}
-                                                                onChange={(e) =>
-                                                                    setConfigEdits((prev) => ({
-                                                                        ...prev,
-                                                                        [sub.id]: { ...prev[sub.id], weight_percent: e.target.value },
-                                                                    }))
-                                                                }
-                                                                onKeyDown={(e) => handleKeyDown(e, sub.id, "weight_percent")}
-                                                            />
+                                                            <Input ref={(el) => { inputRefs.current[`${sub.id}-weight_percent`] = el; }}
+ type="number"
+ min={0.1}
+ max={100}
+ step={1}
+ value={edit.weight_percent}
+ className={`text-center h-8.5 text-xs font-semibold ${
+ isWpInvalid ? "border-destructive focus-visible:ring-destructive" : ""
+ }`}
+ onChange={(e) =>
+ setConfigEdits((prev) => ({
+ ...prev,
+ [sub.id]: { ...prev[sub.id], weight_percent: e.target.value },
+ }))
+ }
+ onKeyDown={(e) => handleKeyDown(e, sub.id, "weight_percent")}
+ />
                                                         </TableCell>
                                                         <TableCell className="text-center text-xs font-bold text-foreground font-mono">
                                                             {effectiveContrib}
                                                         </TableCell>
                                                         <TableCell className="p-2 text-center">
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20 rounded-lg"
-                                                                onClick={() => handleRemoveSubject(sub.id)}
-                                                                title="Exclude subject from this exam"
-                                                            >
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20 " onClick={() => handleRemoveSubject(sub.id)}
+ title="Exclude subject from this exam"
+ >
                                                                 <Trash size={14} />
                                                             </Button>
                                                         </TableCell>
@@ -1000,24 +978,14 @@ export function SubjectConfigTab({
                                             <span>Excluded Subjects ({removedSubjects.length}):</span>
                                             <span className="text-[11px] font-normal text-muted-foreground/80">Click a subject or &quot;Re-add All&quot; to restore</span>
                                         </p>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={handleIncludeAllSubjects}
-                                            className="h-7 text-xs font-semibold text-primary hover:bg-primary/10 gap-1 rounded-lg"
-                                        >
+                                        <Button variant="ghost" size="sm" onClick={handleIncludeAllSubjects} className="h-7 text-xs text-primary hover:bg-primary/10 gap-1 " >
                                             <Plus size={12} /> Re-add All Excluded
                                         </Button>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                         {removedSubjects.map((sub) => (
-                                            <Button
-                                                key={sub.id}
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-8 text-xs gap-1.5 border-dashed border-border/80 text-foreground font-semibold rounded-xl hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all"
-                                                onClick={() => handleReAddSubject(sub)}
-                                            >
+                                            <Button key={sub.id} variant="outline" size="sm" className="h-8 text-xs gap-1.5 border-dashed border-border/80 text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-all" onClick={() => handleReAddSubject(sub)}
+ >
                                                 <Plus size={13} className="text-primary" />
                                                 <span>{sub.name}</span>
                                                 <span className="text-[10px] text-muted-foreground font-mono">({sub.full_marks})</span>
@@ -1033,7 +1001,7 @@ export function SubjectConfigTab({
 
             {/* Dialog: Batch Set Full Marks */}
             <Dialog open={bulkMarksDialogOpen} onOpenChange={setBulkMarksDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Calculator size={18} className="text-primary" />
@@ -1046,42 +1014,28 @@ export function SubjectConfigTab({
                     <div className="space-y-4 py-2">
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">Full Marks Value</Label>
-                            <Input
-                                type="number"
-                                min={1}
-                                value={bulkMarksValue}
-                                onChange={(e) => setBulkMarksValue(e.target.value)}
-                                className="h-9 rounded-md"
-                                placeholder="100"
-                            />
+                            <Input type="number" min={1} value={bulkMarksValue} onChange={(e) => setBulkMarksValue(e.target.value)}
+ className="h-9 "
+ placeholder="100"
+ />
                         </div>
                         <div className="flex flex-wrap gap-2">
                             {[100, 75, 50, 25].map((preset) => (
-                                <Button
-                                    key={preset}
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setBulkMarksValue(preset.toString())}
-                                    className="h-8 text-xs rounded-md font-semibold"
-                                >
+                                <Button key={preset} type="button" variant="outline" size="sm" onClick={() => setBulkMarksValue(preset.toString())}
+ className="h-8 text-xs rounded-md "
+ >
                                     {preset} Marks
                                 </Button>
                             ))}
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => setBulkMarksDialogOpen(false)}
-                            className="rounded-md text-xs font-medium h-9"
-                        >
+                        <Button variant="outline" onClick={() => setBulkMarksDialogOpen(false)}
+ className="rounded-md text-xs font-medium h-9"
+ >
                             Cancel
                         </Button>
-                        <Button
-                            onClick={handleApplyBulkMarks}
-                            className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9"
-                        >
+                        <Button onClick={handleApplyBulkMarks} className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9" >
                             Apply to Active Subjects
                         </Button>
                     </DialogFooter>
@@ -1090,7 +1044,7 @@ export function SubjectConfigTab({
 
             {/* Dialog: Batch Set Weight % */}
             <Dialog open={bulkWeightDialogOpen} onOpenChange={setBulkWeightDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <ArrowUpDown size={18} className="text-primary" />
@@ -1103,43 +1057,28 @@ export function SubjectConfigTab({
                     <div className="space-y-4 py-2">
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">Weight Percentage (%)</Label>
-                            <Input
-                                type="number"
-                                min={1}
-                                max={100}
-                                value={bulkWeightValue}
-                                onChange={(e) => setBulkWeightValue(e.target.value)}
-                                className="h-9 rounded-md"
-                                placeholder="100"
-                            />
+                            <Input type="number" min={1} max={100} value={bulkWeightValue} onChange={(e) => setBulkWeightValue(e.target.value)}
+ className="h-9 "
+ placeholder="100"
+ />
                         </div>
                         <div className="flex flex-wrap gap-2">
                             {[100, 50, 25, 20].map((preset) => (
-                                <Button
-                                    key={preset}
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setBulkWeightValue(preset.toString())}
-                                    className="h-8 text-xs rounded-md font-semibold"
-                                >
+                                <Button key={preset} type="button" variant="outline" size="sm" onClick={() => setBulkWeightValue(preset.toString())}
+ className="h-8 text-xs rounded-md "
+ >
                                     {preset}%
                                 </Button>
                             ))}
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => setBulkWeightDialogOpen(false)}
-                            className="rounded-md text-xs font-medium h-9"
-                        >
+                        <Button variant="outline" onClick={() => setBulkWeightDialogOpen(false)}
+ className="rounded-md text-xs font-medium h-9"
+ >
                             Cancel
                         </Button>
-                        <Button
-                            onClick={handleApplyBulkWeight}
-                            className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9"
-                        >
+                        <Button onClick={handleApplyBulkWeight} className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9" >
                             Apply to Active Subjects
                         </Button>
                     </DialogFooter>
@@ -1148,7 +1087,7 @@ export function SubjectConfigTab({
 
             {/* Dialog: Copy from Another Exam */}
             <Dialog open={copyDialogOpen} onOpenChange={setCopyDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Copy size={18} className="text-primary" />
@@ -1162,7 +1101,7 @@ export function SubjectConfigTab({
                         <div className="space-y-1.5">
                             <Label className="text-xs font-semibold">Source Exam</Label>
                             <Select value={sourceExamId} onValueChange={setSourceExamId}>
-                                <SelectTrigger className="h-9 rounded-md bg-muted/60 border-border font-medium text-xs">
+                                <SelectTrigger className="h-9 bg-muted/60 border-border font-medium text-xs">
                                     <SelectValue placeholder="Select Source Exam" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-lg border-border shadow-md">
@@ -1178,18 +1117,12 @@ export function SubjectConfigTab({
                         </div>
                     </div>
                     <DialogFooter className="gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => setCopyDialogOpen(false)}
-                            className="rounded-md text-xs font-medium h-9"
-                        >
+                        <Button variant="outline" onClick={() => setCopyDialogOpen(false)}
+ className="rounded-md text-xs font-medium h-9"
+ >
                             Cancel
                         </Button>
-                        <Button
-                            onClick={handleCopyFromExam}
-                            disabled={copyingConfig || !sourceExamId}
-                            className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9"
-                        >
+                        <Button onClick={handleCopyFromExam} disabled={copyingConfig || !sourceExamId} className="rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9" >
                             {copyingConfig ? "Copying..." : "Copy Configuration"}
                         </Button>
                     </DialogFooter>

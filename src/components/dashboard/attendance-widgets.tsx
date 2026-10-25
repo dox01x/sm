@@ -70,8 +70,7 @@ export function AttendanceWidgets({
                 <p className="text-[11px] text-muted-foreground">{today.dateLabel}</p>
               </div>
             </div>
-            <Badge
-              variant={today.rate >= 80 ? "default" : today.rate >= 60 ? "secondary" : "destructive"}
+            <Badge variant={today.rate >= 80 ? "default" : today.rate >= 60 ? "secondary" : "destructive"}
               className="text-[11px] font-mono font-medium px-2 py-0.5"
             >
               {today.rate}% Attendance

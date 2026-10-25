@@ -784,7 +784,7 @@ export function TeacherProfileSheet({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background rounded-lg border border-border shadow-lg">
+            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background border border-border ">
                 <DialogHeader className="border-b border-border/50 bg-muted/30 px-5 py-4 sm:px-6 sm:py-4 shrink-0">
                     <DialogTitle className="text-lg sm:text-xl font-bold">Teacher Profile</DialogTitle>
                     <DialogDescription className="text-xs sm:text-sm">
@@ -826,7 +826,7 @@ export function TeacherProfileSheet({
                         </div>
 
                         <Tabs defaultValue="overview" className="space-y-4">
-                            <TabsList className="w-full justify-start overflow-x-auto bg-muted border-0 rounded-xl p-1">
+                            <TabsList className="w-full justify-start overflow-x-auto no-scrollbar bg-muted border-0 rounded-lg p-1">
                                 <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Overview</TabsTrigger>
                                 <TabsTrigger value="routine" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Class Routine</TabsTrigger>
                                 <TabsTrigger value="attendance" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Attendance & Proxy</TabsTrigger>
@@ -860,7 +860,7 @@ export function TeacherProfileSheet({
                                     <CardHeader><CardTitle className="text-sm">Weekly Timetable</CardTitle></CardHeader>
                                     <CardContent className="grid md:grid-cols-2 gap-4">
                                         {days.map((day) => (
-                                            <div key={day} className="rounded-xl border border-border/50 bg-muted/30 p-4">
+                                            <div key={day} className="rounded-lg border border-border/50 bg-muted/30 p-4">
                                                 <p className="font-semibold text-foreground mb-3">{day}</p>
                                                 {timetable[day]?.length ? timetable[day].map((r) => (
                                                     <div key={r.id} className="rounded-lg border-0 bg-background shadow-xs p-3 mb-2 text-sm flex flex-col gap-1">
@@ -889,7 +889,7 @@ export function TeacherProfileSheet({
                                                     <p className="text-sm font-semibold text-foreground">{l.start_date} to {l.end_date}</p>
                                                     <p className="text-xs text-muted-foreground font-medium">{l.reason || "-"}</p>
                                                 </div>
-                                                <Badge variant="secondary" className="bg-muted text-foreground border-0 rounded-md">{l.status}</Badge>
+                                                <Badge variant="secondary" className="bg-muted text-foreground border-0 ">{l.status}</Badge>
                                             </div>
                                         ))}
                                     </CardContent>
@@ -930,18 +930,18 @@ export function TeacherProfileSheet({
                                             </Select>
                                         </div>
                                         {academicYear && (
-                                            <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-lg font-medium">
+                                            <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 font-medium">
                                                 Year: {academicYear}
                                             </Badge>
                                         )}
                                     </div>
                                     <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={handlePrintPerformanceReport}
-                                        disabled={subjectPerformance.length === 0}
-                                        className="gap-1.5 font-medium"
-                                    >
+ size="sm"
+ variant="outline"
+ onClick={handlePrintPerformanceReport}
+ disabled={subjectPerformance.length === 0}
+ className="gap-1.5 font-medium"
+ >
                                         <Printer className="h-4 w-4" strokeWidth={1.5} />
                                         Print Report
                                     </Button>
@@ -1001,14 +1001,14 @@ export function TeacherProfileSheet({
                                             </CardHeader>
                                             <CardContent className="space-y-4">
                                                 {subjectPerformance.map((perf, idx) => (
-                                                    <div key={idx} className="rounded-xl border border-border/50 bg-muted/20 p-4">
+                                                    <div key={idx} className="rounded-lg border border-border/50 bg-muted/20 p-4">
                                                         <div className="flex items-center justify-between mb-3">
                                                             <div>
                                                                 <p className="font-semibold text-foreground">{perf.subjectName}</p>
                                                                 <p className="text-xs text-muted-foreground font-medium">{perf.className} / {perf.sectionName}</p>
                                                             </div>
                                                             <div className="flex items-center gap-2">
-                                                                <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 rounded-md text-xs">
+                                                                <Badge variant="secondary" className="bg-muted/80 text-foreground border-0 text-xs">
                                                                     {perf.totalStudents} students
                                                                 </Badge>
                                                             </div>
@@ -1052,19 +1052,19 @@ export function TeacherProfileSheet({
                                 <Card>
                                     <CardHeader><CardTitle className="text-sm">Current Salary Structure</CardTitle></CardHeader>
                                     <CardContent className="grid md:grid-cols-2 gap-4">
-                                        <div className="rounded-xl border-0 bg-muted p-5">
+                                        <div className="rounded-lg border-0 bg-muted p-5">
                                             <p className="text-sm font-medium text-muted-foreground mb-1">Basic Salary</p>
                                             <p className="text-3xl font-bold text-foreground">{salaryNumbers.basic.toFixed(2)}</p>
                                         </div>
-                                        <div className="rounded-xl border-0 bg-muted p-5">
+                                        <div className="rounded-lg border-0 bg-muted p-5">
                                             <p className="text-sm font-medium text-muted-foreground mb-1">Estimated Net</p>
                                             <p className="text-3xl font-bold text-foreground">{salaryNumbers.net.toFixed(2)}</p>
                                         </div>
-                                        <div className="rounded-xl border-0 bg-muted p-5">
+                                        <div className="rounded-lg border-0 bg-muted p-5">
                                             <p className="text-sm font-medium text-muted-foreground mb-1">Allowances</p>
                                             <p className="text-3xl font-bold text-foreground">{salaryNumbers.allowances.toFixed(2)}</p>
                                         </div>
-                                                        <div className="rounded-xl border-0 bg-muted p-5">
+                                                        <div className="rounded-lg border-0 bg-muted p-5">
                                             <p className="text-sm font-medium text-muted-foreground mb-1">Deductions</p>
                                             <p className="text-3xl font-bold text-foreground">{salaryNumbers.deductions.toFixed(2)}</p>
                                         </div>

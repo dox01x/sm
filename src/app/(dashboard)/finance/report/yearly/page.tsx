@@ -76,17 +76,17 @@ export default function YearlyReportPage() {
       </div>
 
       {/* Funnels */}
-      <Card className="print:hidden border border-border rounded-xl shadow-none">
+      <Card className="print:hidden border border-border rounded-lg shadow-none">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-4">
           <div className="space-y-1 w-full md:w-1/4">
             <Label className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest px-1">Active Academic Year</Label>
-            <Input type="number" value={form.year} onChange={e => setForm({...form, year: e.target.value})} className="h-11 rounded-xl bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+            <Input type="number" value={form.year} onChange={e => setForm({...form, year: e.target.value})} className="h-11 bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
           </div>
-          <Button onClick={loadReport} disabled={loading} className="w-full md:w-auto h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-none px-6">
+          <Button onClick={loadReport} disabled={loading} className="w-full md:w-auto h-11 bg-primary hover:bg-primary/90 text-primary-foreground shadow-none px-6">
             {loading ? <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={16} strokeWidth={2} className="mr-2" />}
             Generate Report
           </Button>
-          <Button onClick={handlePrint} variant="outline" className="w-full md:w-auto md:ml-auto h-11 rounded-xl border-border bg-background hover:bg-muted text-foreground font-bold shadow-none px-6" disabled={!report}>
+          <Button onClick={handlePrint} variant="outline" className="w-full md:w-auto md:ml-auto h-11 border-border bg-background hover:bg-muted text-foreground shadow-none px-6" disabled={!report}>
             <Printer size={16} strokeWidth={2} className="mr-2" /> Print Report
           </Button>
         </CardContent>
@@ -96,7 +96,7 @@ export default function YearlyReportPage() {
       {loading ? (
         <div className="flex justify-center p-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
       ) : report ? (
-        <div className="print:block bg-card text-black space-y-6 pt-4 rounded-xl print:rounded-none">
+        <div className="print:block bg-card text-black space-y-6 pt-4 rounded-lg print:rounded-none">
           <div className="text-center border-b border-border pb-4 mb-6">
             <h2 className="text-xl font-bold text-foreground tracking-wider">ANNUAL FINANCE REPORT</h2>
             <p className="text-muted-foreground font-bold mt-1 text-sm">Year: {report.year}</p>
@@ -130,10 +130,10 @@ export default function YearlyReportPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="border-border hover:bg-transparent">
-                     <TableHead className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold py-3">Month</TableHead>
-                     <TableHead className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold py-3 text-right">Income</TableHead>
-                     <TableHead className="text-[10px] uppercase tracking-widest text-red-600 font-bold py-3 text-right">Expense</TableHead>
-                     <TableHead className="text-[10px] uppercase tracking-widest text-foreground font-bold py-3 text-right">Net Balance</TableHead>
+                     <TableHead className=" tracking-widest py-3">Month</TableHead>
+                     <TableHead className=" tracking-widest py-3 text-right">Income</TableHead>
+                     <TableHead className=" tracking-widest text-red-600 py-3 text-right">Expense</TableHead>
+                     <TableHead className=" tracking-widest py-3 text-right">Net Balance</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

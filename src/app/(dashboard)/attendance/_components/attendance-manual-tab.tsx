@@ -243,12 +243,10 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="relative max-w-xs flex-1">
                     <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-                    <Input
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search student..."
-                        className="pl-9 h-9 rounded-md border border-input bg-card text-sm text-foreground shadow-xs"
-                    />
+                    <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ placeholder="Search student..."
+ className="pl-9 h-9 border border-input bg-card text-sm text-foreground shadow-xs"
+ />
                 </div>
                 <div className="flex items-center gap-2">
                     {hasChanges && (
@@ -257,22 +255,17 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             Unsaved changes
                         </span>
                     )}
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void loadData()}
-                        disabled={saving}
-                        className="h-9 rounded-md font-medium shadow-xs"
-                    >
+                    <Button variant="outline" size="sm" onClick={() => void loadData()}
+ disabled={saving}
+ className="h-9 rounded-md font-medium shadow-xs"
+ >
                         <RotateCcw size={15} strokeWidth={1.75} className="mr-1.5" />
                         Reset
                     </Button>
-                    <Button
-                        size="sm"
-                        onClick={() => void saveChanges()}
-                        disabled={saving || !hasChanges}
-                        className="h-9 rounded-md font-semibold shadow-xs px-4"
-                    >
+                    <Button size="sm" onClick={() => void saveChanges()}
+ disabled={saving || !hasChanges}
+ className="h-9 rounded-md shadow-xs px-4"
+ >
                         {saving ? (
                             <>
                                 <Loader2 size={15} strokeWidth={2} className="mr-1.5 animate-spin" />

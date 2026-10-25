@@ -6,15 +6,16 @@ import { Badge } from "@/components/ui/badge";
 import { Save, Loader2, CheckCircle2 } from "lucide-react";
 
 interface MarksToolbarProps {
-    subjectName?: string;
-    examName?: string;
-    fullMarks?: number;
-    studentCount?: number;
-    saving: boolean;
-    autoSaving?: boolean;
-    hasErrors?: boolean;
-    hasUnsaved?: boolean;
-    onSave: () => void;
+  subjectName?: string;
+  examName?: string;
+  fullMarks?: number;
+  studentCount?: number;
+  saving: boolean;
+  autoSaving?: boolean;
+  hasErrors?: boolean;
+  hasUnsaved?: boolean;
+  hasSaved?: boolean;
+  onSave: () => void;
 }
 
 /**
@@ -25,9 +26,10 @@ const MarksToolbar = React.memo(function MarksToolbar({
     studentCount,
     saving,
     autoSaving,
-    hasErrors = false,
-    hasUnsaved = false,
-    onSave,
+  hasErrors = false,
+  hasUnsaved = false,
+  hasSaved = false,
+  onSave,
 }: MarksToolbarProps) {
     return (
         <div className="flex items-center justify-between px-4 sm:px-5 py-2.5 border-b border-border bg-muted/30">
@@ -50,7 +52,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
                         <Loader2 size={12} className="animate-spin" /> Saving…
                     </span>
                 )}
-                {!autoSaving && !hasUnsaved && (
+                {!autoSaving && !hasUnsaved && hasSaved && (
                     <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                         <CheckCircle2 size={12} /> All changes saved
                     </span>
@@ -60,13 +62,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
                         Unsaved edits
                     </span>
                 )}
-                <Button
-                    type="button"
-                    onClick={onSave}
-                    disabled={saving || hasErrors}
-                    size="sm"
-                    className="h-8 px-3.5 text-xs font-semibold rounded-lg shadow-xs"
-                >
+                <Button type="button" onClick={onSave} disabled={saving || hasErrors} size="sm" className="h-8 px-3.5 text-xs " >
                     {saving ? (
                         <Loader2 size={13} className="mr-1.5 animate-spin" />
                     ) : (

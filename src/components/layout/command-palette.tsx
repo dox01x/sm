@@ -292,10 +292,7 @@ export function CommandPalette() {
     return (
         <>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent
-                    className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl rounded-2xl overflow-hidden"
-                    aria-describedby={undefined}
-                >
+                <DialogContent className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl overflow-hidden" aria-describedby={undefined} >
                     <DialogHeader className="sr-only">
                         <DialogTitle>Command palette</DialogTitle>
                         <DialogDescription>

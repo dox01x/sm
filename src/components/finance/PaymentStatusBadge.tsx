@@ -77,11 +77,7 @@ export function PaymentStatusBadge({
   };
 
   return (
-    <Badge
-      variant="outline"
-      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${getStyleClass()} ${className}`}
-      title={`${details.labelEn}: ${details.userMessageBn}`}
-    >
+    <Badge variant="outline" className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium transition-colors ${getStyleClass()} ${className}`} title={`${details.labelEn}: ${details.userMessageBn}`} >
       {showIcon && getIcon()}
       <span>{details.labelEn}</span>
     </Badge>

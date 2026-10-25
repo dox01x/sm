@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { isUuid } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,12 @@ export async function GET(request: Request) {
     if (!examId) {
       return NextResponse.json({ error: "Exam ID is required" }, { status: 400 });
     }
+    if (!isUuid(examId)) {
+      return NextResponse.json({ error: "Invalid exam_id" }, { status: 400 });
+    }
+    if (classId && !isUuid(classId)) {
+      return NextResponse.json({ error: "Invalid class_id" }, { status: 400 });
+    }
 
     let query = supabase
       .from("marks")
@@ -27,11 +34,14 @@ export async function GET(request: Request) {
     }
 
     const { data, error } = await query;
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error) {
+      console.error("GET /api/results failed:", error);
+      return NextResponse.json({ error: "Failed to load results" }, { status: 500 });
+    }
 
     return NextResponse.json({ data });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("GET /api/results error:", err);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

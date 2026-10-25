@@ -92,7 +92,7 @@ export default function ExamsPage() {
             />
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-                <div className="w-full overflow-x-auto pb-1">
+                <div className="w-full overflow-x-auto no-scrollbar">
                     <TabsList className="w-max md:w-full justify-start">
                         <TabsTrigger value="dashboard">
                             <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />

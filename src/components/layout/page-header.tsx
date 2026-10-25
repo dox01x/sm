@@ -14,6 +14,9 @@ type PageHeaderProps = {
 };
 
 export function PageHeader({
+    icon: Icon,
+    iconBg,
+    iconColor,
     title,
     subtitle,
     badge,
@@ -36,6 +39,17 @@ export function PageHeader({
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
+                        {Icon && (
+                            <div
+                                className={cn(
+                                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-md",
+                                    iconBg ?? "bg-primary/10",
+                                    iconColor ?? "text-primary"
+                                )}
+                            >
+                                <Icon className="h-5 w-5" />
+                            </div>
+                        )}
                         <h1 className="font-serif text-[24px] sm:text-[28px] font-semibold text-[#1C2321] leading-[1.35] tracking-tight">
                             {title}
                         </h1>

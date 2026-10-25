@@ -164,7 +164,7 @@ export function StaffProfileSheet({
                             </div>
 
                             <Tabs defaultValue="overview" className="space-y-4">
-                                <TabsList className="w-full justify-start overflow-x-auto bg-muted border-0 rounded-xl p-1">
+                                <TabsList className="w-full justify-start overflow-x-auto no-scrollbar bg-muted border-0 rounded-lg p-1">
                                     <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Overview</TabsTrigger>
                                     <TabsTrigger value="payroll" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Payroll</TabsTrigger>
                                     <TabsTrigger value="actions" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Actions</TabsTrigger>
@@ -192,19 +192,19 @@ export function StaffProfileSheet({
                                     <Card>
                                         <CardHeader><CardTitle className="text-sm">Current Salary Structure</CardTitle></CardHeader>
                                         <CardContent className="grid md:grid-cols-2 gap-4">
-                                            <div className="rounded-xl border-0 bg-muted p-5">
+                                            <div className="rounded-lg border-0 bg-muted p-5">
                                                 <p className="text-sm font-medium text-muted-foreground mb-1">Basic Salary</p>
                                                 <p className="text-3xl font-bold text-foreground">{salaryNumbers.basic.toFixed(2)}</p>
                                             </div>
-                                            <div className="rounded-xl border-0 bg-muted p-5">
+                                            <div className="rounded-lg border-0 bg-muted p-5">
                                                 <p className="text-sm font-medium text-muted-foreground mb-1">Estimated Net</p>
                                                 <p className="text-3xl font-bold text-foreground">{salaryNumbers.net.toFixed(2)}</p>
                                             </div>
-                                            <div className="rounded-xl border-0 bg-muted p-5">
+                                            <div className="rounded-lg border-0 bg-muted p-5">
                                                 <p className="text-sm font-medium text-muted-foreground mb-1">Allowances</p>
                                                 <p className="text-3xl font-bold text-foreground">{salaryNumbers.allowances.toFixed(2)}</p>
                                             </div>
-                                            <div className="rounded-xl border-0 bg-muted p-5">
+                                            <div className="rounded-lg border-0 bg-muted p-5">
                                                 <p className="text-sm font-medium text-muted-foreground mb-1">Deductions</p>
                                                 <p className="text-3xl font-bold text-foreground">{salaryNumbers.deductions.toFixed(2)}</p>
                                             </div>

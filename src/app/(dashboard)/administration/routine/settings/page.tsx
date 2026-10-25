@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/layout/page-header";
 import { Settings as Gear, ArrowLeft, Save as FloppyDisk, Clock, CalendarDays as CalendarBlank } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -158,18 +159,17 @@ export default function RoutineSettingsPage() {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-center gap-2">
-                <Link href="/administration/routine">
-                    <Button variant="ghost" size="icon" className="h-7 w-7">
-                        <ArrowLeft className="h-4 w-4" />
-                    </Button>
-                </Link>
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground  mb-1">Routine Settings</h1>
-                    <p className="text-muted-foreground mt-0.5 text-sm">Configure working days, periods, and timing for the class routine.</p>
-                </div>
-            </div>
+            <PageHeader
+                title="Routine Settings"
+                subtitle="Configure working days, periods, and timing for the class routine."
+                actions={
+                    <Link href="/administration/routine">
+                        <Button variant="outline" size="sm">
+                            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Routine
+                        </Button>
+                    </Link>
+                }
+            />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Working Days */}
@@ -218,23 +218,13 @@ export default function RoutineSettingsPage() {
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
                                 <Label className="text-xs">Periods Per Day</Label>
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={12}
-                                    value={periodsPerDay}
-                                    onChange={(e) => setPeriodsPerDay(Number(e.target.value))}
-                                />
+                                <Input type="number" min={1} max={12} value={periodsPerDay} onChange={(e) => setPeriodsPerDay(Number(e.target.value))}
+ />
                             </div>
                             <div className="grid gap-1.5">
                                 <Label className="text-xs">Default Period Duration (minutes)</Label>
-                                <Input
-                                    type="number"
-                                    min={20}
-                                    max={90}
-                                    value={periodDuration}
-                                    onChange={(e) => setPeriodDuration(Number(e.target.value))}
-                                />
+                                <Input type="number" min={20} max={90} value={periodDuration} onChange={(e) => setPeriodDuration(Number(e.target.value))}
+ />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
@@ -244,14 +234,8 @@ export default function RoutineSettingsPage() {
                                     {Array.from({ length: periodsPerDay }).map((_, i) => (
                                         <div key={i} className="grid gap-1">
                                             <Label className="text-[10px] text-muted-foreground uppercase">Period {i + 1}</Label>
-                                            <Input
-                                                type="number"
-                                                min={10}
-                                                max={120}
-                                                className="h-8 text-sm"
-                                                value={periodDurations[i] ?? periodDuration}
-                                                onChange={(e) => handlePeriodDurationChange(i, Number(e.target.value))}
-                                            />
+                                            <Input type="number" min={10} max={120} className="h-8 text-sm" value={periodDurations[i] ?? periodDuration} onChange={(e) => handlePeriodDurationChange(i, Number(e.target.value))}
+ />
                                         </div>
                                     ))}
                                 </div>
@@ -260,33 +244,20 @@ export default function RoutineSettingsPage() {
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
                                 <Label className="text-xs">Class Start Time</Label>
-                                <Input
-                                    type="time"
-                                    value={classStartTime}
-                                    onChange={(e) => setClassStartTime(e.target.value)}
-                                />
+                                <Input type="time" value={classStartTime} onChange={(e) => setClassStartTime(e.target.value)}
+ />
                             </div>
                             <div className="grid gap-1.5">
                                 <Label className="text-xs">Break After Period</Label>
-                                <Input
-                                    type="number"
-                                    min={0}
-                                    max={periodsPerDay}
-                                    value={breakAfterPeriod}
-                                    onChange={(e) => setBreakAfterPeriod(Number(e.target.value))}
-                                />
+                                <Input type="number" min={0} max={periodsPerDay} value={breakAfterPeriod} onChange={(e) => setBreakAfterPeriod(Number(e.target.value))}
+ />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
                                 <Label className="text-xs">Break Duration (minutes)</Label>
-                                <Input
-                                    type="number"
-                                    min={0}
-                                    max={60}
-                                    value={breakDuration}
-                                    onChange={(e) => setBreakDuration(Number(e.target.value))}
-                                />
+                                <Input type="number" min={0} max={60} value={breakDuration} onChange={(e) => setBreakDuration(Number(e.target.value))}
+ />
                             </div>
                         </div>
                     </CardContent>
@@ -328,7 +299,7 @@ export default function RoutineSettingsPage() {
             {/* Save Button */}
             <div className="flex justify-end">
                 <Button onClick={handleSave} disabled={saving} className="gap-1.5">
-                    <FloppyDisk size={16} strokeWidth={1.5} className=" " />
+                    <FloppyDisk size={16} strokeWidth={1.5} />
                     {saving ? "Saving..." : "Save Settings"}
                 </Button>
             </div>

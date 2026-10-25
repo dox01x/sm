@@ -159,17 +159,12 @@ export default function StaffPaySalaryPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={() => setLastSlip(null)}
-              className="h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-4 text-xs"
-            >
+            <Button variant="outline" onClick={() => setLastSlip(null)}
+ className="h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-4 text-xs"
+ >
               Pay Another
             </Button>
-            <Button
-              onClick={handlePrintSlip}
-              className="h-9 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-medium shadow-none px-4 text-xs"
-            >
+            <Button onClick={handlePrintSlip} className="h-9 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-medium shadow-none px-4 text-xs" >
               <Printer size={15} strokeWidth={2} className="mr-2" /> Print Payslip
             </Button>
           </div>
@@ -201,7 +196,7 @@ export default function StaffPaySalaryPage() {
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Select Staff</Label>
                 <Select value={form.staff_id} onValueChange={v => setForm({...form, staff_id: v})}>
-                  <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue placeholder="Select staff..." /></SelectTrigger>
+                  <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue placeholder="Select staff..." /></SelectTrigger>
                   <SelectContent className="border-border rounded-lg shadow-md max-h-[300px]">
                     {staffList.map(s => (
                       <SelectItem key={s.id} value={s.id} className="rounded-md font-medium">
@@ -215,7 +210,7 @@ export default function StaffPaySalaryPage() {
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Month</Label>
                   <Select value={form.month} onValueChange={v => setForm({...form, month: v})}>
-                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
                     <SelectContent className="border-border rounded-lg shadow-md">
                       {Array.from({length: 12}, (_, i) => i + 1).map(m => (
                         <SelectItem key={m} value={m.toString()} className="rounded-md font-medium">{getMonthName(m)}</SelectItem>
@@ -225,14 +220,14 @@ export default function StaffPaySalaryPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Year</Label>
-                  <Input type="number" value={form.year} onChange={e => setForm({...form, year: e.target.value})} className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+                  <Input type="number" value={form.year} onChange={e => setForm({...form, year: e.target.value})} className="h-9 border border-input bg-card font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Method</Label>
                   <Select value={form.payment_method} onValueChange={v => setForm({...form, payment_method: v})}>
-                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
                     <SelectContent className="border-border rounded-lg shadow-md">
                       <SelectItem value="cash" className="rounded-md font-medium">Cash</SelectItem>
                       <SelectItem value="bank" className="rounded-md font-medium">Bank Transfer</SelectItem>
@@ -242,7 +237,7 @@ export default function StaffPaySalaryPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Note</Label>
-                  <Input value={form.note} onChange={e => setForm({...form, note: e.target.value})} placeholder="Optional" className="h-9 rounded-md border border-input bg-card font-medium text-foreground placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+                  <Input value={form.note} onChange={e => setForm({...form, note: e.target.value})} placeholder="Optional" className="h-9 border border-input bg-card font-medium text-foreground placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
                 </div>
               </div>
               <Button type="submit" className="w-full h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-none mt-2" disabled={submitting || !salaryConfig}>

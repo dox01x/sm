@@ -26,8 +26,8 @@ interface ComponentGapTabProps {
 export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
   if (!componentGap.hasComponentData) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-12 text-center bg-card/40">
-        <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
+      <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+        <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
           <Layers className="w-6 h-6" />
         </div>
         <h3 className="font-bold text-base text-foreground mb-1">
@@ -43,7 +43,7 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
   return (
     <div className="space-y-6">
       {/* Informative Guidance Card */}
-      <div className="p-4 rounded-xl bg-muted/40 border border-border flex items-start gap-3.5">
+      <div className="p-4 rounded-lg bg-muted/40 border border-border flex items-start gap-3.5">
         <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
           <Layers className="w-5 h-5" />
         </div>
@@ -59,7 +59,7 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
       </div>
 
       {/* Component Matrix Table */}
-      <Card className="border-border shadow-xs overflow-hidden">
+      <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />
@@ -75,12 +75,12 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="font-bold text-xs">Subject</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Candidates</TableHead>
-                  <TableHead className="w-40 font-bold text-xs text-center">Theory / CQ</TableHead>
-                  <TableHead className="w-40 font-bold text-xs text-center">MCQ / Objective</TableHead>
-                  <TableHead className="w-40 font-bold text-xs text-center">Practical / Lab</TableHead>
-                  <TableHead className="font-bold text-xs">Diagnostic Assessment</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead className="w-24 text-center">Candidates</TableHead>
+                  <TableHead className="w-40 text-center">Theory / CQ</TableHead>
+                  <TableHead className="w-40 text-center">MCQ / Objective</TableHead>
+                  <TableHead className="w-40 text-center">Practical / Lab</TableHead>
+                  <TableHead>Diagnostic Assessment</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

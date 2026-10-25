@@ -175,19 +175,17 @@ export default function FeeStructurePage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Academic Session</Label>
-                <Input
-                  value={form.academic_year}
-                  onChange={e => setForm({...form, academic_year: e.target.value})}
-                  className="h-10 rounded-xl bg-background border-border text-xs"
-                />
+                <Input value={form.academic_year} onChange={e => setForm({...form, academic_year: e.target.value})}
+ className="h-10 bg-background border-border text-xs"
+ />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Class / Grade *</Label>
                 <Select value={form.class_name} onValueChange={v => setForm({...form, class_name: v})}>
-                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-sm font-medium">
+                  <SelectTrigger className="h-10 bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select class" />
                   </SelectTrigger>
-                  <SelectContent className="border-border rounded-xl">
+                  <SelectContent className="border-border rounded-lg">
                     {classes.map(c => (
                       <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
                     ))}
@@ -197,10 +195,10 @@ export default function FeeStructurePage() {
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Fee Type *</Label>
                 <Select value={form.fee_type} onValueChange={v => setForm({...form, fee_type: v as FeeType})}>
-                  <SelectTrigger className="h-10 rounded-xl bg-background border-border text-sm font-medium">
+                  <SelectTrigger className="h-10 bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select fee type" />
                   </SelectTrigger>
-                  <SelectContent className="border-border rounded-xl">
+                  <SelectContent className="border-border rounded-lg">
                     <SelectItem value="tuition">Tuition Fee (Monthly)</SelectItem>
                     <SelectItem value="session">Session / Admission Fee (Yearly)</SelectItem>
                     <SelectItem value="mct_exam">MCT Exam Fee (Per Exam)</SelectItem>
@@ -216,32 +214,22 @@ export default function FeeStructurePage() {
               {form.fee_type === 'other' && (
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Custom Fee Name *</Label>
-                  <Input
-                    value={form.description}
-                    onChange={e => setForm({...form, description: e.target.value})}
-                    placeholder="e.g., Computer Lab Fee"
-                    className="h-10 rounded-xl bg-background border-border text-xs"
-                  />
+                  <Input value={form.description} onChange={e => setForm({...form, description: e.target.value})}
+ placeholder="e.g., Computer Lab Fee"
+ className="h-10 bg-background border-border text-xs"
+ />
                 </div>
               )}
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Rate Amount (BDT) *</Label>
-                <Input
-                  type="number"
-                  step="1"
-                  value={form.amount}
-                  onChange={e => setForm({...form, amount: e.target.value})}
-                  placeholder="0"
-                  className="h-10 rounded-xl bg-background border-border font-mono text-xs font-bold"
-                />
+                <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})}
+ placeholder="0"
+ className="h-10 bg-background border-border font-mono text-xs font-bold"
+ />
               </div>
 
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="w-full h-10 rounded-xl font-semibold bg-primary text-primary-foreground text-xs shadow-xs"
-              >
+              <Button type="submit" disabled={submitting} className="w-full h-10 bg-primary text-primary-foreground text-xs " >
                 {submitting ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
                 Save Fee Configuration
               </Button>
@@ -251,7 +239,7 @@ export default function FeeStructurePage() {
 
         {/* Existing Classes Fee Breakdown */}
         <div className="lg:col-span-8 space-y-4">
-          <Card className="border-border shadow-xs rounded-xl overflow-hidden">
+          <Card className="border-border rounded-lg overflow-hidden">
             <CardHeader className="bg-muted/30 border-b border-border py-3 px-5 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-bold text-foreground">Current Schedule of Fees</CardTitle>
@@ -284,10 +272,10 @@ export default function FeeStructurePage() {
                         <Table>
                           <TableHeader>
                             <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
-                              <TableHead className="text-xs font-semibold text-muted-foreground">Fee Type</TableHead>
-                              <TableHead className="text-xs font-semibold text-muted-foreground">Frequency</TableHead>
-                              <TableHead className="text-xs font-semibold text-muted-foreground text-right">Amount</TableHead>
-                              <TableHead className="text-xs font-semibold text-muted-foreground text-right w-20">Actions</TableHead>
+                              <TableHead>Fee Type</TableHead>
+                              <TableHead>Frequency</TableHead>
+                              <TableHead className=" text-right">Amount</TableHead>
+                              <TableHead className=" text-right w-20">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -316,13 +304,10 @@ export default function FeeStructurePage() {
                                   </TableCell>
                                   <TableCell className="text-right">
                                     {isEditing ? (
-                                      <Input
-                                        type="number"
-                                        value={editAmount}
-                                        onChange={e => setEditAmount(e.target.value)}
-                                        className="w-24 h-7 text-xs rounded-md bg-background border-border font-mono font-bold px-2 text-right ml-auto"
-                                        autoFocus
-                                      />
+                                      <Input type="number" value={editAmount} onChange={e => setEditAmount(e.target.value)}
+ className="w-24 h-7 text-xs bg-background border-border font-mono font-bold px-2 text-right ml-auto"
+ autoFocus
+ />
                                     ) : (
                                       <span className="font-mono font-bold text-xs text-foreground">{formatTaka(f.amount)}</span>
                                     )}
@@ -340,24 +325,16 @@ export default function FeeStructurePage() {
                                     ) : (
                                       <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                                         {(userRole === 'admin' || userRole === 'super_admin') && (
-                                          <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
-                                            onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
-                                            title="Edit Rate"
-                                          >
+                                          <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted" onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
+ title="Edit Rate"
+ >
                                             <Pencil className="w-3 h-3" />
                                           </Button>
                                         )}
                                         {(userRole === 'admin' || userRole === 'super_admin') && (
-                                          <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                            onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
-                                            title="Delete Component"
-                                          >
+                                          <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
+ title="Delete Component"
+ >
                                             <Trash2 size={13} strokeWidth={1.8} />
                                           </Button>
                                         )}

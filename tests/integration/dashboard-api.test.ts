@@ -55,6 +55,10 @@ function createMockSupabase(dataMap: Record<string, any[]>) {
         order: (_col: string, _opts?: { ascending?: boolean }) => {
           return builder;
         },
+        range: (from: number, to: number) => {
+          data = data.slice(from, to + 1);
+          return builder;
+        },
         limit: (n: number) => {
           data = data.slice(0, n);
           return builder;
@@ -195,6 +199,22 @@ async function runDashboardIntegrationTests() {
   assert.strictEqual(emptyAttendanceMetrics.today.rate, 0, "Rate must be 0%");
   assert.strictEqual(emptyAttendanceMetrics.today.dateLabel, "Today");
   console.log("✔ Unrecorded today attendance handling verified (100% zero fake data).");
+
+  // 9. Test pagination beyond the 1,000-row PostgREST cap
+  const pagedStudents = Array.from({ length: 1005 }, (_, i) => ({
+    id: `ps${i}`,
+    class_id: "c1",
+    section_id: "sec1",
+    gender: "Male",
+    classes: { name: "Class 8" },
+  }));
+  const pagedStudentMetrics = await getStudentMetrics(
+    createMockSupabase({ ...mockDbData, students: pagedStudents }),
+    filters,
+    adminRoleContext
+  );
+  assert.strictEqual(pagedStudentMetrics.totalStudents, 1005, "Pagination must include rows beyond the first 1,000");
+  console.log("✔ 1,005-row pagination verified (no silent 1,000-row truncation).");
 
   console.log("==============================================================================");
   console.log("🎉 ALL DASHBOARD INTEGRATION TESTS PASSED 100%!");

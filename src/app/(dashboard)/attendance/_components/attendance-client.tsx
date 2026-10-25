@@ -111,8 +111,8 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
 
             {loading ? (
                 <div className="space-y-4">
-                    <div className="h-12 rounded-xl bg-muted animate-pulse" />
-                    <div className="h-64 rounded-xl bg-muted animate-pulse" />
+                    <div className="h-12 rounded-lg bg-muted animate-pulse" />
+                    <div className="h-64 rounded-lg bg-muted animate-pulse" />
                 </div>
             ) : (
                 <>

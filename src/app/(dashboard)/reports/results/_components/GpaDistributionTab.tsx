@@ -52,7 +52,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
     <div className="space-y-6">
       {/* Top Statistical Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -74,7 +74,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -98,7 +98,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -122,7 +122,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -146,7 +146,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
       </div>
 
       {/* Grade Tier Distribution Table with Visual Progress */}
-      <Card className="border-border shadow-xs overflow-hidden">
+      <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -159,12 +159,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
               </CardDescription>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onPrint}
-              className="h-8 text-xs font-semibold gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
-            >
+            <Button variant="outline" size="sm" onClick={onPrint} className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
               <Printer className="w-3.5 h-3.5 text-primary" />
               Print Report
             </Button>
@@ -176,13 +171,13 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="w-16 font-bold text-xs">Grade</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Grade Point</TableHead>
-                  <TableHead className="font-bold text-xs">Descriptor & Range</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Candidates</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Share</TableHead>
-                  <TableHead className="w-44 font-bold text-xs">Cohort Spread</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-right pr-4">Action</TableHead>
+                  <TableHead className="w-16 ">Grade</TableHead>
+                  <TableHead className="w-24 text-center">Grade Point</TableHead>
+                  <TableHead>Descriptor & Range</TableHead>
+                  <TableHead className="w-24 text-center">Candidates</TableHead>
+                  <TableHead className="w-24 text-center">Share</TableHead>
+                  <TableHead className="w-44 ">Cohort Spread</TableHead>
+                  <TableHead className="w-28 text-right pr-4">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -192,10 +187,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                   return (
                     <TableRow key={tier.grade} className="hover:bg-muted/40 transition-colors">
                       <TableCell className="font-bold">
-                        <Badge
-                          variant={isFail ? "destructive" : isHigh ? "default" : "secondary"}
-                          className="font-bold text-xs px-2 py-0.5"
-                        >
+                        <Badge variant={isFail ? "destructive" : isHigh ? "default" : "secondary"} className="font-bold text-xs px-2 py-0.5" >
                           {tier.grade}
                         </Badge>
                       </TableCell>
@@ -227,16 +219,12 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                         </div>
                       </TableCell>
                       <TableCell className="text-right pr-4">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={tier.count === 0}
-                          onClick={() => {
-                            setSelectedTier(tier);
-                            setTierSearchQuery("");
-                          }}
-                          className="h-7 text-xs font-semibold px-2 hover:bg-muted"
-                        >
+                        <Button variant="ghost" size="sm" disabled={tier.count === 0} onClick={() => {
+ setSelectedTier(tier);
+ setTierSearchQuery("");
+ }}
+ className="h-7 text-xs px-2 hover:bg-muted"
+ >
                           Inspect ({tier.count})
                         </Button>
                       </TableCell>
@@ -251,7 +239,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
 
       {/* Golden A+ Honor Roll Section */}
       {distribution.goldenAplusStudents.length > 0 && (
-        <Card className="border-amber-200 dark:border-amber-900/60 bg-amber-50/20 dark:bg-amber-950/10 shadow-xs overflow-hidden">
+        <Card className="border-amber-200 dark:border-amber-900/60 bg-amber-50/20 dark:bg-amber-950/10 overflow-hidden">
           <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-amber-200/60 dark:border-amber-900/40">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -276,12 +264,12 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
             <Table>
               <TableHeader className="bg-amber-100/40 dark:bg-amber-950/30">
                 <TableRow>
-                  <TableHead className="w-16 font-bold text-xs">#</TableHead>
-                  <TableHead className="w-24 font-bold text-xs">Roll</TableHead>
-                  <TableHead className="font-bold text-xs">Student Name</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-center">Section</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-center">Total Marks</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-center">Percentage</TableHead>
+                  <TableHead className="w-16 ">#</TableHead>
+                  <TableHead className="w-24 ">Roll</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead className="w-28 text-center">Section</TableHead>
+                  <TableHead className="w-28 text-center">Total Marks</TableHead>
+                  <TableHead className="w-28 text-center">Percentage</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -323,12 +311,9 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
 
             <div className="relative mt-3">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-              <Input
-                placeholder="Search by student name, roll, or section..."
-                value={tierSearchQuery}
-                onChange={(e) => setTierSearchQuery(e.target.value)}
-                className="pl-8 h-8 text-xs bg-background"
-              />
+              <Input placeholder="Search by student name, roll, or section..." value={tierSearchQuery} onChange={(e) => setTierSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
             </div>
           </DialogHeader>
 
@@ -336,12 +321,12 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
             <Table>
               <TableHeader className="bg-muted/40 sticky top-0">
                 <TableRow>
-                  <TableHead className="w-16 font-bold text-xs">Roll</TableHead>
-                  <TableHead className="font-bold text-xs">Student Name</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Section</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">GPA</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Marks</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Percentage</TableHead>
+                  <TableHead className="w-16 ">Roll</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead className="w-24 text-center">Section</TableHead>
+                  <TableHead className="w-24 text-center">GPA</TableHead>
+                  <TableHead className="w-24 text-center">Marks</TableHead>
+                  <TableHead className="w-24 text-center">Percentage</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

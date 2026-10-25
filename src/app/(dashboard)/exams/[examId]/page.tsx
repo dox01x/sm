@@ -70,7 +70,7 @@ export default function ExamDetailPage({
         title={currentExam?.name || "Examination Workspace"}
         subtitle={`Term ${currentExam?.term || 1} • Type: ${currentExam?.exam_type || 'General'} • Manage subject marks, invigilation duties, seating, and grading scale.`}
         actions={
-          <Button asChild variant="outline" size="sm" className="rounded-xl gap-1.5 font-semibold">
+          <Button asChild variant="outline" size="sm" className=" gap-1.5 ">
             <Link href="/exams">
               <ArrowLeft className="w-4 h-4" /> All Examinations
             </Link>
@@ -79,7 +79,7 @@ export default function ExamDetailPage({
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="bg-muted rounded-xl p-1 h-auto flex w-max md:w-full md:flex-wrap border-0 shadow-none gap-0.5">
+        <TabsList className="bg-muted rounded-lg p-1 h-auto flex w-max md:w-full md:flex-wrap border-0 shadow-none gap-0.5">
           <TabsTrigger value="dashboard" className="rounded-lg text-xs font-semibold">Overview</TabsTrigger>
           <TabsTrigger value="exams" className="rounded-lg text-xs font-semibold">Terms & Weight</TabsTrigger>
           <TabsTrigger value="subjectConfig" className="rounded-lg text-xs font-semibold">Subject Config</TabsTrigger>

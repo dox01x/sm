@@ -6,5 +6,4 @@ export const USER_ROLES: Array<{ value: UserRole; label: string; description: st
   { value: "exam_controller", label: "Exam Controller", description: "Exam management, marks & result publication" },
   { value: "class_teacher", label: "Class Teacher", description: "Student records, attendance & class marks" },
   { value: "accountant", label: "Accountant", description: "Fee collection, expenses & financial reports" },
-  { value: "viewer", label: "Viewer", description: "Read-only access to published reports" },
 ];

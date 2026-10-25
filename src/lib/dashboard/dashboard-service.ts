@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { roundCurrency, isPaymentVoid } from "@/lib/finance-utils";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+
+type QueryRow = Record<string, unknown>;
 
 export type DateRangePreset =
   | "today"
@@ -219,19 +222,25 @@ export async function getStudentMetrics(
   filters: DashboardFilters,
   roleContext: UserRoleContext
 ) {
-  let query = supabase.from("students").select("id, class_id, section_id, gender, created_at, classes(name), sections(name)");
+  const buildQuery = () => {
+    let query = supabase.from("students").select("id, class_id, section_id, gender, created_at, classes(name), sections(name)");
 
-  if (roleContext.role === "class_teacher" && roleContext.assignedClasses && roleContext.assignedClasses.length > 0) {
-    const classIds = roleContext.assignedClasses.map((a) => a.class_id);
-    query = query.in("class_id", classIds);
-  } else if (filters.classId) {
-    query = query.eq("class_id", filters.classId);
-    if (filters.sectionId) {
-      query = query.eq("section_id", filters.sectionId);
+    if (roleContext.role === "class_teacher" && roleContext.assignedClasses && roleContext.assignedClasses.length > 0) {
+      const classIds = roleContext.assignedClasses.map((a) => a.class_id);
+      query = query.in("class_id", classIds);
+    } else if (filters.classId) {
+      query = query.eq("class_id", filters.classId);
+      if (filters.sectionId) {
+        query = query.eq("section_id", filters.sectionId);
+      }
     }
-  }
 
-  const { data: students, error } = await query;
+    return query;
+  };
+
+  const { data: students, error } = await fetchAllPages((from, to) =>
+    buildQuery().order("id", { ascending: true }).range(from, to)
+  );
   if (error || !students) {
     return {
       totalStudents: 0,
@@ -317,22 +326,28 @@ export async function getAttendanceMetrics(
   const todayStr = bounds.current.endDateStr;
 
   // 1. Fetch today's records
-  let todayQuery = supabase
-    .from("attendance_records")
-    .select("status, class_id, section_id, student_id, classes(name), sections(name)")
-    .eq("att_date", todayStr);
+  const buildTodayQuery = () => {
+    let query = supabase
+      .from("attendance_records")
+      .select("id, status, class_id, section_id, student_id, classes(name), sections(name)")
+      .eq("att_date", todayStr);
 
-  if (roleContext.role === "class_teacher" && roleContext.assignedClasses?.length) {
-    const classIds = roleContext.assignedClasses.map((a) => a.class_id);
-    todayQuery = todayQuery.in("class_id", classIds);
-  } else if (filters.classId) {
-    todayQuery = todayQuery.eq("class_id", filters.classId);
-    if (filters.sectionId) {
-      todayQuery = todayQuery.eq("section_id", filters.sectionId);
+    if (roleContext.role === "class_teacher" && roleContext.assignedClasses?.length) {
+      const classIds = roleContext.assignedClasses.map((a) => a.class_id);
+      query = query.in("class_id", classIds);
+    } else if (filters.classId) {
+      query = query.eq("class_id", filters.classId);
+      if (filters.sectionId) {
+        query = query.eq("section_id", filters.sectionId);
+      }
     }
-  }
 
-  const { data: todayRecords } = await todayQuery;
+    return query;
+  };
+
+  const { data: todayRecords } = await fetchAllPages((from, to) =>
+    buildTodayQuery().order("id", { ascending: true }).range(from, to)
+  );
 
   // If historical range, use that date as label; if today, label as "Today"
   const pad = (n: number) => n.toString().padStart(2, "0");
@@ -370,22 +385,28 @@ export async function getAttendanceMetrics(
   const lowAttendanceClasses = classAttendance.filter((c) => c.rate < 75 && c.total >= 3);
 
   // 2. Multi-day attendance trend over bounds.current
-  let trendQuery = supabase
-    .from("attendance_records")
-    .select("att_date, status")
-    .gte("att_date", bounds.current.startDateStr)
-    .lte("att_date", bounds.current.endDateStr)
-    .order("att_date", { ascending: true });
+  const buildTrendQuery = () => {
+    let query = supabase
+      .from("attendance_records")
+      .select("id, att_date, status")
+      .gte("att_date", bounds.current.startDateStr)
+      .lte("att_date", bounds.current.endDateStr)
+      .order("att_date", { ascending: true });
 
-  if (roleContext.role === "class_teacher" && roleContext.assignedClasses?.length) {
-    const classIds = roleContext.assignedClasses.map((a) => a.class_id);
-    trendQuery = trendQuery.in("class_id", classIds);
-  } else if (filters.classId) {
-    trendQuery = trendQuery.eq("class_id", filters.classId);
-    if (filters.sectionId) trendQuery = trendQuery.eq("section_id", filters.sectionId);
-  }
+    if (roleContext.role === "class_teacher" && roleContext.assignedClasses?.length) {
+      const classIds = roleContext.assignedClasses.map((a) => a.class_id);
+      query = query.in("class_id", classIds);
+    } else if (filters.classId) {
+      query = query.eq("class_id", filters.classId);
+      if (filters.sectionId) query = query.eq("section_id", filters.sectionId);
+    }
 
-  const { data: trendRecords } = await trendQuery;
+    return query;
+  };
+
+  const { data: trendRecords } = await fetchAllPages((from, to) =>
+    buildTrendQuery().order("id", { ascending: true }).range(from, to)
+  );
 
   const dayMap = new Map<string, { date: string; present: number; absent: number; total: number }>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -453,36 +474,52 @@ export async function getFinanceMetrics(
     recentPaymentsRes,
   ] = await Promise.all([
     // 1. Period tuition payments
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (supabase as any)
-      .from("tuition_payments")
-      .select("id, receipt_number, student_id, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason")
-      .gte("payment_date", bounds.current.startIso)
-      .lte("payment_date", bounds.current.endIso),
+    fetchAllPages<QueryRow>((from, to) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from("tuition_payments")
+        .select("id, receipt_number, student_id, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason")
+        .gte("payment_date", bounds.current.startIso)
+        .lte("payment_date", bounds.current.endIso)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
 
     // 2. Previous period tuition for comparison
     bounds.previous
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ? (supabase as any)
-          .from("tuition_payments")
-          .select("amount_paid, status, note, void_reason")
-          .gte("payment_date", bounds.previous.startIso)
-          .lte("payment_date", bounds.previous.endIso)
+      ? fetchAllPages<QueryRow>((from, to) =>
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (supabase as any)
+            .from("tuition_payments")
+            .select("id, amount_paid, status, note, void_reason")
+            .gte("payment_date", bounds.previous!.startIso)
+            .lte("payment_date", bounds.previous!.endIso)
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({ data: [] }),
 
     // 3. Today's collections
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (supabase as any)
-      .from("tuition_payments")
-      .select("amount_paid, payment_method, status, note, void_reason")
-      .gte("payment_date", todayIsoStart)
-      .lte("payment_date", todayIsoEnd),
+    fetchAllPages<QueryRow>((from, to) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from("tuition_payments")
+        .select("id, amount_paid, payment_method, status, note, void_reason")
+        .gte("payment_date", todayIsoStart)
+        .lte("payment_date", todayIsoEnd)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
 
     // 4. All active tuition payments for academic year (for outstanding due calculation)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (supabase as any)
-      .from("tuition_payments")
-      .select("amount_paid, class_name, status, note, void_reason, year"),
+    fetchAllPages<QueryRow>((from, to) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from("tuition_payments")
+        .select("id, amount_paid, class_name, status, note, void_reason, year")
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
 
     // 5. Active Fee structure
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -492,26 +529,38 @@ export async function getFinanceMetrics(
       .eq("is_active", true),
 
     // 6. Student roster for due projection
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (supabase as any)
-      .from("students")
-      .select("id, class_id, classes(name)"),
+    fetchAllPages<QueryRow>((from, to) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from("students")
+        .select("id, class_id, classes(name)")
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
 
     // 7. Payment orders (online gateway breakdown)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (supabase as any)
-      .from("payment_orders")
-      .select("id, order_id, status, gateway, payment_method, amount_paid, created_at")
-      .gte("created_at", bounds.current.startIso)
-      .lte("created_at", bounds.current.endIso),
+    fetchAllPages<QueryRow>((from, to) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from("payment_orders")
+        .select("id, order_id, status, gateway, payment_method, amount_paid, created_at")
+        .gte("created_at", bounds.current.startIso)
+        .lte("created_at", bounds.current.endIso)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
 
     // 8. Refunds
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (supabase as any)
-      .from("payment_refunds")
-      .select("id, amount, status, created_at")
-      .gte("created_at", bounds.current.startIso)
-      .lte("created_at", bounds.current.endIso),
+    fetchAllPages<QueryRow>((from, to) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from("payment_refunds")
+        .select("id, amount, status, created_at")
+        .gte("created_at", bounds.current.startIso)
+        .lte("created_at", bounds.current.endIso)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
 
     // 9. Recent payments for list
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -753,7 +802,13 @@ export async function getAcademicMetrics(
       .limit(6),
 
     // 3. Results count
-    supabase.from("results").select("id, gpa, grade"),
+    fetchAllPages<QueryRow>((from, to) =>
+      supabase
+        .from("results")
+        .select("id, gpa, grade")
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
 
     // 4. Check missing marks entries
     supabase.from("exam_subject_config").select("exam_id, subject_id, exams(name), subjects(name, class_id, classes(name))"),

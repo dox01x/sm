@@ -56,13 +56,12 @@ A production-ready, full-featured **School Management** platform built with **Ne
   - General institutional notices
 
 ### 8. 🛡️ Enterprise Security & RBAC
-- **6 Built-in Roles**:
+- **5 Built-in Roles**:
   - `super_admin`: Full infrastructure & institutional authority
   - `admin`: Academic and operations manager
   - `exam_controller`: Exam schedules, marks approval, result publishing
   - `class_teacher`: Scoped student records, attendance, assigned subject marks
   - `accountant`: Tuition collection, payroll, income/expense records
-  - `viewer`: Read-only access to published reports
 - **Row-Level Security (RLS)**: Fine-grained PostgreSQL RLS policies in Supabase guaranteeing absolute data isolation.
 - **Payment Security Hardening**: Idempotency keys, HMAC webhook signature verification, anti-replay defense, IDOR / BOLA protection, and audit logs.
 

@@ -86,8 +86,10 @@ export async function requireRole(
   }
   const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
 
-  // super_admin and admin always pass
-  if (role === "super_admin" || role === "admin") {
+  // super_admin is the owner role and always retains access. Every other role
+  // must be listed explicitly — admin no longer bypasses the allowed list
+  // (user management, for example, is super_admin-only by design).
+  if (role === "super_admin") {
     return { ...auth, role };
   }
 

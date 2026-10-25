@@ -255,31 +255,17 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                     {/* Search */}
                     <div className="relative w-full sm:w-40">
                         <Search size={14} className="absolute left-2.5 top-2.5 text-muted-foreground" />
-                        <Input
-                            type="search"
-                            placeholder="Filter grade..."
-                            className="pl-8 h-9 text-xs rounded-md bg-muted/40 border-border/80"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                        />
+                        <Input type="search" placeholder="Filter grade..." className="pl-8 h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ />
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-center">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="border-border text-foreground font-semibold rounded-md hover:bg-muted text-xs h-9"
-                        onClick={handleReset}
-                    >
+                    <Button variant="outline" size="sm" className="border-border text-foreground rounded-md hover:bg-muted text-xs h-9" onClick={handleReset} >
                         <ArrowCounterClockwise size={14} className="mr-1.5" />
                         Reset Defaults
                     </Button>
-                    <Button
-                        size="sm"
-                        className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 font-semibold text-xs h-9 px-3 shadow-none"
-                        onClick={openAdd}
-                    >
+                    <Button size="sm" className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-xs h-9 px-3 shadow-none" onClick={openAdd} >
                         <Plus size={15} className="mr-1" />
                         Add Rule
                     </Button>
@@ -315,7 +301,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                             <Medal size={14} className="text-primary" />
                                             <span>{cat} Marks Scale Rules</span>
                                         </CardTitle>
-                                        <Badge variant="secondary" className="text-[10px] font-semibold rounded-md">
+                                        <Badge variant="secondary" className="text-[10px] font-semibold ">
                                             {catRules.length} Tiers
                                         </Badge>
                                     </CardHeader>
@@ -324,11 +310,11 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                             <Table>
                                                 <TableHeader>
                                                     <TableRow className="bg-muted/30 hover:bg-muted/30">
-                                                        <TableHead className="text-xs font-bold w-40">Score Range</TableHead>
-                                                        <TableHead className="text-center text-xs font-bold w-28">Letter Grade</TableHead>
-                                                        <TableHead className="text-center text-xs font-bold w-28">Grade Point (GPA)</TableHead>
-                                                        <TableHead className="text-center text-xs font-bold">Scale Proportion</TableHead>
-                                                        <TableHead className="text-right text-xs font-bold w-24">Actions</TableHead>
+                                                        <TableHead className=" w-40">Score Range</TableHead>
+                                                        <TableHead className="text-center w-28">Letter Grade</TableHead>
+                                                        <TableHead className="text-center w-28">Grade Point (GPA)</TableHead>
+                                                        <TableHead className="text-center ">Scale Proportion</TableHead>
+                                                        <TableHead className="text-right w-24">Actions</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
@@ -348,12 +334,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                                                     </div>
                                                                 </TableCell>
                                                                 <TableCell className="text-center">
-                                                                    <Badge
-                                                                        variant="outline"
-                                                                        className={`text-xs font-semibold rounded-md px-2 py-0.5 ${getGradeBadgeColor(
-                                                                            rule.grade
-                                                                        )}`}
-                                                                    >
+                                                                    <Badge variant="outline" className={`text-xs font-semibold px-2 py-0.5 ${getGradeBadgeColor( rule.grade )}`} >
                                                                         {rule.grade}
                                                                     </Badge>
                                                                 </TableCell>
@@ -376,20 +357,12 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                                                 </TableCell>
                                                                 <TableCell className="text-right">
                                                                     <div className="flex justify-end gap-1">
-                                                                        <Button
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground"
-                                                                            onClick={() => openEdit(rule)}
-                                                                        >
+                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground" onClick={() => openEdit(rule)}
+ >
                                                                             <Pencil size={13} />
                                                                         </Button>
-                                                                        <Button
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-8 w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
-                                                                            onClick={() => handleDelete(rule)}
-                                                                        >
+                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => handleDelete(rule)}
+ >
                                                                             <Trash size={13} />
                                                                         </Button>
                                                                     </div>
@@ -409,7 +382,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
 
             {/* Dialog: Add / Edit Rule */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-md rounded-lg">
+                <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold flex items-center gap-2">
                             <Medal size={18} className="text-primary" />
@@ -440,7 +413,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                     });
                                 }}
                             >
-                                <SelectTrigger className="h-9 rounded-md bg-muted/40 font-medium text-xs">
+                                <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-md border-border shadow-md">
@@ -455,61 +428,42 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Min Marks</Label>
-                                <Input
-                                    type="number"
-                                    min={0}
-                                    max={form.marks_category}
-                                    value={form.min_marks}
-                                    onChange={(e) => {
-                                        setForm({ ...form, min_marks: parseFloat(e.target.value) || 0 });
-                                        if (formError) setFormError("");
-                                    }}
-                                    className="h-9 rounded-md text-xs font-medium"
-                                />
+                                <Input type="number" min={0} max={form.marks_category} value={form.min_marks} onChange={(e) => {
+ setForm({ ...form, min_marks: parseFloat(e.target.value) || 0 });
+ if (formError) setFormError("");
+ }}
+ className="h-9 text-xs font-medium"
+ />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Max Marks</Label>
-                                <Input
-                                    type="number"
-                                    min={0}
-                                    max={form.marks_category}
-                                    value={form.max_marks}
-                                    onChange={(e) => {
-                                        setForm({ ...form, max_marks: parseFloat(e.target.value) || 0 });
-                                        if (formError) setFormError("");
-                                    }}
-                                    className="h-9 rounded-md text-xs font-medium"
-                                />
+                                <Input type="number" min={0} max={form.marks_category} value={form.max_marks} onChange={(e) => {
+ setForm({ ...form, max_marks: parseFloat(e.target.value) || 0 });
+ if (formError) setFormError("");
+ }}
+ className="h-9 text-xs font-medium"
+ />
                             </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Letter Grade</Label>
-                                <Input
-                                    placeholder="A+, A, A-, B, C, D, F"
-                                    value={form.grade}
-                                    onChange={(e) => {
-                                        setForm({ ...form, grade: e.target.value.toUpperCase() });
-                                        if (formError) setFormError("");
-                                    }}
-                                    className="h-9 rounded-md text-xs font-semibold uppercase"
-                                />
+                                <Input placeholder="A+, A, A-, B, C, D, F" value={form.grade} onChange={(e) => {
+ setForm({ ...form, grade: e.target.value.toUpperCase() });
+ if (formError) setFormError("");
+ }}
+ className="h-9 text-xs font-semibold uppercase"
+ />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Grade Point (0.0 - 5.0)</Label>
-                                <Input
-                                    type="number"
-                                    step="0.01"
-                                    min={0}
-                                    max={5.0}
-                                    value={form.grade_point}
-                                    onChange={(e) => {
-                                        setForm({ ...form, grade_point: parseFloat(e.target.value) || 0 });
-                                        if (formError) setFormError("");
-                                    }}
-                                    className="h-9 rounded-md text-xs font-mono font-semibold"
-                                />
+                                <Input type="number" step="0.01" min={0} max={5.0} value={form.grade_point} onChange={(e) => {
+ setForm({ ...form, grade_point: parseFloat(e.target.value) || 0 });
+ if (formError) setFormError("");
+ }}
+ className="h-9 text-xs font-mono font-semibold"
+ />
                             </div>
                         </div>
 
@@ -522,19 +476,11 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
 
                         <DialogFooter className="gap-2 pt-2">
                             <DialogClose asChild>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="rounded-md text-xs font-semibold"
-                                >
+                                <Button type="button" variant="outline" className="rounded-md text-xs " >
                                     Cancel
                                 </Button>
                             </DialogClose>
-                            <Button
-                                type="submit"
-                                disabled={submitting}
-                                className="rounded-md text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-                            >
+                            <Button type="submit" disabled={submitting} className="rounded-md text-xs bg-primary text-primary-foreground hover:bg-primary/90" >
                                 {submitting ? "Saving..." : editingGrade ? "Update Rule" : "Add Rule"}
                             </Button>
                         </DialogFooter>

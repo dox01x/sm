@@ -578,13 +578,13 @@ export default function ExamSchedulePage() {
                 actions={
                     <div className="flex gap-2">
                         {schedules.length > 0 && selectedExam && (
-                            <Button variant="destructive" size="sm" onClick={handleDeleteRoutine} className="gap-1.5 shadow-sm hover:shadow">
-                                <Trash size={15} strokeWidth={1.5} className=" " /> Delete Routine
+                            <Button variant="destructive" size="sm" onClick={handleDeleteRoutine} className="gap-1.5 hover:shadow">
+                                <Trash size={15} strokeWidth={1.5} /> Delete Routine
                             </Button>
                         )}
                         {hasGrid && (
-                            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5 bg-background shadow-sm hover:bg-muted">
-                                <Printer size={15} strokeWidth={1.5} className=" " /> Print
+                            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5 bg-background hover:bg-muted">
+                                <Printer size={15} strokeWidth={1.5} /> Print
                             </Button>
                         )}
                     </div>
@@ -614,7 +614,7 @@ export default function ExamSchedulePage() {
                                     </SelectContent>
                                 </Select>
                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={openAddShift} title="Add Shift">
-                                    <Plus size={16} strokeWidth={1.5} className=" " />
+                                    <Plus size={16} strokeWidth={1.5} />
                                 </Button>
                                 {selectedShift && (
                                     <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
@@ -759,7 +759,7 @@ export default function ExamSchedulePage() {
                 return (
                     <div className="mt-3 p-3 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 no-print">
                         <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-semibold text-sm mb-2">
-                            <WarningCircle size={16} strokeWidth={1.5} className=" " /> Missing Subjects
+                            <WarningCircle size={16} strokeWidth={1.5} /> Missing Subjects
                         </div>
                         <div className="space-y-1">
                             {missingByClass.map((item) => (
@@ -781,13 +781,11 @@ export default function ExamSchedulePage() {
 
                     {/* Add instruction - no-print */}
                     <div className="flex gap-2 mb-3 no-print">
-                        <Input
-                            value={newInstruction}
-                            onChange={(e) => setNewInstruction(e.target.value)}
-                            placeholder="Add an instruction..."
-                            onKeyDown={(e) => { if (e.key === "Enter") addInstruction(); }}
-                            className="flex-1"
-                        />
+                        <Input value={newInstruction} onChange={(e) => setNewInstruction(e.target.value)}
+ placeholder="Add an instruction..."
+ onKeyDown={(e) => { if (e.key === "Enter") addInstruction(); }}
+ className="flex-1"
+ />
                         <Button size="sm" onClick={addInstruction} className="gap-1">
                             <Plus size={12} strokeWidth={1.5} className=".5 .5" /> Add
                         </Button>
@@ -822,7 +820,7 @@ export default function ExamSchedulePage() {
                                                 <TextUnderline className="h-3 w-3" />
                                             </button>
                                             <button onClick={() => removeInstruction(inst.id)} className="action-btn delete" title="Remove">
-                                                <Trash size={12} strokeWidth={1.5} className=" " />
+                                                <Trash size={12} strokeWidth={1.5} />
                                             </button>
                                         </div>
                                     </li>
@@ -845,11 +843,9 @@ export default function ExamSchedulePage() {
                     <form onSubmit={(e) => { e.preventDefault(); saveShift(); }} className="grid gap-4 py-2">
                         <div className="grid gap-1.5">
                             <Label>Shift Name *</Label>
-                            <Input
-                                value={shiftForm.name}
-                                onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
-                                placeholder="e.g. Morning Shift"
-                            />
+                            <Input value={shiftForm.name} onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
+ placeholder="e.g. Morning Shift"
+ />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="grid gap-1.5">
@@ -883,7 +879,7 @@ export default function ExamSchedulePage() {
                             </Button>
                             {shiftForm.id && (
                                 <Button type="button" variant="outline" className="text-destructive hover:text-red-700 hover:bg-destructive/10" onClick={() => { deleteShift(shiftForm.id); setShiftDialogOpen(false); }}>
-                                    <Trash size={16} strokeWidth={1.5} className=" " />
+                                    <Trash size={16} strokeWidth={1.5} />
                                 </Button>
                             )}
                         </div>
@@ -913,7 +909,7 @@ export default function ExamSchedulePage() {
                                                 <span className="text-muted-foreground ml-2">({day})</span>
                                             </div>
                                             <Button size="icon" variant="ghost" className="h-6 w-6 hover:text-destructive hover:bg-destructive/10" onClick={() => removeDate(date)}>
-                                                <Trash size={12} strokeWidth={1.5} className=" " />
+                                                <Trash size={12} strokeWidth={1.5} />
                                             </Button>
                                         </div>
                                     );

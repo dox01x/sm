@@ -25,7 +25,7 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md p-5 sm:p-6 rounded-lg">
+      <DialogContent className="sm:max-w-md p-5 sm:p-6 ">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             <div className="p-1.5 rounded-md bg-primary/10 text-primary border border-primary/20">
@@ -62,14 +62,7 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
             </div>
             <div className="flex justify-between items-center text-xs">
               <span className="text-muted-foreground">Payment Method</span>
-              <Badge
-                variant="outline"
-                className={`text-[10.5px] uppercase font-bold tracking-wider px-1.5 py-0 ${
-                  transaction.method === "ONLINE"
-                    ? "bg-primary-soft text-primary border-primary/20"
-                    : "bg-secondary-soft text-secondary border-secondary/30"
-                }`}
-              >
+              <Badge variant="outline" className={`text-[10.5px] uppercase font-bold tracking-wider px-1.5 py-0 ${ transaction.method === "ONLINE" ? "bg-primary-soft text-primary border-primary/20" : "bg-secondary-soft text-secondary border-secondary/30" }`} >
                 {transaction.method === "ONLINE" ? (
                   <Globe size={10} className="inline mr-1" />
                 ) : (

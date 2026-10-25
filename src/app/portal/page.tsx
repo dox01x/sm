@@ -408,11 +408,11 @@ function StudentPortalDashboardContent() {
               <span className="text-muted-foreground font-mono">({student.roll})</span>
             </div>
             <Button
-              onClick={handleLogout}
-              variant="outline"
-              size="xs"
-              className="text-xs font-medium gap-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-            >
+ onClick={handleLogout}
+ variant="outline"
+ size="xs"
+ className="text-xs font-medium gap-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+ >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
             </Button>
@@ -544,11 +544,11 @@ function StudentPortalDashboardContent() {
                           </div>
                         )}
                         <Button
-                          onClick={() => handlePrintMarksheet(exam)}
-                          size="sm"
-                          variant="outline"
-                          className="gap-1.5 text-xs font-semibold rounded-xl"
-                        >
+ onClick={() => handlePrintMarksheet(exam)}
+ size="sm"
+ variant="outline"
+ className="gap-1.5 text-xs rounded-xl"
+ >
                           <Printer className="w-3.5 h-3.5" /> Print Marksheet
                         </Button>
                       </div>
@@ -728,11 +728,11 @@ function StudentPortalDashboardContent() {
                             </TableCell>
                             <TableCell className="text-right">
                               <Button
-                                onClick={() => handlePrintPaymentReceipt(pay)}
-                                size="sm"
-                                variant="outline"
-                                className="h-8 text-xs font-semibold gap-1 rounded-lg"
-                              >
+ onClick={() => handlePrintPaymentReceipt(pay)}
+ size="sm"
+ variant="outline"
+ className="h-8 text-xs gap-1 rounded-lg"
+ >
                                 <Printer className="w-3 h-3" /> Receipt
                               </Button>
                             </TableCell>

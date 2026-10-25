@@ -63,12 +63,12 @@ export function QuickActionsWidget({ role }: Props) {
       <span className="text-[13px] font-medium text-[#66706B] mr-2">Quick Navigation:</span>
       {visibleActions.map((action) => (
         <Button
-          key={action.id}
-          asChild
-          variant="secondary"
-          size="sm"
-          className="h-[36px] px-3.5 text-[13px] font-medium"
-        >
+ key={action.id}
+ asChild
+ variant="secondary"
+ size="sm"
+ className="h-[36px] px-3.5 text-[13px] font-medium"
+ >
           <Link href={action.href}>
             {action.label}
           </Link>

@@ -201,15 +201,14 @@ export default function SubjectsPage() {
                 title="Subjects"
                 subtitle="Configure subject curriculum, full marks, pass marks, and evaluation components."
                 actions={
-                    <Button
-                        onClick={() => {
-                            setEditingSubject(null);
-                            setForm(defaultSubject);
-                            setDialogOpen(true);
-                        }}
-                        disabled={!selectedClass}
-                        className="gap-2 font-semibold shadow-xs"
-                    >
+                    <Button onClick={() => {
+ setEditingSubject(null);
+ setForm(defaultSubject);
+ setDialogOpen(true);
+ }}
+ disabled={!selectedClass}
+ className="gap-2 shadow-xs"
+ >
                         <Plus size={16} strokeWidth={2} />
                         Add Subject
                     </Button>
@@ -256,13 +255,9 @@ export default function SubjectsPage() {
                         <div className="space-y-4 py-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="subject-name">Subject Name *</Label>
-                                <Input
-                                    id="subject-name"
-                                    placeholder="e.g., Mathematics, General Science"
-                                    value={form.name}
-                                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                                    required
-                                />
+                                <Input id="subject-name" placeholder="e.g., Mathematics, General Science" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+ required
+ />
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -298,23 +293,15 @@ export default function SubjectsPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="full-marks">Full Marks *</Label>
-                                    <Input
-                                        id="full-marks"
-                                        type="number"
-                                        value={form.full_marks}
-                                        onChange={(e) => setForm({ ...form, full_marks: parseInt(e.target.value) || 0 })}
-                                        required
-                                    />
+                                    <Input id="full-marks" type="number" value={form.full_marks} onChange={(e) => setForm({ ...form, full_marks: parseInt(e.target.value) || 0 })}
+ required
+ />
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="pass-marks">Pass Marks *</Label>
-                                    <Input
-                                        id="pass-marks"
-                                        type="number"
-                                        value={form.pass_marks}
-                                        onChange={(e) => setForm({ ...form, pass_marks: parseInt(e.target.value) || 0 })}
-                                        required
-                                    />
+                                    <Input id="pass-marks" type="number" value={form.pass_marks} onChange={(e) => setForm({ ...form, pass_marks: parseInt(e.target.value) || 0 })}
+ required
+ />
                                 </div>
                             </div>
 
@@ -339,12 +326,8 @@ export default function SubjectsPage() {
                                              <span className="text-xs font-medium text-foreground">Theory Written</span>
                                          </div>
                                          {form.has_theory && (
-                                             <Input
-                                                 type="number"
-                                                 className="w-20 h-8 text-center text-xs font-bold"
-                                                 value={form.theory_marks}
-                                                 onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
-                                             />
+                                             <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.theory_marks} onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
+ />
                                          )}
                                      </div>
 
@@ -357,12 +340,8 @@ export default function SubjectsPage() {
                                              <span className="text-xs font-medium text-foreground">MCQ (Objective)</span>
                                          </div>
                                          {form.has_mcq && (
-                                             <Input
-                                                 type="number"
-                                                 className="w-20 h-8 text-center text-xs font-bold"
-                                                 value={form.mcq_marks}
-                                                 onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
-                                             />
+                                             <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.mcq_marks} onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
+ />
                                          )}
                                      </div>
 
@@ -375,12 +354,8 @@ export default function SubjectsPage() {
                                              <span className="text-xs font-medium text-foreground">Practical / Lab</span>
                                          </div>
                                          {form.has_practical && (
-                                             <Input
-                                                 type="number"
-                                                 className="w-20 h-8 text-center text-xs font-bold"
-                                                 value={form.practical_marks}
-                                                 onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
-                                             />
+                                             <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.practical_marks} onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
+ />
                                          )}
                                      </div>
                                 </div>
@@ -405,13 +380,13 @@ export default function SubjectsPage() {
                     <Table containerClassName="border-0 rounded-none bg-transparent">
                         <TableHeader>
                             <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
-                                <TableHead className="font-semibold text-[13px] text-muted-foreground">Subject Name</TableHead>
-                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Full Marks</TableHead>
-                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Pass Marks</TableHead>
-                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Theory</TableHead>
-                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">MCQ</TableHead>
-                                <TableHead className="text-center font-semibold text-[13px] text-muted-foreground">Practical</TableHead>
-                                <TableHead className="text-right font-semibold text-[13px] text-muted-foreground">Actions</TableHead>
+                                <TableHead>Subject Name</TableHead>
+                                <TableHead className="text-center ">Full Marks</TableHead>
+                                <TableHead className="text-center ">Pass Marks</TableHead>
+                                <TableHead className="text-center ">Theory</TableHead>
+                                <TableHead className="text-center ">MCQ</TableHead>
+                                <TableHead className="text-center ">Practical</TableHead>
+                                <TableHead className="text-right ">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -467,21 +442,14 @@ export default function SubjectsPage() {
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-1">
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                onClick={() => openEdit(subject)}
-                                                aria-label={`Edit ${subject.name}`}
-                                            >
+                                            <Button variant="ghost" size="icon-xs" onClick={() => openEdit(subject)}
+ aria-label={`Edit ${subject.name}`}
+ >
                                                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
                                             </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                                onClick={() => handleDelete(subject)}
-                                                aria-label={`Delete ${subject.name}`}
-                                            >
+                                            <Button variant="ghost" size="icon-xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(subject)}
+ aria-label={`Delete ${subject.name}`}
+ >
                                                 <Trash size={14} strokeWidth={1.5} />
                                             </Button>
                                         </div>

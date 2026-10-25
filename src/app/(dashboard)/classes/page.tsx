@@ -178,15 +178,14 @@ export default function ClassesPage() {
                 title="Classes & Sections"
                 subtitle="Configure grade levels, class names, and division sections."
                 actions={
-                    <Button
-                        onClick={() => {
-                            setEditingClass(null);
-                            setClassName("");
-                            setClassNumericValue(classes.length + 1);
-                            setDialogOpen(true);
-                        }}
-                        className="gap-2 font-semibold shadow-xs"
-                    >
+                    <Button onClick={() => {
+ setEditingClass(null);
+ setClassName("");
+ setClassNumericValue(classes.length + 1);
+ setDialogOpen(true);
+ }}
+ className="gap-2 shadow-xs"
+ >
                         <Plus size={16} strokeWidth={2} />
                         Add New Class
                     </Button>
@@ -207,23 +206,14 @@ export default function ClassesPage() {
                         <div className="space-y-4 py-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="className">Class Name *</Label>
-                                <Input
-                                    id="className"
-                                    placeholder="e.g., Class 10, Grade 5"
-                                    value={className}
-                                    onChange={(e) => setClassName(e.target.value)}
-                                    required
-                                />
+                                <Input id="className" placeholder="e.g., Class 10, Grade 5" value={className} onChange={(e) => setClassName(e.target.value)}
+ required
+ />
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="numericValue">Numeric Value</Label>
-                                <Input
-                                    id="numericValue"
-                                    type="number"
-                                    placeholder="e.g., 10"
-                                    value={classNumericValue}
-                                    onChange={(e) => setClassNumericValue(parseInt(e.target.value) || 0)}
-                                />
+                                <Input id="numericValue" type="number" placeholder="e.g., 10" value={classNumericValue} onChange={(e) => setClassNumericValue(parseInt(e.target.value) || 0)}
+ />
                             </div>
                         </div>
                         <DialogFooter>
@@ -252,13 +242,9 @@ export default function ClassesPage() {
                         <div className="space-y-4 py-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="sectionName">Section Name *</Label>
-                                <Input
-                                    id="sectionName"
-                                    placeholder="e.g., Section A, Lotus, Science"
-                                    value={sectionName}
-                                    onChange={(e) => setSectionName(e.target.value)}
-                                    required
-                                />
+                                <Input id="sectionName" placeholder="e.g., Section A, Lotus, Science" value={sectionName} onChange={(e) => setSectionName(e.target.value)}
+ required
+ />
                             </div>
                         </div>
                         <DialogFooter>
@@ -295,11 +281,11 @@ export default function ClassesPage() {
                     <Table containerClassName="border-0 rounded-none bg-transparent">
                         <TableHeader>
                             <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
-                                <TableHead className="w-48 font-semibold text-[13px] text-muted-foreground">Class Name</TableHead>
-                                <TableHead className="w-28 text-center font-semibold text-[13px] text-muted-foreground">Grade Level</TableHead>
-                                <TableHead className="font-semibold text-[13px] text-muted-foreground">Configured Sections</TableHead>
-                                <TableHead className="w-24 text-center font-semibold text-[13px] text-muted-foreground">Sections</TableHead>
-                                <TableHead className="w-36 text-right font-semibold text-[13px] text-muted-foreground">Actions</TableHead>
+                                <TableHead className="w-48 ">Class Name</TableHead>
+                                <TableHead className="w-28 text-center ">Grade Level</TableHead>
+                                <TableHead>Configured Sections</TableHead>
+                                <TableHead className="w-24 text-center ">Sections</TableHead>
+                                <TableHead className="w-36 text-right ">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -335,15 +321,11 @@ export default function ClassesPage() {
                                                     </button>
                                                 </span>
                                             ))}
-                                            <Button
-                                                variant="ghost"
-                                                size="xs"
-                                                className="h-6 px-2 text-[11px] gap-1 text-primary hover:text-primary-hover hover:bg-primary-soft"
-                                                onClick={() => {
-                                                    setAddingSectionTo(cls.id);
-                                                    setSectionDialogOpen(true);
-                                                }}
-                                            >
+                                            <Button variant="ghost" size="xs" className="h-6 px-2 text-[11px] gap-1 text-primary hover:text-primary-hover hover:bg-primary-soft" onClick={() => {
+ setAddingSectionTo(cls.id);
+ setSectionDialogOpen(true);
+ }}
+ >
                                                 <Plus size={12} strokeWidth={2} /> Add Section
                                             </Button>
                                         </div>
@@ -358,28 +340,17 @@ export default function ClassesPage() {
                                                     <Users className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
                                                 </Link>
                                             </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                aria-label={`Edit ${cls.name}`}
-                                                title="Edit Class"
-                                                onClick={() => {
-                                                    setEditingClass(cls);
-                                                    setClassName(cls.name);
-                                                    setClassNumericValue(cls.numeric_value || 0);
-                                                    setDialogOpen(true);
-                                                }}
-                                            >
+                                            <Button variant="ghost" size="icon-xs" aria-label={`Edit ${cls.name}`} title="Edit Class" onClick={() => {
+ setEditingClass(cls);
+ setClassName(cls.name);
+ setClassNumericValue(cls.numeric_value || 0);
+ setDialogOpen(true);
+ }}
+ >
                                                 <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.8} />
                                             </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                                aria-label={`Delete ${cls.name}`}
-                                                title="Delete Class"
-                                                onClick={() => handleDeleteClass(cls)}
-                                            >
+                                            <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${cls.name}`} title="Delete Class" onClick={() => handleDeleteClass(cls)}
+ >
                                                 <Trash size={14} strokeWidth={1.8} />
                                             </Button>
                                         </div>

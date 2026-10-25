@@ -59,6 +59,7 @@ export default function MarksPage() {
     const [saving, setSaving] = useState(false);
     const [autoSaving, setAutoSaving] = useState(false);
     const [hasUnsaved, setHasUnsaved] = useState(false);
+    const [hasSavedOnce, setHasSavedOnce] = useState(false);
     const [isFetchingMarks, setIsFetchingMarks] = useState(false);
     const cachedStudentsRef = useRef<Record<string, Student[]>>({});
 
@@ -227,10 +228,11 @@ export default function MarksPage() {
                 };
             });
 
-            markEntriesRef.current = entries;
-            setMarkEntries(entries);
-            setLoaded(true);
-            setHasUnsaved(false);
+        markEntriesRef.current = entries;
+        setMarkEntries(entries);
+        setLoaded(true);
+        setHasUnsaved(false);
+        setHasSavedOnce(false);
         } catch {
             toast.error("Failed to load marks");
         } finally {
@@ -326,8 +328,9 @@ export default function MarksPage() {
                 throw new Error(json.error || "Failed to save marks");
             }
 
-            if (!silent) toast.success(`${json.count} marks saved`);
-            setHasUnsaved(false);
+        if (!silent) toast.success(`${json.count} marks saved`);
+        setHasUnsaved(false);
+        setHasSavedOnce(true);
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to save marks");
         } finally {
@@ -627,7 +630,7 @@ export default function MarksPage() {
                         {!saving && !autoSaving && hasUnsaved && (
                             <span className="text-amber-500 font-medium text-xs">(Unsaved)</span>
                         )}
-                        {!saving && !autoSaving && !hasUnsaved && loaded && students.length > 0 && (
+                        {!saving && !autoSaving && !hasUnsaved && hasSavedOnce && loaded && students.length > 0 && (
                             <span className="text-emerald-500 font-medium text-xs">(Saved)</span>
                         )}
                         {lastSyncTime && (
@@ -635,7 +638,7 @@ export default function MarksPage() {
                                 Synced: {lastSyncTime.toLocaleTimeString()}
                             </span>
                         )}
-                        <Button variant="outline" className="border-border text-foreground font-semibold shadow-xs" onClick={() => setImportDialogOpen(true)} disabled={!loaded}>
+                        <Button variant="outline" className="border-border text-foreground " onClick={() => setImportDialogOpen(true)} disabled={!loaded}>
                             <Upload size={16} strokeWidth={1.75} className="mr-1.5" />
                             Import
                         </Button>
@@ -713,7 +716,7 @@ export default function MarksPage() {
                 </div>
             ) : (
                 loaded && students.length > 0 && currentSubject && (
-                    <Card className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
+                    <Card className="bg-card rounded-lg border border-border overflow-hidden">
                         <MarksToolbar
                             subjectName={currentSubject.name}
                             examName={currentExam?.name || ""}
@@ -721,8 +724,9 @@ export default function MarksPage() {
                             studentCount={students.length}
                             saving={saving}
                             autoSaving={autoSaving}
-                            hasErrors={false}
-                            hasUnsaved={hasUnsaved}
+                hasErrors={false}
+                hasUnsaved={hasUnsaved}
+                hasSaved={hasSavedOnce}
                             onSave={() => handleSave(false)}
                         />
 

@@ -30,7 +30,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
     <div className="space-y-6">
       {/* Quartile Segmentation Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
@@ -52,7 +52,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
@@ -74,7 +74,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
@@ -96,7 +96,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-xs">
+        <Card className="border-border ">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
@@ -120,7 +120,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
       </div>
 
       {/* Official Merit Top Rankers Table */}
-      <Card className="border-border shadow-xs overflow-hidden">
+      <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -133,12 +133,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               </CardDescription>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onPrint}
-              className="h-8 text-xs font-semibold gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
-            >
+            <Button variant="outline" size="sm" onClick={onPrint} className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
               <Printer className="w-3.5 h-3.5 text-primary" />
               Print Merit Report
             </Button>
@@ -150,15 +145,15 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="w-16 font-bold text-xs text-center">Rank</TableHead>
-                  <TableHead className="w-20 font-bold text-xs">Roll</TableHead>
-                  <TableHead className="font-bold text-xs">Student Name</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Section</TableHead>
-                  <TableHead className="w-28 font-bold text-xs text-center">Total Marks</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">Percentage</TableHead>
-                  <TableHead className="w-24 font-bold text-xs text-center">GPA</TableHead>
-                  <TableHead className="w-20 font-bold text-xs text-center">Grade</TableHead>
-                  <TableHead className="w-32 font-bold text-xs text-center">Distinction</TableHead>
+                  <TableHead className="w-16 text-center">Rank</TableHead>
+                  <TableHead className="w-20 ">Roll</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead className="w-24 text-center">Section</TableHead>
+                  <TableHead className="w-28 text-center">Total Marks</TableHead>
+                  <TableHead className="w-24 text-center">Percentage</TableHead>
+                  <TableHead className="w-24 text-center">GPA</TableHead>
+                  <TableHead className="w-20 text-center">Grade</TableHead>
+                  <TableHead className="w-32 text-center">Distinction</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -208,11 +203,11 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
                       </TableCell>
                       <TableCell className="text-center">
                         {st.isGoldenAplus ? (
-                          <Badge className="bg-amber-600 text-white font-bold text-[9px] uppercase tracking-wider py-0.5 px-2">
+                          <Badge className="bg-amber-600 text-white font-bold text-[10px] uppercase tracking-wider py-0.5 px-2">
                             Golden A+
                           </Badge>
                         ) : isTop3 ? (
-                          <Badge variant="secondary" className="font-bold text-[9px] uppercase tracking-wider py-0.5 px-2">
+                          <Badge variant="secondary" className="font-bold text-[10px] uppercase tracking-wider py-0.5 px-2">
                             Top Achiever
                           </Badge>
                         ) : (
@@ -229,7 +224,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
       </Card>
 
       {/* Subject Champions Section */}
-      <Card className="border-border shadow-xs overflow-hidden">
+      <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
           <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />
@@ -245,9 +240,9 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="font-bold text-xs">Subject</TableHead>
-                  <TableHead className="w-36 font-bold text-xs text-center">Highest Score</TableHead>
-                  <TableHead className="font-bold text-xs">Subject Champion(s)</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead className="w-36 text-center">Highest Score</TableHead>
+                  <TableHead>Subject Champion(s)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

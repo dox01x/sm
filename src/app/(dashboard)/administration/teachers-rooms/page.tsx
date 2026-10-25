@@ -108,15 +108,10 @@ export default function TeachersPage() {
             <div className="flex justify-between items-center flex-wrap gap-2">
                 <div className="relative w-full max-w-xs sm:w-56">
                     <Search size={16} strokeWidth={1.75} className="absolute left-2.5 top-2.5 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Search teachers..."
-                        className="pl-8 h-9 text-sm"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+                    <Input type="search" placeholder="Search teachers..." className="pl-8 h-9 text-sm" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ />
                 </div>
-                <Button className="font-semibold shadow-xs" onClick={() => { setTeacherForm({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "", address: "" }); setTeacherDialogOpen(true); }}>
+                <Button onClick={() => { setTeacherForm({ id: "", name: "", phone: "", email: "", subject_specialty: "", designation: "", address: "" }); setTeacherDialogOpen(true); }}>
                     <Plus size={16} strokeWidth={1.75} className="mr-1" /> Add Teacher
                 </Button>
             </div>
@@ -130,7 +125,7 @@ export default function TeachersPage() {
                     </CardContent>
                 </Card>
             ) : (
-                <Card className="rounded-lg border shadow-xs overflow-hidden">
+                <Card className="rounded-lg border overflow-hidden">
                     <CardHeader className="py-3 px-4 border-b border-border/60">
                         <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
                             <Users size={16} strokeWidth={1.5} className="text-muted-foreground" /> Teacher List ({filteredTeachers.length})
@@ -187,48 +182,38 @@ export default function TeachersPage() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-1">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    onClick={() => { setSelectedTeacherId(t.id); setProfileDialogOpen(true); }}
-                                                    aria-label={`View profile for ${t.name}`}
-                                                >
+                                                <Button variant="ghost" size="icon-xs" onClick={() => { setSelectedTeacherId(t.id); setProfileDialogOpen(true); }}
+ aria-label={`View profile for ${t.name}`}
+ >
                                                     <Eye className="h-3.5 w-3.5" strokeWidth={1.8} />
                                                 </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    onClick={() => {
-                                                        setTeacherForm({
-                                                            id: t.id,
-                                                            name: t.name || "",
-                                                            phone: t.phone || "",
-                                                            email: t.email || "",
-                                                            subject_specialty: t.subject_specialty || "",
-                                                            designation: t.designation || "",
-                                                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                                            address: (t as any).address || "",
-                                                        });
-                                                        setTeacherDialogOpen(true);
-                                                    }}
-                                                    aria-label={`Edit ${t.name}`}
-                                                >
+                                                <Button variant="ghost" size="icon-xs" onClick={() => {
+ setTeacherForm({
+ id: t.id,
+ name: t.name || "",
+ phone: t.phone || "",
+ email: t.email || "",
+ subject_specialty: t.subject_specialty || "",
+ designation: t.designation || "",
+ // eslint-disable-next-line @typescript-eslint/no-explicit-any
+ address: (t as any).address || "",
+ });
+ setTeacherDialogOpen(true);
+ }}
+ aria-label={`Edit ${t.name}`}
+ >
                                                     <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
                                                 </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-xs"
-                                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                                    onClick={() => {
-                                                        setConfirmState({
-                                                            open: true,
-                                                            title: `Delete ${t.name}?`,
-                                                            description: "Are you sure you want to delete this teacher? This action cannot be undone.",
-                                                            onConfirm: () => handleDeleteTeacher(t.id),
-                                                        });
-                                                    }}
-                                                    aria-label={`Delete ${t.name}`}
-                                                >
+                                                <Button variant="ghost" size="icon-xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => {
+ setConfirmState({
+ open: true,
+ title: `Delete ${t.name}?`,
+ description: "Are you sure you want to delete this teacher? This action cannot be undone.",
+ onConfirm: () => handleDeleteTeacher(t.id),
+ });
+ }}
+ aria-label={`Delete ${t.name}`}
+ >
                                                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                                                 </Button>
                                             </div>
@@ -243,7 +228,7 @@ export default function TeachersPage() {
 
             {/* Teacher Dialog */}
             <Dialog open={teacherDialogOpen} onOpenChange={setTeacherDialogOpen}>
-                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-lg p-4 sm:p-6">
+                <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg sm:text-xl font-bold">{teacherForm.id ? "Edit" : "Add"} Teacher</DialogTitle>
                     </DialogHeader>
@@ -281,7 +266,7 @@ export default function TeachersPage() {
                             label="Teacher Address"
                         />
 
-                        <Button onClick={handleSaveTeacher} disabled={submitting} className="mt-2 font-semibold shadow-xs">
+                        <Button onClick={handleSaveTeacher} disabled={submitting} className="mt-2 ">
                             {submitting ? "Saving..." : teacherForm.id ? "Update" : "Save"}
                         </Button>
                     </div>

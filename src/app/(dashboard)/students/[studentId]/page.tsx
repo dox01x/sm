@@ -64,7 +64,7 @@ export default function StudentDetailPage({
     return (
       <div className="space-y-6">
         <div className="h-8 w-48 bg-muted animate-pulse rounded-md" />
-        <div className="h-48 bg-muted animate-pulse rounded-xl" />
+        <div className="h-48 bg-muted animate-pulse rounded-lg" />
       </div>
     );
   }
@@ -94,7 +94,7 @@ export default function StudentDetailPage({
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl border border-primary/20">
+          <div className="w-16 h-16 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl border border-primary/20">
             {student.name ? student.name.charAt(0).toUpperCase() : "S"}
           </div>
           <div>
@@ -105,16 +105,7 @@ export default function StudentDetailPage({
               </Badge>
 
               {/* Residence Badge */}
-              <Badge
-                variant="secondary"
-                className={`font-semibold text-xs flex items-center gap-1 ${
-                  student.residence_type === "residential"
-                    ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
-                    : student.residence_type === "day_care"
-                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                }`}
-              >
+              <Badge variant="secondary" className={`font-semibold text-xs flex items-center gap-1 ${ student.residence_type === "residential" ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300" : student.residence_type === "day_care" ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" }`} >
                 {student.residence_type === "residential" ? (
                   <>
                     <Building2 size={12} /> Residential
@@ -229,7 +220,7 @@ export default function StudentDetailPage({
                 {student.residence_type === "residential" ? (
                   <div className="space-y-1.5">
                     <span className="text-muted-foreground text-xs">Hostel / Dormitory & Room Details</span>
-                    <p className="font-medium bg-muted/40 p-3 rounded-xl border border-border/50">
+                    <p className="font-medium bg-muted/40 p-3 rounded-lg border border-border/50">
                       {student.dormitory_info || "No dormitory info provided"}
                     </p>
                   </div>
@@ -237,19 +228,12 @@ export default function StudentDetailPage({
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">School Transport Service</span>
-                      <Badge
-                        variant="secondary"
-                        className={
-                          student.uses_transport
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                            : "bg-muted text-muted-foreground"
-                        }
-                      >
+                      <Badge variant="secondary" className={ student.uses_transport ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-muted text-muted-foreground" } >
                         {student.uses_transport ? "Active (Yes)" : "Not Used (No)"}
                       </Badge>
                     </div>
                     {student.uses_transport && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-muted/30 p-3 rounded-xl border border-border/50 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-muted/30 p-3 rounded-lg border border-border/50 text-xs">
                         <div>
                           <span className="text-muted-foreground text-[10px] uppercase font-bold block">Route</span>
                           <span className="font-semibold">{student.transport_route || "—"}</span>

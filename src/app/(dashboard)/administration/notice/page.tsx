@@ -226,7 +226,7 @@ ${escapeHtml(n.content)}
                 title="Notice Board"
                 subtitle="Create and manage notices for students, parents, and teachers."
                 actions={
-                    <Button onClick={openAddDialog} className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 font-semibold text-xs h-9 px-4 shadow-none">
+                    <Button onClick={openAddDialog} className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-xs h-9 px-4 shadow-none">
                         <Plus size={15} strokeWidth={2} className="mr-1.5" /> New Notice
                     </Button>
                 }
@@ -237,7 +237,7 @@ ${escapeHtml(n.content)}
                     <div>
                         <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1 mb-1.5">Audience</p>
                         <Select value={filterAudience} onValueChange={setFilterAudience}>
-                            <SelectTrigger className="w-[160px] h-9 rounded-md border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
+                            <SelectTrigger className="w-[160px] h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
                                 <SelectValue placeholder="Filter by audience" />
                             </SelectTrigger>
                             <SelectContent className="border-border rounded-md shadow-md">
@@ -255,7 +255,7 @@ ${escapeHtml(n.content)}
                     </div>
                     <h3 className="font-semibold text-foreground text-base mb-1">No notices published</h3>
                     <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">Create school-wide or group-specific circulars and announcements.</p>
-                    <Button onClick={openAddDialog} className="gap-1.5 text-xs h-9 rounded-md font-semibold">
+                    <Button onClick={openAddDialog} className="gap-1.5 text-xs h-9 rounded-md ">
                         <Plus size={14} /> New Notice
                     </Button>
                 </div>
@@ -272,13 +272,10 @@ ${escapeHtml(n.content)}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                        <Badge
-                                            variant={n.priority === "urgent" || n.priority === "high" ? "destructive" : "secondary"}
-                                            className="text-[10px] uppercase font-semibold rounded-md"
-                                        >
+                                        <Badge variant={n.priority === "urgent" || n.priority === "high" ? "destructive" : "secondary"} className="text-[10px] uppercase font-semibold " >
                                             {n.priority}
                                         </Badge>
-                                        <Badge variant="outline" className="text-[10px] uppercase font-semibold rounded-md">
+                                        <Badge variant="outline" className="text-[10px] uppercase font-semibold ">
                                             {n.audience}
                                         </Badge>
                                     </div>
@@ -304,36 +301,36 @@ ${escapeHtml(n.content)}
             )}
 
             <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (open) setTimeout(() => document.getElementById("notice-title")?.focus(), 100); }}>
-                <DialogContent className="sm:max-w-lg border border-border rounded-lg shadow-lg">
+                <DialogContent className="sm:max-w-lg border border-border ">
                     <DialogHeader>
                         <DialogTitle className="font-bold text-base">{formData.id ? "Edit" : "Create"} Notice</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-3.5 py-2">
                         <div className="grid gap-1.5">
                             <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Title *</Label>
-                            <Input id="notice-title" value={formData.title} onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))} placeholder="Notice title" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}} className="h-9 rounded-md border border-input bg-card font-medium text-xs text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+                            <Input id="notice-title" value={formData.title} onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))} placeholder="Notice title" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}} className="h-9 border border-input bg-card font-medium text-xs text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
                         </div>
                         <div className="grid gap-1.5">
                             <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Content *</Label>
-                            <Textarea id="notice-content" value={formData.content} onChange={(e) => setFormData((p) => ({ ...p, content: e.target.value }))} placeholder="Write the notice content..." rows={5} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}} className="min-h-[100px] rounded-md border border-input bg-card font-normal text-xs text-foreground p-3 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none resize-none" />
+                            <Textarea id="notice-content" value={formData.content} onChange={(e) => setFormData((p) => ({ ...p, content: e.target.value }))} placeholder="Write the notice content..." rows={5} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}} className="min-h-[100px] border border-input bg-card font-normal text-xs text-foreground p-3 focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none resize-none" />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="grid gap-1.5">
                                 <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Audience</Label>
                                 <Select value={formData.audience} onValueChange={(v) => setFormData((p) => ({ ...p, audience: v }))}>
-                                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-9 border border-input bg-card font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
                                     <SelectContent className="border-border rounded-md shadow-md">{AUDIENCES.map((a) => (<SelectItem key={a.value} value={a.value} className="rounded-sm text-xs font-medium">{a.label}</SelectItem>))}</SelectContent>
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
                                 <Label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-0.5">Priority</Label>
                                 <Select value={formData.priority} onValueChange={(v) => setFormData((p) => ({ ...p, priority: v }))}>
-                                    <SelectTrigger className="h-9 rounded-md border border-input bg-card font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-9 border border-input bg-card font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
                                     <SelectContent className="border-border rounded-md shadow-md">{PRIORITIES.map((p) => (<SelectItem key={p.value} value={p.value} className="rounded-sm text-xs font-medium">{p.label}</SelectItem>))}</SelectContent>
                                 </Select>
                             </div>
                         </div>
-                        <Button type="submit" disabled={submitting} className="mt-3 h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-none">
+                        <Button type="submit" disabled={submitting} className="mt-3 h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-none">
                             {submitting ? "Saving..." : formData.id ? "Update Notice" : "Create Notice"}
                         </Button>
                     </form>

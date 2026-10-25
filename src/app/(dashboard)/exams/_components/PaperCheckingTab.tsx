@@ -1368,9 +1368,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 }
                 .pd-doc-subtitle {
                     font-size: 11pt !important;
-                    font-weight: 700 !important;
-                    color: var(--p-ink) !important;
-                    margin-top: 1.5mm !important;
+                    font-weight: 600 !important;
+                    color: var(--p-ink-2) !important;
+                    margin-top: 1.2mm !important;
                 }
             `
         });
@@ -1381,24 +1381,20 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         <div className="space-y-6">
             {/* Top Sub-Tab Switcher */}
             <div className="flex items-center gap-2 border-b border-border pb-3">
-                <Button
-                    variant={activeSubTab === "distributions" ? "default" : "outline"}
-                    onClick={() => setActiveSubTab("distributions")}
-                    className={`rounded-xl h-10 px-4 font-semibold text-xs gap-2 ${
-                        activeSubTab === "distributions" ? "bg-primary text-primary-foreground shadow-none" : "border-border text-foreground"
-                    }`}
-                >
+                <Button variant={activeSubTab === "distributions" ? "default" : "outline"} onClick={() => setActiveSubTab("distributions")}
+ className={`h-10 px-4 text-xs gap-2 ${
+ activeSubTab === "distributions" ? "bg-primary text-primary-foreground shadow-none" : "border-border text-foreground"
+ }`}
+ >
                     <FileText className="h-4 w-4" /> Paper Distributions
                 </Button>
-                <Button
-                    variant={activeSubTab === "remuneration" ? "default" : "outline"}
-                    onClick={() => setActiveSubTab("remuneration")}
-                    className={`rounded-xl h-10 px-4 font-semibold text-xs gap-2 ${
-                        activeSubTab === "remuneration" 
-                            ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-none" 
-                            : "border-border text-foreground hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
-                    }`}
-                >
+                <Button variant={activeSubTab === "remuneration" ? "default" : "outline"} onClick={() => setActiveSubTab("remuneration")}
+ className={`h-10 px-4 text-xs gap-2 ${
+ activeSubTab === "remuneration" 
+ ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-none" 
+ : "border-border text-foreground hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+ }`}
+ >
                     <Coins className="h-4 w-4" /> Checking Remuneration & Bill
                 </Button>
             </div>
@@ -1411,7 +1407,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
                             {/* Exam Selector */}
                             <Select value={selectedExam} onValueChange={setSelectedExam}>
-                                <SelectTrigger className="w-full lg:w-[220px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
+                                <SelectTrigger className="w-full lg:w-[220px] h-9 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                     <SelectValue placeholder="Select Exam" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-md border-border shadow-md">
@@ -1423,7 +1419,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
                             {selectedExam && availableDates.length > 0 && (
                                 <Select value={selectedDate} onValueChange={setSelectedDate}>
-                                    <SelectTrigger className="w-full lg:w-[170px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
+                                    <SelectTrigger className="w-full lg:w-[170px] h-9 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                         <SelectValue placeholder="All Exam Dates" />
                                     </SelectTrigger>
                                     <SelectContent className="rounded-md border-border shadow-md">
@@ -1439,7 +1435,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
                             {selectedExam && (
                                 <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                                    <SelectTrigger className="w-full lg:w-[190px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
+                                    <SelectTrigger className="w-full lg:w-[190px] h-9 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                         <SelectValue placeholder="All Statuses" />
                                     </SelectTrigger>
                                     <SelectContent className="rounded-md border-border shadow-md">
@@ -1454,12 +1450,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             {selectedExam && (
                                 <div className="relative w-full lg:w-[220px]">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                                    <Input
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        placeholder="Search teacher, subject..."
-                                        className="w-full h-9 pl-8 pr-8 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
-                                    />
+                                    <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ placeholder="Search teacher, subject..."
+ className="w-full h-9 pl-8 pr-8 border border-input bg-card hover:bg-accent/50 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
+ />
                                     {searchQuery && (
                                         <button
                                             onClick={() => setSearchQuery("")}
@@ -1475,10 +1469,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                 {selectedExam && sortedDisplayRows.length > 0 && (
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button
-                                                variant="outline"
-                                                className="w-full sm:w-auto h-9 rounded-md font-semibold text-xs shadow-none border-border transition-all duration-200 gap-1.5"
-                                            >
+                                            <Button variant="outline" className="w-full sm:w-auto h-9 rounded-md text-xs shadow-none border-border transition-all duration-200 gap-1.5" >
                                                 <Printer className="h-3.5 w-3.5 text-primary" /> Print Reports <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                                             </Button>
                                         </DropdownMenuTrigger>
@@ -1515,10 +1506,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     </DropdownMenu>
                                 )}
                                 {selectedExam && (
-                                    <Button
-                                        onClick={handleAdd}
-                                        className="w-full sm:w-auto h-11 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold shadow-none transition-all duration-200 gap-2"
-                                    >
+                                    <Button onClick={handleAdd} className="w-full sm:w-auto h-11 bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200 gap-2" >
                                         <Plus className="h-4 w-4" /> Add Distribution
                                     </Button>
                                 )}
@@ -1531,52 +1519,40 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mr-1 flex items-center gap-1">
                                     <Filter className="h-3 w-3" /> Quick Filter:
                                 </span>
-                                <Button
-                                    variant={selectedStatus === "all" ? "default" : "ghost"}
-                                    size="sm"
-                                    onClick={() => setSelectedStatus("all")}
-                                    className={`h-8 rounded-lg text-xs font-semibold px-3 transition-all ${
-                                        selectedStatus === "all" ? "shadow-xs" : "text-muted-foreground hover:text-foreground"
-                                    }`}
-                                >
+                                <Button variant={selectedStatus === "all" ? "default" : "ghost"} size="sm" onClick={() => setSelectedStatus("all")}
+ className={`h-8 rounded-lg text-xs px-3 transition-all ${
+ selectedStatus === "all" ? "shadow-xs" : "text-muted-foreground hover:text-foreground"
+ }`}
+ >
                                     All ({sortedDisplayRows.length})
                                 </Button>
-                                <Button
-                                    variant={selectedStatus === "pending" ? "default" : "ghost"}
-                                    size="sm"
-                                    onClick={() => setSelectedStatus("pending")}
-                                    className={`h-8 rounded-lg text-xs font-semibold px-3 transition-all gap-1.5 ${
-                                        selectedStatus === "pending"
-                                            ? "bg-amber-600 text-white hover:bg-amber-700 shadow-xs"
-                                            : "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                                    }`}
-                                >
+                                <Button variant={selectedStatus === "pending" ? "default" : "ghost"} size="sm" onClick={() => setSelectedStatus("pending")}
+ className={`h-8 rounded-lg text-xs px-3 transition-all gap-1.5 ${
+ selectedStatus === "pending"
+ ? "bg-amber-600 text-white hover:bg-amber-700 shadow-xs"
+ : "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+ }`}
+ >
                                     <Clock className="h-3 w-3" />
                                     Pending Returns ({stats.pending})
                                 </Button>
-                                <Button
-                                    variant={selectedStatus === "returned" ? "default" : "ghost"}
-                                    size="sm"
-                                    onClick={() => setSelectedStatus("returned")}
-                                    className={`h-8 rounded-lg text-xs font-semibold px-3 transition-all gap-1.5 ${
-                                        selectedStatus === "returned"
-                                            ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs"
-                                            : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                                    }`}
-                                >
+                                <Button variant={selectedStatus === "returned" ? "default" : "ghost"} size="sm" onClick={() => setSelectedStatus("returned")}
+ className={`h-8 rounded-lg text-xs px-3 transition-all gap-1.5 ${
+ selectedStatus === "returned"
+ ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs"
+ : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+ }`}
+ >
                                     <CheckCircle className="h-3 w-3" />
                                     Returned Papers ({stats.returned})
                                 </Button>
-                                <Button
-                                    variant={selectedStatus === "unassigned" ? "default" : "ghost"}
-                                    size="sm"
-                                    onClick={() => setSelectedStatus("unassigned")}
-                                    className={`h-8 rounded-lg text-xs font-semibold px-3 transition-all gap-1.5 ${
-                                        selectedStatus === "unassigned"
-                                            ? "bg-slate-700 text-white hover:bg-slate-800 shadow-xs"
-                                            : "text-muted-foreground hover:bg-muted"
-                                    }`}
-                                >
+                                <Button variant={selectedStatus === "unassigned" ? "default" : "ghost"} size="sm" onClick={() => setSelectedStatus("unassigned")}
+ className={`h-8 rounded-lg text-xs px-3 transition-all gap-1.5 ${
+ selectedStatus === "unassigned"
+ ? "bg-slate-700 text-white hover:bg-slate-800 shadow-xs"
+ : "text-muted-foreground hover:bg-muted"
+ }`}
+ >
                                     Not Distributed ({stats.unassigned})
                                 </Button>
                             </div>
@@ -1595,9 +1571,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             {/* Stats Cards */}
                             {sortedDisplayRows.length > 0 && (
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                    <Card 
-                                        onClick={() => setSelectedStatus("all")}
-                                        className={`shadow-none border-border rounded-xl cursor-pointer transition-all ${selectedStatus === "all" ? 'ring-2 ring-primary border-transparent' : 'hover:border-primary/50'}`}
+                                    <Card onClick={() => setSelectedStatus("all")}
+                                        className={`shadow-none border-border rounded-lg cursor-pointer transition-all ${selectedStatus === "all" ? 'ring-2 ring-primary border-transparent' : 'hover:border-primary/50'}`}
                                     >
                                         <CardContent className="p-4 text-center">
                                             <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Total Assigned</p>
@@ -1612,8 +1587,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                             <p className="text-xs text-muted-foreground mt-0.5">Distributed to teachers</p>
                                         </CardContent>
                                     </Card>
-                                    <Card 
-                                        onClick={() => setSelectedStatus("pending")}
+                                    <Card onClick={() => setSelectedStatus("pending")}
                                         className={`shadow-none rounded-lg bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800 cursor-pointer transition-all ${selectedStatus === "pending" ? 'ring-2 ring-amber-500 border-transparent' : 'hover:border-amber-400'}`}
                                     >
                                         <CardContent className="p-4 text-center">
@@ -1624,8 +1598,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                             <p className="text-xs text-amber-700/80 font-medium mt-0.5">{stats.pendingCopies} unreturned copies</p>
                                         </CardContent>
                                     </Card>
-                                    <Card 
-                                        onClick={() => setSelectedStatus("returned")}
+                                    <Card onClick={() => setSelectedStatus("returned")}
                                         className={`shadow-none rounded-lg bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 cursor-pointer transition-all ${selectedStatus === "returned" ? 'ring-2 ring-emerald-500 border-transparent' : 'hover:border-emerald-400'}`}
                                     >
                                         <CardContent className="p-4 text-center">
@@ -1640,23 +1613,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             )}
 
                             {/* Table */}
-                            <Card className="shadow-none border-border rounded-xl">
+                            <Card className="shadow-none border-border rounded-lg">
                                 <CardHeader className="py-3 bg-muted/30 border-b border-border rounded-t-2xl flex flex-row items-center justify-between">
                                     <div className="flex items-center gap-2">
                                         <CardTitle className="text-sm">
                                             Paper Distributions
                                         </CardTitle>
                                         {selectedStatus !== "all" && (
-                                            <Badge 
-                                                variant="secondary" 
-                                                className={`text-xs px-2.5 py-0.5 font-semibold capitalize border-0 ${
-                                                    selectedStatus === "pending" 
-                                                        ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-                                                        : selectedStatus === "returned"
-                                                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                                                        : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
-                                                }`}
-                                            >
+                                            <Badge variant="secondary" className={`text-xs px-2.5 py-0.5 font-semibold capitalize border-0 ${ selectedStatus === "pending" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" : selectedStatus === "returned" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" }`} >
                                                 Filter: {selectedStatus === "pending" ? "Pending Returns Only" : selectedStatus === "returned" ? "Returned Papers Only" : "Not Distributed"}
                                             </Badge>
                                         )}
@@ -1667,12 +1631,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                         )}
                                     </div>
                                     {(selectedStatus !== "all" || searchQuery) && (
-                                        <Button 
-                                            variant="ghost" 
-                                            size="sm" 
-                                            onClick={() => { setSelectedStatus("all"); setSearchQuery(""); }} 
-                                            className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                                        >
+                                        <Button variant="ghost" size="sm" onClick={() => { setSelectedStatus("all"); setSearchQuery(""); }} 
+ className="h-7 text-xs text-muted-foreground hover:text-foreground"
+ >
                                             Clear Filters
                                         </Button>
                                     )}
@@ -1693,18 +1654,18 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                 <Table className="w-full">
                                                     <TableHeader>
                                                         <TableRow className="hover:bg-transparent">
-                                                            <TableHead className="text-xs w-8 text-center px-2">#</TableHead>
-                                                            <TableHead className="text-xs px-2">Class &amp; Sec</TableHead>
-                                                            <TableHead className="text-xs px-2">Subject</TableHead>
-                                                            <TableHead className="text-xs px-2">Received (Hall)</TableHead>
-                                                            <TableHead className="text-xs px-2">Examiner</TableHead>
-                                                            <TableHead className="text-xs px-2">Rechecker</TableHead>
-                                                            <TableHead className="text-xs text-center w-12 px-1">Copies</TableHead>
-                                                            <TableHead className="text-xs px-2">Given</TableHead>
-                                                            <TableHead className="text-xs px-2">Returned</TableHead>
-                                                            <TableHead className="text-xs text-center px-2">Status</TableHead>
-                                                            <TableHead className="text-xs px-2">Remarks</TableHead>
-                                                            <TableHead className="text-xs text-center w-[85px] sticky right-0 bg-muted z-20 border-l border-border">
+                                                            <TableHead className=" w-8 text-center px-2">#</TableHead>
+                                                            <TableHead className=" px-2">Class &amp; Sec</TableHead>
+                                                            <TableHead className=" px-2">Subject</TableHead>
+                                                            <TableHead className=" px-2">Received (Hall)</TableHead>
+                                                            <TableHead className=" px-2">Examiner</TableHead>
+                                                            <TableHead className=" px-2">Rechecker</TableHead>
+                                                            <TableHead className=" text-center w-12 px-1">Copies</TableHead>
+                                                            <TableHead className=" px-2">Given</TableHead>
+                                                            <TableHead className=" px-2">Returned</TableHead>
+                                                            <TableHead className=" text-center px-2">Status</TableHead>
+                                                            <TableHead className=" px-2">Remarks</TableHead>
+                                                            <TableHead className=" text-center w-[85px] sticky right-0 bg-muted z-20 border-l border-border">
                                                                 Actions
                                                             </TableHead>
                                                         </TableRow>
@@ -1728,13 +1689,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         ) : isVirtual ? (
                                                                             <span className="text-muted-foreground/45">—</span>
                                                                         ) : (
-                                                                            <Button
-                                                                                variant="outline"
-                                                                                size="sm"
-                                                                                className="h-6 rounded-md text-[9.5px] px-1.5 font-bold border-dashed border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-600 gap-1 text-emerald-600"
-                                                                                onClick={() => handleMarkReceivedFromHall(d.id)}
-                                                                                title="Mark as Received from Hall"
-                                                                            >
+                                                                            <Button variant="outline" size="sm" className="h-6 rounded-md text-[9.5px] px-1.5 border-dashed border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-600 gap-1 text-emerald-600" onClick={() => handleMarkReceivedFromHall(d.id)}
+ title="Mark as Received from Hall"
+ >
                                                                                 <CheckCircle className="h-2.5 w-2.5" /> Mark Received
                                                                             </Button>
                                                                         )}
@@ -1782,13 +1739,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         ) : isVirtual ? (
                                                                             <span className="text-muted-foreground/45">—</span>
                                                                         ) : (
-                                                                            <Button
-                                                                                variant="outline"
-                                                                                size="sm"
-                                                                                className="h-6 rounded-md text-[9.5px] px-1.5 font-bold border-dashed border-blue-500/50 hover:bg-blue-50 hover:text-blue-600 gap-1 text-blue-600"
-                                                                                onClick={() => handleMarkGiven(d.id)}
-                                                                                title="Mark as Given to Teacher"
-                                                                            >
+                                                                            <Button variant="outline" size="sm" className="h-6 rounded-md text-[9.5px] px-1.5 border-dashed border-blue-500/50 hover:bg-blue-50 hover:text-blue-600 gap-1 text-blue-600" onClick={() => handleMarkGiven(d.id)}
+ title="Mark as Given to Teacher"
+ >
                                                                                 <Send className="h-2.5 w-2.5" /> Mark Given
                                                                             </Button>
                                                                         )}
@@ -1799,12 +1752,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         ) : isVirtual ? (
                                                                             <span className="text-muted-foreground/45">—</span>
                                                                         ) : (
-                                                                            <Button
-                                                                                variant="ghost"
-                                                                                size="sm"
-                                                                                className="h-6 text-[11px] text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-md px-1.5 font-medium"
-                                                                                onClick={() => handleMarkReturned(d.id)}
-                                                                            >
+                                                                            <Button variant="ghost" size="sm" className="h-6 text-[11px] text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-md px-1.5 font-medium" onClick={() => handleMarkReturned(d.id)}
+ >
                                                                                 Mark Returned
                                                                             </Button>
                                                                         )}
@@ -1815,14 +1764,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                                 Not Distributed
                                                                             </Badge>
                                                                         ) : (
-                                                                            <Badge
-                                                                                variant={d.status === "returned" ? "default" : "secondary"}
-                                                                                className={`text-[10px] px-2 py-0.5 capitalize font-semibold shadow-none ${
-                                                                                    d.status === "returned" 
-                                                                                        ? "bg-emerald-600 text-white hover:bg-emerald-600" 
-                                                                                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-                                                                                }`}
-                                                                            >
+                                                                            <Badge variant={d.status === "returned" ? "default" : "secondary"} className={`text-[10px] px-2 py-0.5 capitalize font-semibold shadow-none ${ d.status === "returned" ? "bg-emerald-600 text-white hover:bg-emerald-600" : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" }`} >
                                                                                 {d.status === "returned" ? "Returned" : "Pending"}
                                                                             </Badge>
                                                                         )}
@@ -1833,32 +1775,20 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                     <TableCell className="text-xs text-center px-1 sticky right-0 bg-card group-hover/row:bg-muted/50 transition-colors z-10 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)]">
                                                                         {!isVirtual ? (
                                                                             <div className="flex items-center justify-center gap-1">
-                                                                                <Button
-                                                                                    variant="ghost"
-                                                                                    size="icon"
-                                                                                    className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
-                                                                                    onClick={() => handleEdit(d)}
-                                                                                    title="Edit Distribution"
-                                                                                >
+                                                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" onClick={() => handleEdit(d)}
+ title="Edit Distribution"
+ >
                                                                                     <Pencil className="h-3.5 w-3.5" />
                                                                                 </Button>
-                                                                                <Button
-                                                                                    variant="ghost"
-                                                                                    size="icon"
-                                                                                    className="h-7 w-7 rounded-lg text-destructive hover:text-destructive hover:bg-destructive/10"
-                                                                                    onClick={() => triggerDelete(d.id)}
-                                                                                    title="Delete Distribution"
-                                                                                >
+                                                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => triggerDelete(d.id)}
+ title="Delete Distribution"
+ >
                                                                                     <Trash2 className="h-3.5 w-3.5" />
                                                                                 </Button>
                                                                             </div>
                                                                         ) : (
-                                                                            <Button
-                                                                                variant="outline"
-                                                                                size="sm"
-                                                                                className="h-7 rounded-lg text-[10.5px] px-2 font-bold hover:bg-primary hover:text-primary-foreground transition-all duration-200"
-                                                                                onClick={() => handleAssign(d)}
-                                                                            >
+                                                                            <Button variant="outline" size="sm" className="h-7 text-[10.5px] px-2 hover:bg-primary hover:text-primary-foreground transition-all duration-200" onClick={() => handleAssign(d)}
+ >
                                                                                 Entry
                                                                             </Button>
                                                                         )}
@@ -1889,20 +1819,13 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         Not Distributed
                                                                     </Badge>
                                                                 ) : (
-                                                                    <Badge
-                                                                        variant={d.status === "returned" ? "default" : "secondary"}
-                                                                        className={`text-[10px] capitalize font-semibold shadow-none ${
-                                                                            d.status === "returned" 
-                                                                                ? "bg-emerald-600 text-white" 
-                                                                                : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-                                                                        }`}
-                                                                    >
+                                                                    <Badge variant={d.status === "returned" ? "default" : "secondary"} className={`text-[10px] capitalize font-semibold shadow-none ${ d.status === "returned" ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" }`} >
                                                                         {d.status === "returned" ? "Returned" : "Pending"}
                                                                     </Badge>
                                                                 )}
                                                             </div>
 
-                                                            <div className="grid grid-cols-2 gap-2 text-xs bg-muted/40 p-2.5 rounded-xl border border-border/50">
+                                                            <div className="grid grid-cols-2 gap-2 text-xs bg-muted/40 p-2.5 rounded-lg border border-border/50">
                                                                 <div>
                                                                     <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-bold">Examiner</span>
                                                                     <span className="font-semibold text-foreground">
@@ -1940,49 +1863,29 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                 {!isVirtual ? (
                                                                     <>
                                                                         {(!d.date_given || d.date_given === "1970-01-01") && (
-                                                                            <Button
-                                                                                variant="ghost"
-                                                                                size="sm"
-                                                                                className="h-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg px-2 text-xs font-medium"
-                                                                                onClick={() => handleMarkGiven(d.id)}
-                                                                            >
+                                                                            <Button variant="ghost" size="sm" className="h-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2 text-xs font-medium" onClick={() => handleMarkGiven(d.id)}
+ >
                                                                                 <Send className="h-3.5 w-3.5 mr-1" /> Given
                                                                             </Button>
                                                                         )}
                                                                         {d.status === "pending" && (
-                                                                            <Button
-                                                                                variant="ghost"
-                                                                                size="sm"
-                                                                                className="h-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg px-2 text-xs"
-                                                                                onClick={() => handleMarkReturned(d.id)}
-                                                                            >
+                                                                            <Button variant="ghost" size="sm" className="h-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2 text-xs" onClick={() => handleMarkReturned(d.id)}
+ >
                                                                                 <CheckCircle className="h-3.5 w-3.5 mr-1" /> Return
                                                                             </Button>
                                                                         )}
-                                                                        <Button
-                                                                            variant="ghost"
-                                                                            size="sm"
-                                                                            className="h-8 rounded-lg px-2 text-xs"
-                                                                            onClick={() => handleEdit(d)}
-                                                                        >
+                                                                        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => handleEdit(d)}
+ >
                                                                             <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
                                                                         </Button>
-                                                                        <Button
-                                                                            variant="ghost"
-                                                                            size="sm"
-                                                                            className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2 text-xs"
-                                                                            onClick={() => triggerDelete(d.id)}
-                                                                        >
+                                                                        <Button variant="ghost" size="sm" className="h-8 text-destructive hover:text-destructive hover:bg-destructive/10 px-2 text-xs" onClick={() => triggerDelete(d.id)}
+ >
                                                                             <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
                                                                         </Button>
                                                                     </>
                                                                 ) : (
-                                                                    <Button
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        className="h-8 w-full rounded-lg text-[11px] font-bold hover:bg-primary hover:text-primary-foreground transition-all duration-200"
-                                                                        onClick={() => handleAssign(d)}
-                                                                    >
+                                                                    <Button variant="outline" size="sm" className="h-8 w-full text-[11px] hover:bg-primary hover:text-primary-foreground transition-all duration-200" onClick={() => handleAssign(d)}
+ >
                                                                         Entry Distribution
                                                                     </Button>
                                                                 )}
@@ -2007,7 +1910,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                             <Select value={selectedExam} onValueChange={setSelectedExam}>
-                                <SelectTrigger className="w-full sm:w-[240px] h-9 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
+                                <SelectTrigger className="w-full sm:w-[240px] h-9 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-xs font-medium shadow-none">
                                     <SelectValue placeholder="Select Exam" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-md border-border shadow-md">
@@ -2020,12 +1923,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             {selectedExam && (
                                 <div className="relative w-full sm:w-[240px]">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                                    <Input
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        placeholder="Search teacher, subject..."
-                                        className="w-full h-9 pl-8 pr-8 rounded-md border border-input bg-card hover:bg-accent/50 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
-                                    />
+                                    <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ placeholder="Search teacher, subject..."
+ className="w-full h-9 pl-8 pr-8 border border-input bg-card hover:bg-accent/50 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
+ />
                                     {searchQuery && (
                                         <button
                                             onClick={() => setSearchQuery("")}
@@ -2039,10 +1940,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         </div>
 
                         {selectedExam && teacherRemunerationList.length > 0 && (
-                            <Button
-                                onClick={handlePrintRemunerationBill}
-                                className="h-9 px-4 rounded-md font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-none"
-                            >
+                            <Button onClick={handlePrintRemunerationBill} className="h-9 px-4 rounded-md text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-none" >
                                 <Printer className="h-3.5 w-3.5" /> Print Remuneration Bill
                             </Button>
                         )}
@@ -2057,16 +1955,13 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         <>
                             {/* Remuneration KPI & Class Rates Settings */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                                <Card className="shadow-none border-border rounded-xl bg-card">
+                                <Card className="shadow-none border-border rounded-lg bg-card">
                                     <CardContent className="p-4">
                                         <div className="flex items-center justify-between mb-1">
                                             <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Class Rates</span>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setClassRatesModalOpen(true)}
-                                                className="h-5 px-1.5 text-[10px] font-bold text-primary hover:text-primary"
-                                            >
+                                            <Button variant="ghost" size="sm" onClick={() => setClassRatesModalOpen(true)}
+ className="h-5 px-1.5 text-[10px] text-primary hover:text-primary"
+ >
                                                 <SlidersHorizontal className="h-3 w-3 mr-1" /> Configure
                                             </Button>
                                         </div>
@@ -2107,48 +2002,34 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             </div>
 
                             {/* Remuneration Table Card */}
-                            <Card className="shadow-none border-border rounded-xl">
+                            <Card className="shadow-none border-border rounded-lg">
                                 <CardHeader className="py-3 bg-muted/30 border-b border-border rounded-t-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <CardTitle className="text-sm font-bold flex items-center gap-2">
                                             <Receipt className="h-4 w-4 text-emerald-600" />
                                             Teacher Remuneration Bill Sheet
                                         </CardTitle>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => setClassRatesModalOpen(true)}
-                                            className="h-7 text-xs font-semibold rounded-lg px-2 border-border"
-                                        >
+                                        <Button variant="outline" size="sm" onClick={() => setClassRatesModalOpen(true)}
+ className="h-7 text-xs rounded-lg px-2 border-border"
+ >
                                             <SlidersHorizontal className="h-3 w-3 mr-1 text-muted-foreground" /> Class Rates
                                         </Button>
                                     </div>
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <div className="flex items-center gap-1 bg-muted p-1 rounded-xl">
-                                            <Button
-                                                variant={remunerationStatusFilter === "all" ? "default" : "ghost"}
-                                                size="sm"
-                                                onClick={() => setRemunerationStatusFilter("all")}
-                                                className="h-7 text-xs rounded-lg px-2.5 font-semibold"
-                                            >
+                                        <div className="flex items-center gap-1 bg-muted p-1 rounded-lg">
+                                            <Button variant={remunerationStatusFilter === "all" ? "default" : "ghost"} size="sm" onClick={() => setRemunerationStatusFilter("all")}
+ className="h-7 text-xs rounded-lg px-2.5 "
+ >
                                                 All Assigned
                                             </Button>
-                                            <Button
-                                                variant={remunerationStatusFilter === "returned" ? "default" : "ghost"}
-                                                size="sm"
-                                                onClick={() => setRemunerationStatusFilter("returned")}
-                                                className="h-7 text-xs rounded-lg px-2.5 font-semibold text-emerald-600 hover:text-emerald-700"
-                                            >
+                                            <Button variant={remunerationStatusFilter === "returned" ? "default" : "ghost"} size="sm" onClick={() => setRemunerationStatusFilter("returned")}
+ className="h-7 text-xs rounded-lg px-2.5 text-emerald-600 hover:text-emerald-700"
+ >
                                                 Returned Only
                                             </Button>
                                         </div>
 
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={handlePrintRemunerationBill}
-                                            className="h-9 px-3 text-xs font-semibold rounded-xl gap-1.5 border-border shadow-none"
-                                        >
+                                        <Button variant="outline" size="sm" onClick={handlePrintRemunerationBill} className="h-9 px-3 text-xs gap-1.5 border-border shadow-none" >
                                             <Printer className="h-4 w-4 text-primary" /> Print Bill Sheet
                                         </Button>
                                     </div>
@@ -2163,18 +2044,18 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                         <Table className="w-full min-w-[880px]">
                                             <TableHeader>
                                                 <TableRow className="hover:bg-transparent">
-                                                    <TableHead className="text-xs w-9 text-center px-1">Sl.</TableHead>
-                                                    <TableHead className="text-xs px-2 min-w-[130px]">Teacher Name</TableHead>
-                                                    <TableHead className="text-xs px-2 min-w-[100px]">Class &amp; Sec</TableHead>
-                                                    <TableHead className="text-xs px-2 min-w-[110px]">Subject</TableHead>
-                                                    <TableHead className="text-xs text-center px-1.5 w-16">Duty</TableHead>
-                                                    <TableHead className="text-xs text-center px-1.5 w-14">Copies</TableHead>
-                                                    <TableHead className="text-xs text-center px-1.5">Main Rate</TableHead>
-                                                    <TableHead className="text-xs text-right px-2">Main Amt</TableHead>
-                                                    <TableHead className="text-xs text-center px-1.5">Recheck Rate</TableHead>
-                                                    <TableHead className="text-xs text-right px-2">Recheck Amt</TableHead>
-                                                    <TableHead className="text-xs text-right px-2.5">Total Amount</TableHead>
-                                                    <TableHead className="text-xs text-center w-16 px-1">Slip</TableHead>
+                                                    <TableHead className=" w-9 text-center px-1">Sl.</TableHead>
+                                                    <TableHead className=" px-2 min-w-[130px]">Teacher Name</TableHead>
+                                                    <TableHead className=" px-2 min-w-[100px]">Class &amp; Sec</TableHead>
+                                                    <TableHead className=" px-2 min-w-[110px]">Subject</TableHead>
+                                                    <TableHead className=" text-center px-1.5 w-16">Duty</TableHead>
+                                                    <TableHead className=" text-center px-1.5 w-14">Copies</TableHead>
+                                                    <TableHead className=" text-center px-1.5">Main Rate</TableHead>
+                                                    <TableHead className=" text-right px-2">Main Amt</TableHead>
+                                                    <TableHead className=" text-center px-1.5">Recheck Rate</TableHead>
+                                                    <TableHead className=" text-right px-2">Recheck Amt</TableHead>
+                                                    <TableHead className=" text-right px-2.5">Total Amount</TableHead>
+                                                    <TableHead className=" text-center w-16 px-1">Slip</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
@@ -2206,14 +2087,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         <TableCell className="text-xs font-medium px-2 py-2">{item.className}</TableCell>
                                                                         <TableCell className="text-xs px-2 py-2">{item.subjectName}</TableCell>
                                                                         <TableCell className="text-xs text-center px-1.5 py-2">
-                                                                            <Badge
-                                                                                variant={isRecheck ? "outline" : "secondary"}
-                                                                                className={`text-[10px] px-1.5 py-0.5 font-semibold ${
-                                                                                    isRecheck 
-                                                                                        ? "bg-primary/10 text-primary border-primary/30" 
-                                                                                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                                                                }`}
-                                                                            >
+                                                                            <Badge variant={isRecheck ? "outline" : "secondary"} className={`text-[10px] px-1.5 py-0.5 font-semibold ${ isRecheck ? "bg-primary/10 text-primary border-primary/30" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" }`} >
                                                                                 {isRecheck ? "Recheck" : "Main"}
                                                                             </Badge>
                                                                         </TableCell>
@@ -2240,13 +2114,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                                 rowSpan={rowCount}
                                                                                 className="text-xs text-center align-middle border-l border-border/40 bg-background/30 px-1 py-2"
                                                                             >
-                                                                                <Button
-                                                                                    variant="ghost"
-                                                                                    size="sm"
-                                                                                    onClick={() => handlePrintTeacherVoucher(teacherData)}
-                                                                                    className="h-7 px-2 text-[11px] font-semibold text-primary hover:bg-primary/10 gap-1 rounded-lg"
-                                                                                    title="Print Individual Teacher Bill Slip"
-                                                                                >
+                                                                                <Button variant="ghost" size="sm" onClick={() => handlePrintTeacherVoucher(teacherData)}
+ className="h-7 px-2 text-[11px] text-primary hover:bg-primary/10 gap-1 rounded-lg"
+ title="Print Individual Teacher Bill Slip"
+ >
                                                                                     <Printer className="h-3 w-3" /> Slip
                                                                                 </Button>
                                                                             </TableCell>
@@ -2317,19 +2188,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
             {/* Class Rates Configuration Modal */}
             <Dialog open={classRatesModalOpen} onOpenChange={setClassRatesModalOpen}>
-                <DialogContent className="sm:max-w-2xl rounded-xl p-6 border-border">
+                <DialogContent className="sm:max-w-2xl p-6 border-border">
                     <DialogHeader>
                         <div className="flex items-center justify-between">
                             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
                                 <SlidersHorizontal className="h-4 w-4 text-primary" />
                                 Class-Wise Checking &amp; Recheck Rates (BDT)
                             </DialogTitle>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={handleApplyPresetInTab}
-                                className="h-7 text-[11px] font-semibold rounded-lg px-2 border-dashed border-primary/50 text-primary hover:bg-primary/5"
-                            >
+                            <Button variant="outline" size="sm" onClick={handleApplyPresetInTab} className="h-7 text-[11px] px-2 border-dashed border-primary/50 text-primary hover:bg-primary/5" >
                                 Apply Standard Preset
                             </Button>
                         </div>
@@ -2340,7 +2206,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[340px] overflow-y-auto pr-1">
                             {classes.map((cls) => (
-                                <div key={cls.id} className="p-3 rounded-xl bg-muted/60 border border-border/70 space-y-2">
+                                <div key={cls.id} className="p-3 rounded-lg bg-muted/60 border border-border/70 space-y-2">
                                     <div className="flex items-center justify-between">
                                         <Label className="text-xs font-bold text-foreground">{cls.name}</Label>
                                     </div>
@@ -2349,28 +2215,18 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                             <span className="text-[10px] font-semibold text-muted-foreground block">Main Checking</span>
                                             <div className="relative">
                                                 <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[10px]">BDT</span>
-                                                <Input
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.5"
-                                                    value={editingClassRates[cls.id] ?? "0"}
-                                                    onChange={(e) => setEditingClassRates(prev => ({ ...prev, [cls.id]: e.target.value }))}
-                                                    className="pl-8 h-8 bg-card border-border/80 text-xs font-mono font-bold rounded-lg text-right"
-                                                />
+                                                <Input type="number" min="0" step="0.5" value={editingClassRates[cls.id] ?? "0"} onChange={(e) => setEditingClassRates(prev => ({ ...prev, [cls.id]: e.target.value }))}
+ className="pl-8 h-8 bg-card border-border/80 text-xs font-mono font-bold text-right"
+ />
                                             </div>
                                         </div>
                                         <div className="space-y-1">
                                             <span className="text-[10px] font-semibold text-primary block">Recheck</span>
                                             <div className="relative">
                                                 <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[10px]">BDT</span>
-                                                <Input
-                                                    type="number"
-                                                    min="0"
-                                                    step="0.5"
-                                                    value={editingClassRecheckRates[cls.id] ?? "0"}
-                                                    onChange={(e) => setEditingClassRecheckRates(prev => ({ ...prev, [cls.id]: e.target.value }))}
-                                                    className="pl-8 h-8 bg-card border-border/80 text-xs font-mono font-bold rounded-lg text-right text-primary"
-                                                />
+                                                <Input type="number" min="0" step="0.5" value={editingClassRecheckRates[cls.id] ?? "0"} onChange={(e) => setEditingClassRecheckRates(prev => ({ ...prev, [cls.id]: e.target.value }))}
+ className="pl-8 h-8 bg-card border-border/80 text-xs font-mono font-bold text-right text-primary"
+ />
                                             </div>
                                         </div>
                                     </div>
@@ -2379,18 +2235,12 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         </div>
                     </div>
                     <DialogFooter className="pt-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => setClassRatesModalOpen(false)}
-                            className="rounded-xl px-4 h-10 border-border font-semibold text-xs"
-                        >
+                        <Button variant="outline" onClick={() => setClassRatesModalOpen(false)}
+ className="px-4 h-10 border-border text-xs"
+ >
                             Cancel
                         </Button>
-                        <Button
-                            onClick={handleSaveClassRatesFromTab}
-                            disabled={savingClassRates}
-                            className="rounded-xl px-4 h-10 bg-primary text-primary-foreground font-semibold text-xs"
-                        >
+                        <Button onClick={handleSaveClassRatesFromTab} disabled={savingClassRates} className=" px-4 h-10 bg-primary text-primary-foreground text-xs" >
                             {savingClassRates ? "Saving..." : "Save Class Rates"}
                         </Button>
                     </DialogFooter>
@@ -2399,7 +2249,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
             {/* Add/Edit Dialog */}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-lg rounded-xl">
+                <DialogContent className="sm:max-w-lg ">
                     <DialogHeader>
                         <DialogTitle>{editingId ? "Edit Distribution" : "Add Paper Distribution"}</DialogTitle>
                     </DialogHeader>
@@ -2408,10 +2258,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Class *</Label>
                                 <Select value={form.class_id} onValueChange={v => handleFormChange("class_id", v)} disabled={isFieldDisabled}>
-                                    <SelectTrigger className="h-10 rounded-xl">
+                                    <SelectTrigger className="h-10 ">
                                         <SelectValue placeholder="Select Class" />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl">
+                                    <SelectContent className="rounded-lg">
                                         {classes.map(c => (
                                             <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                                         ))}
@@ -2423,10 +2273,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     Section {filteredSections.length > 0 && "*"}
                                 </Label>
                                 <Select value={form.section_id} onValueChange={v => handleFormChange("section_id", v)} disabled={isFieldDisabled || !form.class_id || filteredSections.length === 0}>
-                                    <SelectTrigger className="h-10 rounded-xl">
+                                    <SelectTrigger className="h-10 ">
                                         <SelectValue placeholder={filteredSections.length === 0 ? "No Sections" : "Select Section"} />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl">
+                                    <SelectContent className="rounded-lg">
                                         {filteredSections.map(s => (
                                             <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                                         ))}
@@ -2436,10 +2286,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Subject *</Label>
                                 <Select value={form.subject_id} onValueChange={v => handleFormChange("subject_id", v)} disabled={isFieldDisabled || !form.class_id}>
-                                    <SelectTrigger className="h-10 rounded-xl">
+                                    <SelectTrigger className="h-10 ">
                                         <SelectValue placeholder="Select Subject" />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl">
+                                    <SelectContent className="rounded-lg">
                                         {filteredSubjects.map(s => (
                                             <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                                         ))}
@@ -2452,10 +2302,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Examiner Teacher *</Label>
                                 <Select value={form.teacher_id} onValueChange={v => handleFormChange("teacher_id", v)}>
-                                    <SelectTrigger className="h-10 rounded-xl">
+                                    <SelectTrigger className="h-10 ">
                                         <SelectValue placeholder="Select Examiner" />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl">
+                                    <SelectContent className="rounded-lg">
                                         {teachers.map(t => (
                                             <SelectItem key={t.id} value={t.id}>{t.name} — {t.designation}</SelectItem>
                                         ))}
@@ -2472,10 +2322,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     value={form.recheck_teacher_id || "_none"} 
                                     onValueChange={v => handleFormChange("recheck_teacher_id", v === "_none" ? "" : v)}
                                 >
-                                    <SelectTrigger className="h-10 rounded-xl">
+                                    <SelectTrigger className="h-10 ">
                                         <SelectValue placeholder="Select Rechecker (Optional)" />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl">
+                                    <SelectContent className="rounded-lg">
                                         <SelectItem value="_none">None (No Rechecker)</SelectItem>
                                         {teachers.map(t => (
                                             <SelectItem key={t.id} value={t.id}>{t.name} — {t.designation}</SelectItem>
@@ -2488,62 +2338,47 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Copies *</Label>
-                                <Input
-                                    type="number"
-                                    min="1"
-                                    value={form.total_copies}
-                                    onChange={e => handleFormChange("total_copies", e.target.value)}
-                                    className="h-10 rounded-xl"
-                                    placeholder="e.g. 40"
-                                />
+                                <Input type="number" min="1" value={form.total_copies} onChange={e => handleFormChange("total_copies", e.target.value)}
+ className="h-10 "
+ placeholder="e.g. 40"
+ />
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Received from Hall</Label>
-                                <Input
-                                    type="date"
-                                    value={form.date_received_from_hall}
-                                    onChange={e => handleFormChange("date_received_from_hall", e.target.value)}
-                                    className="h-10 rounded-xl"
-                                />
+                                <Input type="date" value={form.date_received_from_hall} onChange={e => handleFormChange("date_received_from_hall", e.target.value)}
+ className="h-10 "
+ />
                             </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Date Given *</Label>
-                                <Input
-                                    type="date"
-                                    value={form.date_given}
-                                    onChange={e => handleFormChange("date_given", e.target.value)}
-                                    className="h-10 rounded-xl"
-                                />
+                                <Input type="date" value={form.date_given} onChange={e => handleFormChange("date_given", e.target.value)}
+ className="h-10 "
+ />
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Date Returned</Label>
-                                <Input
-                                    type="date"
-                                    value={form.date_returned}
-                                    onChange={e => handleFormChange("date_returned", e.target.value)}
-                                    className="h-10 rounded-xl"
-                                />
+                                <Input type="date" value={form.date_returned} onChange={e => handleFormChange("date_returned", e.target.value)}
+ className="h-10 "
+ />
                             </div>
                         </div>
 
                         <div className="space-y-2">
                             <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Remarks</Label>
-                            <Input
-                                value={form.notes}
-                                onChange={e => handleFormChange("notes", e.target.value)}
-                                className="h-10 rounded-xl"
-                                placeholder="Any notes..."
-                            />
+                            <Input value={form.notes} onChange={e => handleFormChange("notes", e.target.value)}
+ className="h-10 "
+ placeholder="Any notes..."
+ />
                         </div>
                     </div>
                     <DialogFooter>
                         <DialogClose asChild>
-                            <Button variant="outline" className="rounded-xl">Cancel</Button>
+                            <Button variant="outline">Cancel</Button>
                         </DialogClose>
-                        <Button onClick={handleSave} disabled={saving} className="rounded-xl">
+                        <Button onClick={handleSave} disabled={saving}>
                             {saving ? "Saving..." : editingId ? "Update" : "Add"}
                         </Button>
                     </DialogFooter>
@@ -2552,7 +2387,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
             {/* Delete Confirmation Dialog */}
             <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-                <DialogContent className="sm:max-w-[400px] rounded-xl p-6 border-border">
+                <DialogContent className="sm:max-w-[400px] p-6 border-border">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-foreground">Confirm Delete</DialogTitle>
                     </DialogHeader>
@@ -2562,22 +2397,15 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         </p>
                     </div>
                     <DialogFooter className="pt-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setDeleteConfirmOpen(false);
-                                setIdToDelete(null);
-                            }}
-                            className="rounded-xl px-4 h-10 border-border font-semibold"
-                        >
+                        <Button variant="outline" onClick={() => {
+ setDeleteConfirmOpen(false);
+ setIdToDelete(null);
+ }}
+ className="rounded-lg px-4 h-10 border-border "
+ >
                             Cancel
                         </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={handleDelete}
-                            disabled={saving}
-                            className="rounded-xl px-4 h-10 bg-destructive hover:bg-destructive/90 text-destructive-foreground font-semibold"
-                        >
+                        <Button variant="destructive" onClick={handleDelete} disabled={saving} className=" px-4 h-10 bg-destructive hover:bg-destructive/90 text-destructive-foreground " >
                             {saving ? "Deleting..." : "Delete"}
                         </Button>
                     </DialogFooter>

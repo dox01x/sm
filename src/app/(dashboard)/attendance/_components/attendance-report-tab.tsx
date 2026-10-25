@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { ATTENDANCE_COLUMNS } from "@/lib/supabase/select-columns";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Users, CalendarCheck, AlertTriangle, TrendingUp, Printer } from "lucide-react";
@@ -74,7 +75,7 @@ export function AttendanceReportTab({ filters }: Props) {
             const lastDay = getDaysInMonth(year, month);
             const end = `${year}-${monthStr}-${String(lastDay).padStart(2, "0")}`;
 
-            const [attRes, cRes, sRes] = await Promise.all([
+            const buildAttendanceQuery = () =>
                 supabase
                     .from("attendance_records")
                     .select(`${ATTENDANCE_COLUMNS},students(name,roll)`)
@@ -82,13 +83,17 @@ export function AttendanceReportTab({ filters }: Props) {
                     .eq("section_id", selectedSection)
                     .gte("att_date", start)
                     .lte("att_date", end)
-                    .order("att_date"),
+                    .order("att_date")
+                    .order("id");
+
+            const [attRes, cRes, sRes] = await Promise.all([
+                fetchAllPages<AttRow>((from, to) => buildAttendanceQuery().range(from, to)),
                 supabase.from("classes").select("name").eq("id", selectedClass).maybeSingle(),
                 supabase.from("sections").select("name").eq("id", selectedSection).maybeSingle()
             ]);
 
             if (attRes.error) throw attRes.error;
-            setRows((attRes.data as AttRow[]) || []);
+            setRows(attRes.data || []);
             setClassMeta({
                 className: cRes.data?.name || "Class",
                 sectionName: sRes.data?.name || "Section"
@@ -151,7 +156,7 @@ export function AttendanceReportTab({ filters }: Props) {
             ? Math.round(studentSummaries.reduce((a, s) => a + s.rate, 0) / totalStudents)
             : 0;
         const perfect = studentSummaries.filter((s) => s.rate === 100).length;
-        const below75 = studentSummaries.filter((s) => s.rate < 75 && s.rate > 0).length;
+        const below75 = studentSummaries.filter((s) => s.rate < 75 && s.present + s.absent > 0).length;
         return { totalStudents, totalDays, avgRate, perfect, below75 };
     }, [studentSummaries, rows]);
 
@@ -332,20 +337,12 @@ export function AttendanceReportTab({ filters }: Props) {
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="relative max-w-xs flex-1">
                     <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-                    <Input
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search by name or roll..."
-                        className="pl-9 h-9 rounded-md border border-input bg-card text-sm text-foreground shadow-xs"
-                    />
+                    <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ placeholder="Search by name or roll..."
+ className="pl-9 h-9 border border-input bg-card text-sm text-foreground shadow-xs"
+ />
                 </div>
-                <Button
-                    onClick={handlePrintRegister}
-                    variant="outline"
-                    size="sm"
-                    className="gap-2 h-9 rounded-md font-semibold text-xs border-border"
-                    disabled={studentSummaries.length === 0}
-                >
+                <Button onClick={handlePrintRegister} variant="outline" size="sm" className="gap-2 h-9 rounded-md text-xs border-border" disabled={studentSummaries.length === 0} >
                     <Printer className="h-4 w-4" />
                     Print Register
                 </Button>
@@ -418,7 +415,7 @@ export function AttendanceReportTab({ filters }: Props) {
                                             );
                                         })}
                                         <td className={`sticky right-0 z-10 bg-card text-center py-2.5 px-4 font-bold tabular-nums border-l border-border ${rateColor(student.rate)}`}>
-                                            {student.rate > 0 ? `${student.rate}%` : "—"}
+                                            {student.present + student.absent > 0 ? `${student.rate}%` : "—"}
                                         </td>
                                     </tr>
                                 ))}
@@ -461,7 +458,7 @@ export function AttendanceReportTab({ filters }: Props) {
                             </p>
                             <div className="mt-3 flex flex-wrap gap-1.5">
                                 {studentSummaries
-                                    .filter((s) => s.rate < 75 && s.rate > 0)
+                                    .filter((s) => s.rate < 75 && s.present + s.absent > 0)
                                     .map((s) => (
                                         <span
                                             key={s.id}

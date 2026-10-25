@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { csvRow } from "@/lib/csv";
 import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS } from "@/lib/supabase/select-columns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -195,7 +196,7 @@ export default function PromotionPage() {
         for (const t of preview.transitions) {
             rows.push([t.from_class, t.from_section, t.to_class, t.to_section || (t.gender_split ? "Boys/Girls" : ""), String(t.total_students)]);
         }
-        const csv = rows.map(r => r.join(",")).join("\n");
+        const csv = rows.map((r) => csvRow([r[0], r[1], r[2], r[3], r[4]])).join("\n");
         const blob = new Blob([csv], { type: "text/csv" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a"); a.href = url; a.download = `promotion_report_${targetYear}.csv`; a.click();
@@ -225,7 +226,7 @@ export default function PromotionPage() {
             {step === 0 && (
                 <div className="space-y-4">
                     {currentYear.toString() !== schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
-                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-xl">
+                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-lg">
                             <CardContent className="py-4 flex items-start gap-3">
                                 <AlertTriangle size={20} strokeWidth={2} className="text-red-500 mt-0.5 shrink-0" />
                                 <div>
@@ -237,14 +238,14 @@ export default function PromotionPage() {
                     )}
 
                     {currentYear.toString() === schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
-                        <div className="flex items-center gap-2 bg-muted/50 px-3 py-2 rounded-xl border border-border inline-flex">
+                        <div className="flex items-center gap-2 bg-muted/50 px-3 py-2 rounded-lg border border-border inline-flex">
                             <CheckCircle2 size={16} strokeWidth={2} className="text-muted-foreground" />
                             <p className="text-xs font-bold text-muted-foreground tracking-tight">Calendar year and active academic year are in sync ({currentYear}). Everything is up to date.</p>
                         </div>
                     )}
 
                     {promotionCheckEnabled && failingStudents.length > 0 && (
-                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-xl">
+                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-lg">
                             <CardContent className="py-5">
                                 <div className="flex items-start gap-3">
                                     <AlertTriangle size={20} strokeWidth={2.2} className="text-red-500 mt-0.5 shrink-0" />
@@ -254,12 +255,12 @@ export default function PromotionPage() {
                                             {failingStudents.length} student(s) have scored below 33% in one or more subjects this academic year. 
                                             It is recommended to resolve their marks or verify their status before running bulk promotion.
                                         </p>
-                                        <div className="mt-3 overflow-x-auto max-h-40 divide-y divide-border border border-border rounded-xl bg-card">
+                                        <div className="mt-3 overflow-x-auto max-h-40 divide-y divide-border border border-border rounded-lg bg-card">
                                             {failingStudents.map((s) => (
                                                 <div key={s.id} className="flex items-center justify-between px-3 py-2 text-xs">
                                                     <span className="font-bold text-foreground">{s.name} (Roll: {s.roll || "N/A"})</span>
                                                     <div className="flex items-center gap-2">
-                                                        <Badge variant="outline" className="bg-amber-100/50 text-amber-800 border-amber-200/50 text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded-md shadow-none">{s.className}</Badge>
+                                                        <Badge variant="outline" className="bg-amber-100/50 text-amber-800 border-amber-200/50 text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 shadow-none">{s.className}</Badge>
                                                         <span className="text-[10px] font-bold text-red-600">{s.failedCount} Subject(s) failed</span>
                                                     </div>
                                                 </div>
@@ -271,7 +272,7 @@ export default function PromotionPage() {
                         </Card>
                     )}
 
-                    <Card className="border border-border shadow-none bg-card rounded-xl">
+                    <Card className="border border-border shadow-none bg-card rounded-lg">
                         <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Info size={18} strokeWidth={2} className="text-muted-foreground" />Current Status</CardTitle></CardHeader>
                         <CardContent>
                             <div className="grid gap-3 md:grid-cols-3">
@@ -295,12 +296,12 @@ export default function PromotionPage() {
                     </Card>
 
                     {recentLogs.length > 0 && (
-                        <Card className="border border-border shadow-none bg-card rounded-xl">
+                        <Card className="border border-border shadow-none bg-card rounded-lg">
                             <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Clock size={18} strokeWidth={2} className="text-muted-foreground" />Recent Promotions</CardTitle></CardHeader>
                             <CardContent>
                                 <div className="space-y-2">
                                     {recentLogs.map((log) => (
-                                        <div key={log.id} className="flex items-center justify-between rounded-xl border-0 bg-muted p-3 text-sm">
+                                        <div key={log.id} className="flex items-center justify-between rounded-lg border-0 bg-muted p-3 text-sm">
                                             <div className="flex items-center gap-3">
                                                 <Badge className={`border-0 shadow-none font-bold px-2 py-0.5 ${log.is_undone ? "bg-muted/80 text-muted-foreground" : "bg-muted text-foreground hover:bg-muted/80"}`}>
                                                     {log.is_undone ? "Undone" : "Active"}
@@ -311,7 +312,7 @@ export default function PromotionPage() {
                                             <div className="flex items-center gap-2">
                                                 <span className="text-xs font-bold text-muted-foreground/60">{new Date(log.performed_at).toLocaleDateString()}</span>
                                                 {!log.is_undone && (new Date().getTime() - new Date(log.performed_at).getTime()) < 86400000 && (
-                                                    <Button variant="outline" size="sm" onClick={() => handleUndo(log.id)} disabled={undoing} className="h-8 rounded-lg font-bold border-0 bg-card shadow-sm hover:bg-muted/50 text-foreground">
+                                                    <Button variant="outline" size="sm" onClick={() => handleUndo(log.id)} disabled={undoing} className="h-8 rounded-lg border-0 bg-card shadow-sm hover:bg-muted/50 text-foreground">
                                                         <RotateCcw size={14} strokeWidth={2} className="mr-1" />{undoing ? "..." : "Undo"}
                                                     </Button>
                                                 )}
@@ -323,7 +324,7 @@ export default function PromotionPage() {
                         </Card>
                     )}
 
-                    <Button onClick={loadPreview} disabled={loadingPreview || (currentYear.toString() === schoolInfo.current_academic_year) || !targetYear} className="bg-primary text-primary-foreground font-bold rounded-xl shadow-none hover:bg-primary/90 h-11 px-6 transition-colors">
+                    <Button onClick={loadPreview} disabled={loadingPreview || (currentYear.toString() === schoolInfo.current_academic_year) || !targetYear} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6 transition-colors">
                         {loadingPreview ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Loading Preview...</> : <>Preview Promotion <ArrowRight size={16} strokeWidth={2} className="ml-2" /></>}
                     </Button>
                 </div>
@@ -351,12 +352,12 @@ export default function PromotionPage() {
                         ))}
                     </div>
 
-                    <Card className="border border-border shadow-none bg-card rounded-xl">
+                    <Card className="border border-border shadow-none bg-card rounded-lg">
                         <CardHeader><CardTitle className="text-base font-bold tracking-tight text-foreground">Class Transitions</CardTitle></CardHeader>
                         <CardContent>
                             <div className="space-y-2">
                                 {preview.transitions.map((t, i) => (
-                                    <div key={i} className="flex items-center justify-between rounded-xl border-0 bg-muted p-3 hover:bg-muted/80 transition-colors">
+                                    <div key={i} className="flex items-center justify-between rounded-lg border-0 bg-muted p-3 hover:bg-muted/80 transition-colors">
                                         <div className="flex items-center gap-2 text-sm">
                                             <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.from_class} {t.from_section}</Badge>
                                             <ArrowRight size={14} strokeWidth={2} className="text-muted-foreground/60" />
@@ -381,18 +382,18 @@ export default function PromotionPage() {
                     </Card>
 
                     {preview.examinee_to_archive.length > 0 && (
-                        <Card className="border border-border shadow-none bg-card rounded-xl">
+                        <Card className="border border-border shadow-none bg-card rounded-lg">
                             <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Archive size={18} strokeWidth={2} className="text-muted-foreground" />Examinee Students to Archive ({preview.examinee_to_archive.length})</CardTitle></CardHeader>
                             <CardContent>
                                 <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
                                     {preview.examinee_to_archive.slice(0, 12).map((s) => (
-                                        <div key={s.id} className="rounded-xl bg-muted border-0 p-3 text-sm">
+                                        <div key={s.id} className="rounded-lg bg-muted border-0 p-3 text-sm">
                                             <span className="font-bold text-foreground">{s.name}</span>
                                             <span className="font-bold text-muted-foreground ml-2">Roll {s.roll}</span>
                                         </div>
                                     ))}
                                     {preview.examinee_to_archive.length > 12 && (
-                                        <div className="rounded-xl border-2 border-dashed border-border p-3 text-sm font-bold text-muted-foreground/60 text-center flex items-center justify-center">
+                                        <div className="rounded-lg border-2 border-dashed border-border p-3 text-sm font-bold text-muted-foreground/60 text-center flex items-center justify-center">
                                             +{preview.examinee_to_archive.length - 12} more...
                                         </div>
                                     )}
@@ -402,8 +403,8 @@ export default function PromotionPage() {
                     )}
 
                     <div className="flex gap-3">
-                        <Button variant="outline" onClick={() => setStep(0)} className="h-11 rounded-xl font-bold border-border shadow-none hover:bg-muted/50 text-foreground px-6">← Back</Button>
-                        <Button onClick={() => setStep(2)} disabled={preview.transitions.length === 0} className="bg-primary text-primary-foreground font-bold rounded-xl shadow-none hover:bg-primary/90 h-11 px-6">
+                        <Button variant="outline" onClick={() => setStep(0)} className="h-11 border-border shadow-none hover:bg-muted/50 text-foreground px-6">← Back</Button>
+                        <Button onClick={() => setStep(2)} disabled={preview.transitions.length === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6">
                             Continue to Confirm <ArrowRight size={16} strokeWidth={2} className="ml-2" />
                         </Button>
                     </div>
@@ -413,10 +414,10 @@ export default function PromotionPage() {
             {/* ─── STEP 2: Confirm ─── */}
             {step === 2 && preview && (
                 <div className="space-y-4">
-                    <Card className="border border-red-500/30 bg-red-500/5 shadow-none rounded-xl">
+                    <Card className="border border-red-500/30 bg-red-500/5 shadow-none rounded-lg">
                         <CardHeader><CardTitle className="text-base flex items-center gap-2 text-red-600 dark:text-red-400 font-bold tracking-tight"><Shield size={18} strokeWidth={2} className="text-red-500" />Final Confirmation Required</CardTitle></CardHeader>
                         <CardContent className="space-y-4">
-                            <div className="rounded-xl bg-card border border-red-500/20 p-4 space-y-2 text-sm font-medium text-foreground shadow-xs">
+                            <div className="rounded-lg bg-card border border-red-500/20 p-4 space-y-2 text-sm font-medium text-foreground">
                                 <p><strong className="font-bold text-foreground">Active Academic Year:</strong> {preview.current_academic_year} → {preview.next_academic_year}</p>
                                 <p><strong className="font-bold text-foreground">Students to promote:</strong> {preview.total_promote + preview.total_new_examinee}</p>
                                 <p><strong className="font-bold text-foreground">New Examinee:</strong> {preview.total_new_examinee}</p>
@@ -424,11 +425,11 @@ export default function PromotionPage() {
                             </div>
                             <div className="space-y-2">
                                 <p className="text-sm text-red-600 dark:text-red-400 font-bold">Type &quot;PROMOTE&quot; to confirm this action:</p>
-                                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-bold tracking-widest border border-border bg-background h-11 rounded-xl focus-visible:ring-1 focus-visible:ring-red-500 shadow-sm text-foreground" />
+                                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-bold tracking-widest border border-border bg-background h-11 focus-visible:ring-1 focus-visible:ring-red-500 shadow-sm text-foreground" />
                             </div>
                             <div className="flex gap-3">
-                                <Button variant="outline" onClick={() => { setStep(1); setConfirmText(""); }} className="h-11 rounded-xl font-bold border-border bg-card hover:bg-muted text-foreground shadow-none px-6">← Back</Button>
-                                <Button onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="bg-red-600 text-white font-bold rounded-xl shadow-none hover:bg-red-700 h-11 px-6">
+                                <Button variant="outline" onClick={() => { setStep(1); setConfirmText(""); }} className="h-11 border-border bg-card hover:bg-muted text-foreground shadow-none px-6">← Back</Button>
+                                <Button onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="bg-red-600 text-white shadow-none hover:bg-red-700 h-11 px-6">
                                     {promoting ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Promoting...</> : <>Execute Promotion</>}
                                 </Button>
                             </div>
@@ -440,7 +441,7 @@ export default function PromotionPage() {
             {/* ─── STEP 3: Report ─── */}
             {step === 3 && result && (
                 <div className="space-y-4">
-                    <Card className="border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-none rounded-xl">
+                    <Card className="border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-none rounded-lg">
                         <CardContent className="py-8 text-center space-y-4">
                             <div className="h-20 w-20 rounded-full bg-emerald-100/80 flex items-center justify-center mx-auto mb-2">
                                 <CheckCircle2 size={40} strokeWidth={2} className="text-emerald-600" />
@@ -457,13 +458,13 @@ export default function PromotionPage() {
                     </div>
 
                     <div className="flex gap-3">
-                        <Button variant="outline" onClick={downloadCSV} className="h-11 rounded-xl font-bold border border-border shadow-none hover:bg-muted/50 text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
+                        <Button variant="outline" onClick={downloadCSV} className="h-11 border border-border shadow-none hover:bg-muted/50 text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
                         {!undone && (
-                            <Button variant="outline" onClick={() => handleUndo(result.promotion_log_id)} disabled={undoing} className="h-11 rounded-xl font-bold border border-red-200 bg-red-50/50 text-red-700 hover:bg-red-100 shadow-none px-6">
+                            <Button variant="outline" onClick={() => handleUndo(result.promotion_log_id)} disabled={undoing} className="h-11 border border-red-200 bg-red-50/50 text-red-700 hover:bg-red-100 shadow-none px-6">
                                 <RotateCcw size={18} strokeWidth={2} className="mr-2" />{undoing ? "Undoing..." : "Undo Promotion (24h)"}
                             </Button>
                         )}
-                        {undone && <Badge className="bg-red-100 text-red-800 font-bold border-0 shadow-none h-11 px-6 rounded-xl text-sm flex items-center">Promotion Undone</Badge>}
+                        {undone && <Badge className="bg-red-100 text-red-800 font-bold border-0 shadow-none h-11 px-6 text-sm flex items-center">Promotion Undone</Badge>}
                     </div>
                 </div>
             )}
