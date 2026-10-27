@@ -22,6 +22,7 @@ import { formatTaka, getMonthName, roundCurrency, isPaymentVoid } from '@/lib/fi
 import PrintReceipt from '@/components/finance/PrintReceipt';
 import { generateTuitionReceiptHtml, ReceiptFormat } from '@/lib/finance-receipt-template';
 import { generateIdempotencyKey } from '@/lib/payment/idempotency';
+import { computeStudentPaymentSummary, isMonthlyFee, isPerExamFee } from '@/lib/finance/due-calculator';
 
 type FeeItem = {
   type: string;
@@ -29,17 +30,6 @@ type FeeItem = {
   label: string;
   selected: boolean;
 };
-
-const MONTHLY_FEE_TYPES = ['tuition', 'hostel', 'transport', 'tuition fee', 'boarding'];
-const PER_EXAM_FEE_TYPES = ['exam', 'mct_exam', 'semester_exam'];
-
-function isMonthlyFee(type: string) {
-  return MONTHLY_FEE_TYPES.includes(type.toLowerCase().trim());
-}
-
-function isPerExamFee(type: string) {
-  return PER_EXAM_FEE_TYPES.includes(type.toLowerCase().trim());
-}
 
 export default function CollectTuitionPage() {
   const supabase = createClient();
@@ -125,71 +115,15 @@ export default function CollectTuitionPage() {
   // ──────────────────────── Compute paid months & arrears ────────────────────────
   useEffect(() => {
     const yr = parseInt(paymentYear, 10);
-    const months: number[] = [];
-    const partials: Record<number, { paid: number; scheduled: number }> = {};
-    const yearly: string[] = [];
-    const paidExams: string[] = [];
-    let arrears = 0;
-
-    // Filter only completed (non-voided) payments
-    const activePastPayments = pastPayments.filter(p => !isPaymentVoid(p));
-
-    // Build monthly tuition rate lookup from current fee structures
     const tuitionFeeRate = fees.find(f => isMonthlyFee(f.type))?.amount || 0;
+    const summary = computeStudentPaymentSummary(pastPayments, tuitionFeeRate, yr);
 
-    for (const p of activePastPayments) {
-      const net = roundCurrency(Number(p.amount_due) + Number(p.fine || 0) - Number(p.discount || 0));
-      const remaining = roundCurrency(net - Number(p.amount_paid));
-      if (remaining > 0) arrears = roundCurrency(arrears + remaining);
-
-      const details = p.fee_details || [];
-
-      // Subtract any arrears items that were already paid in this receipt
-      for (const fd of details) {
-        if (fd.type === 'arrears') {
-          arrears = roundCurrency(Math.max(0, arrears - Number(fd.amount || 0)));
-        }
-      }
-
-      // Track paid months, yearly fees, and per-exam fees
-      for (const fd of details) {
-        if (fd.type === 'arrears') continue;
-        const fdYear = Number(fd.year) || Number(p.year);
-        if (fdYear !== yr) continue;
-
-        const fType = fd.type?.toLowerCase().trim();
-        if (isMonthlyFee(fType) && fd.month) {
-          const m = Number(fd.month);
-          const paidAmt = Number(fd.amount || 0);
-
-          if (tuitionFeeRate > 0 && paidAmt < tuitionFeeRate) {
-            partials[m] = {
-              paid: roundCurrency((partials[m]?.paid || 0) + paidAmt),
-              scheduled: tuitionFeeRate
-            };
-            if (partials[m].paid >= tuitionFeeRate) {
-              if (!months.includes(m)) months.push(m);
-              delete partials[m];
-            }
-          } else {
-            if (!months.includes(m)) months.push(m);
-          }
-        } else if (isPerExamFee(fType) && fd.exam_name) {
-          const examKey = `${fType}__${fd.exam_name}`;
-          if (!paidExams.includes(examKey)) paidExams.push(examKey);
-        } else if (fType && !isMonthlyFee(fType) && !isPerExamFee(fType)) {
-          if (!yearly.includes(fType)) yearly.push(fType);
-        }
-      }
-    }
-
-    arrears = Math.max(0, arrears);
-    setPaidMonths(months);
-    setPartiallyPaidMonths(partials);
-    setPaidYearlyFees(yearly);
-    setPaidExamFees(paidExams);
-    setTotalArrears(arrears);
-    setArrearsToPayStr(arrears > 0 ? arrears.toString() : '');
+    setPaidMonths(summary.paidMonths);
+    setPartiallyPaidMonths(summary.partiallyPaidMonths);
+    setPaidYearlyFees(summary.paidYearlyFees);
+    setPaidExamFees(summary.paidExamFees);
+    setTotalArrears(summary.totalArrears);
+    setArrearsToPayStr(summary.totalArrears > 0 ? summary.totalArrears.toString() : '');
   }, [pastPayments, paymentYear, fees]);
 
   // ──────────────────────── Remove fully paid months from selected ────────────────────────
