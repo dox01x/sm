@@ -17,6 +17,7 @@ import {
     wrapInPrintHtml
 } from "@/lib/print-document-builder";
 import { escapeHtml } from "@/lib/utils";
+import { getDaysInMonth, calculateAttendanceRate } from "@/lib/attendance/attendance-calculator";
 
 type AttRow = {
     id: string;
@@ -39,10 +40,6 @@ type StudentSummary = {
 type Props = {
     filters: AttendanceFilterState;
 };
-
-function getDaysInMonth(year: number, month: number): number {
-    return new Date(year, month, 0).getDate();
-}
 
 function rateColor(rate: number): string {
     if (rate >= 90) return "text-muted-foreground";
@@ -132,8 +129,7 @@ export function AttendanceReportTab({ filters }: Props) {
             else if (status === "A") s.absent++;
         }
         for (const s of map.values()) {
-            const total = s.present + s.absent;
-            s.rate = total > 0 ? Math.round((s.present / total) * 100) : 0;
+            s.rate = calculateAttendanceRate(s.present, s.present + s.absent, 0);
         }
         return Array.from(map.values()).sort((a, b) =>
             a.roll.localeCompare(b.roll, undefined, { numeric: true })

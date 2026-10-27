@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { roundCurrency, isPaymentVoid } from "@/lib/finance-utils";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { calculateAttendanceRate, computeClassAttendanceBreakdown } from "@/lib/attendance/attendance-calculator";
 
 type QueryRow = Record<string, unknown>;
 
@@ -363,26 +364,10 @@ export async function getAttendanceMetrics(
   const todayTotal = rawToday.length;
   const todayPresent = rawToday.filter((r) => (r.status || "").toUpperCase() === "P").length;
   const todayAbsent = rawToday.filter((r) => (r.status || "").toUpperCase() === "A").length;
-  const todayRate = todayTotal > 0 ? Math.round((todayPresent / todayTotal) * 1000) / 10 : 0;
+  const todayRate = calculateAttendanceRate(todayPresent, todayTotal, 1);
 
   // Class-wise attendance & anomaly detection (< 75% threshold)
-  const classAttendanceMap = new Map<string, { className: string; present: number; total: number }>();
-  for (const r of rawToday) {
-    const cName = r.classes?.name || "Class";
-    const existing = classAttendanceMap.get(cName) || { className: cName, present: 0, total: 0 };
-    existing.total++;
-    if ((r.status || "").toUpperCase() === "P") existing.present++;
-    classAttendanceMap.set(cName, existing);
-  }
-
-  const classAttendance = Array.from(classAttendanceMap.values()).map((c) => ({
-    className: c.className,
-    rate: c.total > 0 ? Math.round((c.present / c.total) * 100) : 0,
-    present: c.present,
-    total: c.total,
-  }));
-
-  const lowAttendanceClasses = classAttendance.filter((c) => c.rate < 75 && c.total >= 3);
+  const { classStats: classAttendance, lowAttendanceClasses } = computeClassAttendanceBreakdown(rawToday, 75);
 
   // 2. Multi-day attendance trend over bounds.current
   const buildTrendQuery = () => {
