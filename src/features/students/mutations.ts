@@ -1,0 +1,257 @@
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/database.types";
+import type {
+  SaveStudentInput,
+  QuickAddStudentInput,
+  TransferStudentInput,
+  ImportedRow,
+} from "./schema";
+
+type StudentRow = Database["public"]["Tables"]["students"]["Row"];
+type StudentInsert = Database["public"]["Tables"]["students"]["Insert"];
+type StudentUpdate = Database["public"]["Tables"]["students"]["Update"];
+
+/** Generates a unique student ID using crypto-safe randomness. */
+function generateStudentId(): string {
+  const uuid = globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+  return `STU-${uuid}`;
+}
+
+function toInsertPayload(input: SaveStudentInput): StudentInsert {
+  return {
+    class_id: input.class_id,
+    section_id: input.section_id,
+    roll: input.roll,
+    name: input.name,
+    student_id: input.student_id || generateStudentId(),
+    gender: input.gender || "",
+    father_name: input.father_name || "",
+    mother_name: input.mother_name || "",
+    date_of_birth: input.date_of_birth || "",
+    phone: input.phone?.trim() || "",
+    address: input.address || "",
+    blood_group: input.blood_group || "",
+    group_name: input.group_name,
+    residence_type: input.residence_type || "non_residential",
+    uses_transport: input.uses_transport ?? false,
+    transport_route: input.transport_route || "",
+    pickup_point: input.pickup_point || "",
+    vehicle_no: input.vehicle_no || "",
+    dormitory_info: input.dormitory_info || "",
+  };
+}
+
+export async function createStudent(input: SaveStudentInput): Promise<StudentRow> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("students")
+    .insert(toInsertPayload(input))
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function quickAddStudent(input: QuickAddStudentInput): Promise<StudentRow> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("students")
+    .insert({
+      class_id: input.class_id,
+      section_id: input.section_id,
+      roll: input.roll,
+      name: input.name,
+      gender: "",
+      father_name: "",
+      mother_name: "",
+      date_of_birth: "",
+      phone: "",
+      address: "",
+      blood_group: "",
+      group_name: null,
+      residence_type: "non_residential",
+      uses_transport: false,
+      transport_route: "",
+      pickup_point: "",
+      vehicle_no: "",
+      dormitory_info: "",
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function updateStudent(id: string, input: Partial<SaveStudentInput>): Promise<StudentRow> {
+  const supabase = await createServerSupabaseClient();
+
+  const dbPayload: StudentUpdate = {};
+  if (input.class_id !== undefined) dbPayload.class_id = input.class_id;
+  if (input.section_id !== undefined) dbPayload.section_id = input.section_id;
+  if (input.roll !== undefined) dbPayload.roll = input.roll;
+  if (input.name !== undefined) dbPayload.name = input.name;
+  if (input.student_id !== undefined) dbPayload.student_id = input.student_id || null;
+  if (input.gender !== undefined) dbPayload.gender = input.gender || "";
+  if (input.father_name !== undefined) dbPayload.father_name = input.father_name || "";
+  if (input.mother_name !== undefined) dbPayload.mother_name = input.mother_name || "";
+  if (input.date_of_birth !== undefined) dbPayload.date_of_birth = input.date_of_birth || "";
+  if (input.phone !== undefined) dbPayload.phone = input.phone?.trim() || "";
+  if (input.address !== undefined) dbPayload.address = input.address || "";
+  if (input.blood_group !== undefined) dbPayload.blood_group = input.blood_group || "";
+  if (input.group_name !== undefined) dbPayload.group_name = input.group_name;
+  if (input.residence_type !== undefined) dbPayload.residence_type = input.residence_type || "non_residential";
+  if (input.uses_transport !== undefined) dbPayload.uses_transport = input.uses_transport;
+  if (input.transport_route !== undefined) dbPayload.transport_route = input.transport_route || "";
+  if (input.pickup_point !== undefined) dbPayload.pickup_point = input.pickup_point || "";
+  if (input.vehicle_no !== undefined) dbPayload.vehicle_no = input.vehicle_no || "";
+  if (input.dormitory_info !== undefined) dbPayload.dormitory_info = input.dormitory_info || "";
+
+  const { data, error } = await supabase
+    .from("students")
+    .update(dbPayload)
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteStudent(id: string): Promise<boolean> {
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.from("students").delete().eq("id", id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * Moves a student to another class/section with a new roll.
+ * Throws a descriptive error when the target roll is already taken.
+ */
+export async function transferStudent(input: TransferStudentInput): Promise<StudentRow> {
+  const supabase = await createServerSupabaseClient();
+  const roll = input.new_roll;
+
+  const { data: existing } = await supabase
+    .from("students")
+    .select("id")
+    .eq("class_id", input.target_class_id)
+    .eq("section_id", input.target_section_id)
+    .eq("roll", roll)
+    .maybeSingle();
+
+  if (existing) {
+    throw new Error("Roll number already exists in target class and section");
+  }
+
+  const { data, error } = await supabase
+    .from("students")
+    .update({
+      class_id: input.target_class_id,
+      section_id: input.target_section_id,
+      roll,
+    })
+    .eq("id", input.student_id)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function bulkCreateStudents(
+  classId: string,
+  sectionId: string,
+  rows: ImportedRow[],
+): Promise<number> {
+  const supabase = await createServerSupabaseClient();
+  const payload: StudentInsert[] = rows.map((r) => ({
+    class_id: classId,
+    section_id: sectionId,
+    roll: r.roll,
+    name: r.name,
+    gender: "",
+    father_name: "",
+    mother_name: "",
+    date_of_birth: "",
+    phone: "",
+    address: "",
+    blood_group: "",
+    group_name: r.group_name,
+  }));
+
+  const { error } = await supabase.from("students").insert(payload);
+  if (error) throw error;
+  return payload.length;
+}
+
+/**
+ * Upserts Google Sheets rows keyed on (class_id, section_id, roll).
+ * Existing students keep their stored group when the sheet does not provide one.
+ * Optionally persists the sheet config for scheduled auto-sync.
+ */
+export async function importSheetStudents(input: {
+  classId: string;
+  sectionId: string;
+  sheetId: string;
+  sheetRange: string;
+  rows: ImportedRow[];
+  persistConfig: boolean;
+}): Promise<number> {
+  const supabase = await createServerSupabaseClient();
+  const { classId, sectionId, sheetId, sheetRange, rows, persistConfig } = input;
+
+  if (rows.length > 0) {
+    // Preserve existing groups for rolls that already exist in this section.
+    const { data: existingStudents } = await supabase
+      .from("students")
+      .select("roll, group_name")
+      .eq("class_id", classId)
+      .eq("section_id", sectionId);
+
+    const existingGroups = new Map(
+      (existingStudents ?? []).map((s) => [s.roll, s.group_name]),
+    );
+
+    const toUpsert: StudentInsert[] = rows.map((r) => ({
+      class_id: classId,
+      section_id: sectionId,
+      roll: r.roll,
+      name: r.name,
+      gender: "",
+      father_name: "",
+      mother_name: "",
+      date_of_birth: "",
+      phone: "",
+      address: "",
+      blood_group: "",
+      group_name: r.group_name ?? existingGroups.get(r.roll) ?? null,
+    }));
+
+    const { error } = await supabase
+      .from("students")
+      .upsert(toUpsert, { onConflict: "class_id,section_id,roll" });
+    if (error) throw new Error("Database upsert failed");
+  }
+
+  if (persistConfig) {
+    await supabase
+      .from("sheet_configs")
+      .delete()
+      .eq("type", "students")
+      .eq("class_id", classId)
+      .eq("section_id", sectionId);
+
+    await supabase.from("sheet_configs").insert({
+      type: "students",
+      class_id: classId,
+      section_id: sectionId,
+      sheet_id: sheetId,
+      sheet_range: sheetRange,
+    });
+  }
+
+  return rows.length;
+}

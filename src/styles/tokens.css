@@ -1,0 +1,103 @@
+/* ═════════════════════════════════════════════════════════════════
+   DESIGN TOKENS — School Management System
+   "Quiet, organized, paper-like feel like a school notebook and register —
+   where information is primary, not decoration."
+   Strictly English, Light Theme Only, Zero Gradients, Zero Glassmorphism.
+   ═════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ---------- Background & Surfaces ---------- */
+  --bg:             #F7F5F0;  /* Page background (paper) */
+  --surface:        #FFFFFF;  /* Card, table, form, sidebar */
+  --surface-sunken: #F1EEE7;  /* Table header, input disabled, subtle block */
+  --border:         #E3DFD6;  /* Standard border & divider */
+  --border-strong:  #CFC9BC;  /* Input & secondary button border */
+
+  /* ---------- Typography & Text ---------- */
+  --text:           #1C2321;  /* Primary ink text */
+  --text-2:         #4F5A56;  /* Secondary text */
+  --text-muted:     #66706B;  /* Supporting text (lightest allowed) */
+  --text-disabled:  #8A918D;
+
+  /* ---------- Primary Accent ---------- */
+  --primary:        #155E47;  /* Deep forest green */
+  --primary-hover:  #104A38;
+  --primary-active: #0C3A2C;
+  --primary-tint:   #E4EFE9;  /* Selected / active background */
+  --on-primary:     #FFFFFF;
+
+  /* ---------- Status Tokens (Always text + icon, rubber-stamp feel) ---------- */
+  --success-bg:     #E6F1EA;
+  --success-text:   #1D6B3F;
+  --success-border: #BBD8C5;
+
+  --warning-bg:     #FBF1DC;
+  --warning-text:   #7A4F00;
+  --warning-border: #EBCF93;
+
+  --danger-bg:      #FBE9E6;
+  --danger-text:    #A32D22;
+  --danger-border:  #EBBDB6;
+
+  --info-bg:        #E6EEF5;
+  --info-text:      #234E73;
+  --info-border:    #B9CCDD;
+
+  --neutral-bg:     #EEECE6;
+  --neutral-text:   #4F5A56;
+  --neutral-border: #D8D4C9;
+
+  --danger-solid:       #B3382C;  /* Only for delete confirmation primary button */
+  --danger-solid-hover: #962E24;
+
+  /* ---------- Focus & Overlay ---------- */
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #155E47;
+  --overlay:    rgba(28, 35, 33, 0.45);
+
+  /* ---------- Typography Families: Source Sans 3 across all modules & print materials ---------- */
+  --font-source-sans: var(--font-source-sans-next, "Source Sans 3"), "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-ui:      var(--font-source-sans);
+  --font-display: var(--font-source-sans);
+  --font-serif:   var(--font-source-sans);
+  --font-sans:    var(--font-source-sans);
+  --font-mono:    var(--font-geist-mono), ui-monospace, "Cascadia Mono", "Segoe UI Mono", monospace;
+
+  /* ---------- Spacing Scale (4px base) ---------- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  /* ---------- Radii ---------- */
+  --r-sm: 4px;   /* Badges, tags */
+  --r-md: 6px;   /* Buttons, inputs */
+  --r-lg: 8px;   /* Cards, table containers, dropdowns */
+  --r-xl: 12px;  /* Modals, bottom sheets */
+
+  /* ---------- Elevation Shadows (No shadows on cards or buttons) ---------- */
+  --shadow-menu:  0 4px 16px rgba(28, 35, 33, 0.12);   /* Dropdowns */
+  --shadow-modal: 0 8px 24px rgba(28, 35, 33, 0.14);   /* Modals */
+
+  /* ---------- Control Heights ---------- */
+  --h-sm: 36px;  /* Desktop table action buttons */
+  --h-md: 44px;  /* Default buttons, inputs, selects */
+  --h-lg: 48px;  /* Mobile primary button, login button */
+
+  /* ---------- Layout Dimensions ---------- */
+  --sidebar-w: 240px;
+  --sidebar-w-collapsed: 64px;
+  --topbar-h: 56px;
+  --bottomnav-h: 64px;
+  --content-max: 1200px;
+
+  /* ---------- Motion ---------- */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+}

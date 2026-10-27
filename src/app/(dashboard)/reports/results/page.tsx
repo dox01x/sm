@@ -1,0 +1,2323 @@
+"use client";
+
+import { useEffect, useState, useMemo, useCallback } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  BarChart2,
+  AlertCircle,
+  CheckCircle2,
+  XCircle,
+  Users,
+  BookOpen,
+  Printer,
+  Download,
+  Search,
+  Info,
+  UserCheck,
+  UserX,
+  GraduationCap,
+  ChevronDown,
+  FileText,
+  BarChart3,
+  Award,
+  Target,
+  Split,
+  Layers,
+  TrendingUp,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { csvRow } from "@/lib/csv";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { PageHeader } from "@/components/layout/page-header";
+import { createClient } from "@/lib/supabase/client";
+import { printHtml } from "@/lib/print-utils";
+import { calculateSubjectGrade, getGradeFromGpa } from "@/lib/academic-calculator";
+import {
+  generateStudentFailureReportHtml,
+  generateSubjectDifficultyReportHtml,
+  generateComprehensiveAnalyticsReportHtml,
+  generateSubjectFailedStudentsHtml,
+  generateGpaDistributionReportHtml,
+  generateRemedialRosterReportHtml,
+  generateSectionBenchmarkReportHtml,
+  generateMeritExcellenceReportHtml,
+  generateLongitudinalGrowthReportHtml,
+  generateMarginalPassReportHtml,
+  generateDeterioratingFailuresReportHtml,
+  type PrintReportMeta,
+} from "@/lib/results-report-template";
+import {
+  computeComprehensiveAnalytics,
+  computeLongitudinalGrowth,
+  type StudentEvaluatedRecord,
+  type LongitudinalGrowthAnalytics,
+} from "@/features/reports/analytics/results-analytics-engine";
+import { GpaDistributionTab } from "./_components/GpaDistributionTab";
+import { BorderlineRadarTab } from "./_components/BorderlineRadarTab";
+import { SectionBenchmarkTab } from "./_components/SectionBenchmarkTab";
+import { ComponentGapTab } from "./_components/ComponentGapTab";
+import { MeritExcellenceTab } from "./_components/MeritExcellenceTab";
+import { LongitudinalGrowthTab } from "./_components/LongitudinalGrowthTab";
+import {
+  getCachedClasses,
+  getCachedExams,
+  getCachedSections,
+  getCachedSchoolInfo,
+  getCachedGradingRules,
+  getCachedExamConfigs,
+} from "@/lib/cache/master-data-cache";
+import type { Class, Exam, Section, GradingRule, SchoolInfo, ExamSubjectConfig, Subject } from "@/lib/database.types";
+import { toast } from "sonner";
+
+interface FailedStudentRecord {
+  id: string;
+  name: string;
+  roll: string;
+  sectionName: string;
+  marksObtained: number;
+  fullMarks: number;
+  percentage: number;
+  grade: string;
+  gradePoint: number;
+  mctMarks?: number;
+  semesterMarks?: number;
+}
+
+interface SubjectFailureStat {
+  subjectId: string;
+  subjectName: string;
+  subjectCode: string;
+  fullMarks: number;
+  isOptional: boolean;
+  totalAppeared: number;
+  passedCount: number;
+  failedCount: number;
+  failureRate: number;
+  passRate: number;
+  averageMarks: number;
+  highestMarks: number;
+  lowestMarks: number;
+  failedStudents: FailedStudentRecord[];
+}
+
+interface StudentFailureSummary {
+  studentId: string;
+  name: string;
+  roll: string;
+  sectionName: string;
+  totalSubjectsAssessed: number;
+  passedCount: number;
+  failedCount: number;
+  failedMandatoryCount: number;
+  failedOptionalCount: number;
+  failedSubjects: { name: string; isOptional: boolean }[];
+  totalMarks: number;
+  totalFullMarks: number;
+  percentage: number;
+  mctTotal?: number;
+  semesterTotal?: number;
+  status: "PASSED" | "FAILED" | "UNASSESSED";
+}
+
+interface ClassFailureOverview {
+  totalStudents: number;
+  totalAssessed: number;
+  totalSubjects: number;
+  passedAllCount: number;
+  passedAllPercentage: number;
+  failedAnyCount: number;
+  failedAnyPercentage: number;
+  overallPassedCount: number;
+  overallPassedPercentage: number;
+  overallFailedCount: number;
+  overallFailedPercentage: number;
+  mostFailedSubject: SubjectFailureStat | null;
+  isCombinedEvaluation: boolean;
+  mctExamName?: string;
+  semesterExamName?: string;
+  termNumber?: number | null;
+}
+
+export default function ResultsReportsPage() {
+  const [classes, setClasses] = useState<Class[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
+
+  const [selectedClass, setSelectedClass] = useState<string>("");
+  const [selectedSection, setSelectedSection] = useState<string>("all");
+  const [selectedExam, setSelectedExam] = useState<string>("");
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>(
+    new Date().getFullYear().toString()
+  );
+
+  const [examSubjectConfigs, setExamSubjectConfigs] = useState<ExamSubjectConfig[]>([]);
+
+  const [loadingMaster, setLoadingMaster] = useState(true);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzed, setAnalyzed] = useState(false);
+
+  const [subjectStats, setSubjectStats] = useState<SubjectFailureStat[]>([]);
+  const [studentFailureList, setStudentFailureList] = useState<StudentFailureSummary[]>([]);
+  const [classOverview, setClassOverview] = useState<ClassFailureOverview | null>(null);
+  const [activeSubjects, setActiveSubjects] = useState<Subject[]>([]);
+  const [comprehensiveAnalytics, setComprehensiveAnalytics] = useState<ReturnType<typeof computeComprehensiveAnalytics> | null>(null);
+  const [evaluatedStudentsState, setEvaluatedStudentsState] = useState<StudentEvaluatedRecord[]>([]);
+  const [comparativeExamId, setComparativeExamId] = useState<string>("");
+  const [longitudinalGrowth, setLongitudinalGrowth] = useState<LongitudinalGrowthAnalytics | null>(null);
+  const [computingLongitudinal, setComputingLongitudinal] = useState<boolean>(false);
+
+  const [activeTab, setActiveTab] = useState<string>("subjects");
+  const [subjectSearchQuery, setSubjectSearchQuery] = useState("");
+  const [studentSearchQuery, setStudentSearchQuery] = useState("");
+  const [studentFilter, setStudentFilter] = useState<"all" | "failed" | "passed">("all");
+  const [inspectingSubject, setInspectingSubject] = useState<SubjectFailureStat | null>(null);
+
+  const supabase = useMemo(() => createClient(), []);
+
+  const selectedExamObj = useMemo(
+    () => exams.find((e) => e.id === selectedExam) || null,
+    [exams, selectedExam]
+  );
+
+  const isSemester = selectedExamObj?.exam_type === "semester";
+  const pairedMctExam = useMemo(() => {
+    if (!isSemester || !selectedExamObj?.term) return null;
+    return (
+      exams.find(
+        (e) => e.exam_type === "mct" && e.term === selectedExamObj.term
+      ) || null
+    );
+  }, [isSemester, selectedExamObj, exams]);
+
+  const academicYearOptions = useMemo(() => {
+    const current = new Date().getFullYear();
+    return [
+      (current + 1).toString(),
+      current.toString(),
+      (current - 1).toString(),
+      (current - 2).toString(),
+    ];
+  }, []);
+
+  // Load master dropdown data on mount
+  useEffect(() => {
+    let cancelled = false;
+    async function loadMaster() {
+      try {
+        setLoadingMaster(true);
+        const [cData, eData, gData, sData, cfgData] = await Promise.all([
+          getCachedClasses(),
+          getCachedExams(),
+          getCachedGradingRules(),
+          getCachedSchoolInfo(),
+          getCachedExamConfigs(),
+        ]);
+        if (cancelled) return;
+        setClasses(cData || []);
+        setExams(eData || []);
+        setGradingRules(gData || []);
+        setExamSubjectConfigs(cfgData || []);
+        if (sData) {
+          setSchoolInfo(sData);
+          if (sData.current_academic_year) {
+            setSelectedAcademicYear(sData.current_academic_year);
+          }
+        }
+      } catch (err) {
+        console.error("Failed loading master data:", err);
+      } finally {
+        if (!cancelled) setLoadingMaster(false);
+      }
+    }
+    loadMaster();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load sections when class changes
+  useEffect(() => {
+    if (!selectedClass) {
+      setSections([]);
+      setSelectedSection("all");
+      return;
+    }
+    let cancelled = false;
+    async function loadSections() {
+      try {
+        const secData = await getCachedSections(selectedClass);
+        if (!cancelled) {
+          setSections(secData || []);
+          setSelectedSection("all");
+        }
+      } catch (err) {
+        console.error("Failed loading sections:", err);
+      }
+    }
+    loadSections();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClass]);
+
+  // Run analytical calculation for selected class & exam
+  const handleAnalyze = useCallback(async () => {
+    if (!selectedClass || !selectedExam) {
+      toast.error("Please select both a class and an examination.");
+      return;
+    }
+
+    try {
+      setAnalyzing(true);
+      setAnalyzed(false);
+
+      // 1. Fetch enrolled students in the selected class/section
+      let studentQuery = supabase
+        .from("students")
+        .select("id, name, roll, class_id, section_id, group_name, gender")
+        .eq("class_id", selectedClass);
+
+      if (selectedSection && selectedSection !== "all") {
+        studentQuery = studentQuery.eq("section_id", selectedSection);
+      }
+
+      const { data: studentsData, error: stErr } = await studentQuery;
+      if (stErr) throw stErr;
+
+      const students = studentsData || [];
+      // Sort cohort students numerically by Roll ascending
+      students.sort((a, b) => {
+        const na = parseInt(a.roll, 10);
+        const nb = parseInt(b.roll, 10);
+        if (!isNaN(na) && !isNaN(nb)) return na - nb;
+        return a.roll.localeCompare(b.roll, undefined, { numeric: true });
+      });
+
+      if (students.length === 0) {
+        toast.info("No students found in the selected cohort.");
+        setSubjectStats([]);
+        setStudentFailureList([]);
+        setClassOverview(null);
+        setComprehensiveAnalytics(null);
+        setEvaluatedStudentsState([]);
+        setAnalyzed(true);
+        return;
+      }
+
+      // 2. Fetch subjects for this class
+      const { data: subjectsData, error: subErr } = await supabase
+        .from("subjects")
+        .select("id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical, theory_marks, mcq_marks, practical_marks, is_optional, class_id, group_name")
+        .eq("class_id", selectedClass)
+        .order("name");
+      if (subErr) throw subErr;
+
+      const subjects = (subjectsData || []) as Subject[];
+      setActiveSubjects(subjects);
+
+      if (subjects.length === 0) {
+        toast.info("No subjects configured for the selected class.");
+        setSubjectStats([]);
+        setStudentFailureList([]);
+        setClassOverview(null);
+        setComprehensiveAnalytics(null);
+        setEvaluatedStudentsState([]);
+        setAnalyzed(true);
+        return;
+      }
+
+      const isCombined = isSemester && Boolean(pairedMctExam);
+      const targetExamIds = isCombined && pairedMctExam ? [selectedExam, pairedMctExam.id] : [selectedExam];
+
+      const studentIds = students.map((s) => s.id);
+
+      // 3. Fetch marks recorded for these students in this exam (and paired MCT if combined)
+      const { data: marksData, error: mErr } = await supabase
+        .from("marks")
+        .select("id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total")
+        .in("exam_id", targetExamIds)
+        .eq("academic_year", selectedAcademicYear)
+        .in("student_id", studentIds)
+        .limit(5000);
+
+      if (mErr) throw mErr;
+      const allMarks = marksData || [];
+
+      if (allMarks.length === 0) {
+        toast.info("No examination marks recorded for this selection yet.");
+        setSubjectStats([]);
+        setStudentFailureList([]);
+        setClassOverview(null);
+        setAnalyzed(true);
+        return;
+      }
+
+      const semMarks = allMarks.filter((m) => m.exam_id === selectedExam);
+      const mctMarks = isCombined && pairedMctExam ? allMarks.filter((m) => m.exam_id === pairedMctExam.id) : [];
+
+      // Identify active candidate students who appeared in this examination session
+      const assessedStudents = students.filter((st) => {
+        const hasSem = semMarks.some((m) => m.student_id === st.id);
+        const hasMct = isCombined && mctMarks.some((m) => m.student_id === st.id);
+        return hasSem || hasMct;
+      });
+      const assessedStudentIds = new Set(assessedStudents.map((s) => s.id));
+
+      // Create lookup maps
+      const sectionMap = new Map(sections.map((sec) => [sec.id, sec.name]));
+
+      // 4. Calculate stats for each subject
+      const calculatedStats: SubjectFailureStat[] = subjects.map((subj) => {
+        const fullMarks = Number(subj.full_marks) || 100;
+        const failedStudents: FailedStudentRecord[] = [];
+        let sumMarks = 0;
+        let highest = 0;
+        let lowest = fullMarks;
+        let appearedCount = 0;
+
+        const mC = isCombined && pairedMctExam
+          ? examSubjectConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
+          : null;
+        const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
+        const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
+        const hasMctConfig = Boolean(mC);
+        const mctW = mC?.weight_percent ?? 100;
+        const semW = sC?.weight_percent ?? 100;
+
+        // Evaluate all assessed students for whom this subject is applicable
+        assessedStudents.forEach((student) => {
+          const studentGroup = student.group_name || "None";
+          const isApplicable =
+            !subj.group_name || subj.group_name === "Common" || subj.group_name === studentGroup;
+          if (!isApplicable) return;
+
+          appearedCount++;
+
+          const sM = semMarks.find((m) => m.student_id === student.id && m.subject_id === subj.id);
+          const mM = isCombined ? mctMarks.find((m) => m.student_id === student.id && m.subject_id === subj.id) : undefined;
+
+          let wO = 0;
+          let mctO: number | undefined = undefined;
+          let semO: number | undefined = undefined;
+
+          if (isCombined && (hasMctConfig || hasMctMarks)) {
+            mctO = Number(mM?.total ?? 0);
+            semO = Number(sM?.total ?? 0);
+            wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
+          } else {
+            semO = Number(sM?.total ?? 0);
+            wO = semO * (semW / 100);
+          }
+
+          wO = Math.round(wO * 100 + 0.0001) / 100;
+          sumMarks += wO;
+          if (wO > highest) highest = wO;
+          if (wO < lowest) lowest = wO;
+
+          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
+
+          if (!gradeRes.isPass) {
+            failedStudents.push({
+              id: student.id,
+              name: student.name,
+              roll: student.roll,
+              sectionName: sectionMap.get(student.section_id || "") || "-",
+              marksObtained: wO,
+              fullMarks,
+              percentage: gradeRes.percentage,
+              grade: gradeRes.grade,
+              gradePoint: gradeRes.gradePoint,
+              mctMarks: isCombined && (hasMctConfig || hasMctMarks) ? mctO : undefined,
+              semesterMarks: semO,
+            });
+          }
+        });
+
+        // Sort failed students by Roll ascending
+        failedStudents.sort((a, b) => {
+          const na = parseInt(a.roll, 10);
+          const nb = parseInt(b.roll, 10);
+          if (!isNaN(na) && !isNaN(nb)) return na - nb;
+          return a.roll.localeCompare(b.roll);
+        });
+
+        const failedCount = failedStudents.length;
+        const passedCount = appearedCount - failedCount;
+        const failureRate = appearedCount > 0 ? (failedCount / appearedCount) * 100 : 0;
+        const passRate = appearedCount > 0 ? (passedCount / appearedCount) * 100 : 0;
+        const averageMarks = appearedCount > 0 ? sumMarks / appearedCount : 0;
+
+        return {
+          subjectId: subj.id,
+          subjectName: subj.name,
+          subjectCode: "",
+          fullMarks,
+          isOptional: Boolean(subj.is_optional),
+          totalAppeared: appearedCount,
+          passedCount,
+          failedCount,
+          failureRate: Math.round(failureRate * 10) / 10,
+          passRate: Math.round(passRate * 10) / 10,
+          averageMarks: Math.round(averageMarks * 10) / 10,
+          highestMarks: appearedCount > 0 ? highest : 0,
+          lowestMarks: appearedCount > 0 ? lowest : 0,
+          failedStudents,
+        };
+      });
+
+      // Filter to only subjects where at least 1 student appeared, then sort descending by failedCount
+      const activeStats = calculatedStats
+        .filter((s) => s.totalAppeared > 0)
+        .sort((a, b) => {
+          if (b.failedCount !== a.failedCount) {
+            return b.failedCount - a.failedCount;
+          }
+          return b.failureRate - a.failureRate;
+        });
+
+      // Find the most failed subject (subject with highest fail count > 0)
+      const mostFailed = activeStats.find((s) => s.failedCount > 0) || null;
+
+      // 5. Calculate student-wise failure breakdown
+      const studentSummaries: StudentFailureSummary[] = students.map((st) => {
+        const secName = sectionMap.get(st.section_id || "") || "-";
+        const isAssessed = assessedStudentIds.has(st.id);
+
+        if (!isAssessed) {
+          return {
+            studentId: st.id,
+            name: st.name,
+            roll: st.roll,
+            sectionName: secName,
+            totalSubjectsAssessed: 0,
+            passedCount: 0,
+            failedCount: 0,
+            failedMandatoryCount: 0,
+            failedOptionalCount: 0,
+            failedSubjects: [],
+            totalMarks: 0,
+            totalFullMarks: 0,
+            percentage: 0,
+            status: "UNASSESSED" as const,
+          };
+        }
+
+        const studentGroup = st.group_name || "None";
+        const applicableSubjects = subjects.filter(
+          (s) => !s.group_name || s.group_name === "Common" || s.group_name === studentGroup
+        );
+
+        const failedSubjs: { name: string; isOptional: boolean }[] = [];
+        let failedMandatoryCount = 0;
+        let failedOptionalCount = 0;
+        let passedSubjs = 0;
+        let totalObt = 0;
+        let totalFull = 0;
+        let mctSum = 0;
+        let semSum = 0;
+
+        applicableSubjects.forEach((subj) => {
+          const fullMarks = Number(subj.full_marks) || 100;
+          totalFull += fullMarks;
+
+          const sM = semMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id);
+          const mM = isCombined ? mctMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id) : undefined;
+
+          const mC = isCombined && pairedMctExam
+            ? examSubjectConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
+            : null;
+          const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
+          const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
+          const hasMctConfig = Boolean(mC);
+          const mctW = mC?.weight_percent ?? 100;
+          const semW = sC?.weight_percent ?? 100;
+
+          let wO = 0;
+          let mctO = 0;
+          let semO = 0;
+
+          if (isCombined && (hasMctConfig || hasMctMarks)) {
+            mctO = Number(mM?.total ?? 0);
+            semO = Number(sM?.total ?? 0);
+            mctSum += mctO;
+            semSum += semO;
+            wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
+          } else {
+            semO = Number(sM?.total ?? 0);
+            semSum += semO;
+            wO = semO * (semW / 100);
+          }
+
+          wO = Math.round(wO * 100 + 0.0001) / 100;
+          totalObt += wO;
+
+          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
+          if (!gradeRes.isPass) {
+            failedSubjs.push({ name: subj.name, isOptional: Boolean(subj.is_optional) });
+            if (subj.is_optional) {
+              failedOptionalCount++;
+            } else {
+              failedMandatoryCount++;
+            }
+          } else {
+            passedSubjs++;
+          }
+        });
+
+        const pct = totalFull > 0 ? (totalObt / totalFull) * 100 : 0;
+        const failedCount = failedSubjs.length;
+        // In the academic system, failing an optional subject does not fail the student overall
+        const status: "PASSED" | "FAILED" | "UNASSESSED" =
+          failedMandatoryCount > 0 ? "FAILED" : "PASSED";
+
+        return {
+          studentId: st.id,
+          name: st.name,
+          roll: st.roll,
+          sectionName: secName,
+          totalSubjectsAssessed: applicableSubjects.length,
+          passedCount: passedSubjs,
+          failedCount,
+          failedMandatoryCount,
+          failedOptionalCount,
+          failedSubjects: failedSubjs,
+          totalMarks: Math.round(totalObt * 100) / 100,
+          totalFullMarks: totalFull,
+          percentage: Math.round(pct * 10) / 10,
+          mctTotal: isCombined ? Math.round(mctSum * 100) / 100 : undefined,
+          semesterTotal: Math.round(semSum * 100) / 100,
+          status,
+        };
+      });
+
+      // Sort students: higher failed count first, then by Roll
+      studentSummaries.sort((a, b) => {
+        if (b.failedCount !== a.failedCount) {
+          return b.failedCount - a.failedCount;
+        }
+        const na = parseInt(a.roll, 10);
+        const nb = parseInt(b.roll, 10);
+        if (!isNaN(na) && !isNaN(nb)) return na - nb;
+        return a.roll.localeCompare(b.roll);
+      });
+
+      // Calculate class-level KPIs
+      let passedAll = 0;
+      let failedAny = 0;
+      let overallPassed = 0;
+      let overallFailed = 0;
+
+      studentSummaries.forEach((st) => {
+        if (st.status === "UNASSESSED") return;
+        if (st.failedCount === 0) {
+          passedAll += 1;
+        } else {
+          failedAny += 1;
+        }
+        if (st.status === "PASSED") {
+          overallPassed += 1;
+        } else {
+          overallFailed += 1;
+        }
+      });
+
+      const totalAssessed = assessedStudents.length;
+      const passedAllPct = totalAssessed > 0 ? (passedAll / totalAssessed) * 100 : 0;
+      const failedAnyPct = totalAssessed > 0 ? (failedAny / totalAssessed) * 100 : 0;
+      const overallPassedPct = totalAssessed > 0 ? (overallPassed / totalAssessed) * 100 : 0;
+      const overallFailedPct = totalAssessed > 0 ? (overallFailed / totalAssessed) * 100 : 0;
+
+      setClassOverview({
+        totalStudents: students.length,
+        totalAssessed,
+        totalSubjects: activeStats.length,
+        passedAllCount: passedAll,
+        passedAllPercentage: Math.round(passedAllPct * 10) / 10,
+        failedAnyCount: failedAny,
+        failedAnyPercentage: Math.round(failedAnyPct * 10) / 10,
+        overallPassedCount: overallPassed,
+        overallPassedPercentage: Math.round(overallPassedPct * 10) / 10,
+        overallFailedCount: overallFailed,
+        overallFailedPercentage: Math.round(overallFailedPct * 10) / 10,
+        mostFailedSubject: mostFailed,
+        isCombinedEvaluation: isCombined,
+        mctExamName: pairedMctExam?.name,
+        semesterExamName: selectedExamObj?.name,
+        termNumber: selectedExamObj?.term,
+      });
+
+      setSubjectStats(activeStats);
+      setStudentFailureList(studentSummaries);
+
+      // 6. Construct complete evaluated records for deep analytics
+      const evaluatedRecords: StudentEvaluatedRecord[] = [];
+
+      assessedStudents.forEach((st) => {
+        const secName = sectionMap.get(st.section_id || "") || "-";
+        const studentGroup = st.group_name || "None";
+        const applicableSubjects = subjects.filter(
+          (s) => !s.group_name || s.group_name === "Common" || s.group_name === studentGroup
+        );
+
+        let totalObt = 0;
+        let totalFull = 0;
+        let mandatoryGpSum = 0;
+        let mandatoryCount = 0;
+        let optionalGp = 0;
+        let failedMandatoryCount = 0;
+        let failedOptionalCount = 0;
+        const failedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
+        const studentSubResults: StudentEvaluatedRecord["subjectResults"] = [];
+
+        applicableSubjects.forEach((subj) => {
+          const fullMarks = Number(subj.full_marks) || 100;
+          totalFull += fullMarks;
+
+          const sM = semMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id);
+          const mM = isCombined ? mctMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id) : undefined;
+
+          const mC = isCombined && pairedMctExam
+            ? examSubjectConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
+            : null;
+          const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
+          const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
+          const hasMctConfig = Boolean(mC);
+          const mctW = mC?.weight_percent ?? 100;
+          const semW = sC?.weight_percent ?? 100;
+
+          let wO = 0;
+          if (isCombined && (hasMctConfig || hasMctMarks)) {
+            const mctO = Number(mM?.total ?? 0);
+            const semO = Number(sM?.total ?? 0);
+            wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
+          } else {
+            const semO = Number(sM?.total ?? 0);
+            wO = semO * (semW / 100);
+          }
+
+          wO = Math.round(wO * 100 + 0.0001) / 100;
+          totalObt += wO;
+
+          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
+          if (!gradeRes.isPass) {
+            failedSubjs.push({ id: subj.id, name: subj.name, isOptional: Boolean(subj.is_optional) });
+            if (subj.is_optional) {
+              failedOptionalCount++;
+            } else {
+              failedMandatoryCount++;
+            }
+          }
+
+          if (subj.is_optional) {
+            optionalGp = gradeRes.gradePoint;
+          } else {
+            mandatoryCount++;
+            mandatoryGpSum += gradeRes.gradePoint;
+          }
+
+          studentSubResults.push({
+            subjectId: subj.id,
+            subjectName: subj.name,
+            isOptional: Boolean(subj.is_optional),
+            marksObtained: wO,
+            fullMarks,
+            passMarks: Number(subj.pass_marks) || Math.round(fullMarks * 0.33),
+            percentage: gradeRes.percentage,
+            grade: gradeRes.grade,
+            gradePoint: gradeRes.gradePoint,
+            isPass: gradeRes.isPass,
+            theory: sM?.theory,
+            mcq: sM?.mcq,
+            practical: sM?.practical,
+          });
+        });
+
+        const isPassed = failedMandatoryCount === 0;
+        let gpa = 0;
+        if (isPassed && mandatoryCount > 0) {
+          const optBonus = optionalGp > 2.0 ? optionalGp - 2.0 : 0;
+          gpa = Math.min(5.0, Math.round(((mandatoryGpSum + optBonus) / mandatoryCount) * 100) / 100);
+        }
+        const grade = getGradeFromGpa(gpa);
+
+        evaluatedRecords.push({
+          studentId: st.id,
+          name: st.name,
+          roll: st.roll,
+          sectionId: st.section_id || "",
+          sectionName: secName,
+          gender: (st as { gender?: string }).gender || "Not Specified",
+          groupName: studentGroup,
+          totalMarks: Math.round(totalObt * 100) / 100,
+          totalFullMarks: totalFull,
+          percentage: totalFull > 0 ? Math.round((totalObt / totalFull) * 1000) / 10 : 0,
+          gpa,
+          grade,
+          isPassed,
+          failedSubjectCount: failedSubjs.length,
+          failedMandatoryCount,
+          failedOptionalCount,
+          failedSubjects: failedSubjs,
+          subjectResults: studentSubResults,
+        });
+      });
+
+      const comprehensive = computeComprehensiveAnalytics(evaluatedRecords, subjects, sections);
+      setComprehensiveAnalytics(comprehensive);
+      setEvaluatedStudentsState(evaluatedRecords);
+      setLongitudinalGrowth(null);
+      setAnalyzed(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to analyze results";
+      toast.error(msg);
+      console.error(err);
+    } finally {
+      setAnalyzing(false);
+    }
+  }, [
+    selectedClass,
+    selectedExam,
+    selectedSection,
+    selectedAcademicYear,
+    isSemester,
+    pairedMctExam,
+    examSubjectConfigs,
+    selectedExamObj,
+    supabase,
+    sections,
+    gradingRules,
+  ]);
+
+  // Filtered subjects based on search query
+  const filteredSubjectStats = useMemo(() => {
+    if (!subjectSearchQuery.trim()) return subjectStats;
+    const q = subjectSearchQuery.toLowerCase();
+    return subjectStats.filter((s) => s.subjectName.toLowerCase().includes(q));
+  }, [subjectStats, subjectSearchQuery]);
+
+  // Filtered students based on filter & search query
+  const filteredStudentFailureList = useMemo(() => {
+    let list = studentFailureList;
+
+    if (studentFilter === "failed") {
+      list = list.filter((s) => s.failedCount > 0);
+    } else if (studentFilter === "passed") {
+      list = list.filter((s) => s.failedCount === 0 && s.totalSubjectsAssessed > 0);
+    }
+
+    if (studentSearchQuery.trim()) {
+      const q = studentSearchQuery.toLowerCase();
+      list = list.filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          s.roll.toLowerCase().includes(q) ||
+          s.failedSubjects.some((sub) => sub.name.toLowerCase().includes(q))
+      );
+    }
+
+    return list;
+  }, [studentFailureList, studentFilter, studentSearchQuery]);
+
+  // Export Analytics to CSV
+  const handleExportCSV = () => {
+    const selectedClassName = classes.find((c) => c.id === selectedClass)?.name || "Class";
+    const rawExamName = exams.find((e) => e.id === selectedExam)?.name || "Exam";
+    const selectedExamName = rawExamName;
+
+    if (activeTab === "students") {
+      if (studentFailureList.length === 0) return;
+      const headers = csvRow([
+        "Roll",
+        "Student Name",
+        "Section",
+        "Assessed Subjects",
+        "Passed Subjects",
+        "Failed Subjects Count",
+        "Failed Subject List",
+        ...(classOverview?.isCombinedEvaluation
+          ? [`MCT Marks (${classOverview.mctExamName || "MCT"})`, `Semester Marks (${classOverview.semesterExamName || "Semester"})`]
+          : []),
+        "Total Obtained Marks",
+        "Full Marks",
+        "Percentage",
+        "Status",
+      ]);
+
+      const rows = studentFailureList.map((s) =>
+        csvRow([
+          s.roll,
+          s.name,
+          s.sectionName,
+          s.totalSubjectsAssessed,
+          s.passedCount,
+          s.failedCount,
+          s.failedSubjects.map((sub) => `${sub.name}${sub.isOptional ? " (Opt)" : ""}`).join("; ") || "None",
+          ...(classOverview?.isCombinedEvaluation ? [s.mctTotal ?? 0, s.semesterTotal ?? 0] : []),
+          s.totalMarks,
+          s.totalFullMarks,
+          s.percentage,
+          s.status,
+        ])
+      );
+
+      const csvContent = [headers, ...rows].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${selectedClassName}_${selectedExamName}_Student_Failure_Roster.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } else {
+      if (subjectStats.length === 0) return;
+      const headers = csvRow([
+        "Rank",
+        "Subject",
+        "Full Marks",
+        "Appeared",
+        "Passed",
+        "Failed",
+        "Failure Rate (%)",
+        "Pass Rate (%)",
+        "Average Score",
+        "Highest Score",
+        "Lowest Score",
+      ]);
+
+      const rows = subjectStats.map((s, idx) =>
+        csvRow([
+          idx + 1,
+          s.subjectName,
+          s.fullMarks,
+          s.totalAppeared,
+          s.passedCount,
+          s.failedCount,
+          s.failureRate,
+          s.passRate,
+          s.averageMarks,
+          s.highestMarks,
+          s.lowestMarks,
+        ])
+      );
+
+      const csvContent = [headers, ...rows].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${selectedClassName}_${selectedExamName}_Subject_Failure_Rankings.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  // Helper to build PrintReportMeta
+  const getPrintMeta = (
+    orientation: "landscape" | "portrait" = "landscape",
+    filterLabel?: string
+  ): PrintReportMeta => {
+    const selectedClassName = classes.find((c) => c.id === selectedClass)?.name || "Class";
+    const selectedSectionName =
+      selectedSection && selectedSection !== "all"
+        ? sections.find((s) => s.id === selectedSection)?.name || ""
+        : "All Sections";
+    const rawExamName = exams.find((e) => e.id === selectedExam)?.name || "Exam";
+
+    return {
+      className: selectedClassName,
+      sectionName: selectedSectionName,
+      examName: rawExamName,
+      academicYear: selectedAcademicYear,
+      schoolInfo,
+      filterLabel,
+      orientation,
+    };
+  };
+
+  // 1. Print Student Roster (Currently Filtered View)
+  const handlePrintCurrentStudentView = (orientation: "landscape" | "portrait" = "portrait") => {
+    if (!classOverview || filteredStudentFailureList.length === 0) {
+      toast.error("No student records to print for the active filter.");
+      return;
+    }
+
+    let filterLabel = "All Students";
+    if (studentFilter === "failed") {
+      filterLabel = `Failed in 1+ Subjects (${classOverview.failedAnyCount} of ${studentFailureList.length})`;
+    } else if (studentFilter === "passed") {
+      filterLabel = `Passed All Subjects (${classOverview.passedAllCount} of ${studentFailureList.length})`;
+    }
+    if (studentSearchQuery.trim()) {
+      filterLabel += ` [Search: "${studentSearchQuery.trim()}"]`;
+    }
+
+    const meta = getPrintMeta(orientation, filterLabel);
+    const html = generateStudentFailureReportHtml(filteredStudentFailureList, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 2. Print All Students (Complete Roster)
+  const handlePrintAllStudents = (orientation: "landscape" | "portrait" = "portrait") => {
+    if (!classOverview || studentFailureList.length === 0) {
+      toast.error("No student records available to print.");
+      return;
+    }
+    const meta = getPrintMeta(orientation, `All Assessed Students (${studentFailureList.length})`);
+    const html = generateStudentFailureReportHtml(studentFailureList, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 3. Print Failed Students Only
+  const handlePrintFailedStudentsOnly = (orientation: "landscape" | "portrait" = "portrait") => {
+    if (!classOverview) return;
+    const failedList = studentFailureList.filter((s) => s.failedCount > 0);
+    if (failedList.length === 0) {
+      toast.info("No failed students found for this cohort.");
+      return;
+    }
+    const meta = getPrintMeta(
+      orientation,
+      `Failed Students Remedial Roster (${failedList.length} of ${studentFailureList.length})`
+    );
+    const html = generateStudentFailureReportHtml(failedList, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 4. Print Subject Difficulty Rankings
+  const handlePrintSubjectRankings = (orientation: "landscape" | "portrait" = "portrait") => {
+    if (!classOverview || subjectStats.length === 0) {
+      toast.error("No subject statistics available to print.");
+      return;
+    }
+    const meta = getPrintMeta(orientation, "Subject Difficulty Rankings");
+    const html = generateSubjectDifficultyReportHtml(subjectStats, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 5. Print Comprehensive Full Analytical Report (Multi-page)
+  const handlePrintComprehensiveReport = (orientation: "landscape" | "portrait" = "portrait") => {
+    if (!classOverview || studentFailureList.length === 0) {
+      toast.error("Cohort data is not ready to print.");
+      return;
+    }
+    const meta = getPrintMeta(orientation, `Comprehensive Report (${studentFailureList.length} Students)`);
+    const html = generateComprehensiveAnalyticsReportHtml(
+      studentFailureList,
+      subjectStats,
+      classOverview,
+      meta
+    );
+    printHtml(html);
+  };
+
+  // 6. Print Specific Subject Failed Students (From Modal)
+  const handlePrintSubjectInspection = (subject: SubjectFailureStat) => {
+    if (!classOverview || subject.failedStudents.length === 0) {
+      toast.info(`No failed students to print for ${subject.subjectName}.`);
+      return;
+    }
+    const meta = getPrintMeta(
+      "portrait",
+      `Subject Failed Students: ${subject.failedStudents.length}`
+    );
+    const html = generateSubjectFailedStudentsHtml(subject, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 7. Print GPA Distribution
+  const handlePrintGpaDistribution = () => {
+    if (!classOverview || !comprehensiveAnalytics) return;
+    const meta = getPrintMeta("portrait", "Grade & GPA Distribution Analysis");
+    const html = generateGpaDistributionReportHtml(comprehensiveAnalytics.gpaDistribution, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 8. Print Remedial Coaching Roster
+  const handlePrintRemedial = (
+    subjectFilterName: string | null = null,
+    typeFilter: "all" | "marginal_pass" | "near_fail" = "all"
+  ) => {
+    if (!classOverview || !comprehensiveAnalytics) return;
+
+    const typeTitle =
+      typeFilter === "near_fail"
+        ? "Near-Fail Remedial Coaching Roster"
+        : typeFilter === "marginal_pass"
+        ? "Marginal-Pass Student Monitoring Roster"
+        : "Remedial & Borderline Intervention Roster";
+
+    const fullTitle = subjectFilterName ? `${typeTitle}: ${subjectFilterName}` : typeTitle;
+    const meta = getPrintMeta("portrait", fullTitle);
+    const html = generateRemedialRosterReportHtml(
+      comprehensiveAnalytics.borderlineRadar,
+      subjectFilterName,
+      typeFilter,
+      classOverview,
+      meta
+    );
+    printHtml(html);
+  };
+
+  // 9. Print Section Benchmark
+  const handlePrintSectionBenchmark = () => {
+    if (!classOverview || !comprehensiveAnalytics) return;
+    const meta = getPrintMeta("landscape", "Cross-Section Academic Comparative Benchmark");
+    const html = generateSectionBenchmarkReportHtml(comprehensiveAnalytics.sectionBenchmark, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 10. Print Merit & Excellence Roster
+  const handlePrintMeritExcellence = () => {
+    if (!classOverview || !comprehensiveAnalytics) return;
+    const meta = getPrintMeta("portrait", "Official Class Merit & Subject Champions Roster");
+    const html = generateMeritExcellenceReportHtml(comprehensiveAnalytics.meritExcellence, classOverview, meta);
+    printHtml(html);
+  };
+
+  // 11. Print Longitudinal Growth Roster / Marginal Pass Trajectory
+  const handlePrintLongitudinal = (
+    mode: "roster" | "marginal" | "deteriorating" = "roster",
+    orientation: "landscape" | "portrait" = "portrait"
+  ) => {
+    if (!classOverview || !longitudinalGrowth) {
+      toast.error("Longitudinal comparison is not computed yet.");
+      return;
+    }
+    if (mode === "deteriorating") {
+      const count = longitudinalGrowth.chronicFailureAnalytics?.deterioratedCount || 0;
+      const meta = getPrintMeta(
+        orientation,
+        `Persistent Deteriorating Failures (Score Decreased) Report (${count} Cases)`
+      );
+      const html = generateDeterioratingFailuresReportHtml(longitudinalGrowth, classOverview, meta, true);
+      printHtml(html);
+    } else if (mode === "marginal") {
+      const count = longitudinalGrowth.marginalPassAnalytics?.totalMarginalCases || 0;
+      const meta = getPrintMeta(
+        orientation,
+        `Marginal-Pass Subject Trajectory Report (${count} Cases)`
+      );
+      const html = generateMarginalPassReportHtml(longitudinalGrowth, classOverview, meta);
+      printHtml(html);
+    } else {
+      const meta = getPrintMeta(
+        orientation,
+        `Cohort Longitudinal Progress Roster (${longitudinalGrowth.allStudents.length} Students)`
+      );
+      const html = generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
+      printHtml(html);
+    }
+  };
+
+  // 11. Compute Longitudinal Growth
+  const handleComputeLongitudinal = useCallback(async () => {
+    if (!comparativeExamId || evaluatedStudentsState.length === 0) {
+      toast.error("Please select a comparative examination first.");
+      return;
+    }
+
+    try {
+      setComputingLongitudinal(true);
+      const studentIds = evaluatedStudentsState.map((s) => s.studentId);
+      const comparativeExamObj = exams.find((e) => e.id === comparativeExamId);
+      const isCompSemester = comparativeExamObj?.exam_type === "semester";
+      const compPairedMct =
+        isCompSemester && comparativeExamObj?.term
+          ? exams.find((e) => e.exam_type === "mct" && e.term === comparativeExamObj.term) || null
+          : null;
+      const isCompCombined = isCompSemester && Boolean(compPairedMct);
+      const targetCompExamIds =
+        isCompCombined && compPairedMct ? [comparativeExamId, compPairedMct.id] : [comparativeExamId];
+
+      const { data: compMarksData, error: cmErr } = await supabase
+        .from("marks")
+        .select("id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total")
+        .in("exam_id", targetCompExamIds)
+        .eq("academic_year", selectedAcademicYear)
+        .in("student_id", studentIds)
+        .limit(5000);
+
+      if (cmErr) throw cmErr;
+      const compMarks = compMarksData || [];
+
+      if (compMarks.length === 0) {
+        toast.info("No marks recorded for the comparative examination.");
+        setLongitudinalGrowth(null);
+        return;
+      }
+
+      const compSemMarks = compMarks.filter((m) => m.exam_id === comparativeExamId);
+      const compMctMarks =
+        isCompCombined && compPairedMct ? compMarks.filter((m) => m.exam_id === compPairedMct.id) : [];
+
+      const compEvaluated: StudentEvaluatedRecord[] = [];
+
+      evaluatedStudentsState.forEach((st) => {
+        const studentGroup = st.groupName || "None";
+        const applicableSubjects = activeSubjects.filter(
+          (s) => !s.group_name || s.group_name === "Common" || s.group_name === studentGroup
+        );
+
+        let totalObt = 0;
+        let totalFull = 0;
+        let mandatoryGpSum = 0;
+        let mandatoryCount = 0;
+        let optionalGp = 0;
+        let failedMandatoryCount = 0;
+        let failedOptionalCount = 0;
+        const failedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
+        const subResults: StudentEvaluatedRecord["subjectResults"] = [];
+
+        applicableSubjects.forEach((subj) => {
+          const fullMarks = Number(subj.full_marks) || 100;
+          totalFull += fullMarks;
+          const sM = compSemMarks.find((m) => m.student_id === st.studentId && m.subject_id === subj.id);
+          const mM = isCompCombined
+            ? compMctMarks.find((m) => m.student_id === st.studentId && m.subject_id === subj.id)
+            : undefined;
+
+          const mC =
+            isCompCombined && compPairedMct
+              ? examSubjectConfigs.find((c) => c.exam_id === compPairedMct.id && c.subject_id === subj.id)
+              : null;
+          const sC = examSubjectConfigs.find((c) => c.exam_id === comparativeExamId && c.subject_id === subj.id);
+          const hasMctMarks = isCompCombined && compMctMarks.some((m) => m.subject_id === subj.id);
+          const hasMctConfig = Boolean(mC);
+          const mctW = mC?.weight_percent ?? 100;
+          const semW = sC?.weight_percent ?? 100;
+
+          let wO = 0;
+          if (isCompCombined && (hasMctConfig || hasMctMarks)) {
+            const mctO = Number(mM?.total ?? 0);
+            const semO = Number(sM?.total ?? 0);
+            wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
+          } else {
+            const semO = Number(sM?.total ?? 0);
+            wO = semO * (semW / 100);
+          }
+
+          wO = Math.round(wO * 100 + 0.0001) / 100;
+          totalObt += wO;
+
+          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
+          if (!gradeRes.isPass) {
+            failedSubjs.push({ id: subj.id, name: subj.name, isOptional: Boolean(subj.is_optional) });
+            if (subj.is_optional) failedOptionalCount++;
+            else failedMandatoryCount++;
+          }
+
+          if (subj.is_optional) {
+            optionalGp = gradeRes.gradePoint;
+          } else {
+            mandatoryCount++;
+            mandatoryGpSum += gradeRes.gradePoint;
+          }
+
+          subResults.push({
+            subjectId: subj.id,
+            subjectName: subj.name,
+            isOptional: Boolean(subj.is_optional),
+            marksObtained: wO,
+            fullMarks,
+            passMarks: Number(subj.pass_marks) || Math.round(fullMarks * 0.33),
+            percentage: gradeRes.percentage,
+            grade: gradeRes.grade,
+            gradePoint: gradeRes.gradePoint,
+            isPass: gradeRes.isPass,
+            theory: sM?.theory,
+            mcq: sM?.mcq,
+            practical: sM?.practical,
+          });
+        });
+
+        let gpa = 0;
+        if (failedMandatoryCount === 0 && mandatoryCount > 0) {
+          const optBonus = optionalGp > 2.0 ? optionalGp - 2.0 : 0;
+          gpa = Math.min(5.0, Math.round(((mandatoryGpSum + optBonus) / mandatoryCount) * 100) / 100);
+        }
+        const grade = getGradeFromGpa(gpa);
+
+        compEvaluated.push({
+          studentId: st.studentId,
+          name: st.name,
+          roll: st.roll,
+          sectionId: st.sectionId,
+          sectionName: st.sectionName,
+          gender: st.gender,
+          groupName: st.groupName,
+          totalMarks: Math.round(totalObt * 100) / 100,
+          totalFullMarks: totalFull,
+          percentage: totalFull > 0 ? Math.round((totalObt / totalFull) * 1000) / 10 : 0,
+          gpa,
+          grade,
+          isPassed: failedMandatoryCount === 0,
+          failedSubjectCount: failedSubjs.length,
+          failedMandatoryCount,
+          failedOptionalCount,
+          failedSubjects: failedSubjs,
+          subjectResults: subResults,
+        });
+      });
+
+      // Determine chronological sequence so earlier exam is Baseline and later exam is Target
+      const activeExamIndex = exams.findIndex((e) => e.id === selectedExam);
+      const compExamIndex = exams.findIndex((e) => e.id === comparativeExamId);
+
+      let isComparativeEarlier = false;
+      if (
+        comparativeExamObj?.term != null &&
+        selectedExamObj?.term != null &&
+        comparativeExamObj.term !== selectedExamObj.term
+      ) {
+        isComparativeEarlier = comparativeExamObj.term < selectedExamObj.term;
+      } else {
+        isComparativeEarlier =
+          compExamIndex !== -1 && activeExamIndex !== -1 && compExamIndex < activeExamIndex;
+      }
+
+      const baselineSet = isComparativeEarlier ? compEvaluated : evaluatedStudentsState;
+      const targetSet = isComparativeEarlier ? evaluatedStudentsState : compEvaluated;
+      const baselineName = isComparativeEarlier
+        ? comparativeExamObj?.name || "Baseline Exam"
+        : selectedExamObj?.name || "Active Exam";
+      const targetName = isComparativeEarlier
+        ? selectedExamObj?.name || "Active Exam"
+        : comparativeExamObj?.name || "Comparative Exam";
+
+      const growthResult = computeLongitudinalGrowth(
+        baselineSet,
+        targetSet,
+        baselineName,
+        targetName
+      );
+      setLongitudinalGrowth(growthResult);
+      toast.success("Longitudinal growth trajectory computed successfully.");
+    } catch (err) {
+      console.error("Failed to compute longitudinal growth:", err);
+      toast.error("Failed to compute longitudinal comparison.");
+    } finally {
+      setComputingLongitudinal(false);
+    }
+  }, [
+    comparativeExamId,
+    evaluatedStudentsState,
+    selectedAcademicYear,
+    activeSubjects,
+    gradingRules,
+    examSubjectConfigs,
+    supabase,
+    exams,
+    selectedExam,
+    selectedExamObj,
+  ]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={BarChart2}
+        title="Examination Result & Failure Analytics"
+        subtitle="Cohort-level subject failure rates, student failure breakdown, challenging subject identification, and vulnerable student tracking."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline" size="sm" className=" gap-1.5 text-xs">
+              <Link href="/reports">
+                <ArrowLeft className="w-3.5 h-3.5" /> All Reports
+              </Link>
+            </Button>
+            {analyzed && classOverview && (
+              <>
+                <Button variant="outline" size="sm" onClick={handleExportCSV} className=" gap-1.5 text-xs" >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </Button>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="default" size="sm" className=" gap-1.5 text-xs " >
+                      <Printer className="w-3.5 h-3.5" /> Print A4 Report <ChevronDown className="w-3 h-3 opacity-70" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64 text-xs">
+                    <DropdownMenuLabel className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                      Student Breakdown (A4)
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem
+                      onClick={() => handlePrintCurrentStudentView("portrait")}
+                      className="cursor-pointer font-medium"
+                    >
+                      <Printer className="w-3.5 h-3.5 mr-2 text-primary" />
+                      Print Current View (Portrait — Recommended)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePrintCurrentStudentView("landscape")}
+                      className="cursor-pointer font-medium"
+                    >
+                      <Printer className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                      Print Current View (Landscape)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePrintFailedStudentsOnly("portrait")}
+                      className="cursor-pointer font-medium text-rose-600 dark:text-rose-400"
+                    >
+                      <UserX className="w-3.5 h-3.5 mr-2" />
+                      Print Failed Students Only ({classOverview.failedAnyCount})
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePrintAllStudents("portrait")}
+                      className="cursor-pointer font-medium"
+                    >
+                      <Users className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                      Print All Students Roster ({studentFailureList.length})
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                      Cohort Analytics (A4)
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem
+                      onClick={() => handlePrintSubjectRankings("portrait")}
+                      className="cursor-pointer font-medium"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                      Print Subject Difficulty Rankings
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePrintComprehensiveReport("portrait")}
+                      className="cursor-pointer font-semibold text-foreground"
+                    >
+                      <FileText className="w-3.5 h-3.5 mr-2 text-primary" />
+                      Print Comprehensive Report (Full Sheets)
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
+          </div>
+        }
+      />
+
+      {/* Cohort Selector Card */}
+              <div className="bg-card rounded-lg border border-border p-4 sm:p-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="space-y-1.5">
+            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+              Class
+            </Label>
+            <Select
+              value={selectedClass}
+              onValueChange={(val) => {
+                setSelectedClass(val);
+                setAnalyzed(false);
+                setSubjectStats([]);
+                setStudentFailureList([]);
+                setClassOverview(null);
+                setComprehensiveAnalytics(null);
+                setEvaluatedStudentsState([]);
+                setLongitudinalGrowth(null);
+              }}
+            >
+              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                <SelectValue placeholder="Select Class" />
+              </SelectTrigger>
+              <SelectContent>
+                {classes.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+              Section
+            </Label>
+            <Select
+              value={selectedSection}
+              onValueChange={(val) => {
+                setSelectedSection(val);
+                setAnalyzed(false);
+                setSubjectStats([]);
+                setStudentFailureList([]);
+                setClassOverview(null);
+                setComprehensiveAnalytics(null);
+                setEvaluatedStudentsState([]);
+                setLongitudinalGrowth(null);
+              }}
+              disabled={!selectedClass}
+            >
+              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                <SelectValue placeholder="All Sections" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Sections</SelectItem>
+                {sections.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+              Examination
+            </Label>
+            <Select
+              value={selectedExam}
+              onValueChange={(val) => {
+                setSelectedExam(val);
+                setAnalyzed(false);
+                setSubjectStats([]);
+                setStudentFailureList([]);
+                setClassOverview(null);
+                setComprehensiveAnalytics(null);
+                setEvaluatedStudentsState([]);
+                setLongitudinalGrowth(null);
+              }}
+            >
+              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                <SelectValue placeholder="Select Exam" />
+              </SelectTrigger>
+              <SelectContent>
+                {exams.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {e.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+              Academic Year
+            </Label>
+            <Select
+              value={selectedAcademicYear}
+              onValueChange={(val) => {
+                setSelectedAcademicYear(val);
+                setAnalyzed(false);
+                setSubjectStats([]);
+                setStudentFailureList([]);
+                setClassOverview(null);
+                setComprehensiveAnalytics(null);
+                setEvaluatedStudentsState([]);
+                setLongitudinalGrowth(null);
+              }}
+            >
+              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                <SelectValue placeholder="Select Year" />
+              </SelectTrigger>
+              <SelectContent>
+                {academicYearOptions.map((year) => (
+                  <SelectItem key={year} value={year}>
+                    {year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-border/60 flex items-center justify-between flex-wrap gap-3">
+          <p className="text-xs text-muted-foreground">
+            Select a class and examination term to inspect most failed subjects and individual student failure counts.
+          </p>
+          <Button onClick={handleAnalyze} disabled={!selectedClass || !selectedExam || analyzing || loadingMaster} className="gap-2 shadow-none w-full sm:w-auto h-9 text-xs rounded-md" >
+            <BarChart3 className="w-4 h-4" />
+            {analyzing ? "Computing Analytics..." : "Analyze Class Performance"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Initial Prompt State */}
+      {!analyzed && !analyzing && (
+              <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+          <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
+            <BarChart2 className="w-6 h-6" />
+          </div>
+          <h3 className="font-bold text-base text-foreground mb-1">
+            Subject & Student Failure Intelligence
+          </h3>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+            Select an active class and examination term above, then click &quot;Analyze Class Performance&quot; to inspect which subjects had the most failures and see each student&apos;s failed subjects count.
+          </p>
+        </div>
+      )}
+
+      {/* Loading Skeleton */}
+      {analyzing && (
+        <div className="space-y-4">
+          <div className="h-28 bg-muted/60 rounded-lg animate-pulse" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+          </div>
+          <div className="h-64 bg-muted/60 rounded-lg animate-pulse" />
+        </div>
+      )}
+
+      {/* Analyzed Results */}
+      {analyzed && classOverview && (
+        <div className="space-y-6">
+          {/* Key Metric Overview Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="border-border ">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Total Assessed
+                  </span>
+                  <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                    <Users className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold font-mono text-foreground">
+                    {classOverview.totalAssessed}
+                  </span>
+                  <span className="text-xs text-muted-foreground">Candidates</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {classOverview.totalAssessed} of {classOverview.totalStudents} enrolled ({classOverview.totalSubjects} subjects)
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border ">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Passed All Subjects
+                  </span>
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                    {classOverview.passedAllCount}
+                  </span>
+                  <Badge variant="secondary" className="font-semibold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    {classOverview.passedAllPercentage}%
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Passed every subject with grade D or higher
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border ">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Failed in 1+ Subjects
+                  </span>
+                  <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                    <XCircle className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                    {classOverview.failedAnyCount}
+                  </span>
+                  <Badge variant="destructive" className="font-semibold text-[11px] bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                    {classOverview.failedAnyPercentage}%
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Students with grade F in one or more subjects
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border ">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Most Challenging
+                  </span>
+                  <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="mt-2">
+                  <div className="text-base font-bold text-foreground truncate">
+                    {classOverview.mostFailedSubject?.subjectName || "None (All Passed)"}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {classOverview.mostFailedSubject
+                      ? `${classOverview.mostFailedSubject.failedCount} failing students (${classOverview.mostFailedSubject.failureRate}%)`
+                      : "Zero subject failures recorded"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Main Analytical Views Tabs */}
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+            <div className="border-b border-border/80 pb-3 overflow-x-auto no-scrollbar">
+              <TabsList className="bg-muted/60 p-1 rounded-lg inline-flex w-max">
+                <TabsTrigger value="subjects" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Subject Difficulty ({subjectStats.length})
+                </TabsTrigger>
+                <TabsTrigger value="students" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  Student Breakdown ({studentFailureList.length})
+                </TabsTrigger>
+                <TabsTrigger value="distribution" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  GPA Distribution
+                </TabsTrigger>
+                <TabsTrigger value="radar" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <Target className="w-3.5 h-3.5" />
+                  At-Risk & Remedial Radar
+                </TabsTrigger>
+                <TabsTrigger value="benchmark" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <Split className="w-3.5 h-3.5" />
+                  Section Benchmark
+                </TabsTrigger>
+                <TabsTrigger value="component" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <Layers className="w-3.5 h-3.5" />
+                  Component Gap (CQ/MCQ)
+                </TabsTrigger>
+                <TabsTrigger value="merit" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <Award className="w-3.5 h-3.5" />
+                  Merit & Excellence
+                </TabsTrigger>
+                <TabsTrigger value="growth" className="gap-1.5 text-xs rounded-lg font-semibold">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Term Growth
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            {/* TAB 1: SUBJECT DIFFICULTY & FAILURE RATES */}
+            <TabsContent value="subjects" className="space-y-4">
+              <Card className="border-border overflow-hidden">
+                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-base font-bold text-foreground">
+                        Subject-wise Failure & Difficulty Rankings
+                      </CardTitle>
+                      <CardDescription className="text-xs text-muted-foreground">
+                        Ranked in descending order of student failure counts and failure rates.
+                      </CardDescription>
+                    </div>
+
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <div className="w-full sm:w-64">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+                          <Input placeholder="Search subject..." value={subjectSearchQuery} onChange={(e) => setSubjectSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => handlePrintSubjectRankings("portrait")}
+ className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
+ >
+                        <Printer className="w-3.5 h-3.5 text-primary" />
+                        Print A4
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/30">
+                          <TableHead className="w-14 text-center ">Rank</TableHead>
+                          <TableHead className="min-w-[180px]">Subject Details</TableHead>
+                          <TableHead className="text-center w-24">Appeared</TableHead>
+                          <TableHead className="text-center w-24">Passed</TableHead>
+                          <TableHead className="text-center w-24">Failed</TableHead>
+                          <TableHead className="min-w-[160px]">Pass vs Fail Distribution</TableHead>
+                          <TableHead className="text-center w-28">Failure Rate</TableHead>
+                          <TableHead className="text-center w-24">Avg Score</TableHead>
+                          <TableHead className="text-center w-36">Action</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredSubjectStats.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={9} className="py-8 text-center text-xs text-muted-foreground">
+                              No matching subjects found.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          filteredSubjectStats.map((stat, idx) => {
+                            const isRank1 = idx === 0 && stat.failedCount > 0;
+                            return (
+                              <TableRow
+                                key={stat.subjectId}
+                                className={`hover:bg-muted/20 transition-colors ${
+                                  isRank1 ? "bg-rose-50/20 dark:bg-rose-950/10" : ""
+                                }`}
+                              >
+                                <TableCell className="text-center font-bold">
+                                  <span
+                                    className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-bold ${
+                                      isRank1
+                                        ? "bg-rose-600 text-white"
+                                        : stat.failedCount > 0
+                                        ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200"
+                                        : "bg-muted text-muted-foreground"
+                                    }`}
+                                  >
+                                    #{idx + 1}
+                                  </span>
+                                </TableCell>
+
+                                <TableCell>
+                                  <div className="font-semibold text-foreground text-xs sm:text-sm">
+                                    {stat.subjectName}
+                                    {stat.isOptional && (
+                                      <Badge variant="outline" className="ml-1.5 text-[10px] font-normal py-0">
+                                        Optional
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                                    Full Marks: {stat.fullMarks}
+                                  </div>
+                                </TableCell>
+
+                                <TableCell className="text-center font-mono font-medium text-xs">
+                                  {stat.totalAppeared}
+                                </TableCell>
+
+                                <TableCell className="text-center font-mono font-semibold text-emerald-600 dark:text-emerald-400 text-xs">
+                                  {stat.passedCount}
+                                </TableCell>
+
+                                <TableCell className="text-center font-mono font-bold text-xs">
+                                  {stat.failedCount > 0 ? (
+                                    <span className="text-rose-600 dark:text-rose-400">
+                                      {stat.failedCount}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground font-normal">0</span>
+                                  )}
+                                </TableCell>
+
+                                <TableCell>
+                                  <div className="space-y-1">
+                                    <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden flex">
+                                      <div
+                                        style={{ width: `${stat.passRate}%` }}
+                                        className="bg-emerald-500 h-full transition-all duration-300"
+                                        title={`Pass: ${stat.passRate}%`}
+                                      />
+                                      <div
+                                        style={{ width: `${stat.failureRate}%` }}
+                                        className="bg-rose-500 h-full transition-all duration-300"
+                                        title={`Fail: ${stat.failureRate}%`}
+                                      />
+                                    </div>
+                                    <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                                      <span>{stat.passRate}% pass</span>
+                                      <span>{stat.failureRate}% fail</span>
+                                    </div>
+                                  </div>
+                                </TableCell>
+
+                                <TableCell className="text-center">
+                                  <Badge variant="outline" className={`font-mono font-bold text-[11px] ${ stat.failureRate >= 25
+                                        ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300"
+                                        : stat.failureRate >= 10
+                                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300"
+                                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300"
+                                    }`}
+                                  >
+                                    {stat.failureRate}%
+                                  </Badge>
+                                </TableCell>
+
+                                <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                  {stat.averageMarks}
+                                </TableCell>
+
+                                <TableCell className="text-center">
+                                  {stat.failedCount > 0 ? (
+                                    <Button variant="outline" size="sm" onClick={() => setInspectingSubject(stat)}
+ className="h-7 text-xs px-2.5 rounded-lg border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+ >
+                                      Failed Students ({stat.failedCount})
+                                    </Button>
+                                  ) : (
+                                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                      Zero Failures
+                                    </span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* TAB 2: STUDENT FAILURE BREAKDOWN (ROSTER) */}
+            <TabsContent value="students" className="space-y-4">
+              <Card className="border-border overflow-hidden">
+                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                      <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                        Student-wise Exam Failure Breakdown
+                      </CardTitle>
+                      <CardDescription className="text-xs text-muted-foreground">
+                        Detailed record showing total failed subjects and exact list of failed subjects per student.
+                      </CardDescription>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border/80">
+                        <button
+                          type="button"
+                          onClick={() => setStudentFilter("all")}
+                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${
+                            studentFilter === "all"
+                              ? "bg-background text-foreground shadow-xs border border-border font-bold"
+                              : "text-muted-foreground hover:text-foreground hover:bg-background/40"
+                          }`}
+                        >
+                          All ({studentFailureList.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStudentFilter("failed")}
+                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${
+                            studentFilter === "failed"
+                              ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 shadow-xs font-bold"
+                              : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          }`}
+                        >
+                          <UserX className="w-3 h-3" />
+                          Failed ({classOverview.failedAnyCount})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStudentFilter("passed")}
+                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${
+                            studentFilter === "passed"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-xs font-bold"
+                              : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                          }`}
+                        >
+                          <UserCheck className="w-3 h-3" />
+                          Passed ({classOverview.passedAllCount})
+                        </button>
+                      </div>
+
+                      <div className="w-full sm:w-56">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+                          <Input placeholder="Search roll, name, subject..." value={studentSearchQuery} onChange={(e) => setStudentSearchQuery(e.target.value)}
+ className="pl-8 h-8 text-xs bg-background"
+ />
+                        </div>
+                      </div>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
+                            <Printer className="w-3.5 h-3.5 text-primary" />
+                            Print A4 Sheet
+                            <ChevronDown className="w-3 h-3 opacity-60" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-64 text-xs">
+                          <DropdownMenuLabel className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            Roster Print Options
+                          </DropdownMenuLabel>
+                          <DropdownMenuItem
+                            onClick={() => handlePrintCurrentStudentView("portrait")}
+                            className="cursor-pointer font-medium"
+                          >
+                            <Printer className="w-3.5 h-3.5 mr-2 text-primary" />
+                            Print Current View ({filteredStudentFailureList.length}) [Portrait — Recommended]
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => handlePrintCurrentStudentView("landscape")}
+                            className="cursor-pointer font-medium"
+                          >
+                            <Printer className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                            Print Current View [Landscape]
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => handlePrintFailedStudentsOnly("portrait")}
+                            className="cursor-pointer font-medium text-rose-600 dark:text-rose-400"
+                          >
+                            <UserX className="w-3.5 h-3.5 mr-2" />
+                            Print Failed Students Only ({classOverview.failedAnyCount})
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => handlePrintAllStudents("portrait")}
+                            className="cursor-pointer font-medium"
+                          >
+                            <Users className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                            Print All Students ({studentFailureList.length})
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/30">
+                          <TableHead className="w-14 font-mono text-center ">Roll</TableHead>
+                          <TableHead className="min-w-[170px]">Student Name</TableHead>
+                          {(!selectedSection || selectedSection === "all") && (
+                            <TableHead className="text-center w-20">Section</TableHead>
+                          )}
+                          <TableHead className="text-center w-20">Subjects</TableHead>
+                          <TableHead className="text-center w-32">Failed Count</TableHead>
+                          <TableHead className="min-w-[200px]">Failed Subject List</TableHead>
+                          <TableHead className="text-center w-20">Pct</TableHead>
+                          <TableHead className="text-center w-20">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredStudentFailureList.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={(!selectedSection || selectedSection === "all") ? 8 : 7} className="py-10 text-center text-xs text-muted-foreground">
+                              No students found matching the selected filter or search criteria.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          filteredStudentFailureList.map((st) => (
+                            <TableRow
+                              key={st.studentId}
+                              className={`hover:bg-muted/20 transition-colors ${
+                                st.failedCount > 0 ? "bg-rose-50/15 dark:bg-rose-950/10" : ""
+                              }`}
+                            >
+                              <TableCell className="font-mono text-center font-bold text-xs">
+                                {st.roll}
+                              </TableCell>
+
+                              <TableCell>
+                                <Link
+                                  href={`/students/${st.studentId}`}
+                                  className="font-semibold text-foreground text-xs sm:text-sm hover:text-primary transition-colors"
+                                  target="_blank"
+                                >
+                                  {st.name}
+                                </Link>
+                              </TableCell>
+
+                              {(!selectedSection || selectedSection === "all") && (
+                                <TableCell className="text-center text-xs text-muted-foreground">
+                                  {st.sectionName}
+                                </TableCell>
+                              )}
+
+                              <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                {st.totalSubjectsAssessed}
+                              </TableCell>
+
+                              <TableCell className="text-center">
+                                {st.failedCount > 0 ? (
+                                  <Badge variant="destructive" className="font-bold text-xs py-0.5 px-2 bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900" >
+                                    {st.failedCount} {st.failedCount === 1 ? "Subject" : "Subjects"} Failed
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="secondary" className="font-semibold text-xs py-0.5 px-2 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900" >
+                                    0 Failed
+                                  </Badge>
+                                )}
+                              </TableCell>
+
+                              <TableCell>
+                                {st.failedCount > 0 ? (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {st.failedSubjects.map((sub, i) => (
+                                      <span
+                                        key={i}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 font-semibold text-[11px] text-rose-900 dark:text-rose-200 border border-rose-200 dark:border-rose-800"
+                                      >
+                                        {sub.name}
+                                        {sub.isOptional && (
+                                          <span className="text-[10px] font-normal text-rose-600 dark:text-rose-400">
+                                            (Opt)
+                                          </span>
+                                        )}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium italic">
+                                    Passed all assessed subjects
+                                  </span>
+                                )}
+                              </TableCell>
+
+                              <TableCell className="text-center font-mono text-xs font-semibold">
+                                {st.percentage}%
+                              </TableCell>
+
+                              <TableCell className="text-center">
+                                {st.status === "FAILED" ? (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                                    Fail
+                                  </span>
+                                ) : st.status === "PASSED" ? (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                    Pass
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground">
+                                    Unassessed
+                                  </span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* TAB 3: GPA & GRADE DISTRIBUTION */}
+            <TabsContent value="distribution" className="space-y-4">
+              {comprehensiveAnalytics ? (
+                <GpaDistributionTab
+                  distribution={comprehensiveAnalytics.gpaDistribution}
+                  onPrint={handlePrintGpaDistribution}
+                />
+              ) : null}
+            </TabsContent>
+
+            {/* TAB 4: AT-RISK & BORDERLINE RADAR */}
+            <TabsContent value="radar" className="space-y-4">
+              {comprehensiveAnalytics ? (
+                <BorderlineRadarTab
+                  radar={comprehensiveAnalytics.borderlineRadar}
+                  onPrintRemedial={handlePrintRemedial}
+                />
+              ) : null}
+            </TabsContent>
+
+            {/* TAB 5: SECTION BENCHMARK */}
+            <TabsContent value="benchmark" className="space-y-4">
+              {comprehensiveAnalytics ? (
+                <SectionBenchmarkTab
+                  benchmark={comprehensiveAnalytics.sectionBenchmark}
+                  onPrint={handlePrintSectionBenchmark}
+                />
+              ) : null}
+            </TabsContent>
+
+            {/* TAB 6: COMPONENT-WISE GAP (THEORY / MCQ / PRACTICAL) */}
+            <TabsContent value="component" className="space-y-4">
+              {comprehensiveAnalytics ? (
+                <ComponentGapTab componentGap={comprehensiveAnalytics.componentGap} />
+              ) : null}
+            </TabsContent>
+
+            {/* TAB 7: MERIT & ACADEMIC EXCELLENCE */}
+            <TabsContent value="merit" className="space-y-4">
+              {comprehensiveAnalytics ? (
+                <MeritExcellenceTab
+                  merit={comprehensiveAnalytics.meritExcellence}
+                  onPrint={handlePrintMeritExcellence}
+                />
+              ) : null}
+            </TabsContent>
+
+            {/* TAB 8: LONGITUDINAL GROWTH */}
+            <TabsContent value="growth" className="space-y-4">
+              <LongitudinalGrowthTab
+                availableExams={exams}
+                selectedExamId={selectedExam}
+                comparativeExamId={comparativeExamId}
+                onSelectComparativeExam={setComparativeExamId}
+                growth={longitudinalGrowth}
+                loading={computingLongitudinal}
+                onCompute={handleComputeLongitudinal}
+                onPrint={handlePrintLongitudinal}
+              />
+            </TabsContent>
+          </Tabs>
+        </div>
+      )}
+
+      {/* Inspect Failed Students Dialog Modal */}
+      <Dialog
+        open={Boolean(inspectingSubject)}
+        onOpenChange={(open) => {
+          if (!open) setInspectingSubject(null);
+        }}
+      >
+        <DialogContent className="max-w-4xl lg:max-w-5xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <div className="flex items-center justify-between gap-3 flex-wrap pr-8">
+              <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                Failed Students — {inspectingSubject?.subjectName}
+              </DialogTitle>
+              {inspectingSubject && (
+                <Button variant="outline" size="sm" onClick={() => handlePrintSubjectInspection(inspectingSubject)}
+ className="h-7 text-xs gap-1.5 px-2.5 rounded-lg border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+ >
+                  <Printer className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                  Print A4 List
+                </Button>
+              )}
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {inspectingSubject?.failedCount} students scored below the passing threshold in this subject (Full Marks: {inspectingSubject?.fullMarks}).
+              {classOverview?.isCombinedEvaluation && (
+                <span className="block mt-0.5 text-blue-700 dark:text-blue-300 font-medium">
+                  Reflects Term {selectedExamObj?.term} combined continuous assessment ({classOverview.mctExamName} + {classOverview.semesterExamName}).
+                </span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-4 border rounded-lg overflow-hidden border-border">
+            <Table>
+              <TableHeader className="bg-muted/40">
+                <TableRow>
+                  <TableHead className="w-16 font-mono text-center">Roll</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead className="w-20 text-center">Section</TableHead>
+                  {classOverview?.isCombinedEvaluation && (
+                    <>
+                      <TableHead className="w-24 text-center font-mono ">
+                        {classOverview.mctExamName || "MCT"}
+                      </TableHead>
+                      <TableHead className="w-24 text-center font-mono ">
+                        {classOverview.semesterExamName || "Semester"}
+                      </TableHead>
+                    </>
+                  )}
+                  <TableHead className="w-28 text-center">
+                    {classOverview?.isCombinedEvaluation ? "Combined Total" : "Marks"}
+                  </TableHead>
+                  <TableHead className="w-20 text-center">Grade</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {inspectingSubject?.failedStudents.map((st) => (
+                  <TableRow key={st.id} className="hover:bg-muted/20">
+                    <TableCell className="font-mono text-center font-semibold">
+                      {st.roll}
+                    </TableCell>
+                    <TableCell className="font-medium text-foreground">
+                      <Link
+                        href={`/students/${st.id}`}
+                        className="text-primary hover:opacity-80 transition-opacity"
+                        target="_blank"
+                      >
+                        {st.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-center text-xs text-muted-foreground">
+                      {st.sectionName}
+                    </TableCell>
+                    {classOverview?.isCombinedEvaluation && (
+                      <>
+                        <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                          {st.mctMarks !== undefined ? st.mctMarks : "—"}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                          {st.semesterMarks !== undefined ? st.semesterMarks : "—"}
+                        </TableCell>
+                      </>
+                    )}
+                    <TableCell className="text-center font-mono font-bold text-rose-600 dark:text-rose-400">
+                      {st.marksObtained} / {st.fullMarks}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant="destructive" className="font-mono text-xs font-bold">
+                        {st.grade}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="mt-4 flex justify-between items-center text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5" />
+              Click any student&apos;s name to open their individual profile.
+            </span>
+            <Button variant="outline" size="sm" onClick={() => setInspectingSubject(null)}
+ className="text-xs"
+ >
+              Close
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+

@@ -1,0 +1,687 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tokens.css";
+@import "./print-docs.css";
+
+/* ═════════════════════════════════════════════════════════════════
+   DESIGN SYSTEM — School Management System
+   "Quiet, organized, paper-like feel like a school notebook and register —
+   where information is primary, not decoration."
+   Strictly English, Light Theme Only, Zero Gradients, Zero Glassmorphism.
+   ═════════════════════════════════════════════════════════════════ */
+
+@theme inline {
+  /* ── Core Semantic Colors ── */
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--on-primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-soft: var(--primary-tint);
+  --color-primary-pale: var(--primary-tint);
+  --color-secondary: var(--surface);
+  --color-secondary-foreground: var(--text);
+  --color-secondary-hover: var(--surface-sunken);
+  --color-secondary-soft: var(--surface-sunken);
+  --color-muted: var(--surface-sunken);
+  --color-muted-foreground: var(--text-muted);
+  --color-text-primary: var(--text);
+  --color-text-secondary: var(--text-2);
+  --color-text-muted: var(--text-muted);
+  --color-text-disabled: var(--text-disabled);
+  --color-accent: var(--primary-tint);
+  --color-accent-foreground: var(--primary);
+  --color-destructive: var(--danger-solid);
+  --color-destructive-foreground: #FFFFFF;
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-divider: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+  --color-focus: var(--primary);
+
+  /* ── Chart Colors (Subdued slate with semantic accents) ── */
+  --color-chart-1: #155E47;
+  --color-chart-2: #234E73;
+  --color-chart-3: #4F5A56;
+  --color-chart-4: #7A4F00;
+  --color-chart-5: #A32D22;
+  --color-chart-6: #1D6B3F;
+  --color-chart-7: #66706B;
+  --color-chart-8: #8A918D;
+
+  /* ── Sidebar ── */
+  --color-sidebar: var(--surface);
+  --color-sidebar-foreground: var(--text);
+  --color-sidebar-text: var(--text-2);
+  --color-sidebar-icons: var(--text-muted);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: var(--on-primary);
+  --color-sidebar-active: var(--primary-tint);
+  --color-sidebar-hover: var(--surface-sunken);
+  --color-sidebar-accent: var(--primary-tint);
+  --color-sidebar-accent-foreground: var(--primary);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--primary);
+
+  /* ── Typography (Source Sans 3 Everywhere) ── */
+  --font-sans: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  --font-serif: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  --font-display: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  --font-heading: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  --font-mono: var(--font-mono);
+
+  /* ── Border Radius (Strict 4px/6px/8px/12px scale) ── */
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+
+  /* ── Status Colors ── */
+  --color-success: var(--success-text);
+  --color-success-hover: #165331;
+  --color-success-soft: var(--success-bg);
+  --color-success-pale: var(--success-bg);
+  --color-warning: var(--warning-text);
+  --color-warning-hover: #5F3D00;
+  --color-warning-soft: var(--warning-bg);
+  --color-warning-pale: var(--warning-bg);
+  --color-error: var(--danger-text);
+  --color-error-hover: var(--danger-solid-hover);
+  --color-error-soft: var(--danger-bg);
+  --color-error-pale: var(--danger-bg);
+  --color-danger: var(--danger-text);
+  --color-danger-soft: var(--danger-bg);
+  --color-info: var(--info-text);
+  --color-info-hover: #193854;
+  --color-info-soft: var(--info-bg);
+  --color-info-pale: var(--info-bg);
+  --color-neutral: var(--neutral-text);
+  --color-neutral-soft: var(--neutral-bg);
+
+  /* ── Shadows: Strict Rule — No shadows on standard cards/buttons ── */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: var(--shadow-menu);
+  --shadow-xl: var(--shadow-modal);
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   LIGHT THEME MAPPINGS (Dark mode explicitly disabled)
+   ═════════════════════════════════════════════════════════════════ */
+:root {
+  --radius: 6px;
+
+  /* Surfaces & Background */
+  --background: #F7F5F0;
+  --surface: #FFFFFF;
+  --surface-sunken: #F1EEE7;
+  --card: #FFFFFF;
+  --card-foreground: #1C2321;
+  --popover: #FFFFFF;
+  --popover-foreground: #1C2321;
+
+  /* Typography / Text */
+  --foreground: #1C2321;
+  --text-primary: #1C2321;
+  --text-secondary: #4F5A56;
+  --text-muted: #66706B;
+  --muted: #F1EEE7;
+  --muted-foreground: #66706B;
+  --disabled-text: #8A918D;
+
+  /* Primary (Forest Green) */
+  --primary: #155E47;
+  --primary-hover: #104A38;
+  --primary-active: #0C3A2C;
+  --primary-soft: #E4EFE9;
+  --primary-pale: #E4EFE9;
+  --primary-foreground: #FFFFFF;
+
+  /* Secondary */
+  --secondary: #FFFFFF;
+  --secondary-hover: #F1EEE7;
+  --secondary-soft: #F1EEE7;
+  --secondary-foreground: #1C2321;
+
+  /* Accent */
+  --accent: #E4EFE9;
+  --accent-foreground: #155E47;
+
+  /* Hairline Borders */
+  --border: #E3DFD6;
+  --border-strong: #CFC9BC;
+  --divider: #E3DFD6;
+  --input: #CFC9BC;
+
+  /* Focus Ring */
+  --ring: #155E47;
+  --focus: #155E47;
+  --focus-border: #155E47;
+
+  /* Status Tokens */
+  --success: #1D6B3F;
+  --success-hover: #165331;
+  --success-soft: #E6F1EA;
+  --success-pale: #E6F1EA;
+
+  --warning: #7A4F00;
+  --warning-hover: #5F3D00;
+  --warning-soft: #FBF1DC;
+  --warning-pale: #FBF1DC;
+
+  --error: #A32D22;
+  --error-hover: #962E24;
+  --error-soft: #FBE9E6;
+  --error-pale: #FBE9E6;
+
+  --danger: #A32D22;
+  --danger-soft: #FBE9E6;
+  --destructive: #B3382C;
+  --destructive-foreground: #FFFFFF;
+
+  --info: #234E73;
+  --info-hover: #193854;
+  --info-soft: #E6EEF5;
+  --info-pale: #E6EEF5;
+
+  /* Sidebar Tokens */
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #1C2321;
+  --sidebar-text: #4F5A56;
+  --sidebar-icons: #66706B;
+  --sidebar-primary: #155E47;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-active: #E4EFE9;
+  --sidebar-hover: #F1EEE7;
+  --sidebar-accent: #E4EFE9;
+  --sidebar-accent-foreground: #155E47;
+  --sidebar-border: #E3DFD6;
+  --sidebar-ring: #155E47;
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   BASE STYLES
+   ═════════════════════════════════════════════════════════════════ */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* ── Headings strictly use Source Sans 3 and BOLD everywhere ── */
+  h1,
+  .page-title {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+  }
+
+  /* Dashboard Big Numbers & Financial Statistics */
+  .kpi-value,
+  .stat-value {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Headings h3-h6 strictly bold */
+  h3, [data-slot="card-title"] {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+    font-size: 17px;
+    line-height: 1.45;
+    font-weight: 700 !important;
+    letter-spacing: normal;
+  }
+
+  h4, h5, h6,
+  [data-slot="dialog-title"],
+  [data-slot="sheet-title"],
+  [data-slot="alert-dialog-title"],
+  .dialog-title {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+    font-weight: 700 !important;
+    letter-spacing: normal;
+  }
+
+  button, input, optgroup, select, textarea, p, span, label, td, th {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  }
+
+  /* Explicitly enforce Source Sans 3 across all dropdown & select menus */
+  [data-slot="select-content"],
+  [data-slot="select-item"],
+  [data-slot="select-trigger"],
+  [data-slot="select-label"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-label"],
+  [role="listbox"],
+  [role="option"],
+  [role="menu"],
+  [role="menuitem"],
+  [role="combobox"] {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+  }
+
+  /* Enforce legible 14px size for all dropdown option items */
+  [data-slot="select-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [role="option"],
+  [role="menuitem"] {
+    font-size: 14px !important;
+    line-height: 1.45 !important;
+  }
+
+  /* Native date input indicator styling */
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.65;
+    padding: 2px;
+    margin-right: -2px;
+    transition: opacity 0.15s ease;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+
+  /* Unified institutional print typography for report cards & finance */
+  .rc-view,
+  .rc-view *,
+  #report-card,
+  #report-card * {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  }
+
+  /* All numbers in report cards, print materials, finance receipts, and tables */
+  .rc-view .num,
+  .rc-view .sv,
+  .rc-view .yr,
+  .rc-view .mtbl td:not(:nth-child(2)),
+  .rc-view .mtbl tr.tot td:not(:first-child),
+  .rc-view .gtbl td,
+  .rc-view .itbl .vl.num,
+  #report-card .num,
+  #report-card td.num,
+  .pd-num,
+  .pd-num-mono,
+  .pd-mono,
+  .pd-table td.pd-num,
+  .pd-table th.pd-num,
+  .pd-summary-box,
+  .pd-stat-num,
+  .pd-amount {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .receipt-root,
+  .receipt-root *,
+  .salary-slip-root,
+  .salary-slip-root * {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+  }
+
+  /* Minimal scrollbars */
+  html, body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--border-strong);
+    border-radius: 3px;
+  }
+
+  .thin-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .thin-scrollbar::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .thin-scrollbar::-webkit-scrollbar-thumb {
+    background-color: var(--border-strong);
+    border-radius: 2px;
+  }
+
+  .no-scrollbar,
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Remove number input spinners */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  /* Inputs: 16px font to prevent mobile auto-zoom */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+
+  button, a, [role="button"] {
+    touch-action: manipulation;
+  }
+
+  a, a:hover, a:focus, a:active {
+    text-decoration: none !important;
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   SIGNATURE DESIGN ELEMENTS
+   1. 40px × 3px Green Accent Bar above page titles
+   2. Rubber-stamp Status Badges
+   ═════════════════════════════════════════════════════════════════ */
+.title-accent-bar {
+  width: 40px;
+  height: 3px;
+  background-color: var(--primary);
+  display: block;
+  margin-bottom: 8px;
+  border-radius: 0;
+}
+
+.stamp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  border-width: 1px;
+  border-style: solid;
+  letter-spacing: 0.02em;
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   UTILITY CLASSES & RESTRAINED MOTION (120ms - 180ms ease)
+   ═════════════════════════════════════════════════════════════════ */
+@layer utilities {
+  .animate-fade {
+    animation: fade var(--dur-fast) var(--ease) both;
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .animate-slide-up {
+    animation: slideUp var(--dur) var(--ease) both;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   PRINT & DOCUMENT STYLES
+   Section 6: A4, 12mm 15mm margins, B&W friendly, clean table layouts.
+   CRITICAL: #report-card and .rc-view (Result Cards) REMAIN UNTOUCHED!
+   ═════════════════════════════════════════════════════════════════ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm;
+  }
+  * {
+    color-scheme: light !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    overflow: visible !important;
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+  }
+
+  /* CRITICAL: Unified Source Sans 3 typography across all print materials and numbers */
+  body *:not(code):not(pre) {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  }
+
+  h1, h2, h3, h4, h5, h6,
+  .page-title,
+  .font-serif,
+  .font-display,
+  .font-heading {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+    font-weight: 700 !important;
+  }
+
+  /* Academic Report Card unified with institutional print design system */
+  #report-card, #report-card *,
+  .rc-view, .rc-view * {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  }
+
+  .receipt-root, .receipt-root *,
+  .salary-slip-root, .salary-slip-root *,
+  .print-container, .print-container *,
+  .print-header, .print-header *,
+  .routine-table, .routine-table *,
+  .pd-page, .pd-page * {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
+  }
+
+  /* All numbers in print mode match Source Sans 3 tabular numbers */
+  .rc-view .num,
+  .rc-view .sv,
+  .rc-view .yr,
+  .rc-view .mtbl td:not(:nth-child(2)),
+  .rc-view .mtbl tr.tot td:not(:first-child),
+  .rc-view .gtbl td,
+  .rc-view .itbl .vl.num,
+  #report-card .num,
+  #report-card td.num,
+  .pd-num,
+  .pd-num-mono,
+  .pd-mono,
+  .pd-table td.pd-num,
+  .pd-table th.pd-num,
+  .pd-summary-box,
+  .pd-stat-num,
+  .pd-amount,
+  .tabular-nums,
+  [class*="tabular-nums"] {
+    font-family: var(--font-source-sans, 'Source Sans 3', sans-serif) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .no-print,
+  nav,
+  header,
+  aside,
+  button,
+  [data-sonner-toaster],
+  [data-radix-popper-content-wrapper],
+  .pd-footer {
+    display: none !important;
+  }
+
+  .pd-header-compact {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+
+  .pd-header-compact-left {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+  }
+
+  /* Scoped preservation for student academic report card (DO NOT ALTER) */
+  #report-card {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 5mm !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    page-break-inside: avoid;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+  #report-card table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: avoid;
+  }
+
+  /* Scoped preservation for .rc-view result card dialog */
+  .rc-view {
+    display: block !important;
+  }
+
+  /* Routine and institutional documents print layout */
+  body.printing-routine > * { display: block !important; }
+  body.printing-routine script,
+  body.printing-routine noscript,
+  body.printing-routine aside,
+  body.printing-routine header,
+  body.printing-routine nav,
+  body.printing-routine [role="navigation"],
+  body.printing-routine .no-print,
+  body.printing-routine [data-radix-dialog-portal],
+  body.printing-routine #__next-build-indicator,
+  body.printing-routine [data-sonner-toaster],
+  body.printing-routine [data-radix-popper-content-wrapper] { display: none !important; }
+
+  body.printing-routine main { margin: 0 !important; padding: 0 !important; }
+  body.printing-routine .space-y-5 > * + * { margin-top: 0 !important; }
+
+  body.printing-routine .print-header {
+    display: block !important;
+    text-align: center;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #000;
+  }
+  body.printing-routine .print-header img {
+    height: 48px !important; width: auto !important;
+    margin: 0 auto 6px !important; display: block !important;
+    filter: grayscale(100%) !important;
+  }
+  body.printing-routine .print-header h2 {
+    font-family: var(--font-ui) !important;
+    font-size: 18px !important; font-weight: 600 !important;
+    color: #000 !important; margin: 0 0 2px !important;
+  }
+  body.printing-routine .print-header p {
+    margin: 1px 0 !important; color: #000 !important;
+    font-size: 11px !important; line-height: 1.4 !important;
+  }
+
+  body.printing-routine .routine-table-wrapper {
+    border: none !important; overflow: visible !important;
+    border-radius: 0 !important; box-shadow: none !important;
+    background: transparent !important;
+  }
+  body.printing-routine .routine-table {
+    width: 100% !important; border-collapse: collapse !important;
+    border-spacing: 0 !important; font-size: 10px !important;
+    border: 1px solid #000 !important; border-radius: 0 !important;
+    table-layout: fixed !important;
+  }
+  body.printing-routine .routine-table th,
+  body.printing-routine .routine-table td {
+    border: 0.5pt solid #000 !important; padding: 4px !important;
+    text-align: center !important; vertical-align: middle !important;
+    background: none !important; color: #000 !important;
+  }
+  body.printing-routine .day-header,
+  body.printing-routine .period-header {
+    font-size: 9px !important; font-weight: 600 !important;
+    padding: 5px 3px !important; border: 1px solid #000 !important;
+    background: #EEEEEE !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════
+   ACCESSIBILITY & PREFERS-REDUCED-MOTION
+   ═════════════════════════════════════════════════════════════════ */
+@media (prefers-contrast: more) {
+  :root {
+    --border: #CFC9BC;
+    --text-muted: #4F5A56;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
