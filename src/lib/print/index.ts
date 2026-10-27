@@ -1,0 +1,14 @@
+/**
+ * Unified Institutional Print Engine
+ * Central access point for all document builders, layouts, and physical print wrappers.
+ */
+
+// Core Layout & Primitives
+export * from "./core";
+export * from "./currency-to-words";
+
+// Academic Templates
+export * from "./templates/academic-docs";
+
+// Finance Templates
+export * from "./templates/finance-docs";
