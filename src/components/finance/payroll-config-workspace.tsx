@@ -281,9 +281,9 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
                   </div>
 
                   {['super_admin', 'admin', 'accountant'].includes(userRole || '') && (
-                    <Button type="submit" disabled={submitting} className="w-full">
-                      {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                      Save Configuration
+                    <Button type="submit" disabled={submitting || loadingConfig} className="w-full">
+                      {submitting || loadingConfig ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                      {submitting ? "Saving..." : loadingConfig ? "Loading..." : "Save Configuration"}
                     </Button>
                   )}
                 </>

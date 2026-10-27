@@ -1,4 +1,3 @@
-import { UserRole } from '@/lib/rbac';
 
 export interface PermissionMatrixRow {
   module: string;
@@ -88,7 +87,7 @@ export const CANONICAL_PERMISSION_MATRIX: readonly PermissionMatrixRow[] = [
     pathPrefix: "/administration/routine",
     super_admin: true,
     admin: true,
-    exam_controller: true,
+    exam_controller: false,
     class_teacher: false,
     accountant: false,
   },

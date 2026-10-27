@@ -196,6 +196,8 @@ export function calculateStudentOverdue({
     const details = Array.isArray(p.fee_details) ? p.fee_details : [];
     for (const fd of details) {
       if (fd.type === 'arrears') continue;
+      const fdYear = Number(fd.year) || Number(p.year);
+      if (fdYear && fdYear !== year) continue;
       const fType = (fd.type || '').toLowerCase().trim();
       if (isMonthlyFee(fType) && Number(fd.month) === month) {
         alreadyPaid = roundCurrency(alreadyPaid + Number(fd.amount || 0));

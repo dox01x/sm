@@ -58,10 +58,10 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: '/finance/fees', destination: '/finance/fees/structures', permanent: false },
+      { source: '/finance/fees', destination: '/finance/fee-structure', permanent: false },
       { source: '/finance/dues', destination: '/finance/tuition/overdue', permanent: false },
       { source: '/finance/tuition', destination: '/finance/tuition/collect', permanent: false },
-      { source: '/reports/finance', destination: '/finance/reports', permanent: false },
+      { source: '/reports/finance', destination: '/finance/report/monthly', permanent: false },
       { source: '/marks/entry', destination: '/marks', permanent: false },
       { source: '/exam-configuration', destination: '/exams', permanent: false },
       { source: '/finance/salary', destination: '/finance/salary/pay', permanent: false },
