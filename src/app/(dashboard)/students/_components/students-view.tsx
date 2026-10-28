@@ -603,13 +603,29 @@ export function StudentsView({
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
-                            <Button variant="outline" onClick={() => setImportDialogOpen(true)}
- disabled={!selectedSectionId}
- className="gap-2"
- >
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    if (!selectedSectionId) {
+                                        toast.info("Please select a Class and Section first to import students");
+                                        return;
+                                    }
+                                    setImportDialogOpen(true);
+                                }}
+                                className="gap-2"
+                            >
                                 <Upload className="h-4 w-4" strokeWidth={1.8} /> Import
                             </Button>
-                            <Button onClick={openCreateDialog} disabled={!selectedSectionId} className="gap-2 " >
+                            <Button
+                                onClick={() => {
+                                    if (!selectedSectionId) {
+                                        toast.info("Please select a Class and Section first to add a student");
+                                        return;
+                                    }
+                                    openCreateDialog();
+                                }}
+                                className="gap-2"
+                            >
                                 <Plus size={16} strokeWidth={2} /> Add Student
                             </Button>
                         </div>

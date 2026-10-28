@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Exam, GradingRule, Class, ExamSubjectConfig } from "@/lib/database.types";
-import { ALL_DEFAULT_GRADING, DEFAULT_EXAMS } from "@/lib/constants/exam-defaults";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
     ClipboardList,
@@ -65,23 +64,7 @@ export default function ExamsPage() {
         fetchAll();
     }, [fetchAll]);
 
-    // Auto-seed grading rules if empty
-    useEffect(() => {
-        if (loading || gradingRules.length > 0) return;
-        void (async () => {
-            await supabase.from("grading_rules").insert(ALL_DEFAULT_GRADING);
-            fetchAll();
-        })();
-    }, [loading, gradingRules.length, fetchAll, supabase]);
 
-    // Auto-seed exams if empty
-    useEffect(() => {
-        if (loading || exams.length > 0) return;
-        void (async () => {
-            await supabase.from("exams").insert(DEFAULT_EXAMS);
-            fetchAll();
-        })();
-    }, [loading, exams.length, fetchAll, supabase]);
 
     return (
         <div className="space-y-6">

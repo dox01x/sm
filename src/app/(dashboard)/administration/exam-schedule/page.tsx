@@ -122,7 +122,7 @@ export default function ExamSchedulePage() {
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
+                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).maybeSingle(),
             ]);
             setClasses(cRes.data || []);
             setExams(eRes.data || []);

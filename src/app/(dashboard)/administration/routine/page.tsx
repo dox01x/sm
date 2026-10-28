@@ -141,7 +141,7 @@ export default function RoutinePage() {
                 supabase.from("teachers").select(TEACHER_COLUMNS).order("name"),
                 fetch("/api/administration/routine/settings").then((r) => r.json()),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
+                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).maybeSingle(),
                 supabase.from("sections").select(SECTION_COLUMNS),
                 supabase.from("subjects").select(SUBJECT_COLUMNS),
             ]);

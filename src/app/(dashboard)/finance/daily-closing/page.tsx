@@ -25,7 +25,7 @@ export default function DailyClosingPage() {
   useEffect(() => {
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
-      const { data } = await supabase.from('school_info').select('name, address, phone, logo_url').limit(1).single();
+      const { data } = await supabase.from('school_info').select('name, address, phone, logo_url').limit(1).maybeSingle();
       if (data) setSchoolInfo(data);
     };
     fetchSchoolInfo();

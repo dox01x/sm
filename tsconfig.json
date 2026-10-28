@@ -39,6 +39,7 @@
   "exclude": [
     "node_modules",
     "sm",
-    "school-management"
+    "school-management",
+    "scratch"
   ]
 }
