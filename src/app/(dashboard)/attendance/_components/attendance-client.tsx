@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { Class, Section } from "@/lib/database.types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BarChart3 as ChartBar, Download as DownloadSimple, PenLine as PencilSimpleLine, CalendarCheck } from "lucide-react";
+import { BarChart3 as ChartBar, Download as DownloadSimple, PenLine as PencilSimpleLine, CalendarCheck, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import { AttendanceFilters, type AttendanceFilterState } from "./attendance-filters";
 import { AttendanceReportTab } from "./attendance-report-tab";
@@ -109,10 +111,20 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
                 subtitle="View reports, import from Google Sheets, or enter attendance manually."
             />
 
-            {loading ? (
-                <div className="space-y-4">
-                    <div className="h-12 rounded-lg bg-muted animate-pulse" />
-                    <div className="h-64 rounded-lg bg-muted animate-pulse" />
+            {classes.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                    <div className="text-muted-foreground mb-3 flex items-center justify-center">
+                        <CalendarCheck className="w-10 h-10 text-muted-foreground" strokeWidth={1.5} />
+                    </div>
+                    <h3 className="font-semibold text-base text-foreground mb-1">No classes created yet</h3>
+                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
+                        To take attendance or generate reports, please create at least one class and section first.
+                    </p>
+                    <Button asChild size="default" className="gap-2">
+                        <Link href="/classes">
+                            <Plus size={16} /> Add First Class
+                        </Link>
+                    </Button>
                 </div>
             ) : (
                 <>

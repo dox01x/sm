@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, TrendingUp, TrendingDown, Filter, Wallet, Receipt } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
+import { normalizeBengaliDigits } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -125,16 +126,27 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.amount || !form.description) {
+    if (submitting) return;
+
+    const normalizedAmountStr = normalizeBengaliDigits(form.amount.trim());
+    const parsedAmount = parseFloat(normalizedAmountStr);
+
+    if (!normalizedAmountStr || !form.description.trim()) {
       toast.error('Amount and Description are required');
       return;
     }
+
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      toast.error('Amount must be a valid number greater than zero');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload: Record<string, unknown> = {
         category: form.category,
-        amount: parseFloat(form.amount),
-        description: form.description,
+        amount: parsedAmount,
+        description: form.description.trim(),
         payment_method: form.payment_method,
       };
 

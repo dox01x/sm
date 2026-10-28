@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { Class, Subject } from "@/lib/database.types";
 import { getCachedClasses, getCachedSubjects, invalidateMasterCache } from "@/lib/cache/master-data-cache";
@@ -59,6 +60,7 @@ export default function SubjectsPage() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
     const [form, setForm] = useState(defaultSubject);
+    const [saving, setSaving] = useState(false);
     const [confirmState, setConfirmState] = useState<{ open: boolean; title: string; description: string; onConfirm: () => void }>({ open: false, title: "", description: "", onConfirm: () => {} });
     const supabase = useMemo(() => createClient(), []);
 
@@ -96,7 +98,22 @@ export default function SubjectsPage() {
     }, [fetchSubjects]);
 
     const handleSave = async () => {
-        if (!form.name.trim() || !selectedClass) return;
+        if (!selectedClass) {
+            toast.error("Please select a class first");
+            return;
+        }
+        if (!form.name.trim()) {
+            toast.error("Please enter a subject name");
+            return;
+        }
+        if (form.full_marks <= 0) {
+            toast.error("Full marks must be greater than zero");
+            return;
+        }
+        if (form.pass_marks < 0 || form.pass_marks > form.full_marks) {
+            toast.error("Pass marks cannot exceed full marks");
+            return;
+        }
 
         // Validate mark totals
         const totalParts =
@@ -111,6 +128,8 @@ export default function SubjectsPage() {
             return;
         }
 
+        if (saving) return;
+        setSaving(true);
         try {
             const payload = {
                 class_id: selectedClass,
@@ -148,6 +167,8 @@ export default function SubjectsPage() {
             fetchSubjects();
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to save subject");
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -458,6 +479,24 @@ export default function SubjectsPage() {
                             ))}
                         </TableBody>
                     </Table>
+                </div>
+            )}
+
+            {/* Empty State when no classes exist */}
+            {classes.length === 0 && !loading && (
+                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                    <div className="text-muted-foreground mb-3 flex items-center justify-center">
+                        <BookOpen className="w-10 h-10" strokeWidth={1.5} />
+                    </div>
+                    <h3 className="font-semibold text-base text-foreground mb-1">No classes created yet</h3>
+                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
+                        To configure subjects, you need to create at least one class first.
+                    </p>
+                    <Button asChild size="default" className="gap-2">
+                        <Link href="/classes">
+                            <Plus size={16} /> Add First Class
+                        </Link>
+                    </Button>
                 </div>
             )}
 

@@ -109,6 +109,11 @@ export default function RoutinePage() {
     const [submitting, setSubmitting] = useState(false);
     const [conflictWarnings, setConflictWarnings] = useState<string[]>([]);
     const [reassignInfo, setReassignInfo] = useState<{ subjectName: string; from: string; to: string } | null>(null);
+    const [deleteRoutineConfirm, setDeleteRoutineConfirm] = useState<{ open: boolean; id: string | null; loading: boolean }>({
+        open: false,
+        id: null,
+        loading: false,
+    });
 
     // For teacher view editing, we need to pick class+section
     const [dialogClassId, setDialogClassId] = useState("");
@@ -306,16 +311,26 @@ export default function RoutinePage() {
         finally { setSubmitting(false); }
     };
 
-    const handleDelete = async (id: string) => {
+    const confirmDeleteRoutine = async () => {
+        if (!deleteRoutineConfirm.id) return;
+        setDeleteRoutineConfirm((prev) => ({ ...prev, loading: true }));
         try {
-            const res = await fetch(`/api/administration/routine?id=${id}`, { method: "DELETE" });
+            const res = await fetch(`/api/administration/routine?id=${deleteRoutineConfirm.id}`, { method: "DELETE" });
             const result = await res.json();
-            if (!result.success) { toast.error(result.error); return; }
-            toast.success("Deleted");
+            if (!result.success) {
+                toast.error(result.error);
+                setDeleteRoutineConfirm((prev) => ({ ...prev, loading: false }));
+                return;
+            }
+            toast.success("Period deleted");
+            setDeleteRoutineConfirm({ open: false, id: null, loading: false });
             loadRoutines();
             const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
             setAllRoutines(data || []);
-        } catch { toast.error("Failed to delete"); }
+        } catch {
+            toast.error("Failed to delete period");
+            setDeleteRoutineConfirm((prev) => ({ ...prev, loading: false }));
+        }
     };
 
     const hasConflict = (r: ClassRoutine) => {
@@ -639,8 +654,8 @@ export default function RoutinePage() {
                                                                             </>
                                                                         )}
                                                                     </div>
-                                                                    <button onClick={(e: MouseEvent) => { e.stopPropagation(); handleDelete(entry.id); }} className="delete-btn no-print">
-                                                                        <Trash size={10} strokeWidth={1.5} />
+                                                                    <button onClick={(e: MouseEvent) => { e.stopPropagation(); setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false }); }} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
+                                                                        <Trash size={12} strokeWidth={1.5} />
                                                                     </button>
                                                                 </div>
                                                             );
@@ -959,6 +974,17 @@ export default function RoutinePage() {
                 }
                 confirmLabel="Change teacher"
                 onConfirm={() => { setReassignInfo(null); void handleSave(true); }}
+            />
+
+            <ConfirmDialog
+                open={deleteRoutineConfirm.open}
+                onOpenChange={(open) => setDeleteRoutineConfirm((prev) => ({ ...prev, open }))}
+                title="Delete Timetable Period?"
+                description="Are you sure you want to remove this period from the schedule? This action cannot be undone."
+                confirmLabel="Delete Period"
+                variant="destructive"
+                loading={deleteRoutineConfirm.loading}
+                onConfirm={confirmDeleteRoutine}
             />
         </div>
     );

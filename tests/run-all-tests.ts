@@ -29,6 +29,7 @@ async function runAll() {
     { name: "Dashboard Calculator & Safe Math Unit Tests", path: "./unit/dashboard-calculator.test.ts" },
     { name: "Dashboard RBAC, Aggregators & Data Scoping Integration Tests", path: "./integration/dashboard-api.test.ts" },
     { name: "Comprehensive End-to-End Feature & Logic Audit", path: "./comprehensive-audit.ts" },
+    { name: "QA Edge-Case Bugfixes & Normalization Tests", path: "./unit/qa-bugfixes.test.ts" },
   ];
 
   for (const suite of testSuites) {

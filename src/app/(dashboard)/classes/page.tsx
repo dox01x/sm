@@ -36,6 +36,7 @@ export default function ClassesPage() {
     const [addingSectionTo, setAddingSectionTo] = useState<string | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [confirmState, setConfirmState] = useState<{ open: boolean; title: string; description: string; onConfirm: () => void }>({ open: false, title: "", description: "", onConfirm: () => {} });
     const supabase = useMemo(() => createClient(), []);
 
@@ -75,7 +76,12 @@ export default function ClassesPage() {
     }, [fetchClasses]);
 
     const handleCreateClass = async () => {
-        if (!className.trim()) return;
+        if (!className.trim()) {
+            toast.error("Please enter a class name");
+            return;
+        }
+        if (saving) return;
+        setSaving(true);
         try {
             const { error } = await supabase
                 .from("classes")
@@ -89,11 +95,18 @@ export default function ClassesPage() {
             fetchClasses();
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to create class");
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdateClass = async () => {
-        if (!editingClass || !className.trim()) return;
+        if (!className.trim()) {
+            toast.error("Please enter a class name");
+            return;
+        }
+        if (!editingClass || saving) return;
+        setSaving(true);
         try {
             const { error } = await supabase
                 .from("classes")
@@ -109,6 +122,8 @@ export default function ClassesPage() {
             fetchClasses();
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to update class");
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -134,7 +149,12 @@ export default function ClassesPage() {
     };
 
     const handleAddSection = async () => {
-        if (!addingSectionTo || !sectionName.trim()) return;
+        if (!sectionName.trim()) {
+            toast.error("Please enter a section name");
+            return;
+        }
+        if (!addingSectionTo || saving) return;
+        setSaving(true);
         try {
             const { error } = await supabase
                 .from("sections")
@@ -148,6 +168,8 @@ export default function ClassesPage() {
             fetchClasses();
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to add section");
+        } finally {
+            setSaving(false);
         }
     };
 

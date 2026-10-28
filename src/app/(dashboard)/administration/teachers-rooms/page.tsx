@@ -291,7 +291,14 @@ export default function TeachersPage() {
                     });
                     setTeacherDialogOpen(true);
                 }}
-                onRequestDelete={(t) => handleDeleteTeacher(t.id)}
+                onRequestDelete={(t) => {
+                    setConfirmState({
+                        open: true,
+                        title: `Delete ${t.name}?`,
+                        description: "Are you sure you want to delete this teacher? This action cannot be undone.",
+                        onConfirm: () => handleDeleteTeacher(t.id),
+                    });
+                }}
             />
 
             <ConfirmDialog

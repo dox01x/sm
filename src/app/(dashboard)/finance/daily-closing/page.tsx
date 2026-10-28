@@ -29,6 +29,8 @@ export default function DailyClosingPage() {
       if (data) setSchoolInfo(data);
     };
     fetchSchoolInfo();
+    loadData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadData = async () => {

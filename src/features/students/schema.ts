@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeBengaliDigits } from "@/lib/utils";
 
 export const ACADEMIC_GROUPS = ["Science", "Arts", "Commerce"] as const;
 export type AcademicGroup = (typeof ACADEMIC_GROUPS)[number];
@@ -41,14 +42,14 @@ export const saveStudentSchema = z
         id: z.union([z.uuid("Invalid student reference"), z.literal("")]).optional(),
         class_id: uuidField("Class"),
         section_id: uuidField("Section"),
-        roll: trimmed(z.string().min(1, "Roll number is required").max(20, "Roll must be at most 20 characters")),
+        roll: z.string().transform((v) => normalizeBengaliDigits(v.trim())).pipe(z.string().min(1, "Roll number is required").max(20, "Roll must be at most 20 characters")),
         name: trimmed(z.string().min(2, "Name must be at least 2 characters").max(120, "Name must be at most 120 characters")),
         student_id: optionalText(40),
         gender: genderField,
         date_of_birth: optionalText(10),
         father_name: optionalText(120),
         mother_name: optionalText(120),
-        phone: z.string().max(24).optional(),
+        phone: z.string().max(24).optional().transform((v) => v ? normalizeBengaliDigits(v.trim()) : undefined),
         address: optionalText(500),
         blood_group: optionalText(5),
         group_name: groupField,
@@ -90,7 +91,7 @@ export type SaveStudentInput = z.infer<typeof saveStudentSchema>;
 export const quickAddStudentSchema = z.object({
     class_id: uuidField("Class"),
     section_id: uuidField("Section"),
-    roll: trimmed(z.string().min(1, "Roll number is required").max(20)),
+    roll: z.string().transform((v) => normalizeBengaliDigits(v.trim())).pipe(z.string().min(1, "Roll number is required").max(20)),
     name: trimmed(z.string().min(1, "Student name is required").max(120)),
 });
 

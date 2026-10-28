@@ -272,7 +272,14 @@ export default function StaffPage() {
                     });
                     setStaffDialogOpen(true);
                 }}
-                onRequestDelete={(s) => handleDeleteStaff(s.id)}
+                onRequestDelete={(s) => {
+                    setConfirmState({
+                        open: true,
+                        title: `Delete ${s.name}?`,
+                        description: "Are you sure you want to delete this staff member? This action cannot be undone.",
+                        onConfirm: () => handleDeleteStaff(s.id),
+                    });
+                }}
             />
 
             <ConfirmDialog

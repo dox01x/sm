@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/page-header";
 import { UserCog, Plus, Trash2, CheckCircle, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export default function TeacherShiftPage() {
     const supabase = useMemo(() => createClient(), []);
@@ -50,6 +51,11 @@ export default function TeacherShiftPage() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [classesToCover, setClassesToCover] = useState<any[]>([]);
     const [proxyAssignments, setProxyAssignments] = useState<Record<string, string>>({}); // "date_routineId" -> proxyTeacherId
+    const [deleteShiftConfirm, setDeleteShiftConfirm] = useState<{ open: boolean; id: string | null; loading: boolean }>({
+        open: false,
+        id: null,
+        loading: false,
+    });
 
     const getDatesInRange = useCallback((start: string, end: string) => {
         const dates = [];
@@ -204,15 +210,23 @@ export default function TeacherShiftPage() {
         }
     };
 
-    const handleDeleteShift = async (id: string) => {
+    const confirmDeleteShift = async () => {
+        if (!deleteShiftConfirm.id) return;
+        setDeleteShiftConfirm((prev) => ({ ...prev, loading: true }));
         try {
-            const res = await fetch(`/api/administration/teacher-shift?id=${id}`, { method: "DELETE" });
+            const res = await fetch(`/api/administration/teacher-shift?id=${deleteShiftConfirm.id}`, { method: "DELETE" });
             const result = await res.json();
-            if (!result.success) { toast.error(result.error); return; }
+            if (!result.success) {
+                toast.error(result.error);
+                setDeleteShiftConfirm((prev) => ({ ...prev, loading: false }));
+                return;
+            }
             toast.success("Shift deleted");
+            setDeleteShiftConfirm({ open: false, id: null, loading: false });
             loadShifts();
         } catch {
-            toast.error("Failed to delete");
+            toast.error("Failed to delete shift");
+            setDeleteShiftConfirm((prev) => ({ ...prev, loading: false }));
         }
     };
 
@@ -315,7 +329,7 @@ export default function TeacherShiftPage() {
                                                     </TableCell>
                                                     <TableCell className="text-muted-foreground text-sm max-w-[150px] truncate">{s.notes || "—"}</TableCell>
                                                     <TableCell>
-                                                        <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-colors" onClick={() => handleDeleteShift(s.id)}>
+                                                        <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-colors" onClick={() => setDeleteShiftConfirm({ open: true, id: s.id, loading: false })} aria-label="Delete Shift">
                                                             <Trash2 size={16} strokeWidth={1.2} />
                                                         </Button>
                                                     </TableCell>
@@ -511,6 +525,17 @@ export default function TeacherShiftPage() {
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDialog
+                open={deleteShiftConfirm.open}
+                onOpenChange={(open) => setDeleteShiftConfirm((prev) => ({ ...prev, open }))}
+                title="Delete Teacher Shift?"
+                description="Are you sure you want to delete this shift assignment? This action cannot be undone."
+                confirmLabel="Delete Shift"
+                variant="destructive"
+                loading={deleteShiftConfirm.loading}
+                onConfirm={confirmDeleteShift}
+            />
         </div>
     );
 }

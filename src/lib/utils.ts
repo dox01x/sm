@@ -87,10 +87,25 @@ export function toErrorState(
 }
 
 /**
+ * Converts Bengali digits (০-৯) to standard English ASCII digits (0-9).
+ * Preserves all other characters intact.
+ */
+export function normalizeBengaliDigits(input: unknown): string {
+  if (input === null || input === undefined) return "";
+  const str = String(input);
+  const bengaliToEnglishMap: Record<string, string> = {
+    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
+    "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
+  };
+  return str.replace(/[০-৯]/g, (char) => bengaliToEnglishMap[char] || char);
+}
+
+/**
  * Portal Utilities for Student/Guardian Authentication and Normalization
  */
 export function normalizePhoneNumber(phone: string): string {
-  let cleaned = phone.trim().replace(/[^0-9+]/g, "");
+  const converted = normalizeBengaliDigits(phone);
+  let cleaned = converted.trim().replace(/[^0-9+]/g, "");
   if (cleaned.startsWith("+88")) {
     cleaned = cleaned.slice(3);
   }

@@ -115,6 +115,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!form.staff_id) {
       toast.error(`Select a ${entityLabel.toLowerCase()}`);
       return;
@@ -410,6 +411,23 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                       <span className="text-sm font-bold text-primary font-mono">{formatTaka(net)}</span>
                     </div>
                   </div>
+                </div>
+              ) : form.staff_id ? (
+                <div className="py-8 text-center space-y-3">
+                  <div className="w-10 h-10 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 mx-auto flex items-center justify-center font-bold text-sm">
+                    !
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-foreground">No Salary Configured</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 max-w-xs mx-auto">
+                      {selectedStaff?.name} does not have an active salary structure.
+                    </p>
+                  </div>
+                  <Link href={configRoute}>
+                    <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 mt-1">
+                      Configure Salary
+                    </Button>
+                  </Link>
                 </div>
               ) : (
                 <div className="py-12 text-center text-muted-foreground">

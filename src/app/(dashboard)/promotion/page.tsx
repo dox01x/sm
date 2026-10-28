@@ -324,7 +324,7 @@ export default function PromotionPage() {
                         </Card>
                     )}
 
-                    <Button onClick={loadPreview} disabled={loadingPreview || (currentYear.toString() === schoolInfo.current_academic_year) || !targetYear} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6 transition-colors">
+                    <Button onClick={loadPreview} disabled={loadingPreview || !targetYear || !schoolInfo.current_academic_year} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6 transition-colors">
                         {loadingPreview ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Loading Preview...</> : <>Preview Promotion <ArrowRight size={16} strokeWidth={2} className="ml-2" /></>}
                     </Button>
                 </div>
