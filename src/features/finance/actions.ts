@@ -24,6 +24,9 @@ export async function collectFeeAction(payload: FeeCollectionPayload, collectedB
     revalidatePath("/finance");
     revalidatePath("/finance/payments");
     revalidatePath("/finance/dues");
+    revalidatePath("/finance/tuition/collect");
+    revalidatePath("/finance/tuition/overdue");
+    revalidatePath("/dashboard");
     return { success: true, payment };
   } catch (error: unknown) {
     return { success: false, message: error instanceof Error ? error.message : "Failed to process payment." };
