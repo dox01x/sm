@@ -362,7 +362,7 @@ export function FinanceWidgets({
           </div>
 
           <div className="pt-2.5 mt-2.5 border-t border-border/60 text-right">
-            <Link href="/finance/tuition/overdue" className="text-xs font-medium text-foreground hover:text-primary transition-colors inline-flex items-center gap-1">
+            <Link href="/finance/tuition/overdue?month=all" className="text-xs font-medium text-foreground hover:text-primary transition-colors inline-flex items-center gap-1">
               Defaulter Register <ArrowRight size={11} />
             </Link>
           </div>

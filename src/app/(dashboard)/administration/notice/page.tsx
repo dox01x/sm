@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Megaphone, Plus, Trash2 as Trash, Pencil, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const AUDIENCES = [
     { value: "all", label: "All" },
@@ -45,6 +46,11 @@ export default function NoticeBoardPage() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [filterAudience, setFilterAudience] = useState("all");
+    const [deleteNoticeConfirm, setDeleteNoticeConfirm] = useState<{ open: boolean; notice: Notice | null; loading: boolean }>({
+        open: false,
+        notice: null,
+        loading: false,
+    });
 
     const [formData, setFormData] = useState({
         id: "",
@@ -106,15 +112,23 @@ export default function NoticeBoardPage() {
         }
     };
 
-    const handleDelete = async (id: string) => {
+    const confirmDelete = async () => {
+        if (!deleteNoticeConfirm.notice) return;
+        setDeleteNoticeConfirm((prev) => ({ ...prev, loading: true }));
         try {
-            const res = await fetch(`/api/administration/notice?id=${id}`, { method: "DELETE" });
+            const res = await fetch(`/api/administration/notice?id=${deleteNoticeConfirm.notice.id}`, { method: "DELETE" });
             const result = await res.json();
-            if (!result.success) { toast.error(result.error); return; }
+            if (!result.success) {
+                toast.error(result.error);
+                setDeleteNoticeConfirm((prev) => ({ ...prev, loading: false }));
+                return;
+            }
             toast.success("Notice deleted");
+            setDeleteNoticeConfirm({ open: false, notice: null, loading: false });
             loadNotices();
         } catch {
             toast.error("Failed to delete notice");
+            setDeleteNoticeConfirm((prev) => ({ ...prev, loading: false }));
         }
     };
 
@@ -290,7 +304,7 @@ ${escapeHtml(n.content)}
                                     <Button variant="outline" size="xs" className="rounded-md font-medium text-xs h-7 px-2.5" onClick={() => handlePrintNotice(n)}>
                                         <Printer size={12} className="mr-1" /> Print
                                     </Button>
-                                    <Button variant="ghost" size="xs" className="rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive text-xs h-7 px-2.5 ml-auto" onClick={() => handleDelete(n.id)}>
+                                    <Button variant="ghost" size="xs" className="rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive text-xs h-7 px-2.5 ml-auto" onClick={() => setDeleteNoticeConfirm({ open: true, notice: n, loading: false })}>
                                         <Trash size={12} className="mr-1" /> Delete
                                     </Button>
                                 </div>
@@ -336,6 +350,17 @@ ${escapeHtml(n.content)}
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDialog
+                open={deleteNoticeConfirm.open}
+                onOpenChange={(open) => setDeleteNoticeConfirm((prev) => ({ ...prev, open }))}
+                title={`Delete "${deleteNoticeConfirm.notice?.title}"?`}
+                description="Are you sure you want to delete this notice? This action cannot be undone."
+                confirmLabel="Delete Notice"
+                variant="destructive"
+                loading={deleteNoticeConfirm.loading}
+                onConfirm={confirmDelete}
+            />
         </div>
     );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useRef } from "react";
+import { normalizeBengaliDigits } from "@/lib/utils";
 
 interface MarkInputCellProps {
     /** Unique identifier: `mark-input-{rowIndex}-{colIndex}` */
@@ -72,6 +73,11 @@ const MarkInputCell = React.memo(function MarkInputCell({
      */
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLInputElement>) => {
+            // Allow Ctrl / Cmd combinations (Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+X, etc.)
+            if (e.ctrlKey || e.metaKey) {
+                return;
+            }
+
             // Block invalid keys (whitelist approach)
             const allowedKeys = [
                 "Backspace",
@@ -86,7 +92,7 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 ".",
             ];
 
-            if (!allowedKeys.includes(e.key) && !/^[0-9]$/.test(e.key)) {
+            if (!allowedKeys.includes(e.key) && !/^[0-9০-৯]$/.test(e.key)) {
                 e.preventDefault();
                 return;
             }
@@ -162,7 +168,7 @@ const MarkInputCell = React.memo(function MarkInputCell({
     /** Auto-correct values exceeding max. Clamp silently. */
     const handleChange = useCallback(
         (e: React.ChangeEvent<HTMLInputElement>) => {
-            let raw = e.target.value;
+            let raw = normalizeBengaliDigits(e.target.value);
 
             // Allow empty (clearing field)
             if (raw === "" || raw === ".") {

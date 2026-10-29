@@ -564,17 +564,22 @@
    Certificate Frames & Awards (Section 3.12)
    ========================================================================== */
 .pd-cert-frame {
-  border: 0.75pt solid var(--p-rule);
+  border: 1.5pt solid var(--p-rule);
   padding: 3mm;
   box-sizing: border-box;
   background: #ffffff;
+  min-height: 186mm;
+  height: 186mm;
+  display: flex;
+  flex-direction: column;
 }
 
 .pd-cert-inner-frame {
-  border: 0.5pt solid var(--p-accent);
-  padding: 8mm 10mm;
+  border: 0.75pt solid var(--p-accent);
+  padding: 6mm 10mm;
   box-sizing: border-box;
-  min-height: 180mm;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;

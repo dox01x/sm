@@ -146,7 +146,7 @@ export function StudentsView({
             const current: Record<UrlParamKey, string | null> = {
                 classId: selectedClassId,
                 sectionId: selectedSectionId,
-                page: page > 1 ? String(page) : null,
+                page: null,
                 q: searchQuery || null,
                 studentId: null,
             };
@@ -160,7 +160,7 @@ export function StudentsView({
                 router.push(`/students${qs ? `?${qs}` : ""}`, { scroll: false });
             });
         },
-        [router, selectedClassId, selectedSectionId, page, searchQuery]
+        [router, selectedClassId, selectedSectionId, searchQuery]
     );
 
     // ── Profile sheet (deep-link aware) ────────────────────────────────────
@@ -172,11 +172,20 @@ export function StudentsView({
     );
 
     useEffect(() => {
-        if (!initialProfileStudentId) return;
-        setProfileDialogOpen(true);
         const sp = new URLSearchParams(window.location.search);
-        sp.delete("studentId");
-        router.replace(`/students${sp.toString() ? `?${sp}` : ""}`, { scroll: false });
+        let changed = false;
+        if (sp.has("studentId")) {
+            setProfileDialogOpen(true);
+            sp.delete("studentId");
+            changed = true;
+        }
+        if (sp.has("page")) {
+            sp.delete("page");
+            changed = true;
+        }
+        if (changed) {
+            router.replace(`/students${sp.toString() ? `?${sp}` : ""}`, { scroll: false });
+        }
     }, [initialProfileStudentId, router]);
 
     // ── Add / Edit dialog ──────────────────────────────────────────────────
@@ -496,7 +505,7 @@ export function StudentsView({
         const na = Number.parseInt(a.roll, 10);
         const nb = Number.parseInt(b.roll, 10);
         if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
-        return a.roll.localeCompare(b.roll);
+        return (a.roll || "").localeCompare(b.roll || "", undefined, { numeric: true });
     });
 
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -517,7 +526,7 @@ export function StudentsView({
             className: currentClass?.name || "All Classes",
             sectionName: currentSection?.name || undefined,
             academicYear: String(new Date().getFullYear()),
-            students: students,
+            students: sortedStudents,
             school: school,
         });
         printHtml(html);
@@ -533,7 +542,7 @@ export function StudentsView({
         const currentClass = classes.find((c) => c.id === selectedClassId);
         const currentSection = sections.find((s) => s.id === selectedSectionId);
 
-        const cardsData = students.map((s) => ({
+        const cardsData = sortedStudents.map((s) => ({
             id: s.id,
             name: s.name,
             roll: s.roll,
@@ -603,13 +612,29 @@ export function StudentsView({
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
-                            <Button variant="outline" onClick={() => setImportDialogOpen(true)}
- disabled={!selectedSectionId}
- className="gap-2"
- >
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    if (!selectedSectionId) {
+                                        toast.info("Please select a Class and Section first to import students");
+                                        return;
+                                    }
+                                    setImportDialogOpen(true);
+                                }}
+                                className="gap-2"
+                            >
                                 <Upload className="h-4 w-4" strokeWidth={1.8} /> Import
                             </Button>
-                            <Button onClick={openCreateDialog} disabled={!selectedSectionId} className="gap-2 " >
+                            <Button
+                                onClick={() => {
+                                    if (!selectedSectionId) {
+                                        toast.info("Please select a Class and Section first to add a student");
+                                        return;
+                                    }
+                                    openCreateDialog();
+                                }}
+                                className="gap-2"
+                            >
                                 <Plus size={16} strokeWidth={2} /> Add Student
                             </Button>
                         </div>
@@ -661,12 +686,9 @@ export function StudentsView({
  className="pl-9 h-10 bg-background border-border text-sm"
  />
                         </div>
-                        {totalCount > 0 && (
+                        {selectedSectionId && (
                             <span className="h-10 px-3 bg-[var(--surface-sunken)] border border-border text-foreground font-semibold rounded-md shrink-0 text-xs flex items-center">
-                                {rangeStart === rangeEnd
-                                    ? `${rangeStart} of ${totalCount}`
-                                    : `${rangeStart}–${rangeEnd}`}{" "}
-                                / {totalCount} Students
+                                {totalCount} {totalCount === 1 ? "Student" : "Students"}
                             </span>
                         )}
                     </div>

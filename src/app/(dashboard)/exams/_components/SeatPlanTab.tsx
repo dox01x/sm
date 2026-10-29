@@ -202,7 +202,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 supabase.from("sections").select("id, class_id, name"),
                 supabase.from("students").select("id, class_id, section_id, roll, name"),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
+                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).maybeSingle(),
             ]);
 
             if (schoolRes.data) {

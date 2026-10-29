@@ -826,13 +826,13 @@ export function TeacherProfileSheet({
                         </div>
 
                         <Tabs defaultValue="overview" className="space-y-4">
-                            <TabsList className="w-full justify-start overflow-x-auto no-scrollbar bg-muted border-0 rounded-lg p-1">
-                                <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Overview</TabsTrigger>
-                                <TabsTrigger value="routine" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Class Routine</TabsTrigger>
-                                <TabsTrigger value="attendance" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Attendance & Proxy</TabsTrigger>
-                                <TabsTrigger value="performance" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Student Performance</TabsTrigger>
-                                <TabsTrigger value="payroll" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Payroll</TabsTrigger>
-                                <TabsTrigger value="actions" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Actions</TabsTrigger>
+                            <TabsList className="w-full justify-start overflow-x-auto no-scrollbar">
+                                <TabsTrigger value="overview">Overview</TabsTrigger>
+                                <TabsTrigger value="routine">Class Routine</TabsTrigger>
+                                <TabsTrigger value="attendance">Attendance & Proxy</TabsTrigger>
+                                <TabsTrigger value="performance">Student Performance</TabsTrigger>
+                                <TabsTrigger value="payroll">Payroll</TabsTrigger>
+                                <TabsTrigger value="actions">Actions</TabsTrigger>
                             </TabsList>
 
                             <TabsContent value="overview" className="space-y-4">

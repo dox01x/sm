@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, Plus, Search, Eye, Pencil, Trash2 } from "lucide-react";
+import { Users, Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { AddressPicker } from "@/components/common/address-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -182,11 +182,6 @@ export default function TeachersPage() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-1">
-                                                <Button variant="ghost" size="icon-xs" onClick={() => { setSelectedTeacherId(t.id); setProfileDialogOpen(true); }}
- aria-label={`View profile for ${t.name}`}
- >
-                                                    <Eye className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                                </Button>
                                                 <Button variant="ghost" size="icon-xs" onClick={() => {
  setTeacherForm({
  id: t.id,
@@ -291,7 +286,14 @@ export default function TeachersPage() {
                     });
                     setTeacherDialogOpen(true);
                 }}
-                onRequestDelete={(t) => handleDeleteTeacher(t.id)}
+                onRequestDelete={(t) => {
+                    setConfirmState({
+                        open: true,
+                        title: `Delete ${t.name}?`,
+                        description: "Are you sure you want to delete this teacher? This action cannot be undone.",
+                        onConfirm: () => handleDeleteTeacher(t.id),
+                    });
+                }}
             />
 
             <ConfirmDialog

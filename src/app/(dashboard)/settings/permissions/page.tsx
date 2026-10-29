@@ -6,19 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/page-header";
+import { CANONICAL_PERMISSION_MATRIX } from "@/lib/rbac/permissions-map";
 
-const PERMISSION_MATRIX = [
-  { module: "Dashboard Overview", super_admin: true, admin: true, exam_controller: true, class_teacher: true, accountant: true },
-  { module: "Student Management & Admissions", super_admin: true, admin: true, exam_controller: false, class_teacher: true, accountant: false },
-  { module: "Classes & Sections Setup", super_admin: true, admin: true, exam_controller: true, class_teacher: false, accountant: false },
-  { module: "Exam Setup & Term Weightage", super_admin: true, admin: true, exam_controller: true, class_teacher: false, accountant: false },
-  { module: "Marks Entry & Bulk Import", super_admin: true, admin: true, exam_controller: true, class_teacher: true, accountant: false },
-  { module: "Results Publication & Marksheets", super_admin: true, admin: true, exam_controller: true, class_teacher: false, accountant: false },
-  { module: "Fee Collection & Tuition", super_admin: true, admin: true, exam_controller: false, class_teacher: false, accountant: true },
-  { module: "Salary, Expense & Daily Closing", super_admin: true, admin: true, exam_controller: false, class_teacher: false, accountant: true },
-  { module: "Routine & Duty Timetable", super_admin: true, admin: true, exam_controller: true, class_teacher: false, accountant: false },
-  { module: "User Accounts & Role Assignment", super_admin: true, admin: false, exam_controller: false, class_teacher: false, accountant: false },
-];
+const PERMISSION_MATRIX = CANONICAL_PERMISSION_MATRIX;
 
 export default function PermissionsMatrixPage() {
   return (

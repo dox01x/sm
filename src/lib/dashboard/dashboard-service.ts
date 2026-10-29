@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { roundCurrency, isPaymentVoid } from "@/lib/finance-utils";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { calculateAttendanceRate, computeClassAttendanceBreakdown } from "@/lib/attendance/attendance-calculator";
+import { computeStudentPaymentSummary } from "@/lib/finance/due-calculator";
 
 type QueryRow = Record<string, unknown>;
 
@@ -363,26 +365,10 @@ export async function getAttendanceMetrics(
   const todayTotal = rawToday.length;
   const todayPresent = rawToday.filter((r) => (r.status || "").toUpperCase() === "P").length;
   const todayAbsent = rawToday.filter((r) => (r.status || "").toUpperCase() === "A").length;
-  const todayRate = todayTotal > 0 ? Math.round((todayPresent / todayTotal) * 1000) / 10 : 0;
+  const todayRate = calculateAttendanceRate(todayPresent, todayTotal, 1);
 
   // Class-wise attendance & anomaly detection (< 75% threshold)
-  const classAttendanceMap = new Map<string, { className: string; present: number; total: number }>();
-  for (const r of rawToday) {
-    const cName = r.classes?.name || "Class";
-    const existing = classAttendanceMap.get(cName) || { className: cName, present: 0, total: 0 };
-    existing.total++;
-    if ((r.status || "").toUpperCase() === "P") existing.present++;
-    classAttendanceMap.set(cName, existing);
-  }
-
-  const classAttendance = Array.from(classAttendanceMap.values()).map((c) => ({
-    className: c.className,
-    rate: c.total > 0 ? Math.round((c.present / c.total) * 100) : 0,
-    present: c.present,
-    total: c.total,
-  }));
-
-  const lowAttendanceClasses = classAttendance.filter((c) => c.rate < 75 && c.total >= 3);
+  const { classStats: classAttendance, lowAttendanceClasses } = computeClassAttendanceBreakdown(rawToday, 75);
 
   // 2. Multi-day attendance trend over bounds.current
   const buildTrendQuery = () => {
@@ -516,7 +502,7 @@ export async function getFinanceMetrics(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (supabase as any)
         .from("tuition_payments")
-        .select("id, amount_paid, class_name, status, note, void_reason, year")
+        .select("id, amount_paid, class_name, status, note, void_reason, year, student_id, fee_type, fee_details, month")
         .order("id", { ascending: true })
         .range(from, to)
     ),
@@ -652,13 +638,19 @@ export async function getFinanceMetrics(
     }
   }
 
-  // Outstanding Due Calculation
-  // Sum up expected tuition fee per active student based on fee_structure for current session minus active payments
-  const _currentYearNum = new Date().getFullYear();
+  // Outstanding Due Calculation: Cumulative all-time due up to current month of session
+  const refDate = bounds.current.endDateStr ? new Date(bounds.current.endDateStr) : new Date();
+  const currentYearNum = refDate.getFullYear();
+  const currentMonthNum = Math.max(1, Math.min(12, refDate.getMonth() + 1));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const feeStructure = (feeStructureRes.data || []) as any[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const students = (studentsRes.data || []) as any[];
+  const allStudents = (studentsRes.data || []) as any[];
+
+  // If a classId filter is active, scope to that class
+  const students = filters.classId
+    ? allStudents.filter((s) => s.class_id === filters.classId)
+    : allStudents;
 
   const classFeeMap = new Map<string, number>();
   for (const fs of feeStructure) {
@@ -667,35 +659,61 @@ export async function getFinanceMetrics(
     }
   }
 
-  let totalExpectedFees = 0;
+  // Index active payments by student_id
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const paymentsByStudent = new Map<string, any[]>();
+  for (const p of activeAllTuitions) {
+    if (!p.student_id) continue;
+    const pYear = Number(p.year);
+    if (pYear && pYear !== currentYearNum) continue;
+    const list = paymentsByStudent.get(p.student_id) || [];
+    list.push(p);
+    paymentsByStudent.set(p.student_id, list);
+  }
+
+  // Calculate cumulative due for each student up to current month
   const expectedByClass = new Map<string, number>();
+  const collectedByClass = new Map<string, number>();
+  const dueByClassMap = new Map<string, number>();
+  let totalOutstandingDue = 0;
+
   for (const s of students) {
     const cName = s.classes?.name;
-    if (cName) {
-      const fee = classFeeMap.get(cName) || 0;
-      totalExpectedFees = roundCurrency(totalExpectedFees + fee);
-      expectedByClass.set(cName, roundCurrency((expectedByClass.get(cName) || 0) + fee));
-    }
-  }
+    if (!cName) continue;
+    const monthlyFee = classFeeMap.get(cName) || 0;
+    if (monthlyFee <= 0) continue;
 
-  const collectedByClass = new Map<string, number>();
-  let totalAllCollected = 0;
-  for (const p of activeAllTuitions) {
-    const amt = Number(p.amount_paid || 0);
-    totalAllCollected = roundCurrency(totalAllCollected + amt);
-    const cName = p.class_name;
-    if (cName) {
-      collectedByClass.set(cName, roundCurrency((collectedByClass.get(cName) || 0) + amt));
-    }
-  }
+    const stdPayments = paymentsByStudent.get(s.id) || [];
+    const summary = computeStudentPaymentSummary(stdPayments, monthlyFee, currentYearNum);
 
-  const totalOutstandingDue = roundCurrency(Math.max(0, totalExpectedFees - totalAllCollected));
+    let stdPaid = 0;
+    let stdDue = 0;
+    for (let m = 1; m <= currentMonthNum; m++) {
+      if (summary.paidMonths.includes(m)) {
+        stdPaid = roundCurrency(stdPaid + monthlyFee);
+      } else if (summary.partiallyPaidMonths[m]) {
+        const part = summary.partiallyPaidMonths[m];
+        stdPaid = roundCurrency(stdPaid + part.paid);
+        stdDue = roundCurrency(stdDue + part.remaining);
+      } else {
+        stdDue = roundCurrency(stdDue + monthlyFee);
+      }
+    }
+    stdDue = roundCurrency(stdDue + summary.totalArrears);
+    const stdExpected = roundCurrency(monthlyFee * currentMonthNum + summary.totalArrears);
+
+    totalOutstandingDue = roundCurrency(totalOutstandingDue + stdDue);
+
+    expectedByClass.set(cName, roundCurrency((expectedByClass.get(cName) || 0) + stdExpected));
+    collectedByClass.set(cName, roundCurrency((collectedByClass.get(cName) || 0) + stdPaid));
+    dueByClassMap.set(cName, roundCurrency((dueByClassMap.get(cName) || 0) + stdDue));
+  }
 
   const dueByClass: { className: string; due: number; expected: number; collected: number }[] = [];
-  expectedByClass.forEach((expected, cName) => {
-    const col = collectedByClass.get(cName) || 0;
-    const due = roundCurrency(Math.max(0, expected - col));
-    dueByClass.push({ className: cName, due, expected, collected: col });
+  dueByClassMap.forEach((due, cName) => {
+    const expected = expectedByClass.get(cName) || 0;
+    const collected = collectedByClass.get(cName) || 0;
+    dueByClass.push({ className: cName, due, expected, collected });
   });
   dueByClass.sort((a, b) => b.due - a.due);
 
@@ -1033,7 +1051,7 @@ export async function getAttentionAlerts(
           title: `BDT ${financeMetrics.totalOutstandingDue.toLocaleString()} Total Outstanding Tuition`,
           description: `${topDueClass.className} has the highest due of BDT ${topDueClass.due.toLocaleString()}.`,
           actionLabel: "View Overdue List",
-          actionHref: "/finance/tuition/overdue",
+          actionHref: "/finance/tuition/overdue?month=all",
         });
       }
     }

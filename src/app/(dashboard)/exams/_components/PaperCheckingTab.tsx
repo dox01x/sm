@@ -1011,6 +1011,31 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         }
 
         const examName = exams.find(e => e.id === selectedExam)?.name || "Examination";
+
+        const sortedClasses = [...classes].sort((a, b) => (a.numeric_value ?? 999) - (b.numeric_value ?? 999));
+        const rateGroups: { names: string[]; mainRate: number; recheckRate: number }[] = [];
+
+        for (const c of sortedClasses) {
+            const m = Number(c.paper_checking_rate) || 0;
+            const r = Number(c.paper_recheck_rate) || 0;
+            if (m === 0 && r === 0) continue;
+            const last = rateGroups[rateGroups.length - 1];
+            if (last && last.mainRate === m && last.recheckRate === r) {
+                last.names.push(c.name);
+            } else {
+                rateGroups.push({ names: [c.name], mainRate: m, recheckRate: r });
+            }
+        }
+
+        const ratesSummaryText = rateGroups.length > 0
+            ? rateGroups.map(g => {
+                const range = g.names.length === 1 
+                    ? g.names[0] 
+                    : `${g.names[0]}–${g.names[g.names.length - 1]}`;
+                return `${range}: Main Rate = BDT ${g.mainRate}${g.recheckRate > 0 ? `, Recheck Rate = BDT ${g.recheckRate}` : ""}`;
+            }).join("  •  ")
+            : "Main Rate: BDT 4.5 / script  •  Recheck Rate: BDT 2.25 / script";
+
         let tableRowsHtml = "";
         let slCount = 0;
         teacherRemunerationList.forEach((teacherData) => {
@@ -1026,12 +1051,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         <td>${escapeHtml(item.className)}</td>
                         <td>${escapeHtml(item.subjectName)}${isRecheck ? ` <span style="font-size:8pt;font-weight:700;color:var(--p-accent);border:0.5pt solid var(--p-accent);padding:1px 4px;border-radius:2px;margin-left:4px;">Recheck</span>` : ""}</td>
                         <td style="text-align:center;font-weight:700;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${item.copies}</td>
-                        <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${!isRecheck ? `${item.mainRate}` : `—`}</td>
                         <td style="text-align:right;font-weight:${!isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${!isRecheck ? `${item.mainAmount.toLocaleString()}` : `—`}</td>
-                        <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? `${item.recheckRate}` : `—`}</td>
                         <td style="text-align:right;font-weight:${isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? `${item.recheckAmount.toLocaleString()}` : `—`}</td>
                         <td style="text-align:right;font-weight:bold;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${item.totalAmount.toLocaleString()}</td>
-                        ${isFirst ? `<td rowspan="${rowCount}" style="width:110px;vertical-align:middle;text-align:center;border-bottom:0.5pt dashed var(--p-hair);"></td>` : ""}
+                        ${isFirst ? `<td rowspan="${rowCount}" style="width:80px;vertical-align:middle;text-align:center;border-bottom:0.5pt dashed var(--p-hair);"></td>` : ""}
                     </tr>
                 `;
             });
@@ -1040,9 +1063,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     <tr style="background:var(--p-fill);font-weight:bold">
                         <td colspan="4" style="text-align:right;font-size:8.5pt;color:var(--p-ink-2);">Subtotal (${escapeHtml(teacherData.teacherName)}):</td>
                         <td style="text-align:center;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.totalCopies}</td>
-                        <td style="text-align:center;color:var(--p-ink-3)">—</td>
                         <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.mainAmount.toLocaleString()}</td>
-                        <td style="text-align:center;color:var(--p-ink-3)">—</td>
                         <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.recheckAmount.toLocaleString()}</td>
                         <td style="text-align:right;font-family:var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;font-weight:700">${teacherData.totalAmount.toLocaleString()}</td>
                         <td></td>
@@ -1052,7 +1073,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle("EXAMINATION SCRIPT EVALUATION REMUNERATION BILL", examName);
+        const titleHtml = renderDocTitle("EXAMINATION SCRIPT EVALUATION REMUNERATION BILL", `Examination: ${examName}`);
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
             { title: "Exam Controller / In-Charge" },
@@ -1065,67 +1086,68 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
 
         const bodyHtml = `
-            <div class="pd-page">
-                ${headerHtml}
-                ${titleHtml}
+            ${headerHtml}
+            ${titleHtml}
 
-                <div class="pd-meta-row" style="margin-bottom: 12px;">
-                    <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-                    <div><strong>TOTAL EXAMINERS:</strong> ${remunerationStats.totalTeachers}</div>
-                    <div><strong>TOTAL SCRIPTS:</strong> ${remunerationStats.totalCopies}</div>
-                    <div><strong>GRAND TOTAL PAYABLE:</strong> BDT ${remunerationStats.totalAmount.toLocaleString()}</div>
-                </div>
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 10px; font-size: 9.5pt;">
+                <div><strong>GRAND TOTAL PAYABLE:</strong> BDT ${remunerationStats.totalAmount.toLocaleString()}</div>
+            </div>
 
-                <table class="pd-table" style="margin-bottom: 16px;">
-                    <thead>
-                        <tr>
-                            <th style="width: 35px; text-align: center;">Sl.</th>
-                            <th style="width: 18%;">Examiner Teacher</th>
-                            <th style="width: 10%;">Class</th>
-                            <th style="width: 18%;">Subject</th>
-                            <th style="width: 7%; text-align: center;">Scripts</th>
-                            <th style="width: 7%; text-align: right;">Main Rate</th>
-                            <th style="width: 9%; text-align: right;">Main Amt</th>
-                            <th style="width: 7%; text-align: right;">Recheck Rate</th>
-                            <th style="width: 9%; text-align: right;">Recheck Amt</th>
-                            <th style="width: 10%; text-align: right;">Total (BDT)</th>
-                            <th style="width: 100px; text-align: center;">Signature</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${tableRowsHtml}
-                    </tbody>
-                    <tfoot>
-                        <tr class="pd-total-row">
-                            <td colspan="4" style="text-align: right; padding-right: 12px;">GRAND TOTAL SUMMARY</td>
-                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${remunerationStats.totalCopies}</td>
-                            <td style="text-align: center;">—</td>
-                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${remunerationStats.totalMainAmount.toLocaleString()}</td>
-                            <td style="text-align: center;">—</td>
-                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${remunerationStats.totalRecheckAmount.toLocaleString()}</td>
-                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 800;">${remunerationStats.totalAmount.toLocaleString()}</td>
-                            <td></td>
-                        </tr>
-                    </tfoot>
-                </table>
+            <table class="pd-table" style="margin-bottom: 16px;">
+                <thead>
+                    <tr>
+                        <th style="width: 28px; text-align: center;">Sl.</th>
+                        <th style="width: 22%;">Examiner Teacher</th>
+                        <th style="width: 13%;">Class</th>
+                        <th style="width: 19%;">Subject</th>
+                        <th style="width: 8%; text-align: center;">Scripts</th>
+                        <th style="width: 10%; text-align: right;">Main Amt</th>
+                        <th style="width: 10%; text-align: right;">Recheck Amt</th>
+                        <th style="width: 11%; text-align: right;">Total (BDT)</th>
+                        <th style="width: 80px; text-align: center;">Signature</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${tableRowsHtml}
+                    <tr class="pd-total-row">
+                        <td colspan="4" style="text-align: right; padding-right: 12px; font-weight: 800;">GRAND TOTAL SUMMARY</td>
+                        <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 800;">${remunerationStats.totalCopies}</td>
+                        <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 800;">${remunerationStats.totalMainAmount.toLocaleString()}</td>
+                        <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 800;">${remunerationStats.totalRecheckAmount.toLocaleString()}</td>
+                        <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 800;">${remunerationStats.totalAmount.toLocaleString()}</td>
+                        <td></td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="9" style="text-align: left; font-size: 8pt; font-weight: 500; color: var(--p-ink-2); padding: 5px 8px; background: var(--p-fill); border-top: 0.5pt solid var(--p-hair); border-bottom: none; border-left: none; border-right: none;">
+                            <strong>Evaluation Rates:</strong> ${ratesSummaryText}
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
 
-                <div style="margin-top: 32px;">
-                    ${sigHtml}
-                </div>
-                <div style="margin-top: 16px;">
-                    ${footerHtml}
-                </div>
+            <div style="margin-top: 28px; page-break-inside: avoid;">
+                ${sigHtml}
+            </div>
+            <div style="margin-top: 14px;">
+                ${footerHtml}
             </div>
         `;
 
         const fullHtml = wrapInPrintHtml({
             title: `Remuneration Bill - ${examName}`,
-            orientation: "landscape",
+            orientation: "portrait",
             body: bodyHtml,
             extraCss: `
                 .pd-header-compact {
                     justify-content: center !important;
                     text-align: center !important;
+                }
+                @media print {
+                    thead { display: table-header-group; }
+                    tfoot { display: table-footer-group; }
+                    tr { page-break-inside: avoid; }
                 }
             `
         });
@@ -1172,7 +1194,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle("EXAMINER REMUNERATION VOUCHER", examName);
+        const titleHtml = renderDocTitle("EXAMINER REMUNERATION VOUCHER", `Examination: ${examName}`);
         const sigHtml = renderSignatureBlocks([
             { title: "Examiner / Receiver Sign" },
             { title: "Exam Controller / In-Charge" },
@@ -1303,7 +1325,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle("ANSWER SCRIPT DISTRIBUTION & AUDIT SHEET", `${examName} • ${filterTitle}`);
+        const titleHtml = renderDocTitle("ANSWER SCRIPT DISTRIBUTION & AUDIT SHEET", `Examination: ${examName}`);
         const sigHtml = renderSignatureBlocks([
             { title: "Distribution Custodian" },
             { title: "Exam Controller" },
@@ -1337,15 +1359,6 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     <tbody>
                         ${rowsHtml}
                     </tbody>
-                    <tfoot>
-                        <tr class="pd-total-row">
-                            <td colspan="4" style="text-align: right; padding-right: 12px;">TOTAL SCRIPTS SUMMARY</td>
-                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${totalCopies}</td>
-                            <td colspan="4" style="font-size: 8pt; color: var(--p-ink-2); font-weight: normal;">
-                                Total ${rowsToPrint.length} distribution records listed.
-                            </td>
-                        </tr>
-                    </tfoot>
                 </table>
 
                 <div style="margin-top: 32px;">
@@ -1571,9 +1584,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             {/* Stats Cards */}
                             {sortedDisplayRows.length > 0 && (
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                    <Card onClick={() => setSelectedStatus("all")}
-                                        className={`shadow-none border-border rounded-lg cursor-pointer transition-all ${selectedStatus === "all" ? 'ring-2 ring-primary border-transparent' : 'hover:border-primary/50'}`}
-                                    >
+                                    <Card className="shadow-none border-border rounded-lg">
                                         <CardContent className="p-4 text-center">
                                             <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Total Assigned</p>
                                             <p className="text-2xl font-display font-semibold text-foreground tabular-nums">{stats.total}</p>
@@ -1587,9 +1598,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                             <p className="text-xs text-muted-foreground mt-0.5">Distributed to teachers</p>
                                         </CardContent>
                                     </Card>
-                                    <Card onClick={() => setSelectedStatus("pending")}
-                                        className={`shadow-none rounded-lg bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800 cursor-pointer transition-all ${selectedStatus === "pending" ? 'ring-2 ring-amber-500 border-transparent' : 'hover:border-amber-400'}`}
-                                    >
+                                    <Card className="shadow-none rounded-lg bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800">
                                         <CardContent className="p-4 text-center">
                                             <p className="text-[11px] uppercase tracking-wider text-amber-700 font-semibold mb-1 flex items-center justify-center gap-1">
                                                 <Clock className="h-3 w-3" /> Pending Returns
@@ -1598,9 +1607,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                             <p className="text-xs text-amber-700/80 font-medium mt-0.5">{stats.pendingCopies} unreturned copies</p>
                                         </CardContent>
                                     </Card>
-                                    <Card onClick={() => setSelectedStatus("returned")}
-                                        className={`shadow-none rounded-lg bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 cursor-pointer transition-all ${selectedStatus === "returned" ? 'ring-2 ring-emerald-500 border-transparent' : 'hover:border-emerald-400'}`}
-                                    >
+                                    <Card className="shadow-none rounded-lg bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800">
                                         <CardContent className="p-4 text-center">
                                             <p className="text-[11px] uppercase tracking-wider text-emerald-700 font-semibold mb-1 flex items-center justify-center gap-1">
                                                 <CheckCircle className="h-3 w-3" /> Returned Papers
@@ -1613,8 +1620,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             )}
 
                             {/* Table */}
-                            <Card className="shadow-none border-border rounded-lg">
-                                <CardHeader className="py-3 bg-muted/30 border-b border-border rounded-t-2xl flex flex-row items-center justify-between">
+                            <Card className="shadow-none border border-border rounded-lg overflow-hidden bg-card">
+                                <CardHeader className="py-3 px-4 bg-muted/30 border-b border-border flex flex-row items-center justify-between rounded-none">
                                     <div className="flex items-center gap-2">
                                         <CardTitle className="text-sm">
                                             Paper Distributions
@@ -1638,7 +1645,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                         </Button>
                                     )}
                                 </CardHeader>
-                                <CardContent className="p-0">
+                                <CardContent className="p-0 sm:p-0">
                                     {loading ? (
                                         <div className="flex justify-center py-12 text-muted-foreground text-sm">Loading...</div>
                                     ) : filteredDisplayRows.length === 0 ? (
@@ -1650,8 +1657,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     ) : (
                                         <>
                                             {/* Desktop View */}
-                                            <div className="hidden md:block overflow-x-auto">
-                                                <Table className="w-full">
+                                            <div className="hidden md:block">
+                                                <Table className="w-full" containerClassName="border-0 rounded-none bg-transparent">
                                                     <TableHeader>
                                                         <TableRow className="hover:bg-transparent">
                                                             <TableHead className=" w-8 text-center px-2">#</TableHead>
@@ -1812,7 +1819,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         <span className="text-xs font-mono text-muted-foreground">#{idx + 1}</span>
                                                                         <span className="font-bold text-sm text-foreground">{getClassNameWithSection(d)}</span>
                                                                     </div>
-                                                                    <div className="text-xs font-medium text-primary">{getSubjectName(d.subject_id)}</div>
+                                                                    <div className="text-sm font-bold text-primary">{getSubjectName(d.subject_id)}</div>
                                                                 </div>
                                                                 {isVirtual ? (
                                                                     <Badge variant="outline" className="text-[10px] bg-muted/60 text-muted-foreground border-border">
@@ -2002,8 +2009,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             </div>
 
                             {/* Remuneration Table Card */}
-                            <Card className="shadow-none border-border rounded-lg">
-                                <CardHeader className="py-3 bg-muted/30 border-b border-border rounded-t-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <Card className="shadow-none border border-border rounded-lg overflow-hidden bg-card">
+                                <CardHeader className="py-3 px-4 bg-muted/30 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-none">
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <CardTitle className="text-sm font-bold flex items-center gap-2">
                                             <Receipt className="h-4 w-4 text-emerald-600" />
@@ -2034,14 +2041,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                         </Button>
                                     </div>
                                 </CardHeader>
-                                <CardContent className="p-0">
+                                <CardContent className="p-0 sm:p-0">
                                     {teacherRemunerationList.length === 0 ? (
                                         <div className="flex flex-col items-center justify-center py-16 text-center">
                                             <Receipt className="h-10 w-10 text-muted-foreground/30 mb-3" />
                                             <p className="text-muted-foreground text-sm">No paper checking distributions found for this exam</p>
                                         </div>
                                     ) : (
-                                        <Table className="w-full min-w-[880px]">
+                                        <Table className="w-full min-w-[880px]" containerClassName="border-0 rounded-none bg-transparent">
                                             <TableHeader>
                                                 <TableRow className="hover:bg-transparent">
                                                     <TableHead className=" w-9 text-center px-1">Sl.</TableHead>

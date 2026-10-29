@@ -153,7 +153,7 @@ export function PaymentHistoryTable({
                             Voided
                           </Badge>
                         ) : (
-                          <PaymentStatusBadge status="SUCCESS" />
+                          <PaymentStatusBadge status={p.status || "SUCCESS"} />
                         )}
                       </td>
                       {showActions && (

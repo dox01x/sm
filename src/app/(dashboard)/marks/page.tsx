@@ -92,7 +92,7 @@ export default function MarksPage() {
         (c) => c.exam_id === selectedExam && c.subject_id === selectedSubject
     );
     const effectiveFullMarks = currentConfig?.full_marks ?? currentSubject?.full_marks ?? 100;
-    const scaleFactor = currentSubject ? effectiveFullMarks / currentSubject.full_marks : 1;
+    const scaleFactor = currentSubject && currentSubject.full_marks > 0 ? effectiveFullMarks / currentSubject.full_marks : 1;
     const effectiveTheoryMarks = currentSubject ? Math.round(currentSubject.theory_marks * scaleFactor) : 0;
     const effectiveMcqMarks = currentSubject ? Math.round(currentSubject.mcq_marks * scaleFactor) : 0;
     const effectivePracticalMarks = currentSubject ? Math.round(currentSubject.practical_marks * scaleFactor) : 0;

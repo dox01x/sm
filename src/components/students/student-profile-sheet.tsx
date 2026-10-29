@@ -226,6 +226,18 @@ export function StudentProfileSheet({
         transferRoll: "",
     });
     const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!open && typeof document !== "undefined") {
+            document.body.style.pointerEvents = "";
+        }
+        return () => {
+            if (typeof document !== "undefined") {
+                document.body.style.pointerEvents = "";
+            }
+        };
+    }, [open]);
+
     useEffect(() => {
         if (!open || !studentId) return;
         let cancelled = false;
@@ -1012,7 +1024,12 @@ export function StudentProfileSheet({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={(val) => {
+            if (!val && typeof document !== "undefined") {
+                document.body.style.pointerEvents = "";
+            }
+            onOpenChange(val);
+        }}>
             <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background border border-border ">
                 <DialogHeader className="border-b border-border bg-muted/30 px-4 py-3 sm:px-6 sm:py-4 shrink-0">
                     <DialogTitle className="text-base sm:text-lg font-semibold">Student Profile</DialogTitle>
@@ -1067,7 +1084,7 @@ export function StudentProfileSheet({
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                                    <DropdownMenu>
+                                    <DropdownMenu modal={false}>
                                         <DropdownMenuTrigger asChild>
                                             <Button size="sm" variant="secondary" className="gap-1.5">
                                                 <Printer className="h-4 w-4" strokeWidth={1.5} />
@@ -1076,28 +1093,28 @@ export function StudentProfileSheet({
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end" className="w-60">
-                                            <DropdownMenuItem onClick={handlePrintIdCard} className="gap-2 cursor-pointer">
+                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintIdCard, 100)} className="gap-2 cursor-pointer">
                                                 <CreditCard className="h-4 w-4 text-primary" />
                                                 <span>Student ID Card (CR80)</span>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={handlePrintTestimonial} className="gap-2 cursor-pointer">
+                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintTestimonial, 100)} className="gap-2 cursor-pointer">
                                                 <FileText className="h-4 w-4 text-primary" />
                                                 <span>Testimonial / Certificate</span>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={handlePrintTransferCertificate} className="gap-2 cursor-pointer">
+                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintTransferCertificate, 100)} className="gap-2 cursor-pointer">
                                                 <MoveRight className="h-4 w-4 text-primary" />
                                                 <span>Transfer Certificate (TC)</span>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={handlePrintAdmissionForm} className="gap-2 cursor-pointer">
+                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintAdmissionForm, 100)} className="gap-2 cursor-pointer">
                                                 <School className="h-4 w-4 text-primary" />
                                                 <span>Admission Form (Archival)</span>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={handlePrintHonorCertificate} className="gap-2 cursor-pointer">
+                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintHonorCertificate, 100)} className="gap-2 cursor-pointer">
                                                 <Award className="h-4 w-4 text-primary" />
                                                 <span>Certificate of Merit</span>
                                             </DropdownMenuItem>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem onClick={() => handlePrintReport(selectedCategoryTab)} className="gap-2 cursor-pointer">
+                                            <DropdownMenuItem onSelect={() => setTimeout(() => handlePrintReport(selectedCategoryTab), 100)} className="gap-2 cursor-pointer">
                                                 <Printer className="h-4 w-4 text-primary" />
                                                 <span>Academic Progress Report</span>
                                             </DropdownMenuItem>

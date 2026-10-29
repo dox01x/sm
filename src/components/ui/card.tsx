@@ -62,7 +62,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("p-4 sm:p-6", className)}
+      className={cn("p-4 sm:p-6", className?.includes("p-0") && "sm:p-0", className)}
       {...props}
     />
   )

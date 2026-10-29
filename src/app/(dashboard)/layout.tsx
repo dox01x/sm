@@ -109,6 +109,11 @@ export default async function DashboardLayout({
                 </div>
             );
         }
+    } else if (AUTH_DISABLED) {
+        role = "super_admin";
+        userId = "00000000-0000-0000-0000-000000000000";
+        fullName = "Super Admin";
+        email = "admin@school.internal";
     }
 
     return (
@@ -124,7 +129,7 @@ export default async function DashboardLayout({
                 <div className="flex-1 flex flex-col min-w-0">
                     <Header />
                     <main id="main-content" className="flex-1 flex flex-col">
-                        <div className="pt-14 lg:pt-0 flex-1 flex flex-col pb-20 lg:pb-8">
+                        <div className="flex-1 flex flex-col pb-20 lg:pb-8">
                             <div className="animate-slide-up p-4 sm:p-6 lg:p-8 max-w-[1200px] w-full mx-auto flex-1">
                                 {children}
                             </div>

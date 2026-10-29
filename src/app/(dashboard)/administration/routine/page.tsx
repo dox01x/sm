@@ -109,6 +109,11 @@ export default function RoutinePage() {
     const [submitting, setSubmitting] = useState(false);
     const [conflictWarnings, setConflictWarnings] = useState<string[]>([]);
     const [reassignInfo, setReassignInfo] = useState<{ subjectName: string; from: string; to: string } | null>(null);
+    const [deleteRoutineConfirm, setDeleteRoutineConfirm] = useState<{ open: boolean; id: string | null; loading: boolean }>({
+        open: false,
+        id: null,
+        loading: false,
+    });
 
     // For teacher view editing, we need to pick class+section
     const [dialogClassId, setDialogClassId] = useState("");
@@ -136,7 +141,7 @@ export default function RoutinePage() {
                 supabase.from("teachers").select(TEACHER_COLUMNS).order("name"),
                 fetch("/api/administration/routine/settings").then((r) => r.json()),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).single(),
+                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).maybeSingle(),
                 supabase.from("sections").select(SECTION_COLUMNS),
                 supabase.from("subjects").select(SUBJECT_COLUMNS),
             ]);
@@ -306,16 +311,26 @@ export default function RoutinePage() {
         finally { setSubmitting(false); }
     };
 
-    const handleDelete = async (id: string) => {
+    const confirmDeleteRoutine = async () => {
+        if (!deleteRoutineConfirm.id) return;
+        setDeleteRoutineConfirm((prev) => ({ ...prev, loading: true }));
         try {
-            const res = await fetch(`/api/administration/routine?id=${id}`, { method: "DELETE" });
+            const res = await fetch(`/api/administration/routine?id=${deleteRoutineConfirm.id}`, { method: "DELETE" });
             const result = await res.json();
-            if (!result.success) { toast.error(result.error); return; }
-            toast.success("Deleted");
+            if (!result.success) {
+                toast.error(result.error);
+                setDeleteRoutineConfirm((prev) => ({ ...prev, loading: false }));
+                return;
+            }
+            toast.success("Period deleted");
+            setDeleteRoutineConfirm({ open: false, id: null, loading: false });
             loadRoutines();
             const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
             setAllRoutines(data || []);
-        } catch { toast.error("Failed to delete"); }
+        } catch {
+            toast.error("Failed to delete period");
+            setDeleteRoutineConfirm((prev) => ({ ...prev, loading: false }));
+        }
     };
 
     const hasConflict = (r: ClassRoutine) => {
@@ -639,8 +654,8 @@ export default function RoutinePage() {
                                                                             </>
                                                                         )}
                                                                     </div>
-                                                                    <button onClick={(e: MouseEvent) => { e.stopPropagation(); handleDelete(entry.id); }} className="delete-btn no-print">
-                                                                        <Trash size={10} strokeWidth={1.5} />
+                                                                    <button onClick={(e: MouseEvent) => { e.stopPropagation(); setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false }); }} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
+                                                                        <Trash size={12} strokeWidth={1.5} />
                                                                     </button>
                                                                 </div>
                                                             );
@@ -755,17 +770,16 @@ export default function RoutinePage() {
             <style jsx global>{`
                 .print-header { display: none; text-align: center; }
 
-                /* ── Routine Table — Premium On-Screen Design ── */
+                /* ── Routine Table — Design System Theme ── */
                 .routine-table-wrapper {
                     overflow-x: auto;
-                    border-radius: 12px;
-                    border: 1px solid hsl(var(--border));
-                    box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03);
-                    background: hsl(var(--card));
+                    border-radius: 8px;
+                    border: 1px solid var(--border);
+                    box-shadow: none;
+                    background: var(--surface);
                 }
                 .dark .routine-table-wrapper {
-                    border-color: rgba(255,255,255,0.08);
-                    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+                    border-color: var(--border);
                 }
                 .routine-table {
                     width: 100%;
@@ -774,83 +788,84 @@ export default function RoutinePage() {
                     font-size: 12px;
                 }
                 .routine-table th, .routine-table td {
-                    border-right: 1px solid hsl(var(--border));
-                    border-bottom: 1px solid hsl(var(--border));
+                    border-right: 1px solid var(--border);
+                    border-bottom: 1px solid var(--border);
                     padding: 8px 10px;
                     text-align: center;
                     vertical-align: middle;
                 }
                 .routine-table th:last-child, .routine-table td:last-child { border-right: none; }
                 .routine-table tbody tr:last-child td { border-bottom: none; }
-                .dark .routine-table th, .dark .routine-table td { border-color: rgba(255,255,255,0.06); }
+                .dark .routine-table th, .dark .routine-table td { border-color: var(--border); }
 
-                /* Header row — authoritative solid Royal Blue */
+                /* Header row — Institutional Primary Forest Green */
                 .day-header {
-                    background: #1D58D8;
-                    color: #fff;
+                    background: #155E47;
+                    color: #FFFFFF;
                     font-weight: 700;
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.06em;
                     width: 100px;
                     min-width: 100px;
-                    border-color: #1647B3 !important;
+                    border-color: #104A38 !important;
                 }
                 .period-header {
-                    background: #1D58D8;
-                    color: #fff;
+                    background: #155E47;
+                    color: #FFFFFF;
                     font-size: 11px;
                     padding: 8px 6px;
                     min-width: 110px;
-                    border-color: #1647B3 !important;
+                    border-color: #104A38 !important;
                 }
 
                 /* Day column cells */
                 .day-cell {
-                    background: #F5F8FF;
+                    background: #F1EEE7;
                     font-weight: 700;
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.04em;
                     white-space: nowrap;
-                    color: #1D58D8;
+                    color: #155E47;
                 }
-                .dark .day-cell { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+                .dark .day-cell { background: var(--surface-sunken); color: var(--foreground); }
 
                 /* Alternating row stripes */
-                .routine-table tbody tr:nth-child(even) .day-cell { background: #e5e9f0; }
-                .routine-table tbody tr:nth-child(even) .period-cell { background: hsl(var(--muted) / 0.25); }
-                .dark .routine-table tbody tr:nth-child(even) .day-cell { background: hsl(var(--muted) / 0.7); }
-                .dark .routine-table tbody tr:nth-child(even) .period-cell { background: hsl(var(--muted) / 0.15); }
+                .routine-table tbody tr:nth-child(even) .day-cell { background: #E4EFE9; }
+                .routine-table tbody tr:nth-child(even) .period-cell { background: #FAF8F3; }
+                .dark .routine-table tbody tr:nth-child(even) .day-cell { background: var(--surface-sunken); }
+                .dark .routine-table tbody tr:nth-child(even) .period-cell { background: var(--surface-sunken); }
 
                 /* Period cells */
                 .period-cell {
                     position: relative;
                     min-height: 60px;
-                    transition: all 0.2s ease;
+                    transition: all 0.15s ease;
                     cursor: pointer;
+                    background: var(--surface);
                 }
                 .period-cell.empty:hover {
-                    background: hsl(var(--accent)) !important;
-                    box-shadow: inset 0 0 0 2px hsl(var(--border));
+                    background: #FAF8F3 !important;
+                    box-shadow: inset 0 0 0 1px var(--border-strong);
                 }
                 .period-cell.filled {
-                    background: hsl(var(--accent) / 0.4);
+                    background: var(--surface);
                 }
                 .period-cell.filled:hover {
-                    background: hsl(var(--accent) / 0.7);
-                    box-shadow: inset 0 0 0 2px hsl(var(--ring));
+                    background: #E4EFE9;
+                    box-shadow: inset 0 0 0 1px #155E47;
                 }
                 .period-cell.conflict {
-                    background: hsl(0 84% 96%) !important;
-                    box-shadow: inset 0 0 0 1px hsl(0 70% 85%);
+                    background: #FBE9E6 !important;
+                    box-shadow: inset 0 0 0 1px #EBBDB6;
                 }
-                .dark .period-cell.conflict { background: hsl(0 60% 15% / 0.5) !important; }
+                .dark .period-cell.conflict { background: #FBE9E6 !important; }
                 .period-cell.warning {
-                    background: hsl(45 93% 94%) !important;
-                    box-shadow: inset 0 0 0 1px hsl(45 80% 80%);
+                    background: #FBF1DC !important;
+                    box-shadow: inset 0 0 0 1px #EBCF93;
                 }
-                .dark .period-cell.warning { background: hsl(45 60% 15% / 0.5) !important; }
+                .dark .period-cell.warning { background: #FBF1DC !important; }
 
                 /* Cell content */
                 .cell-content { position: relative; }
@@ -858,23 +873,23 @@ export default function RoutinePage() {
                     font-weight: 700;
                     font-size: 11.5px;
                     line-height: 1.3;
-                    color: hsl(var(--foreground));
+                    color: var(--foreground);
                 }
                 .teacher-name {
                     font-size: 10px;
-                    color: hsl(var(--muted-foreground));
+                    color: var(--text-muted);
                     margin-top: 2px;
                     font-weight: 500;
                 }
                 .teacher-phone {
                     font-size: 9px;
-                    color: hsl(var(--muted-foreground));
+                    color: var(--text-muted);
                     opacity: 0.65;
                     margin-top: 1px;
                 }
                 .empty-cell {
-                    color: hsl(var(--muted-foreground));
-                    opacity: 0.2;
+                    color: var(--text-muted);
+                    opacity: 0.35;
                     font-size: 14px;
                 }
 
@@ -892,10 +907,10 @@ export default function RoutinePage() {
                     transition: background 0.15s;
                 }
                 .multi-entry:hover {
-                    background: hsl(var(--accent) / 0.5);
+                    background: #E4EFE9;
                 }
                 .multi-entry-border {
-                    border-top: 1px dashed hsl(var(--border));
+                    border-top: 1px dashed var(--border);
                 }
                 .multi-entry-content {
                     cursor: pointer;
@@ -910,8 +925,8 @@ export default function RoutinePage() {
                     width: 20px;
                     height: 20px;
                     border-radius: 50%;
-                    border: 1.5px dashed hsl(var(--border));
-                    color: hsl(var(--muted-foreground));
+                    border: 1.5px dashed var(--border-strong);
+                    color: var(--text-muted);
                     background: none;
                     cursor: pointer;
                     opacity: 0;
@@ -921,9 +936,9 @@ export default function RoutinePage() {
                     opacity: 1;
                 }
                 .add-more-btn:hover {
-                    border-color: hsl(var(--ring));
-                    color: hsl(var(--foreground));
-                    background: hsl(var(--accent));
+                    border-color: #155E47;
+                    color: #155E47;
+                    background: #E4EFE9;
                 }
 
                 /* Delete button */
@@ -959,6 +974,17 @@ export default function RoutinePage() {
                 }
                 confirmLabel="Change teacher"
                 onConfirm={() => { setReassignInfo(null); void handleSave(true); }}
+            />
+
+            <ConfirmDialog
+                open={deleteRoutineConfirm.open}
+                onOpenChange={(open) => setDeleteRoutineConfirm((prev) => ({ ...prev, open }))}
+                title="Delete Timetable Period?"
+                description="Are you sure you want to remove this period from the schedule? This action cannot be undone."
+                confirmLabel="Delete Period"
+                variant="destructive"
+                loading={deleteRoutineConfirm.loading}
+                onConfirm={confirmDeleteRoutine}
             />
         </div>
     );

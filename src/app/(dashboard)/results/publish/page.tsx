@@ -11,12 +11,14 @@ import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { TableSkeleton } from "@/components/feedback/table-skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Exam } from "@/types/exam";
 
 export default function PublishResultsPage() {
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState<string | null>(null);
+  const [confirmExam, setConfirmExam] = useState<Exam | null>(null);
 
   useEffect(() => {
     loadExams();
@@ -111,7 +113,7 @@ export default function PublishResultsPage() {
                     ? "Marksheets and transcripts are currently visible."
                     : "Scores are hidden from students."}
                 </span>
-                <Button size="sm" variant={exam.is_published ? "outline" : "default"} onClick={() => handleTogglePublish(exam)}
+                <Button size="sm" variant={exam.is_published ? "outline" : "default"} onClick={() => setConfirmExam(exam)}
  disabled={toggling === exam.id}
  >
                   {exam.is_published ? "Unpublish" : "Publish Live"}
@@ -121,6 +123,26 @@ export default function PublishResultsPage() {
           ))
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmExam !== null}
+        onOpenChange={(open) => { if (!open) setConfirmExam(null); }}
+        title={confirmExam?.is_published ? `Unpublish "${confirmExam?.name}"?` : `Publish "${confirmExam?.name}" Live?`}
+        description={
+          confirmExam?.is_published
+            ? "Scorecards, transcripts, and merit lists will be hidden from students and parents."
+            : "This will make all computed grades, GPA, and student report cards immediately accessible to students and parents."
+        }
+        confirmLabel={confirmExam?.is_published ? "Unpublish" : "Publish Live"}
+        variant={confirmExam?.is_published ? "destructive" : "default"}
+        loading={toggling !== null}
+        onConfirm={async () => {
+          if (!confirmExam) return;
+          const target = confirmExam;
+          setConfirmExam(null);
+          await handleTogglePublish(target);
+        }}
+      />
     </div>
   );
 }

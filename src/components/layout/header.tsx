@@ -242,18 +242,18 @@ export function Header() {
     const meta = getPageMeta(pathname);
 
     return (
-        <header className="hidden lg:flex bg-white border-b border-[#E3DFD6] h-[56px] px-6 items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
+        <header className="flex bg-white border-b border-[#E3DFD6] h-[56px] px-4 lg:px-6 items-center justify-between gap-3 sticky top-0 z-30 shrink-0">
             <div className="min-w-0 flex items-center gap-2">
                 {meta.category && (
                     <>
-                        <span className="text-[13px] font-medium text-[#66706B]">{meta.category}</span>
-                        <span className="text-[#CFC9BC] text-[13px]">/</span>
+                        <span className="hidden sm:inline text-[13px] font-medium text-[#66706B]">{meta.category}</span>
+                        <span className="hidden sm:inline text-[#CFC9BC] text-[13px]">/</span>
                     </>
                 )}
-                <h2 className="text-[15px] font-semibold text-[#1C2321] truncate">{meta.title}</h2>
+                <h2 className="text-[14px] sm:text-[15px] font-semibold text-[#1C2321] truncate">{meta.title}</h2>
             </div>
 
-            <div className="flex items-center gap-3 flex-1 min-w-0 justify-end">
+            <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 justify-end">
                 <SearchTrigger />
                 <NotificationPopover />
                 <UserDropdown />

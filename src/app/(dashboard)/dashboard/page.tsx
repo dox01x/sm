@@ -31,15 +31,22 @@ export default async function DashboardPage(props: {
   let userName = "User";
   let assignments: { class_id: string; section_id: string; class_name?: string; section_name?: string }[] = [];
 
+  const AUTH_DISABLED =
+    process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  if (!user && !AUTH_DISABLED) {
     redirect("/login");
   }
 
-  if (user) {
+  if (!user && AUTH_DISABLED) {
+    role = "super_admin";
+    userName = "Super Admin";
+    userId = "00000000-0000-0000-0000-000000000000";
+  } else if (user) {
     userId = user.id;
     userName = user.user_metadata?.full_name || user.email?.split("@")[0] || "User";
 

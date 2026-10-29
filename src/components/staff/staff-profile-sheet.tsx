@@ -164,10 +164,10 @@ export function StaffProfileSheet({
                             </div>
 
                             <Tabs defaultValue="overview" className="space-y-4">
-                                <TabsList className="w-full justify-start overflow-x-auto no-scrollbar bg-muted border-0 rounded-lg p-1">
-                                    <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Overview</TabsTrigger>
-                                    <TabsTrigger value="payroll" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Payroll</TabsTrigger>
-                                    <TabsTrigger value="actions" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Actions</TabsTrigger>
+                                <TabsList className="w-full justify-start overflow-x-auto no-scrollbar">
+                                    <TabsTrigger value="overview">Overview</TabsTrigger>
+                                    <TabsTrigger value="payroll">Payroll</TabsTrigger>
+                                    <TabsTrigger value="actions">Actions</TabsTrigger>
                                 </TabsList>
 
                                 <TabsContent value="overview" className="space-y-4">
