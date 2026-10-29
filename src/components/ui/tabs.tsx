@@ -47,7 +47,7 @@ function TabsTrigger({
       className={cn(
         "relative inline-flex items-center justify-center gap-2 whitespace-nowrap h-[44px] px-1 text-[15px] font-medium border-b-2 border-transparent -mb-[1px] text-[#66706B] hover:text-[#1C2321] transition-colors cursor-pointer select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
         "data-[state=active]:text-[#155E47] data-[state=active]:border-[#155E47] data-[state=active]:font-semibold",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2",
+        "focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#155E47]",
         className
       )}
       {...props}

@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { requireRole } from '@/lib/api-auth';
 import { ApiResponse } from '@/types/finance';
-import { calculateStudentOverdue, StudentOverdueResult, PaymentRecord } from '@/lib/finance/due-calculator';
+import {
+  calculateStudentOverdue,
+  calculateStudentCumulativeOverdue,
+  StudentOverdueResult,
+  StudentCumulativeOverdueResult,
+  PaymentRecord,
+} from '@/lib/finance/due-calculator';
 
 interface FeeStructureRow {
   class_name: string;
@@ -17,7 +23,7 @@ interface StudentRow {
   classes?: { name: string } | null;
 }
 
-export type OverdueItem = StudentOverdueResult;
+export type OverdueItem = StudentOverdueResult | StudentCumulativeOverdueResult;
 
 export async function GET(request: Request) {
   try {
@@ -27,15 +33,21 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const month = searchParams.get('month');
-    const year = searchParams.get('year');
+    const year = searchParams.get('year') || new Date().getFullYear().toString();
     const className = searchParams.get('class_name');
 
-    if (!month || !year) {
-      return NextResponse.json({ success: false, error: "month and year are required" }, { status: 400 });
-    }
-
-    const m = parseInt(month, 10);
+    const isAllMonths = !month || month === 'all';
+    const today = new Date();
+    const currentMonthNum = today.getMonth() + 1;
+    const m = isAllMonths ? currentMonthNum : parseInt(month, 10);
     const y = parseInt(year, 10);
+
+    if (!isAllMonths && (isNaN(m) || m < 1 || m > 12)) {
+      return NextResponse.json({ success: false, error: "Valid month (1-12) or 'all' is required" }, { status: 400 });
+    }
+    if (isNaN(y)) {
+      return NextResponse.json({ success: false, error: "Valid year is required" }, { status: 400 });
+    }
 
     // 1. Get Fee Structure for Tuition
     let feeQuery = supabase
@@ -91,20 +103,29 @@ export async function GET(request: Request) {
 
     // 4. Calculate Overdue List using unified due calculator
     const overdueList: OverdueItem[] = [];
-    const today = new Date();
 
     targetStudents.forEach((std) => {
       const scheduledFee = feeMap.get(std.class_name) || 0;
       const stdPayments = paymentsByStudent.get(std.id) || [];
-      const item = calculateStudentOverdue({
-        student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
-        className: std.class_name,
-        month: m,
-        year: y,
-        scheduledFee,
-        payments: stdPayments,
-        today,
-      });
+      const item = isAllMonths
+        ? calculateStudentCumulativeOverdue({
+            student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
+            className: std.class_name,
+            maxMonth: currentMonthNum,
+            year: y,
+            scheduledFee,
+            payments: stdPayments,
+            today,
+          })
+        : calculateStudentOverdue({
+            student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
+            className: std.class_name,
+            month: m,
+            year: y,
+            scheduledFee,
+            payments: stdPayments,
+            today,
+          });
 
       if (item) {
         overdueList.push(item);

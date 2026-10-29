@@ -51,6 +51,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -60,6 +61,12 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onCloseAutoFocus={(e) => {
+          if (typeof document !== "undefined") {
+            document.body.style.pointerEvents = "";
+          }
+          onCloseAutoFocus?.(e);
+        }}
         className={cn(
           "bg-white text-[#1C2321] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[480px] max-h-[90vh] overflow-y-auto thin-scrollbar translate-x-[-50%] translate-y-[-50%] gap-5 rounded-[12px] border border-[#E3DFD6] p-6 shadow-[0_8px_24px_rgba(28,35,33,0.14)] duration-150 outline-none",
           className
@@ -70,7 +77,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-[4px] p-1.5 text-[#66706B] transition-colors hover:text-[#1C2321] hover:bg-[#F1EEE7] focus:outline-none focus:ring-2 focus:ring-[#155E47] disabled:pointer-events-none"
+            className="absolute top-4 right-4 rounded-[4px] p-1.5 text-[#66706B] transition-colors hover:text-[#1C2321] hover:bg-[#F1EEE7] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#155E47] disabled:pointer-events-none cursor-pointer"
           >
             <XIcon size={18} strokeWidth={1.8} />
             <span className="sr-only">Close</span>

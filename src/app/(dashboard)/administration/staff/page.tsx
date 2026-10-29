@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Briefcase, Plus, Search, Eye, Pencil, Trash2 } from "lucide-react";
+import { Briefcase, Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { AddressPicker } from "@/components/common/address-picker";
@@ -169,11 +169,6 @@ export default function StaffPage() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-1">
-                                                <Button variant="ghost" size="icon-xs" onClick={() => { setSelectedStaffId(s.id); setProfileDialogOpen(true); }}
- aria-label={`View profile for ${s.name}`}
- >
-                                                    <Eye className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                                </Button>
                                                 <Button variant="ghost" size="icon-xs" onClick={() => {
  setStaffForm({
  id: s.id,

@@ -9,8 +9,6 @@ import { StudentsView } from "./_components/students-view";
 
 export const revalidate = 0;
 
-const STUDENTS_PAGE_SIZE = 25;
-
 interface StudentsPageProps {
     searchParams: Promise<{
         classId?: string;
@@ -35,8 +33,6 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
     const sp = await searchParams;
     const supabase = await createServerSupabaseClient();
 
-    const requestedPage = Number.parseInt(sp.page ?? "1", 10);
-    const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
     const searchTerm = sanitizeSearchTerm(sp.q ?? "");
 
     const [classesRes, sectionsRes, profileRes] = await Promise.all([
@@ -47,32 +43,26 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
             : Promise.resolve({ data: null }),
     ]);
 
-  const classes = (classesRes.data ?? []) as Class[];
-  const allSections = (sectionsRes.data ?? []) as Section[];
+    const classes = ((classesRes.data ?? []) as Class[]).sort((a, b) => {
+        const aVal = typeof a.numeric_value === "number" ? a.numeric_value : 999;
+        const bVal = typeof b.numeric_value === "number" ? b.numeric_value : 999;
+        return aVal - bVal;
+    });
+    const allSections = (sectionsRes.data ?? []) as Section[];
 
-  const needsSmartDefault = !sp.classId || !sp.sectionId;
-  const enrollments = needsSmartDefault
-    ? (((await supabase.from("students").select("class_id, section_id")).data ?? []) as {
-        class_id: string | null;
-        section_id: string | null;
-      }[])
-    : [];
-
-  const defaultClass =
-    classes.find((c) => enrollments.some((e) => e.class_id === c.id)) ?? classes[0] ?? null;
-  const selectedClass = sp.classId
-    ? classes.find((c) => c.id === sp.classId) ?? defaultClass
-    : defaultClass;
-  const sections = selectedClass
-    ? allSections.filter((s) => s.class_id === selectedClass.id)
-    : [];
-  const defaultSection =
-    sections.find((s) =>
-      enrollments.some((e) => e.class_id === selectedClass?.id && e.section_id === s.id),
-    ) ?? sections[0] ?? null;
-  const selectedSection = sp.sectionId
-    ? sections.find((s) => s.id === sp.sectionId) ?? defaultSection
-    : defaultSection;
+    const defaultClass = classes[0] ?? null;
+    const selectedClass = sp.classId
+        ? classes.find((c) => c.id === sp.classId) ?? defaultClass
+        : defaultClass;
+    const sections = selectedClass
+        ? allSections
+            .filter((s) => s.class_id === selectedClass.id)
+            .sort((a, b) => a.name.localeCompare(b.name))
+        : [];
+    const defaultSection = sections[0] ?? null;
+    const selectedSection = sp.sectionId
+        ? sections.find((s) => s.id === sp.sectionId) ?? defaultSection
+        : defaultSection;
 
     let students: Student[] = [];
     let totalCount = 0;
@@ -90,13 +80,16 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
             );
         }
 
-        const from = (page - 1) * STUDENTS_PAGE_SIZE;
-        const { data, count } = await query
-            .order("roll")
-            .range(from, from + STUDENTS_PAGE_SIZE - 1);
+        const { data, count } = await query.limit(1000);
 
-        students = (data ?? []) as Student[];
-        totalCount = count ?? 0;
+        const rawStudents = (data ?? []) as Student[];
+        students = rawStudents.sort((a, b) => {
+            const na = Number.parseInt(a.roll || "", 10);
+            const nb = Number.parseInt(b.roll || "", 10);
+            if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+            return (a.roll || "").localeCompare(b.roll || "", undefined, { numeric: true });
+        });
+        totalCount = count ?? students.length;
     }
 
     return (
@@ -107,8 +100,8 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
             selectedClassId={selectedClass?.id ?? ""}
             selectedSectionId={selectedSection?.id ?? ""}
             searchQuery={searchTerm}
-            page={page}
-            pageSize={STUDENTS_PAGE_SIZE}
+            page={1}
+            pageSize={Math.max(totalCount, 1)}
             totalCount={totalCount}
             students={students}
             initialProfileStudentId={

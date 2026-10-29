@@ -282,6 +282,14 @@
     font-family: var(--font-source-sans, 'Source Sans 3', sans-serif);
   }
 
+  /* Prevent browser default double outlines on form controls */
+  input:focus,
+  textarea:focus,
+  select:focus,
+  button:focus {
+    outline: none;
+  }
+
   /* Explicitly enforce Source Sans 3 across all dropdown & select menus */
   [data-slot="select-content"],
   [data-slot="select-item"],

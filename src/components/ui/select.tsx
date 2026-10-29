@@ -37,7 +37,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-full items-center justify-between gap-2 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm font-medium text-[#1C2321] transition-colors whitespace-nowrap outline-none shadow-none hover:border-[#1C2321] focus-visible:outline-none focus-visible:border-[#155E47] focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:bg-[#F1EEE7] disabled:text-[#8A918D] data-[placeholder]:text-[#66706B] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-[#66706B] [&_svg:not([class*='size-'])]:size-4 font-sans",
+        "flex w-full items-center justify-between gap-2 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm font-medium text-[#1C2321] transition-colors whitespace-nowrap outline-none shadow-none hover:border-[#1C2321] focus:outline-none focus:border-[#155E47] focus-visible:outline-none focus-visible:border-[#155E47] disabled:cursor-not-allowed disabled:bg-[#F1EEE7] disabled:text-[#8A918D] data-[placeholder]:text-[#66706B] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-[#66706B] [&_svg:not([class*='size-'])]:size-4 font-sans",
         size === "sm" ? "h-[36px] text-xs" : "h-[44px]",
         className
       )}

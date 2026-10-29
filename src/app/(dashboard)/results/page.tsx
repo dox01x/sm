@@ -495,7 +495,11 @@ export default function ResultsPage() {
     const generateCardHtml = (r: StudentRankedResult) => {
         const cn = escapeHtml(classes.find((c) => c.id === selectedClass)?.name || "");
         const sn = escapeHtml(sections.find((s) => s.id === r.student.section_id)?.name || "");
-        const en = escapeHtml(isFinal ? "Final Result" : selectedExamObj?.name || "");
+        const rawExamName = selectedExamObj?.name || "";
+        const formattedExam = rawExamName.toLowerCase().startsWith("examination:")
+            ? rawExamName
+            : `Examination: ${rawExamName}`;
+        const en = escapeHtml(isFinal ? "Final Result" : (rawExamName ? formattedExam : ""));
         const studentName = escapeHtml(r.student.name);
         const studentRoll = escapeHtml(r.student.roll);
         const schoolName = escapeHtml(schoolInfo?.name || "Academic Institution");
@@ -986,7 +990,11 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
     const handlePrintAll = () => {
         const cn = escapeHtml(classes.find((c) => c.id === selectedClass)?.name || "");
         const sn = escapeHtml(selectedSection && selectedSection !== "all" ? sections.find((s) => s.id === selectedSection)?.name : "All Sections");
-        const en = escapeHtml(isFinal ? "Final Result" : selectedExamObj?.name || "");
+        const rawExamName = selectedExamObj?.name || "";
+        const formattedExam = rawExamName.toLowerCase().startsWith("examination:")
+            ? rawExamName
+            : `Examination: ${rawExamName}`;
+        const en = escapeHtml(isFinal ? "Final Result" : (rawExamName ? formattedExam : ""));
 
         const sorted = [...filteredResults].sort((a, b) => parseInt(a.student.roll) - parseInt(b.student.roll));
 

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,12 +24,12 @@ export default function OverdueTuitionPage() {
   const [loading, setLoading] = useState(false);
   const [sendingReminders, setSendingReminders] = useState<string[]>([]);
 
+  const searchParams = useSearchParams();
   const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
 
-  const [selectedClass, setSelectedClass] = useState('all');
-  const [month, setMonth] = useState(currentMonth.toString());
-  const [year, setYear] = useState(currentYear.toString());
+  const [selectedClass, setSelectedClass] = useState(searchParams.get('class_name') || 'all');
+  const [month, setMonth] = useState(searchParams.get('month') || 'all');
+  const [year, setYear] = useState(searchParams.get('year') || currentYear.toString());
 
   const supabase = createClient();
 
@@ -41,7 +42,7 @@ export default function OverdueTuitionPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loadOverdue = async () => {
+  const loadOverdue = useCallback(async () => {
     if (!month || !year) { toast.error("Month and year are required"); return; }
     setLoading(true);
     try {
@@ -56,13 +57,12 @@ export default function OverdueTuitionPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [month, year, selectedClass]);
 
   // Auto-run the query on first load so the dashboard link lands on real data.
   useEffect(() => {
     void loadOverdue();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadOverdue]);
 
   const sendReminder = async (studentId: string, outstanding: number) => {
     if (!studentId) return;
@@ -74,7 +74,7 @@ export default function OverdueTuitionPage() {
         body: JSON.stringify({
           studentId,
           outstanding,
-          monthName: getMonthName(Number(month))
+          monthName: month === 'all' ? 'All Months' : getMonthName(Number(month))
         })
       });
       const data = await res.json();
@@ -118,6 +118,7 @@ export default function OverdueTuitionPage() {
             <Select value={month} onValueChange={setMonth}>
               <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
               <SelectContent className="border-border rounded-lg shadow-md">
+                <SelectItem value="all" className="rounded-md font-medium">All Months (All-Time)</SelectItem>
                 {Array.from({length: 12}, (_, i) => i + 1).map(m => (
                   <SelectItem key={m} value={m.toString()} className="rounded-md font-medium">{getMonthName(m)}</SelectItem>
                 ))}
@@ -159,26 +160,26 @@ export default function OverdueTuitionPage() {
             <div className="text-center py-16 text-muted-foreground">
               <AlertTriangle size={48} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
               <p className="font-bold">No overdue students found</p>
-              <p className="text-xs font-bold text-muted-foreground/60 mt-1">Click &quot;Search&quot; to check for overdue fees</p>
+              <p className="text-xs text-muted-foreground mt-1">All student accounts are currently up to date for this selection.</p>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
-                  <TableHead className=" tracking-widest ">Student</TableHead>
-                  <TableHead className=" tracking-widest ">Class</TableHead>
-                  <TableHead className=" tracking-widest text-right">Due</TableHead>
-                  <TableHead className=" tracking-widest text-right">Paid</TableHead>
-                  <TableHead className=" tracking-widest text-right">Outstanding</TableHead>
-                  <TableHead className=" tracking-widest text-right">Days</TableHead>
+                  <TableHead className="tracking-widest">Student</TableHead>
+                  <TableHead className="tracking-widest">Class</TableHead>
+                  <TableHead className="tracking-widest text-right">Due</TableHead>
+                  <TableHead className="tracking-widest text-right">Paid</TableHead>
+                  <TableHead className="tracking-widest text-right">Outstanding</TableHead>
+                  <TableHead className="tracking-widest text-right">Days</TableHead>
                   <TableHead className="w-48"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {overdueList.map(item => (
-                  <TableRow key={item.student_info?.id || Math.random()} className="border-border hover:bg-muted/30">
+                {overdueList.map((item, idx) => (
+                  <TableRow key={item.student_info?.id || item.student_id || `overdue-row-${idx}`} className="border-border hover:bg-muted/30">
                     <TableCell>
-                      <p className="font-bold text-sm text-foreground">{item.student_info?.name}</p>
+                      <p className="font-bold text-sm text-foreground">{item.student_info?.name || 'Unknown Student'}</p>
                       <p className="text-[10px] font-bold text-muted-foreground/60">Roll: {item.student_info?.roll || 'N/A'}</p>
                     </TableCell>
                     <TableCell>
@@ -186,9 +187,9 @@ export default function OverdueTuitionPage() {
                     </TableCell>
                     <TableCell className="text-right font-mono font-bold text-foreground text-sm">{formatTaka(item.amount_due)}</TableCell>
                     <TableCell className="text-right font-mono font-bold text-muted-foreground text-sm">{formatTaka(item.amount_paid)}</TableCell>
-                    <TableCell className="text-right font-mono font-semibold text-red-600 text-sm">{formatTaka(item.outstanding)}</TableCell>
+                    <TableCell className="text-right font-mono font-semibold text-destructive text-sm">{formatTaka(item.outstanding)}</TableCell>
                     <TableCell className="text-right">
-                      <Badge variant="outline" className={`border-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+                      <Badge variant="outline" className={`border-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-[#FBE9E6] text-[#A32D22]' : 'bg-[#FBF1DC] text-[#7A4F00]'}`}>
                         {item.days_overdue}d
                       </Badge>
                     </TableCell>

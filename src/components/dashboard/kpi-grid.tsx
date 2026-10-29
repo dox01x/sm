@@ -96,8 +96,8 @@ export function KpiGrid({
         value: dueVal,
         prefix: "BDT ",
         icon: AlertCircle,
-        href: "/finance/tuition/overdue",
-        subLabel: "Defaulter fee balance",
+        href: "/finance/tuition/overdue?month=all",
+        subLabel: "All-time tuition balance",
       }
     );
   } else if (role === "accountant") {
@@ -127,8 +127,8 @@ export function KpiGrid({
         value: dueVal,
         prefix: "BDT ",
         icon: AlertCircle,
-        href: "/finance/tuition/overdue",
-        subLabel: "Unpaid tuition balance",
+        href: "/finance/tuition/overdue?month=all",
+        subLabel: "All-time unpaid balance",
       },
       {
         id: "kpi-students-acc",

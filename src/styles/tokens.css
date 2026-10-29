@@ -51,7 +51,7 @@
   --danger-solid-hover: #962E24;
 
   /* ---------- Focus & Overlay ---------- */
-  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #155E47;
+  --focus-ring: 0 0 0 1px #155E47;
   --overlay:    rgba(28, 35, 33, 0.45);
 
   /* ---------- Typography Families: Source Sans 3 across all modules & print materials ---------- */

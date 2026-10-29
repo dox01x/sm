@@ -179,14 +179,14 @@ async function runDashboardIntegrationTests() {
   assert.strictEqual(sevenDayFinance.collectionTrend.length, 7, "7-day collection trend should have exactly 7 continuous date points");
   console.log("✔ Continuous 7-day time series timeline verification passed.");
 
-  // 7. Test Class-wise Outstanding Due Calculation
-  // Expected: Class 8 (2 students * 2000 = 4000 expected, paid: 2000 cash + 1500 online = 3500, due = 500)
-  // Expected: Class 9 (1 student * 2500 = 2500 expected, paid: 0 (void excluded), due = 2500)
+  // 7. Test Class-wise Outstanding Due Calculation: Cumulative all-time due up to current month (August = 8)
+  // Expected: Class 8 (2 students * 2000 * 8 = 32000 expected, s1 paid 2000 -> 14000 due, s2 paid 1500 -> 14500 due, total 28500)
+  // Expected: Class 9 (1 student * 2500 * 8 = 20000 expected, paid: 0 (void excluded), due = 20000)
   const class8Due = sevenDayFinance.dueByClass.find((d) => d.className === "Class 8");
   const class9Due = sevenDayFinance.dueByClass.find((d) => d.className === "Class 9");
-  assert.strictEqual(class8Due?.due, 500, "Class 8 due should be 500");
-  assert.strictEqual(class9Due?.due, 2500, "Class 9 due should be 2500");
-  assert.strictEqual(sevenDayFinance.totalOutstandingDue, 3000, "Total outstanding due should be 3000");
+  assert.strictEqual(class8Due?.due, 28500, "Class 8 due should be 28500");
+  assert.strictEqual(class9Due?.due, 20000, "Class 9 due should be 20000");
+  assert.strictEqual(sevenDayFinance.totalOutstandingDue, 48500, "Total outstanding due should be 48500");
   console.log("✔ Class-wise due calculations & partial payment math verified.");
 
   // 8. Test Zero Attendance Handling When No Attendance Taken Today (Zero Fake Data)

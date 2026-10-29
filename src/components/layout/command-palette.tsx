@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import {
     Search,
     Loader2,
+    X,
     GraduationCap,
     User,
     School,
@@ -292,7 +293,7 @@ export function CommandPalette() {
     return (
         <>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl overflow-hidden" aria-describedby={undefined} >
+                <DialogContent showCloseButton={false} className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl overflow-hidden" aria-describedby={undefined} >
                     <DialogHeader className="sr-only">
                         <DialogTitle>Command palette</DialogTitle>
                         <DialogDescription>
@@ -320,9 +321,15 @@ export function CommandPalette() {
                         />
                         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />}
                         {!loading && (
-                            <kbd className="pointer-events-none select-none rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shrink-0">
-                                Esc
-                            </kbd>
+                            <button
+                                type="button"
+                                onClick={() => setOpen(false)}
+                                title="Close"
+                                aria-label="Close search"
+                                className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
                         )}
                     </div>
 
@@ -404,19 +411,6 @@ export function CommandPalette() {
                             </div>
                         ))}
                     </div>
-
-                    {/* Footer hints */}
-                    <div className="hidden sm:flex items-center gap-4 border-t border-border bg-muted/40 px-4 py-2 text-[11px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5">
-                            <kbd className="rounded border border-border bg-background px-1 font-sans">↑↓</kbd> navigate
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                            <kbd className="rounded border border-border bg-background px-1 font-sans">↵</kbd> open
-                        </span>
-                        <span className="ml-auto inline-flex items-center gap-1.5">
-                            <kbd className="rounded border border-border bg-background px-1 font-sans">⌘K</kbd> toggle
-                        </span>
-                    </div>
                 </DialogContent>
             </Dialog>
 
@@ -462,7 +456,7 @@ export function SearchTrigger({ className }: { className?: string }) {
             className={cn(
                 "flex h-[40px] w-64 xl:w-80 max-w-[320px] items-center gap-2 rounded-[6px] border border-[#CFC9BC] bg-white px-3 text-[14px] text-[#66706B]",
                 "transition-colors hover:border-[#1C2321] hover:text-[#1C2321]",
-                "focus-visible:outline-none focus-visible:border-[#155E47] focus-visible:ring-2 focus-visible:ring-[#155E47] focus-visible:ring-offset-2",
+                "focus:outline-none focus:border-[#155E47] focus-visible:outline-none focus-visible:border-[#155E47]",
                 className
             )}
         >
@@ -482,7 +476,7 @@ export function MobileSearchTrigger() {
             type="button"
             onClick={openCommandPalette}
             aria-label="Search"
-            className="flex h-[40px] w-[40px] items-center justify-center rounded-[6px] text-[#66706B] transition-colors hover:bg-[#F1EEE7] hover:text-[#1C2321] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E47]"
+            className="flex h-[40px] w-[40px] items-center justify-center rounded-[6px] text-[#66706B] transition-colors hover:bg-[#F1EEE7] hover:text-[#1C2321] focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#155E47]"
         >
             <Search size={18} strokeWidth={1.8} aria-hidden />
         </button>

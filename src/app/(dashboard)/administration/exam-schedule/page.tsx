@@ -596,7 +596,7 @@ export default function ExamSchedulePage() {
                 <div className="grid gap-1.5">
                     <Label className="text-xs text-muted-foreground">Exam</Label>
                     <Select value={selectedExam} onValueChange={(v) => setSelectedExam(v)}>
-                        <SelectTrigger className="w-[200px]"><SelectValue placeholder="Select Exam" /></SelectTrigger>
+                        <SelectTrigger className="w-[200px] h-9 text-sm"><SelectValue placeholder="Select Exam" /></SelectTrigger>
                         <SelectContent>{exams.map((e) => (<SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>))}</SelectContent>
                     </Select>
                 </div>
@@ -604,26 +604,26 @@ export default function ExamSchedulePage() {
                     <>
                         <div className="grid gap-1.5">
                             <Label className="text-xs text-muted-foreground">Shift</Label>
-                            <div className="flex gap-1.5">
+                            <div className="flex items-center gap-1.5">
                                 <Select value={selectedShiftId} onValueChange={setSelectedShiftId}>
-                                    <SelectTrigger className="w-[180px]"><SelectValue placeholder="Select Shift" /></SelectTrigger>
+                                    <SelectTrigger className="w-[180px] h-9 text-sm"><SelectValue placeholder="Select Shift" /></SelectTrigger>
                                     <SelectContent>
                                         {shifts.map((s) => (
                                             <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <Button variant="outline" size="icon" className="h-9 w-9" onClick={openAddShift} title="Add Shift">
+                                <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={openAddShift} title="Add Shift">
                                     <Plus size={16} strokeWidth={1.5} />
                                 </Button>
                                 {selectedShift && (
-                                    <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
+                                    <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
                                         <Pencil className="h-3.5 w-3.5" />
                                     </Button>
                                 )}
                             </div>
                         </div>
-                        <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 h-9">
+                        <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 h-9 shrink-0">
                             <CalendarPlus className="h-4 w-4" /> Dates ({examDates.length})
                         </Button>
                     </>
@@ -645,8 +645,8 @@ export default function ExamSchedulePage() {
                         {schoolInfo?.email && `Email: ${schoolInfo.email}`}
                     </p>
                 )}
-                <div style={{ borderTop: "2px solid #1a365d", marginTop: 8, paddingTop: 6 }}>
-                    <p style={{ fontSize: 15, fontWeight: 700, color: "#1a365d" }}>{examName}</p>
+                <div style={{ borderTop: "2px solid #155E47", marginTop: 8, paddingTop: 6 }}>
+                    <p style={{ fontSize: 15, fontWeight: 700, color: "#155E47" }}>{examName}</p>
                     {selectedShift && (
                         <p style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>
                             {getShiftDisplayName(selectedShift)} — Time: {formatTime12(selectedShift.start_time)} to {formatTime12(selectedShift.end_time)}
@@ -958,27 +958,29 @@ export default function ExamSchedulePage() {
             {/* Styles */}
             <style jsx global>{`
                 .print-header { display: none; text-align: center; }
-                .routine-table-wrapper { overflow-x: auto; border-radius: 8px; border: 1px solid #cbd5e0; }
-                .dark .routine-table-wrapper { border-color: #4a5568; }
+                .routine-table-wrapper { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: none; background: var(--surface); }
+                .dark .routine-table-wrapper { border-color: var(--border); }
                 .routine-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
                 .routine-table th, .routine-table td {
-                    border-right: 1px solid #cbd5e0;
-                    border-bottom: 1px solid #cbd5e0;
+                    border-right: 1px solid var(--border);
+                    border-bottom: 1px solid var(--border);
                     padding: 6px 8px;
                     text-align: center;
                     vertical-align: middle;
                 }
                 .routine-table th:last-child, .routine-table td:last-child { border-right: none; }
                 .routine-table tbody tr:last-child td { border-bottom: none; }
-                .dark .routine-table th, .dark .routine-table td { border-color: #4a5568; }
-                .day-header { background: #1a365d; color: #fff; font-weight: 700; font-size: 11px; text-transform: uppercase; }
-                .period-header { background: #1a365d; color: #fff; font-size: 11px; padding: 6px 4px; }
-                .day-cell { background: #f0f4ff; font-weight: 600; font-size: 11px; white-space: nowrap; }
-                .dark .day-cell { background: hsl(var(--muted)); }
-                .period-cell { position: relative; min-height: 45px; transition: background-color 0.15s; }
-                .period-cell.empty:hover { background: hsl(var(--accent)); }
-                .period-cell.filled { background: hsl(var(--accent) / 0.5); }
-                .period-cell.filled:hover { background: hsl(var(--accent)); }
+                .dark .routine-table th, .dark .routine-table td { border-color: var(--border); }
+                .day-header { background: #155E47; color: #fff; font-weight: 700; font-size: 11px; text-transform: uppercase; border-color: #104A38 !important; }
+                .period-header { background: #155E47; color: #fff; font-size: 11px; padding: 6px 4px; border-color: #104A38 !important; }
+                .day-cell { background: #F1EEE7; color: #155E47; font-weight: 600; font-size: 11px; white-space: nowrap; }
+                .routine-table tbody tr:nth-child(even) .day-cell { background: #E4EFE9; }
+                .routine-table tbody tr:nth-child(even) .period-cell { background: #FAF8F3; }
+                .dark .day-cell { background: var(--surface-sunken); color: var(--foreground); }
+                .period-cell { position: relative; min-height: 45px; transition: background-color 0.15s; background: var(--surface); }
+                .period-cell.empty:hover { background: #FAF8F3; }
+                .period-cell.filled { background: var(--surface); }
+                .period-cell.filled:hover { background: #E4EFE9; }
                 .cell-content { position: relative; }
                 .subject-name { font-weight: 600; font-size: 12px; line-height: 1.3; color: hsl(var(--foreground)); }
                 .empty-cell { color: hsl(var(--muted-foreground)); opacity: 0.3; font-size: 14px; }
@@ -1038,7 +1040,7 @@ export default function ExamSchedulePage() {
 
                 /* Instructions — no border */
                 .instructions-list { margin-top: 8px; padding: 8px 0; }
-                .instructions-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #1a365d; }
+                .instructions-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #155E47; }
                 .dark .instructions-title { color: hsl(var(--foreground)); }
                 .instructions-bullets { list-style: none; padding: 0; margin: 0; }
                 .instructions-bullets li {
@@ -1049,7 +1051,7 @@ export default function ExamSchedulePage() {
                     font-size: 12px;
                     line-height: 1.5;
                 }
-                .instruction-number { font-weight: 600; min-width: 18px; color: #1a365d; }
+                .instruction-number { font-weight: 600; min-width: 18px; color: #155E47; }
                 .dark .instruction-number { color: hsl(var(--muted-foreground)); }
                 .instruction-text { flex: 1; }
                 .instruction-actions { display: flex; gap: 2px; margin-left: 8px; }

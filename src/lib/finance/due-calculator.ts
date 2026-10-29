@@ -38,6 +38,9 @@ export interface PaymentRecord {
   id?: string;
   student_id?: string;
   year?: number | string | null;
+  month?: number | string | null;
+  fee_type?: string | null;
+  payment_date?: string | null;
   amount_due?: number | string | null;
   amount_paid?: number | string | null;
   fine?: number | string | null;
@@ -99,7 +102,14 @@ export function computeStudentPaymentSummary(
       arrears = roundCurrency(arrears + remaining);
     }
 
-    const details = Array.isArray(p.fee_details) ? p.fee_details : [];
+    const effectiveYear = Number(p.year) || (p.payment_date ? new Date(p.payment_date).getUTCFullYear() : targetYear);
+    const effectiveMonth = p.month ? Number(p.month) : (p.payment_date ? new Date(p.payment_date).getUTCMonth() + 1 : undefined);
+
+    const details: FeeDetailItem[] = Array.isArray(p.fee_details) && p.fee_details.length > 0
+      ? p.fee_details
+      : effectiveMonth
+        ? [{ type: p.fee_type || 'tuition', month: effectiveMonth, year: effectiveYear, amount: p.amount_paid }]
+        : [];
 
     // Subtract any arrears items that were paid in this transaction
     for (const fd of details) {
@@ -193,7 +203,14 @@ export function calculateStudentOverdue({
 
   let alreadyPaid = 0;
   for (const p of activePayments) {
-    const details = Array.isArray(p.fee_details) ? p.fee_details : [];
+    const effectiveYear = Number(p.year) || (p.payment_date ? new Date(p.payment_date).getUTCFullYear() : year);
+    const effectiveMonth = p.month ? Number(p.month) : (p.payment_date ? new Date(p.payment_date).getUTCMonth() + 1 : undefined);
+
+    const details: FeeDetailItem[] = Array.isArray(p.fee_details) && p.fee_details.length > 0
+      ? p.fee_details
+      : effectiveMonth
+        ? [{ type: p.fee_type || 'tuition', month: effectiveMonth, year: effectiveYear, amount: p.amount_paid }]
+        : [];
     for (const fd of details) {
       if (fd.type === 'arrears') continue;
       const fdYear = Number(fd.year) || Number(p.year);
@@ -226,5 +243,93 @@ export function calculateStudentOverdue({
     amount_paid: alreadyPaid,
     outstanding,
     days_overdue,
+  };
+}
+
+export interface CumulativeOverdueCalculationParams {
+  student: { id: string; name: string; roll?: string | null; phone?: string | null };
+  className: string;
+  maxMonth?: number;
+  year: number;
+  scheduledFee: number;
+  payments: PaymentRecord[];
+  today?: Date;
+  dueDayOfMonth?: number;
+}
+
+export interface StudentCumulativeOverdueResult {
+  student_info: { id: string; name: string; roll: string | null; phone: string | null };
+  class_name: string;
+  month: number | string;
+  year: number;
+  amount_due: number;
+  amount_paid: number;
+  outstanding: number;
+  days_overdue: number;
+  unpaid_months?: number[];
+}
+
+/**
+ * Calculates cumulative all-time overdue details for a single student up to a specified month.
+ * Default maxMonth is the current month.
+ */
+export function calculateStudentCumulativeOverdue({
+  student,
+  className,
+  maxMonth,
+  year,
+  scheduledFee,
+  payments,
+  today = new Date(),
+  dueDayOfMonth = 10,
+}: CumulativeOverdueCalculationParams): StudentCumulativeOverdueResult | null {
+  const activePayments = (payments || []).filter((p) => !isPaymentVoid(p));
+  const effectiveMaxMonth = Math.max(1, Math.min(12, maxMonth ?? (today.getMonth() + 1)));
+
+  const summary = computeStudentPaymentSummary(activePayments, scheduledFee, year);
+
+  let totalOutstanding = 0;
+  let totalPaid = 0;
+  const unpaidMonths: number[] = [];
+
+  for (let m = 1; m <= effectiveMaxMonth; m++) {
+    if (summary.paidMonths.includes(m)) {
+      totalPaid = roundCurrency(totalPaid + scheduledFee);
+    } else if (summary.partiallyPaidMonths[m]) {
+      const part = summary.partiallyPaidMonths[m];
+      totalPaid = roundCurrency(totalPaid + part.paid);
+      totalOutstanding = roundCurrency(totalOutstanding + part.remaining);
+      unpaidMonths.push(m);
+    } else {
+      totalOutstanding = roundCurrency(totalOutstanding + scheduledFee);
+      unpaidMonths.push(m);
+    }
+  }
+
+  totalOutstanding = roundCurrency(totalOutstanding + summary.totalArrears);
+  const totalDue = roundCurrency(scheduledFee * effectiveMaxMonth + summary.totalArrears);
+
+  if (totalOutstanding <= 0) return null;
+
+  const earliestMonth = unpaidMonths.length > 0 ? unpaidMonths[0] : effectiveMaxMonth;
+  const dueDate = new Date(year, earliestMonth - 1, dueDayOfMonth);
+  const diffTime = today.getTime() - dueDate.getTime();
+  const days_overdue = diffTime > 0 ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
+
+  return {
+    student_info: {
+      id: student.id,
+      name: student.name,
+      roll: student.roll || null,
+      phone: student.phone || null,
+    },
+    class_name: className,
+    month: "all",
+    year,
+    amount_due: totalDue,
+    amount_paid: totalPaid,
+    outstanding: totalOutstanding,
+    days_overdue,
+    unpaid_months: unpaidMonths,
   };
 }

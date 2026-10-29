@@ -121,6 +121,7 @@ export function normalizePhoneNumber(phone: string): string {
  */
 export function printHtml(html: string) {
   if (typeof window === "undefined") return;
+  if (typeof document !== "undefined") document.body.style.pointerEvents = "";
   const iframe = document.createElement("iframe");
   iframe.style.position = "fixed";
   iframe.style.top = "-10000px";
@@ -165,9 +166,11 @@ export function printHtml(html: string) {
         win.focus();
         win.print();
       } finally {
+        if (typeof document !== "undefined") document.body.style.pointerEvents = "";
         setTimeout(() => {
           if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 1000);
+          if (typeof document !== "undefined") document.body.style.pointerEvents = "";
+        }, 500);
       }
     };
 
