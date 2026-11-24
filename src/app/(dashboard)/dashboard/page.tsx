@@ -1,10 +1,11 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { AccessDeniedToast } from "./_components/access-denied-toast";
-import { PromotionBanner } from "./_components/promotion-banner";
-import { DashboardView } from "@/components/dashboard/dashboard-view";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
+import { filterDisplayClasses } from "@/lib/class-normalization";
 import {
   calculateDateRangeBounds,
+  fetchStudentRoster,
   getStudentMetrics,
   getStaffMetrics,
   getAttendanceMetrics,
@@ -12,90 +13,94 @@ import {
   getAcademicMetrics,
   getActivityFeed,
   getAttentionAlerts,
+  type ClassOptionRow,
+  type DateRangePreset,
   type DashboardFilters,
   type UserRoleContext,
 } from "@/lib/dashboard/dashboard-service";
-import type { UserRole } from "@/lib/rbac";
+import { AccessDeniedToast } from "./_components/access-denied-toast";
+import { PromotionBanner } from "./_components/promotion-banner";
+import { DashboardView } from "@/components/dashboard/dashboard-view";
+import { isNavItemVisible } from "@/lib/rbac";
 
-export const revalidate = 0; // Dynamic real-time server rendering
+export const revalidate = 0;
+
+const VALID_DATE_RANGE_PRESETS = new Set<DateRangePreset>([
+  "today",
+  "yesterday",
+  "7d",
+  "30d",
+  "this_week",
+  "this_month",
+  "prev_month",
+  "this_year",
+  "custom",
+]);
+
+function resolveRangePreset(
+  raw: string | string[] | undefined
+): DateRangePreset {
+  if (
+    typeof raw === "string" &&
+    VALID_DATE_RANGE_PRESETS.has(raw as DateRangePreset)
+  ) {
+    return raw as DateRangePreset;
+  }
+  return "30d";
+}
 
 export default async function DashboardPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const searchParams = await props.searchParams;
-  const supabase = await createServerSupabaseClient();
+  const [searchParams, userCtx, supabase] = await Promise.all([
+    props.searchParams,
+    getAuthenticatedUserContext(),
+    createServerSupabaseClient(),
+  ]);
 
-  // 1. Resolve User & Role — least privilege defaults, never assume admin.
-  let role: UserRole = "class_teacher";
-  let userId = "";
-  let userName = "User";
-  let assignments: { class_id: string; section_id: string; class_name?: string; section_name?: string }[] = [];
-
-  const AUTH_DISABLED =
-    process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user && !AUTH_DISABLED) {
+  if (!userCtx.user && !userCtx.isAuthBypassed) {
     redirect("/login");
   }
 
-  if (!user && AUTH_DISABLED) {
-    role = "super_admin";
-    userName = "Super Admin";
-    userId = "00000000-0000-0000-0000-000000000000";
-  } else if (user) {
-    userId = user.id;
-    userName = user.user_metadata?.full_name || user.email?.split("@")[0] || "User";
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, full_name")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.role) {
-      role = profile.role as UserRole;
-    }
-    if (profile?.full_name) {
-      userName = profile.full_name;
-    }
-
-    if (role === "class_teacher") {
-      const { data: assignmentData } = await supabase
-        .from("class_teacher_assignments")
-        .select("class_id, section_id, classes(name), sections(name)")
-        .eq("user_id", user.id);
-
-      if (assignmentData) {
-        assignments = assignmentData.map((a) => ({
-          class_id: a.class_id,
-          section_id: a.section_id,
-          class_name: a.classes?.name,
-          section_name: a.sections?.name,
-        }));
-      }
-    }
-  }
-
   const roleContext: UserRoleContext = {
-    role,
-    userId,
-    assignedClasses: assignments,
+    role: userCtx.role,
+    userId: userCtx.userId,
+    assignedClasses: userCtx.teacherAssignments,
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const range = (typeof searchParams.range === "string" ? searchParams.range : "30d") as any;
-  const classId = typeof searchParams.classId === "string" ? searchParams.classId : undefined;
+  const range = resolveRangePreset(searchParams.range);
+  const classId =
+    typeof searchParams.classId === "string" && searchParams.classId.trim()
+      ? searchParams.classId.trim()
+      : undefined;
   const filters: DashboardFilters = { range, classId };
   const bounds = calculateDateRangeBounds(range);
 
-  // 2. Fetch Initial Server Data
+  // Share a single student roster and classes scan across dashboard widgets
+  const sharedStudentRosterPromise = fetchStudentRoster(
+    supabase,
+    filters,
+    roleContext
+  );
+  const unfilteredRosterPromise = classId
+    ? fetchStudentRoster(supabase, { range }, roleContext)
+    : sharedStudentRosterPromise;
+
+  const classesPromise = (async (): Promise<ClassOptionRow[]> => {
+    const res = await supabase
+      .from("classes")
+      .select("id, name, numeric_value")
+      .order("numeric_value");
+    if (res.error) {
+      console.error("[DashboardPage] classes fetch error:", res.error);
+    }
+    return (res.data || []) as ClassOptionRow[];
+  })();
+
   const [
     schoolInfoRes,
-    classesRes,
+    rawClasses,
+    unfilteredRoster,
     studentMetrics,
     staffMetrics,
     attendanceMetrics,
@@ -105,17 +110,44 @@ export default async function DashboardPage(props: {
   ] = await Promise.all([
     supabase
       .from("school_info")
-      .select("name, address, phone, email, logo_url, current_academic_year, established_year")
+      .select(
+        "name, address, phone, email, logo_url, current_academic_year, established_year"
+      )
       .limit(1)
       .maybeSingle(),
-    supabase.from("classes").select("id, name, numeric_value").order("numeric_value"),
-    getStudentMetrics(supabase, filters, roleContext),
+    classesPromise,
+    unfilteredRosterPromise,
+    getStudentMetrics(
+      supabase,
+      filters,
+      roleContext,
+      sharedStudentRosterPromise,
+      classesPromise
+    ),
     getStaffMetrics(supabase),
     getAttendanceMetrics(supabase, bounds, filters, roleContext),
-    getFinanceMetrics(supabase, bounds, filters, roleContext),
+    getFinanceMetrics(
+      supabase,
+      bounds,
+      filters,
+      roleContext,
+      sharedStudentRosterPromise
+    ),
     getAcademicMetrics(supabase, bounds, roleContext),
     getActivityFeed(supabase, roleContext, 8),
   ]);
+
+  if (schoolInfoRes.error) {
+    console.error("[DashboardPage] school_info fetch error:", schoolInfoRes.error);
+  }
+
+  const classCountMap = new Map<string, number>();
+  for (const stu of unfilteredRoster) {
+    if (stu.class_id) {
+      classCountMap.set(stu.class_id, (classCountMap.get(stu.class_id) ?? 0) + 1);
+    }
+  }
+  const displayClasses = filterDisplayClasses(rawClasses, classCountMap);
 
   const attentionAlerts = await getAttentionAlerts(
     supabase,
@@ -132,8 +164,11 @@ export default async function DashboardPage(props: {
       assignedClasses: roleContext.assignedClasses || [],
     },
     school: schoolInfoRes.data,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    classes: (classesRes.data || []) as any[],
+    classes: displayClasses.map((c) => ({
+      id: c.id,
+      name: c.name,
+      numeric_value: c.numeric_value ?? 0,
+    })),
     dateBounds: {
       preset: range,
       startDate: bounds.current.startDateStr,
@@ -150,13 +185,27 @@ export default async function DashboardPage(props: {
 
   return (
     <div className="space-y-6">
-      <AccessDeniedToast />
-      <PromotionBanner academicYear={schoolInfoRes.data?.current_academic_year} />
-      <DashboardView
-        initialData={initialData}
-        role={role}
-        userName={userName}
-      />
+      <Suspense fallback={null}>
+        <AccessDeniedToast />
+      </Suspense>
+      {isNavItemVisible(userCtx.role, "/promotion") && (
+        <PromotionBanner
+          academicYear={schoolInfoRes.data?.current_academic_year}
+        />
+      )}
+      <Suspense
+        fallback={
+          <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+            Loading dashboard...
+          </div>
+        }
+      >
+        <DashboardView
+          initialData={initialData}
+          role={userCtx.role}
+          userName={userCtx.userName}
+        />
+      </Suspense>
     </div>
   );
 }

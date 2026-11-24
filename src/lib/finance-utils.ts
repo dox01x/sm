@@ -1,4 +1,11 @@
-import { SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+type RpcCapableClient = {
+  rpc: (
+    fn: string,
+    args?: Record<string, unknown>
+  ) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+};
 
 /**
  * Rounds monetary amounts to 2 decimal places safely, avoiding JS floating point drift.
@@ -10,14 +17,61 @@ export function roundCurrency(amount: number | string | null | undefined): numbe
 }
 
 /**
+ * Generates an atomic document number via Postgres `next_document_number` RPC when available.
+ */
+async function tryNextDocumentNumberRpc(
+  supabase: SupabaseClient,
+  prefix: string,
+  year: number,
+  pad: number = 6
+): Promise<string | null> {
+  try {
+    const { data, error } = await (supabase as unknown as RpcCapableClient).rpc(
+      'next_document_number',
+      {
+        p_prefix: prefix,
+        p_year: year,
+        p_pad: pad,
+      }
+    );
+    if (!error && typeof data === 'string' && data.trim().length > 0) {
+      return data.trim();
+    }
+  } catch {
+    // RPC may not be deployed yet — fall back safely below.
+  }
+  return null;
+}
+
+function generateRandomSerialToken(): string {
+  const raw =
+    typeof globalThis !== 'undefined' &&
+    globalThis.crypto &&
+    typeof globalThis.crypto.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID().replace(/-/g, '')
+      : `${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
+  return raw.slice(0, 8).toUpperCase();
+}
+
+/**
+ * Generates an alphanumeric non-colliding fallback suffix that will never be
+ * parsed as a sequential integer watermark.
+ */
+function buildNonWatermarkFallback(prefixWithYear: string): string {
+  return `${prefixWithYear}R${generateRandomSerialToken()}`;
+}
+
+/**
  * Generates the next receipt number for tuition payments.
  * Format: RCP-YYYY-000001
- * Uses integer parsing from existing records and high-concurrency resilience.
+ * Uses the atomic `next_document_number` RPC first, with a safe retry fallback.
  */
 export async function generateReceiptNumber(supabase: SupabaseClient, year: number): Promise<string> {
+  const rpcResult = await tryNextDocumentNumberRpc(supabase, 'RCP', year, 6);
+  if (rpcResult) return rpcResult;
+
   const prefix = `RCP-${year}-`;
 
-  // Retry up to 3 times to handle concurrent generation (TOCTOU race condition)
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const { data, error } = await supabase
@@ -25,17 +79,19 @@ export async function generateReceiptNumber(supabase: SupabaseClient, year: numb
         .select('receipt_number')
         .like('receipt_number', `${prefix}%`)
         .order('receipt_number', { ascending: false })
-        .limit(10);
+        .limit(20);
 
       if (error) {
-        console.error('Error querying max receipt number:', error);
+        console.error('Error querying max receipt number:', error.message);
       }
 
       let maxNum = 0;
-      if (data && data.length > 0) {
-        for (const row of data) {
-          if (row.receipt_number && row.receipt_number.startsWith(prefix)) {
-            const numPart = parseInt(row.receipt_number.replace(prefix, ''), 10);
+      const rows = (data || []) as Array<{ receipt_number?: string | null }>;
+      for (const row of rows) {
+        if (row.receipt_number && row.receipt_number.startsWith(prefix)) {
+          const suffix = row.receipt_number.slice(prefix.length);
+          if (/^\d+$/.test(suffix)) {
+            const numPart = parseInt(suffix, 10);
             if (!isNaN(numPart) && numPart > maxNum) {
               maxNum = numPart;
             }
@@ -44,34 +100,35 @@ export async function generateReceiptNumber(supabase: SupabaseClient, year: numb
       }
 
       const nextNum = maxNum + 1;
-      return `${prefix}${nextNum.toString().padStart(6, '0')}`;
+      return `${prefix}${nextNum.toString().padStart(6, '0')}-${generateRandomSerialToken()}`;
     } catch {
       if (attempt === 2) {
-        // Final fallback: timestamp-based identifier
-        const timeSuffix = (Date.now() % 1000000).toString().padStart(6, '0');
-        return `${prefix}${timeSuffix}`;
+        return buildNonWatermarkFallback(prefix);
       }
-      // Brief delay before retry (50–150ms jitter)
-      await new Promise(r => setTimeout(r, 50 + Math.random() * 100));
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 100));
     }
   }
-  // Unreachable, but TypeScript requires a return
-  return `${prefix}${(Date.now() % 1000000).toString().padStart(6, '0')}`;
+
+  return buildNonWatermarkFallback(prefix);
 }
 
 /**
  * Generates the next slip number for salary payments.
  * Format: SAL-YYYY-000001 (Teachers) or STF-YYYY-000001 (Staff)
+ * Uses the atomic `next_document_number` RPC first, with a safe retry fallback.
  */
 export async function generateSlipNumber(
   supabase: SupabaseClient,
   year: number,
   isStaff: boolean = false
 ): Promise<string> {
-  const prefix = isStaff ? `STF-${year}-` : `SAL-${year}-`;
+  const docPrefix = isStaff ? 'STF' : 'SAL';
+  const rpcResult = await tryNextDocumentNumberRpc(supabase, docPrefix, year, 6);
+  if (rpcResult) return rpcResult;
+
+  const prefix = `${docPrefix}-${year}-`;
   const table = isStaff ? 'staff_salary_payments' : 'salary_payments';
 
-  // Retry up to 3 times to handle concurrent generation (TOCTOU race condition)
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const { data, error } = await supabase
@@ -79,17 +136,19 @@ export async function generateSlipNumber(
         .select('slip_number')
         .like('slip_number', `${prefix}%`)
         .order('slip_number', { ascending: false })
-        .limit(10);
+        .limit(20);
 
       if (error) {
-        console.error('Error querying max slip number:', error);
+        console.error('Error querying max slip number:', error.message);
       }
 
       let maxNum = 0;
-      if (data && data.length > 0) {
-        for (const row of data) {
-          if (row.slip_number && row.slip_number.startsWith(prefix)) {
-            const numPart = parseInt(row.slip_number.replace(prefix, ''), 10);
+      const rows = (data || []) as Array<{ slip_number?: string | null }>;
+      for (const row of rows) {
+        if (row.slip_number && row.slip_number.startsWith(prefix)) {
+          const suffix = row.slip_number.slice(prefix.length);
+          if (/^\d+$/.test(suffix)) {
+            const numPart = parseInt(suffix, 10);
             if (!isNaN(numPart) && numPart > maxNum) {
               maxNum = numPart;
             }
@@ -98,21 +157,21 @@ export async function generateSlipNumber(
       }
 
       const nextNum = maxNum + 1;
-      return `${prefix}${nextNum.toString().padStart(6, '0')}`;
+      return `${prefix}${nextNum.toString().padStart(6, '0')}-${generateRandomSerialToken()}`;
     } catch {
       if (attempt === 2) {
-        const timeSuffix = (Date.now() % 1000000).toString().padStart(6, '0');
-        return `${prefix}${timeSuffix}`;
+        return buildNonWatermarkFallback(prefix);
       }
-      await new Promise(r => setTimeout(r, 50 + Math.random() * 100));
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 100));
     }
   }
-  return `${prefix}${(Date.now() % 1000000).toString().padStart(6, '0')}`;
+
+  return buildNonWatermarkFallback(prefix);
 }
 
 /**
- * Formats a number to comma-separated currency format with TK suffix.
- * e.g., 1250 -> 1,250 TK
+ * Formats a number to comma-separated currency format with BDT prefix.
+ * e.g., 1250 -> BDT 1,250
  */
 export function formatCurrency(amount: number | string | null | undefined, includeSymbol: boolean = true): string {
   const num = roundCurrency(amount);
@@ -120,7 +179,7 @@ export function formatCurrency(amount: number | string | null | undefined, inclu
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
-  return includeSymbol ? `${formatted} TK` : formatted;
+  return includeSymbol ? `BDT ${formatted}` : formatted;
 }
 
 export function formatTaka(amount: number | string | null | undefined): string {
@@ -213,24 +272,26 @@ export function calculateFine(dueDate: Date, paymentDate: Date, dailyFine: numbe
   if (paymentDate <= dueDate) {
     return 0;
   }
-  
+
   const diffTime = paymentDate.getTime() - dueDate.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
-  
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
   return diffDays * dailyFine;
 }
 
 /**
- * Canonical check if a payment record is voided.
- * Authoritative single source of truth for void state.
+ * Canonical check if a payment record is fully voided or refunded.
+ * Partial refunds remain active (not void) and are tracked separately in payment_refunds/notes.
  */
 export function isPaymentVoid(
   p: { status?: string | null; note?: string | null; void_reason?: string | null } | null | undefined
 ): boolean {
   if (!p) return false;
-  if (p.status === "void") return true;
-  if (typeof p.void_reason === "string" && p.void_reason.length > 0) return true;
-  if (typeof p.note === "string" && p.note.startsWith("[VOIDED")) return true;
+  const status = (p.status || '').toLowerCase().trim();
+  if (status === 'partially_refunded') return false;
+  if (status === 'void' || status === 'voided' || status === 'refunded') return true;
+  if (typeof p.note === 'string' && p.note.startsWith('[VOIDED')) return true;
+  if (typeof p.void_reason === 'string' && p.void_reason.trim().length > 0) return true;
   return false;
 }
 
@@ -260,4 +321,49 @@ export function getBangladeshDayBoundsUtc(dateStr: string): { startUtc: string; 
     startUtc: start.toISOString(),
     endUtc: end.toISOString(),
   };
+}
+
+/**
+ * Checks whether a Supabase RPC error indicates that the RPC function is not deployed
+ * or not registered in a mock test environment.
+ */
+export function isMissingRpcError(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  const code = err.code || '';
+  const msg = (err.message || '').toLowerCase();
+  return (
+    code === '42883' ||
+    code === 'PGRST202' ||
+    msg.includes('could not find the function') ||
+    msg.includes('does not exist') ||
+    msg.includes('unknown rpc')
+  );
+}
+
+const activeKeyLocks = new Map<string, Promise<unknown>>();
+
+/**
+ * Serializes concurrent in-process execution on a given key (e.g. student_id or payment_id).
+ * Works alongside database row locks (`FOR UPDATE`) to prevent single-instance race conditions.
+ */
+export async function withFinanceLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const previous = activeKeyLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.then(() => current, () => current);
+  activeKeyLocks.set(key, chained);
+
+  await previous.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (activeKeyLocks.get(key) === chained) {
+      activeKeyLocks.delete(key);
+    }
+  }
 }

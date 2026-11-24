@@ -1,18 +1,44 @@
+import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
+import { SSLCommerzGateway } from "@/lib/payment/gateways/sslcommerz";
 import {
   acquireIdempotencyLock,
   completeIdempotencyLock,
   releaseIdempotencyLock,
 } from "@/lib/payment/idempotency";
-import { roundCurrency } from "@/lib/finance-utils";
-import { FeeItemDetail } from "@/lib/payment/types";
+import { getMonthName, isPaymentVoid, roundCurrency } from "@/lib/finance-utils";
+import { matchesClassName } from "@/lib/class-normalization";
+import type { FeeItemDetail, PaymentInitiationResult, PaymentOrder } from "@/lib/payment/types";
+import { formatZodError, paymentCreateSchema } from "@/lib/schemas/api";
+
+interface ExistingTuitionRow {
+  id: string;
+  receipt_number: string;
+  payment_date: string | null;
+  fee_details: unknown;
+  amount_paid?: number | string | null;
+  discount?: number | string | null;
+  fine?: number | string | null;
+  status?: string | null;
+  note?: string | null;
+  void_reason?: string | null;
+}
+
+interface InitiationResponseData {
+  success: boolean;
+  order_id: string;
+  status: string;
+  gateway_payment_id?: string;
+  redirect_url?: string;
+  amount_paid?: number;
+  error?: string;
+}
 
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let authContext: any = null;
+  let authContext: (AuthContext & { role: string }) | null = null;
 
   try {
     const auth = await requireRole(["super_admin", "admin", "accountant"]);
@@ -21,31 +47,40 @@ export async function POST(request: Request) {
     const { user, supabase } = auth;
 
     idempotencyKey = request.headers.get("Idempotency-Key") || null;
-    const body = await request.json();
 
-    const {
-      student_id,
-      fee_details = [],
-      year,
-      month,
-      gateway = "counter",
-      payment_method = "cash",
-      discount = 0,
-      fine = 0,
-      note,
-      _client_redirect_url,
-    } = body;
-
-    const parsedYear = parseInt(String(year || new Date().getFullYear()), 10);
-    const parsedDiscount = roundCurrency(discount);
-    const parsedFine = roundCurrency(fine);
-
-    if (!student_id || !Array.isArray(fee_details) || fee_details.length === 0) {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
       return NextResponse.json(
-        { success: false, error: "student_id and non-empty fee_details are required" },
+        { success: false, error: "Invalid JSON request body" },
         { status: 400 }
       );
     }
+
+    const parsed = paymentCreateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: formatZodError(parsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const {
+      student_id,
+      fee_details,
+      year,
+      month,
+      gateway,
+      payment_method,
+      discount,
+      fine,
+      note,
+    } = parsed.data;
+
+    const parsedYear = year ?? new Date().getFullYear();
+    const parsedDiscount = roundCurrency(discount);
+    const parsedFine = roundCurrency(fine);
 
     // 1. Check & Acquire Idempotency Lock
     if (idempotencyKey) {
@@ -53,7 +88,7 @@ export async function POST(request: Request) {
         supabase,
         idempotencyKey,
         "payment_order_create",
-        body,
+        parsed.data,
         user.id
       );
 
@@ -77,40 +112,153 @@ export async function POST(request: Request) {
       .from("students")
       .select("id, name, roll, class_id, classes(name), sections(name)")
       .eq("id", student_id)
-      .single();
+      .maybeSingle();
 
-    if (stdErr || !student) {
+    if (stdErr) {
+      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(stdErr, "Failed to load student record") },
+        { status: 500 }
+      );
+    }
+    if (!student) {
       if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
       return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
     }
 
-    const className = (student.classes as { name?: string })?.name || "N/A";
-    const sectionName = (student.sections as { name?: string })?.name || "";
+    const classRel = student.classes as { name?: string } | null;
+    const sectionRel = student.sections as { name?: string } | null;
+    const className = classRel?.name || "N/A";
+    const sectionName = sectionRel?.name || "";
 
     // 3. Authoritative Server-Side Fee Lookup & Calculation
-    const { data: feeStructure } = await supabase
+    const { data: allYearFees } = await supabase
       .from("fee_structure")
-      .select("fee_type, amount")
-      .eq("class_name", className)
+      .select("class_name, fee_type, amount")
       .eq("academic_year", parsedYear.toString())
       .eq("is_active", true);
 
+    const exactFees = (allYearFees || []).filter(
+      (f) => f.class_name.trim().toLowerCase() === className.trim().toLowerCase()
+    );
+    const feeStructure =
+      exactFees.length > 0
+        ? exactFees
+        : (allYearFees || []).filter((f) => matchesClassName(f.class_name, className));
+
     const feeMap = new Map<string, number>();
-    (feeStructure || []).forEach((f) => {
+    feeStructure.forEach((f) => {
       feeMap.set(f.fee_type.toLowerCase().trim(), Number(f.amount));
     });
 
+    // Check existing settled tuition payments for this student & year
+    const { data: rawExistingPayments } = await supabase
+      .from("tuition_payments")
+      .select("*")
+      .eq("student_id", student_id)
+      .eq("year", parsedYear);
+
+    const existingPayments = (
+      (rawExistingPayments || []) as unknown as ExistingTuitionRow[]
+    ).filter((p) => !isPaymentVoid(p));
+
+    const cumulativePaidByKey = new Map<string, number>();
+    const paidDetailsByKey = new Map<string, { receipt: string; date: string }>();
+
+    for (const payment of existingPayments) {
+      const details = Array.isArray(payment.fee_details)
+        ? (payment.fee_details as FeeItemDetail[])
+        : [];
+      const detailsNominalTotal = details.reduce(
+        (sum, d) => roundCurrency(sum + Number(d.amount || 0)),
+        0
+      );
+      const hasAmountPaid =
+        payment.amount_paid !== undefined && payment.amount_paid !== null;
+      const effectiveSettledTotal = hasAmountPaid
+        ? roundCurrency(
+            Math.max(
+              0,
+              Number(payment.amount_paid || 0) +
+                Number(payment.discount || 0) -
+                Number(payment.fine || 0)
+            )
+          )
+        : detailsNominalTotal;
+      const allocationRatio =
+        detailsNominalTotal > 0 && effectiveSettledTotal < detailsNominalTotal
+          ? effectiveSettledTotal / detailsNominalTotal
+          : 1;
+
+      for (const fd of details) {
+        if (fd.type === "arrears") continue;
+        let key: string;
+        if (fd.month) {
+          key = `${fd.type.toLowerCase().trim()}__${fd.month}__${fd.year || parsedYear}`;
+        } else if (fd.exam_name) {
+          key = `${fd.type.toLowerCase().trim()}__${fd.exam_name.toLowerCase().trim()}__${fd.year || parsedYear}`;
+        } else {
+          key = `${fd.type.toLowerCase().trim()}__yearly__${fd.year || parsedYear}`;
+        }
+
+        const settledForItem = roundCurrency(Number(fd.amount || 0) * allocationRatio);
+        const prev = cumulativePaidByKey.get(key) || 0;
+        cumulativePaidByKey.set(key, roundCurrency(prev + settledForItem));
+        paidDetailsByKey.set(key, {
+          receipt: payment.receipt_number,
+          date: payment.payment_date
+            ? new Date(payment.payment_date).toLocaleDateString("en-GB", {
+                timeZone: "Asia/Dhaka",
+              })
+            : "previous receipt",
+        });
+      }
+    }
+
     let totalAmountDue = 0;
+    const conflicts: string[] = [];
     const validatedFeeDetails: FeeItemDetail[] = [];
 
-    for (const item of fee_details as FeeItemDetail[]) {
-      const fType = (item.type || "").toLowerCase().trim();
+    for (const item of fee_details) {
+      const fType = item.type.toLowerCase().trim();
       const scheduledRate = feeMap.get(fType);
 
-      // Enforce scheduled rate unless custom item / arrears
-      const itemRate = scheduledRate !== undefined && scheduledRate > 0 
-        ? scheduledRate 
-        : roundCurrency(item.amount);
+      let key = "";
+      let alreadyPaid = 0;
+      if (item.type !== "arrears") {
+        if (item.month) {
+          key = `${fType}__${item.month}__${item.year || parsedYear}`;
+        } else if (item.exam_name) {
+          key = `${fType}__${item.exam_name.toLowerCase().trim()}__${item.year || parsedYear}`;
+        } else {
+          key = `${fType}__yearly__${item.year || parsedYear}`;
+        }
+        alreadyPaid = cumulativePaidByKey.get(key) || 0;
+      }
+
+      if (
+        item.type !== "arrears" &&
+        scheduledRate !== undefined &&
+        scheduledRate > 0 &&
+        alreadyPaid >= scheduledRate
+      ) {
+        const detail = paidDetailsByKey.get(key);
+        const label = item.month
+          ? `${item.type} (${getMonthName(item.month)})`
+          : item.exam_name
+            ? `${item.type} (${item.exam_name})`
+            : item.type;
+        conflicts.push(
+          `${label} has already been fully paid (BDT ${alreadyPaid}) on ${detail?.date || "previous receipt"} [Receipt: ${detail?.receipt || "N/A"}]`
+        );
+        continue;
+      }
+
+      // Enforce scheduled rate (capped to remaining balance) unless custom item / arrears
+      const itemRate =
+        scheduledRate !== undefined && scheduledRate > 0
+          ? roundCurrency(Math.max(0, scheduledRate - alreadyPaid))
+          : roundCurrency(item.amount);
 
       if (itemRate <= 0) {
         if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
@@ -124,11 +272,27 @@ export async function POST(request: Request) {
       validatedFeeDetails.push({
         type: item.type,
         amount: itemRate,
-        month: item.month,
-        year: item.year || parsedYear,
-        exam_name: item.exam_name,
-        description: item.description,
+        month: item.month ?? undefined,
+        year: item.year ?? parsedYear,
+        exam_name: item.exam_name ?? undefined,
+        description: item.description ?? undefined,
       });
+
+      if (key) {
+        cumulativePaidByKey.set(key, roundCurrency(alreadyPaid + itemRate));
+      }
+    }
+
+    if (conflicts.length > 0) {
+      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Duplicate/Overpayment conflict detected:\n${conflicts.join("\n")}`,
+          conflicts,
+        },
+        { status: 409 }
+      );
     }
 
     const grossPayable = roundCurrency(totalAmountDue + parsedFine);
@@ -142,58 +306,54 @@ export async function POST(request: Request) {
 
     const netPayable = roundCurrency(grossPayable - parsedDiscount);
 
-    // 4. Generate Unique Order ID
-    const orderId = `ORD-${parsedYear}-${Date.now().toString().slice(-6)}-${Math.floor(
-      1000 + Math.random() * 9000
-    )}`;
+    // 4. Generate Collision-Free Unique Order ID via crypto.randomUUID()
+    const uniqueSuffix = randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
+    const orderId = `ORD-${parsedYear}-${uniqueSuffix}`;
 
     const feeTypes = [...new Set(validatedFeeDetails.map((f) => f.type))];
     const fee_type = feeTypes.length > 1 ? "multiple" : feeTypes[0] || "tuition";
 
     // 5. Create Payment Order Record
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const orderRecord: Record<string, any> = {
-      order_id: orderId,
-      student_id,
-      class_name: className,
-      section: sectionName,
-      amount_due: totalAmountDue,
-      amount_paid: netPayable,
-      discount: parsedDiscount,
-      fine: parsedFine,
-      currency: "BDT",
-      fee_type,
-      fee_details: validatedFeeDetails,
-      year: parsedYear,
-      month: month ? parseInt(String(month), 10) : null,
-      status: "CREATED",
-      payment_method,
-      gateway,
-      idempotency_key: idempotencyKey,
-      payer_id: user.id,
-      collected_by: user.id,
-      note: note || null,
-      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(), // 30 mins expiry
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: insertedOrder, error: insertErr } = await (supabase as any)
+    const { data: insertedRaw, error: insertErr } = await supabase
       .from("payment_orders")
-      .insert(orderRecord)
+      .insert({
+        order_id: orderId,
+        student_id,
+        class_name: className,
+        section: sectionName,
+        amount_due: totalAmountDue,
+        amount_paid: netPayable,
+        discount: parsedDiscount,
+        fine: parsedFine,
+        currency: "BDT",
+        fee_type,
+        fee_details: validatedFeeDetails as unknown as never,
+        year: parsedYear,
+        month: month ?? null,
+        status: "CREATED",
+        payment_method,
+        gateway,
+        idempotency_key: idempotencyKey,
+        payer_id: user.id,
+        collected_by: user.id,
+        note: note || null,
+        expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      })
       .select()
       .single();
 
-    if (insertErr) {
+    if (insertErr || !insertedRaw) {
       if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
       return NextResponse.json(
-        { success: false, error: insertErr.message || "Failed to create payment order" },
+        { success: false, error: sanitizeApiError(insertErr, "Failed to create payment order") },
         { status: 500 }
       );
     }
 
+    const insertedOrder = insertedRaw as unknown as PaymentOrder;
+
     // 6. Handle Gateway Session Creation if Online
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let initiationResult: any = {
+    let initiationResult: InitiationResponseData = {
       success: true,
       order_id: orderId,
       status: "CREATED",
@@ -203,25 +363,36 @@ export async function POST(request: Request) {
     if (gateway !== "counter") {
       const gatewayInfo = PaymentGatewayManager.resolveGateway(gateway);
       const origin = new URL(request.url).origin;
-      const callbackUrl = `${origin}/api/finance/payment/callback`;
+      const callbackBase = `${origin}/api/finance/payment/callback`;
+      const orderWithStudent: PaymentOrder = {
+        ...insertedOrder,
+        student_name: student.name,
+      };
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const gResult = await (gatewayInfo.adapter as any).createPayment(
-        {
-          ...insertedOrder,
-          student_name: student.name,
-        },
-        callbackUrl
-      );
+      let gResult: PaymentInitiationResult;
+      if (gatewayInfo.adapter instanceof SSLCommerzGateway) {
+        const successUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=success`;
+        const failUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=failed`;
+        const cancelUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=cancelled`;
+        const ipnUrl = `${origin}/api/finance/payment/webhook?gateway=sslcommerz`;
+        gResult = await gatewayInfo.adapter.createPayment(
+          orderWithStudent,
+          successUrl,
+          failUrl,
+          cancelUrl,
+          ipnUrl
+        );
+      } else {
+        gResult = await gatewayInfo.adapter.createPayment(orderWithStudent, callbackBase);
+      }
 
       if (gResult.success) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (supabase as any)
+        await supabase
           .from("payment_orders")
           .update({
             status: "INITIATED",
-            gateway_payment_id: gResult.gateway_payment_id,
-            gateway_response: gResult.raw_response,
+            gateway_payment_id: gResult.gateway_payment_id || null,
+            gateway_response: (gResult.raw_response ?? null) as never,
           })
           .eq("id", insertedOrder.id);
 
@@ -234,12 +405,11 @@ export async function POST(request: Request) {
           amount_paid: netPayable,
         };
       } else {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (supabase as any)
+        await supabase
           .from("payment_orders")
           .update({
             status: "FAILED",
-            failure_reason: gResult.message,
+            failure_reason: gResult.message || "Failed to initiate gateway payment",
           })
           .eq("id", insertedOrder.id);
 
@@ -266,10 +436,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json(responsePayload);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
     if (idempotencyKey && authContext?.supabase) {
       await releaseIdempotencyLock(authContext.supabase, idempotencyKey);
     }
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, "Internal server error") },
+      { status: 500 }
+    );
   }
 }

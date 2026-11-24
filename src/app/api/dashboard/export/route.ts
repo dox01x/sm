@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import {
   calculateDateRangeBounds,
   getFinanceMetrics,
@@ -9,39 +9,56 @@ import {
   type DashboardFilters,
   type UserRoleContext,
 } from "@/lib/dashboard/dashboard-service";
+import { APP_ROLES } from "@/lib/schemas/api";
 import type { UserRole } from "@/lib/rbac";
 import { csvRow } from "@/lib/csv";
 
 export const dynamic = "force-dynamic";
 
+interface ExportPaymentRow {
+  id: string;
+  receipt_number: string;
+  student_name: string | null;
+  roll: string | null;
+  class_name: string;
+  fee_type: string;
+  amount_paid: number;
+  payment_method: string | null;
+  payment_date: string | null;
+  status: string | null;
+}
+
 export async function GET(request: NextRequest) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole([...APP_ROLES]);
     if (auth instanceof NextResponse) return auth;
     const { user, supabase } = auth;
+    const role = auth.role as UserRole;
 
-    // Least-privilege default: unknown role is treated as class_teacher, never admin.
-    let role: UserRole = "class_teacher";
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.role) {
-      role = profile.role as UserRole;
+    let assignedClasses: { class_id: string; section_id: string }[] | undefined;
+    if (role === "class_teacher") {
+      const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+      if (assignErr) {
+        return NextResponse.json(
+          { success: false, error: sanitizeApiError(assignErr, "Failed to verify class assignments") },
+          { status: 500 }
+        );
+      }
+      assignedClasses = assigned;
     }
 
-    const roleContext: UserRoleContext = { role, userId: user.id };
+    const roleContext: UserRoleContext = { role, userId: user.id, assignedClasses };
 
     const { searchParams } = new URL(request.url);
     const format = searchParams.get("format") || "csv";
-    const type = searchParams.get("type") || "finance"; // 'finance' | 'due' | 'attendance' | 'transactions'
+    const type = searchParams.get("type") || "summary"; // 'summary' | 'due' | 'transactions' | 'finance'
     const range = (searchParams.get("range") || "30d") as DateRangePreset;
     const startDate = searchParams.get("startDate") || undefined;
     const endDate = searchParams.get("endDate") || undefined;
+    const classId = searchParams.get("classId") || undefined;
+    const sectionId = searchParams.get("sectionId") || undefined;
 
-    const filters: DashboardFilters = { range, startDate, endDate };
+    const filters: DashboardFilters = { range, startDate, endDate, classId, sectionId };
     const bounds = calculateDateRangeBounds(range, startDate, endDate);
 
     if (type === "transactions") {
@@ -52,11 +69,9 @@ export async function GET(request: NextRequest) {
       // PostgREST caps a single response at 1,000 rows by default. Walk all pages
       // so a large date range cannot silently truncate the exported CSV.
       const PAGE_SIZE = 1000;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const rawPayments: any[] = [];
+      const rawPayments: ExportPaymentRow[] = [];
       for (let from = 0; ; from += PAGE_SIZE) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data, error } = await (supabase as any)
+        const { data, error } = await supabase
           .from("tuition_payments")
           .select("id, receipt_number, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status")
           .gte("payment_date", bounds.current.startIso)
@@ -67,7 +82,7 @@ export async function GET(request: NextRequest) {
 
         if (error) throw error;
 
-        const page = (data || []) as Record<string, unknown>[];
+        const page = (data || []) as unknown as ExportPaymentRow[];
         rawPayments.push(...page);
         if (page.length < PAGE_SIZE) break;
       }
@@ -79,28 +94,28 @@ export async function GET(request: NextRequest) {
       }
 
       // Generate CSV
-    const headers = csvRow(["Receipt Number", "Student Name", "Roll", "Class", "Fee Type", "Amount (BDT)", "Payment Method", "Date"]);
-    const rows = payments.map((p) => csvRow([
-      p.receipt_number,
-      p.student_name || "",
-      p.roll || "",
-      p.class_name,
-      p.fee_type,
-      p.amount_paid,
-      (p.payment_method || "cash").toUpperCase(),
-      new Date(p.payment_date).toISOString().slice(0, 10),
-    ]));
+      const headers = csvRow(["Receipt Number", "Student Name", "Roll", "Class", "Fee Type", "Amount (BDT)", "Payment Method", "Date"]);
+      const rows = payments.map((p) => csvRow([
+        p.receipt_number,
+        p.student_name || "",
+        p.roll || "",
+        p.class_name,
+        p.fee_type,
+        p.amount_paid,
+        (p.payment_method || "cash").toUpperCase(),
+        p.payment_date ? new Date(p.payment_date).toISOString().slice(0, 10) : "",
+      ]));
 
-    const csvContent = [headers, ...rows].join("\n");
+      const csvContent = [headers, ...rows].join("\n");
       return new NextResponse(csvContent, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": `attachment; filename="transactions_${bounds.current.startDateStr}_to_${bounds.current.endDateStr}.csv"`,
         },
       });
-    } else if (type === "due") {
+    } else if (type === "due" || type === "finance") {
       if (role === "class_teacher" || role === "exam_controller") {
-        return NextResponse.json({ error: "Unauthorized to export dues" }, { status: 403 });
+        return NextResponse.json({ error: "Unauthorized to export financial dues" }, { status: 403 });
       }
 
       const finance = await getFinanceMetrics(supabase, bounds, filters, roleContext);
@@ -110,10 +125,10 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ success: true, data: dueList });
       }
 
-    const headers = csvRow(["Class Name", "Expected Fees (BDT)", "Collected (BDT)", "Outstanding Due (BDT)"]);
-    const rows = dueList.map((d) => csvRow([d.className, d.expected, d.collected, d.due]));
+      const headers = csvRow(["Class Name", "Expected Fees (BDT)", "Collected (BDT)", "Outstanding Due (BDT)"]);
+      const rows = dueList.map((d) => csvRow([d.className, d.expected, d.collected, d.due]));
 
-    const csvContent = [headers, ...rows].join("\n");
+      const csvContent = [headers, ...rows].join("\n");
       return new NextResponse(csvContent, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
@@ -121,10 +136,11 @@ export async function GET(request: NextRequest) {
         },
       });
     } else {
-      // General summary export
+      // General summary export: getStudentMetrics & getAttendanceMetrics fail closed (0 counts) when assignedClasses is empty
+      const canViewFinance = role !== "class_teacher" && role !== "exam_controller";
       const [students, finance, attendance] = await Promise.all([
         getStudentMetrics(supabase, filters, roleContext),
-        getFinanceMetrics(supabase, bounds, filters, roleContext),
+        canViewFinance ? getFinanceMetrics(supabase, bounds, filters, roleContext) : Promise.resolve(null),
         getAttendanceMetrics(supabase, bounds, filters, roleContext),
       ]);
 
@@ -146,7 +162,7 @@ export async function GET(request: NextRequest) {
       }
 
       const headers = ["Metric", "Value"];
-      const rows = [
+      const rows: [string, string | number][] = [
         ["Total Students", students.totalStudents],
         ["Today Attendance Rate", `${attendance.today.rate}%`],
         ["Today Present", attendance.today.present],
@@ -169,7 +185,9 @@ export async function GET(request: NextRequest) {
       });
     }
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, "Failed to export dashboard data") },
+      { status: 500 }
+    );
   }
 }

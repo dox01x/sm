@@ -4,7 +4,9 @@
 import { useEffect, useState, useMemo, useCallback, useRef, type MouseEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
-import { wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
+import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { escapeHtml } from "@/lib/utils";
 import {
     CLASS_COLUMNS,
     EXAM_COLUMNS,
@@ -22,14 +24,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarCheck, Plus, Trash2 as Trash, Printer, X, CalendarPlus, AlertCircle as WarningCircle, Bold as TextB, Italic as TextItalic, Underline as TextUnderline, Type as TextT, Layers as Stack, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
-
-interface SchoolInfo {
-    name: string;
-    address: string;
-    phone: string;
-    email: string;
-    logo_url: string;
-}
 
 interface Shift {
     id: string;
@@ -118,15 +112,14 @@ export default function ExamSchedulePage() {
     // Load initial data
     useEffect(() => {
         (async () => {
-            const [cRes, eRes, schoolRes] = await Promise.all([
+            const [cRes, eRes, cachedSchool] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).maybeSingle(),
+                getCachedSchoolInfo(),
             ]);
             setClasses(cRes.data || []);
             setExams(eRes.data || []);
-            if (schoolRes.data) setSchoolInfo(schoolRes.data as SchoolInfo);
+            if (cachedSchool) setSchoolInfo(cachedSchool);
             setLoading(false);
         })();
     }, [supabase]);
@@ -135,12 +128,10 @@ export default function ExamSchedulePage() {
     useEffect(() => {
         if (classes.length === 0) return;
         (async () => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const { data } = await (supabase as any).from("subjects").select(SUBJECT_COLUMNS).order("name");
+            const { data } = await supabase.from("subjects").select(SUBJECT_COLUMNS).order("name");
             if (data) {
                 const map: Record<string, Subject[]> = {};
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                for (const s of (data as any[])) {
+                for (const s of data) {
                     if (!map[s.class_id]) map[s.class_id] = [];
                     map[s.class_id].push(s);
                 }
@@ -202,7 +193,9 @@ export default function ExamSchedulePage() {
                             instructions: loadedInstructions,
                             selectedShiftId: initialShiftId,
                         }));
-                    } catch {}
+                    } catch (storageErr) {
+                        console.warn("[ExamSchedulePage] localStorage cache write failed:", storageErr);
+                    }
 
                     loadedExamRef.current = selectedExam;
                     return;
@@ -249,7 +242,9 @@ export default function ExamSchedulePage() {
         // Save immediately to localStorage
         try {
             localStorage.setItem(`exam_config_${selectedExam}`, JSON.stringify(config));
-        } catch {}
+        } catch (storageErr) {
+            console.warn("[ExamSchedulePage] localStorage sync failed:", storageErr);
+        }
 
         // Debounce sync to backend database
         if (saveTimeoutRef.current) {
@@ -345,10 +340,15 @@ export default function ExamSchedulePage() {
     };
 
     const removeDateWithSchedules = async (date: string) => {
-        for (const s of schedules.filter((s) => s.exam_date === date)) {
-            await supabase.from("exam_schedules").delete().eq("id", s.id);
+        const ids = schedules.filter((s) => s.exam_date === date).map((s) => s.id);
+        if (ids.length > 0) {
+            const { error } = await supabase.from("exam_schedules").delete().in("id", ids);
+            if (error) {
+                toast.error(error.message);
+                return;
+            }
         }
-        loadSchedules();
+        await loadSchedules();
         setExamDates((prev) => prev.filter((d) => d !== date));
     };
 
@@ -443,7 +443,7 @@ export default function ExamSchedulePage() {
         // Build table header cells from exam dates
         const headerCells = examDates.map((date) => {
             const { date: formatted, day } = formatDateDisplay(date);
-            return `<th class="pd-text-center"><div style="font-weight: 700; font-size: 9.5pt;">${formatted}</div><div style="font-size: 8pt; color: var(--p-ink-2); font-weight: 500;">${day}</div></th>`;
+            return `<th class="pd-text-center"><div style="font-weight: 600; font-size: 9.5pt;">${escapeHtml(formatted)}</div><div data-regular="true" style="font-size: 8pt; color: var(--p-ink-2); font-weight: 450;">${escapeHtml(day)}</div></th>`;
         }).join("");
 
         // Build table body rows
@@ -451,10 +451,10 @@ export default function ExamSchedulePage() {
             const cells = examDates.map((date) => {
                 const entries = findSchedules(cls.id, date);
                 if (entries.length === 0) return `<td class="pd-text-center" style="color: var(--p-ink-3); font-size: 11pt;">—</td>`;
-                const parts = entries.map((entry) => `<div style="font-weight: 600; font-size: 10pt; color: var(--p-ink);">${getName(subjectsByClass[cls.id] || [], entry.subject_id)}</div>`);
+                const parts = entries.map((entry) => `<div style="font-weight: 600; font-size: 10pt; color: var(--p-ink);">${escapeHtml(getName(subjectsByClass[cls.id] || [], entry.subject_id))}</div>`);
                 return `<td class="pd-text-center">${parts.join('<div style="border-top: 0.25pt dashed var(--p-hair); margin: 2mm 0;"></div>')}</td>`;
             }).join("");
-            return `<tr><td class="pd-text-center" style="font-weight: 700; width: 26mm; background-color: var(--p-fill);">${cls.name}</td>${cells}</tr>`;
+            return `<tr><td class="pd-text-center" style="font-weight: 700; width: 26mm; background-color: var(--p-fill);">${escapeHtml(cls.name)}</td>${cells}</tr>`;
         }).join("");
 
         // Build instructions HTML
@@ -462,14 +462,13 @@ export default function ExamSchedulePage() {
         if (instructions.length > 0) {
             const items = instructions.map((inst, idx) => {
                 let style = "";
-                if (inst.bold) style += "font-weight:700;";
                 if (inst.italic) style += "font-style:italic;";
                 if (inst.underline) style += "text-decoration:underline;";
-                return `<li style="font-size: 8.5pt; color: var(--p-ink-2); margin-bottom: 1mm;"><span style="font-weight: 700; color: var(--p-ink);">${idx + 1}.</span> <span style="${style}">${inst.text}</span></li>`;
+                return `<li style="font-size: 8.5pt; color: var(--p-ink-2); margin-bottom: 1mm;"><span style="color: var(--p-ink);">${idx + 1}.</span> <span style="${style}">${escapeHtml(inst.text)}</span></li>`;
             }).join("");
             instructionsHtml = `
                 <div style="margin-top: 4mm; border: 0.5pt solid var(--p-hair); background: #fafafa; padding: 2.5mm 4mm; border-radius: 2px;">
-                    <div style="font-family: var(--p-font-serif, serif); font-size: 9pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink); margin-bottom: 1.5mm;">
+                    <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink); margin-bottom: 1.5mm;">
                         Candidate Instructions
                     </div>
                     <ul style="list-style: none; padding: 0; margin: 0;">${items}</ul>
@@ -480,9 +479,7 @@ export default function ExamSchedulePage() {
         const shiftSubtitle = `${getShiftDisplayName(selectedShift)} • Time: ${formatTime12(selectedShift.start_time)} to ${formatTime12(selectedShift.end_time)}`;
 
         const bodyContent = `
-            ${renderCompactHeader(schoolInfo, {
-                rightSlotHtml: `<div class="pd-sans" style="font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Issued: ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</div>`
-            })}
+            ${renderCompactHeader(schoolInfo)}
 
             ${renderDocTitle(examName || "Examination Schedule", shiftSubtitle)}
 
@@ -547,7 +544,9 @@ export default function ExamSchedulePage() {
             }
             try {
                 localStorage.removeItem(`exam_config_${selectedExam}`);
-            } catch {}
+            } catch (storageErr) {
+                console.warn("[ExamSchedulePage] localStorage remove failed:", storageErr);
+            }
             
             setShifts([]);
             setExamDates([]);
@@ -573,7 +572,6 @@ export default function ExamSchedulePage() {
             <PageHeader
                 icon={CalendarCheck}
                 title="Exam Schedule"
-                subtitle="Create exam routines with shifts. Manage dates, classes, and print."
                 className="no-print"
                 actions={
                     <div className="flex gap-2">
@@ -593,37 +591,37 @@ export default function ExamSchedulePage() {
 
             {/* Controls Row */}
             <div className="flex items-end gap-3 flex-wrap no-print">
-                <div className="grid gap-1.5">
+                <div className="grid gap-1.5 w-full sm:w-auto">
                     <Label className="text-xs text-muted-foreground">Exam</Label>
                     <Select value={selectedExam} onValueChange={(v) => setSelectedExam(v)}>
-                        <SelectTrigger className="w-[200px] h-9 text-sm"><SelectValue placeholder="Select Exam" /></SelectTrigger>
+                        <SelectTrigger className="w-full sm:w-[200px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Exam" /></SelectTrigger>
                         <SelectContent>{exams.map((e) => (<SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>))}</SelectContent>
                     </Select>
                 </div>
                 {selectedExam && (
                     <>
-                        <div className="grid gap-1.5">
+                        <div className="grid gap-1.5 w-full sm:w-auto">
                             <Label className="text-xs text-muted-foreground">Shift</Label>
                             <div className="flex items-center gap-1.5">
                                 <Select value={selectedShiftId} onValueChange={setSelectedShiftId}>
-                                    <SelectTrigger className="w-[180px] h-9 text-sm"><SelectValue placeholder="Select Shift" /></SelectTrigger>
+                                    <SelectTrigger className="w-full sm:w-[180px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Shift" /></SelectTrigger>
                                     <SelectContent>
                                         {shifts.map((s) => (
                                             <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={openAddShift} title="Add Shift">
+                                <Button variant="outline" size="icon" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={openAddShift} title="Add Shift">
                                     <Plus size={16} strokeWidth={1.5} />
                                 </Button>
                                 {selectedShift && (
-                                    <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
+                                    <Button variant="outline" size="icon" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
                                         <Pencil className="h-3.5 w-3.5" />
                                     </Button>
                                 )}
                             </div>
                         </div>
-                        <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 h-9 shrink-0">
+                        <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 h-10 sm:h-9 shrink-0">
                             <CalendarPlus className="h-4 w-4" /> Dates ({examDates.length})
                         </Button>
                     </>
@@ -632,23 +630,21 @@ export default function ExamSchedulePage() {
 
             {/* Print Header */}
             <div className="print-header">
-                {schoolInfo?.logo_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={schoolInfo.logo_url} alt="Logo" style={{ height: 48, margin: "0 auto 6px", display: "block" }} />
+                <h2 style={{ fontSize: 22, fontWeight: 700, fontVariationSettings: '"GRAD" 200', margin: 0, lineHeight: 1.15 }}>
+                    {schoolInfo?.name || "Academic Institution"}
+                </h2>
+                {schoolInfo?.address && (
+                    <p style={{ fontSize: 12, margin: "4px 0 0" }}>{schoolInfo.address}</p>
                 )}
-                <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{schoolInfo?.name || "School Name"}</h2>
-                {schoolInfo?.address && <p style={{ fontSize: 12, margin: "2px 0" }}>{schoolInfo.address}</p>}
-                {(schoolInfo?.phone || schoolInfo?.email) && (
-                    <p style={{ fontSize: 11, margin: "2px 0", color: "#555" }}>
-                        {schoolInfo?.phone && `Phone: ${schoolInfo.phone}`}
-                        {schoolInfo?.phone && schoolInfo?.email && " | "}
-                        {schoolInfo?.email && `Email: ${schoolInfo.email}`}
+                {formatInstitutionContactLine(schoolInfo) && (
+                    <p style={{ fontSize: 11, margin: "2px 0 0", color: "#334155" }}>
+                        {formatInstitutionContactLine(schoolInfo)}
                     </p>
                 )}
-                <div style={{ borderTop: "2px solid #155E47", marginTop: 8, paddingTop: 6 }}>
-                    <p style={{ fontSize: 15, fontWeight: 700, color: "#155E47" }}>{examName}</p>
+                <div style={{ borderTop: "2px solid var(--primary)", marginTop: 8, paddingTop: 6 }}>
+                    <p data-heading="true" style={{ fontSize: 15, fontWeight: 700, fontVariationSettings: '"GRAD" 200', color: "var(--primary)" }}>{examName}</p>
                     {selectedShift && (
-                        <p style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>
+                        <p style={{ fontSize: 13, fontWeight: 450, marginTop: 2 }}>
                             {getShiftDisplayName(selectedShift)} — Time: {formatTime12(selectedShift.start_time)} to {formatTime12(selectedShift.end_time)}
                         </p>
                     )}
@@ -667,7 +663,7 @@ export default function ExamSchedulePage() {
                                     return (
                                         <th key={date} className="period-header" style={{ minWidth: 120 }}>
                                             <div>{formatted}</div>
-                                            <div style={{ fontSize: 10, opacity: 0.85, fontWeight: 400 }}>{day}</div>
+                                            <div data-regular="true" style={{ fontSize: 10, opacity: 0.85, fontWeight: 450 }}>{day}</div>
                                         </th>
                                     );
                                 })}
@@ -697,7 +693,7 @@ export default function ExamSchedulePage() {
                                                                     onClick={(e: MouseEvent) => { e.stopPropagation(); handleDeleteEntry(entry.id); }}
                                                                     className="delete-btn no-print"
                                                                 >
-                                                                    <X size={10} strokeWidth={2} className="text-red-500" />
+                                                                    <X size={10} strokeWidth={2} className="transition-colors" />
                                                                 </button>
                                                             </div>
                                                         ))}
@@ -802,7 +798,7 @@ export default function ExamSchedulePage() {
                                         <span
                                             className="instruction-text"
                                             style={{
-                                                fontWeight: inst.bold ? 700 : 400,
+                                                fontWeight: 450,
                                                 fontStyle: inst.italic ? "italic" : "normal",
                                                 textDecoration: inst.underline ? "underline" : "none",
                                             }}
@@ -866,7 +862,7 @@ export default function ExamSchedulePage() {
                                             type="checkbox"
                                             checked={shiftForm.class_ids.includes(c.id)}
                                             onChange={() => toggleShiftClass(c.id)}
-                                            className="rounded accent-[#1a365d] h-4 w-4"
+                                            className="rounded accent-primary h-5 w-5 sm:h-4 sm:w-4"
                                         />
                                         {c.name}
                                     </label>
@@ -908,7 +904,7 @@ export default function ExamSchedulePage() {
                                                 <span className="font-medium">{formatted}</span>
                                                 <span className="text-muted-foreground ml-2">({day})</span>
                                             </div>
-                                            <Button size="icon" variant="ghost" className="h-6 w-6 hover:text-destructive hover:bg-destructive/10" onClick={() => removeDate(date)}>
+                                            <Button size="icon" variant="ghost" className="h-10 w-10 sm:h-7 sm:w-7 hover:text-destructive hover:bg-destructive/10" onClick={() => removeDate(date)}>
                                                 <Trash size={12} strokeWidth={1.5} />
                                             </Button>
                                         </div>
@@ -958,7 +954,7 @@ export default function ExamSchedulePage() {
             {/* Styles */}
             <style jsx global>{`
                 .print-header { display: none; text-align: center; }
-                .routine-table-wrapper { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: none; background: var(--surface); }
+                .routine-table-wrapper { width: 100%; max-width: 100%; overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: none; background: var(--surface); }
                 .dark .routine-table-wrapper { border-color: var(--border); }
                 .routine-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
                 .routine-table th, .routine-table td {
@@ -971,19 +967,19 @@ export default function ExamSchedulePage() {
                 .routine-table th:last-child, .routine-table td:last-child { border-right: none; }
                 .routine-table tbody tr:last-child td { border-bottom: none; }
                 .dark .routine-table th, .dark .routine-table td { border-color: var(--border); }
-                .day-header { background: #155E47; color: #fff; font-weight: 700; font-size: 11px; text-transform: uppercase; border-color: #104A38 !important; }
-                .period-header { background: #155E47; color: #fff; font-size: 11px; padding: 6px 4px; border-color: #104A38 !important; }
-                .day-cell { background: #F1EEE7; color: #155E47; font-weight: 600; font-size: 11px; white-space: nowrap; }
-                .routine-table tbody tr:nth-child(even) .day-cell { background: #E4EFE9; }
-                .routine-table tbody tr:nth-child(even) .period-cell { background: #FAF8F3; }
+                .day-header { background: var(--primary); color: var(--primary-foreground); font-weight: 600; font-size: 11px; text-transform: uppercase; border-color: var(--primary) !important; }
+                .period-header { background: var(--primary); color: var(--primary-foreground); font-size: 11px; padding: 6px 4px; border-color: var(--primary) !important; }
+                .day-cell { background: var(--muted); color: var(--primary); font-weight: 450; font-size: 11px; white-space: nowrap; }
+                .routine-table tbody tr:nth-child(even) .day-cell { background: var(--muted); }
+                .routine-table tbody tr:nth-child(even) .period-cell { background: var(--card); }
                 .dark .day-cell { background: var(--surface-sunken); color: var(--foreground); }
                 .period-cell { position: relative; min-height: 45px; transition: background-color 0.15s; background: var(--surface); }
-                .period-cell.empty:hover { background: #FAF8F3; }
+                .period-cell.empty:hover { background: var(--muted); }
                 .period-cell.filled { background: var(--surface); }
-                .period-cell.filled:hover { background: #E4EFE9; }
+                .period-cell.filled:hover { background: var(--muted); }
                 .cell-content { position: relative; }
-                .subject-name { font-weight: 600; font-size: 12px; line-height: 1.3; color: hsl(var(--foreground)); }
-                .empty-cell { color: hsl(var(--muted-foreground)); opacity: 0.3; font-size: 14px; }
+                .subject-name { font-weight: 450; font-size: 12px; line-height: 1.3; color: var(--foreground); }
+                .empty-cell { color: var(--text-muted); opacity: 0.3; font-size: 14px; }
 
                 /* Multi-subject cell */
                 .multi-cell {
@@ -999,10 +995,10 @@ export default function ExamSchedulePage() {
                     transition: background 0.15s;
                 }
                 .multi-entry:hover {
-                    background: hsl(var(--accent) / 0.5);
+                    background: var(--surface-hover);
                 }
                 .multi-entry-border {
-                    border-top: 1px dashed hsl(var(--border));
+                    border-top: 1px dashed var(--border);
                 }
                 .multi-entry-content {
                     cursor: pointer;
@@ -1017,8 +1013,8 @@ export default function ExamSchedulePage() {
                     width: 20px;
                     height: 20px;
                     border-radius: 50%;
-                    border: 1.5px dashed hsl(var(--border));
-                    color: hsl(var(--muted-foreground));
+                    border: 1.5px dashed var(--border);
+                    color: var(--text-muted);
                     background: none;
                     cursor: pointer;
                     opacity: 0;
@@ -1028,20 +1024,20 @@ export default function ExamSchedulePage() {
                     opacity: 1;
                 }
                 .add-more-btn:hover {
-                    border-color: hsl(var(--ring));
-                    color: hsl(var(--foreground));
-                    background: hsl(var(--accent));
+                    border-color: var(--ring);
+                    color: var(--foreground);
+                    background: var(--surface-hover);
                 }
 
-                .delete-btn { position: absolute; top: -2px; right: -2px; opacity: 0; padding: 2px; border-radius: 4px; transition: opacity 0.15s; color: #dc2626; background: none; border: none; cursor: pointer; }
+                .delete-btn { position: absolute; top: -2px; right: -2px; opacity: 0; padding: 2px; border-radius: 4px; transition: opacity 0.15s; color: var(--danger-text); background: none; border: none; cursor: pointer; }
                 .multi-entry:hover .delete-btn { opacity: 1; }
                 .period-cell:hover .delete-btn { opacity: 1; }
-                .delete-btn:hover { color: #b91c1c; background: rgba(220, 38, 38, 0.1); }
+                .delete-btn:hover { color: var(--danger-text); background: var(--danger-bg); }
 
                 /* Instructions — no border */
                 .instructions-list { margin-top: 8px; padding: 8px 0; }
-                .instructions-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; color: #155E47; }
-                .dark .instructions-title { color: hsl(var(--foreground)); }
+                .instructions-title { font-weight: 660; font-variation-settings: "GRAD" 0; font-size: 13px; margin-bottom: 8px; color: var(--primary); }
+                .dark .instructions-title { color: var(--foreground); }
                 .instructions-bullets { list-style: none; padding: 0; margin: 0; }
                 .instructions-bullets li {
                     display: flex;
@@ -1051,21 +1047,31 @@ export default function ExamSchedulePage() {
                     font-size: 12px;
                     line-height: 1.5;
                 }
-                .instruction-number { font-weight: 600; min-width: 18px; color: #155E47; }
-                .dark .instruction-number { color: hsl(var(--muted-foreground)); }
+                .instruction-number { font-weight: 450; min-width: 18px; color: var(--primary); }
+                .dark .instruction-number { color: var(--text-muted); }
                 .instruction-text { flex: 1; }
                 .instruction-actions { display: flex; gap: 2px; margin-left: 8px; }
                 .action-btn {
                     padding: 3px;
                     border-radius: 4px;
-                    color: hsl(var(--muted-foreground));
+                    color: var(--text-muted);
                     transition: all 0.15s;
                     cursor: pointer;
                     background: none;
                     border: none;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
                 }
-                .action-btn:hover { background: hsl(var(--accent)); }
-                .action-btn.active { color: #1a365d; background: #e2e8f0; }
+                @media (max-width: 639px) {
+                    .action-btn {
+                        min-width: 36px;
+                        min-height: 36px;
+                        padding: 6px;
+                    }
+                }
+                .action-btn:hover { background: var(--surface-hover); }
+                .action-btn.active { color: var(--primary); background: var(--surface-hover); }
                 .action-btn.delete:hover { color: hsl(0 72% 50%); background: hsl(0 72% 50% / 0.1); }
             `}</style>
 

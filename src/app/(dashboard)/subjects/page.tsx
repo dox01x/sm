@@ -5,7 +5,6 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { Class, Subject } from "@/lib/database.types";
 import { getCachedClasses, getCachedSubjects, invalidateMasterCache } from "@/lib/cache/master-data-cache";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +60,7 @@ export default function SubjectsPage() {
     const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
     const [form, setForm] = useState(defaultSubject);
     const [saving, setSaving] = useState(false);
-    const [confirmState, setConfirmState] = useState<{ open: boolean; title: string; description: string; onConfirm: () => void }>({ open: false, title: "", description: "", onConfirm: () => {} });
+    const [confirmState, setConfirmState] = useState<{ open: boolean; title: string; description: string; onConfirm: () => void }>({ open: false, title: "", description: "", onConfirm: () => { } });
     const supabase = useMemo(() => createClient(), []);
 
     const fetchClasses = useCallback(async () => {
@@ -220,16 +219,15 @@ export default function SubjectsPage() {
             <PageHeader
                 icon={BookOpen}
                 title="Subjects"
-                subtitle="Configure subject curriculum, full marks, pass marks, and evaluation components."
                 actions={
                     <Button onClick={() => {
- setEditingSubject(null);
- setForm(defaultSubject);
- setDialogOpen(true);
- }}
- disabled={!selectedClass}
- className="gap-2 shadow-xs"
- >
+                        setEditingSubject(null);
+                        setForm(defaultSubject);
+                        setDialogOpen(true);
+                    }}
+                        disabled={!selectedClass}
+                        className="gap-2 shadow-xs"
+                    >
                         <Plus size={16} strokeWidth={2} />
                         Add Subject
                     </Button>
@@ -237,7 +235,7 @@ export default function SubjectsPage() {
             />
 
             {/* Class Funnel Selector */}
-            <div className="bg-surface rounded-lg border border-border p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap">
+            <div className="bg-card rounded-lg border border-border p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                     <Layers size={18} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
                     <div>
@@ -250,7 +248,7 @@ export default function SubjectsPage() {
 
                 <div className="w-full sm:w-64">
                     <Select value={selectedClass} onValueChange={setSelectedClass}>
-                        <SelectTrigger className="w-full bg-background border-border text-sm">
+                        <SelectTrigger className="w-full text-sm">
                             <SelectValue placeholder="Choose class" />
                         </SelectTrigger>
                         <SelectContent>
@@ -277,8 +275,8 @@ export default function SubjectsPage() {
                             <div className="space-y-1.5">
                                 <Label htmlFor="subject-name">Subject Name *</Label>
                                 <Input id="subject-name" placeholder="e.g., Mathematics, General Science" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
- required
- />
+                                    required
+                                />
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -298,7 +296,7 @@ export default function SubjectsPage() {
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="optional-switch">Subject Type</Label>
-                                    <div className="flex h-9 items-center justify-between px-3 rounded-lg border border-input bg-transparent">
+                                    <div className="flex h-[44px] items-center justify-between px-3 rounded-[var(--r-md)] border border-border-strong bg-card">
                                         <Label htmlFor="optional-switch" className="text-xs font-medium cursor-pointer text-foreground">
                                             Optional Subject
                                         </Label>
@@ -315,14 +313,14 @@ export default function SubjectsPage() {
                                 <div className="space-y-1.5">
                                     <Label htmlFor="full-marks">Full Marks *</Label>
                                     <Input id="full-marks" type="number" value={form.full_marks} onChange={(e) => setForm({ ...form, full_marks: parseInt(e.target.value) || 0 })}
- required
- />
+                                        required
+                                    />
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="pass-marks">Pass Marks *</Label>
                                     <Input id="pass-marks" type="number" value={form.pass_marks} onChange={(e) => setForm({ ...form, pass_marks: parseInt(e.target.value) || 0 })}
- required
- />
+                                        required
+                                    />
                                 </div>
                             </div>
 
@@ -344,41 +342,41 @@ export default function SubjectsPage() {
                                                 checked={form.has_theory}
                                                 onCheckedChange={(c) => setForm({ ...form, has_theory: c })}
                                             />
-                                             <span className="text-xs font-medium text-foreground">Theory Written</span>
-                                         </div>
-                                         {form.has_theory && (
-                                             <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.theory_marks} onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
- />
-                                         )}
-                                     </div>
+                                            <span className="text-xs font-medium text-foreground">Theory Written</span>
+                                        </div>
+                                        {form.has_theory && (
+                                            <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.theory_marks} onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
+                                            />
+                                        )}
+                                    </div>
 
-                                     <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
-                                         <div className="flex items-center gap-2.5">
-                                             <Switch
-                                                 checked={form.has_mcq}
-                                                 onCheckedChange={(c) => setForm({ ...form, has_mcq: c })}
-                                             />
-                                             <span className="text-xs font-medium text-foreground">MCQ (Objective)</span>
-                                         </div>
-                                         {form.has_mcq && (
-                                             <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.mcq_marks} onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
- />
-                                         )}
-                                     </div>
+                                    <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
+                                        <div className="flex items-center gap-2.5">
+                                            <Switch
+                                                checked={form.has_mcq}
+                                                onCheckedChange={(c) => setForm({ ...form, has_mcq: c })}
+                                            />
+                                            <span className="text-xs font-medium text-foreground">MCQ (Objective)</span>
+                                        </div>
+                                        {form.has_mcq && (
+                                            <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.mcq_marks} onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
+                                            />
+                                        )}
+                                    </div>
 
-                                     <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
-                                         <div className="flex items-center gap-2.5">
-                                             <Switch
-                                                 checked={form.has_practical}
-                                                 onCheckedChange={(c) => setForm({ ...form, has_practical: c })}
-                                             />
-                                             <span className="text-xs font-medium text-foreground">Practical / Lab</span>
-                                         </div>
-                                         {form.has_practical && (
-                                             <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.practical_marks} onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
- />
-                                         )}
-                                     </div>
+                                    <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
+                                        <div className="flex items-center gap-2.5">
+                                            <Switch
+                                                checked={form.has_practical}
+                                                onCheckedChange={(c) => setForm({ ...form, has_practical: c })}
+                                            />
+                                            <span className="text-xs font-medium text-foreground">Practical / Lab</span>
+                                        </div>
+                                        {form.has_practical && (
+                                            <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.practical_marks} onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
+                                            />
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -397,7 +395,7 @@ export default function SubjectsPage() {
 
             {/* Subject List Table */}
             {selectedClass && subjects.length > 0 && (
-                <div className="rounded-lg border border-border bg-surface overflow-hidden">
+                <div className="rounded-lg border border-border bg-card overflow-hidden">
                     <Table containerClassName="border-0 rounded-none bg-transparent">
                         <TableHeader>
                             <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
@@ -436,7 +434,7 @@ export default function SubjectsPage() {
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {subject.has_theory ? (
-                                            <span className="font-mono text-sm tabular-nums text-foreground">
+                                            <span className="font-bold tabular-nums text-foreground">
                                                 {subject.theory_marks}
                                             </span>
                                         ) : (
@@ -445,7 +443,7 @@ export default function SubjectsPage() {
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {subject.has_mcq ? (
-                                            <span className="font-mono text-sm tabular-nums text-foreground">
+                                            <span className="font-bold tabular-nums text-foreground">
                                                 {subject.mcq_marks}
                                             </span>
                                         ) : (
@@ -454,7 +452,7 @@ export default function SubjectsPage() {
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {subject.has_practical ? (
-                                            <span className="font-mono text-sm tabular-nums text-foreground">
+                                            <span className="font-bold tabular-nums text-foreground">
                                                 {subject.practical_marks}
                                             </span>
                                         ) : (
@@ -464,14 +462,14 @@ export default function SubjectsPage() {
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-1">
                                             <Button variant="ghost" size="icon-xs" onClick={() => openEdit(subject)}
- aria-label={`Edit ${subject.name}`}
- >
-                                                <Pencil className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                                aria-label={`Edit ${subject.name}`}
+                                            >
+                                                <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.75} />
                                             </Button>
-                                            <Button variant="ghost" size="icon-xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(subject)}
- aria-label={`Delete ${subject.name}`}
- >
-                                                <Trash size={14} strokeWidth={1.5} />
+                                            <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(subject)}
+                                                aria-label={`Delete ${subject.name}`}
+                                            >
+                                                <Trash size={14} strokeWidth={1.75} />
                                             </Button>
                                         </div>
                                     </TableCell>
@@ -484,7 +482,7 @@ export default function SubjectsPage() {
 
             {/* Empty State when no classes exist */}
             {classes.length === 0 && !loading && (
-                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-card">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <BookOpen className="w-10 h-10" strokeWidth={1.5} />
                     </div>
@@ -502,7 +500,7 @@ export default function SubjectsPage() {
 
             {/* Empty State */}
             {selectedClass && subjects.length === 0 && !loading && (
-                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-card">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <BookOpen className="w-10 h-10" strokeWidth={1.5} />
                     </div>

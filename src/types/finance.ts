@@ -193,7 +193,17 @@ export interface YearlyReport {
 }
 
 export interface TuitionReceiptData {
-  school: { name: string; address: string; phone: string; logo_url?: string };
+  school: {
+    name: string;
+    address: string;
+    phone: string;
+    email?: string | null;
+    established_year?: string | number | null;
+    estd?: string | number | null;
+    logo_url?: string | null;
+    website?: string | null;
+    principal_name?: string | null;
+  };
   receipt_number: string;
   student: { name: string; class_name: string; section: string; roll?: string; student_id?: string };
   fee_type: string;
@@ -213,7 +223,17 @@ export interface TuitionReceiptData {
 }
 
 export interface SalarySlipData {
-  school: { name: string; address: string; phone: string; logo_url?: string; email?: string; website?: string };
+  school: {
+    name: string;
+    address: string;
+    phone: string;
+    email?: string | null;
+    established_year?: string | number | null;
+    estd?: string | number | null;
+    logo_url?: string | null;
+    website?: string | null;
+    principal_name?: string | null;
+  };
   slip_number: string;
   staff: { name: string; designation: string; phone: string };
   month_name: string;

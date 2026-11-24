@@ -1,7 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { useDebounce } from "@/lib/hooks/use-debounce";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import {
+  filterDisplayClasses,
+  deduplicateGradingRules,
+} from "@/lib/class-normalization";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   ArrowLeft,
   BarChart2,
@@ -28,7 +37,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { csvRow } from "@/lib/csv";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -72,32 +81,42 @@ import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
 import { calculateSubjectGrade, getGradeFromGpa } from "@/lib/academic-calculator";
-import {
-  generateStudentFailureReportHtml,
-  generateSubjectDifficultyReportHtml,
-  generateComprehensiveAnalyticsReportHtml,
-  generateSubjectFailedStudentsHtml,
-  generateGpaDistributionReportHtml,
-  generateRemedialRosterReportHtml,
-  generateSectionBenchmarkReportHtml,
-  generateMeritExcellenceReportHtml,
-  generateLongitudinalGrowthReportHtml,
-  generateMarginalPassReportHtml,
-  generateDeterioratingFailuresReportHtml,
-  type PrintReportMeta,
-} from "@/lib/results-report-template";
+import type { PrintReportMeta } from "@/lib/results-report-template";
 import {
   computeComprehensiveAnalytics,
   computeLongitudinalGrowth,
   type StudentEvaluatedRecord,
   type LongitudinalGrowthAnalytics,
 } from "@/features/reports/analytics/results-analytics-engine";
-import { GpaDistributionTab } from "./_components/GpaDistributionTab";
-import { BorderlineRadarTab } from "./_components/BorderlineRadarTab";
-import { SectionBenchmarkTab } from "./_components/SectionBenchmarkTab";
-import { ComponentGapTab } from "./_components/ComponentGapTab";
-import { MeritExcellenceTab } from "./_components/MeritExcellenceTab";
-import { LongitudinalGrowthTab } from "./_components/LongitudinalGrowthTab";
+
+function AnalyticsTabSkeleton() {
+  return <Skeleton className="h-80 w-full rounded-lg" />;
+}
+
+const GpaDistributionTab = dynamic(
+  () => import("./_components/GpaDistributionTab").then((m) => m.GpaDistributionTab),
+  { loading: () => <AnalyticsTabSkeleton />, ssr: false }
+);
+const BorderlineRadarTab = dynamic(
+  () => import("./_components/BorderlineRadarTab").then((m) => m.BorderlineRadarTab),
+  { loading: () => <AnalyticsTabSkeleton />, ssr: false }
+);
+const SectionBenchmarkTab = dynamic(
+  () => import("./_components/SectionBenchmarkTab").then((m) => m.SectionBenchmarkTab),
+  { loading: () => <AnalyticsTabSkeleton />, ssr: false }
+);
+const ComponentGapTab = dynamic(
+  () => import("./_components/ComponentGapTab").then((m) => m.ComponentGapTab),
+  { loading: () => <AnalyticsTabSkeleton />, ssr: false }
+);
+const MeritExcellenceTab = dynamic(
+  () => import("./_components/MeritExcellenceTab").then((m) => m.MeritExcellenceTab),
+  { loading: () => <AnalyticsTabSkeleton />, ssr: false }
+);
+const LongitudinalGrowthTab = dynamic(
+  () => import("./_components/LongitudinalGrowthTab").then((m) => m.LongitudinalGrowthTab),
+  { loading: () => <AnalyticsTabSkeleton />, ssr: false }
+);
 import {
   getCachedClasses,
   getCachedExams,
@@ -178,6 +197,30 @@ interface ClassFailureOverview {
   termNumber?: number | null;
 }
 
+interface MarkQueryRow {
+  id: string;
+  student_id: string;
+  subject_id: string;
+  exam_id: string;
+  academic_year: string;
+  theory: number | null;
+  mcq: number | null;
+  practical: number | null;
+  total: number;
+}
+
+interface StudentCohortRow {
+  id: string;
+  name: string;
+  roll: string;
+  class_id: string;
+  section_id: string | null;
+  group_name: string | null;
+  gender: string;
+}
+
+const STUDENT_CHUNK_SIZE = 200;
+
 export default function ResultsReportsPage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -191,6 +234,7 @@ export default function ResultsReportsPage() {
   const [selectedAcademicYear, setSelectedAcademicYear] = useState<string>(
     new Date().getFullYear().toString()
   );
+  const [analyzedAcademicYear, setAnalyzedAcademicYear] = useState<string>("");
 
   const [examSubjectConfigs, setExamSubjectConfigs] = useState<ExamSubjectConfig[]>([]);
 
@@ -211,7 +255,10 @@ export default function ResultsReportsPage() {
   const [activeTab, setActiveTab] = useState<string>("subjects");
   const [subjectSearchQuery, setSubjectSearchQuery] = useState("");
   const [studentSearchQuery, setStudentSearchQuery] = useState("");
+  const debouncedSubjectSearch = useDebounce(subjectSearchQuery, 300);
+  const debouncedStudentSearch = useDebounce(studentSearchQuery, 300);
   const [studentFilter, setStudentFilter] = useState<"all" | "failed" | "passed">("all");
+  const [studentPage, setStudentPage] = useState(1);
   const [inspectingSubject, setInspectingSubject] = useState<SubjectFailureStat | null>(null);
 
   const supabase = useMemo(() => createClient(), []);
@@ -247,17 +294,37 @@ export default function ResultsReportsPage() {
     async function loadMaster() {
       try {
         setLoadingMaster(true);
-        const [cData, eData, gData, sData, cfgData] = await Promise.all([
+        const [cData, eData, gData, sData, cfgData, studentCountRes] = await Promise.all([
           getCachedClasses(),
           getCachedExams(),
           getCachedGradingRules(),
           getCachedSchoolInfo(),
           getCachedExamConfigs(),
+          fetchAllPages<{ class_id: string }>((from, to) =>
+            supabase
+              .from("students")
+              .select("class_id")
+              .order("id", { ascending: true })
+              .range(from, to) as unknown as PromiseLike<{
+              data: { class_id: string }[] | null;
+              error: PostgrestError | null;
+            }>
+          ),
         ]);
         if (cancelled) return;
-        setClasses(cData || []);
+        const classCountMap = new Map<string, number>();
+        for (const row of studentCountRes.data ?? []) {
+          if (row.class_id) {
+            classCountMap.set(row.class_id, (classCountMap.get(row.class_id) ?? 0) + 1);
+          }
+        }
+        setClasses(filterDisplayClasses(cData || [], classCountMap));
         setExams(eData || []);
-        setGradingRules(gData || []);
+        setGradingRules(
+          deduplicateGradingRules(
+            (gData || []) as unknown as Array<GradingRule & { marks_category: string }>
+          ) as unknown as GradingRule[]
+        );
         setExamSubjectConfigs(cfgData || []);
         if (sData) {
           setSchoolInfo(sData);
@@ -275,7 +342,7 @@ export default function ResultsReportsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [supabase]);
 
   // Load sections when class changes
   useEffect(() => {
@@ -302,6 +369,43 @@ export default function ResultsReportsPage() {
     };
   }, [selectedClass]);
 
+  const fetchMarksForCohort = useCallback(
+    async (
+      examIds: string[],
+      studentIds: string[],
+      yearFilter: string | null
+    ): Promise<MarkQueryRow[]> => {
+      if (examIds.length === 0 || studentIds.length === 0) return [];
+      const allRows: MarkQueryRow[] = [];
+      for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
+        const idChunk = studentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+        const { data, error } = await fetchAllPages<MarkQueryRow>((from, to) => {
+          let q = supabase
+            .from("marks")
+            .select("id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total")
+            .in("exam_id", examIds)
+            .in("student_id", idChunk)
+            .order("id", { ascending: true })
+            .range(from, to);
+          if (yearFilter && yearFilter !== "all") {
+            q = q.eq("academic_year", yearFilter);
+          }
+          return q as unknown as PromiseLike<{
+            data: MarkQueryRow[] | null;
+            error: PostgrestError | null;
+          }>;
+        });
+        if (error) throw error;
+        if (data) allRows.push(...data);
+      }
+      if (!yearFilter || yearFilter === "all") {
+        allRows.sort((a, b) => (b.academic_year || "").localeCompare(a.academic_year || ""));
+      }
+      return allRows;
+    },
+    [supabase]
+  );
+
   // Run analytical calculation for selected class & exam
   const handleAnalyze = useCallback(async () => {
     if (!selectedClass || !selectedExam) {
@@ -313,17 +417,24 @@ export default function ResultsReportsPage() {
       setAnalyzing(true);
       setAnalyzed(false);
 
-      // 1. Fetch enrolled students in the selected class/section
-      let studentQuery = supabase
-        .from("students")
-        .select("id, name, roll, class_id, section_id, group_name, gender")
-        .eq("class_id", selectedClass);
+      // 1. Fetch enrolled students in the selected class/section (paginated)
+      const { data: studentsData, error: stErr } = await fetchAllPages<StudentCohortRow>((from, to) => {
+        let studentQuery = supabase
+          .from("students")
+          .select("id, name, roll, class_id, section_id, group_name, gender")
+          .eq("class_id", selectedClass)
+          .order("id", { ascending: true })
+          .range(from, to);
 
-      if (selectedSection && selectedSection !== "all") {
-        studentQuery = studentQuery.eq("section_id", selectedSection);
-      }
+        if (selectedSection && selectedSection !== "all") {
+          studentQuery = studentQuery.eq("section_id", selectedSection);
+        }
 
-      const { data: studentsData, error: stErr } = await studentQuery;
+        return studentQuery as unknown as PromiseLike<{
+          data: StudentCohortRow[] | null;
+          error: PostgrestError | null;
+        }>;
+      });
       if (stErr) throw stErr;
 
       const students = studentsData || [];
@@ -373,23 +484,45 @@ export default function ResultsReportsPage() {
 
       const studentIds = students.map((s) => s.id);
 
-      // 3. Fetch marks recorded for these students in this exam (and paired MCT if combined)
-      const { data: marksData, error: mErr } = await supabase
-        .from("marks")
-        .select("id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total")
-        .in("exam_id", targetExamIds)
-        .eq("academic_year", selectedAcademicYear)
-        .in("student_id", studentIds)
-        .limit(5000);
+      // 3. Fetch marks recorded for these students (paginated, with All Sessions & defensive year fallback)
+      let allMarks = await fetchMarksForCohort(
+        targetExamIds,
+        studentIds,
+        selectedAcademicYear === "all" ? null : selectedAcademicYear
+      );
+      let resolvedYear = selectedAcademicYear === "all" ? "All Sessions" : selectedAcademicYear;
 
-      if (mErr) throw mErr;
-      const allMarks = marksData || [];
+      if (allMarks.length === 0 && selectedAcademicYear && selectedAcademicYear !== "all") {
+        const fallbackMarks = await fetchMarksForCohort(targetExamIds, studentIds, null);
+        if (fallbackMarks.length > 0) {
+          const years = Array.from(
+            new Set(fallbackMarks.map((m) => m.academic_year).filter(Boolean))
+          ).sort((a, b) => b.localeCompare(a));
+          const latestYear = years[0];
+          allMarks = latestYear
+            ? fallbackMarks.filter((m) => m.academic_year === latestYear)
+            : fallbackMarks;
+          resolvedYear = latestYear || selectedAcademicYear;
+          toast.info(
+            `No marks found for ${selectedAcademicYear}; loaded marks from session ${resolvedYear}.`
+          );
+        }
+      } else if (selectedAcademicYear === "all" && allMarks.length > 0) {
+        const years = Array.from(
+          new Set(allMarks.map((m) => m.academic_year).filter(Boolean))
+        ).sort((a, b) => b.localeCompare(a));
+        resolvedYear = years.length === 1 ? years[0] : years[0] || "All Sessions";
+      }
+
+      setAnalyzedAcademicYear(resolvedYear);
 
       if (allMarks.length === 0) {
         toast.info("No examination marks recorded for this selection yet.");
         setSubjectStats([]);
         setStudentFailureList([]);
         setClassOverview(null);
+        setComprehensiveAnalytics(null);
+        setEvaluatedStudentsState([]);
         setAnalyzed(true);
         return;
       }
@@ -828,16 +961,17 @@ export default function ResultsReportsPage() {
     supabase,
     sections,
     gradingRules,
+    fetchMarksForCohort,
   ]);
 
-  // Filtered subjects based on search query
+  // Filtered subjects based on debounced search query
   const filteredSubjectStats = useMemo(() => {
-    if (!subjectSearchQuery.trim()) return subjectStats;
-    const q = subjectSearchQuery.toLowerCase();
+    const q = debouncedSubjectSearch.trim().toLowerCase();
+    if (!q) return subjectStats;
     return subjectStats.filter((s) => s.subjectName.toLowerCase().includes(q));
-  }, [subjectStats, subjectSearchQuery]);
+  }, [subjectStats, debouncedSubjectSearch]);
 
-  // Filtered students based on filter & search query
+  // Filtered students based on filter & debounced search query
   const filteredStudentFailureList = useMemo(() => {
     let list = studentFailureList;
 
@@ -847,8 +981,8 @@ export default function ResultsReportsPage() {
       list = list.filter((s) => s.failedCount === 0 && s.totalSubjectsAssessed > 0);
     }
 
-    if (studentSearchQuery.trim()) {
-      const q = studentSearchQuery.toLowerCase();
+    const q = debouncedStudentSearch.trim().toLowerCase();
+    if (q) {
       list = list.filter(
         (s) =>
           s.name.toLowerCase().includes(q) ||
@@ -858,7 +992,15 @@ export default function ResultsReportsPage() {
     }
 
     return list;
-  }, [studentFailureList, studentFilter, studentSearchQuery]);
+  }, [studentFailureList, studentFilter, debouncedStudentSearch]);
+
+  const STUDENT_PAGE_SIZE = 50;
+  const totalStudentPages = Math.max(1, Math.ceil(filteredStudentFailureList.length / STUDENT_PAGE_SIZE));
+  const currentStudentPage = Math.min(studentPage, totalStudentPages);
+  const paginatedStudents = useMemo(() => {
+    const start = (currentStudentPage - 1) * STUDENT_PAGE_SIZE;
+    return filteredStudentFailureList.slice(start, start + STUDENT_PAGE_SIZE);
+  }, [filteredStudentFailureList, currentStudentPage]);
 
   // Export Analytics to CSV
   const handleExportCSV = () => {
@@ -969,7 +1111,8 @@ export default function ResultsReportsPage() {
       className: selectedClassName,
       sectionName: selectedSectionName,
       examName: rawExamName,
-      academicYear: selectedAcademicYear,
+      academicYear:
+        analyzedAcademicYear || (selectedAcademicYear === "all" ? "All Sessions" : selectedAcademicYear),
       schoolInfo,
       filterLabel,
       orientation,
@@ -977,7 +1120,7 @@ export default function ResultsReportsPage() {
   };
 
   // 1. Print Student Roster (Currently Filtered View)
-  const handlePrintCurrentStudentView = (orientation: "landscape" | "portrait" = "portrait") => {
+  const handlePrintCurrentStudentView = async (orientation: "landscape" | "portrait" = "portrait") => {
     if (!classOverview || filteredStudentFailureList.length === 0) {
       toast.error("No student records to print for the active filter.");
       return;
@@ -993,30 +1136,33 @@ export default function ResultsReportsPage() {
       filterLabel += ` [Search: "${studentSearchQuery.trim()}"]`;
     }
 
+    const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta(orientation, filterLabel);
     const html = generateStudentFailureReportHtml(filteredStudentFailureList, classOverview, meta);
     printHtml(html);
   };
 
   // 2. Print All Students (Complete Roster)
-  const handlePrintAllStudents = (orientation: "landscape" | "portrait" = "portrait") => {
+  const handlePrintAllStudents = async (orientation: "landscape" | "portrait" = "portrait") => {
     if (!classOverview || studentFailureList.length === 0) {
       toast.error("No student records available to print.");
       return;
     }
+    const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta(orientation, `All Assessed Students (${studentFailureList.length})`);
     const html = generateStudentFailureReportHtml(studentFailureList, classOverview, meta);
     printHtml(html);
   };
 
   // 3. Print Failed Students Only
-  const handlePrintFailedStudentsOnly = (orientation: "landscape" | "portrait" = "portrait") => {
+  const handlePrintFailedStudentsOnly = async (orientation: "landscape" | "portrait" = "portrait") => {
     if (!classOverview) return;
     const failedList = studentFailureList.filter((s) => s.failedCount > 0);
     if (failedList.length === 0) {
       toast.info("No failed students found for this cohort.");
       return;
     }
+    const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta(
       orientation,
       `Failed Students Remedial Roster (${failedList.length} of ${studentFailureList.length})`
@@ -1026,22 +1172,24 @@ export default function ResultsReportsPage() {
   };
 
   // 4. Print Subject Difficulty Rankings
-  const handlePrintSubjectRankings = (orientation: "landscape" | "portrait" = "portrait") => {
+  const handlePrintSubjectRankings = async (orientation: "landscape" | "portrait" = "portrait") => {
     if (!classOverview || subjectStats.length === 0) {
       toast.error("No subject statistics available to print.");
       return;
     }
+    const { generateSubjectDifficultyReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta(orientation, "Subject Difficulty Rankings");
     const html = generateSubjectDifficultyReportHtml(subjectStats, classOverview, meta);
     printHtml(html);
   };
 
   // 5. Print Comprehensive Full Analytical Report (Multi-page)
-  const handlePrintComprehensiveReport = (orientation: "landscape" | "portrait" = "portrait") => {
+  const handlePrintComprehensiveReport = async (orientation: "landscape" | "portrait" = "portrait") => {
     if (!classOverview || studentFailureList.length === 0) {
       toast.error("Cohort data is not ready to print.");
       return;
     }
+    const { generateComprehensiveAnalyticsReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta(orientation, `Comprehensive Report (${studentFailureList.length} Students)`);
     const html = generateComprehensiveAnalyticsReportHtml(
       studentFailureList,
@@ -1053,11 +1201,12 @@ export default function ResultsReportsPage() {
   };
 
   // 6. Print Specific Subject Failed Students (From Modal)
-  const handlePrintSubjectInspection = (subject: SubjectFailureStat) => {
+  const handlePrintSubjectInspection = async (subject: SubjectFailureStat) => {
     if (!classOverview || subject.failedStudents.length === 0) {
       toast.info(`No failed students to print for ${subject.subjectName}.`);
       return;
     }
+    const { generateSubjectFailedStudentsHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta(
       "portrait",
       `Subject Failed Students: ${subject.failedStudents.length}`
@@ -1067,15 +1216,16 @@ export default function ResultsReportsPage() {
   };
 
   // 7. Print GPA Distribution
-  const handlePrintGpaDistribution = () => {
+  const handlePrintGpaDistribution = async () => {
     if (!classOverview || !comprehensiveAnalytics) return;
+    const { generateGpaDistributionReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta("portrait", "Grade & GPA Distribution Analysis");
     const html = generateGpaDistributionReportHtml(comprehensiveAnalytics.gpaDistribution, classOverview, meta);
     printHtml(html);
   };
 
   // 8. Print Remedial Coaching Roster
-  const handlePrintRemedial = (
+  const handlePrintRemedial = async (
     subjectFilterName: string | null = null,
     typeFilter: "all" | "marginal_pass" | "near_fail" = "all"
   ) => {
@@ -1089,6 +1239,7 @@ export default function ResultsReportsPage() {
         : "Remedial & Borderline Intervention Roster";
 
     const fullTitle = subjectFilterName ? `${typeTitle}: ${subjectFilterName}` : typeTitle;
+    const { generateRemedialRosterReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta("portrait", fullTitle);
     const html = generateRemedialRosterReportHtml(
       comprehensiveAnalytics.borderlineRadar,
@@ -1101,23 +1252,25 @@ export default function ResultsReportsPage() {
   };
 
   // 9. Print Section Benchmark
-  const handlePrintSectionBenchmark = () => {
+  const handlePrintSectionBenchmark = async () => {
     if (!classOverview || !comprehensiveAnalytics) return;
+    const { generateSectionBenchmarkReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta("landscape", "Cross-Section Academic Comparative Benchmark");
     const html = generateSectionBenchmarkReportHtml(comprehensiveAnalytics.sectionBenchmark, classOverview, meta);
     printHtml(html);
   };
 
   // 10. Print Merit & Excellence Roster
-  const handlePrintMeritExcellence = () => {
+  const handlePrintMeritExcellence = async () => {
     if (!classOverview || !comprehensiveAnalytics) return;
+    const { generateMeritExcellenceReportHtml } = await import("@/lib/results-report-template");
     const meta = getPrintMeta("portrait", "Official Class Merit & Subject Champions Roster");
     const html = generateMeritExcellenceReportHtml(comprehensiveAnalytics.meritExcellence, classOverview, meta);
     printHtml(html);
   };
 
   // 11. Print Longitudinal Growth Roster / Marginal Pass Trajectory
-  const handlePrintLongitudinal = (
+  const handlePrintLongitudinal = async (
     mode: "roster" | "marginal" | "deteriorating" = "roster",
     orientation: "landscape" | "portrait" = "portrait"
   ) => {
@@ -1125,13 +1278,14 @@ export default function ResultsReportsPage() {
       toast.error("Longitudinal comparison is not computed yet.");
       return;
     }
+    const tpl = await import("@/lib/results-report-template");
     if (mode === "deteriorating") {
       const count = longitudinalGrowth.chronicFailureAnalytics?.deterioratedCount || 0;
       const meta = getPrintMeta(
         orientation,
         `Persistent Deteriorating Failures (Score Decreased) Report (${count} Cases)`
       );
-      const html = generateDeterioratingFailuresReportHtml(longitudinalGrowth, classOverview, meta, true);
+      const html = tpl.generateDeterioratingFailuresReportHtml(longitudinalGrowth, classOverview, meta, true);
       printHtml(html);
     } else if (mode === "marginal") {
       const count = longitudinalGrowth.marginalPassAnalytics?.totalMarginalCases || 0;
@@ -1139,14 +1293,14 @@ export default function ResultsReportsPage() {
         orientation,
         `Marginal-Pass Subject Trajectory Report (${count} Cases)`
       );
-      const html = generateMarginalPassReportHtml(longitudinalGrowth, classOverview, meta);
+      const html = tpl.generateMarginalPassReportHtml(longitudinalGrowth, classOverview, meta);
       printHtml(html);
     } else {
       const meta = getPrintMeta(
         orientation,
         `Cohort Longitudinal Progress Roster (${longitudinalGrowth.allStudents.length} Students)`
       );
-      const html = generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
+      const html = tpl.generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
       printHtml(html);
     }
   };
@@ -1171,16 +1325,26 @@ export default function ResultsReportsPage() {
       const targetCompExamIds =
         isCompCombined && compPairedMct ? [comparativeExamId, compPairedMct.id] : [comparativeExamId];
 
-      const { data: compMarksData, error: cmErr } = await supabase
-        .from("marks")
-        .select("id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total")
-        .in("exam_id", targetCompExamIds)
-        .eq("academic_year", selectedAcademicYear)
-        .in("student_id", studentIds)
-        .limit(5000);
+      const yearFilterToUse =
+        analyzedAcademicYear && analyzedAcademicYear !== "All Sessions"
+          ? analyzedAcademicYear
+          : selectedAcademicYear === "all"
+          ? null
+          : selectedAcademicYear;
 
-      if (cmErr) throw cmErr;
-      const compMarks = compMarksData || [];
+      let compMarks = await fetchMarksForCohort(targetCompExamIds, studentIds, yearFilterToUse);
+      if (compMarks.length === 0 && yearFilterToUse) {
+        const fallbackCompMarks = await fetchMarksForCohort(targetCompExamIds, studentIds, null);
+        if (fallbackCompMarks.length > 0) {
+          const years = Array.from(
+            new Set(fallbackCompMarks.map((m) => m.academic_year).filter(Boolean))
+          ).sort((a, b) => b.localeCompare(a));
+          const latestYear = years[0];
+          compMarks = latestYear
+            ? fallbackCompMarks.filter((m) => m.academic_year === latestYear)
+            : fallbackCompMarks;
+        }
+      }
 
       if (compMarks.length === 0) {
         toast.info("No marks recorded for the comparative examination.");
@@ -1344,13 +1508,14 @@ export default function ResultsReportsPage() {
     comparativeExamId,
     evaluatedStudentsState,
     selectedAcademicYear,
+    analyzedAcademicYear,
     activeSubjects,
     gradingRules,
     examSubjectConfigs,
-    supabase,
     exams,
     selectedExam,
     selectedExamObj,
+    fetchMarksForCohort,
   ]);
 
   return (
@@ -1358,12 +1523,11 @@ export default function ResultsReportsPage() {
       <PageHeader
         icon={BarChart2}
         title="Examination Result & Failure Analytics"
-        subtitle="Cohort-level subject failure rates, student failure breakdown, challenging subject identification, and vulnerable student tracking."
         actions={
           <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm" className=" gap-1.5 text-xs">
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link href="/reports">
-                <ArrowLeft className="w-3.5 h-3.5" /> All Reports
+                <ArrowLeft className="w-4 h-4" /> All Reports
               </Link>
             </Button>
             {analyzed && classOverview && (
@@ -1447,6 +1611,7 @@ export default function ResultsReportsPage() {
               value={selectedClass}
               onValueChange={(val) => {
                 setSelectedClass(val);
+                setAnalyzedAcademicYear("");
                 setAnalyzed(false);
                 setSubjectStats([]);
                 setStudentFailureList([]);
@@ -1456,7 +1621,7 @@ export default function ResultsReportsPage() {
                 setLongitudinalGrowth(null);
               }}
             >
-              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+              <SelectTrigger className="w-full text-sm font-medium">
                 <SelectValue placeholder="Select Class" />
               </SelectTrigger>
               <SelectContent>
@@ -1477,6 +1642,7 @@ export default function ResultsReportsPage() {
               value={selectedSection}
               onValueChange={(val) => {
                 setSelectedSection(val);
+                setAnalyzedAcademicYear("");
                 setAnalyzed(false);
                 setSubjectStats([]);
                 setStudentFailureList([]);
@@ -1487,7 +1653,7 @@ export default function ResultsReportsPage() {
               }}
               disabled={!selectedClass}
             >
-              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+              <SelectTrigger className="w-full text-sm font-medium">
                 <SelectValue placeholder="All Sections" />
               </SelectTrigger>
               <SelectContent>
@@ -1509,6 +1675,7 @@ export default function ResultsReportsPage() {
               value={selectedExam}
               onValueChange={(val) => {
                 setSelectedExam(val);
+                setAnalyzedAcademicYear("");
                 setAnalyzed(false);
                 setSubjectStats([]);
                 setStudentFailureList([]);
@@ -1518,7 +1685,7 @@ export default function ResultsReportsPage() {
                 setLongitudinalGrowth(null);
               }}
             >
-              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+              <SelectTrigger className="w-full text-sm font-medium">
                 <SelectValue placeholder="Select Exam" />
               </SelectTrigger>
               <SelectContent>
@@ -1539,6 +1706,7 @@ export default function ResultsReportsPage() {
               value={selectedAcademicYear}
               onValueChange={(val) => {
                 setSelectedAcademicYear(val);
+                setAnalyzedAcademicYear("");
                 setAnalyzed(false);
                 setSubjectStats([]);
                 setStudentFailureList([]);
@@ -1548,10 +1716,11 @@ export default function ResultsReportsPage() {
                 setLongitudinalGrowth(null);
               }}
             >
-              <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+              <SelectTrigger className="w-full text-sm font-medium">
                 <SelectValue placeholder="Select Year" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="all">All Sessions</SelectItem>
                 {academicYearOptions.map((year) => (
                   <SelectItem key={year} value={year}>
                     {year}
@@ -1566,7 +1735,7 @@ export default function ResultsReportsPage() {
           <p className="text-xs text-muted-foreground">
             Select a class and examination term to inspect most failed subjects and individual student failure counts.
           </p>
-          <Button onClick={handleAnalyze} disabled={!selectedClass || !selectedExam || analyzing || loadingMaster} className="gap-2 shadow-none w-full sm:w-auto h-9 text-xs rounded-md" >
+          <Button onClick={handleAnalyze} disabled={!selectedClass || !selectedExam || analyzing || loadingMaster} className="gap-2 shadow-none w-full sm:w-auto" >
             <BarChart3 className="w-4 h-4" />
             {analyzing ? "Computing Analytics..." : "Analyze Class Performance"}
           </Button>
@@ -1618,7 +1787,7 @@ export default function ResultsReportsPage() {
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold font-mono text-foreground">
+                  <span className="kpi-value text-2xl font-bold font-mono text-foreground">
                     {classOverview.totalAssessed}
                   </span>
                   <span className="text-xs text-muted-foreground">Candidates</span>
@@ -1640,7 +1809,7 @@ export default function ResultsReportsPage() {
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                     {classOverview.passedAllCount}
                   </span>
                   <Badge variant="secondary" className="font-semibold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -1664,7 +1833,7 @@ export default function ResultsReportsPage() {
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                  <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
                     {classOverview.failedAnyCount}
                   </span>
                   <Badge variant="destructive" className="font-semibold text-[11px] bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
@@ -1702,39 +1871,39 @@ export default function ResultsReportsPage() {
           </div>
 
           {/* Main Analytical Views Tabs */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-            <div className="border-b border-border/80 pb-3 overflow-x-auto no-scrollbar">
-              <TabsList className="bg-muted/60 p-1 rounded-lg inline-flex w-max">
-                <TabsTrigger value="subjects" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <BookOpen className="w-3.5 h-3.5" />
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+            <div className="w-full overflow-x-auto no-scrollbar">
+              <TabsList className="w-max justify-start">
+                <TabsTrigger value="subjects" className="gap-2">
+                  <BookOpen className="h-4 w-4" strokeWidth={1.5} />
                   Subject Difficulty ({subjectStats.length})
                 </TabsTrigger>
-                <TabsTrigger value="students" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <GraduationCap className="w-3.5 h-3.5" />
+                <TabsTrigger value="students" className="gap-2">
+                  <GraduationCap className="h-4 w-4" strokeWidth={1.5} />
                   Student Breakdown ({studentFailureList.length})
                 </TabsTrigger>
-                <TabsTrigger value="distribution" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <BarChart3 className="w-3.5 h-3.5" />
+                <TabsTrigger value="distribution" className="gap-2">
+                  <BarChart3 className="h-4 w-4" strokeWidth={1.5} />
                   GPA Distribution
                 </TabsTrigger>
-                <TabsTrigger value="radar" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <Target className="w-3.5 h-3.5" />
+                <TabsTrigger value="radar" className="gap-2">
+                  <Target className="h-4 w-4" strokeWidth={1.5} />
                   At-Risk & Remedial Radar
                 </TabsTrigger>
-                <TabsTrigger value="benchmark" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <Split className="w-3.5 h-3.5" />
+                <TabsTrigger value="benchmark" className="gap-2">
+                  <Split className="h-4 w-4" strokeWidth={1.5} />
                   Section Benchmark
                 </TabsTrigger>
-                <TabsTrigger value="component" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <Layers className="w-3.5 h-3.5" />
+                <TabsTrigger value="component" className="gap-2">
+                  <Layers className="h-4 w-4" strokeWidth={1.5} />
                   Component Gap (CQ/MCQ)
                 </TabsTrigger>
-                <TabsTrigger value="merit" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <Award className="w-3.5 h-3.5" />
+                <TabsTrigger value="merit" className="gap-2">
+                  <Award className="h-4 w-4" strokeWidth={1.5} />
                   Merit & Excellence
                 </TabsTrigger>
-                <TabsTrigger value="growth" className="gap-1.5 text-xs rounded-lg font-semibold">
-                  <TrendingUp className="w-3.5 h-3.5" />
+                <TabsTrigger value="growth" className="gap-2">
+                  <TrendingUp className="h-4 w-4" strokeWidth={1.5} />
                   Term Growth
                 </TabsTrigger>
               </TabsList>
@@ -1749,9 +1918,6 @@ export default function ResultsReportsPage() {
                       <CardTitle className="text-base font-bold text-foreground">
                         Subject-wise Failure & Difficulty Rankings
                       </CardTitle>
-                      <CardDescription className="text-xs text-muted-foreground">
-                        Ranked in descending order of student failure counts and failure rates.
-                      </CardDescription>
                     </div>
 
                     <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -1922,9 +2088,6 @@ export default function ResultsReportsPage() {
                       <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
                         Student-wise Exam Failure Breakdown
                       </CardTitle>
-                      <CardDescription className="text-xs text-muted-foreground">
-                        Detailed record showing total failed subjects and exact list of failed subjects per student.
-                      </CardDescription>
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
@@ -2039,14 +2202,14 @@ export default function ResultsReportsPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {filteredStudentFailureList.length === 0 ? (
+                        {paginatedStudents.length === 0 ? (
                           <TableRow>
                             <TableCell colSpan={(!selectedSection || selectedSection === "all") ? 8 : 7} className="py-10 text-center text-xs text-muted-foreground">
                               No students found matching the selected filter or search criteria.
                             </TableCell>
                           </TableRow>
                         ) : (
-                          filteredStudentFailureList.map((st) => (
+                          paginatedStudents.map((st) => (
                             <TableRow
                               key={st.studentId}
                               className={`hover:bg-muted/20 transition-colors ${
@@ -2138,6 +2301,43 @@ export default function ResultsReportsPage() {
                       </TableBody>
                     </Table>
                   </div>
+                  {totalStudentPages > 1 && (
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-muted/20 text-xs text-muted-foreground">
+                      <span className="tabular-nums">
+                        Showing{" "}
+                        <strong className="text-foreground">
+                          {(currentStudentPage - 1) * STUDENT_PAGE_SIZE + 1}–
+                          {Math.min(currentStudentPage * STUDENT_PAGE_SIZE, filteredStudentFailureList.length)}
+                        </strong>{" "}
+                        of <strong className="text-foreground">{filteredStudentFailureList.length}</strong> students
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-9 px-3 text-xs"
+                          disabled={currentStudentPage <= 1}
+                          onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
+                        >
+                          Previous
+                        </Button>
+                        <span className="font-mono tabular-nums px-2 text-foreground font-semibold">
+                          Page {currentStudentPage} / {totalStudentPages}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-9 px-3 text-xs"
+                          disabled={currentStudentPage >= totalStudentPages}
+                          onClick={() => setStudentPage((p) => Math.min(totalStudentPages, p + 1))}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>

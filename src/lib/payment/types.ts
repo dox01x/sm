@@ -105,6 +105,7 @@ export interface PaymentVerificationResult {
   success: boolean;
   verified: boolean;
   status: PaymentStatus;
+  order_id?: string;
   gateway_transaction_id?: string;
   amount_paid?: number;
   currency?: string;

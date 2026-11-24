@@ -4,15 +4,18 @@
 import { useEffect, useState, useMemo, useCallback, type MouseEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
-import { wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
+import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { escapeHtml } from "@/lib/utils";
 import {
     CLASS_COLUMNS,
     CLASS_ROUTINE_COLUMNS,
+    ROOM_COLUMNS,
     SECTION_COLUMNS,
     SUBJECT_COLUMNS,
     TEACHER_COLUMNS,
 } from "@/lib/supabase/select-columns";
-import type { Class, Section, Subject, Teacher, ClassRoutine } from "@/lib/database.types";
+import type { Class, Section, Subject, Teacher, ClassRoutine, Room } from "@/lib/database.types";
 import type { RoutineSettings } from "@/types/routine";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -28,14 +31,6 @@ import { toast } from "sonner";
 const DAY_NAMES = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 
 type ViewMode = "class" | "teacher";
-
-interface SchoolInfo {
-    name: string;
-    address: string;
-    phone: string;
-    email: string;
-    logo_url: string;
-}
 
 function timeToMinutes(t: string): number {
     const [h, m] = t.split(":").map(Number);
@@ -95,6 +90,7 @@ export default function RoutinePage() {
     const [subjects, setSubjects] = useState<Subject[]>([]);
     const [allSubjects, setAllSubjects] = useState<Subject[]>([]);
     const [teachers, setTeachers] = useState<Teacher[]>([]);
+    const [rooms, setRooms] = useState<Room[]>([]);
     const [routines, setRoutines] = useState<ClassRoutine[]>([]);
     const [allRoutines, setAllRoutines] = useState<ClassRoutine[]>([]);
     const [settings, setSettings] = useState<RoutineSettings | null>(null);
@@ -136,19 +132,20 @@ export default function RoutinePage() {
     // Load initial data
     useEffect(() => {
         (async () => {
-            const [cRes, tRes, settingsRes, schoolRes, secRes, subRes] = await Promise.all([
+            const [cRes, tRes, rRes, settingsRes, cachedSchool, secRes, subRes] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("teachers").select(TEACHER_COLUMNS).order("name"),
+                supabase.from("rooms").select(ROOM_COLUMNS).order("name"),
                 fetch("/api/administration/routine/settings").then((r) => r.json()),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).maybeSingle(),
+                getCachedSchoolInfo(),
                 supabase.from("sections").select(SECTION_COLUMNS),
                 supabase.from("subjects").select(SUBJECT_COLUMNS),
             ]);
             setClasses(cRes.data || []);
             setTeachers(tRes.data || []);
+            setRooms(rRes.data || []);
             if (settingsRes.success && settingsRes.data) setSettings(settingsRes.data);
-            if (schoolRes.data) setSchoolInfo(schoolRes.data as SchoolInfo);
+            if (cachedSchool) setSchoolInfo(cachedSchool);
             setAllSections(secRes.data || []);
             setAllSubjects(subRes.data || []);
             setLoading(false);
@@ -157,8 +154,7 @@ export default function RoutinePage() {
 
     useEffect(() => {
         (async () => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const { data } = await (supabase as any).from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
+            const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
             setAllRoutines(data || []);
         })();
     }, [supabase]);
@@ -399,8 +395,8 @@ export default function RoutinePage() {
             .map(
                 (slot) =>
                     `<th class="pd-text-center">
-                        <div style="font-weight: 700; font-size: 9.5pt;">Period ${slot.period}</div>
-                        <div style="font-size: 8pt; color: var(--p-ink-2); font-weight: 500;">${formatTime12(slot.start)} – ${formatTime12(slot.end)}</div>
+                        <div style="font-weight: 600; font-size: 9.5pt;">Period ${escapeHtml(slot.period)}</div>
+                        <div data-regular="true" style="font-size: 8pt; color: var(--p-ink-2); font-weight: 450;">${escapeHtml(formatTime12(slot.start))} – ${escapeHtml(formatTime12(slot.end))}</div>
                     </th>`
             )
             .join("");
@@ -415,12 +411,14 @@ export default function RoutinePage() {
                             const parts = entries.map((entry) => {
                                 const teacher = getTeacher(entry.teacher_id);
                                 const subjName = getName(allSubjects, entry.subject_id);
+                                const roomName = entry.room_id ? getName(rooms, entry.room_id) : "";
                                 return `
                                     <div style="padding: 1.5mm 0; text-align: center;">
-                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${subjName}</div>
+                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${escapeHtml(subjName)}</div>
                                         <div style="font-size: 8.5pt; color: var(--p-ink-2); margin-top: 0.8mm; line-height: 1.1;">
-                                            <span>${teacher?.name || ""}</span>
-                                            ${teacher?.phone ? `<span style="font-family: monospace; font-size: 7.5pt; display: block; color: var(--p-ink-3);">${teacher.phone}</span>` : ""}
+                                            <span>${escapeHtml(teacher?.name || "")}</span>
+                                            ${teacher?.phone ? `<span style="font-family: var(--p-font-sans); font-variant-numeric: tabular-nums; font-size: 7.5pt; display: block; color: var(--p-ink-3);">${escapeHtml(teacher.phone)}</span>` : ""}
+                                            ${roomName ? `<span style="font-size: 7.5pt; display: block; color: var(--p-ink-3); margin-top: 0.4mm;">Room: ${escapeHtml(roomName)}</span>` : ""}
                                         </div>
                                     </div>
                                 `;
@@ -429,11 +427,13 @@ export default function RoutinePage() {
                         } else {
                             const parts = entries.map((entry) => {
                                 const subjName = getName(allSubjects, entry.subject_id);
+                                const roomName = entry.room_id ? getName(rooms, entry.room_id) : "";
                                 return `
                                     <div style="padding: 1.5mm 0; text-align: center;">
-                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${getName(classes, entry.class_id)} (${getName(allSections, entry.section_id)})</div>
+                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${escapeHtml(getName(classes, entry.class_id))} (${escapeHtml(getName(allSections, entry.section_id))})</div>
                                         <div style="font-size: 8.5pt; color: var(--p-ink-2); margin-top: 0.8mm; line-height: 1.1;">
-                                            <span>${subjName}</span>
+                                            <span>${escapeHtml(subjName)}</span>
+                                            ${roomName ? `<span style="font-size: 7.5pt; display: block; color: var(--p-ink-3); margin-top: 0.4mm;">Room: ${escapeHtml(roomName)}</span>` : ""}
                                         </div>
                                     </div>
                                 `;
@@ -442,7 +442,7 @@ export default function RoutinePage() {
                         }
                     })
                     .join("");
-                return `<tr><td class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill);">${dayName}</td>${cells}</tr>`;
+                return `<tr><td class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill);">${escapeHtml(dayName)}</td>${cells}</tr>`;
             })
             .join("");
 
@@ -451,13 +451,8 @@ export default function RoutinePage() {
                 ? `Class: ${selectedClassName} • Section: ${selectedSectionName}`
                 : `Faculty Member: ${getName(teachers, selectedTeacher)}`;
 
-        const currentDateStr = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-
         const bodyContent = `
-            ${renderCompactHeader(schoolInfo, {
-                centered: true,
-                noBorder: true
-            })}
+            ${renderCompactHeader(schoolInfo)}
 
             ${renderDocTitle("Class Routine & Schedule", subTitleText)}
 
@@ -512,7 +507,6 @@ export default function RoutinePage() {
             <PageHeader
                 icon={CalendarCheck}
                 title="Class Routine"
-                subtitle="Weekly class schedule with conflict detection."
                 className="no-print"
                 actions={
                     hasSelection ? (
@@ -576,17 +570,15 @@ export default function RoutinePage() {
 
             {/* Print Header with School Info */}
             <div className="print-header">
-                {schoolInfo?.logo_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={schoolInfo.logo_url} alt="Logo" />
+                <h2 style={{ fontSize: 22, fontWeight: 700, fontVariationSettings: '"GRAD" 200', margin: 0, lineHeight: 1.15 }}>
+                    {schoolInfo?.name || "Academic Institution"}
+                </h2>
+                {schoolInfo?.address && (
+                    <p style={{ fontSize: 12, margin: "4px 0 0" }}>{schoolInfo.address}</p>
                 )}
-                <h2>{schoolInfo?.name || "School Name"}</h2>
-                {schoolInfo?.address && <p style={{ fontSize: 13 }}>{schoolInfo.address}</p>}
-                {(schoolInfo?.phone || schoolInfo?.email) && (
-                    <p style={{ fontSize: 11 }}>
-                        {schoolInfo?.phone && `Tel: ${schoolInfo.phone}`}
-                        {schoolInfo?.phone && schoolInfo?.email && "  •  "}
-                        {schoolInfo?.email && `Email: ${schoolInfo.email}`}
+                {formatInstitutionContactLine(schoolInfo) && (
+                    <p style={{ fontSize: 11, margin: "2px 0 0", color: "#334155" }}>
+                        {formatInstitutionContactLine(schoolInfo)}
                     </p>
                 )}
                 <div className="print-header-divider">
@@ -609,8 +601,8 @@ export default function RoutinePage() {
                                 <th className="day-header">Day</th>
                                 {periodSlots.map((slot) => (
                                     <th key={slot.period} className="period-header">
-                                        <div className="font-semibold">Period {slot.period}</div>
-                                        <div style={{ fontSize: 10, fontWeight: 400, opacity: 0.85 }}>{formatTime12(slot.start)} - {formatTime12(slot.end)}</div>
+                                        <div>Period {slot.period}</div>
+                                        <div data-regular="true" style={{ fontSize: 10, fontWeight: 450, opacity: 0.85 }}>{formatTime12(slot.start)} - {formatTime12(slot.end)}</div>
                                     </th>
                                 ))}
                             </tr>
@@ -798,42 +790,42 @@ export default function RoutinePage() {
                 .routine-table tbody tr:last-child td { border-bottom: none; }
                 .dark .routine-table th, .dark .routine-table td { border-color: var(--border); }
 
-                /* Header row — Institutional Primary Forest Green */
+                /* Header row — Institutional Primary Accent */
                 .day-header {
-                    background: #155E47;
-                    color: #FFFFFF;
-                    font-weight: 700;
+                    background: var(--primary);
+                    color: var(--primary-foreground);
+                    font-weight: 600;
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.06em;
                     width: 100px;
                     min-width: 100px;
-                    border-color: #104A38 !important;
+                    border-color: var(--primary-hover) !important;
                 }
                 .period-header {
-                    background: #155E47;
-                    color: #FFFFFF;
+                    background: var(--primary);
+                    color: var(--primary-foreground);
                     font-size: 11px;
                     padding: 8px 6px;
                     min-width: 110px;
-                    border-color: #104A38 !important;
+                    border-color: var(--primary-hover) !important;
                 }
 
                 /* Day column cells */
                 .day-cell {
-                    background: #F1EEE7;
-                    font-weight: 700;
+                    background: var(--muted);
+                    font-weight: 450;
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.04em;
                     white-space: nowrap;
-                    color: #155E47;
+                    color: var(--primary);
                 }
                 .dark .day-cell { background: var(--surface-sunken); color: var(--foreground); }
 
                 /* Alternating row stripes */
-                .routine-table tbody tr:nth-child(even) .day-cell { background: #E4EFE9; }
-                .routine-table tbody tr:nth-child(even) .period-cell { background: #FAF8F3; }
+                .routine-table tbody tr:nth-child(even) .day-cell { background: var(--muted); }
+                .routine-table tbody tr:nth-child(even) .period-cell { background: var(--card); }
                 .dark .routine-table tbody tr:nth-child(even) .day-cell { background: var(--surface-sunken); }
                 .dark .routine-table tbody tr:nth-child(even) .period-cell { background: var(--surface-sunken); }
 
@@ -846,31 +838,31 @@ export default function RoutinePage() {
                     background: var(--surface);
                 }
                 .period-cell.empty:hover {
-                    background: #FAF8F3 !important;
+                    background: var(--muted) !important;
                     box-shadow: inset 0 0 0 1px var(--border-strong);
                 }
                 .period-cell.filled {
                     background: var(--surface);
                 }
                 .period-cell.filled:hover {
-                    background: #E4EFE9;
-                    box-shadow: inset 0 0 0 1px #155E47;
+                    background: var(--muted);
+                    box-shadow: inset 0 0 0 1px var(--primary);
                 }
                 .period-cell.conflict {
-                    background: #FBE9E6 !important;
-                    box-shadow: inset 0 0 0 1px #EBBDB6;
+                    background: var(--danger-soft) !important;
+                    box-shadow: inset 0 0 0 1px var(--destructive);
                 }
-                .dark .period-cell.conflict { background: #FBE9E6 !important; }
+                .dark .period-cell.conflict { background: var(--danger-soft) !important; }
                 .period-cell.warning {
-                    background: #FBF1DC !important;
-                    box-shadow: inset 0 0 0 1px #EBCF93;
+                    background: var(--warning-soft) !important;
+                    box-shadow: inset 0 0 0 1px var(--warning);
                 }
-                .dark .period-cell.warning { background: #FBF1DC !important; }
+                .dark .period-cell.warning { background: var(--warning-soft) !important; }
 
                 /* Cell content */
                 .cell-content { position: relative; }
                 .subject-name {
-                    font-weight: 700;
+                    font-weight: 450;
                     font-size: 11.5px;
                     line-height: 1.3;
                     color: var(--foreground);
@@ -879,7 +871,7 @@ export default function RoutinePage() {
                     font-size: 10px;
                     color: var(--text-muted);
                     margin-top: 2px;
-                    font-weight: 500;
+                    font-weight: 400;
                 }
                 .teacher-phone {
                     font-size: 9px;
@@ -907,7 +899,7 @@ export default function RoutinePage() {
                     transition: background 0.15s;
                 }
                 .multi-entry:hover {
-                    background: #E4EFE9;
+                    background: var(--surface-hover);
                 }
                 .multi-entry-border {
                     border-top: 1px dashed var(--border);
@@ -936,9 +928,9 @@ export default function RoutinePage() {
                     opacity: 1;
                 }
                 .add-more-btn:hover {
-                    border-color: #155E47;
-                    color: #155E47;
-                    background: #E4EFE9;
+                    border-color: var(--primary);
+                    color: var(--primary);
+                    background: var(--primary-tint);
                 }
 
                 /* Delete button */
@@ -950,7 +942,7 @@ export default function RoutinePage() {
                     padding: 3px;
                     border-radius: 6px;
                     transition: all 0.15s ease;
-                    color: hsl(var(--muted-foreground));
+                    color: var(--muted-foreground);
                     background: none;
                     border: none;
                     cursor: pointer;
@@ -958,8 +950,8 @@ export default function RoutinePage() {
                 .multi-entry:hover .delete-btn { opacity: 1; }
                 .period-cell:hover .delete-btn { opacity: 1; }
                 .delete-btn:hover {
-                    color: hsl(0 72% 50%);
-                    background: hsl(0 72% 50% / 0.1);
+                    color: var(--destructive);
+                    background: var(--danger-soft);
                 }
             `}</style>
 

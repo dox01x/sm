@@ -1,7 +1,117 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { sanitizeApiError } from "@/lib/api-auth";
+import {
+  ATTENDANCE_COLUMNS,
+  EXAM_COLUMNS,
+  FEE_STRUCTURE_COLUMNS,
+  MARK_COLUMNS,
+  NOTICE_COLUMNS,
+  RESULT_COLUMNS,
+  ROUTINE_SETTINGS_COLUMNS,
+  STUDENT_COLUMNS,
+} from "@/lib/supabase/select-columns";
 import { PORTAL_SESSION_COOKIE, verifyPortalSessionToken } from "@/lib/portal-session";
+import { matchesClassName } from "@/lib/class-normalization";
+import {
+  computeStudentPaymentSummary,
+  isMonthlyFee,
+  type PaymentRecord,
+} from "@/lib/finance/due-calculator";
+import {
+  getBangladeshLocalDateString,
+  getMonthName,
+  isPaymentVoid,
+  roundCurrency,
+} from "@/lib/finance-utils";
+import type { Database } from "@/lib/database.types";
+
+interface PortalStudent {
+  id: string;
+  class_id: string;
+  section_id: string | null;
+  classes: { id: string; name: string } | null;
+  sections: { id: string; name: string } | null;
+  [key: string]: unknown;
+}
+
+interface PortalSchoolInfo {
+  id?: string;
+  name?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logo_url?: string | null;
+  principal_name?: string | null;
+  established_year?: string | null;
+  current_academic_year?: string | null;
+  eiin?: string | null;
+  school_code?: string | null;
+  website?: string | null;
+  government_text?: string | null;
+  [key: string]: unknown;
+}
+
+interface PortalExamRow {
+  id: string;
+  name: string;
+  exam_type?: string | null;
+  term?: string | null;
+  is_published?: boolean | null;
+}
+
+interface PortalMarkRow {
+  total?: number | null;
+  subjects?: {
+    id: string;
+    name: string;
+    full_marks?: number | null;
+    pass_marks?: number | null;
+    has_theory?: boolean | null;
+    has_mcq?: boolean | null;
+    has_practical?: boolean | null;
+  } | null;
+  exams?: { id: string; name: string; exam_type?: string | null; term?: string | null } | null;
+  [key: string]: unknown;
+}
+
+interface PortalResultRow {
+  exam_id: string;
+  gpa?: number | null;
+  grade?: string | null;
+  total_marks?: number | null;
+  total_full_marks?: number | null;
+  percentage?: number | null;
+  exams?: { id: string; name: string; exam_type?: string | null; term?: string | null } | null;
+  [key: string]: unknown;
+}
+
+interface PortalAttendanceRow {
+  att_date: string | null;
+  status: string | null;
+  [key: string]: unknown;
+}
+
+interface PortalFeeStructureRow {
+  id: string;
+  fee_type: string;
+  amount: number | string | null;
+  description?: string | null;
+  [key: string]: unknown;
+}
+
+interface PortalRoutineRow {
+  section_id: string | null;
+  [key: string]: unknown;
+}
+
+interface PortalTuitionPaymentRow extends PaymentRecord {
+  status?: string | null;
+  note?: string | null;
+  void_reason?: string | null;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,136 +122,440 @@ export async function GET(request: NextRequest) {
     );
 
     if (!studentId) {
-      return NextResponse.json({ error: "Student session not found or expired." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Student session not found or expired." },
+        { status: 401 }
+      );
     }
 
-    let supabase: any;
+    let supabase: SupabaseClient<Database>;
     try {
       supabase = createAdminClient();
     } catch {
       supabase = await createServerSupabaseClient();
     }
 
-    // 1. Fetch Student Details
-    const { data: student, error: sErr } = await supabase
+    // 1. Fetch Student Details (explicit columns; no select("*"))
+    const { data: rawStudent, error: sErr } = await supabase
       .from("students")
-      .select("*, classes(id, name), sections(id, name)")
+      .select(`${STUDENT_COLUMNS}, classes(id, name), sections(id, name)`)
       .eq("id", studentId)
-      .single();
+      .maybeSingle();
 
-    if (sErr || !student) {
+    if (sErr) {
+      return NextResponse.json({ error: "Failed to load student record." }, { status: 500 });
+    }
+    if (!rawStudent) {
       return NextResponse.json({ error: "Student record not found." }, { status: 404 });
     }
 
-    // 2. Fetch School Info
-    const { data: schoolInfo } = await supabase.from("school_info").select("*").maybeSingle();
+    const student = rawStudent as unknown as PortalStudent;
 
-    // 3. Fetch ONLY Published Exams
-    const { data: publishedExams } = await supabase
-      .from("exams")
-      .select("*")
-      .eq("is_published", true)
-      .order("created_at", { ascending: false });
+    // 2. Fetch non-operational School Info (no internal rates/board config),
+    // live DB grading rules, and published exams in parallel.
+    const [schoolInfoRes, gradingRulesRes, publishedExamsRes] = await Promise.all([
+      supabase
+        .from("school_info")
+        .select(
+          "id, name, address, phone, email, logo_url, principal_name, established_year, current_academic_year, eiin, school_code, website, government_text"
+        )
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("grading_rules")
+        .select("id, marks_category, min_marks, max_marks, grade, grade_point, created_at")
+        .order("min_marks", { ascending: false }),
+      supabase
+        .from("exams")
+        .select(EXAM_COLUMNS)
+        .eq("is_published", true)
+        .order("created_at", { ascending: false }),
+    ]);
 
-    const publishedExamIds = (publishedExams || []).map((e: any) => e.id);
+    const schoolInfo = (schoolInfoRes.data as unknown as PortalSchoolInfo | null) ?? null;
+    const gradingRules = gradingRulesRes.data || [];
+    const publishedExams = (publishedExamsRes.data || []) as unknown as PortalExamRow[];
+    const publishedExamIds = publishedExams.map((e) => e.id);
 
-    // 4. Fetch Marks for Published Exams
-    let marks: any[] = [];
+    // 4 & 5. Fetch Marks and Summary Results for Published Exams
+    let marks: PortalMarkRow[] = [];
+    let results: PortalResultRow[] = [];
     if (publishedExamIds.length > 0) {
-      const { data: marksData } = await supabase
-        .from("marks")
-        .select("*, subjects(id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical), exams(id, name, exam_type, term)")
-        .eq("student_id", studentId)
-        .in("exam_id", publishedExamIds);
-      marks = marksData || [];
+      const [marksRes, resultsRes] = await Promise.all([
+        supabase
+          .from("marks")
+          .select(
+            `${MARK_COLUMNS}, subjects(id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical), exams(id, name, exam_type, term)`
+          )
+          .eq("student_id", studentId)
+          .in("exam_id", publishedExamIds),
+        supabase
+          .from("results")
+          .select(`${RESULT_COLUMNS}, exams(id, name, exam_type, term)`)
+          .eq("student_id", studentId)
+          .in("exam_id", publishedExamIds)
+          .order("created_at", { ascending: false }),
+      ]);
+      marks = (marksRes.data || []) as unknown as PortalMarkRow[];
+      results = (resultsRes.data || []) as unknown as PortalResultRow[];
     }
 
-    // 5. Fetch Summary Results for Published Exams
-    let results: any[] = [];
-    if (publishedExamIds.length > 0) {
-      const { data: resultsData } = await supabase
-        .from("results")
-        .select("*, exams(id, name, exam_type, term)")
-        .eq("student_id", studentId)
-        .in("exam_id", publishedExamIds)
-        .order("created_at", { ascending: false });
-      results = resultsData || [];
-    }
-
-    // 6. Fetch Attendance Records for this Student
-    const { data: attendanceRecords } = await supabase
+    // 6. Fetch Attendance Records for this Student (up to 180 recent records)
+    const { data: rawAttendance } = await supabase
       .from("attendance_records")
-      .select("*")
+      .select(ATTENDANCE_COLUMNS)
       .eq("student_id", studentId)
       .order("att_date", { ascending: false })
-      .limit(60);
+      .limit(180);
 
-    const totalDays = (attendanceRecords || []).length;
-    const isRecordPresent = (s?: string) => {
+    const attendanceRecords = (rawAttendance || []) as unknown as PortalAttendanceRow[];
+    const totalDays = attendanceRecords.length;
+    const isRecordPresent = (s?: string | null) => {
       const v = (s || "").toLowerCase().trim();
-      return v === "p" || v === "present" || v === "late" || v === "l";
+      return v === "p" || v === "present";
     };
-    const isRecordAbsent = (s?: string) => {
+    const isRecordLate = (s?: string | null) => {
+      const v = (s || "").toLowerCase().trim();
+      return v === "l" || v === "late";
+    };
+    const isRecordAbsent = (s?: string | null) => {
       const v = (s || "").toLowerCase().trim();
       return v === "a" || v === "absent";
     };
-    const presentDays = (attendanceRecords || []).filter((a: any) => isRecordPresent(a.status)).length;
-    const absentDays = (attendanceRecords || []).filter((a: any) => isRecordAbsent(a.status)).length;
-    const attendanceRate = totalDays > 0 ? Math.round((presentDays / totalDays) * 1000) / 10 : 0;
 
-    // 7. Fetch Tuition Payments & Fee Structure
-    const { data: tuitionPayments } = await supabase
+    const presentDays = attendanceRecords.filter((a) => isRecordPresent(a.status)).length;
+    const lateDays = attendanceRecords.filter((a) => isRecordLate(a.status)).length;
+    const absentDays = attendanceRecords.filter((a) => isRecordAbsent(a.status)).length;
+    const effectiveAttended = presentDays + lateDays;
+    const attendanceRate =
+      totalDays > 0 ? Math.round((effectiveAttended / totalDays) * 1000) / 10 : 0;
+
+    // Monthly attendance history breakdown
+    const monthlyAttMap = new Map<
+      string,
+      { monthName: string; year: number; total: number; present: number; late: number; absent: number }
+    >();
+    for (const rec of attendanceRecords) {
+      if (!rec.att_date) continue;
+      const d = new Date(rec.att_date);
+      const mNum = d.getMonth() + 1;
+      const yNum = d.getFullYear();
+      const key = `${yNum}-${String(mNum).padStart(2, "0")}`;
+      const entry = monthlyAttMap.get(key) || {
+        monthName: getMonthName(mNum),
+        year: yNum,
+        total: 0,
+        present: 0,
+        late: 0,
+        absent: 0,
+      };
+      entry.total++;
+      if (isRecordPresent(rec.status)) entry.present++;
+      else if (isRecordLate(rec.status)) entry.late++;
+      else if (isRecordAbsent(rec.status)) entry.absent++;
+      monthlyAttMap.set(key, entry);
+    }
+    const monthlyAttendance = Array.from(monthlyAttMap.entries())
+      .map(([key, val]) => ({
+        key,
+        ...val,
+        rate: val.total > 0 ? Math.round(((val.present + val.late) / val.total) * 1000) / 10 : 0,
+      }))
+      .sort((a, b) => b.key.localeCompare(a.key));
+
+    // 7. Fetch Tuition Payments & Fee Structure & Compute Dues (exclude internal staff UUIDs)
+    const { data: rawTuitionPayments } = await supabase
       .from("tuition_payments")
-      .select("*")
+      .select(
+        "id, receipt_number, student_id, student_name, roll, class_name, section, fee_type, fee_details, month, year, amount_due, amount_paid, discount, fine, payment_method, payment_date, note, is_printed, status, void_reason"
+      )
       .eq("student_id", studentId)
       .order("payment_date", { ascending: false });
 
-    // Filter out voided payments
-    const validPayments = (tuitionPayments || []).filter((p: any) => {
-      if (p.status === "void") return false;
-      if (typeof p.note === "string" && p.note.startsWith("[VOIDED")) return false;
-      return true;
-    });
+    const tuitionPayments = (rawTuitionPayments || []) as unknown as PortalTuitionPaymentRow[];
 
-    const { data: feeStructures } = await supabase
+    // Filter out voided/fully refunded payments using canonical isPaymentVoid helper
+    const validPayments = tuitionPayments.filter((p) => !isPaymentVoid(p));
+
+    const className = student.classes?.name || "";
+    const bdToday = getBangladeshLocalDateString();
+    const [bdYearStr, bdMonthStr] = bdToday.split("-");
+    const bdYearNum = parseInt(bdYearStr, 10);
+    const currentMonthNum = parseInt(bdMonthStr, 10);
+    const academicYearNum =
+      parseInt(schoolInfo?.current_academic_year || bdYearStr, 10) || bdYearNum;
+
+    const { data: rawFeeStructures } = await supabase
       .from("fee_structure")
-      .select("*")
-      .eq("class_name", (student.classes as any)?.name || "")
+      .select(FEE_STRUCTURE_COLUMNS)
       .eq("is_active", true);
 
-    // 8. Fetch Notices for Students / Parents
+    const allActiveFeeStructures = (rawFeeStructures || []) as unknown as (PortalFeeStructureRow & {
+      class_name?: string | null;
+      academic_year?: string | null;
+    })[];
+    const matchedFees = className
+      ? allActiveFeeStructures.filter(
+          (f) => f.class_name === className || matchesClassName(f.class_name, className)
+        )
+      : [];
+    const currentYearStr = academicYearNum.toString();
+    const yearMatchedFees = matchedFees.filter((f) => f.academic_year === currentYearStr);
+    const feeStructures = (
+      yearMatchedFees.length > 0 ? yearMatchedFees : matchedFees
+    ) as PortalFeeStructureRow[];
+    const tuitionFeeRow = feeStructures.find(
+      (f) => (f.fee_type || "").toLowerCase().trim() === "tuition"
+    );
+    const monthlyTuitionRate = Number(tuitionFeeRow?.amount || 0);
+
+    const paymentSummary = computeStudentPaymentSummary(
+      validPayments,
+      monthlyTuitionRate,
+      academicYearNum
+    );
+
+    // Build 12-month schedule for the academic year
+    const monthsBreakdown: {
+      month: number;
+      monthName: string;
+      scheduled: number;
+      paid: number;
+      remaining: number;
+      status: "paid" | "partial" | "overdue" | "due" | "upcoming";
+    }[] = [];
+
+    let totalMonthlyScheduledDue = 0;
+    let totalMonthlyPaid = 0;
+
+    for (let m = 1; m <= 12; m++) {
+      const mName = getMonthName(m);
+      const isPaid = paymentSummary.paidMonths.includes(m);
+      const part = paymentSummary.partiallyPaidMonths[m];
+
+      let paid = 0;
+      let remaining = 0;
+      let status: "paid" | "partial" | "overdue" | "due" | "upcoming" = "upcoming";
+
+      if (isPaid) {
+        paid = monthlyTuitionRate;
+        remaining = 0;
+        status = "paid";
+      } else if (part) {
+        paid = part.paid;
+        remaining = part.remaining;
+        status = "partial";
+      } else if (m < currentMonthNum) {
+        paid = 0;
+        remaining = monthlyTuitionRate;
+        status = monthlyTuitionRate > 0 ? "overdue" : "paid";
+      } else if (m === currentMonthNum) {
+        paid = 0;
+        remaining = monthlyTuitionRate;
+        status = monthlyTuitionRate > 0 ? "due" : "paid";
+      } else {
+        paid = 0;
+        remaining = 0;
+        status = "upcoming";
+      }
+
+      if (m <= currentMonthNum) {
+        totalMonthlyScheduledDue = roundCurrency(totalMonthlyScheduledDue + monthlyTuitionRate);
+      }
+      totalMonthlyPaid = roundCurrency(totalMonthlyPaid + paid);
+
+      monthsBreakdown.push({
+        month: m,
+        monthName: mName,
+        scheduled: monthlyTuitionRate,
+        paid,
+        remaining,
+        status,
+      });
+    }
+
+    // Non-monthly fees (e.g. Session fee, Exam fee, Transport, Hostel)
+    const nonMonthlyFees = feeStructures
+      .filter((f) => !isMonthlyFee(f.fee_type))
+      .map((f) => {
+        const fType = (f.fee_type || "").toLowerCase().trim();
+        const isPaid =
+          paymentSummary.paidYearlyFees.includes(fType) ||
+          paymentSummary.paidExamFees.some((k) => k.startsWith(fType));
+        return {
+          id: f.id,
+          feeType: f.fee_type,
+          amount: Number(f.amount || 0),
+          description: f.description || null,
+          isPaid,
+        };
+      });
+
+    const totalValidPaidAll = validPayments.reduce(
+      (sum, p) => sum + (Number(p.amount_paid) || 0),
+      0
+    );
+    const nonMonthlyDueTotal = nonMonthlyFees.reduce(
+      (sum, f) => sum + (f.isPaid ? 0 : f.amount),
+      0
+    );
+
+    const totalOutstanding = roundCurrency(
+      Math.max(
+        0,
+        totalMonthlyScheduledDue - totalMonthlyPaid + paymentSummary.totalArrears + nonMonthlyDueTotal
+      )
+    );
+
+    const duesSummary = {
+      academicYear: academicYearNum,
+      monthlyTuitionRate,
+      totalScheduled: roundCurrency(
+        totalMonthlyScheduledDue +
+          paymentSummary.totalArrears +
+          nonMonthlyFees.reduce((s, f) => s + f.amount, 0)
+      ),
+      totalPaid: totalValidPaidAll,
+      totalOutstanding,
+      totalArrears: paymentSummary.totalArrears,
+      isOverdue: totalOutstanding > 0 && monthsBreakdown.some((mb) => mb.status === "overdue"),
+      months: monthsBreakdown,
+      nonMonthlyFees,
+    };
+
+    // 8. Fetch Class Routine & Settings (strip teacher personal phone)
+    const [crRes, setRes] = await Promise.all([
+      supabase
+        .from("class_routines")
+        .select(
+          "id, class_id, section_id, subject_id, teacher_id, room_id, day_of_week, start_time, end_time, subjects(id, name), teachers(id, name, designation), rooms(id, name, room_type)"
+        )
+        .eq("class_id", student.class_id)
+        .order("day_of_week", { ascending: true })
+        .order("start_time", { ascending: true }),
+      supabase.from("routine_settings").select(ROUTINE_SETTINGS_COLUMNS).maybeSingle(),
+    ]);
+
+    let classRoutines = (crRes.data || []) as unknown as PortalRoutineRow[];
+    if (student.section_id && classRoutines.length > 0) {
+      const sectionSpecific = classRoutines.filter((r) => r.section_id === student.section_id);
+      if (sectionSpecific.length > 0) {
+        classRoutines = sectionSpecific;
+      }
+    }
+
+    // 9. Fetch Exam Schedules for Student's Class (exclude internal duty fields)
+    const { data: examSchedulesData } = await supabase
+      .from("exam_schedules")
+      .select(
+        "id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, exams(id, name, exam_type, term, is_published), subjects(id, name, full_marks, pass_marks), rooms(id, name)"
+      )
+      .eq("class_id", student.class_id)
+      .order("exam_date", { ascending: true })
+      .order("start_time", { ascending: true });
+
+    const examSchedules = examSchedulesData || [];
+
+    // 10. Compute Performance Analytics
+    const gpaProgression = results.map((r) => ({
+      examId: r.exam_id,
+      examName: r.exams?.name || "Exam",
+      term: r.exams?.term || null,
+      gpa: Number(r.gpa || 0),
+      grade: r.grade || "N/A",
+      totalMarks: Number(r.total_marks || 0),
+      totalFullMarks: Number(r.total_full_marks || 0),
+      percentage: Number(
+        r.percentage || (r.total_full_marks ? (Number(r.total_marks || 0) / r.total_full_marks) * 100 : 0)
+      ),
+    }));
+
+    // Subject strengths and focus areas
+    const subjectMap = new Map<
+      string,
+      { name: string; marks: number; fullMarks: number; count: number }
+    >();
+    for (const m of marks) {
+      const sName = m.subjects?.name || "Subject";
+      const total = Number(m.total || 0);
+      const full = Number(m.subjects?.full_marks || 100);
+      const existing = subjectMap.get(sName) || { name: sName, marks: 0, fullMarks: 0, count: 0 };
+      existing.marks += total;
+      existing.fullMarks += full;
+      existing.count += 1;
+      subjectMap.set(sName, existing);
+    }
+
+    const subjectPerformance = Array.from(subjectMap.values())
+      .map((s) => {
+        const pct = s.fullMarks > 0 ? Math.round((s.marks / s.fullMarks) * 1000) / 10 : 0;
+        let status: "strength" | "average" | "needs_improvement" = "average";
+        if (pct >= 80) status = "strength";
+        else if (pct < 60) status = "needs_improvement";
+        return {
+          subjectName: s.name,
+          averagePercentage: pct,
+          status,
+        };
+      })
+      .sort((a, b) => b.averagePercentage - a.averagePercentage);
+
+    const overallGpa =
+      gpaProgression.length > 0
+        ? Math.round(
+            (gpaProgression.reduce((sum, g) => sum + g.gpa, 0) / gpaProgression.length) * 100
+          ) / 100
+        : null;
+
+    // 11. Fetch Notices for Students / Parents
     const { data: notices } = await supabase
       .from("notices")
-      .select("*")
+      .select(NOTICE_COLUMNS)
       .eq("is_published", true)
       .in("audience", ["all", "students", "parents"])
       .order("created_at", { ascending: false })
-      .limit(10);
+      .limit(20);
 
     return NextResponse.json({
       success: true,
       student,
       schoolInfo,
-      publishedExams: publishedExams || [],
+      grading_rules: gradingRules,
+      publishedExams,
       marks,
       results,
       attendance: {
         summary: {
           totalDays,
           presentDays,
+          lateDays,
           absentDays,
           attendanceRate,
         },
-        records: attendanceRecords || [],
+        monthly: monthlyAttendance,
+        records: attendanceRecords,
       },
       finance: {
         payments: validPayments,
-        feeStructures: feeStructures || [],
+        feeStructures,
+        dues: duesSummary,
+      },
+      classRoutine: {
+        routines: classRoutines,
+        settings: setRes.data || null,
+      },
+      examSchedules,
+      performance: {
+        overallGpa,
+        gpaProgression,
+        subjectPerformance,
       },
       notices: notices || [],
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to load portal data";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json(
+      { error: sanitizeApiError(err, "Failed to load portal data") },
+      { status: 500 }
+    );
   }
 }

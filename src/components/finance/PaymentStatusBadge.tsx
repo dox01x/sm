@@ -31,48 +31,48 @@ export function PaymentStatusBadge({
   const getIcon = () => {
     switch (normalizedStatus) {
       case "SUCCESS":
-        return <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-success" />;
+        return <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-[var(--success)]" />;
       case "PENDING":
       case "PROCESSING":
       case "INITIATED":
-        return <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin text-warning" />;
+        return <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin text-[var(--warning)]" />;
       case "VERIFICATION_REQUIRED":
-        return <AlertCircle className="w-3.5 h-3.5 mr-1 text-warning" />;
+        return <AlertCircle className="w-3.5 h-3.5 mr-1 text-[var(--warning)]" />;
       case "FAILED":
-        return <Ban className="w-3.5 h-3.5 mr-1 text-destructive" />;
+        return <Ban className="w-3.5 h-3.5 mr-1 text-[var(--danger)]" />;
       case "CANCELLED":
       case "EXPIRED":
-        return <Clock className="w-3.5 h-3.5 mr-1 text-muted-foreground" />;
+        return <Clock className="w-3.5 h-3.5 mr-1 text-text-muted" />;
       case "REFUND_PENDING":
       case "PARTIALLY_REFUNDED":
       case "REFUNDED":
-        return <RotateCcw className="w-3.5 h-3.5 mr-1 text-info" />;
+        return <RotateCcw className="w-3.5 h-3.5 mr-1 text-[var(--info)]" />;
       default:
-        return <ShieldAlert className="w-3.5 h-3.5 mr-1 text-muted-foreground" />;
+        return <ShieldAlert className="w-3.5 h-3.5 mr-1 text-text-muted" />;
     }
   };
 
   const getStyleClass = () => {
     switch (normalizedStatus) {
       case "SUCCESS":
-        return "bg-success-soft text-success border-success/30";
+        return "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]";
       case "PENDING":
       case "PROCESSING":
       case "INITIATED":
-        return "bg-warning-soft text-warning border-warning/30";
+        return "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]";
       case "VERIFICATION_REQUIRED":
-        return "bg-warning-soft text-warning border-warning/30";
+        return "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]";
       case "FAILED":
-        return "bg-error-soft text-destructive border-destructive/30";
+        return "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]";
       case "CANCELLED":
       case "EXPIRED":
-        return "bg-muted text-text-muted border-border";
+        return "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]";
       case "REFUND_PENDING":
       case "PARTIALLY_REFUNDED":
       case "REFUNDED":
-        return "bg-info-soft text-info border-info/30";
+        return "bg-[var(--info-bg)] text-[var(--info-text)] border-[var(--info-border)]";
       default:
-        return "bg-secondary-soft text-secondary border-secondary/30";
+        return "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]";
     }
   };
 

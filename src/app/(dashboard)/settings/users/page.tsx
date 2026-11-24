@@ -6,6 +6,7 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { ALL_ROLES, ROLE_LABELS_EN, ROLE_COLORS, isSuperAdmin } from "@/lib/rbac";
 import type { UserRole } from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -14,6 +15,9 @@ import {
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+    Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
@@ -88,10 +92,8 @@ export default function UsersPage() {
         const { data: sections } = await supabase.from("sections").select("id, name, class_id").order("name");
 
         if (classes && sections) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const classMap = new Map(((classes || []) as any[]).map((c: any) => [c.id, c.name]));
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const result: ClassSection[] = ((sections || []) as any[]).map((s: any) => ({
+            const classMap = new Map(classes.map((c) => [c.id, c.name]));
+            const result: ClassSection[] = sections.map((s) => ({
                 class_id: s.class_id,
                 class_name: classMap.get(s.class_id) || "",
                 section_id: s.id,
@@ -231,7 +233,7 @@ export default function UsersPage() {
             <PageHeader
                 icon={Shield}
                 title="User Management"
-                subtitle={`${users.length} users registered`}
+                badge={<Badge variant="secondary" className="tabular-nums">{users.length} users</Badge>}
                 actions={
                     <Button onClick={() => { resetCreateForm(); setShowCreateDialog(true); }}
  className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200 "
@@ -243,102 +245,103 @@ export default function UsersPage() {
             />
 
             {/* Users Table */}
-            <div className="bg-card rounded-lg border border-border overflow-hidden">
-                {loading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                    </div>
-                ) : users.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-20 gap-3">
-                        <Users size={40} strokeWidth={1} className="text-muted-foreground/40" />
-                        <p className="text-sm text-muted-foreground">No users found</p>
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead>
-                                <tr className="text-[11px] text-muted-foreground/70 border-b border-border/40 uppercase tracking-wider bg-muted/20">
-                                    <th className="text-left py-3 px-5 font-semibold">User</th>
-                                    <th className="text-left py-3 px-5 font-semibold">Role</th>
-                                    <th className="text-left py-3 px-5 font-semibold hidden md:table-cell">Last Sign In</th>
-                                    <th className="text-left py-3 px-5 font-semibold hidden lg:table-cell">Assignments</th>
-                                    <th className="text-right py-3 px-5 font-semibold">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/40">
-                                {users.map(user => (
-                                    <tr key={user.id} className="group hover:bg-muted/30 transition-colors">
-                                        <td className="py-4 px-5">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary text-xs font-bold">
-                                                    {(user.full_name || user.email)?.charAt(0).toUpperCase()}
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <p className="text-sm font-semibold text-foreground truncate">
-                                                        {user.full_name || "—"}
-                                                    </p>
-                                                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="py-4 px-5">
-                                            <span className={cn(
-                                                "inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-lg",
-                                                ROLE_COLORS[user.role]
-                                            )}>
-                                                {ROLE_LABELS_EN[user.role]}
-                                            </span>
-                                        </td>
-                                        <td className="py-4 px-5 hidden md:table-cell">
-                                            <span className="text-xs text-muted-foreground">
-                                                {user.last_sign_in_at
-                                                    ? new Date(user.last_sign_in_at).toLocaleDateString("en-GB", {
-                                                        day: "2-digit", month: "short", year: "numeric",
-                                                        hour: "2-digit", minute: "2-digit",
-                                                    })
-                                                    : "Never"}
-                                            </span>
-                                        </td>
-                                        <td className="py-4 px-5 hidden lg:table-cell">
-                                            {user.role === "class_teacher" && user.assignments.length > 0 ? (
-                                                <div className="flex flex-wrap gap-1">
-                                                    {user.assignments.map((a, i) => (
-                                                        <span key={i} className="text-[10px] font-semibold text-muted-foreground px-1 py-0.5">
-                                                            {a.class_name} - {a.section_name}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <span className="text-xs text-muted-foreground/50">—</span>
-                                            )}
-                                        </td>
-                                        <td className="py-4 px-5 text-right">
-                                            <div className="flex items-center justify-end gap-1.5">
-                                                <button
-                                                    onClick={() => openEdit(user)}
-                                                    className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all"
-                                                    title="Edit user"
-                                                >
-                                                    <UserCog size={16} strokeWidth={2} />
-                                                </button>
-                                                {user.role !== "super_admin" && (
-                                                    <button
-                                                        onClick={() => { setDeleteUser(user); setShowDeleteDialog(true); }}
-                                                        className="p-2 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-all"
-                                                        title="Delete user"
-                                                    >
-                                                        <Trash2 size={16} strokeWidth={2} />
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+            {loading ? (
+                <div className="bg-card rounded-[var(--r-lg)] border border-border flex items-center justify-center py-20">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+            ) : users.length === 0 ? (
+                <div className="bg-card rounded-[var(--r-lg)] border border-border flex flex-col items-center justify-center py-20 gap-3">
+                    <Users size={40} strokeWidth={1.5} className="text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground">No users found</p>
+                </div>
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>User</TableHead>
+                            <TableHead>Role</TableHead>
+                            <TableHead className="hidden md:table-cell">Last Sign In</TableHead>
+                            <TableHead className="hidden lg:table-cell">Assignments</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {users.map(user => (
+                            <TableRow key={user.id} className="group">
+                                <TableCell>
+                                    <div className="flex items-center gap-3">
+                                        <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary text-xs font-bold">
+                                            {(user.full_name || user.email)?.charAt(0).toUpperCase()}
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-foreground truncate">
+                                                {user.full_name || "—"}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                                        </div>
+                                    </div>
+                                </TableCell>
+                                <TableCell>
+                                    <span className={cn(
+                                        "inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-[var(--r-sm)]",
+                                        ROLE_COLORS[user.role]
+                                    )}>
+                                        {ROLE_LABELS_EN[user.role]}
+                                    </span>
+                                </TableCell>
+                                <TableCell className="hidden md:table-cell">
+                                    <span className="text-xs text-muted-foreground">
+                                        {user.last_sign_in_at
+                                            ? new Date(user.last_sign_in_at).toLocaleDateString("en-GB", {
+                                                day: "2-digit", month: "short", year: "numeric",
+                                                hour: "2-digit", minute: "2-digit",
+                                            })
+                                            : "Never"}
+                                    </span>
+                                </TableCell>
+                                <TableCell className="hidden lg:table-cell">
+                                    {user.role === "class_teacher" && user.assignments.length > 0 ? (
+                                        <div className="flex flex-wrap gap-1">
+                                            {user.assignments.map((a, i) => (
+                                                <span key={i} className="text-[10px] font-semibold text-muted-foreground px-1 py-0.5">
+                                                    {a.class_name} - {a.section_name}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <span className="text-xs text-muted-foreground/50">—</span>
+                                    )}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <div className="flex items-center justify-end gap-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            onClick={() => openEdit(user)}
+                                            title="Edit user"
+                                            aria-label={`Edit ${user.full_name || user.email}`}
+                                        >
+                                            <UserCog className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.75} />
+                                        </Button>
+                                        {user.role !== "super_admin" && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                                onClick={() => { setDeleteUser(user); setShowDeleteDialog(true); }}
+                                                title="Delete user"
+                                                aria-label={`Delete ${user.full_name || user.email}`}
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                            </Button>
+                                        )}
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
 
             {/* Create User Dialog */}
             <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
@@ -373,8 +376,8 @@ export default function UsersPage() {
                             <Label htmlFor="create-password">
                                 <span className="flex items-center gap-1.5"><KeyRound size={14} /> Password</span>
                             </Label>
-                            <Input id="create-password" type="password" required minLength={6} value={createPassword} onChange={(e) => setCreatePassword(e.target.value)}
- placeholder="Min 6 characters"
+                            <Input id="create-password" type="password" required minLength={8} value={createPassword} onChange={(e) => setCreatePassword(e.target.value)}
+ placeholder="Min 8 characters"
  className="h-10"
  />
                         </div>

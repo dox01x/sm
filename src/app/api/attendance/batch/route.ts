@@ -1,75 +1,132 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
+import { attendanceBatchSchema, formatZodError } from "@/lib/schemas/api";
 
 export const dynamic = "force-dynamic";
 
-type BatchRecord = {
-    student_id: string;
-    class_id: string;
-    section_id: string;
-    att_date: string;
-    status: "P" | "A";
-};
+const DELETE_BATCH_SIZE = 200;
 
 export async function POST(req: NextRequest) {
     const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
     if (auth instanceof NextResponse) return auth;
     const { supabase, user, role } = auth;
 
-    let body: { records: BatchRecord[] };
+    let rawBody: unknown;
     try {
-        body = await req.json();
+        rawBody = await req.json();
     } catch {
         return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { records } = body;
-    if (!Array.isArray(records) || records.length === 0) {
-        return NextResponse.json({ success: false, error: "records array is required" }, { status: 400 });
+    const parsed = attendanceBatchSchema.safeParse(rawBody);
+    if (!parsed.success) {
+        return NextResponse.json(
+            { success: false, error: formatZodError(parsed.error) },
+            { status: 400 }
+        );
     }
 
-    // Role-based validation: class_teacher can only submit records for assigned class/section
+    const { records, deleted } = parsed.data;
+
+    // Verify all referenced students exist and match their declared (class_id, section_id)
+    const allStudentIds = Array.from(
+        new Set([...records.map((r) => r.student_id), ...deleted.map((d) => d.student_id)])
+    );
+    const studentMap = new Map<string, { class_id: string; section_id: string }>();
+
+    for (let i = 0; i < allStudentIds.length; i += DELETE_BATCH_SIZE) {
+        const batchIds = allStudentIds.slice(i, i + DELETE_BATCH_SIZE);
+        const { data: studentRows, error: studentErr } = await supabase
+            .from("students")
+            .select("id, class_id, section_id")
+            .in("id", batchIds);
+
+        if (studentErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(studentErr, "Failed to verify student records") },
+                { status: 500 }
+            );
+        }
+
+        for (const s of studentRows || []) {
+            studentMap.set(s.id, { class_id: s.class_id, section_id: s.section_id });
+        }
+    }
+
+    for (const r of records) {
+        const stu = studentMap.get(r.student_id);
+        if (!stu) {
+            return NextResponse.json(
+                { success: false, error: `Student not found: ${r.student_id}` },
+                { status: 400 }
+            );
+        }
+    }
+
+    for (const d of deleted) {
+        if (!studentMap.has(d.student_id)) {
+            return NextResponse.json(
+                { success: false, error: `Student not found: ${d.student_id}` },
+                { status: 400 }
+            );
+        }
+    }
+
+    // Role-based validation: class_teacher can only submit/delete records for assigned class/section (fail-closed)
     if (role === "class_teacher") {
-        const { data: assignments } = await supabase
-            .from("class_teacher_assignments")
-            .select("class_id, section_id")
-            .eq("user_id", user.id);
+        const { data: assignments, error: assignErr } = await getAssignedClasses(supabase, user.id);
+        if (assignErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(assignErr, "Failed to verify class assignments") },
+                { status: 500 }
+            );
+        }
+
+        if (assignments.length === 0) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: "Forbidden: No class assignments found for your account",
+                },
+                { status: 403 }
+            );
+        }
 
         const assignedSet = new Set(
-            (assignments || []).map((a) => `${a.class_id}:${a.section_id}`)
+            assignments.map((a) => `${a.class_id}:${a.section_id}`)
         );
 
-        const hasUnauthorized = records.some(
-            (r) => !assignedSet.has(`${r.class_id}:${r.section_id}`)
-        );
+        const hasUnauthorizedRecord = records.some((r) => {
+            const stu = studentMap.get(r.student_id);
+            return (
+                !stu ||
+                !assignedSet.has(`${r.class_id}:${r.section_id}`) ||
+                !assignedSet.has(`${stu.class_id}:${stu.section_id}`)
+            );
+        });
 
-        if (hasUnauthorized) {
+        const hasUnauthorizedDelete = deleted.some((d) => {
+            const stu = studentMap.get(d.student_id);
+            return !stu || !assignedSet.has(`${stu.class_id}:${stu.section_id}`);
+        });
+
+        if (hasUnauthorizedRecord || hasUnauthorizedDelete) {
             return NextResponse.json(
-                { success: false, error: "Unauthorized: You can only submit attendance for your assigned class and section" },
+                {
+                    success: false,
+                    error: "Unauthorized: You can only manage attendance for your assigned class and section",
+                },
                 { status: 403 }
             );
         }
     }
 
-    // Validate each record
-    for (let i = 0; i < records.length; i++) {
-        const r = records[i];
-        if (!r.student_id || !r.class_id || !r.section_id || !r.att_date || !r.status) {
+    for (const r of records) {
+        const stu = studentMap.get(r.student_id)!;
+        if (stu.class_id !== r.class_id || stu.section_id !== r.section_id) {
             return NextResponse.json(
-                { success: false, error: `Record ${i}: missing required fields` },
-                { status: 400 }
-            );
-        }
-        if (r.status !== "P" && r.status !== "A") {
-            return NextResponse.json(
-                { success: false, error: `Record ${i}: status must be 'P' or 'A'` },
-                { status: 400 }
-            );
-        }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(r.att_date)) {
-            return NextResponse.json(
-                { success: false, error: `Record ${i}: att_date must be in YYYY-MM-DD format` },
+                { success: false, error: "Student does not belong to the specified class and section" },
                 { status: 400 }
             );
         }
@@ -91,39 +148,82 @@ export async function POST(req: NextRequest) {
             .from("attendance_records")
             .upsert(chunk, { onConflict: "student_id,att_date" });
         if (error) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(error, "Failed to save attendance records") },
+                { status: 500 }
+            );
         }
         total += chunk.length;
     }
 
-    // Asynchronously fetch and send absence SMS alerts in background using correct individual record dates
+    // Batch deletions grouped by att_date with .in("student_id", ids) instead of N+1 deletes
+    if (deleted.length > 0) {
+        const deletedByDate = new Map<string, Set<string>>();
+        for (const item of deleted) {
+            const set = deletedByDate.get(item.att_date) ?? new Set<string>();
+            set.add(item.student_id);
+            deletedByDate.set(item.att_date, set);
+        }
+
+        for (const [attDate, studentIdSet] of deletedByDate.entries()) {
+            const studentIds = Array.from(studentIdSet);
+            for (let i = 0; i < studentIds.length; i += DELETE_BATCH_SIZE) {
+                const batchIds = studentIds.slice(i, i + DELETE_BATCH_SIZE);
+                const { error: deleteErr } = await supabase
+                    .from("attendance_records")
+                    .delete()
+                    .eq("att_date", attDate)
+                    .in("student_id", batchIds);
+                if (deleteErr) {
+                    return NextResponse.json(
+                        { success: false, error: sanitizeApiError(deleteErr, "Failed to delete attendance records") },
+                        { status: 500 }
+                    );
+                }
+            }
+        }
+    }
+
+    // Asynchronously fetch and send absence SMS alerts in background using individual record dates
     const absentRecords = records.filter((r) => r.status === "A");
     if (absentRecords.length > 0) {
         void (async () => {
             try {
-                const { data: schoolInfo } = await supabase.from("school_info").select("name").limit(1).maybeSingle();
+                const { data: schoolInfo } = await supabase
+                    .from("school_info")
+                    .select("name")
+                    .limit(1)
+                    .maybeSingle();
                 const schoolName = schoolInfo?.name || "School";
 
                 const absentStudentIds = Array.from(new Set(absentRecords.map((r) => r.student_id)));
-                const { data: students } = await supabase
-                    .from("students")
-                    .select("id, name, phone")
-                    .in("id", absentStudentIds);
+                const studentMap = new Map<string, { name: string; phone: string | null }>();
 
-                if (students) {
-                    const studentMap = new Map<string, { name: string; phone: string | null }>(
-                        students.map((s: { id: string; name: string; phone: string | null }) => [s.id, { name: s.name, phone: s.phone }])
-                    );
-                    for (const r of absentRecords) {
-                        const s = studentMap.get(r.student_id);
-                        if (s?.phone && s.phone.trim().length >= 8) {
-                            await sendAbsenceAlertSms({
-                                phone: s.phone,
-                                studentName: s.name,
-                                date: r.att_date,
-                                schoolName,
-                            });
-                        }
+                for (let i = 0; i < absentStudentIds.length; i += DELETE_BATCH_SIZE) {
+                    const batchIds = absentStudentIds.slice(i, i + DELETE_BATCH_SIZE);
+                    const { data: students } = await supabase
+                        .from("students")
+                        .select("id, name, phone")
+                        .in("id", batchIds);
+
+                    for (const s of (students || []) as Array<{
+                        id: string;
+                        name: string;
+                        phone: string | null;
+                    }>) {
+                        studentMap.set(s.id, { name: s.name, phone: s.phone });
+                    }
+                }
+
+                for (const r of absentRecords) {
+                    const s = studentMap.get(r.student_id);
+                    if (s?.phone && s.phone.trim().length >= 8) {
+                        await sendAbsenceAlertSms({
+                            phone: s.phone,
+                            studentName: s.name,
+                            date: r.att_date,
+                            schoolName,
+                        });
                     }
                 }
             } catch (err) {
@@ -132,5 +232,5 @@ export async function POST(req: NextRequest) {
         })();
     }
 
-    return NextResponse.json({ success: true, data: { upserted: total } });
+    return NextResponse.json({ success: true, data: { upserted: total, deleted: deleted.length } });
 }

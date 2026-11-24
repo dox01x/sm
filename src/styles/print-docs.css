@@ -5,20 +5,21 @@
    ========================================================================== */
 
 :root {
-  /* Typography Families — Unified Source Sans 3 across all print materials */
-  --p-font-serif: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --p-font-sans:  'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --p-font-mono:  'Source Sans 3', var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Institutional Typography Families */
+  --p-font-sans: var(--font-sans-stack, "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --p-font-mono: var(--p-font-sans);
 
-  --p-ink: #111111;     /* Main text & primary rules */
-  --p-ink-2: #333333;   /* Secondary labels & metadata */
-  --p-ink-3: #555555;   /* Footnotes, captions & tertiary text */
-  --p-rule: #111111;    /* Primary structural lines */
-  --p-hair: #666666;    /* Hairlines & inner table borders */
-  --p-fill: #F2F2F2;    /* Table headers & section banner fills */
-  --p-fill-2: #E6E6E6;  /* Inactive periods, breaks, weekends */
-  --p-accent: #155E47;  /* Institutional dark green accent (~3-5% coverage) */
-  --p-border: #D1D5DB;  /* Subtle card borders for screen preview */
+  --p-paper: #ffffff;   /* Crisp white document paper */
+  --p-ink: #111827;     /* Crisp charcoal primary ink */
+  --p-ink-2: #334155;   /* Secondary labels & metadata */
+  --p-ink-3: #475569;   /* Footnotes, captions & tertiary text */
+  --p-rule: #1E293B;    /* Primary structural rules */
+  --p-hair: #CBD5E1;    /* Thin 1px hairlines & inner table borders */
+  --p-fill: #F8FAFC;    /* Subtle table header & banner fills */
+  --p-fill-2: #F1F5F9;  /* Inactive periods, breaks, weekends */
+  --p-accent: #3B49DF;  /* Deep Slate Indigo site primary accent */
+  --p-danger: #B91C1C;  /* Semantic print danger ink */
+  --p-border: #CBD5E1;  /* Clean paper preview borders */
 }
 
 /* Page configurations */
@@ -37,33 +38,100 @@
   margin: 10mm;
 }
 
-/* Base print container — Unified Institutional Source Sans 3 */
+@page pos {
+  size: 80mm auto;
+  margin: 2mm;
+}
+
+/* Base print container — Unified Institutional Typography */
 .pd-page {
   font-family: var(--p-font-sans);
+  font-weight: 450;
   font-variant-numeric: tabular-nums;
   color: var(--p-ink);
-  background: #ffffff;
+  background: var(--p-paper);
   font-size: 11pt;
   line-height: 1.45;
   box-sizing: border-box;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   margin: 0 auto;
+  position: relative;
+}
+
+.pd-watermark {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 85mm;
+  height: 85mm;
+  opacity: 0.045;
+  pointer-events: none;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.pd-watermark img,
+.pd-watermark svg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: grayscale(100%);
+}
+
+.pd-doc-content {
+  position: relative;
+  z-index: 1;
 }
 
 .pd-sans {
-  font-family: var(--p-font-sans) !important;
+  font-family: var(--p-font-sans);
+}
+
+.pd-serif {
+  font-family: var(--p-font-sans);
 }
 
 .pd-mono,
-.pd-num-mono,
-.pd-num {
-  font-family: var(--p-font-sans) !important;
+.pd-num-mono {
+  font-family: var(--p-font-mono);
   font-feature-settings: "tnum" 1;
   font-variant-numeric: tabular-nums;
 }
 
-/* Enforce dashboard UI tabular alignment for all numbers in print */
+.pd-num {
+  font-family: var(--p-font-sans);
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-root,
+.salary-slip-root {
+  --p-paper: #ffffff;
+  --p-ink: #111827;
+  --p-ink-2: #334155;
+  --p-ink-3: #475569;
+  --p-rule: #1E293B;
+  --p-hair: #CBD5E1;
+  --p-fill: #F8FAFC;
+  --p-fill-2: #F1F5F9;
+  --p-accent: #3B49DF;
+  --p-danger: #B91C1C;
+  --p-border: #CBD5E1;
+}
+
+.receipt-root,
+.receipt-root *,
+.salary-slip-root,
+.salary-slip-root * {
+  font-family: var(--p-font-sans);
+}
+
+/* Enforce tabular alignment for all numbers in print */
 .pd-page td.pd-num,
 .pd-page th.pd-num,
 .pd-table td.pd-num,
@@ -72,18 +140,16 @@
 .pd-meta-row strong,
 .pd-stat-num,
 .pd-amount {
-  font-family: var(--p-font-sans) !important;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
 /* Institutional Full Header (Letterhead) */
 .pd-header-full {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 5mm;
-  padding-bottom: 3mm;
+  display: block;
+  text-align: center;
+  margin-bottom: 0;
+  padding-bottom: 0;
   position: relative;
 }
 
@@ -103,15 +169,15 @@
 }
 
 .pd-header-center {
-  flex: 1;
+  width: 100%;
   text-align: center;
-  padding: 0 4mm;
+  padding: 0;
 }
 
 .pd-header-gov {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 8.5pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--p-ink-2);
@@ -119,77 +185,71 @@
 }
 
 .pd-header-school-name {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 18pt;
   font-weight: 700;
-  line-height: 1.25;
+  font-variation-settings: "GRAD" 200;
+  line-height: 1.15;
   color: var(--p-ink);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  text-transform: none;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 
-.pd-header-meta-line {
-  font-family: var(--p-font-serif);
-  font-size: 9pt;
-  font-weight: 500;
+.pd-header-address-line {
+  font-family: var(--p-font-sans);
+  font-size: 10pt;
+  font-weight: 520;
   color: var(--p-ink-2);
-  margin-top: 1.5mm;
-  line-height: 1.35;
-}
-
-.pd-header-contact-line {
-  font-family: var(--p-font-serif);
-  font-size: 8.5pt;
-  color: var(--p-ink-3);
-  margin-top: 0.8mm;
+  margin-top: 1mm;
   line-height: 1.3;
 }
 
-/* Institutional signature double rule: 1pt rule + 2mm gap + 0.25pt rule */
+.pd-header-meta-line {
+  font-family: var(--p-font-sans);
+  font-size: 9.5pt;
+  font-weight: 520;
+  color: var(--p-ink-2);
+  margin-top: 0.6mm;
+  line-height: 1.3;
+}
+
+.pd-header-contact-line {
+  font-family: var(--p-font-sans);
+  font-size: 9.5pt;
+  font-weight: 520;
+  color: var(--p-ink-2);
+  margin-top: 0.6mm;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Institutional header separator rule: single clean 1pt line */
 .pd-double-rule {
   position: relative;
   width: 100%;
-  margin-top: 2.5mm;
-  margin-bottom: 4mm;
-}
-
-.pd-double-rule::before {
-  content: "";
-  display: block;
   border-top: 1pt solid var(--p-rule);
-}
-
-.pd-double-rule::after {
-  content: "";
-  display: block;
-  margin-top: 2mm;
-  border-top: 0.25pt solid var(--p-rule);
+  margin-top: 2.2mm;
+  margin-bottom: 3.5mm;
 }
 
 /* Compact Institutional Header (Receipts, Routines, Rosters) */
 .pd-header-compact {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   text-align: center;
   border-bottom: 1pt solid var(--p-rule);
-  padding-bottom: 2mm;
+  padding-bottom: 2.2mm;
   margin-bottom: 3.5mm;
   position: relative;
 }
 
 .pd-header-compact.pd-header-centered {
-  justify-content: center;
   text-align: center;
 }
 
 .pd-header-compact-left {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3mm;
   width: 100%;
+  text-align: center;
 }
 
 .pd-header-compact-logo {
@@ -198,75 +258,93 @@
   object-fit: contain;
 }
 
+.pd-header-compact-info {
+  width: 100%;
+  text-align: center;
+}
+
 .pd-header-compact-info h2 {
-  font-family: var(--p-font-serif);
-  font-size: 13.5pt;
+  font-family: var(--p-font-sans);
+  font-size: 18pt;
   font-weight: 700;
+  font-variation-settings: "GRAD" 200;
   color: var(--p-ink);
-  line-height: 1.2;
+  line-height: 1.15;
   margin: 0;
-  text-transform: uppercase;
+  text-transform: none;
+  letter-spacing: -0.02em;
 }
 
-.pd-header-compact-info p {
-  font-family: var(--p-font-serif);
-  font-size: 8pt;
+.pd-header-compact-info p,
+.pd-header-compact-address {
+  font-family: var(--p-font-sans);
+  font-size: 10pt;
+  font-weight: 520;
   color: var(--p-ink-2);
-  margin-top: 0.5mm;
-  line-height: 1.25;
+  margin: 1mm 0 0 0;
+  line-height: 1.3;
 }
 
-/* Meta Row (5mm below header) */
+.pd-header-compact-info p.pd-header-compact-meta,
+.pd-header-compact-meta {
+  font-family: var(--p-font-sans);
+  font-size: 9.5pt;
+  font-weight: 520;
+  color: var(--p-ink-2);
+  margin: 0.6mm 0 0 0;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Meta Row (below title) */
 .pd-meta-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
+  font-weight: 580;
   font-variant-numeric: tabular-nums;
   font-size: 9.5pt;
   color: var(--p-ink-2);
-  margin-bottom: 4mm;
+  margin-bottom: 3.5mm;
   padding: 0 1mm;
 }
 
 .pd-meta-row strong {
   color: var(--p-ink);
-  font-weight: 700;
+  font-weight: 640;
 }
 
-/* Document Title & Signature Accent Bar */
+/* Document Title */
 .pd-title-wrap {
   text-align: center;
   margin-top: 1mm;
-  margin-bottom: 5mm;
+  margin-bottom: 4mm;
 }
 
 .pd-doc-title {
-  font-family: var(--p-font-serif);
-  font-size: 15pt;
+  font-family: var(--p-font-sans);
+  font-size: 12.5pt;
   font-weight: 700;
+  font-variation-settings: "GRAD" 200;
   line-height: 1.35;
   color: var(--p-ink);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
   margin: 0;
 }
 
 .pd-doc-subtitle {
-  font-family: var(--p-font-serif);
-  font-size: 9.5pt;
+  font-family: var(--p-font-sans);
+  font-size: 9pt;
+  font-weight: 660;
+  font-variation-settings: "GRAD" 0;
   color: var(--p-ink-2);
   margin-top: 1mm;
 }
 
 .pd-title-accent {
-  width: 30mm;
-  height: 1.2mm;
-  background-color: var(--p-accent);
-  margin: 2mm auto 0 auto;
-  border-radius: 0.5px;
-  -webkit-print-color-adjust: exact !important;
-  print-color-adjust: exact !important;
+  display: none !important;
 }
 
 /* Structured Metadata Grid */
@@ -274,7 +352,7 @@
   display: grid;
   gap: 2mm 5mm;
   margin-bottom: 4mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -297,7 +375,7 @@
 
 .pd-info-label {
   font-size: 8.5pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--p-ink-2);
@@ -306,7 +384,7 @@
 
 .pd-info-value {
   font-size: 10pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
   line-height: 1.3;
 }
@@ -315,14 +393,14 @@
 .pd-table {
   width: 100%;
   border-collapse: collapse;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   font-size: 9.5pt;
   line-height: 1.4;
   border: 0.75pt solid var(--p-rule);
   margin-bottom: 4mm;
-  background: #ffffff;
+  background: var(--p-paper);
 }
 
 .pd-table thead {
@@ -338,7 +416,8 @@
   background-color: var(--p-fill) !important;
   color: var(--p-ink) !important;
   font-size: 9pt;
-  font-weight: 700;
+  font-weight: 600;
+  font-variation-settings: "GRAD" 0;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding: 1.8mm 2.5mm;
@@ -354,6 +433,7 @@
   padding: 1.6mm 2.5mm;
   border: 0.25pt solid var(--p-hair);
   color: var(--p-ink);
+  font-weight: 450;
   vertical-align: middle;
 }
 
@@ -368,7 +448,7 @@
 }
 
 .pd-table tr.pd-total-row td {
-  font-weight: 700;
+  font-weight: 450;
   border-top: 0.75pt solid var(--p-rule);
   background-color: var(--p-fill) !important;
   -webkit-print-color-adjust: exact !important;
@@ -383,17 +463,85 @@
   print-color-adjust: exact !important;
 }
 
+/* Dense Wide Table (31-day Attendance Registers, A4 Landscape 273mm printable width) */
+.pd-table-dense {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--p-font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-size: 7.5pt;
+  line-height: 1.25;
+  border: 0.75pt solid var(--p-rule);
+  margin-bottom: 3mm;
+  background: var(--p-paper);
+}
+
+.pd-table-dense thead {
+  display: table-header-group;
+}
+
+.pd-table-dense tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-table-dense th {
+  background-color: var(--p-fill) !important;
+  color: var(--p-ink) !important;
+  font-size: 7.5pt;
+  font-weight: 600;
+  font-variation-settings: "GRAD" 0;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  padding: 1mm 1.2mm;
+  border: 0.35pt solid var(--p-hair);
+  border-bottom: 0.75pt solid var(--p-rule);
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-table-dense td {
+  padding: 1mm 1.2mm;
+  font-size: 7.5pt;
+  border: 0.25pt solid var(--p-hair);
+  color: var(--p-ink);
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Official Notice Multi-Page Safe Frame (no clipped fixed-height flex border) */
+.pd-notice-frame {
+  position: relative;
+  display: block;
+  padding: 3mm 5mm 4mm;
+  background: var(--p-paper);
+  border-top: 1.5pt solid var(--p-rule);
+}
+
+.pd-notice-footer-block {
+  margin-top: 8mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 /* Amount in words */
 .pd-words-box {
   border-left: 1.5pt solid var(--p-rule);
   padding: 1mm 3mm;
   margin-bottom: 3.5mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
 }
 
 .pd-words-label {
   font-size: 8pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--p-ink-2);
@@ -402,7 +550,7 @@
 
 .pd-words-text {
   font-size: 9.5pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
 }
 
@@ -418,7 +566,7 @@
   display: flex;
   flex-direction: column;
   gap: 1mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   font-size: 9.5pt;
@@ -435,21 +583,21 @@
 .pd-summary-row.pd-net-payable {
   border-top: 0.5pt solid var(--p-hair);
   padding-top: 1mm;
-  font-weight: 700;
+  font-weight: 450;
   color: var(--p-ink);
 }
 
 .pd-summary-row.pd-amount-paid {
   border-top: 1pt solid var(--p-rule);
   padding-top: 1.5mm;
-  font-weight: 800;
+  font-weight: 450;
   color: var(--p-ink);
   font-size: 11pt;
 }
 
 .pd-summary-row.pd-remaining-due {
-  color: #B91C1C;
-  font-weight: 700;
+  color: var(--p-danger);
+  font-weight: 450;
 }
 
 /* Signatures & Seal Section */
@@ -478,7 +626,22 @@
 }
 
 .pd-seal-circle {
-  display: none !important;
+  width: 15mm;
+  height: 15mm;
+  border: 0.5pt dashed var(--p-hair);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 6pt;
+  font-weight: 450;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--p-ink-3);
+  opacity: 0.55;
+  text-align: center;
+  line-height: 1.15;
+  margin: 0 auto;
 }
 
 .pd-sig-line {
@@ -487,23 +650,151 @@
 }
 
 .pd-sig-title {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 9.5pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
   line-height: 1.25;
 }
 
 .pd-sig-sub {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 8pt;
+  font-weight: 450;
   color: var(--p-ink-2);
   line-height: 1.2;
 }
 
-/* Document Footer */
+/* Document Verification Footer */
 .pd-footer {
-  display: none !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4mm;
+  border-top: 0.5pt solid var(--p-hair);
+  padding-top: 1.5mm;
+  margin-top: 4mm;
+  font-family: var(--p-font-sans);
+  font-size: 7.5pt;
+  color: var(--p-ink-3);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-status-stamp {
+  display: inline-block;
+  padding: 0.6mm 2.5mm;
+  border: 1pt solid currentColor;
+  border-radius: 2px;
+  font-size: 8pt;
+  font-weight: 450;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-status-stamp--paid {
+  color: #166534;
+  background-color: #f0fdf4 !important;
+}
+
+.pd-status-stamp--partial {
+  color: #92400e;
+  background-color: #fffbeb !important;
+}
+
+.pd-status-stamp--void,
+.pd-status-stamp--due {
+  color: #991b1b;
+  background-color: #fef2f2 !important;
+}
+
+/* Compact Dual-Copy Receipt Layout */
+.pd-receipt-compact {
+  position: relative;
+  border: 0.5pt solid var(--p-hair);
+  padding: 2.5mm 3.5mm;
+  background: var(--p-paper);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-receipt-compact .pd-header-compact {
+  padding-bottom: 1.2mm;
+  margin-bottom: 1.5mm;
+}
+
+.pd-receipt-compact .pd-header-compact-logo {
+  width: 11mm;
+  height: 11mm;
+}
+
+.pd-receipt-compact .pd-header-compact-info h2 {
+  font-size: 15pt;
+}
+
+.pd-receipt-compact .pd-header-compact-info p {
+  font-size: 7.8pt;
+  margin-top: 0.6mm;
+}
+
+.pd-receipt-compact .pd-header-compact-info p.pd-header-compact-meta,
+.pd-receipt-compact .pd-header-compact-meta {
+  font-size: 7.4pt;
+  margin-top: 0.4mm;
+}
+
+.pd-receipt-compact .pd-info-grid {
+  gap: 1.2mm 3mm;
+  margin-bottom: 2mm;
+  padding: 1.5mm 2.5mm;
+}
+
+.pd-receipt-compact .pd-info-label {
+  font-size: 7pt;
+  margin-bottom: 0;
+}
+
+.pd-receipt-compact .pd-info-value {
+  font-size: 8.5pt;
+}
+
+.pd-receipt-compact .pd-table {
+  font-size: 8pt;
+  margin-bottom: 2mm;
+}
+
+.pd-receipt-compact .pd-table th {
+  font-size: 7.5pt;
+  padding: 1mm 2mm;
+}
+
+.pd-receipt-compact .pd-table td {
+  padding: 1mm 2mm;
+}
+
+.pd-receipt-compact .pd-signatures {
+  margin-top: 2.5mm;
+  padding-top: 0;
+}
+
+.pd-receipt-compact .pd-sig-space {
+  height: 9mm;
+}
+
+.pd-receipt-compact .pd-seal-circle {
+  width: 10mm;
+  height: 10mm;
+  font-size: 5pt;
+}
+
+.pd-receipt-compact .pd-sig-block {
+  width: 34mm;
+}
+
+.pd-receipt-compact .pd-sig-title {
+  font-size: 8pt;
 }
 
 /* Cut Perforation Divider (Dual Copy: Student & Office) */
@@ -523,11 +814,11 @@
 
 .pd-cut-badge {
   position: relative;
-  background: #ffffff;
+  background: var(--p-paper);
   padding: 0 3mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 8pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--p-ink-3);
@@ -552,7 +843,7 @@
 }
 
 .pd-qr-label {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 7.5pt;
   color: var(--p-ink-3);
   margin-top: 1mm;
@@ -567,11 +858,14 @@
   border: 1.5pt solid var(--p-rule);
   padding: 3mm;
   box-sizing: border-box;
-  background: #ffffff;
-  min-height: 186mm;
-  height: 186mm;
+  background: var(--p-paper);
+  min-height: 180mm;
+  height: auto;
   display: flex;
   flex-direction: column;
+  position: relative;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .pd-cert-inner-frame {
@@ -579,25 +873,77 @@
   padding: 6mm 10mm;
   box-sizing: border-box;
   flex: 1;
-  min-height: 0;
+  min-height: 172mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   text-align: center;
+  position: relative;
 }
 
 /* ==========================================================================
-   ID Card (CR80: 85.6mm × 54mm) (Section 3.5)
+   ID Card (CR80: 85.6mm × 53.98mm) (Section 3.5)
    ========================================================================== */
 .pd-id-card {
   width: 85.6mm;
-  height: 54mm;
-  border: 0.5pt solid var(--p-hair);
+  height: 53.98mm;
+  border: 0.5pt solid var(--p-rule);
   box-sizing: border-box;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--p-paper);
   position: relative;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-id-crop {
+  position: relative;
+  display: inline-block;
+  width: 85.6mm;
+  height: 53.98mm;
+  overflow: visible;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-id-crop-tl,
+.pd-id-crop-tr,
+.pd-id-crop-bl,
+.pd-id-crop-br {
+  position: absolute;
+  width: 2.5mm;
+  height: 2.5mm;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.pd-id-crop-tl {
+  top: -1.8mm;
+  left: -1.8mm;
+  border-top: 0.4pt solid var(--p-rule);
+  border-left: 0.4pt solid var(--p-rule);
+}
+
+.pd-id-crop-tr {
+  top: -1.8mm;
+  right: -1.8mm;
+  border-top: 0.4pt solid var(--p-rule);
+  border-right: 0.4pt solid var(--p-rule);
+}
+
+.pd-id-crop-bl {
+  bottom: -1.8mm;
+  left: -1.8mm;
+  border-bottom: 0.4pt solid var(--p-rule);
+  border-left: 0.4pt solid var(--p-rule);
+}
+
+.pd-id-crop-br {
+  bottom: -1.8mm;
+  right: -1.8mm;
+  border-bottom: 0.4pt solid var(--p-rule);
+  border-right: 0.4pt solid var(--p-rule);
 }
 
 .pd-id-stripe {
@@ -608,23 +954,24 @@
 
 .pd-id-photo {
   width: 22mm;
-  height: 28mm;
+  height: 27.5mm;
   border: 0.5pt solid var(--p-hair);
   object-fit: cover;
-  background: #fafafa;
+  background: var(--p-fill);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 7.5pt;
   color: var(--p-ink-3);
   text-align: center;
+  flex-shrink: 0;
 }
 
 .pd-id-sheet {
   display: grid;
   grid-template-columns: repeat(2, 85.6mm);
-  grid-template-rows: repeat(4, 54mm);
-  gap: 4mm 6mm;
+  grid-template-rows: repeat(4, 53.98mm);
+  gap: 5mm 7mm;
   justify-content: center;
   align-content: center;
   margin: 0 auto;
@@ -637,14 +984,29 @@
   width: 100%;
   box-sizing: border-box;
   padding: 3mm 5mm;
-  background: #ffffff;
+  background: var(--p-paper);
+}
+
+.pd-admit-card .pd-header-compact-info h2 {
+  font-size: 15.5pt;
+}
+
+.pd-admit-card .pd-header-compact-info p {
+  font-size: 8pt;
+  margin-top: 0.7mm;
+}
+
+.pd-admit-card .pd-header-compact-info p.pd-header-compact-meta,
+.pd-admit-card .pd-header-compact-meta {
+  font-size: 7.6pt;
+  margin-top: 0.4mm;
 }
 
 .pd-admit-photo-box {
   width: 30mm;
   height: 38mm;
   border: 0.5pt solid var(--p-hair);
-  background: #fafafa;
+  background: var(--p-fill);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -658,7 +1020,7 @@
   width: 30mm;
   height: 10mm;
   border: 0.5pt solid var(--p-hair);
-  background: #fafafa;
+  background: var(--p-fill);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -674,9 +1036,10 @@
   background-color: var(--p-fill) !important;
   color: var(--p-ink) !important;
   padding: 1.5mm 3mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 9pt;
-  font-weight: 700;
+  font-weight: 660;
+  font-variation-settings: "GRAD" 0;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border-left: 2.5pt solid var(--p-accent);
@@ -691,7 +1054,7 @@
   align-items: flex-end;
   gap: 4mm;
   margin-bottom: 2mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
 }
 
 .pd-form-field {
@@ -702,7 +1065,7 @@
 
 .pd-form-field-label {
   font-size: 8pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink-2);
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -713,7 +1076,7 @@
   min-height: 6.5mm;
   border-bottom: 0.35pt solid var(--p-hair);
   font-size: 9.5pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
   padding: 0 1mm 0.5mm 1mm;
   display: flex;
@@ -729,8 +1092,78 @@
   justify-content: center;
   margin-right: 1.5mm;
   font-size: 7pt;
-  font-weight: 700;
+  font-weight: 450;
   vertical-align: middle;
+}
+
+.pd-section-title {
+  font-family: var(--p-font-sans);
+  font-weight: 660;
+  font-variation-settings: "GRAD" 0;
+}
+
+/* Strict tiered print document hierarchy (scoped to .pd-page):
+   Body = 450/GRAD 0, Letterhead sub = 520/GRAD 0, Table headers = 600/GRAD 0, Subheadings = 660/GRAD 0, Main headings = 700/GRAD 200 */
+.pd-page,
+.pd-page * {
+  font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-page .pd-header-address-line, .pd-page .pd-header-address-line *,
+.pd-page .pd-header-meta-line, .pd-page .pd-header-meta-line *,
+.pd-page .pd-header-contact-line, .pd-page .pd-header-contact-line *,
+.pd-page .pd-header-compact-address, .pd-page .pd-header-compact-address *,
+.pd-page .pd-header-compact-meta, .pd-page .pd-header-compact-meta *,
+.pd-page .school-address, .pd-page .school-address *,
+.pd-page .school-meta, .pd-page .school-meta * {
+  font-weight: 520 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-page .pd-meta-row, .pd-page .pd-meta-row * {
+  font-weight: 580 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-page .pd-meta-row strong, .pd-page .pd-meta-row b {
+  font-weight: 640 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-page th, .pd-page th * {
+  font-weight: 600 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-page h3, .pd-page h3 *,
+.pd-page h4, .pd-page h4 *,
+.pd-page h5, .pd-page h5 *,
+.pd-page h6, .pd-page h6 *,
+.pd-page .pd-doc-subtitle, .pd-page .pd-doc-subtitle *,
+.pd-page .report-subtitle, .pd-page .report-subtitle *,
+.pd-page .pd-form-section-banner, .pd-page .pd-form-section-banner *,
+.pd-page .pd-section-title, .pd-page .pd-section-title *,
+.pd-page [data-subheading="true"], .pd-page [data-subheading="true"] * {
+  font-weight: 660 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-page h1, .pd-page h1 *,
+.pd-page h2, .pd-page h2 *,
+.pd-page .pd-header-school-name, .pd-page .pd-header-school-name *,
+.pd-page .pd-doc-title, .pd-page .pd-doc-title *,
+.pd-page .school-name, .pd-page .school-name *,
+.pd-page .report-title, .pd-page .report-title *,
+.pd-page [data-heading="true"], .pd-page [data-heading="true"] * {
+  font-weight: 700 !important;
+  font-variation-settings: "GRAD" 200 !important;
+}
+
+.pd-page th [data-regular="true"], .pd-page th [data-regular="true"] *,
+.pd-page [data-regular="true"], .pd-page [data-regular="true"] * {
+  font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
 }
 
 /* Print Media Query */
@@ -748,8 +1181,7 @@
   }
 
   .pd-no-print,
-  .no-print,
-  .pd-seal-circle {
+  .no-print {
     display: none !important;
   }
 

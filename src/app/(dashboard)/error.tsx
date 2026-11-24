@@ -22,7 +22,7 @@ export default function DashboardError({
                     <AlertTriangle className="h-10 w-10" strokeWidth={1.5} aria-hidden />
                 </div>
                 <div className="space-y-1">
-                    <h1 className="text-xl font-serif font-bold text-foreground">
+                    <h1 className="text-xl font-semibold text-foreground">
                         This page couldn&apos;t load
                     </h1>
                     <p className="text-sm leading-relaxed text-muted-foreground">

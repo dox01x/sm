@@ -5,6 +5,8 @@
  * Requires GOOGLE_SHEETS_API_KEY in environment variables.
  */
 
+import { getValidatedEnv } from "@/lib/env";
+
 export interface GoogleSheetsResult {
   success: boolean;
   data?: string[][];
@@ -27,7 +29,7 @@ export async function fetchGoogleSheetValues(
     };
   }
 
-  const apiKey = process.env.GOOGLE_SHEETS_API_KEY;
+  const apiKey = getValidatedEnv().GOOGLE_SHEETS_API_KEY;
   if (!apiKey) {
     return {
       success: false,
@@ -40,9 +42,11 @@ export async function fetchGoogleSheetValues(
   try {
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       cleanSheetId
-    )}/values/${encodeURIComponent(cleanRange)}?key=${apiKey}`;
+    )}/values/${encodeURIComponent(cleanRange)}?key=${encodeURIComponent(apiKey)}`;
 
-    const res = await fetch(url);
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(10_000),
+    });
 
     if (!res.ok) {
       const errText = await res.text();

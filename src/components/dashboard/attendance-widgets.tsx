@@ -1,18 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { useReducedMotion } from "framer-motion";
 import {
   ResponsiveContainer,
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip as RechartsTooltip,
 } from "recharts";
-import { CalendarCheck, ArrowRight, AlertTriangle } from "lucide-react";
+import { ArrowRight, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PartitionBar } from "@/components/ui/stat-card-group";
+import { isNavItemVisible, isValidRole } from "@/lib/rbac";
+import {
+  CHART_AXIS_TICK,
+  CHART_LINE_CURSOR,
+  CHART_TOOLTIP_STYLE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+} from "./chart-tooltip";
 
 interface AttendanceToday {
   dateLabel: string;
@@ -38,6 +48,7 @@ interface AttendanceTrendItem {
 }
 
 interface Props {
+  role?: string;
   today: AttendanceToday;
   classAttendance: ClassAttendanceItem[];
   lowAttendanceClasses: ClassAttendanceItem[];
@@ -46,213 +57,300 @@ interface Props {
 }
 
 export function AttendanceWidgets({
+  role = "admin",
   today,
   classAttendance,
   lowAttendanceClasses,
   attendanceTrend,
   onClassClick,
 }: Props) {
-  const presentPct = today.total > 0 ? Math.round((today.present / today.total) * 100) : 0;
-  const absentPct = today.total > 0 ? 100 - presentPct : 0;
+  const prefersReducedMotion = useReducedMotion();
+  const validRole = isValidRole(role) ? role : null;
+  const canTakeAttendance =
+    !validRole || isNavItemVisible(validRole, "/attendance");
+  const canViewAttendanceReport =
+    !validRole || isNavItemVisible(validRole, "/attendance/report");
+  const presentPct =
+    today.total > 0 ? Math.round((today.present / today.total) * 100) : 0;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-      {/* Attendance Summary & Linear Breakdown */}
-      <div className="lg:col-span-5 bg-card rounded-lg border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section
+        aria-label="Attendance Overview"
+        className="lg:col-span-6 bg-card rounded-xl border border-border p-5 sm:p-6 shadow-[var(--shadow-card)] flex flex-col justify-between"
+      >
         <div>
-          <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="text-muted-foreground">
-                <CalendarCheck size={16} strokeWidth={1.8} />
+              <h3 className="text-[15px] font-semibold text-foreground">
+                Attendance Overview
+              </h3>
+              <span className="text-xs font-medium text-text-muted">
+                ({today.dateLabel})
               </span>
-              <div>
-                <h3 className="text-sm font-semibold text-foreground tracking-tight">Daily Attendance</h3>
-                <p className="text-[11px] text-muted-foreground">{today.dateLabel}</p>
-              </div>
             </div>
-            <Badge variant={today.rate >= 80 ? "default" : today.rate >= 60 ? "secondary" : "destructive"}
-              className="text-[11px] font-mono font-medium px-2 py-0.5"
+            <Badge
+              dot
+              variant={
+                today.total === 0
+                  ? "neutral"
+                  : today.rate >= 80
+                    ? "success"
+                    : today.rate >= 60
+                      ? "warning"
+                      : "destructive"
+              }
+              className="text-[11px] tabular-nums"
             >
-              {today.rate}% Attendance
+              {today.rate}% Rate
             </Badge>
           </div>
 
-          {/* Big Number & Proportion Bar */}
-          <div className="my-3 p-3.5 rounded-md bg-muted/25 border border-border">
-            <div className="flex items-baseline justify-between mb-2">
+          <div className="p-4 rounded-xl bg-surface-sunken/70 border border-border/70 mb-4">
+            <div className="flex items-baseline justify-between mb-3">
               <div>
-                <span className="text-2xl sm:text-3xl font-bold font-mono text-foreground tracking-tight tabular-nums">
+                <span className="kpi-value text-2xl sm:text-3xl text-foreground">
                   {today.present}
                 </span>
-                <span className="text-xs text-muted-foreground ml-1.5">
+                <span className="text-xs text-text-muted ml-1.5 tabular-nums">
                   / {today.total} present
                 </span>
               </div>
-              <span className="text-xs font-mono font-medium text-success">
+              <span className="text-xs font-medium text-[var(--success-text)] tabular-nums">
                 {presentPct}% Present
               </span>
             </div>
 
-            {/* Linear Proportion Bar (Replaces space-consuming Donut) */}
-            <div className="w-full h-2 rounded-full bg-muted overflow-hidden flex">
-              <div
-                className="h-full bg-success transition-all duration-500"
-                style={{ width: `${presentPct}%` }}
-                title={`Present: ${today.present} (${presentPct}%)`}
-              />
-              <div
-                className="h-full bg-destructive transition-all duration-500"
-                style={{ width: `${absentPct}%` }}
-                title={`Absent: ${today.absent} (${absentPct}%)`}
-              />
-            </div>
+            <PartitionBar
+              showLegend={false}
+              segments={[
+                {
+                  id: "present",
+                  label: "Present",
+                  value: today.present,
+                  colorVar: "var(--chart-3)",
+                },
+                {
+                  id: "absent",
+                  label: "Absent",
+                  value: today.absent,
+                  colorVar: "var(--chart-5)",
+                },
+              ]}
+            />
 
-            {/* Metric Tags */}
-            <div className="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-border/60 text-center">
+            <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-border text-center">
               <div>
-                <span className="text-[10px] text-muted-foreground block uppercase tracking-wider">Present</span>
-                <span className="text-xs font-semibold font-mono text-success">
+                <span className="text-[10.5px] text-text-muted block uppercase tracking-wider font-medium">
+                  Present
+                </span>
+                <span className="text-sm font-semibold text-[var(--success-text)] font-mono tabular-nums">
                   {today.present}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-muted-foreground block uppercase tracking-wider">Absent</span>
-                <span className="text-xs font-semibold font-mono text-destructive">
+                <span className="text-[10.5px] text-text-muted block uppercase tracking-wider font-medium">
+                  Absent
+                </span>
+                <span className="text-sm font-semibold text-[var(--danger-text)] font-mono tabular-nums">
                   {today.absent}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-muted-foreground block uppercase tracking-wider">Enrolled</span>
-                <span className="text-xs font-semibold font-mono text-foreground">
+                <span className="text-[10.5px] text-text-muted block uppercase tracking-wider font-medium">
+                  Recorded
+                </span>
+                <span className="text-sm font-semibold text-foreground font-mono tabular-nums">
                   {today.total}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Multi-day Attendance Trend Sparkline */}
-          {attendanceTrend.length > 1 && (
-            <div className="mt-3 pt-3 border-t border-border/60">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground">Attendance Timeline (%)</span>
-                <span className="text-[10px] font-mono text-muted-foreground">Last {attendanceTrend.length} days</span>
+          <div className="pt-2">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-text-secondary">
+                Attendance Trend (%)
+              </span>
+              {attendanceTrend.length > 0 && (
+                <span className="text-[11px] font-mono text-text-muted tabular-nums">
+                  {attendanceTrend.length} days
+                </span>
+              )}
+            </div>
+            {attendanceTrend.length === 0 ? (
+              <div className="h-32 flex items-center justify-center rounded-lg border border-dashed border-border text-xs text-text-muted">
+                No attendance trend records in this period
               </div>
-              <div className="h-20 w-full">
+            ) : (
+              <div className="h-36 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={attendanceTrend} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} opacity={0.6} />
-                    <XAxis dataKey="formattedDate" stroke="var(--muted-foreground)" opacity={0.6} fontSize={9} tickLine={false} axisLine={false} />
-                    <YAxis domain={[0, 100]} stroke="var(--muted-foreground)" opacity={0.6} fontSize={9} tickLine={false} axisLine={false} ticks={[0, 50, 100]} />
-                    <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "var(--card)",
-                        color: "var(--card-foreground)",
-                        border: "1px solid var(--border)",
-                        borderRadius: "6px",
-                        fontSize: "11px",
-                        padding: "4px 8px",
-                        boxShadow: "var(--shadow-xs)",
-                      }}
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      formatter={(val: any) => [`${val}%`, "Rate"]}
+                  <AreaChart
+                    data={attendanceTrend}
+                    margin={{ top: 6, right: 6, left: -24, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="attIndigoFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.24} />
+                        <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid
+                      stroke="var(--border)"
+                      strokeDasharray="3 3"
+                      vertical={false}
                     />
-                    <Line
+                    <XAxis
+                      dataKey="formattedDate"
+                      tick={CHART_AXIS_TICK}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tick={CHART_AXIS_TICK}
+                      tickLine={false}
+                      axisLine={false}
+                      ticks={[0, 50, 100]}
+                    />
+                    <RechartsTooltip
+                      cursor={CHART_LINE_CURSOR}
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                      formatter={(val) => [`${val ?? 0}%`, "Attendance"]}
+                    />
+                    <Area
                       type="monotone"
                       dataKey="rate"
-                      stroke="#155E47"
+                      stroke="var(--chart-1)"
                       strokeWidth={2}
-                      dot={false}
-                      activeDot={{ r: 3, stroke: "#FFFFFF", strokeWidth: 2 }}
+                      fill="url(#attIndigoFill)"
+                      isAnimationActive={!prefersReducedMotion}
+                      activeDot={{
+                        r: 4,
+                        fill: "var(--chart-1)",
+                        stroke: "var(--card)",
+                        strokeWidth: 2,
+                      }}
                     />
-                  </LineChart>
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        <div className="pt-3 mt-2 border-t border-border/60 flex items-center justify-between">
-          <Button variant="outline" size="xs" asChild className="gap-1 font-medium">
-            <Link href="/attendance">
-              Take Attendance <ArrowRight size={12} />
-            </Link>
-          </Button>
-          <Button variant="ghost" size="xs" asChild className="text-muted-foreground hover:text-foreground text-xs">
-            <Link href="/attendance">
-              View History
-            </Link>
-          </Button>
-        </div>
-      </div>
+        {(canTakeAttendance || canViewAttendanceReport) && (
+          <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between gap-2">
+            {canTakeAttendance && (
+              <Button variant="outline" size="xs" asChild className="h-8 gap-1.5">
+                <Link href="/attendance">
+                  Take Attendance{" "}
+                  <ArrowRight className="size-3.5" strokeWidth={1.75} />
+                </Link>
+              </Button>
+            )}
+            {canViewAttendanceReport && (
+              <Button
+                variant="ghost"
+                size="xs"
+                asChild
+                className="h-8 text-text-secondary hover:text-foreground ml-auto"
+              >
+                <Link href="/attendance/report">Attendance Report</Link>
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
 
-      {/* Class-wise Comparison & Anomalies */}
-      <div className="lg:col-span-7 bg-card rounded-lg border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+      <section
+        aria-label="Class-wise Attendance Breakdown"
+        className="lg:col-span-6 bg-card rounded-xl border border-border p-5 sm:p-6 shadow-[var(--shadow-card)] flex flex-col justify-between"
+      >
         <div>
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <div>
-              <h3 className="text-sm font-semibold text-foreground tracking-tight">Class-wise Attendance</h3>
-              <p className="text-[11px] text-muted-foreground">Class breakdown & anomalies</p>
-            </div>
+          <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
+            <h3 className="text-[15px] font-semibold text-foreground">
+              Class-wise Attendance
+            </h3>
             {lowAttendanceClasses.length > 0 && (
-              <Badge variant="outline" className="text-[10.5px] font-medium border-warning/30 text-warning bg-warning-soft gap-1">
-                <AlertTriangle size={11} /> {lowAttendanceClasses.length} Low
+              <Badge variant="warning" className="text-[11px] gap-1">
+                <AlertTriangle className="size-3" strokeWidth={1.75} />
+                {lowAttendanceClasses.length} Below 75%
               </Badge>
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="divide-y divide-border">
             {classAttendance.length === 0 ? (
-              <div className="py-10 text-center text-xs text-muted-foreground">
+              <div className="py-12 text-center text-sm text-text-muted">
                 No class attendance recorded for this period
               </div>
             ) : (
-              classAttendance.slice(0, 6).map((c) => {
+              classAttendance.map((c) => {
                 const isLow = c.rate < 75;
                 return (
-                  <div
+                  <button
                     key={c.className}
+                    type="button"
                     onClick={() => onClassClick && onClassClick(c.className)}
-                    className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors cursor-pointer border ${
-                      isLow
-                        ? "bg-warning-soft/20 hover:bg-warning-soft/40 border-warning/30"
-                        : "bg-muted/15 hover:bg-muted/40 border-border/50"
+                    className={`w-full text-left flex items-center gap-3 px-2.5 py-2.5 min-h-[46px] rounded-lg transition-colors cursor-pointer hover:bg-surface-hover ${
+                      isLow ? "bg-[var(--warning-bg)]/45" : ""
                     }`}
                   >
-                    <div className="w-24 sm:w-28 shrink-0">
-                      <p className="text-xs font-medium text-foreground truncate">{c.className}</p>
-                      <p className="text-[10px] text-muted-foreground font-mono">{c.present}/{c.total} present</p>
+                    <div className="w-28 sm:w-32 shrink-0">
+                      <p className="text-[13.5px] font-medium text-foreground truncate">
+                        {c.className}
+                      </p>
+                      <p className="text-[11.5px] text-text-muted tabular-nums">
+                        {c.present}/{c.total} present
+                      </p>
                     </div>
 
-                    <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                    <div className="flex-1 h-2 rounded-full bg-surface-sunken overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          isLow ? "bg-amber-500" : c.rate >= 85 ? "bg-emerald-500" : "bg-primary"
-                        }`}
-                        style={{ width: `${Math.max(c.rate, 3)}%` }}
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.max(c.rate, 3)}%`,
+                          backgroundColor: isLow
+                            ? "var(--chart-4)"
+                            : c.rate >= 85
+                              ? "var(--chart-3)"
+                              : "var(--chart-1)",
+                        }}
                       />
                     </div>
 
                     <span
-                      className={`text-xs font-mono font-medium w-12 text-right tabular-nums ${
-                        isLow ? "text-amber-600 dark:text-amber-400" : "text-foreground"
+                      className={`text-[13.5px] font-semibold font-mono w-12 text-right tabular-nums ${
+                        isLow ? "text-[var(--warning-text)]" : "text-foreground"
                       }`}
                     >
                       {c.rate}%
                     </span>
-                  </div>
+                  </button>
                 );
               })
             )}
           </div>
         </div>
 
-        <div className="pt-3 mt-3 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
-          <span>Click any class to filter active view</span>
-          <Link href="/attendance" className="font-medium text-foreground hover:text-primary transition-colors flex items-center gap-1">
-            Detailed Roster <ArrowRight size={12} />
-          </Link>
+        <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between text-[13px] text-text-muted">
+          <span className="tabular-nums font-medium">
+            {classAttendance.length} Active Classes
+          </span>
+          {canTakeAttendance && (
+            <Link
+              href="/attendance"
+              className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+            >
+              Full Register{" "}
+              <ArrowRight className="size-3.5" strokeWidth={1.75} />
+            </Link>
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

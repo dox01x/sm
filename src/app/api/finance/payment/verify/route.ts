@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { reconcileSinglePayment } from "@/lib/payment/reconciliation";
+import { formatZodError, paymentVerifySchema } from "@/lib/schemas/api";
 
 // Financial settlement must be restricted to finance roles — any authenticated
 // user could otherwise mint paid receipts via the reconciliation flow.
@@ -10,12 +11,25 @@ export async function POST(request: Request) {
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
-    const body = await request.json();
-    const { order_id } = body;
-
-    if (!order_id) {
-      return NextResponse.json({ success: false, error: "order_id is required" }, { status: 400 });
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Invalid JSON request body" },
+        { status: 400 }
+      );
     }
+
+    const parsed = paymentVerifySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: formatZodError(parsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const { order_id } = parsed.data;
 
     const result = await reconcileSinglePayment(supabase, order_id);
 
@@ -25,7 +39,9 @@ export async function POST(request: Request) {
       message: result.message,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, "Internal server error") },
+      { status: 500 }
+    );
   }
 }

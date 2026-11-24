@@ -2,11 +2,26 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { escapeHtml } from "@/lib/utils";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { csvRow } from "@/lib/csv";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import {
+    isBoardEvaluationClass,
+    filterDisplayClasses,
+    deduplicateGradingRules,
+} from "@/lib/class-normalization";
 import { printHtml } from "@/lib/print-utils";
+import {
+    type SchoolInfo as PrintSchoolInfo,
+    type MarksheetPrintData,
+    type MarksheetSubjectRow,
+    type MarksheetGradingScaleItem,
+    renderSingleMarksheetBodyHtml,
+    generateMarksheetHtml,
+    generateBulkMarksheetsHtml,
+    generateTabulationSheetHtml,
+} from "@/lib/print-document-builder";
 import {
     MARK_COLUMNS,
     STUDENT_COLUMNS,
@@ -20,13 +35,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BarChart as ChartBar, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone, Sparkles } from "lucide-react";
+import { BarChart as ChartBar, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone, Sparkles, GraduationCap } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle, DialogClose } from "@/components/ui/dialog";
 import {
     calculateSubjectGrade,
     calculateStudentSemesterSummary,
+    calculateBoardStandardSemesterSummary,
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    type SubjectPairConfig,
     calculateStudentFinalSummary,
     sortAndRankStudentResults,
     getPositionSuffix,
@@ -37,6 +55,7 @@ import {
 import { SEMESTER_WEIGHTS, ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
 
 const FINAL_RESULT_ID = "__final_result__";
+const STUDENT_CHUNK_SIZE = 200;
 
 export default function ResultsPage() {
     const [classes, setClasses] = useState<Class[]>([]);
@@ -55,23 +74,44 @@ export default function ResultsPage() {
     const [currentClassSubjects, setCurrentClassSubjects] = useState<Subject[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedAcademicYear, setSelectedAcademicYear] = useState(new Date().getFullYear().toString());
+    const [resolvedAcademicYear, setResolvedAcademicYear] = useState("");
 
     const supabase = useMemo(() => createClient(), []);
 
     useEffect(() => {
         let cancelled = false;
         (async () => {
-            const [cData, eData, gData, sData, cfgData] = await Promise.all([
+            const [cData, eData, gData, sData, cfgData, studentCountRes] = await Promise.all([
                 getCachedClasses(),
                 getCachedExams(),
                 getCachedGradingRules(),
                 getCachedSchoolInfo(),
                 getCachedExamConfigs(),
+                fetchAllPages<{ class_id: string }>((from, to) =>
+                    supabase
+                        .from("students")
+                        .select("class_id")
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: { class_id: string }[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
             ]);
             if (cancelled) return;
-            setClasses(cData);
+            const classCountMap = new Map<string, number>();
+            for (const row of studentCountRes.data ?? []) {
+                if (row.class_id) {
+                    classCountMap.set(row.class_id, (classCountMap.get(row.class_id) ?? 0) + 1);
+                }
+            }
+            setClasses(filterDisplayClasses(cData, classCountMap));
             setExams(eData);
-            setGradingRules(gData);
+            setGradingRules(
+                deduplicateGradingRules(
+                    gData as unknown as Array<GradingRule & { marks_category: string }>
+                ) as unknown as GradingRule[]
+            );
             if (sData) {
                 setSchoolInfo(sData);
                 if (sData.current_academic_year) {
@@ -83,7 +123,7 @@ export default function ResultsPage() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [supabase]);
 
     useEffect(() => {
         if (!selectedClass) { setSections([]); setSelectedSection(""); return; }
@@ -113,28 +153,94 @@ export default function ResultsPage() {
         return options;
     }, []);
 
+    // ── Check if Board Standard evaluation is active for exam & class ──
+    const isBoardStandardForExam = useCallback(
+        (targetExamId: string): boolean => {
+            if (!schoolInfo || schoolInfo.board_evaluation_mode !== "board_standard") return false;
+            const currentCls = classes.find((c) => c.id === selectedClass);
+            if (!currentCls) return false;
+
+            const classMatches = isBoardEvaluationClass(
+                currentCls.name,
+                schoolInfo.board_evaluation_classes,
+                currentCls.numeric_value
+            );
+            if (!classMatches) return false;
+
+            if (schoolInfo.board_evaluation_exam_scope === "specific") {
+                const allowedExamIds = schoolInfo.board_evaluation_exam_ids || [];
+                return allowedExamIds.includes(targetExamId);
+            }
+            return true;
+        },
+        [schoolInfo, classes, selectedClass]
+    );
+
+    const isCurrentExamBoardStandard = useMemo(() => {
+        if (!selectedExam || selectedExam === FINAL_RESULT_ID) return false;
+        return isBoardStandardForExam(selectedExam);
+    }, [selectedExam, isBoardStandardForExam]);
+
+    const fetchMarksForStudents = useCallback(
+        async (targetExamId: string, studentIds: string[], yearFilter: string | null): Promise<Mark[]> => {
+            if (studentIds.length === 0) return [];
+            const allMarks: Mark[] = [];
+            for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
+                const idChunk = studentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+                const { data, error } = await fetchAllPages<Mark>((from, to) => {
+                    let q = supabase
+                        .from("marks")
+                        .select(MARK_COLUMNS)
+                        .eq("exam_id", targetExamId)
+                        .in("student_id", idChunk)
+                        .order("id", { ascending: true })
+                        .range(from, to);
+                    if (yearFilter && yearFilter !== "all") {
+                        q = q.eq("academic_year", yearFilter);
+                    }
+                    return q as unknown as PromiseLike<{
+                        data: Mark[] | null;
+                        error: PostgrestError | null;
+                    }>;
+                });
+                if (error) throw error;
+                if (data) allMarks.push(...data);
+            }
+            if (!yearFilter || yearFilter === "all") {
+                allMarks.sort((a, b) => (b.academic_year || "").localeCompare(a.academic_year || ""));
+            }
+            return allMarks;
+        },
+        [supabase]
+    );
+
     // ── Generate semester result for students ──
     const generateSemesterResult = useCallback(
-        async (examId: string, students: Student[], subjects: Subject[]): Promise<StudentRankedResult[]> => {
+        async (
+            examId: string,
+            students: Student[],
+            subjects: Subject[],
+            academicYearOverride?: string | null
+        ): Promise<StudentRankedResult[]> => {
             const exam = exams.find((e) => e.id === examId);
             if (!exam) return [];
+            const yearFilter =
+                academicYearOverride !== undefined ? academicYearOverride : selectedAcademicYear;
+            const studentIds = students.map((s) => s.id);
             const pairedMct = exam.exam_type === "semester" ? exams.find((e) => e.exam_type === "mct" && e.term === exam.term) : null;
-            const { data: directMarks } = await supabase
-                .from("marks")
-                .select(MARK_COLUMNS)
-                .eq("exam_id", examId)
-                .eq("academic_year", selectedAcademicYear)
-                .in("student_id", students.map((s) => s.id));
-            let mctMarks: Mark[] = [];
-            if (pairedMct) {
-                const { data } = await supabase
-                    .from("marks")
-                    .select(MARK_COLUMNS)
-                    .eq("exam_id", pairedMct.id)
-                    .eq("academic_year", selectedAcademicYear)
-                    .in("student_id", students.map((s) => s.id));
-                mctMarks = data || [];
-            }
+            const [directMarks, mctMarks] = await Promise.all([
+                fetchMarksForStudents(examId, studentIds, yearFilter),
+                pairedMct
+                    ? fetchMarksForStudents(pairedMct.id, studentIds, yearFilter)
+                    : Promise.resolve([] as Mark[]),
+            ]);
+            const resolvedMarkYear =
+                yearFilter && yearFilter !== "all"
+                    ? yearFilter
+                    : directMarks[0]?.academic_year ||
+                      mctMarks[0]?.academic_year ||
+                      schoolInfo?.current_academic_year ||
+                      String(new Date().getFullYear());
 
             return students.map((student) => {
                 const studentGroup = student.group_name || "None";
@@ -157,7 +263,7 @@ export default function ResultsPage() {
 
                         if (hasMctConfig || hasMctMarks) {
                             const mM = mctMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id);
-                            const sM = (directMarks || []).find((m) => m.student_id === student.id && m.subject_id === subject.id);
+                            const sM = directMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id);
                             mctO = mM?.total ?? 0;
                             semO = sM?.total ?? 0;
                             const mctW = mC?.weight_percent ?? 100;
@@ -168,7 +274,7 @@ export default function ResultsPage() {
                                 student_id: student.id,
                                 subject_id: subject.id,
                                 exam_id: examId,
-                                academic_year: selectedAcademicYear,
+                                academic_year: resolvedMarkYear,
                                 theory: null,
                                 mcq: null,
                                 practical: null,
@@ -178,14 +284,14 @@ export default function ResultsPage() {
                         } else {
                             const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
                             const semW = sC?.weight_percent ?? 100;
-                            mark = (directMarks || []).find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
+                            mark = directMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
                             semO = mark?.total ?? 0;
                             wO = (semO ?? 0) * (semW / 100);
                         }
                     } else {
                         const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
                         const semW = sC?.weight_percent ?? 100;
-                        mark = (directMarks || []).find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
+                        mark = directMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
                         semO = mark?.total ?? 0;
                         wO = (semO ?? 0) * (semW / 100);
                     }
@@ -205,15 +311,24 @@ export default function ResultsPage() {
                     };
                 });
 
+                if (isBoardStandardForExam(examId)) {
+                    const pairs = (schoolInfo?.board_subject_pairs as SubjectPairConfig[]) || DEFAULT_BOARD_SUBJECT_PAIRS;
+                    return calculateBoardStandardSemesterSummary(student, subjectResults, applicableSubjects, pairs, gradingRules);
+                }
                 return calculateStudentSemesterSummary(student, subjectResults, applicableSubjects);
             });
         },
-        [exams, supabase, examSubjectConfigs, selectedAcademicYear, gradingRules]
+        [exams, fetchMarksForStudents, examSubjectConfigs, selectedAcademicYear, gradingRules, isBoardStandardForExam, schoolInfo]
     );
 
     // ── Generate Final (Annual) Result ──
     const generateFinalResult = useCallback(
-        async (students: Student[], subjects: Subject[]): Promise<StudentRankedResult[]> => {
+        async (
+            students: Student[],
+            subjects: Subject[],
+            academicYearOverride?: string | null,
+            persistAcademicYear?: string
+        ): Promise<StudentRankedResult[]> => {
             const semExams = exams.filter((e) => e.exam_type === "semester");
             if (semExams.length === 0) {
                 toast.error("No semester exams configured");
@@ -221,7 +336,9 @@ export default function ResultsPage() {
             }
 
             const semResultsArr = await Promise.all(
-                semExams.map((sem) => generateSemesterResult(sem.id, students, subjects))
+                semExams.map((sem) =>
+                    generateSemesterResult(sem.id, students, subjects, academicYearOverride)
+                )
             );
 
             const semResultsByTerm: Record<number, Record<string, StudentRankedResult>> = {};
@@ -234,7 +351,11 @@ export default function ResultsPage() {
             });
 
             // Batch save semester results
-            const ay = selectedAcademicYear || String(new Date().getFullYear());
+            const ay =
+                persistAcademicYear ||
+                (selectedAcademicYear !== "all" ? selectedAcademicYear : null) ||
+                schoolInfo?.current_academic_year ||
+                String(new Date().getFullYear());
             await Promise.all(
                 semExams.map((sem, i) => {
                     const upserts = semResultsArr[i].map((r) => ({
@@ -264,7 +385,7 @@ export default function ResultsPage() {
                 return calculateStudentFinalSummary(student, applicableSubjects, studentSemMap, SEMESTER_WEIGHTS);
             });
         },
-        [exams, generateSemesterResult, selectedAcademicYear, supabase]
+        [exams, generateSemesterResult, selectedAcademicYear, schoolInfo, supabase]
     );
 
     const handleGenerate = async () => {
@@ -272,11 +393,12 @@ export default function ResultsPage() {
         setProcessing(true);
 
         try {
-            const { data: subjectsData } = await supabase
+            const { data: subjectsData, error: subjectsErr } = await supabase
                 .from("subjects")
                 .select(SUBJECT_COLUMNS)
                 .eq("class_id", selectedClass)
                 .order("name");
+            if (subjectsErr) throw subjectsErr;
             const subjects = (subjectsData || []) as Subject[];
             if (!isFinal && !subjects.length) {
                 toast.error("No subjects found for this class");
@@ -284,12 +406,24 @@ export default function ResultsPage() {
                 return;
             }
 
-            let studentQuery = supabase.from("students").select(STUDENT_COLUMNS).eq("class_id", selectedClass).order("roll");
-            if (selectedSection && selectedSection !== "all") {
-                studentQuery = studentQuery.eq("section_id", selectedSection);
-            }
-            const { data: students } = await studentQuery;
-            let studentsToUse = ((students || []) as Student[]).sort((a, b) => {
+            const { data: students, error: studentsErr } = await fetchAllPages<Student>((from, to) => {
+                let studentQuery = supabase
+                    .from("students")
+                    .select(STUDENT_COLUMNS)
+                    .eq("class_id", selectedClass)
+                    .order("id", { ascending: true })
+                    .range(from, to);
+                if (selectedSection && selectedSection !== "all") {
+                    studentQuery = studentQuery.eq("section_id", selectedSection);
+                }
+                return studentQuery as unknown as PromiseLike<{
+                    data: Student[] | null;
+                    error: PostgrestError | null;
+                }>;
+            });
+            if (studentsErr) throw studentsErr;
+
+            let studentsToUse = (students || []).sort((a, b) => {
                 const na = parseInt(a.roll), nb = parseInt(b.roll);
                 if (!isNaN(na) && !isNaN(nb)) return na - nb;
                 return (a.roll || "").localeCompare(b.roll || "");
@@ -298,27 +432,61 @@ export default function ResultsPage() {
             // Historical fallback if no active students in current class
             if (!isFinal && studentsToUse.length === 0 && subjects.length > 0) {
                 const subjectIds = subjects.map((s) => s.id);
-                const { data: oldMarks } = await supabase
-                    .from("marks")
-                    .select("student_id")
-                    .eq("exam_id", selectedExam)
-                    .eq("academic_year", selectedAcademicYear || "")
-                    .in("subject_id", subjectIds);
+                const fetchOldMarkStudentIds = async (yearFilter: string | null) => {
+                    const { data: oldMarks, error: oldMarksErr } = await fetchAllPages<{ student_id: string }>(
+                        (from, to) => {
+                            let q = supabase
+                                .from("marks")
+                                .select("student_id")
+                                .eq("exam_id", selectedExam)
+                                .in("subject_id", subjectIds)
+                                .order("id", { ascending: true })
+                                .range(from, to);
+                            if (yearFilter && yearFilter !== "all") {
+                                q = q.eq("academic_year", yearFilter);
+                            }
+                            return q as unknown as PromiseLike<{
+                                data: { student_id: string }[] | null;
+                                error: PostgrestError | null;
+                            }>;
+                        }
+                    );
+                    if (oldMarksErr) throw oldMarksErr;
+                    return Array.from(
+                        new Set(
+                            (oldMarks || [])
+                                .map((m) => m.student_id)
+                                .filter((id): id is string => Boolean(id))
+                        )
+                    );
+                };
 
-                const oldStudentIds = Array.from(
-                    new Set(
-                        (oldMarks || [])
-                            .map((m) => m.student_id)
-                            .filter((id): id is string => Boolean(id))
-                    )
+                let oldStudentIds = await fetchOldMarkStudentIds(
+                    selectedAcademicYear && selectedAcademicYear !== "all" ? selectedAcademicYear : null
                 );
+                if (oldStudentIds.length === 0 && selectedAcademicYear && selectedAcademicYear !== "all") {
+                    oldStudentIds = await fetchOldMarkStudentIds(null);
+                }
+
                 if (oldStudentIds.length > 0) {
-                    const { data: oldStudents } = await supabase
-                        .from("students")
-                        .select(STUDENT_COLUMNS)
-                        .in("id", oldStudentIds)
-                        .order("roll");
-                    studentsToUse = ((oldStudents || []) as Student[]).sort((a, b) => {
+                    const oldStudents: Student[] = [];
+                    for (let i = 0; i < oldStudentIds.length; i += STUDENT_CHUNK_SIZE) {
+                        const idChunk = oldStudentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+                        const { data: chunkStudents, error: oldStdErr } = await fetchAllPages<Student>((from, to) =>
+                            supabase
+                                .from("students")
+                                .select(STUDENT_COLUMNS)
+                                .in("id", idChunk)
+                                .order("id", { ascending: true })
+                                .range(from, to) as unknown as PromiseLike<{
+                                data: Student[] | null;
+                                error: PostgrestError | null;
+                            }>
+                        );
+                        if (oldStdErr) throw oldStdErr;
+                        if (chunkStudents) oldStudents.push(...chunkStudents);
+                    }
+                    studentsToUse = oldStudents.sort((a, b) => {
                         const na = parseInt(a.roll), nb = parseInt(b.roll);
                         if (!isNaN(na) && !isNaN(nb)) return na - nb;
                         return (a.roll || "").localeCompare(b.roll || "");
@@ -336,73 +504,134 @@ export default function ResultsPage() {
             }
             setCurrentClassSubjects(subjects || []);
 
-            // Attendance tie-breaker data
+            // Attendance tie-breaker data (chunked & paginated)
             const studentIds = studentsToUse.map((s) => s.id);
-            const buildAttendanceQuery = () =>
-                supabase
-                    .from("attendance_records")
-                    .select("id, student_id, status")
-                    .in("student_id", studentIds)
-                    .eq("status", "P")
-                    .order("id");
-            const { data: attendanceData, error: attendanceError } =
-                await fetchAllPages<{ student_id: string; status: string }>((from, to) =>
-                    buildAttendanceQuery().range(from, to)
+            const attendanceData: Array<{ student_id: string; status: string }> = [];
+            for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
+                const idChunk = studentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+                const { data: chunkAtt, error: attendanceError } = await fetchAllPages<{
+                    student_id: string;
+                    status: string;
+                }>((from, to) =>
+                    supabase
+                        .from("attendance_records")
+                        .select("id, student_id, status")
+                        .in("student_id", idChunk)
+                        .eq("status", "P")
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: { student_id: string; status: string }[] | null;
+                        error: PostgrestError | null;
+                    }>
                 );
-
-            if (attendanceError) {
-                toast.error("Failed to load attendance tie-breaker data. Results were not generated.");
-                setProcessing(false);
-                return;
+                if (attendanceError) {
+                    toast.error("Failed to load attendance tie-breaker data. Results were not generated.");
+                    setProcessing(false);
+                    return;
+                }
+                if (chunkAtt) attendanceData.push(...chunkAtt);
             }
 
             const attendanceMap: Record<string, number> = {};
-            for (const att of attendanceData || []) {
+            for (const att of attendanceData) {
                 attendanceMap[att.student_id] = (attendanceMap[att.student_id] || 0) + 1;
             }
 
             let studentResults: StudentRankedResult[];
-            const activeAcademicYear = selectedAcademicYear || schoolInfo?.current_academic_year || String(new Date().getFullYear());
+            const defaultYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
 
-            // Validate that marks exist for this academic year and selected students before computing
+            // Validate marks existence with "All Sessions" support & defensive academic-year fallback
             const currentStudentIds = studentsToUse.map((s) => s.id);
-            if (isFinal) {
-                const semExamIds = exams.filter((e) => e.exam_type === "semester").map((e) => e.id);
-                if (semExamIds.length > 0) {
-                    const { count: finalMarksCount } = await supabase
-                        .from("marks")
-                        .select("id", { count: "exact", head: true })
-                        .in("exam_id", semExamIds)
-                        .in("student_id", currentStudentIds)
-                        .eq("academic_year", activeAcademicYear);
-                    if (!finalMarksCount || finalMarksCount === 0) {
-                        toast.error(`No semester marks recorded for these students in academic year ${activeAcademicYear}.`);
+            const examIdsToCheck = isFinal
+                ? exams.filter((e) => e.exam_type === "semester").map((e) => e.id)
+                : [selectedExam, ...(pairedMctExam ? [pairedMctExam.id] : [])];
+
+            const fetchMarkAcademicYears = async (yearEq: string | null): Promise<string[]> => {
+                if (examIdsToCheck.length === 0 || currentStudentIds.length === 0) return [];
+                const years: string[] = [];
+                for (let i = 0; i < currentStudentIds.length; i += STUDENT_CHUNK_SIZE) {
+                    const idChunk = currentStudentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+                    const { data, error } = await fetchAllPages<{ academic_year: string }>((from, to) => {
+                        let q = supabase
+                            .from("marks")
+                            .select("academic_year")
+                            .in("exam_id", examIdsToCheck)
+                            .in("student_id", idChunk)
+                            .order("id", { ascending: true })
+                            .range(from, to);
+                        if (yearEq && yearEq !== "all") {
+                            q = q.eq("academic_year", yearEq);
+                        }
+                        return q as unknown as PromiseLike<{
+                            data: { academic_year: string }[] | null;
+                            error: PostgrestError | null;
+                        }>;
+                    });
+                    if (error) throw error;
+                    for (const row of data || []) {
+                        if (row.academic_year) years.push(row.academic_year);
+                    }
+                }
+                return years;
+            };
+
+            let yearFilterForCompute: string = selectedAcademicYear;
+            let activeAcademicYear: string =
+                selectedAcademicYear && selectedAcademicYear !== "all" ? selectedAcademicYear : defaultYear;
+
+            if (examIdsToCheck.length > 0) {
+                if (selectedAcademicYear === "all") {
+                    const foundYears = await fetchMarkAcademicYears(null);
+                    if (foundYears.length === 0) {
+                        toast.error(
+                            isFinal
+                                ? "No semester marks recorded for these students across any academic year."
+                                : "No marks recorded for these students in this exam across any academic year."
+                        );
                         setResults([]);
                         setGenerated(false);
                         setProcessing(false);
                         return;
                     }
-                }
-            } else {
-                const examIdsToCheck = [selectedExam];
-                if (pairedMctExam) examIdsToCheck.push(pairedMctExam.id);
-                const { count: marksCount } = await supabase
-                    .from("marks")
-                    .select("id", { count: "exact", head: true })
-                    .in("exam_id", examIdsToCheck)
-                    .in("student_id", currentStudentIds)
-                    .eq("academic_year", activeAcademicYear);
-                if (!marksCount || marksCount === 0) {
-                    toast.error(`No marks recorded for these students in academic year ${activeAcademicYear} in this exam.`);
-                    setResults([]);
-                    setGenerated(false);
-                    setProcessing(false);
-                    return;
+                    const distinctYears = Array.from(new Set(foundYears)).sort((a, b) => b.localeCompare(a));
+                    activeAcademicYear = distinctYears[0] || defaultYear;
+                    yearFilterForCompute = distinctYears.length === 1 ? distinctYears[0] : "all";
+                } else {
+                    const foundYears = await fetchMarkAcademicYears(selectedAcademicYear);
+                    if (foundYears.length === 0) {
+                        const fallbackYears = await fetchMarkAcademicYears(null);
+                        if (fallbackYears.length === 0) {
+                            toast.error(
+                                isFinal
+                                    ? `No semester marks recorded for these students in academic year ${activeAcademicYear}.`
+                                    : `No marks recorded for these students in academic year ${activeAcademicYear} in this exam.`
+                            );
+                            setResults([]);
+                            setGenerated(false);
+                            setProcessing(false);
+                            return;
+                        }
+                        const distinctFallback = Array.from(new Set(fallbackYears)).sort((a, b) =>
+                            b.localeCompare(a)
+                        );
+                        const fallbackYear = distinctFallback[0];
+                        toast.info(
+                            `No marks found for ${selectedAcademicYear}; loaded marks from session ${fallbackYear}.`
+                        );
+                        yearFilterForCompute = fallbackYear;
+                        activeAcademicYear = fallbackYear;
+                    }
                 }
             }
+            setResolvedAcademicYear(activeAcademicYear);
 
             if (isFinal) {
-                studentResults = await generateFinalResult(studentsToUse, subjects || []);
+                studentResults = await generateFinalResult(
+                    studentsToUse,
+                    subjects || [],
+                    yearFilterForCompute,
+                    activeAcademicYear
+                );
                 studentResults.forEach((r) => {
                     r.attendanceCount = attendanceMap[r.student.id] || 0;
                 });
@@ -454,7 +683,7 @@ export default function ResultsPage() {
                     }
                 }
             } else {
-                studentResults = await generateSemesterResult(selectedExam, studentsToUse, subjects || []);
+                studentResults = await generateSemesterResult(selectedExam, studentsToUse, subjects || [], yearFilterForCompute);
                 const upserts = studentResults.map((r) => ({
                     student_id: r.student.id,
                     exam_id: selectedExam,
@@ -492,25 +721,13 @@ export default function ResultsPage() {
         return r.student.name.toLowerCase().includes(q) || r.student.roll.toLowerCase().includes(q);
     });
 
-    const generateCardHtml = (r: StudentRankedResult) => {
-        const cn = escapeHtml(classes.find((c) => c.id === selectedClass)?.name || "");
-        const sn = escapeHtml(sections.find((s) => s.id === r.student.section_id)?.name || "");
+    const buildMarksheetData = (r: StudentRankedResult): MarksheetPrintData => {
+        const cn = classes.find((c) => c.id === selectedClass)?.name || "";
+        const sn = sections.find((s) => s.id === r.student.section_id)?.name || "";
         const rawExamName = selectedExamObj?.name || "";
-        const formattedExam = rawExamName.toLowerCase().startsWith("examination:")
-            ? rawExamName
-            : `Examination: ${rawExamName}`;
-        const en = escapeHtml(isFinal ? "Final Result" : (rawExamName ? formattedExam : ""));
-        const studentName = escapeHtml(r.student.name);
-        const studentRoll = escapeHtml(r.student.roll);
-        const schoolName = escapeHtml(schoolInfo?.name || "Academic Institution");
-        const schoolAddress = escapeHtml(schoolInfo?.address);
-        const schoolPhone = escapeHtml(schoolInfo?.phone);
-        const schoolEmail = escapeHtml(schoolInfo?.email);
-        const schoolHeaderMeta = [
-            schoolAddress,
-            schoolPhone ? `Phone: <span class="num">${schoolPhone}</span>` : "",
-            schoolEmail ? `Email: ${schoolEmail}` : ""
-        ].filter(Boolean).join(" &bull; ");
+        const formattedExamName = isFinal
+            ? "Annual / Final Result"
+            : rawExamName || "Examination";
 
         const grading100Map = new Map<string, GradingRule>();
         const sourceRules = gradingRules.length > 0 ? gradingRules : (ALL_DEFAULT_GRADING as unknown as GradingRule[]);
@@ -521,633 +738,232 @@ export default function ResultsPage() {
                     grading100Map.set(g.grade, g);
                 }
             });
-        const grading100 = Array.from(grading100Map.values()).sort((a, b) => b.min_marks - a.min_marks);
+        const gradingScale: MarksheetGradingScaleItem[] = Array.from(grading100Map.values())
+            .sort((a, b) => b.min_marks - a.min_marks)
+            .map((g) => ({
+                grade: g.grade,
+                minPercentage: g.min_marks,
+                maxPercentage: g.max_marks,
+                gradePoint: g.grade_point,
+            }));
 
-        let gradingHtml = "";
-        if (grading100.length > 0) {
-            gradingHtml = `<div class="slabel">Grading Scale Reference</div><table class="gtbl"><tr>${grading100.map((g) => `<th>${g.grade}</th>`).join("")}</tr><tr>${grading100.map((g) => `<td>${g.min_marks}-${g.max_marks}%</td>`).join("")}</tr><tr>${grading100.map((g) => `<td>GP ${g.grade_point}</td>`).join("")}</tr></table>`;
-        }
-
-        let marksHtml = "";
+        const subjectRows: MarksheetSubjectRow[] = [];
         if (!isFinal && r.subjects.length > 0) {
             const allSubs = r.subjects;
-            const hasMctCols = !!pairedMctExam;
+            const usePairs = r.evaluationMode === "board_standard" && r.pairedSubjects && r.pairedSubjects.length > 0;
+            const handledIds = new Set<string>();
 
-            const rows = allSubs.map((s, i) => {
-                const mctTd = hasMctCols
-                    ? `<td style="text-align:center">${s.mctObtained !== undefined ? s.mctObtained : "—"}</td><td style="text-align:center">${s.semesterObtained !== undefined ? s.semesterObtained : "—"}</td>`
-                    : "";
-                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center;font-weight:600">${i + 1}</td><td style="text-align:left !important;font-weight:600">${escapeHtml(s.subject.name)}${s.subject.is_optional ? ' <span style="color:#555555;font-size:8pt;font-weight:600">(Optional)</span>' : ""}</td><td style="text-align:center">${s.weightedFull}</td>${mctTd}<td style="text-align:center;font-weight:700">${s.weightedObtained}</td><td style="text-align:center;font-weight:700">${escapeHtml(s.grade)}</td><td style="text-align:center;font-weight:600">${s.gradePoint.toFixed(2)}</td></tr>`;
-            }).join("");
+            allSubs.forEach((s) => {
+                if (handledIds.has(s.subject.id)) return;
 
-            const tObt = allSubs.reduce((sum, s) => sum + s.weightedObtained, 0);
-            const tFull = allSubs.reduce((sum, s) => sum + s.weightedFull, 0);
-            const tGp = allSubs.reduce((sum, s) => sum + s.gradePoint, 0);
-            const tMct = allSubs.reduce((sum, s) => sum + (s.mctObtained || 0), 0);
-            const tSem = allSubs.reduce((sum, s) => sum + (s.semesterObtained || 0), 0);
+                const pair = usePairs
+                    ? r.pairedSubjects?.find(
+                        (p) => p.paper1Subject.id === s.subject.id || p.paper2Subject.id === s.subject.id
+                    )
+                    : undefined;
 
-            const mctTh = hasMctCols ? `<th style="text-align:center;width:45px">MCT</th><th style="text-align:center;width:55px">Semester</th>` : "";
-            const mctTotTd = hasMctCols ? `<td style="text-align:center">${Math.round(tMct * 100) / 100}</td><td style="text-align:center">${Math.round(tSem * 100) / 100}</td>` : "";
+                if (pair) {
+                    const p1 = allSubs.find((sub) => sub.subject.id === pair.paper1Subject.id);
+                    const p2 = allSubs.find((sub) => sub.subject.id === pair.paper2Subject.id);
+                    const papers = [p1, p2].filter((p): p is StudentSubjectCalculation => Boolean(p));
 
-            marksHtml = `<div class="slabel">Subject Results &amp; Marks Distribution</div><table class="mtbl"><thead><tr><th style="text-align:center;width:30px">SL</th><th style="text-align:left !important">Subject</th><th style="text-align:center;width:45px">Full</th>${mctTh}<th style="text-align:center;width:55px">Total</th><th style="text-align:center;width:45px">Grade</th><th style="text-align:center;width:45px">GP</th></tr></thead><tbody>${rows}<tr class="tot"><td colspan="2" style="text-align:left !important">Total</td><td style="text-align:center">${tFull}</td>${mctTotTd}<td style="text-align:center">${Math.round(tObt * 100) / 100}</td><td style="text-align:center">—</td><td style="text-align:center">${tGp.toFixed(2)}</td></tr></tbody></table>`;
+                    papers.forEach((paper, pIdx) => {
+                        handledIds.add(paper.subject.id);
+                        subjectRows.push({
+                            subjectName: paper.subject.name,
+                            fullMarks: paper.weightedFull,
+                            passMarks: paper.subject.pass_marks ?? Math.round(paper.weightedFull * 0.33),
+                            obtainedMarks: paper.weightedObtained,
+                            mctObtained: pairedMctExam ? (paper.mctObtained ?? null) : null,
+                            semesterObtained: pairedMctExam ? (paper.semesterObtained ?? null) : null,
+                            grade: paper.grade,
+                            gradePoint: paper.gradePoint,
+                            isPassed: paper.grade !== "F",
+                            isOptional: Boolean(paper.subject.is_optional),
+                            isPaired: true,
+                            pairedGroupName: pair.name,
+                            pairedRowSpan: pIdx === 0 ? papers.length : 0,
+                            pairedCombinedObtained: pair.totalObtained,
+                            pairedCombinedFullMarks: pair.totalFullMarks,
+                            pairedCombinedGrade: pair.grade,
+                            pairedCombinedGradePoint: pair.gradePoint,
+                            pairedCombinedPassed: pair.grade !== "F",
+                        });
+                    });
+                } else {
+                    handledIds.add(s.subject.id);
+                    subjectRows.push({
+                        subjectName: s.subject.name,
+                        fullMarks: s.weightedFull,
+                        passMarks: s.subject.pass_marks ?? Math.round(s.weightedFull * 0.33),
+                        obtainedMarks: s.weightedObtained,
+                        mctObtained: pairedMctExam ? (s.mctObtained ?? null) : null,
+                        semesterObtained: pairedMctExam ? (s.semesterObtained ?? null) : null,
+                        grade: s.grade,
+                        gradePoint: s.gradePoint,
+                        isPassed: s.grade !== "F",
+                        isOptional: Boolean(s.subject.is_optional),
+                        isPaired: false,
+                    });
+                }
+            });
         }
 
-        let breakdownHtml = "";
-        const hasOptional = currentClassSubjects.some((s) => s.is_optional);
-        if (isFinal && r.semesterBreakdown) {
-            const semLabels: Record<number, string> = { 1: "1st Semester", 2: "2nd Semester", 3: "3rd Semester" };
-            const bRows = r.semesterBreakdown.map((b, i) => {
-                const wm = Math.round(b.totalMarks * (b.weight / 100) * 100 + 0.0001) / 100;
-                const wg = Math.round(b.gpa * (b.weight / 100) * 100 + 0.0001) / 100;
-                return `<tr class="${i % 2 === 0 ? "e" : "o"}"><td style="text-align:center">${semLabels[b.term] || b.term}</td><td style="text-align:center">${b.weight.toFixed(2)}%</td><td style="text-align:center">${b.totalMarks}</td>${hasOptional ? `<td style="text-align:center">${b.baseGpa.toFixed(2)}</td>` : ""}<td style="text-align:center">${b.gpa.toFixed(2)}</td><td style="text-align:center">${wm}</td><td style="text-align:center">${wg.toFixed(2)}</td></tr>`;
-            }).join("");
-            const totalRaw = r.semesterBreakdown.reduce((s, b) => s + b.totalMarks, 0);
-            const totalRawBaseGpa = r.semesterBreakdown.reduce((s, b) => s + b.baseGpa, 0);
-            const totalRawGpa = r.semesterBreakdown.reduce((s, b) => s + b.gpa, 0);
-            const totalWm = r.semesterBreakdown.reduce((s, b) => s + Math.round(b.totalMarks * (b.weight / 100) * 100 + 0.0001) / 100, 0);
-            const totalWg = r.semesterBreakdown.reduce((s, b) => s + Math.round(b.gpa * (b.weight / 100) * 100 + 0.0001) / 100, 0);
-            breakdownHtml = `<div class="slabel">Semester Weighted Performance Breakdown</div><table class="mtbl"><thead><tr><th style="text-align:center">Semester</th><th style="text-align:center">Weight</th><th style="text-align:center">Raw Total</th>${hasOptional ? '<th style="text-align:center">Raw Base GPA</th>' : ""}<th style="text-align:center">${hasOptional ? "Raw Final GPA" : "Raw GPA"}</th><th style="text-align:center">Weighted Marks</th><th style="text-align:center">${hasOptional ? "Weighted Final GPA" : "Weighted GPA"}</th></tr></thead><tbody>${bRows}<tr class="tot"><td style="text-align:center">Final</td><td style="text-align:center">100.00%</td><td style="text-align:center">${Math.round(totalRaw * 100) / 100}</td>${hasOptional ? `<td style="text-align:center">${Math.round(totalRawBaseGpa * 100) / 100}</td>` : ""}<td style="text-align:center">${Math.round(totalRawGpa * 100) / 100}</td><td style="text-align:center">${Math.round(totalWm * 100) / 100}</td><td style="text-align:center">${Math.round(totalWg * 100) / 100}</td></tr></tbody></table>`;
-        }
+        const semLabels: Record<number, string> = { 1: "1st Semester", 2: "2nd Semester", 3: "3rd Semester" };
+        const semesterBreakdown = isFinal && r.semesterBreakdown
+            ? r.semesterBreakdown.map((b) => ({
+                examName: semLabels[b.term] || `Term ${b.term}`,
+                weightPercentage: b.weight,
+                obtainedMarks: b.totalMarks,
+                fullMarks: r.totalFullMarks,
+                gpa: b.gpa,
+                weightedScore: Math.round(b.totalMarks * (b.weight / 100) * 100 + 0.0001) / 100,
+            }))
+            : undefined;
 
-        const posHtml = (showPosition || isFinal)
-            ? `<tr><td class="lb">Position</td><td class="vl num">${r.position ? getPositionSuffix(r.position) : "—"}</td><td class="lb">Total Students</td><td class="vl num">${results.length}</td></tr>`
-            : "";
+        const studentExtra = r.student as unknown as {
+            student_id?: string | null;
+            father_name?: string | null;
+            mother_name?: string | null;
+            photo_url?: string | null;
+        };
 
-        const css = `
-@import url('/fonts/source-sans-3.css');
-.rc-view {
-    --p-font-serif: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --p-font-sans: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --p-font-mono: 'Source Sans 3', var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --p-ink: #111111;
-    --p-ink-2: #333333;
-    --p-ink-3: #555555;
-    --p-rule: #111111;
-    --p-hair: #666666;
-    --p-fill: #F2F2F2;
-    --p-fill-2: #E6E6E6;
-    --p-accent: #155E47;
-    --p-border: #CBD5E1;
-    color: #111111;
-    background: #ffffff;
-}
-.rc-view * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: var(--p-font-serif);
-}
-.rc-view, .rc-view .pg {
-    font-family: var(--p-font-serif);
-    color: #111111;
-    font-size: 10pt;
-    line-height: 1.4;
-}
-.rc-view .pg {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 6mm 8mm;
-    background: #ffffff;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.rc-view .tb, .rc-view .bb { display: none; }
-.rc-view .hdr {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    margin-bottom: 2mm;
-    text-align: left;
-}
-.rc-view .hdr img {
-    height: 60px;
-    max-height: 60px;
-    width: auto;
-    max-width: 120px;
-    object-fit: contain;
-    margin: 0;
-    display: block;
-    flex-shrink: 0;
-}
-.rc-view .hdr-info { text-align: left; }
-.rc-view .hdr h1 {
-    font-family: var(--p-font-serif) !important;
-    font-size: 16pt;
-    font-weight: 700;
-    color: #111111;
-    letter-spacing: 0.3px;
-    line-height: 1.2;
-    margin: 0;
-    text-transform: uppercase;
-}
-.rc-view .hdr .ad {
-    font-size: 8.5pt;
-    font-weight: 500;
-    color: #333333;
-    margin-top: 1mm;
-    line-height: 1.35;
-}
-.rc-view .hdr .ct {
-    font-size: 8pt;
-    font-weight: 500;
-    color: #555555;
-    margin-top: 0.5mm;
-    line-height: 1.35;
-}
-.rc-view .double-rule {
-    position: relative;
-    width: 100%;
-    margin-top: 2.5mm;
-    margin-bottom: 3.5mm;
-    border-top: 1pt solid #111111;
-}
-.rc-view .tbar {
-    text-align: center;
-    margin-top: 2mm;
-    margin-bottom: 4mm;
-}
-.rc-view .tbar h2 {
-    font-family: var(--p-font-serif) !important;
-    font-size: 13.5pt;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: #111111;
-    line-height: 1.25;
-}
-.rc-view .tbar .en {
-    font-size: 9.5pt;
-    font-weight: 700;
-    color: #155E47;
-    margin-top: 1mm;
-    line-height: 1.25;
-}
-.rc-view .tbar .yr {
-    font-size: 8.5pt;
-    font-weight: 600;
-    color: #555555;
-    margin-top: 0.5mm;
-    line-height: 1.25;
-}
-.rc-view .title-accent {
-    width: 30mm;
-    height: 1.2mm;
-    background-color: #155E47;
-    margin: 1.5mm auto 0 auto;
-    border-radius: 0.5px;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-.rc-view .itbl {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 3mm 0 4mm 0;
-    font-size: 9pt;
-    border: 0.75pt solid #111111;
-}
-.rc-view .itbl td {
-    padding: 1.8mm 2.5mm;
-    border: 0.25pt solid #CBD5E1;
-    line-height: 1.35;
-    color: #111111;
-    white-space: nowrap;
-}
-.rc-view .itbl .lb {
-    background: #F2F2F2 !important;
-    color: #333333;
-    width: 22%;
-    font-weight: 600;
-    text-transform: uppercase;
-    font-size: 8pt;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-    border-right: 0.25pt solid #CBD5E1;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-.rc-view .itbl .vl {
-    font-weight: 700;
-    width: 28%;
-    color: #111111;
-    white-space: nowrap;
-}
-.rc-view .slabel {
-    font-size: 8.5pt;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #333333;
-    margin-bottom: 1.5mm;
-    margin-top: 3.5mm;
-}
-.rc-view .mtbl {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 3.5mm;
-    font-size: 9pt;
-    border: 0.75pt solid #111111;
-    font-variant-numeric: tabular-nums;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.rc-view .mtbl th {
-    background: #F2F2F2 !important;
-    color: #111111 !important;
-    padding: 1.8mm 2.5mm;
-    border: 0.35pt solid #666666;
-    border-bottom: 0.75pt solid #111111;
-    font-size: 8.5pt;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    line-height: 1.25;
-    white-space: nowrap;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-.rc-view .mtbl td {
-    padding: 1.6mm 2.5mm;
-    border: 0.25pt solid #CBD5E1;
-    font-size: 9pt;
-    color: #111111;
-    font-weight: 500;
-    line-height: 1.35;
-}
-.rc-view .mtbl tr.e { background: #ffffff; }
-.rc-view .mtbl tr.o { background: #fafafa; }
-.rc-view .mtbl tr.tot {
-    background: #F2F2F2 !important;
-    font-weight: 700;
-    color: #111111;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-.rc-view .mtbl tr.tot td {
-    border-top: 0.75pt solid #111111;
-    border-bottom: 0.75pt solid #111111;
-    color: #111111;
-    font-weight: 700;
-}
-.rc-view .stbl {
-    width: 100%;
-    border-collapse: collapse;
-    border: 0.75pt solid #111111;
-    margin-bottom: 3.5mm;
-    background: #ffffff;
-    font-variant-numeric: tabular-nums;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.rc-view .stbl td {
-    padding: 2mm 2.5mm;
-    text-align: center;
-    border-right: 0.35pt solid #666666;
-    background: #ffffff;
-    line-height: 1.2;
-    color: #111111;
-}
-.rc-view .stbl td:last-child { border-right: none; }
-.rc-view .sl {
-    font-size: 8pt;
-    font-weight: 700;
-    color: #555555;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 1mm;
-    white-space: nowrap;
-}
-.rc-view .sv {
-    font-size: 14pt;
-    font-weight: 800;
-    color: #111111;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-}
-.rc-view .sv-accent {
-    color: #155E47 !important;
-}
-.rc-view .gtbl {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 8pt;
-    margin-bottom: 3.5mm;
-    border: 0.5pt solid #666666;
-    font-variant-numeric: tabular-nums;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.rc-view .gtbl th {
-    background: #F2F2F2 !important;
-    padding: 1.4mm 2mm;
-    border: 0.25pt solid #94A3B8;
-    text-align: center;
-    font-weight: 700;
-    color: #111111;
-    font-size: 8pt;
-    line-height: 1.2;
-    white-space: nowrap;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-.rc-view .gtbl td {
-    padding: 1.2mm 2mm;
-    border: 0.25pt solid #94A3B8;
-    text-align: center;
-    color: #333333;
-    font-weight: 600;
-    background: #ffffff;
-    line-height: 1.2;
-}
-.rc-view .sigs {
-    width: 100%;
-    table-layout: fixed;
-    margin-top: 7mm;
-    border-collapse: collapse;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-.rc-view .sigs td {
-    text-align: center;
-    vertical-align: bottom;
-    color: #111111;
-    padding: 0 4mm;
-}
-.rc-view .sig-space {
-    height: 15mm;
-    margin-bottom: 1.5mm;
-}
-.rc-view .sigb {
-    width: 45mm;
-    margin: 0 auto;
-    border-top: 0.5pt solid #111111;
-    padding-top: 1.5mm;
-    font-size: 9pt;
-    font-weight: 700;
-    color: #111111;
-    line-height: 1.2;
-}
+        const displaySessionYear =
+            resolvedAcademicYear ||
+            (selectedAcademicYear === "all"
+                ? schoolInfo?.current_academic_year || String(new Date().getFullYear())
+                : selectedAcademicYear);
 
-.rc-view .num,
-.rc-view .sv,
-.rc-view .yr,
-.rc-view .mtbl td:not(:nth-child(2)),
-.rc-view .mtbl tr.tot td:not(:first-child),
-.rc-view .gtbl td,
-.rc-view .itbl .vl.num {
-    font-family: var(--p-font-sans) !important;
-    font-variant-numeric: tabular-nums;
-}
-@media print {
-    @page { size: A4 portrait; margin: 8mm 10mm; }
-    body, .rc-view {
-        color: #111111 !important;
-        background: #ffffff !important;
-    }
-    .rc-view .pg {
-        color: #111111 !important;
-        padding: 0 !important;
-        max-width: 100% !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-    }
-    .rc-view .hdr h1, .rc-view .tbar h2, .rc-view .sv { color: #111111 !important; }
-    .rc-view .sv-accent { color: #155E47 !important; }
-    .rc-view .lb, .rc-view .vl, .rc-view .sl, .rc-view .slabel, .rc-view .sigb { color: #111111 !important; }
-    .rc-view .mtbl td, .rc-view .gtbl td { color: #111111 !important; }
-    .rc-view .num,
-    .rc-view .sv,
-    .rc-view .yr,
-    .rc-view .mtbl td:not(:nth-child(2)),
-    .rc-view .mtbl tr.tot td:not(:first-child),
-    .rc-view .gtbl td,
-    .rc-view .itbl .vl.num {
-        font-family: var(--p-font-sans) !important;
-        font-variant-numeric: tabular-nums;
-    }
-    .rc-view .mtbl th, .rc-view .gtbl th, .rc-view .itbl .lb, .rc-view .mtbl tr.tot {
-        background: #F2F2F2 !important;
-        color: #111111 !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
-    .rc-view .title-accent {
-        background-color: #155E47 !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
-    .rc-view .sigb { border-top-color: #111111 !important; }
-}
-@media screen and (max-width: 640px) {
-    .rc-view .pg {
-        padding: 4mm 3mm !important;
-    }
-}
-`;
-
-        const body = `<div class="pg">
-<div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo">` : ""}
-<div class="hdr-info" style="${schoolInfo?.logo_url ? 'text-align:left;' : 'text-align:center;'}">
-<h1>${schoolName}</h1>
-${schoolHeaderMeta ? `<div class="ad">${schoolHeaderMeta}</div>` : ""}
-</div>
-</div>
-<div class="double-rule"></div>
-<div class="tbar"><h2>${isFinal ? "Final Academic Result" : "Academic Report Card"}</h2><div class="en">${en}</div><div class="yr">Academic Year: <span class="num">${escapeHtml(selectedAcademicYear)}</span></div><div class="title-accent"></div></div>
-<table class="itbl"><tr><td class="lb">Student Name</td><td class="vl">${studentName}</td><td class="lb">Class</td><td class="vl">${cn}</td></tr>
-<tr><td class="lb">Roll No.</td><td class="vl num">${studentRoll}</td><td class="lb">Section</td><td class="vl">${sn || "—"}</td></tr>
-${posHtml}</table>
-${marksHtml}${breakdownHtml}
-<table class="stbl"><tr class="st"><td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">Total Marks</div><div class="sv">${r.totalMarks}/${r.totalFullMarks}</div></td>
-<td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">Percentage</div><div class="sv">${r.percentage.toFixed(2)}%</div></td>
-${hasOptional ? `<td style="width:20%"><div class="sl">Base GPA</div><div class="sv">${r.baseGpa.toFixed(2)}</div></td>` : ""}
-<td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">${hasOptional ? "Final GPA" : "GPA"}</div><div class="sv sv-accent">${r.displayGpa.toFixed(2)}</div></td>
-<td style="width:${hasOptional ? '20%' : '25%'}"><div class="sl">Grade</div><div class="sv">${r.grade}</div></td></tr></table>
-${gradingHtml}
-<table class="sigs"><tr>
-<td><div class="sig-space"></div><div class="sigb">Class Teacher</div></td>
-<td><div class="sig-space"></div><div class="sigb">Principal</div></td>
-<td><div class="sig-space"></div><div class="sigb">Guardian</div></td>
-</tr></table>
-</div>`;
-
-        return { css, body };
+        return {
+            studentName: r.student.name,
+            studentId: studentExtra.student_id || null,
+            rollNumber: r.student.roll,
+            className: cn,
+            sectionName: sn || null,
+            sessionYear: displaySessionYear,
+            fatherName: studentExtra.father_name || null,
+            motherName: studentExtra.mother_name || null,
+            photoUrl: studentExtra.photo_url || null,
+            examName: formattedExamName,
+            isFinal,
+            hasMct: Boolean(pairedMctExam),
+            mctLabel: "MCT",
+            semesterLabel: "Semester",
+            totalObtained: r.totalMarks,
+            totalFullMarks: r.totalFullMarks,
+            percentage: r.percentage,
+            gpa: r.displayGpa,
+            overallGrade: r.grade,
+            isPassed: r.grade !== "F",
+            meritPosition: showPosition || isFinal ? (r.position ?? null) : null,
+            totalStudentsInClass: results.length,
+            daysPresent: r.attendanceCount ?? null,
+            subjects: subjectRows,
+            semesterBreakdown,
+            gradingScale,
+            verificationCode: `MR-${displaySessionYear}-${r.student.roll}-${r.student.id.slice(0, 6).toUpperCase()}`,
+        };
     };
 
     const handlePrint = (r: StudentRankedResult) => {
-        const { css, body } = generateCardHtml(r);
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report Card - ${escapeHtml(r.student.name)}</title>
-<style>
-@page{size:A4 portrait;margin:8mm 10mm}
-${css}
-body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important}
-</style></head><body><div class="rc-view">${body}</div></body></html>`;
-
+        const html = generateMarksheetHtml(
+            schoolInfo as unknown as PrintSchoolInfo,
+            buildMarksheetData(r)
+        );
         printHtml(html);
     };
 
     const handlePrintAll = () => {
-        const cn = escapeHtml(classes.find((c) => c.id === selectedClass)?.name || "");
-        const sn = escapeHtml(selectedSection && selectedSection !== "all" ? sections.find((s) => s.id === selectedSection)?.name : "All Sections");
-        const rawExamName = selectedExamObj?.name || "";
-        const formattedExam = rawExamName.toLowerCase().startsWith("examination:")
-            ? rawExamName
-            : `Examination: ${rawExamName}`;
-        const en = escapeHtml(isFinal ? "Final Result" : (rawExamName ? formattedExam : ""));
+        const cn = classes.find((c) => c.id === selectedClass)?.name || "Class";
+        const sn =
+            selectedSection && selectedSection !== "all"
+                ? sections.find((s) => s.id === selectedSection)?.name || ""
+                : "All Sections";
+        const rawExamName = selectedExamObj?.name || "Examination";
+        const examLabel = isFinal ? "Final Result" : rawExamName;
 
-        const sorted = [...filteredResults].sort((a, b) => parseInt(a.student.roll) - parseInt(b.student.roll));
+        const sorted = [...filteredResults].sort(
+            (a, b) => parseInt(a.student.roll) - parseInt(b.student.roll)
+        );
 
-        const gradesList = ["A+", "A", "A-", "B", "C", "D", "F"];
-        const gradeCounts: Record<string, number> = {};
-        gradesList.forEach((g) => (gradeCounts[g] = 0));
+        const includeSubjects = !isFinal && currentClassSubjects.length > 0 && sorted.some((r) => r.subjects.length > 0);
+        const subjectCols = includeSubjects
+            ? currentClassSubjects.map((sub) => ({
+                subjectId: sub.id,
+                subjectName: sub.name,
+                shortName: sub.name.length > 14 ? `${sub.name.slice(0, 12)}.` : sub.name,
+                fullMarks: sub.full_marks,
+            }))
+            : [];
 
-        sorted.forEach((r) => {
-            const g = r.grade;
-            if (gradeCounts[g] !== undefined) gradeCounts[g]++;
-        });
+        const rows = sorted.map((r) => ({
+            rollNumber: r.student.roll,
+            studentName: r.student.name,
+            subjectScores: includeSubjects
+                ? currentClassSubjects.map((sub) => {
+                    const found = r.subjects.find((rs) => rs.subject.id === sub.id);
+                    return found
+                        ? {
+                            obtainedMarks: found.weightedObtained,
+                            grade: found.grade,
+                            isPassed: found.grade !== "F",
+                        }
+                        : { obtainedMarks: null };
+                })
+                : [],
+            totalObtained: r.totalMarks,
+            totalFullMarks: r.totalFullMarks,
+            percentage: r.percentage,
+            gpa: r.displayGpa,
+            overallGrade: r.grade,
+            isPassed: r.grade !== "F",
+            meritPosition: showPosition || isFinal ? (r.position ?? null) : null,
+        }));
 
-        const summaryHtml = `<div style="text-align:center;">
-<div style="margin-top:20px;font-size:9pt;font-weight:700;color:#333333;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.05em;">Grade Summary</div>
-<table style="width:100%;max-width:700px;border:0.75pt solid #111111;border-collapse:collapse;margin:0 auto 20px auto;font-variant-numeric:tabular-nums;">
-    <tr>
-        <th style="background:#F2F2F2 !important;color:#111111 !important;padding:6px 8px;border:0.35pt solid #666666;font-size:8.5pt;text-align:center;font-weight:700;text-transform:uppercase;">Grade</th>
-        ${gradesList.map((g) => `<th style="background:#F2F2F2 !important;color:#111111 !important;padding:6px 8px;border:0.35pt solid #666666;font-size:8.5pt;text-align:center;font-weight:700;">${g}</th>`).join("")}
-        <th style="background:#F2F2F2 !important;color:#111111 !important;padding:6px 8px;border:0.35pt solid #666666;font-size:8.5pt;text-align:center;font-weight:700;text-transform:uppercase;">Total</th>
-    </tr>
-    <tr>
-        <td style="background:#F2F2F2 !important;padding:6px 8px;border:0.25pt solid #CBD5E1;font-size:8.5pt;font-weight:700;text-align:center;color:#333333 !important;text-transform:uppercase;">Students</td>
-        ${gradesList.map((g) => `<td style="padding:6px 8px;border:0.25pt solid #CBD5E1;font-size:9pt;font-weight:700;text-align:center;color:#111111 !important;">${gradeCounts[g]}</td>`).join("")}
-        <td style="background:#F2F2F2 !important;padding:6px 8px;border:0.25pt solid #CBD5E1;font-size:9pt;font-weight:700;text-align:center;color:#111111 !important;">${sorted.length}</td>
-    </tr>
-</table>
-</div>`;
+        const passedCount = sorted.filter((r) => r.grade !== "F").length;
+        const highestTotal = sorted.length > 0 ? Math.max(...sorted.map((r) => r.totalMarks)) : null;
 
-        const rows = sorted.map((r, i) => {
-            const secName = escapeHtml(sections.find((s) => s.id === r.student.section_id)?.name || "-");
-            return `<tr class="${i % 2 === 0 ? "e" : "o"}">
-                <td style="font-weight:600">${escapeHtml(r.student.roll)}</td>
-                <td style="text-align:left !important;font-weight:600">${escapeHtml(r.student.name)}</td>
-                ${(!selectedSection || selectedSection === "all") ? `<td>${secName}</td>` : ""}
-                <td style="font-weight:700">${r.totalMarks}</td>
-                <td style="font-weight:600">${r.displayGpa.toFixed(2)}</td>
-                <td style="font-weight:700;${r.grade === "F" ? "color:#dc2626 !important" : ""}">${r.grade}</td>
-                ${(showPosition || isFinal) ? `<td style="font-weight:600">${r.position ? getPositionSuffix(r.position) : "—"}</td>` : ""}
-            </tr>`;
-        }).join("");
+        const displaySessionYear =
+            resolvedAcademicYear ||
+            (selectedAcademicYear === "all"
+                ? schoolInfo?.current_academic_year || String(new Date().getFullYear())
+                : selectedAcademicYear);
 
-        const schoolHeaderMeta = [
-            schoolInfo?.address ? escapeHtml(schoolInfo.address) : "",
-            schoolInfo?.phone ? `Phone: <span class="num">${escapeHtml(schoolInfo.phone)}</span>` : "",
-            schoolInfo?.email ? `Email: ${escapeHtml(schoolInfo.email)}` : ""
-        ].filter(Boolean).join(" &bull; ");
-
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Result - ${cn} - ${en}</title>
-<link href="/fonts/source-sans-3.css" rel="stylesheet">
-<style>
-@page { size: A4 portrait; margin: 8mm 10mm; }
-* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-body {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-    color: #111111;
-    background: #ffffff;
-    font-size: 9.5pt;
-    line-height: 1.4;
-}
-.pg { max-width: 750px; margin: 0 auto; padding: 6mm 8mm; }
-.hdr { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 2mm; }
-.hdr img { height: 60px; max-height: 60px; width: auto; max-width: 120px; object-fit: contain; flex-shrink: 0; }
-.hdr-info { text-align: left; }
-.hdr h1 { font-size: 16pt; font-weight: 700; color: #111111; text-transform: uppercase; margin: 0; line-height: 1.2; letter-spacing: 0.3px; }
-.hdr .ad { font-size: 8.5pt; color: #333333; margin-top: 1mm; }
-.hdr .ct { font-size: 8pt; color: #555555; margin-top: 0.5mm; }
-.double-rule {
-    position: relative;
-    width: 100%;
-    margin-top: 2.5mm;
-    margin-bottom: 3.5mm;
-    border-top: 1pt solid #111111;
-}
-.tbar { text-align: center; margin-top: 2mm; margin-bottom: 4mm; }
-.tbar h2 { font-size: 13.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #111111; }
-.tbar .en { font-size: 9.5pt; font-weight: 700; color: #155E47; margin-top: 1mm; }
-.title-accent { width: 30mm; height: 1.2mm; background-color: #155E47; margin: 1.5mm auto 0 auto; border-radius: 0.5px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-.info { font-size: 9pt; color: #555555; font-weight: 600; margin-bottom: 2mm; }
-table { width: 100%; border-collapse: collapse; font-size: 9pt; border: 0.75pt solid #111111; font-variant-numeric: tabular-nums; }
-th { background: #F2F2F2 !important; color: #111111 !important; padding: 1.8mm 2.5mm; border: 0.35pt solid #666666; border-bottom: 0.75pt solid #111111; text-align: center; white-space: nowrap; font-weight: 700; text-transform: uppercase; font-size: 8.5pt; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-td { text-align: center; padding: 1.6mm 2.5mm; border: 0.25pt solid #CBD5E1; color: #111111; font-weight: 500; font-size: 9pt; }
-table th:not(:nth-child(2)),
-table td:not(:nth-child(2)),
-.num {
-    font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-    font-variant-numeric: tabular-nums;
-}
-tr.e { background: #ffffff !important; }
-tr.o { background: #fafafa !important; }
-@media print {
-    body { color: #111111 !important; background: #ffffff !important; }
-    .pg { max-width: 100% !important; padding: 0 !important; }
-    th { background: #F2F2F2 !important; color: #111111 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    td { color: #111111 !important; }
-    table th:not(:nth-child(2)),
-    table td:not(:nth-child(2)),
-    .num {
-        font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-        font-variant-numeric: tabular-nums;
-    }
-    .hdr h1, .tbar h2 { color: #111111 !important; }
-    .title-accent { background-color: #155E47 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-}
-</style></head><body><div class="pg">
-<div class="hdr">
-${schoolInfo?.logo_url ? `<img src="${escapeHtml(schoolInfo.logo_url)}" alt="Logo">` : ""}
-<div class="hdr-info" style="${schoolInfo?.logo_url ? 'text-align:left;' : 'text-align:center;'}">
-<h1>${escapeHtml(schoolInfo?.name || "Academic Institution")}</h1>
-${schoolHeaderMeta ? `<div class="ad">${schoolHeaderMeta}</div>` : ""}
-</div>
-</div>
-<div class="double-rule"></div>
-<div class="tbar"><h2>Result Sheet</h2><div class="en">${en} — ${cn}${sn ? " (" + sn + ")" : ""}</div><div class="en" style="font-size:8.5pt;font-weight:600;color:#555555;margin-top:2px">Active Academic Year: ${selectedAcademicYear}</div><div class="title-accent"></div></div>
-<table>
-<thead><tr>
-<th style="width:50px">Roll</th><th style="text-align:left !important">Name</th>
-${(!selectedSection || selectedSection === "all") ? "<th>Section</th>" : ""}
-<th style="width:65px">Total Marks</th>
-<th style="width:50px">GPA</th>
-<th style="width:50px">Grade</th>
-${(showPosition || isFinal) ? '<th style="width:55px">Position</th>' : ""}
-</tr></thead>
-<tbody>${rows}</tbody>
-</table>
-${summaryHtml}
-<table class="sigs" style="width:100%;table-layout:fixed;margin-top:7mm;border-collapse:collapse;border:none;">
-<tr>
-<td style="text-align:center;vertical-align:bottom;color:#111111;padding:0 4mm;border:none;"><div style="height:16mm;"></div><div style="width:45mm;margin:0 auto;border-top:0.5pt solid #111111;padding-top:1.5mm;font-size:9pt;font-weight:700;color:#111111;">Prepared By</div></td>
-<td style="text-align:center;vertical-align:bottom;color:#111111;padding:0 4mm;border:none;"><div style="height:16mm;"></div><div style="width:45mm;margin:0 auto;border-top:0.5pt solid #111111;padding-top:1.5mm;font-size:9pt;font-weight:700;color:#111111;">Checked By</div></td>
-<td style="text-align:center;vertical-align:bottom;color:#111111;padding:0 4mm;border:none;"><div style="height:16mm;"></div><div style="width:45mm;margin:0 auto;border-top:0.5pt solid #111111;padding-top:1.5mm;font-size:9pt;font-weight:700;color:#111111;">Principal</div></td>
-</tr>
-</table>
-</div></body></html>`;
+        const html = generateTabulationSheetHtml(
+            schoolInfo as unknown as PrintSchoolInfo,
+            {
+                examName: examLabel,
+                className: cn,
+                sectionName: sn,
+                sessionYear: displaySessionYear,
+                subjects: subjectCols,
+                rows,
+                summary: {
+                    totalCandidates: sorted.length,
+                    passedCount,
+                    failedCount: sorted.length - passedCount,
+                    passRate: sorted.length > 0 ? (passedCount / sorted.length) * 100 : 0,
+                    highestTotal,
+                },
+            }
+        );
 
         printHtml(html);
     };
 
     const handlePrintAllCards = () => {
-        const sorted = [...filteredResults].sort((a, b) => parseInt(a.student.roll) - parseInt(b.student.roll));
+        const sorted = [...filteredResults].sort(
+            (a, b) => parseInt(a.student.roll) - parseInt(b.student.roll)
+        );
         if (sorted.length === 0) return;
 
-        const { css } = generateCardHtml(sorted[0]);
-        const pages = sorted.map((r) => generateCardHtml(r).body).join("");
-
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report Cards</title>
-<style>
-@page{size:A4 portrait;margin:8mm 10mm}
-@media print{.pg{page-break-after:always;break-after:page;}.pg:last-child{page-break-after:auto;break-after:auto;}}
-${css}
-body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;color-adjust:exact !important}
-</style></head><body><div class="rc-view">${pages}</div></body></html>`;
-
+        const cn = classes.find((c) => c.id === selectedClass)?.name || "Class";
+        const en = isFinal ? "Final_Result" : (selectedExamObj?.name || "Exam").replace(/\s+/g, "_");
+        const html = generateBulkMarksheetsHtml(
+            schoolInfo as unknown as PrintSchoolInfo,
+            sorted.map((r) => buildMarksheetData(r)),
+            { title: `Report_Cards_${cn}_${en}` }
+        );
         printHtml(html);
     };
 
@@ -1182,9 +998,8 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
             <PageHeader
                 icon={ChartBar}
                 title="Results & Tabulation"
-                subtitle="Compute, view, analyze, and publish exam and final results."
                 actions={
-                    <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs rounded-md ">
+                    <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 gap-1.5 text-xs rounded-[var(--r-md)]">
                         <Link href="/results/publish">
                             <Megaphone size={14} className="text-primary" /> Publish / Manage Visibility
                         </Link>
@@ -1192,11 +1007,23 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                 }
             />
 
+            {isCurrentExamBoardStandard && (
+                <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs animate-in fade-in-50 duration-150">
+                    <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <div>
+                        <span className="font-bold mr-1">Board Standard Active (SSC / Dakhil):</span>
+                        <span>
+                            Paired subjects are evaluated jointly (Full 200 / Pass 66). Divisor reflects combined courses.
+                        </span>
+                    </div>
+                </div>
+            )}
+
             <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="space-y-1.5">
                         <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
-                        <Select value={selectedClass} onValueChange={(v) => { setSelectedClass(v); setGenerated(false); setResults([]); }}>
+                        <Select value={selectedClass} onValueChange={(v) => { setSelectedClass(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
                             <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Class" />
                             </SelectTrigger>
@@ -1210,7 +1037,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
 
                     <div className="space-y-1.5">
                         <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Section</Label>
-                        <Select value={selectedSection} onValueChange={(v) => { setSelectedSection(v); setGenerated(false); setResults([]); }}>
+                        <Select value={selectedSection} onValueChange={(v) => { setSelectedSection(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
                             <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="All Sections" />
                             </SelectTrigger>
@@ -1232,7 +1059,7 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                                 </span>
                             )}
                         </div>
-                        <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setGenerated(false); setResults([]); }}>
+                        <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
                             <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Exam" />
                             </SelectTrigger>
@@ -1249,11 +1076,12 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
 
                     <div className="space-y-1.5">
                         <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Academic Year</Label>
-                        <Select value={selectedAcademicYear} onValueChange={(v) => { setSelectedAcademicYear(v); setGenerated(false); setResults([]); }}>
+                        <Select value={selectedAcademicYear} onValueChange={(v) => { setSelectedAcademicYear(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
                             <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Year" />
                             </SelectTrigger>
                             <SelectContent>
+                                <SelectItem value="all">All Sessions</SelectItem>
                                 {academicYearOptions.map((y) => (
                                     <SelectItem key={y} value={y}>{y}</SelectItem>
                                 ))}
@@ -1310,118 +1138,221 @@ body{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !impor
                 <Card className="bg-card rounded-lg border border-border overflow-hidden">
                     <CardHeader className="py-3 px-3 sm:px-4 border-b border-border">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full">
-                            <Input placeholder="Search student or roll..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
- className="w-full sm:w-[220px] h-8 bg-background border-border text-xs"
- />
-                            <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium px-2 sm:px-3 justify-center" onClick={handleDownloadCSV}>
-                                    <DownloadSimple size={13} className="mr-1 sm:mr-1.5 shrink-0" />
-                                    <span><span className="hidden sm:inline">Export </span>CSV</span>
+                            <Input
+                                placeholder="Search student or roll..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full sm:w-[240px] h-11 sm:h-9 bg-background border-border text-sm sm:text-xs"
+                            />
+                            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs font-medium px-3 justify-center"
+                                    onClick={handleDownloadCSV}
+                                >
+                                    <DownloadSimple size={14} className="mr-1.5 shrink-0" />
+                                    <span>Export CSV</span>
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium px-2 sm:px-3 justify-center" onClick={handlePrintAll}>
-                                    <Printer size={13} className="mr-1 sm:mr-1.5 shrink-0" />
-                                    <span>Tabulation<span className="hidden sm:inline"> Sheet</span></span>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs font-medium px-3 justify-center"
+                                    onClick={handlePrintAll}
+                                >
+                                    <Printer size={14} className="mr-1.5 shrink-0" />
+                                    <span>Tabulation Sheet</span>
                                 </Button>
-                                <Button variant="outline" size="sm" className="h-8 rounded-md text-[11px] sm:text-xs font-medium px-2 sm:px-3 justify-center" onClick={handlePrintAllCards}>
-                                    <Printer size={13} className="mr-1 sm:mr-1.5 shrink-0" />
-                                    <span><span className="hidden sm:inline">Marksheet </span>Cards</span>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs font-medium px-3 justify-center"
+                                    onClick={handlePrintAllCards}
+                                >
+                                    <Printer size={14} className="mr-1.5 shrink-0" />
+                                    <span>Marksheet Cards</span>
                                 </Button>
                             </div>
                         </div>
                     </CardHeader>
-                    <CardContent className="p-0 overflow-x-auto">
-                        <Table containerClassName="border-0 rounded-none bg-transparent">
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-16 whitespace-nowrap">Roll</TableHead>
-                                    <TableHead className="whitespace-nowrap">Student Name</TableHead>
-                                    {(!selectedSection || selectedSection === "all") && (
-                                        <TableHead className="whitespace-nowrap hidden sm:table-cell">Section</TableHead>
-                                    )}
-                                    <TableHead className="text-center whitespace-nowrap">Total Marks</TableHead>
-                                    <TableHead className="text-center whitespace-nowrap">Percentage</TableHead>
-                                    <TableHead className="text-center whitespace-nowrap">GPA</TableHead>
-                                    <TableHead className="text-center whitespace-nowrap">Grade</TableHead>
-                                    {(showPosition || isFinal) && (
-                                        <TableHead className="text-center whitespace-nowrap hidden md:table-cell">Position</TableHead>
-                                    )}
-                                    <TableHead className="text-center whitespace-nowrap">Action</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {filteredResults.map((r) => {
-                                    const style = getGradeBadgeStyle(r.grade);
-                                    return (
-                                        <TableRow key={r.student.id} className="hover:bg-muted/30 transition-colors border-b border-border/40">
-                                            <TableCell className="font-mono font-medium">{r.student.roll}</TableCell>
-                                            <TableCell className="font-medium whitespace-nowrap">{r.student.name}</TableCell>
-                                            {(!selectedSection || selectedSection === "all") && (
-                                                <TableCell className="text-muted-foreground hidden sm:table-cell">
-                                                    {sections.find((s) => s.id === r.student.section_id)?.name || "—"}
-                                                </TableCell>
-                                            )}
-                                            <TableCell className="text-center whitespace-nowrap font-medium">
-                                                {r.totalMarks} / {r.totalFullMarks}
-                                            </TableCell>
-                                            <TableCell className="text-center font-mono whitespace-nowrap">{r.percentage.toFixed(2)}%</TableCell>
-                                            <TableCell className="text-center font-mono font-semibold">{r.displayGpa.toFixed(2)}</TableCell>
-                                            <TableCell className="text-center">
-                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
+                    <CardContent className="p-0">
+                        {/* Mobile Stacked Result Cards (< 768px) */}
+                        <div className="md:hidden divide-y divide-border">
+                            {filteredResults.map((r) => {
+                                const style = getGradeBadgeStyle(r.grade);
+                                const sectionName = sections.find((s) => s.id === r.student.section_id)?.name;
+                                return (
+                                    <div key={r.student.id} className="p-4 space-y-3 bg-card">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="inline-flex items-center rounded-[var(--r-sm)] bg-muted border border-border px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
+                                                        #{r.student.roll}
+                                                    </span>
+                                                    <p className="font-semibold text-sm text-foreground truncate">
+                                                        {r.student.name}
+                                                    </p>
+                                                </div>
+                                                {(!selectedSection || selectedSection === "all") && sectionName && (
+                                                    <p className="text-xs text-muted-foreground mt-1">
+                                                        Section {sectionName}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                {(showPosition || isFinal) && r.position && (
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--r-sm)] text-[11px] font-semibold bg-surface-sunken text-text-secondary border border-border tabular-nums">
+                                                        {getPositionSuffix(r.position)}
+                                                    </span>
+                                                )}
+                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-[var(--r-sm)] text-xs font-bold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
                                                     {r.grade}
                                                 </span>
-                                            </TableCell>
-                                            {(showPosition || isFinal) && (
-                                                <TableCell className="text-center font-semibold hidden md:table-cell">
-                                                    {r.position ? getPositionSuffix(r.position) : "—"}
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-px rounded-[var(--r-md)] border border-border bg-border overflow-hidden text-center">
+                                            <div className="bg-surface-sunken/60 px-2 py-2">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Marks</p>
+                                                <p className="text-xs font-semibold text-foreground tabular-nums mt-0.5">
+                                                    {r.totalMarks}/{r.totalFullMarks}
+                                                </p>
+                                            </div>
+                                            <div className="bg-surface-sunken/60 px-2 py-2">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Percent</p>
+                                                <p className="text-xs font-mono font-semibold text-foreground tabular-nums mt-0.5">
+                                                    {r.percentage.toFixed(1)}%
+                                                </p>
+                                            </div>
+                                            <div className="bg-surface-sunken/60 px-2 py-2">
+                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">GPA</p>
+                                                <p className="text-xs font-mono font-semibold text-foreground tabular-nums mt-0.5">
+                                                    {r.displayGpa.toFixed(2)}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="w-full min-h-[44px] rounded-[var(--r-md)] text-xs font-medium justify-center"
+                                            onClick={() => setReportStudent(r)}
+                                        >
+                                            <Eye size={15} strokeWidth={1.6} className="mr-1.5" />
+                                            View Report Card
+                                        </Button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Desktop Results Table (>= 768px) */}
+                        <div className="hidden md:block overflow-x-auto">
+                            <Table containerClassName="border-0 rounded-none bg-transparent">
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-16 whitespace-nowrap">Roll</TableHead>
+                                        <TableHead className="whitespace-nowrap">Student Name</TableHead>
+                                        {(!selectedSection || selectedSection === "all") && (
+                                            <TableHead className="whitespace-nowrap">Section</TableHead>
+                                        )}
+                                        <TableHead className="text-center whitespace-nowrap">Total Marks</TableHead>
+                                        <TableHead className="text-center whitespace-nowrap">Percentage</TableHead>
+                                        <TableHead className="text-center whitespace-nowrap">GPA</TableHead>
+                                        <TableHead className="text-center whitespace-nowrap">Grade</TableHead>
+                                        {(showPosition || isFinal) && (
+                                            <TableHead className="text-center whitespace-nowrap">Position</TableHead>
+                                        )}
+                                        <TableHead className="text-center whitespace-nowrap">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {filteredResults.map((r) => {
+                                        const style = getGradeBadgeStyle(r.grade);
+                                        return (
+                                            <TableRow key={r.student.id} className="group hover:bg-[var(--surface-hover)] transition-colors border-b border-border/40">
+                                                <TableCell className="font-mono font-medium tabular-nums group-hover:text-primary transition-colors">{r.student.roll}</TableCell>
+                                                <TableCell className="font-medium whitespace-nowrap group-hover:text-primary transition-colors">{r.student.name}</TableCell>
+                                                {(!selectedSection || selectedSection === "all") && (
+                                                    <TableCell className="text-muted-foreground">
+                                                        {sections.find((s) => s.id === r.student.section_id)?.name || "—"}
+                                                    </TableCell>
+                                                )}
+                                                <TableCell className="text-center whitespace-nowrap font-medium tabular-nums">
+                                                    {r.totalMarks} / {r.totalFullMarks}
                                                 </TableCell>
-                                            )}
-                                            <TableCell className="text-center">
-                                                <Button variant="ghost" size="sm" className="rounded-md hover:bg-muted font-medium text-xs h-8" onClick={() => setReportStudent(r)}
- >
-                                                    <Eye size={14} strokeWidth={1.5} className="mr-1.5 hidden sm:inline" />
-                                                    View
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
+                                                <TableCell className="text-center font-mono whitespace-nowrap tabular-nums">{r.percentage.toFixed(2)}%</TableCell>
+                                                <TableCell className="text-center font-mono font-semibold tabular-nums">{r.displayGpa.toFixed(2)}</TableCell>
+                                                <TableCell className="text-center">
+                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
+                                                        {r.grade}
+                                                    </span>
+                                                </TableCell>
+                                                {(showPosition || isFinal) && (
+                                                    <TableCell className="text-center font-semibold tabular-nums">
+                                                        {r.position ? getPositionSuffix(r.position) : "—"}
+                                                    </TableCell>
+                                                )}
+                                                <TableCell className="text-center">
+                                                    <Button variant="ghost" size="sm" className="rounded-md hover:bg-muted font-medium text-xs h-9" onClick={() => setReportStudent(r)}>
+                                                        <Eye size={14} strokeWidth={1.5} className="mr-1.5" />
+                                                        View
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
+                        </div>
                     </CardContent>
                 </Card>
             )}
 
             {/* Report Card Preview Dialog */}
             <Dialog open={!!reportStudent} onOpenChange={(o) => (!o ? setReportStudent(null) : null)}>
-                <DialogContent className="w-full max-h-[95vh] overflow-y-auto p-0 bg-card outline-none border border-border [&::-webkit-scrollbar]:hidden [&>button]:hidden"
+                <DialogContent
+                    className="w-full max-h-[95vh] overflow-y-auto p-0 bg-card outline-none border border-border [&::-webkit-scrollbar]:hidden [&>button]:hidden"
                     style={{ msOverflowStyle: "none", scrollbarWidth: "none", maxWidth: "780px", width: "100%" }}
                 >
                     <div className="flex justify-between items-center px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-card z-10 border-b border-border">
                         <DialogTitle className="text-sm sm:text-base font-bold text-foreground">Report Card Preview</DialogTitle>
                         <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm" className="h-8 rounded-md text-xs " onClick={() => reportStudent && handlePrint(reportStudent)}
- >
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs"
+                                onClick={() => reportStudent && handlePrint(reportStudent)}
+                            >
                                 <Printer size={15} strokeWidth={1.5} className="mr-1.5" />
                                 Print
                             </Button>
                             <DialogClose asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label="Close report card preview"
+                                    className="size-11 sm:size-9 rounded-[var(--r-md)] shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                                >
                                     <X size={16} strokeWidth={1.8} />
                                 </Button>
                             </DialogClose>
                         </div>
                     </div>
-                    {reportStudent && (() => {
-                        const { css, body } = generateCardHtml(reportStudent);
-                        return (
-                            <div className="w-full overflow-x-auto p-2 sm:p-4">
-                                <div
-                                    className="rc-view min-w-[540px] sm:min-w-0"
-                                    dangerouslySetInnerHTML={{ __html: `<style>${css}</style>${body}` }}
-                                />
-                            </div>
-                        );
-                    })()}
+                    {reportStudent && (
+                        <div className="w-full overflow-x-auto p-2 sm:p-4 bg-muted">
+                            <div
+                                className="pd-page min-w-[540px] sm:min-w-0 bg-white text-[#111827] border border-border rounded-[var(--r-md)] shadow-xs mx-auto p-4 sm:p-6 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#CBD5E1] [--p-border:#CBD5E1] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
+                                style={{ maxWidth: "740px" }}
+                                dangerouslySetInnerHTML={{
+                                    __html: renderSingleMarksheetBodyHtml(
+                                        schoolInfo as unknown as PrintSchoolInfo,
+                                        buildMarksheetData(reportStudent)
+                                    ),
+                                }}
+                            />
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
         </div>

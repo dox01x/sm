@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { GraduationCap, Home, LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ThemeToggleButton } from "@/components/layout/header";
+import type { PortalSchoolInfo, PortalStudent } from "@/lib/portal/types";
+
+interface PortalHeaderProps {
+  schoolInfo?: PortalSchoolInfo;
+  student: PortalStudent;
+  onOpenProfile: () => void;
+  onLogout: () => void;
+}
+
+/**
+ * Sticky portal masthead with home link, Light/Dark theme toggle,
+ * student profile trigger, and session sign-out.
+ */
+export function PortalHeader({
+  schoolInfo,
+  student,
+  onOpenProfile,
+  onLogout,
+}: PortalHeaderProps) {
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const showLogo = Boolean(schoolInfo?.logo_url && schoolInfo.logo_url !== failedLogoUrl);
+
+  return (
+    <header className="sticky top-0 z-40 w-full bg-card/95 backdrop-blur-xs border-b border-border">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          {showLogo ? (
+            <div className="size-10 rounded-lg border border-border bg-background overflow-hidden flex items-center justify-center shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={schoolInfo?.logo_url ?? ""}
+                alt={schoolInfo?.name || "Institution emblem"}
+                onError={() => setFailedLogoUrl(schoolInfo?.logo_url ?? null)}
+                className="size-full object-contain p-1"
+              />
+            </div>
+          ) : (
+            <div className="size-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+              <GraduationCap className="size-5" strokeWidth={1.8} />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-semibold text-foreground leading-tight truncate">
+              {schoolInfo?.name || "Academic Institution"}
+            </h1>
+            <p className="text-[11px] text-text-muted leading-tight truncate">
+              Student &amp; Guardian Portal
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            asChild
+            variant="ghost"
+            size="default"
+            className="hidden sm:inline-flex h-9.5 px-3 text-xs font-medium text-text-secondary hover:text-foreground gap-1.5"
+          >
+            <Link href="/" title="Back to Institutional Gateway">
+              <Home className="size-3.5" strokeWidth={1.75} />
+              <span>Gateway</span>
+            </Link>
+          </Button>
+
+          <ThemeToggleButton />
+
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            className="flex items-center gap-2 bg-background hover:bg-surface-hover h-10 px-2.5 sm:px-3 rounded-lg border border-border-strong/75 text-xs font-medium transition-colors text-left cursor-pointer"
+            title="View student profile details"
+          >
+            <div className="size-6.5 rounded-md bg-[var(--primary-tint)] border border-primary/20 text-primary flex items-center justify-center font-semibold text-[11px] shrink-0">
+              {student.name ? student.name.charAt(0).toUpperCase() : "S"}
+            </div>
+            <div className="hidden md:block">
+              <span className="text-foreground font-semibold block leading-tight">
+                {student.name}
+              </span>
+              <span className="text-text-muted text-[11px] font-mono">
+                Roll {student.roll} · {student.classes?.name || ""}
+              </span>
+            </div>
+          </button>
+
+          <Button
+            onClick={onLogout}
+            variant="outline"
+            size="default"
+            className="h-10 text-xs font-medium gap-1.5 text-text-secondary hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] hover:border-[var(--danger-border)]"
+          >
+            <LogOut className="size-4" strokeWidth={1.75} />
+            <span className="hidden sm:inline">Sign Out</span>
+          </Button>
+        </div>
+      </div>
+    </header>
+  );
+}

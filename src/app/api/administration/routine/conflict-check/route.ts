@@ -1,6 +1,7 @@
 // API route: POST conflict-check — checks teacher, room & section conflicts across all routines
-import { requireAuth } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { timesOverlap } from "@/lib/conflict-detector";
+import { formatZodError, routineConflictCheckSchema } from "@/lib/schemas/api";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -19,22 +20,30 @@ interface RoutineSlotRecord {
 
 export async function POST(request: NextRequest) {
     try {
-        const auth = await requireAuth();
+        const auth = await requireRole(["super_admin", "admin"]);
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
-        const body = await request.json();
-        const { teacher_id, room_id, day_of_week, start_time, end_time, exclude_id, class_id, section_id } = body;
-
-        if (!teacher_id || day_of_week === undefined || !start_time || !end_time) {
-            return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json({ success: false, error: "Invalid JSON request body" }, { status: 400 });
         }
+
+        const parsed = routineConflictCheckSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json({ success: false, error: formatZodError(parsed.error) }, { status: 400 });
+        }
+
+        const { teacher_id, room_id, day_of_week, start_time, end_time, exclude_id, class_id, section_id } =
+            parsed.data;
 
         const conflicts: { type: "teacher" | "room" | "section"; message: string; entry: Record<string, unknown> }[] = [];
 
         // 1. Section conflict check (if section_id provided)
         if (class_id && section_id) {
-            const { data: rawSectionSlots } = await supabase
+            const { data: rawSectionSlots, error: sectionErr } = await supabase
                 .from("class_routines")
                 .select(`
                     id, start_time, end_time, day_of_week, class_id, section_id,
@@ -45,6 +54,13 @@ export async function POST(request: NextRequest) {
                 .eq("class_id", class_id)
                 .eq("section_id", section_id)
                 .eq("day_of_week", day_of_week);
+
+            if (sectionErr) {
+                return NextResponse.json(
+                    { success: false, error: sanitizeApiError(sectionErr, "Failed to check section conflicts") },
+                    { status: 500 }
+                );
+            }
 
             const sectionSlots = (rawSectionSlots || []) as unknown as RoutineSlotRecord[];
             for (const slot of sectionSlots) {
@@ -60,7 +76,7 @@ export async function POST(request: NextRequest) {
         }
 
         // 2. Teacher conflict check
-        const { data: rawTeacherSlots } = await supabase
+        const { data: rawTeacherSlots, error: teacherErr } = await supabase
             .from("class_routines")
             .select(`
                 id, start_time, end_time, day_of_week, class_id,
@@ -70,6 +86,13 @@ export async function POST(request: NextRequest) {
             `)
             .eq("teacher_id", teacher_id)
             .eq("day_of_week", day_of_week);
+
+        if (teacherErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(teacherErr, "Failed to check teacher conflicts") },
+                { status: 500 }
+            );
+        }
 
         const teacherSlots = (rawTeacherSlots || []) as unknown as RoutineSlotRecord[];
         for (const slot of teacherSlots) {
@@ -85,7 +108,7 @@ export async function POST(request: NextRequest) {
 
         // 3. Room conflict check
         if (room_id) {
-            const { data: rawRoomSlots } = await supabase
+            const { data: rawRoomSlots, error: roomErr } = await supabase
                 .from("class_routines")
                 .select(`
                     id, start_time, end_time, day_of_week, class_id,
@@ -95,6 +118,13 @@ export async function POST(request: NextRequest) {
                 `)
                 .eq("room_id", room_id)
                 .eq("day_of_week", day_of_week);
+
+            if (roomErr) {
+                return NextResponse.json(
+                    { success: false, error: sanitizeApiError(roomErr, "Failed to check room conflicts") },
+                    { status: 500 }
+                );
+            }
 
             const roomSlots = (rawRoomSlots || []) as unknown as RoutineSlotRecord[];
             for (const slot of roomSlots) {
@@ -116,8 +146,10 @@ export async function POST(request: NextRequest) {
                 conflicts,
             },
         });
-  } catch (err: unknown) {
-    console.error("POST /api/administration/routine/conflict-check error:", err);
-    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
-  }
+    } catch (err: unknown) {
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
+    }
 }

@@ -1,13 +1,16 @@
-import { requireAuth, requireRole } from "@/lib/api-auth";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { EXAM_SCHEDULE_COLUMNS } from "@/lib/supabase/select-columns";
-import { timeToMinutes } from "@/lib/conflict-detector";
+import { examScheduleUpsertSchema, formatZodError } from "@/lib/schemas/api";
+import { isUuid } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
     try {
-        const auth = await requireAuth();
+        const auth = await requireRole(["super_admin", "admin", "exam_controller"]);
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
@@ -16,25 +19,46 @@ export async function GET(request: NextRequest) {
         const classId = searchParams.get("class_id");
         const subjectId = searchParams.get("subject_id");
 
-        let query = supabase
-            .from("exam_schedules")
-            .select(EXAM_SCHEDULE_COLUMNS)
-            .order("exam_date")
-            .order("start_time");
+        if (examId && !isUuid(examId)) {
+            return NextResponse.json({ success: false, error: "Invalid exam_id" }, { status: 400 });
+        }
+        if (classId && !isUuid(classId)) {
+            return NextResponse.json({ success: false, error: "Invalid class_id" }, { status: 400 });
+        }
+        if (subjectId && !isUuid(subjectId)) {
+            return NextResponse.json({ success: false, error: "Invalid subject_id" }, { status: 400 });
+        }
 
-        if (examId) query = query.eq("exam_id", examId);
-        if (classId) query = query.eq("class_id", classId);
-        if (subjectId) query = query.eq("subject_id", subjectId);
+        const { data, error } = await fetchAllPages<Record<string, unknown>>((from, to) => {
+            let query = supabase
+                .from("exam_schedules")
+                .select(EXAM_SCHEDULE_COLUMNS)
+                .order("exam_date")
+                .order("start_time")
+                .range(from, to);
 
-        const { data, error } = await query;
+            if (examId) query = query.eq("exam_id", examId);
+            if (classId) query = query.eq("class_id", classId);
+            if (subjectId) query = query.eq("subject_id", subjectId);
+
+            return query as unknown as PromiseLike<{
+                data: Record<string, unknown>[] | null;
+                error: PostgrestError | null;
+            }>;
+        });
 
         if (error) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(error, "Failed to load exam schedules") },
+                { status: 500 }
+            );
         }
         return NextResponse.json({ success: true, data });
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
     }
 }
 
@@ -44,41 +68,61 @@ export async function POST(request: NextRequest) {
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
-        const body = await request.json();
-        const { exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, invigilator_id } = body;
-
-        if (!exam_id || !class_id || !subject_id || !exam_date || !start_time || !end_time) {
-            return NextResponse.json({
-                success: false,
-                error: "Missing required fields: exam_id, class_id, subject_id, exam_date, start_time, end_time",
-            }, { status: 400 });
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json(
+                { success: false, error: "Invalid JSON request body" },
+                { status: 400 }
+            );
         }
 
-        if (timeToMinutes(end_time) <= timeToMinutes(start_time)) {
-            return NextResponse.json({ success: false, error: "end_time must be after start_time" }, { status: 400 });
+        const parsed = examScheduleUpsertSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { success: false, error: formatZodError(parsed.error) },
+                { status: 400 }
+            );
         }
 
-        if (body.id) {
+        const { id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, invigilator_id } =
+            parsed.data;
+
+        if (id) {
             const { data, error } = await supabase
                 .from("exam_schedules")
                 .update({
-                    exam_id, class_id, subject_id, exam_date, start_time, end_time,
+                    exam_id,
+                    class_id,
+                    subject_id,
+                    exam_date,
+                    start_time,
+                    end_time,
                     room_id: room_id || null,
                     invigilator_id: invigilator_id || null,
                 })
-                .eq("id", body.id)
+                .eq("id", id)
                 .select(EXAM_SCHEDULE_COLUMNS)
                 .single();
 
             if (error) {
-                return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+                return NextResponse.json(
+                    { success: false, error: sanitizeApiError(error, "Failed to update exam schedule") },
+                    { status: 500 }
+                );
             }
             return NextResponse.json({ success: true, data });
         } else {
             const { data, error } = await supabase
                 .from("exam_schedules")
                 .insert({
-                    exam_id, class_id, subject_id, exam_date, start_time, end_time,
+                    exam_id,
+                    class_id,
+                    subject_id,
+                    exam_date,
+                    start_time,
+                    end_time,
                     room_id: room_id || null,
                     invigilator_id: invigilator_id || null,
                 })
@@ -86,13 +130,18 @@ export async function POST(request: NextRequest) {
                 .single();
 
             if (error) {
-                return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+                return NextResponse.json(
+                    { success: false, error: sanitizeApiError(error, "Failed to create exam schedule") },
+                    { status: 500 }
+                );
             }
             return NextResponse.json({ success: true, data }, { status: 201 });
         }
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
     }
 }
 
@@ -105,18 +154,23 @@ export async function DELETE(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         const id = searchParams.get("id");
 
-        if (!id) {
-            return NextResponse.json({ success: false, error: "Missing id parameter" }, { status: 400 });
+        if (!id || !isUuid(id)) {
+            return NextResponse.json({ success: false, error: "Valid id parameter is required" }, { status: 400 });
         }
 
         const { error } = await supabase.from("exam_schedules").delete().eq("id", id);
 
         if (error) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(error, "Failed to delete exam schedule") },
+                { status: 500 }
+            );
         }
         return NextResponse.json({ success: true, data: { id } });
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
     }
 }

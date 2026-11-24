@@ -161,7 +161,6 @@ export default function RoutineSettingsPage() {
         <div className="space-y-6">
             <PageHeader
                 title="Routine Settings"
-                subtitle="Configure working days, periods, and timing for the class routine."
                 actions={
                     <Link href="/administration/routine">
                         <Button variant="outline" size="sm">

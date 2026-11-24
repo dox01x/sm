@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { Exam } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,6 @@ import {
     Calendar,
 } from "lucide-react";
 import { toast } from "sonner";
-import {  } from "@/components/ui/confirm-dialog";
 
 interface ExamTermsTabProps {
     exams: Exam[];
@@ -62,13 +62,13 @@ const getTypeLabel = (type: string) => {
 const getTypeBadgeStyle = (type: string) => {
     switch (type) {
         case "mct":
-            return "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 font-bold";
+            return "bg-[var(--info-bg)] text-[var(--info-text)] border-[var(--info-border)] font-semibold";
         case "semester":
-            return "bg-primary/10 text-primary border-primary/30 font-bold";
+            return "bg-[var(--primary-tint)] text-primary border-primary/25 font-semibold";
         case "standalone":
-            return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 font-bold";
+            return "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)] font-semibold";
         default:
-            return "bg-muted text-muted-foreground border-border font-medium";
+            return "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)] font-medium";
     }
 };
 
@@ -81,6 +81,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
     // Search and filter states
     const [searchQuery, setSearchQuery] = useState("");
+    const debouncedSearch = useDebounce(searchQuery, 300);
     const [typeFilter, setTypeFilter] = useState("all");
     const [termFilter, setTermFilter] = useState("all");
 
@@ -173,10 +174,9 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
     // Filtered exams
     const filteredExams = useMemo(() => {
+        const q = debouncedSearch.trim().toLowerCase();
         return exams.filter((e) => {
-            const matchesSearch = searchQuery
-                ? e.name.toLowerCase().includes(searchQuery.toLowerCase())
-                : true;
+            const matchesSearch = q ? e.name.toLowerCase().includes(q) : true;
             const matchesType = typeFilter === "all" ? true : e.exam_type === typeFilter;
             const matchesTerm =
                 termFilter === "all"
@@ -187,7 +187,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
             return matchesSearch && matchesType && matchesTerm;
         });
-    }, [exams, searchQuery, typeFilter, termFilter]);
+    }, [exams, debouncedSearch, typeFilter, termFilter]);
 
     // Grouping for term view
     const termGroups = useMemo(() => {
@@ -237,30 +237,26 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
         try {
             const isStandalone = form.exam_type === "standalone";
             const payload = {
+                id: editingExam?.id ?? null,
                 name: form.name.trim(),
                 exam_type: form.exam_type,
                 term: isStandalone ? null : form.term,
             };
 
-            if (editingExam) {
-                const { error } = await supabase.from("exams").update(payload).eq("id", editingExam.id);
-                if (error) {
-                    if (error.code === "23505") {
-                        throw new Error(`An exam with name "${form.name.trim()}" already exists`);
-                    }
-                    throw error;
-                }
-                toast.success(`Exam "${form.name.trim()}" updated successfully`);
-            } else {
-                const { error } = await supabase.from("exams").insert(payload);
-                if (error) {
-                    if (error.code === "23505") {
-                        throw new Error(`An exam with name "${form.name.trim()}" already exists`);
-                    }
-                    throw error;
-                }
-                toast.success(`Exam "${form.name.trim()}" created successfully`);
+            const res = await fetch("/api/exams", {
+                method: editingExam ? "PUT" : "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const json = (await res.json()) as { success?: boolean; error?: string };
+            if (!res.ok || !json.success) {
+                throw new Error(json.error || "Failed to save exam");
             }
+            toast.success(
+                editingExam
+                    ? `Exam "${form.name.trim()}" updated successfully`
+                    : `Exam "${form.name.trim()}" created successfully`
+            );
 
             setForm({ name: "", exam_type: "semester", term: 1 });
             setEditingExam(null);
@@ -315,8 +311,13 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
         if (!exam) return;
 
         try {
-            const { error } = await supabase.from("exams").delete().eq("id", exam.id);
-            if (error) throw error;
+            const res = await fetch(`/api/exams?id=${encodeURIComponent(exam.id)}`, {
+                method: "DELETE",
+            });
+            const json = (await res.json()) as { success?: boolean; error?: string };
+            if (!res.ok || !json.success) {
+                throw new Error(json.error || "Failed to delete exam");
+            }
             toast.success(`Exam "${exam.name}" deleted successfully`);
             setDeleteModalState((prev) => ({ ...prev, open: false, exam: null }));
             onRefresh();
@@ -367,35 +368,20 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
         setCloning(true);
         try {
             const isStandalone = cloneForm.exam_type === "standalone";
-            // 1. Insert new Exam
-            const { data: newExam, error: examError } = await supabase
-                .from("exams")
-                .insert({
+            const res = await fetch("/api/exams", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
                     name: trimmed,
                     exam_type: cloneForm.exam_type,
                     term: isStandalone ? null : cloneForm.term,
-                })
-                .select("id, name, exam_type, term")
-                .single();
-
-            if (examError) throw examError;
-
-            // 2. Clone subject config if requested
-            if (cloneForm.copySubjectConfig && newExam) {
-                const { data: sourceConfigs, error: cfgError } = await supabase
-                    .from("exam_subject_config")
-                    .select("subject_id, full_marks, weight_percent")
-                    .eq("exam_id", sourceExamToClone.id);
-
-                if (!cfgError && sourceConfigs && sourceConfigs.length > 0) {
-                    const clonedConfigs = sourceConfigs.map((c) => ({
-                        exam_id: newExam.id,
-                        subject_id: c.subject_id,
-                        full_marks: c.full_marks,
-                        weight_percent: c.weight_percent,
-                    }));
-                    await supabase.from("exam_subject_config").insert(clonedConfigs);
-                }
+                    clone_from_exam_id: sourceExamToClone.id,
+                    copy_subject_config: cloneForm.copySubjectConfig,
+                }),
+            });
+            const json = (await res.json()) as { success?: boolean; error?: string };
+            if (!res.ok || !json.success) {
+                throw new Error(json.error || "Failed to duplicate exam");
             }
 
             toast.success(`Exam duplicated as "${trimmed}"`);
@@ -435,7 +421,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                             {stats && stats.schedulesCount > 0 && (
                                 <>
                                     <span>•</span>
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                                    <span className="text-[var(--success-text)] font-medium flex items-center gap-1">
                                         <Calendar size={11} /> {stats.schedulesCount} scheduled
                                     </span>
                                 </>
@@ -445,18 +431,18 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                 </div>
 
                 <div className="flex items-center gap-1 self-end sm:self-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                    <Button variant="ghost" size="sm" className="h-8 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground " onClick={() => openClone(exam)}
+                    <Button variant="ghost" size="sm" className="h-10 sm:h-8 px-3 sm:px-2 text-xs gap-1 text-muted-foreground hover:text-foreground " onClick={() => openClone(exam)}
  title="Duplicate this exam configuration"
  >
                         <Copy size={13} />
                         <span className="hidden md:inline">Duplicate</span>
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted" onClick={() => openEdit(exam)}
+                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground hover:bg-muted" onClick={() => openEdit(exam)}
  title="Edit exam"
  >
                         <Pencil size={13} strokeWidth={1.5} />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => initiateDelete(exam)}
+                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => initiateDelete(exam)}
  title="Delete exam"
  >
                         <Trash size={13} strokeWidth={1.5} />
@@ -478,41 +464,41 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                 <div className="flex items-center gap-2.5 flex-wrap flex-1">
                     {/* Search */}
                     <div className="relative w-full sm:w-56">
-                        <Search size={14} className="absolute left-3 top-2.5 text-muted-foreground" />
-                        <Input type="search" placeholder="Search exams..." className="pl-9 h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <Input type="search" placeholder="Search exams..." className="pl-9 h-10 sm:h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
  />
                     </div>
 
                     {/* Type Filter */}
                     <Select value={typeFilter} onValueChange={setTypeFilter}>
-                        <SelectTrigger className="h-9 w-[140px] text-xs font-medium bg-muted/40 border-border/80">
+                        <SelectTrigger className="h-10 sm:h-9 w-full sm:w-[140px] text-xs">
                             <SelectValue placeholder="Exam Type" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-md border-border shadow-md">
-                            <SelectItem value="all" className="text-xs font-medium">All Types</SelectItem>
-                            <SelectItem value="semester" className="text-xs font-medium">Semester</SelectItem>
-                            <SelectItem value="mct" className="text-xs font-medium">MCT</SelectItem>
-                            <SelectItem value="standalone" className="text-xs font-medium">Standalone</SelectItem>
+                        <SelectContent>
+                            <SelectItem value="all" className="text-xs">All Types</SelectItem>
+                            <SelectItem value="semester" className="text-xs">Semester</SelectItem>
+                            <SelectItem value="mct" className="text-xs">MCT</SelectItem>
+                            <SelectItem value="standalone" className="text-xs">Standalone</SelectItem>
                         </SelectContent>
                     </Select>
 
                     {/* Term Filter */}
                     <Select value={termFilter} onValueChange={setTermFilter}>
-                        <SelectTrigger className="h-9 w-[130px] text-xs font-medium bg-muted/40 border-border/80">
+                        <SelectTrigger className="h-10 sm:h-9 w-full sm:w-[130px] text-xs">
                             <SelectValue placeholder="Term" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-md border-border shadow-md">
-                            <SelectItem value="all" className="text-xs font-medium">All Terms</SelectItem>
-                            <SelectItem value="1" className="text-xs font-medium">Term 1</SelectItem>
-                            <SelectItem value="2" className="text-xs font-medium">Term 2</SelectItem>
-                            <SelectItem value="3" className="text-xs font-medium">Term 3</SelectItem>
-                            <SelectItem value="standalone" className="text-xs font-medium">Standalone</SelectItem>
+                        <SelectContent>
+                            <SelectItem value="all" className="text-xs">All Terms</SelectItem>
+                            <SelectItem value="1" className="text-xs">Term 1</SelectItem>
+                            <SelectItem value="2" className="text-xs">Term 2</SelectItem>
+                            <SelectItem value="3" className="text-xs">Term 3</SelectItem>
+                            <SelectItem value="standalone" className="text-xs">Standalone</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
 
                 {/* Add Exam Button */}
-                <Button className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-xs h-9 px-3.5 shadow-none gap-1.5 self-end sm:self-center" onClick={() => {
+                <Button size="sm" className="gap-1.5 h-10 sm:h-9 w-full sm:w-auto self-end sm:self-center" onClick={() => {
  setForm({ name: "", exam_type: "semester", term: 1 });
  setNameError("");
  setEditingExam(null);
@@ -643,7 +629,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                     <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-md border-border shadow-md">
+                                    <SelectContent>
                                         <SelectItem value="semester" className="text-xs font-medium">Semester</SelectItem>
                                         <SelectItem value="mct" className="text-xs font-medium">MCT</SelectItem>
                                         <SelectItem value="standalone" className="text-xs font-medium">Standalone</SelectItem>
@@ -661,7 +647,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                         <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
-                                        <SelectContent className="rounded-md border-border shadow-md">
+                                        <SelectContent>
                                             <SelectItem value="1" className="text-xs font-medium">1st Term</SelectItem>
                                             <SelectItem value="2" className="text-xs font-medium">2nd Term</SelectItem>
                                             <SelectItem value="3" className="text-xs font-medium">3rd Term</SelectItem>
@@ -722,7 +708,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                     <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-md border-border shadow-md">
+                                    <SelectContent>
                                         <SelectItem value="semester" className="text-xs font-medium">Semester</SelectItem>
                                         <SelectItem value="mct" className="text-xs font-medium">MCT</SelectItem>
                                         <SelectItem value="standalone" className="text-xs font-medium">Standalone</SelectItem>
@@ -742,7 +728,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                         <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
-                                        <SelectContent className="rounded-md border-border shadow-md">
+                                        <SelectContent>
                                             <SelectItem value="1" className="text-xs font-medium">1st Term</SelectItem>
                                             <SelectItem value="2" className="text-xs font-medium">2nd Term</SelectItem>
                                             <SelectItem value="3" className="text-xs font-medium">3rd Term</SelectItem>

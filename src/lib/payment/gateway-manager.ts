@@ -77,6 +77,10 @@ export class PaymentGatewayManager {
       throw new Error("Mock sandbox gateway is disabled in production");
     }
 
-    return { type: "counter" as PaymentGatewayType, adapter: this.getMockSandbox() };
+    if (type === "counter") {
+      return { type: "counter" as PaymentGatewayType, adapter: this.getMockSandbox() };
+    }
+
+    throw new Error(`Unsupported or unimplemented payment gateway: "${type}"`);
   }
 }

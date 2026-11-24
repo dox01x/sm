@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
-import { requireRole } from '@/lib/api-auth';
+import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { getMonthName } from '@/lib/finance-utils';
+import { formatZodError, salarySlipSchema } from '@/lib/schemas/api';
+import type { Database } from '@/lib/database.types';
 import { ApiResponse, SalarySlipData } from '@/types/finance';
+
+type StaffSalaryPaymentJoined =
+  Database['public']['Tables']['staff_salary_payments']['Row'] & {
+    staffs?: { name?: string | null; designation?: string | null; phone?: string | null } | null;
+  };
 
 export async function POST(request: Request) {
   try {
@@ -9,17 +16,30 @@ export async function POST(request: Request) {
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
-    const body = await request.json();
-    const { salary_id } = body;
-    
-    if (!salary_id) {
-      return NextResponse.json({ success: false, error: "salary_id is required" }, { status: 400 });
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid JSON request body' },
+        { status: 400 }
+      );
     }
+
+    const parsed = salarySlipSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: formatZodError(parsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const { salary_id } = parsed.data;
 
     // Fetch school info from DB (with fallback)
     const { data: schoolData } = await supabase
       .from('school_info')
-      .select('name, address, phone, logo_url')
+      .select('name, address, phone, email, established_year, logo_url, website, principal_name')
       .limit(1)
       .maybeSingle();
 
@@ -96,8 +116,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Try to find in general staff_salary_payments
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let staffPayment: any = null;
+    let staffPayment: StaffSalaryPaymentJoined | null = null;
     try {
       const { data } = await supabase
         .from('staff_salary_payments')
@@ -107,7 +126,7 @@ export async function POST(request: Request) {
         `)
         .eq('id', salary_id)
         .maybeSingle();
-      staffPayment = data;
+      staffPayment = (data as unknown as StaffSalaryPaymentJoined | null) ?? null;
     } catch {
       // ignore
     }
@@ -171,7 +190,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: "Salary payment record not found" }, { status: 404 });
 
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, "Internal server error") },
+      { status: 500 }
+    );
   }
 }

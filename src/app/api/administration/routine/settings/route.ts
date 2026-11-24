@@ -1,13 +1,14 @@
 // API route: GET/PUT routine_settings — manage working days, periods, and timing configuration
-import { requireAuth, requireRole } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { ROUTINE_SETTINGS_COLUMNS } from "@/lib/supabase/select-columns";
+import { formatZodError, routineSettingsUpdateSchema } from "@/lib/schemas/api";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
     try {
-        const auth = await requireAuth();
+        const auth = await requireRole(["super_admin", "admin"]);
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
@@ -17,10 +18,12 @@ export async function GET() {
             .limit(1)
             .maybeSingle();
 
-    if (error) {
-      console.error("GET /api/administration/routine/settings failed:", error);
-      return NextResponse.json({ success: false, error: "Failed to load routine settings" }, { status: 500 });
-    }
+        if (error) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(error, "Failed to load routine settings") },
+                { status: 500 }
+            );
+        }
 
         if (!data) {
             return NextResponse.json({
@@ -39,8 +42,10 @@ export async function GET() {
 
         return NextResponse.json({ success: true, data });
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
     }
 }
 
@@ -50,25 +55,47 @@ export async function PUT(request: NextRequest) {
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
-        const body = await request.json();
-        const { working_days, periods_per_day, period_duration_minutes, period_durations, break_after_period, break_duration_minutes, class_start_time } = body;
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json(
+                { success: false, error: "Invalid JSON request body" },
+                { status: 400 }
+            );
+        }
 
-        if (periods_per_day !== undefined && (typeof periods_per_day !== "number" || periods_per_day <= 0)) {
-            return NextResponse.json({ success: false, error: "periods_per_day must be a positive number" }, { status: 400 });
+        const parsed = routineSettingsUpdateSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { success: false, error: formatZodError(parsed.error) },
+                { status: 400 }
+            );
         }
-        if (period_duration_minutes !== undefined && (typeof period_duration_minutes !== "number" || period_duration_minutes <= 0)) {
-            return NextResponse.json({ success: false, error: "period_duration_minutes must be a positive number" }, { status: 400 });
-        }
-        if (break_duration_minutes !== undefined && (typeof break_duration_minutes !== "number" || break_duration_minutes < 0)) {
-            return NextResponse.json({ success: false, error: "break_duration_minutes must be a non-negative number" }, { status: 400 });
-        }
+
+        const {
+            working_days,
+            periods_per_day,
+            period_duration_minutes,
+            period_durations,
+            break_after_period,
+            break_duration_minutes,
+            class_start_time,
+        } = parsed.data;
 
         // Check if a settings row exists
-        const { data: existing } = await supabase
+        const { data: existing, error: existingErr } = await supabase
             .from("routine_settings")
             .select("id")
             .limit(1)
             .maybeSingle();
+
+        if (existingErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(existingErr, "Failed to query routine settings") },
+                { status: 500 }
+            );
+        }
 
         const updateData = {
             ...(working_days !== undefined && { working_days }),
@@ -81,35 +108,41 @@ export async function PUT(request: NextRequest) {
             updated_at: new Date().toISOString(),
         };
 
-    let result;
-    if (existing) {
-      const { data, error } = await supabase
-        .from("routine_settings")
-        .update(updateData)
-        .eq("id", existing.id)
-        .select(ROUTINE_SETTINGS_COLUMNS)
-        .single();
-      if (error) {
-        console.error("PUT /api/administration/routine/settings update failed:", error);
-        return NextResponse.json({ success: false, error: "Failed to save routine settings" }, { status: 500 });
-      }
-      result = data;
-    } else {
-      const { data, error } = await supabase
-        .from("routine_settings")
-        .insert(updateData)
-        .select(ROUTINE_SETTINGS_COLUMNS)
-        .single();
-      if (error) {
-        console.error("PUT /api/administration/routine/settings insert failed:", error);
-        return NextResponse.json({ success: false, error: "Failed to save routine settings" }, { status: 500 });
-      }
-      result = data;
-    }
+        let result;
+        if (existing) {
+            const { data, error } = await supabase
+                .from("routine_settings")
+                .update(updateData)
+                .eq("id", existing.id)
+                .select(ROUTINE_SETTINGS_COLUMNS)
+                .single();
+            if (error) {
+                return NextResponse.json(
+                    { success: false, error: sanitizeApiError(error, "Failed to save routine settings") },
+                    { status: 500 }
+                );
+            }
+            result = data;
+        } else {
+            const { data, error } = await supabase
+                .from("routine_settings")
+                .insert(updateData)
+                .select(ROUTINE_SETTINGS_COLUMNS)
+                .single();
+            if (error) {
+                return NextResponse.json(
+                    { success: false, error: sanitizeApiError(error, "Failed to save routine settings") },
+                    { status: 500 }
+                );
+            }
+            result = data;
+        }
 
-    return NextResponse.json({ success: true, data: result });
-  } catch (err: unknown) {
-    console.error("PUT /api/administration/routine/settings error:", err);
-    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
-  }
+        return NextResponse.json({ success: true, data: result });
+    } catch (err: unknown) {
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
+    }
 }

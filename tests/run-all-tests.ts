@@ -22,6 +22,7 @@ async function runAll() {
     { name: "Payment Security, Anti-Tampering & BOLA Tests", path: "./security/payment-security.test.ts" },
     { name: "10 End-to-End Production Scenarios Tests", path: "./integration/payment-production-scenarios.test.ts" },
     { name: "Academic Calculator Tests", path: "./unit/academic-calculator.test.ts" },
+    { name: "Board Standard Grading & Pair Calculation Unit Tests", path: "./unit/board-grading-calculator.test.ts" },
     { name: "12 Comprehensive Academic Audit Scenarios", path: "./unit/academic-12-scenarios.test.ts" },
     { name: "Publish Results Validation Unit Tests", path: "./unit/publish-results.test.ts" },
     { name: "Guardian & Student Portal Auth & Scoping Tests", path: "./integration/portal-auth.test.ts" },
@@ -30,11 +31,18 @@ async function runAll() {
     { name: "Dashboard RBAC, Aggregators & Data Scoping Integration Tests", path: "./integration/dashboard-api.test.ts" },
     { name: "Comprehensive End-to-End Feature & Logic Audit", path: "./comprehensive-audit.ts" },
     { name: "QA Edge-Case Bugfixes & Normalization Tests", path: "./unit/qa-bugfixes.test.ts" },
+    { name: "Hardening & Regression Unit Tests", path: "./unit/hardening-regression.test.ts" },
+    { name: "Class Normalization, Deduplication & Roll Ordering Unit Tests", path: "./unit/class-normalization.test.ts" },
+    { name: "Typography & Print Font Regression Unit Tests", path: "./unit/typography-and-print-font.test.ts" },
+    { name: "M1 Security, RBAC & Validation Hardening Unit Tests", path: "./unit/m1-security-hardening.test.ts" },
   ];
 
   for (const suite of testSuites) {
     try {
-      await import(suite.path);
+      const mod = await import(suite.path);
+      if (mod?.ready instanceof Promise) {
+        await mod.ready;
+      }
       passed++;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {

@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useDebounce } from "@/lib/hooks/use-debounce";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import type { SchoolInfo } from "@/lib/database.types";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { ATTENDANCE_COLUMNS } from "@/lib/supabase/select-columns";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Users, CalendarCheck, AlertTriangle, TrendingUp, Printer } from "lucide-react";
+import { Search, CalendarCheck, AlertTriangle, Printer } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
 import {
     renderCompactHeader,
     renderDocTitle,
     renderDocFooter,
-    renderSignatureBlocks,
     wrapInPrintHtml
 } from "@/lib/print-document-builder";
 import { escapeHtml } from "@/lib/utils";
@@ -58,6 +60,7 @@ export function AttendanceReportTab({ filters }: Props) {
     const [rows, setRows] = useState<AttRow[]>([]);
     const [loading, setLoading] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
+    const debouncedSearch = useDebounce(searchQuery, 300);
     const [classMeta, setClassMeta] = useState<{ className: string; sectionName: string }>({ className: "", sectionName: "" });
 
     const { selectedClass, selectedSection, year, month } = filters;
@@ -137,12 +140,12 @@ export function AttendanceReportTab({ filters }: Props) {
     }, [rows]);
 
     const filtered = useMemo(() => {
-        if (!searchQuery.trim()) return studentSummaries;
-        const q = searchQuery.toLowerCase();
+        const q = debouncedSearch.trim().toLowerCase();
+        if (!q) return studentSummaries;
         return studentSummaries.filter(
             (s) => s.name.toLowerCase().includes(q) || s.roll.toLowerCase().includes(q)
         );
-    }, [studentSummaries, searchQuery]);
+    }, [studentSummaries, debouncedSearch]);
 
     // Stats
     const stats = useMemo(() => {
@@ -159,13 +162,12 @@ export function AttendanceReportTab({ filters }: Props) {
     const handlePrintRegister = async () => {
         if (studentSummaries.length === 0) return;
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let schoolInfo: any = null;
+        let schoolInfo: SchoolInfo | null = null;
         try {
-            const res = await fetch("/api/school-info");
-            const json = await res.json();
-            if (json?.success && json.data) schoolInfo = json.data;
-        } catch {}
+            schoolInfo = await getCachedSchoolInfo();
+        } catch (err) {
+            console.warn("[AttendanceReportTab] Failed to fetch cached school info for print header:", err);
+        }
 
         const monthNames = [
             "January", "February", "March", "April", "May", "June",
@@ -177,7 +179,7 @@ export function AttendanceReportTab({ filters }: Props) {
         const dayHeadersHtml = days.map((d) => {
             const dObj = new Date(year, month - 1, d);
             const dayOfWeek = dObj.getDay();
-            const isWeekend = dayOfWeek === 5 || dayOfWeek === 6; // Friday & Saturday in BD
+            const isWeekend = dayOfWeek === 5; // Friday is the weekly institutional holiday
             const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
             const dayName = shortDays[dayOfWeek] || "";
             return `
@@ -188,11 +190,11 @@ export function AttendanceReportTab({ filters }: Props) {
             `;
         }).join('');
 
-        const studentRowsHtml = studentSummaries.map((s, idx) => {
+        const studentRowsHtml = studentSummaries.map((s) => {
             const dayCells = days.map((d) => {
                 const dObj = new Date(year, month - 1, d);
                 const dayOfWeek = dObj.getDay();
-                const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
+                const isWeekend = dayOfWeek === 5; // Friday only
                 const status = s.days.get(d);
                 if (isWeekend) {
                     return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 7pt;">—</td>`;
@@ -208,23 +210,18 @@ export function AttendanceReportTab({ filters }: Props) {
 
             return `
                 <tr>
-                    <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 7.5pt;">${idx + 1}</td>
-                    <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
                     <td style="font-weight: 600; font-size: 8pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;">${escapeHtml(s.name)}</td>
                     ${dayCells}
-                    <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt;">${s.present}</td>
-                    <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 8pt; color: var(--p-ink-3);">${s.absent}</td>
-                    <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt;">${s.rate}%</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt;">${s.present}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 8pt; color: var(--p-ink-3);">${s.absent}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt;">${s.rate}%</td>
                 </tr>
             `;
         }).join('');
 
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("MONTHLY ATTENDANCE REGISTER", `${classMeta.className} • Section: ${classMeta.sectionName} • ${monthName} ${year}`);
-        const sigHtml = renderSignatureBlocks([
-            { title: "Class Teacher" },
-            { title: "Head Teacher / Principal", showSealCircle: true }
-        ]);
+        const titleHtml = renderDocTitle("MONTHLY ATTENDANCE REGISTER", undefined, { hideAccent: true });
         const footerHtml = renderDocFooter({
             docNo: `ATT-${classMeta.className}-${year}${String(month).padStart(2, '0')}`,
             timestamp: new Date().toLocaleString(),
@@ -232,7 +229,6 @@ export function AttendanceReportTab({ filters }: Props) {
         });
 
         const bodyHtml = `
-            <div class="pd-page">
                 ${headerHtml}
                 ${titleHtml}
 
@@ -246,7 +242,6 @@ export function AttendanceReportTab({ filters }: Props) {
                 <table class="pd-table pd-table-dense" style="margin-bottom: 12px; font-size: 7.5pt;">
                     <thead>
                         <tr>
-                            <th style="width: 25px; text-align: center;">Sl.</th>
                             <th style="width: 35px; text-align: center;">Roll</th>
                             <th style="width: 130px; text-align: left;">Student Name</th>
                             ${dayHeadersHtml}
@@ -260,26 +255,9 @@ export function AttendanceReportTab({ filters }: Props) {
                     </tbody>
                 </table>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 7.5pt; color: var(--p-ink-2); background: var(--p-fill); padding: 4px 10px; border: 0.5pt solid var(--p-hair); border-radius: 4px;">
-                    <div>
-                        <strong>Key / Legend:</strong> &nbsp;
-                        <span style="font-weight: 700; color: var(--p-ink);">P</span> = Present &nbsp;|&nbsp;
-                        <span style="font-weight: 700; color: #991b1b;">A</span> = Absent &nbsp;|&nbsp;
-                        <span style="color: var(--p-ink-3);">—</span> = Weekend / Institutional Holiday
-                    </div>
-                    <div>
-                        Average Attendance: <strong>${stats.avgRate}%</strong> &nbsp;|&nbsp;
-                        100% Attendance: <strong>${stats.perfect}</strong>
-                    </div>
-                </div>
-
-                <div style="margin-top: 28px;">
-                    ${sigHtml}
-                </div>
                 <div style="margin-top: 12px;">
                     ${footerHtml}
                 </div>
-            </div>
         `;
 
         const fullHtml = wrapInPrintHtml({
@@ -323,7 +301,7 @@ export function AttendanceReportTab({ filters }: Props) {
                     { label: "Below 75%", value: stats.below75 },
                 ].map((c) => (
                     <div key={c.label} className="py-5 px-6 flex flex-col justify-center">
-                        <p className="font-display text-2xl md:text-3xl font-bold text-foreground tabular-nums leading-tight">{c.value}</p>
+                        <p className="kpi-value font-sans text-2xl md:text-3xl font-bold text-foreground tabular-nums leading-tight">{c.value}</p>
                         <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-1">{c.label}</p>
                     </div>
                 ))}
@@ -334,9 +312,9 @@ export function AttendanceReportTab({ filters }: Props) {
                 <div className="relative max-w-xs flex-1">
                     <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
                     <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Search by name or roll..."
- className="pl-9 h-9 border border-input bg-card text-sm text-foreground shadow-xs"
- />
+                        placeholder="Search by name or roll..."
+                        className="pl-9 h-9 border border-input bg-card text-sm text-foreground shadow-xs"
+                    />
                 </div>
                 <Button onClick={handlePrintRegister} variant="outline" size="sm" className="gap-2 h-9 rounded-md text-xs border-border" disabled={studentSummaries.length === 0} >
                     <Printer className="h-4 w-4" />
@@ -365,14 +343,24 @@ export function AttendanceReportTab({ filters }: Props) {
                                     <th className="sticky left-14 z-20 bg-muted text-left py-3 px-3 font-bold text-muted-foreground uppercase tracking-widest text-[10px] min-w-[120px] max-w-[140px] border-r border-border">
                                         Student
                                     </th>
-                                    {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
-                                        <th
-                                            key={d}
-                                            className="text-center py-3 px-0 font-bold text-muted-foreground/60 w-[30px] min-w-[30px]"
-                                        >
-                                            {d}
-                                        </th>
-                                    ))}
+                                    {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                                        const dObj = new Date(year, month - 1, d);
+                                        const dayOfWeek = dObj.getDay();
+                                        const isFriday = dayOfWeek === 5;
+                                        const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+                                        const dayName = shortDays[dayOfWeek] || "";
+                                        return (
+                                            <th
+                                                key={d}
+                                                className={`text-center py-2 px-0 font-bold w-[30px] min-w-[30px] ${isFriday ? "bg-destructive/10 text-destructive" : "text-muted-foreground/70"
+                                                    }`}
+                                                title={isFriday ? `Day ${d} (${dayName} - Friday Off)` : `Day ${d} (${dayName})`}
+                                            >
+                                                <div>{d}</div>
+                                                <div className={`text-[8.5px] font-medium ${isFriday ? "text-destructive" : "text-muted-foreground/60"}`}>{dayName}</div>
+                                            </th>
+                                        );
+                                    })}
                                     <th className="sticky right-0 z-20 bg-muted text-center py-3 px-4 font-bold text-muted-foreground uppercase tracking-widest text-[10px] min-w-[52px] border-l border-border">
                                         Rate
                                     </th>
@@ -382,12 +370,12 @@ export function AttendanceReportTab({ filters }: Props) {
                                 {filtered.map((student, idx) => (
                                     <tr
                                         key={student.id}
-                                        className={`border-t border-border hover:bg-muted/40 transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-card"}`}
+                                        className={`group border-t border-border hover:bg-[var(--surface-hover)] transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-card"}`}
                                     >
-                                        <td className="sticky left-0 z-10 bg-card py-2.5 px-3 font-mono font-bold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
+                                        <td className="sticky left-0 z-10 bg-card group-hover:bg-[var(--surface-hover)] py-2.5 px-3 font-mono font-bold text-muted-foreground group-hover:text-primary transition-colors border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
                                             {student.roll}
                                         </td>
-                                        <td className="sticky left-14 z-10 bg-card py-2.5 px-3 font-bold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
+                                        <td className="sticky left-14 z-10 bg-card group-hover:bg-[var(--surface-hover)] py-2.5 px-3 font-bold text-foreground group-hover:text-primary transition-colors truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
                                             {student.name}
                                         </td>
                                         {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {

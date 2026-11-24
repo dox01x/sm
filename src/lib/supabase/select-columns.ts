@@ -4,14 +4,14 @@
  */
 
 export const SCHOOL_INFO_COLUMNS =
-    "id,name,address,phone,email,logo_url,principal_name,established_year,current_academic_year,last_promotion_year,detailed_marks,gender_split_class_id,paper_checking_rate,exam_duty_rate,guest_invigilators,include_oral_in_bill,oral_subject_names,created_at,updated_at";
+    "id,name,address,phone,email,logo_url,principal_name,established_year,eiin,school_code,website,government_text,current_academic_year,last_promotion_year,detailed_marks,gender_split_class_id,paper_checking_rate,exam_duty_rate,guest_invigilators,include_oral_in_bill,oral_subject_names,board_evaluation_mode,board_evaluation_classes,board_evaluation_exam_scope,board_evaluation_exam_ids,board_subject_pairs,created_at,updated_at";
 
 export const CLASS_COLUMNS = "id,name,numeric_value,paper_checking_rate,paper_recheck_rate,created_at";
 export const SECTION_COLUMNS = "id,class_id,name,created_at";
 export const SUBJECT_COLUMNS =
     "id,class_id,name,full_marks,pass_marks,has_theory,has_mcq,has_practical,theory_marks,mcq_marks,practical_marks,is_optional,group_name,created_at";
 export const STUDENT_COLUMNS =
-    "id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at";
+    "id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at";
 export const EXAM_COLUMNS = "id,name,exam_type,term,is_published,created_at";
 export const GRADING_RULE_COLUMNS = "id,marks_category,min_marks,max_marks,grade,grade_point,created_at";
 export const EXAM_SUBJECT_CONFIG_COLUMNS = "id,exam_id,subject_id,full_marks,weight_percent,created_at";

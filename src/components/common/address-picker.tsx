@@ -180,7 +180,7 @@ export function AddressPicker({
             Country
           </Label>
           <Select value={country} onValueChange={handleCountryChange}>
-            <SelectTrigger id={`${idPrefix}-country`} className="h-8.5 bg-background text-xs">
+            <SelectTrigger id={`${idPrefix}-country`} className="h-8.5 text-xs">
               <SelectValue placeholder="Select Country" />
             </SelectTrigger>
             <SelectContent className="max-h-56">
@@ -199,7 +199,7 @@ export function AddressPicker({
               Division
             </Label>
             <Select value={address.division || "_none"} onValueChange={handleDivisionChange}>
-              <SelectTrigger id={`${idPrefix}-division`} className="h-8.5 bg-background text-xs">
+              <SelectTrigger id={`${idPrefix}-division`} className="h-8.5 text-xs">
                 <SelectValue placeholder="Select Division" />
               </SelectTrigger>
               <SelectContent className="max-h-56">
@@ -220,7 +220,7 @@ export function AddressPicker({
               State / Province / Region
             </Label>
             <Input id={`${idPrefix}-state`} placeholder="State or Province" value={address.stateProvince || ""} onChange={(e) => updateAddress((p) => ({ ...p, stateProvince: e.target.value }))}
- className="h-8.5 bg-background text-xs"
+ className="h-8.5 text-xs"
  />
           </div>
         )}
@@ -234,7 +234,7 @@ export function AddressPicker({
               District
             </Label>
             <Select value={address.district || "_none"} onValueChange={handleDistrictChange}>
-              <SelectTrigger id={`${idPrefix}-district`} className="h-8.5 bg-background text-xs">
+              <SelectTrigger id={`${idPrefix}-district`} className="h-8.5 text-xs">
                 <SelectValue placeholder="Select District" />
               </SelectTrigger>
               <SelectContent className="max-h-56">
@@ -256,7 +256,7 @@ export function AddressPicker({
             </Label>
             {availableUpazilas.length > 0 ? (
               <Select value={address.upazila || "_none"} onValueChange={handleUpazilaChange}>
-                <SelectTrigger id={`${idPrefix}-upazila`} className="h-8.5 bg-background text-xs">
+                <SelectTrigger id={`${idPrefix}-upazila`} className="h-8.5 text-xs">
                   <SelectValue placeholder="Select Upazila / Thana" />
                 </SelectTrigger>
                 <SelectContent className="max-h-56">
@@ -272,7 +272,7 @@ export function AddressPicker({
               </Select>
             ) : (
               <Input id={`${idPrefix}-upazila-manual`} placeholder={address.district ? "Enter Upazila / Thana name" : "Select District first"} value={address.upazila || ""} onChange={(e) => updateAddress((p) => ({ ...p, upazila: e.target.value }))}
- className="h-8.5 bg-background text-xs"
+ className="h-8.5 text-xs"
  />
             )}
           </div>
@@ -284,7 +284,7 @@ export function AddressPicker({
               City
             </Label>
             <Input id={`${idPrefix}-city`} placeholder="City name" value={address.city || ""} onChange={(e) => updateAddress((p) => ({ ...p, city: e.target.value }))}
- className="h-8.5 bg-background text-xs"
+ className="h-8.5 text-xs"
  />
           </div>
           <div className="space-y-1">
@@ -292,7 +292,7 @@ export function AddressPicker({
               Postal Code / ZIP
             </Label>
             <Input id={`${idPrefix}-postal`} placeholder="Postal code" value={address.postalCode || ""} onChange={(e) => updateAddress((p) => ({ ...p, postalCode: e.target.value }))}
- className="h-8.5 bg-background text-xs"
+ className="h-8.5 text-xs"
  />
           </div>
         </div>
@@ -306,7 +306,7 @@ export function AddressPicker({
               Post Office / ZIP
             </Label>
             <Input id={`${idPrefix}-postoffice`} placeholder="e.g. 1205" value={address.postOffice || ""} onChange={(e) => updateAddress((p) => ({ ...p, postOffice: e.target.value }))}
- className="h-8.5 bg-background text-xs"
+ className="h-8.5 text-xs"
  />
           </div>
         )}
@@ -316,7 +316,7 @@ export function AddressPicker({
             Village / Street / House / Area
           </Label>
           <Input id={`${idPrefix}-village`} placeholder="e.g. House 12, Road 4, Sector 3" value={address.villageRoad || ""} onChange={(e) => updateAddress((p) => ({ ...p, villageRoad: e.target.value }))}
- className="h-8.5 bg-background text-xs"
+ className="h-8.5 text-xs"
  />
         </div>
       </div>

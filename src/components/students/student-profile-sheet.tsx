@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import type { AttendanceRecord, Class, Exam, Result, Section, Student } from "@/lib/database.types";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { AttendanceRecord, Class, Database, Exam, Result, Section, Student } from "@/lib/database.types";
+import { getCachedSchoolInfo, subscribeMasterCacheInvalidation } from "@/lib/cache/master-data-cache";
+import { escapeHtml } from "@/lib/utils";
+import { issueCertificateSerial } from "@/lib/certificates";
+import type { FeeDetailItem } from "@/types/finance";
+import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
+import { StatCardGroup, StatCardItem } from "@/components/ui/stat-card-group";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,14 +26,16 @@ const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
     loading: () => <div className="h-64 rounded-lg bg-muted/60 animate-pulse" />,
 });
 import { toast } from "sonner";
-import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, MapPin, School, FileText, Award, CreditCard, ChevronDown } from "lucide-react";
+import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, School, FileText, Award, CreditCard, GraduationCap } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
 import {
+    type SchoolInfo,
     renderCompactHeader,
     renderDocTitle,
     renderSignatureBlocks,
     renderDocFooter,
     wrapInPrintHtml,
+    generateAdmitCardHtml,
     generateStudentIdCardHtml,
     generateTestimonialHtml,
     generateTransferCertificateHtml,
@@ -34,10 +44,6 @@ import {
 } from "@/lib/print-document-builder";
 import {
     DropdownMenu,
-    DropdownMenuTrigger,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { formatTaka, isPaymentVoid } from "@/lib/finance-utils";
 import { AddressPicker } from "@/components/common/address-picker";
@@ -97,11 +103,50 @@ const getExamCategory = (exam?: Exam | null): ExamCategory => {
 };
 
 
+export interface StudentFeeRow {
+    id?: string;
+    receipt_number: string;
+    amount_due: number;
+    amount_paid: number;
+    discount?: number | null;
+    fine?: number | null;
+    payment_date: string | null;
+    fee_type: string;
+    status?: string;
+    note?: string | null;
+    void_reason?: string | null;
+    fee_details?: FeeDetailItem[];
+}
+
+function mapSubjectMarks(
+    rows: ReadonlyArray<{
+        subject_id: string;
+        exam_id: string;
+        total: number | null;
+        subjects?:
+            | { name?: string | null; pass_marks?: number | null; full_marks?: number | null }
+            | Array<{ name?: string | null; pass_marks?: number | null; full_marks?: number | null }>
+            | null;
+    }> | null | undefined
+): SubjectMark[] {
+    return (rows || []).map((m) => {
+        const subj = Array.isArray(m.subjects) ? m.subjects[0] : m.subjects;
+        return {
+            subjectId: m.subject_id,
+            subjectName: subj?.name || "-",
+            examId: m.exam_id,
+            total: Number(m.total || 0),
+            passMark: Number(subj?.pass_marks || 33),
+            fullMark: Number(subj?.full_marks || 100),
+        };
+    });
+}
+
 interface MasterData {
     classes: Class[];
     sections: Section[];
     exams: Exam[];
-    schoolInfo: any;
+    schoolInfo: SchoolInfo | null;
     feeStructures: { class_name: string; fee_type: string; amount: number }[];
     timestamp: number;
 }
@@ -109,18 +154,18 @@ interface MasterData {
 let masterDataCache: MasterData | null = null;
 const MASTER_DATA_TTL = 5 * 60 * 1000; // 5 minutes
 
-export async function getMasterData(supabase: any): Promise<MasterData> {
+async function getMasterData(supabase: SupabaseClient<Database>): Promise<MasterData> {
     const now = Date.now();
     if (masterDataCache && (now - masterDataCache.timestamp) < MASTER_DATA_TTL) {
         return masterDataCache;
     }
 
     const currentYearStr = new Date().getFullYear().toString();
-    const [classesRes, sectionsRes, examsRes, schoolRes, feeStructRes] = await Promise.all([
+    const [classesRes, sectionsRes, examsRes, cachedSchoolInfo, feeStructRes] = await Promise.all([
         supabase.from("classes").select("id,name,numeric_value,created_at").order("numeric_value"),
         supabase.from("sections").select("id,class_id,name,created_at").order("name"),
         supabase.from("exams").select("id,name,exam_type,term,created_at").order("term").order("exam_type"),
-        supabase.from("school_info").select("name,address,phone,email,logo_url,principal_name").limit(1).maybeSingle(),
+        getCachedSchoolInfo(),
         supabase.from("fee_structure").select("class_name,fee_type,amount").eq("academic_year", currentYearStr).eq("is_active", true),
     ]);
 
@@ -128,7 +173,7 @@ export async function getMasterData(supabase: any): Promise<MasterData> {
         classes: classesRes.data || [],
         sections: sectionsRes.data || [],
         exams: examsRes.data || [],
-        schoolInfo: schoolRes.data || null,
+        schoolInfo: cachedSchoolInfo || null,
         feeStructures: feeStructRes.data || [],
         timestamp: now,
     };
@@ -139,12 +184,17 @@ interface CachedProfile {
     student: Student;
     results: Result[];
     attendance: AttendanceRecord[];
-    fees: any[];
+    fees: StudentFeeRow[];
     subjectMarks: SubjectMark[];
     timestamp: number;
 }
 
-export const studentProfileCache = new Map<string, CachedProfile>();
+const studentProfileCache = new Map<string, CachedProfile>();
+
+subscribeMasterCacheInvalidation(() => {
+    masterDataCache = null;
+    studentProfileCache.clear();
+});
 
 export async function prefetchStudentProfile(studentId: string) {
     if (!studentId) return;
@@ -154,7 +204,7 @@ export async function prefetchStudentProfile(studentId: string) {
     try {
         const supabase = createClient();
         const [studentRes, resultRes, attendanceRes, feeRes, marksRes] = await Promise.all([
-            supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
+            supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
             supabase.from("results").select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at").eq("student_id", studentId).order("created_at"),
             supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).order("att_date", { ascending: false }).limit(300),
             supabase.from("tuition_payments").select("id,receipt_number,amount_due,amount_paid,discount,fine,payment_date,fee_type,status,note,void_reason").eq("student_id", studentId).order("payment_date", { ascending: false }),
@@ -163,20 +213,13 @@ export async function prefetchStudentProfile(studentId: string) {
         ]);
 
         if (studentRes.data) {
-            const processedMarks: SubjectMark[] = (marksRes.data || []).map((m: any) => ({
-                subjectId: m.subject_id,
-                subjectName: (m.subjects as any)?.name || "-",
-                examId: m.exam_id,
-                total: Number(m.total || 0),
-                passMark: Number((m.subjects as any)?.pass_marks || 33),
-                fullMark: Number((m.subjects as any)?.full_marks || 100),
-            }));
+            const processedMarks = mapSubjectMarks(marksRes.data);
 
             studentProfileCache.set(studentId, {
                 student: studentRes.data,
                 results: resultRes.data || [],
                 attendance: attendanceRes.data || [],
-                fees: (feeRes.data as any) || [],
+                fees: feeRes.data || [],
                 subjectMarks: processedMarks,
                 timestamp: Date.now(),
             });
@@ -203,10 +246,10 @@ export function StudentProfileSheet({
     const [results, setResults] = useState<Result[]>([]);
     const [exams, setExams] = useState<Exam[]>([]);
     const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
-    const [fees, setFees] = useState<{ id?: string; receipt_number: string; amount_due: number; amount_paid: number; discount?: number; fine?: number; payment_date: string | null; fee_type: string; status?: string; fee_details?: any[] }[]>([]);
+    const [fees, setFees] = useState<StudentFeeRow[]>([]);
     const [feeStructures, setFeeStructures] = useState<{ fee_type: string; amount: number }[]>([]);
     const [subjectMarks, setSubjectMarks] = useState<SubjectMark[]>([]);
-    const [schoolInfo, setSchoolInfo] = useState<{ name?: string; address?: string; phone?: string; email?: string; logo_url?: string; principal_name?: string } | null>(null);
+    const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
     const [selectedCategoryTab, setSelectedCategoryTab] = useState<ExamCategory | "all">("all");
     const [actionForm, setActionForm] = useState({
         name: "",
@@ -259,12 +302,12 @@ export function StudentProfileSheet({
                     father_name: cached.student.father_name || "",
                     mother_name: cached.student.mother_name || "",
                     blood_group: cached.student.blood_group || "",
-                    residence_type: (cached.student as any).residence_type || "non_residential",
-                    uses_transport: Boolean((cached.student as any).uses_transport),
-                    transport_route: (cached.student as any).transport_route || "",
-                    pickup_point: (cached.student as any).pickup_point || "",
-                    vehicle_no: (cached.student as any).vehicle_no || "",
-                    dormitory_info: (cached.student as any).dormitory_info || "",
+                    residence_type: cached.student.residence_type || "non_residential",
+                    uses_transport: Boolean(cached.student.uses_transport),
+                    transport_route: cached.student.transport_route || "",
+                    pickup_point: cached.student.pickup_point || "",
+                    vehicle_no: cached.student.vehicle_no || "",
+                    dormitory_info: cached.student.dormitory_info || "",
                     transferClassId: cached.student.class_id || "",
                     transferSectionId: cached.student.section_id || "",
                     transferRoll: cached.student.roll || "",
@@ -287,7 +330,7 @@ export function StudentProfileSheet({
             }
 
             const [studentRes, resultRes, attendanceRes, feeRes, marksRes, masterData] = await Promise.all([
-                supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
+                supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
                 supabase.from("results").select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at").eq("student_id", studentId).order("created_at"),
                 supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).order("att_date", { ascending: false }).limit(300),
                 supabase.from("tuition_payments").select("id,receipt_number,amount_due,amount_paid,discount,fine,payment_date,fee_type,status,note,void_reason").eq("student_id", studentId).order("payment_date", { ascending: false }),
@@ -301,22 +344,15 @@ export function StudentProfileSheet({
                 return;
             }
 
-            const fetchedStudent = studentRes.data as any;
-            const processedMarks: SubjectMark[] = (marksRes.data || []).map((m: any) => ({
-                subjectId: m.subject_id,
-                subjectName: (m.subjects as any)?.name || "-",
-                examId: m.exam_id,
-                total: Number(m.total || 0),
-                passMark: Number((m.subjects as any)?.pass_marks || 33),
-                fullMark: Number((m.subjects as any)?.full_marks || 100),
-            }));
+            const fetchedStudent = studentRes.data;
+            const processedMarks = mapSubjectMarks(marksRes.data);
 
             // Save to profile cache
             studentProfileCache.set(studentId, {
                 student: fetchedStudent,
                 results: resultRes.data || [],
                 attendance: attendanceRes.data || [],
-                fees: (feeRes.data as any) || [],
+                fees: feeRes.data || [],
                 subjectMarks: processedMarks,
                 timestamp: Date.now(),
             });
@@ -327,7 +363,7 @@ export function StudentProfileSheet({
             setExams(masterData.exams);
             if (masterData.schoolInfo) setSchoolInfo(masterData.schoolInfo);
 
-            const studentClass = masterData.classes.find((c: any) => c.id === fetchedStudent.class_id);
+            const studentClass = masterData.classes.find((c) => c.id === fetchedStudent.class_id);
             if (studentClass) {
                 const matchedFeeStructs = masterData.feeStructures.filter((f) => f.class_name === studentClass.name);
                 setFeeStructures(matchedFeeStructs);
@@ -335,7 +371,7 @@ export function StudentProfileSheet({
 
             setResults(resultRes.data || []);
             setAttendance(attendanceRes.data || []);
-            setFees((feeRes.data as any) || []);
+            setFees(feeRes.data || []);
             setSubjectMarks(processedMarks);
 
             setActionForm((prev) => ({
@@ -392,6 +428,36 @@ export function StudentProfileSheet({
             percentage: total ? Math.round((present / total) * 100) : 0,
             monthly,
         };
+    }, [attendance]);
+
+    const attendanceHeatmapData: HeatCalendarDatum[] = useMemo(() => {
+        return attendance.map((row) => {
+            const raw = (row.status || "").toUpperCase().trim();
+            let status: HeatCalendarDatum["status"] = "none";
+            let label = "No record";
+            let value = 0;
+
+            if (raw === "P" || raw === "PRESENT") {
+                status = "present";
+                label = "Present";
+                value = 100;
+            } else if (raw === "L" || raw === "LATE") {
+                status = "late";
+                label = "Late";
+                value = 50;
+            } else if (raw === "A" || raw === "ABSENT") {
+                status = "absent";
+                label = "Absent";
+                value = 0;
+            }
+
+            return {
+                date: row.att_date.slice(0, 10),
+                value,
+                status,
+                label,
+            };
+        });
     }, [attendance]);
 
     const currentGpa = useMemo(() => {
@@ -761,7 +827,7 @@ export function StudentProfileSheet({
 
                     return `
                         <tr>
-                            <td style="text-align: left;"><strong>${comp.fromExam}</strong> → <strong>${comp.toExam}</strong></td>
+                            <td style="text-align: left;"><strong>${escapeHtml(comp.fromExam)}</strong> → <strong>${escapeHtml(comp.toExam)}</strong></td>
                             <td class="pd-num">${comp.fromPercentage.toFixed(2)}%</td>
                             <td class="pd-num">${comp.toPercentage.toFixed(2)}%</td>
                             <td class="pd-text-center" style="font-weight: 700;">${arrow} ${pctSign}${comp.changePercentage.toFixed(2)}%</td>
@@ -772,7 +838,7 @@ export function StudentProfileSheet({
                 .join("");
 
             return `
-                <div style="font-size: 10.5pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase; color: var(--p-ink);">${title}</div>
+                <div class="pd-section-title" style="font-size: 10.5pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase; color: var(--p-ink);">${escapeHtml(title)}</div>
                 <table class="pd-table" style="margin-bottom: 4mm;">
                     <thead>
                         <tr>
@@ -794,7 +860,7 @@ export function StudentProfileSheet({
             if (trendObj.orderedExams.length === 0 || trendObj.rows.length === 0) return "";
 
             const headerHTML = trendObj.orderedExams
-                .map((e) => `<th class="pd-text-center">${e.name}</th>`)
+                .map((e) => `<th class="pd-text-center">${escapeHtml(e.name)}</th>`)
                 .join("");
 
             const rowsHTML = trendObj.rows
@@ -814,7 +880,7 @@ export function StudentProfileSheet({
 
                     return `
                         <tr>
-                            <td style="text-align: left; font-weight: 600;">${row.subjectName}</td>
+                            <td style="text-align: left; font-weight: 600;">${escapeHtml(row.subjectName)}</td>
                             ${cellsHTML}
                         </tr>
                     `;
@@ -822,7 +888,7 @@ export function StudentProfileSheet({
                 .join("");
 
             return `
-                <div style="font-size: 10.5pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase; color: var(--p-ink);">Subject-wise Marks & Mark Differences</div>
+                <div class="pd-section-title" style="font-size: 10.5pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase; color: var(--p-ink);">Subject-wise Marks &amp; Mark Differences</div>
                 <table class="pd-table" style="margin-bottom: 5mm;">
                     <thead>
                         <tr>
@@ -853,23 +919,24 @@ export function StudentProfileSheet({
         const activeTrend = printMode === "all" ? subjectTrend : categorizedSubjectTrends[printMode];
         const subjectHTML = renderSubjectTrendHTML(activeTrend);
 
+        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("Student Academic Performance Report", `Academic Year: ${new Date().getFullYear()} • Student ID: ${student.student_id || student.roll}`);
+        const titleHtml = renderDocTitle("Student Academic Performance Report", `Academic Year: ${academicYear} • Student ID: ${student.student_id || student.roll}`);
 
         const metaTableHtml = `
             <table class="pd-table" style="margin-bottom: 4mm;">
                 <tbody>
                     <tr>
                         <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student Name</td>
-                        <td style="width: 30%; font-weight: 700;">${student.name}</td>
-                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Class & Section</td>
-                        <td style="width: 30%; font-weight: 600;">${currentClass?.name || "—"} (${currentSection?.name || "—"})</td>
+                        <td style="width: 30%; font-weight: 700;">${escapeHtml(student.name)}</td>
+                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Class &amp; Section</td>
+                        <td style="width: 30%; font-weight: 600;">${escapeHtml(currentClass?.name || "—")} (${escapeHtml(currentSection?.name || "—")})</td>
                     </tr>
                     <tr>
                         <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Roll Number</td>
-                        <td style="font-weight: 700;">${student.roll}</td>
+                        <td style="font-weight: 700;">${escapeHtml(student.roll)}</td>
                         <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student ID</td>
-                        <td style="font-weight: 600;">${student.student_id || "—"}</td>
+                        <td style="font-weight: 600;">${escapeHtml(student.student_id || "—")}</td>
                     </tr>
                 </tbody>
             </table>
@@ -901,7 +968,7 @@ export function StudentProfileSheet({
         ]);
 
         const footerHtml = renderDocFooter({
-            docNo: `AcademicReport-${student.roll}-${new Date().getFullYear()}`,
+            docNo: `AcademicReport-${student.roll}-${academicYear}`,
             website: "Official Student Academic Performance Record • Verified Against Institutional Database",
         });
 
@@ -927,6 +994,7 @@ export function StudentProfileSheet({
 
     const handlePrintIdCard = () => {
         if (!student) return;
+        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const html = generateStudentIdCardHtml({
             id: student.id,
             name: student.name,
@@ -938,13 +1006,23 @@ export function StudentProfileSheet({
             guardianName: student.father_name || student.mother_name || undefined,
             emergencyPhone: student.phone || undefined,
             address: student.address || undefined,
-            academicYear: String(new Date().getFullYear()),
+            photoUrl: student.photo_url || undefined,
+            academicYear,
         }, schoolInfo);
         printHtml(html);
     };
 
-    const handlePrintTestimonial = () => {
+    const handlePrintTestimonial = async () => {
         if (!student) return;
+        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
+        const serialNumber = await issueCertificateSerial({
+            certificateType: "TESTIMONIAL",
+            studentId: student.id,
+            studentName: student.name,
+            studentRoll: student.roll,
+            className: currentClass?.name ?? null,
+            academicYear,
+        });
         const html = generateTestimonialHtml({
             studentName: student.name,
             fatherName: student.father_name || undefined,
@@ -954,14 +1032,25 @@ export function StudentProfileSheet({
             studentId: student.student_id || undefined,
             className: currentClass?.name || "—",
             sectionName: currentSection?.name || undefined,
-            academicYear: String(new Date().getFullYear()),
+            academicYear,
             dateOfBirth: student.date_of_birth || undefined,
-        }, schoolInfo);
+        }, schoolInfo, { serialNumber });
         printHtml(html);
     };
 
-    const handlePrintTransferCertificate = () => {
+    const handlePrintTransferCertificate = async () => {
         if (!student) return;
+        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
+        const duesCleared = financialStats.pendingDue <= 0;
+        const serialNumber = await issueCertificateSerial({
+            certificateType: "TC",
+            studentId: student.id,
+            studentName: student.name,
+            studentRoll: student.roll,
+            className: currentClass?.name ?? null,
+            academicYear,
+            metadata: { duesCleared },
+        });
         const html = generateTransferCertificateHtml({
             studentName: student.name,
             fatherName: student.father_name || undefined,
@@ -971,9 +1060,9 @@ export function StudentProfileSheet({
             lastClass: currentClass?.name || "—",
             sectionName: currentSection?.name || undefined,
             dateOfBirth: student.date_of_birth || undefined,
-            academicYear: String(new Date().getFullYear()),
-            duesCleared: financialStats.pendingDue <= 0,
-        }, schoolInfo);
+            academicYear,
+            duesCleared,
+        }, schoolInfo, { serialNumber });
         printHtml(html);
     };
 
@@ -996,16 +1085,87 @@ export function StudentProfileSheet({
         printHtml(html);
     };
 
-    const handlePrintHonorCertificate = () => {
+    const handlePrintHonorCertificate = async () => {
         if (!student) return;
+        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
+        const achievement = `Outstanding Academic Excellence & Exemplary Discipline (GPA: ${currentGpa})`;
+        const serialNumber = await issueCertificateSerial({
+            certificateType: "MERIT",
+            studentId: student.id,
+            studentName: student.name,
+            studentRoll: student.roll,
+            className: currentClass?.name ?? null,
+            academicYear,
+            metadata: { achievement },
+        });
         const html = generateHonorCertificateHtml({
             studentName: student.name,
             className: currentClass?.name || "—",
             sectionName: currentSection?.name || undefined,
             roll: student.roll,
-            achievement: `Outstanding Academic Excellence & Exemplary Discipline (GPA: ${currentGpa})`,
-            academicYear: String(new Date().getFullYear()),
-        }, schoolInfo);
+            achievement,
+            academicYear,
+        }, schoolInfo, { serialNumber });
+        printHtml(html);
+    };
+
+    const handlePrintAdmitCard = async () => {
+        if (!student) return;
+        const latestExam = exams.length > 0 ? exams[exams.length - 1] : null;
+        let scheduleItems: Array<{ date: string; day?: string; subject: string; time: string; room?: string }> = [];
+
+        if (latestExam && student.class_id) {
+            const supabase = createClient();
+            const { data: schedRows } = await supabase
+                .from("exam_schedules")
+                .select("exam_date, start_time, end_time, subjects(name), rooms(name)")
+                .eq("exam_id", latestExam.id)
+                .eq("class_id", student.class_id)
+                .order("exam_date")
+                .order("start_time");
+
+            scheduleItems = (schedRows || []).map((row) => {
+                const subObj = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
+                const roomObj = Array.isArray(row.rooms) ? row.rooms[0] : row.rooms;
+                const parsedDate = row.exam_date ? new Date(row.exam_date) : null;
+                const d = parsedDate
+                    ? parsedDate.toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                    })
+                    : "TBA";
+                const day = parsedDate
+                    ? parsedDate.toLocaleDateString("en-GB", { weekday: "short" })
+                    : undefined;
+                const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
+                const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
+                return {
+                    date: d,
+                    day,
+                    subject: subObj?.name || "Subject",
+                    time: start && end ? `${start} - ${end}` : start || "TBA",
+                    room: roomObj?.name || undefined,
+                };
+            });
+        }
+
+        const html = generateAdmitCardHtml(
+            {
+                examName: latestExam?.name || "Upcoming Examination",
+                academicYear:
+                    schoolInfo?.current_academic_year || String(new Date().getFullYear()),
+                studentName: student.name,
+                fatherName: student.father_name || undefined,
+                className: currentClass?.name || "—",
+                sectionName: currentSection?.name || undefined,
+                roll: student.roll,
+                studentId: student.student_id || student.roll,
+                studentPhotoUrl: student.photo_url || undefined,
+                schedule: scheduleItems,
+            },
+            schoolInfo
+        );
         printHtml(html);
     };
 
@@ -1016,7 +1176,7 @@ export function StudentProfileSheet({
         const formatted = `${sign}${change.toFixed(2)}${suffix}`;
 
         return (
-            <Badge variant="secondary" className={`border-0 font-bold text-xs px-2.5 py-1 ${ isUp ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" : isDown ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400" }`} >
+            <Badge variant="secondary" className={`border font-semibold text-xs px-2.5 py-1 ${ isUp ? "bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success-text)]" : isDown ? "bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]" : "bg-[var(--surface-sunken)] border-border text-muted-foreground" }`} >
                 {isUp ? "▲ " : isDown ? "▼ " : "● "}
                 {formatted}
             </Badge>
@@ -1024,33 +1184,41 @@ export function StudentProfileSheet({
     };
 
     return (
-        <Dialog open={open} onOpenChange={(val) => {
+        <Drawer open={open} onOpenChange={(val) => {
             if (!val && typeof document !== "undefined") {
                 document.body.style.pointerEvents = "";
             }
             onOpenChange(val);
         }}>
-            <DialogContent className="w-[96vw] sm:w-[92vw] md:max-w-[920px] h-[92vh] sm:h-[85vh] max-h-[820px] min-h-0 sm:min-h-[520px] p-0 gap-0 overflow-hidden flex flex-col bg-background border border-border ">
-                <DialogHeader className="border-b border-border bg-muted/30 px-4 py-3 sm:px-6 sm:py-4 shrink-0">
-                    <DialogTitle className="text-base sm:text-lg font-semibold">Student Profile</DialogTitle>
-                    <DialogDescription className="text-xs text-muted-foreground">Academic progress, examination records, attendance, and administrative records.</DialogDescription>
-                </DialogHeader>
-                {loading || !student ? (
-                    <div className="flex-1 min-h-0 flex items-center justify-center p-8 text-sm text-muted-foreground">
+            <DrawerContent side="right" size="xl" className="bg-background">
+                <DrawerHeader className="bg-card">
+                    <DrawerTitle>Student Profile</DrawerTitle>
+                    <DrawerDescription>Academic progress, examination records, attendance, and administrative records.</DrawerDescription>
+                </DrawerHeader>
+                {loading ? (
+                    <DrawerBody className="flex items-center justify-center p-8 text-sm text-text-muted">
                         <Loader2 className="animate-spin mr-2.5 h-5 w-5 text-primary" />
                         <span>Loading profile…</span>
-                    </div>
+                    </DrawerBody>
+                ) : !student ? (
+                    <DrawerBody className="flex items-center justify-center">
+                        <EmptyState
+                            title="Student profile unavailable"
+                            description="Unable to load this student record. Please try closing and reopening the panel."
+                            compact
+                        />
+                    </DrawerBody>
                 ) : (
-                    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6 thin-scrollbar">
+                    <DrawerBody className="space-y-5 sm:space-y-6">
                         {/* Profile Header Card */}
-                        <div className="rounded-lg border border-border bg-surface p-5 sm:p-6">
+                        <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
                             <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
                                 <div className="flex items-center gap-4 min-w-0">
-                                    <div className="h-16 w-16 rounded-lg bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center text-2xl font-serif font-bold shrink-0">
+                                    <div className="h-16 w-16 rounded-lg bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center text-2xl font-bold shrink-0">
                                         {student.name.charAt(0).toUpperCase()}
                                     </div>
                                     <div className="min-w-0">
-                                        <h1 className="text-xl sm:text-2xl font-serif font-bold text-foreground truncate">{student.name}</h1>
+                                        <h3 className="text-xl sm:text-2xl font-bold text-foreground truncate">{student.name}</h3>
                                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                             <span className="font-semibold text-foreground">Roll: <span className="font-mono">{student.roll}</span></span>
                                             <span>•</span>
@@ -1076,7 +1244,7 @@ export function StudentProfileSheet({
 
                                             {/* Transport Badge */}
                                             {student.uses_transport && (
-                                                <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--badge-info-bg)] border border-[var(--badge-info-border)] text-[var(--badge-info-text)]">
+                                                <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground">
                                                     Transport: {student.transport_route || "Enrolled"}
                                                 </span>
                                             )}
@@ -1084,41 +1252,52 @@ export function StudentProfileSheet({
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                                    <DropdownMenu modal={false}>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button size="sm" variant="secondary" className="gap-1.5">
-                                                <Printer className="h-4 w-4" strokeWidth={1.5} />
-                                                Print Documents
-                                                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="w-60">
-                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintIdCard, 100)} className="gap-2 cursor-pointer">
-                                                <CreditCard className="h-4 w-4 text-primary" />
-                                                <span>Student ID Card (CR80)</span>
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintTestimonial, 100)} className="gap-2 cursor-pointer">
-                                                <FileText className="h-4 w-4 text-primary" />
-                                                <span>Testimonial / Certificate</span>
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintTransferCertificate, 100)} className="gap-2 cursor-pointer">
-                                                <MoveRight className="h-4 w-4 text-primary" />
-                                                <span>Transfer Certificate (TC)</span>
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintAdmissionForm, 100)} className="gap-2 cursor-pointer">
-                                                <School className="h-4 w-4 text-primary" />
-                                                <span>Admission Form (Archival)</span>
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setTimeout(handlePrintHonorCertificate, 100)} className="gap-2 cursor-pointer">
-                                                <Award className="h-4 w-4 text-primary" />
-                                                <span>Certificate of Merit</span>
-                                            </DropdownMenuItem>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuItem onSelect={() => setTimeout(() => handlePrintReport(selectedCategoryTab), 100)} className="gap-2 cursor-pointer">
-                                                <Printer className="h-4 w-4 text-primary" />
-                                                <span>Academic Progress Report</span>
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
+                                    <DropdownMenu
+                                        align="end"
+                                        buttonSize="sm"
+                                        triggerClassName="gap-1.5"
+                                        options={[
+                                            {
+                                                label: "Examination Admit Card",
+                                                onClick: () => setTimeout(() => void handlePrintAdmitCard(), 100),
+                                                Icon: <GraduationCap className="h-4 w-4" />,
+                                            },
+                                            {
+                                                label: "Student ID Card (CR80)",
+                                                onClick: () => setTimeout(handlePrintIdCard, 100),
+                                                Icon: <CreditCard className="h-4 w-4" />,
+                                            },
+                                            {
+                                                label: "Testimonial / Certificate",
+                                                onClick: () => setTimeout(() => void handlePrintTestimonial(), 100),
+                                                Icon: <FileText className="h-4 w-4" />,
+                                            },
+                                            {
+                                                label: "Transfer Certificate (TC)",
+                                                onClick: () => setTimeout(() => void handlePrintTransferCertificate(), 100),
+                                                Icon: <MoveRight className="h-4 w-4" />,
+                                            },
+                                            {
+                                                label: "Admission Form (Archival)",
+                                                onClick: () => setTimeout(handlePrintAdmissionForm, 100),
+                                                Icon: <School className="h-4 w-4" />,
+                                            },
+                                            {
+                                                label: "Certificate of Merit",
+                                                onClick: () => setTimeout(() => void handlePrintHonorCertificate(), 100),
+                                                Icon: <Award className="h-4 w-4" />,
+                                            },
+                                            {
+                                                label: "Academic Progress Report",
+                                                onClick: () => setTimeout(() => handlePrintReport(selectedCategoryTab), 100),
+                                                Icon: <Printer className="h-4 w-4" />,
+                                            },
+                                        ]}
+                                    >
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <Printer className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                                            <span>Print Documents</span>
+                                        </span>
                                     </DropdownMenu>
                                     <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => onRequestTransfer?.(student)}>
                                         <MoveRight className="h-4 w-4" strokeWidth={1.5} />
@@ -1145,7 +1324,7 @@ export function StudentProfileSheet({
                                 {/* Label - Value Two-Column Sections */}
                                 <div className="grid gap-5 md:grid-cols-2">
                                     {/* Personal & Parent Info */}
-                                    <div className="rounded-lg border border-border bg-surface p-5 space-y-1">
+                                    <div className="rounded-lg border border-border bg-card p-5 space-y-1">
                                         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pb-2 border-b border-border">
                                             Personal & Parent Details
                                         </h2>
@@ -1182,7 +1361,7 @@ export function StudentProfileSheet({
                                     </div>
 
                                     {/* Residence & Transport Info */}
-                                    <div className="rounded-lg border border-border bg-surface p-5 space-y-1">
+                                    <div className="rounded-lg border border-border bg-card p-5 space-y-1">
                                         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pb-2 border-b border-border">
                                             Residence & Transport
                                         </h2>
@@ -1233,16 +1412,22 @@ export function StudentProfileSheet({
                                 </div>
 
                                 {/* 2-Segment KPI Strip */}
-                                <div className="rounded-lg border border-border bg-surface grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border">
-                                    <div className="p-5 flex flex-col justify-center">
-                                        <p className="text-sm font-medium text-muted-foreground mb-1">Attendance Rate</p>
-                                        <p className="text-3xl font-serif font-bold text-foreground">{attendanceSummary.percentage}%</p>
-                                    </div>
-                                    <div className="p-5 flex flex-col justify-center">
-                                        <p className="text-sm font-medium text-muted-foreground mb-1">Current Cumulative GPA</p>
-                                        <p className="text-3xl font-serif font-bold text-foreground">{currentGpa}</p>
-                                    </div>
-                                </div>
+                                <StatCardGroup columns={2}>
+                                    <StatCardItem
+                                        label="Attendance Rate"
+                                        value={attendanceSummary.percentage}
+                                        unit="%"
+                                        delta={`${attendanceSummary.present}/${attendanceSummary.present + attendanceSummary.absent} days`}
+                                        deltaDirection={attendanceSummary.percentage >= 75 ? "up" : "down"}
+                                        goodDirection="up"
+                                    />
+                                    <StatCardItem
+                                        label="Current Cumulative GPA"
+                                        value={currentGpa}
+                                        delta={results.length > 0 ? `${results.length} exam${results.length === 1 ? "" : "s"}` : "No exams"}
+                                        goodDirection="neutral"
+                                    />
+                                </StatCardGroup>
                             </TabsContent>
 
                                 <TabsContent value="academic" className="space-y-4">
@@ -1320,9 +1505,9 @@ export function StudentProfileSheet({
                                                                         <p className="text-[10px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
                                                                     </div>
                                                                     <div className="flex items-center px-1">
-                                                                        {comp.direction === "up" && <ArrowUp size={18} className="text-emerald-600" />}
-                                                                        {comp.direction === "down" && <ArrowDown size={18} className="text-red-600" />}
-                                                                        {comp.direction === "same" && <Minus size={18} className="text-gray-400" />}
+                                                                        {comp.direction === "up" && <ArrowUp size={18} className="text-[var(--success-text)]" />}
+                                                                        {comp.direction === "down" && <ArrowDown size={18} className="text-[var(--danger-text)]" />}
+                                                                        {comp.direction === "same" && <Minus size={18} className="text-text-disabled" />}
                                                                     </div>
                                                                     <div className="text-center min-w-[80px]">
                                                                         <p className="text-xs text-muted-foreground font-medium">{comp.toExam}</p>
@@ -1359,9 +1544,9 @@ export function StudentProfileSheet({
                                                                         <p className="text-[10px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
                                                                     </div>
                                                                     <div className="flex items-center px-1">
-                                                                        {comp.direction === "up" && <ArrowUp size={18} className="text-emerald-600" />}
-                                                                        {comp.direction === "down" && <ArrowDown size={18} className="text-red-600" />}
-                                                                        {comp.direction === "same" && <Minus size={18} className="text-gray-400" />}
+                                                                        {comp.direction === "up" && <ArrowUp size={18} className="text-[var(--success-text)]" />}
+                                                                        {comp.direction === "down" && <ArrowDown size={18} className="text-[var(--danger-text)]" />}
+                                                                        {comp.direction === "same" && <Minus size={18} className="text-text-disabled" />}
                                                                     </div>
                                                                     <div className="text-center min-w-[80px]">
                                                                         <p className="text-xs text-muted-foreground font-medium">{comp.toExam}</p>
@@ -1420,16 +1605,16 @@ export function StudentProfileSheet({
                                                                                 <TableCell key={`${row.subjectId}-${idx}`} className="text-center">
                                                                                     {mark.total > 0 ? (
                                                                                         <div className="flex flex-col items-center gap-0.5">
-                                                                                            <span className={`font-bold text-sm ${mark.passed ? 'text-foreground' : 'text-red-600 dark:text-red-400'}`}>
+                                                                                            <span className={`font-semibold text-sm tabular-nums ${mark.passed ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
                                                                                                 {mark.total}
                                                                                             </span>
                                                                                             {mark.change !== null && (
-                                                                                                <span className={`text-[11px] font-bold flex items-center gap-0.5 px-1.5 py-0.5 rounded ${
+                                                                                                <span className={`text-[11px] font-semibold flex items-center gap-0.5 px-1.5 py-0.5 rounded tabular-nums ${
                                                                                                     mark.change > 0
-                                                                                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                                                                                        ? 'bg-[var(--success-bg)] text-[var(--success-text)]'
                                                                                                         : mark.change < 0
-                                                                                                        ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                                                                                                        : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                                                                                                        ? 'bg-[var(--danger-bg)] text-[var(--danger-text)]'
+                                                                                                        : 'bg-[var(--surface-sunken)] text-muted-foreground'
                                                                                                 }`}>
                                                                                                     {mark.change > 0 ? (
                                                                                                         <><TrendingUp size={11} />+{mark.change.toFixed(2)}</>
@@ -1479,20 +1664,58 @@ export function StudentProfileSheet({
                                 </TabsContent>
 
                                 <TabsContent value="attendance" className="space-y-4">
-                                    <div className="grid md:grid-cols-3 gap-4">
-                                        <Card><CardContent className="p-5"><p className="text-sm font-medium text-muted-foreground mb-2">Present</p><p className="text-3xl font-bold text-foreground">{attendanceSummary.present}</p></CardContent></Card>
-                                        <Card><CardContent className="p-5"><p className="text-sm font-medium text-muted-foreground mb-2">Absent</p><p className="text-3xl font-bold text-foreground">{attendanceSummary.absent}</p></CardContent></Card>
-                                        <Card><CardContent className="p-5"><p className="text-sm font-medium text-muted-foreground mb-2">Rate</p><p className="text-3xl font-bold text-foreground">{attendanceSummary.percentage}%</p></CardContent></Card>
-                                    </div>
+                                    <StatCardGroup columns={3}>
+                                        <StatCardItem
+                                            label="Present"
+                                            value={attendanceSummary.present}
+                                            goodDirection="up"
+                                            deltaDirection={attendanceSummary.present > 0 ? "up" : "flat"}
+                                            delta="Days attended"
+                                        />
+                                        <StatCardItem
+                                            label="Absent"
+                                            value={attendanceSummary.absent}
+                                            goodDirection="down"
+                                            deltaDirection={attendanceSummary.absent > 0 ? "up" : "down"}
+                                            delta={attendanceSummary.absent > 0 ? "Missed days" : "Zero absences"}
+                                        />
+                                        <StatCardItem
+                                            label="Attendance Rate"
+                                            value={attendanceSummary.percentage}
+                                            unit="%"
+                                            goodDirection="up"
+                                            deltaDirection={attendanceSummary.percentage >= 75 ? "up" : "down"}
+                                            delta={attendanceSummary.percentage >= 75 ? "On track" : "Low"}
+                                        />
+                                    </StatCardGroup>
+                                    <Card>
+                                        <CardContent className="p-5">
+                                            <HeatCalendar
+                                                data={attendanceHeatmapData}
+                                                mode="status"
+                                                weeks={16}
+                                                title="Attendance Activity"
+                                                subtitle="Daily presence across the last 16 weeks"
+                                            />
+                                        </CardContent>
+                                    </Card>
                                     <Card>
                                         <CardHeader><CardTitle className="text-sm">Monthly Breakdown</CardTitle></CardHeader>
                                         <CardContent className="space-y-3">
-                                            {Object.entries(attendanceSummary.monthly).sort((a, b) => b[0].localeCompare(a[0])).map(([month, v]) => (
-                                                <div key={month} className="flex items-center justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0">
-                                                    <span className="font-medium text-foreground">{month}</span>
-                                                    <span className="text-sm font-medium"><span className="text-muted-foreground">P: {v.present}</span> <span className="text-muted-foreground/40 mx-1">|</span> <span className="text-muted-foreground">A: {v.absent}</span></span>
-                                                </div>
-                                            ))}
+                                            {Object.keys(attendanceSummary.monthly).length === 0 ? (
+                                                <p className="text-sm text-text-muted py-3 text-center">No attendance records found for this student.</p>
+                                            ) : (
+                                                Object.entries(attendanceSummary.monthly).sort((a, b) => b[0].localeCompare(a[0])).map(([month, v]) => (
+                                                    <div key={month} className="flex items-center justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0">
+                                                        <span className="font-medium text-foreground font-mono tabular-nums">{month}</span>
+                                                        <span className="text-sm font-medium tabular-nums">
+                                                            <span className="text-[var(--success-text)]">P: {v.present}</span>
+                                                            <span className="text-border-strong mx-2">|</span>
+                                                            <span className="text-[var(--danger-text)]">A: {v.absent}</span>
+                                                        </span>
+                                                    </div>
+                                                ))
+                                            )}
                                         </CardContent>
                                     </Card>
                                 </TabsContent>
@@ -1514,21 +1737,21 @@ export function StudentProfileSheet({
                                             </Button>
                                         </CardHeader>
                                         <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                                            <div className="rounded-lg border-0 bg-muted/60 p-3.5">
+                                            <div className="rounded-lg border border-border bg-surface p-3.5">
                                                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Annual Fee</p>
                                                 <p className="text-lg font-bold font-mono text-foreground">{formatTaka(financialStats.annualAssigned)}</p>
                                             </div>
-                                            <div className="rounded-lg border-0 bg-muted/60 p-3.5">
+                                            <div className="rounded-lg border border-border bg-surface p-3.5">
                                                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Total Paid</p>
-                                                <p className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">{formatTaka(financialStats.totalPaid)}</p>
+                                                <p className="text-lg font-bold text-[var(--success-text)] tabular-nums">{formatTaka(financialStats.totalPaid)}</p>
                                             </div>
-                                            <div className="rounded-lg border-0 bg-muted/60 p-3.5">
+                                            <div className="rounded-lg border border-border bg-surface p-3.5">
                                                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Total Discount</p>
-                                                <p className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400">{formatTaka(financialStats.totalDiscount)}</p>
+                                                <p className="text-lg font-bold text-[var(--warning-text)] tabular-nums">{formatTaka(financialStats.totalDiscount)}</p>
                                             </div>
-                                            <div className="rounded-lg border-0 bg-red-50 dark:bg-red-950/30 p-3.5">
-                                                <p className="text-[11px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400 mb-1">Pending Due</p>
-                                                <p className="text-lg font-semibold font-mono text-red-600 dark:text-red-400">{formatTaka(financialStats.pendingDue)}</p>
+                                            <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5">
+                                                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--danger-text)] mb-1">Pending Due</p>
+                                                <p className="text-lg font-semibold font-mono text-[var(--danger-text)] tabular-nums">{formatTaka(financialStats.pendingDue)}</p>
                                             </div>
                                         </CardContent>
                                     </Card>
@@ -1547,7 +1770,7 @@ export function StudentProfileSheet({
                                                                 {isVoid ? (
                                                                     <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-semibold px-1.5 h-4">VOIDED</Badge>
                                                                 ) : (
-                                                                    <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[8px] font-bold px-1.5 h-4">PAID</Badge>
+                                                                    <Badge className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[9px] font-semibold px-1.5 h-4">PAID</Badge>
                                                                 )}
                                                             </div>
                                                             <p className="text-xs text-muted-foreground font-mono mt-0.5">{f.receipt_number}</p>
@@ -1568,11 +1791,11 @@ export function StudentProfileSheet({
                                         <CardHeader><CardTitle className="text-sm">Inline Update Profile Information</CardTitle></CardHeader>
                                         <CardContent className="space-y-4">
                                             <div className="grid md:grid-cols-2 gap-3">
-                                                <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
-                                                <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
-                                                <div className="space-y-1"><Label>Father Name</Label><Input value={actionForm.father_name} onChange={(e) => setActionForm((p) => ({ ...p, father_name: e.target.value }))} /></div>
-                                                <div className="space-y-1"><Label>Mother Name</Label><Input value={actionForm.mother_name} onChange={(e) => setActionForm((p) => ({ ...p, mother_name: e.target.value }))} /></div>
-                                                <div className="space-y-1"><Label>Blood Group</Label><Input value={actionForm.blood_group} onChange={(e) => setActionForm((p) => ({ ...p, blood_group: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label htmlFor="profile-name">Name</Label><Input id="profile-name" value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label htmlFor="profile-phone">Phone</Label><Input id="profile-phone" value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label htmlFor="profile-father">Father Name</Label><Input id="profile-father" value={actionForm.father_name} onChange={(e) => setActionForm((p) => ({ ...p, father_name: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label htmlFor="profile-mother">Mother Name</Label><Input id="profile-mother" value={actionForm.mother_name} onChange={(e) => setActionForm((p) => ({ ...p, mother_name: e.target.value }))} /></div>
+                                                <div className="space-y-1"><Label htmlFor="profile-blood">Blood Group</Label><Input id="profile-blood" value={actionForm.blood_group} onChange={(e) => setActionForm((p) => ({ ...p, blood_group: e.target.value }))} /></div>
                                             </div>
 
                                             {/* Residence Type & Transport Section */}
@@ -1596,13 +1819,13 @@ export function StudentProfileSheet({
                                                                 key={opt.value}
                                                                 type="button"
                                                                 onClick={() => setActionForm((p) => ({ ...p, residence_type: opt.value }))}
-                                                                className={`flex items-center justify-center gap-1.5 p-2 rounded-lg border text-xs font-semibold transition-all ${
+                                                                className={`flex items-center justify-center gap-1.5 h-[38px] px-3 rounded-[var(--r-md)] border text-xs font-semibold transition-colors cursor-pointer ${
                                                                     isSelected
-                                                                        ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                                                                        : "bg-background hover:bg-muted text-muted-foreground border-border"
+                                                                        ? "bg-[var(--primary-tint)] text-primary border-primary/30"
+                                                                        : "bg-card hover:bg-surface-sunken text-text-secondary border-border"
                                                                 }`}
                                                             >
-                                                                <IconComp size={14} />
+                                                                <IconComp size={15} />
                                                                 <span>{opt.label}</span>
                                                             </button>
                                                         );
@@ -1613,16 +1836,16 @@ export function StudentProfileSheet({
                                                     <div className="pt-2 border-t border-border/50 space-y-2.5">
                                                         <div className="flex items-center justify-between">
                                                             <Label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                                                                <Bus size={14} className="text-amber-500" /> Uses School Transport
+                                                                <Bus size={14} className="text-muted-foreground" /> Uses School Transport
                                                             </Label>
-                                                            <div className="flex items-center gap-1 bg-background p-0.5 rounded-lg border border-border">
+                                                            <div className="flex items-center gap-1 bg-surface-sunken p-1 rounded-[var(--r-md)] border border-border">
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setActionForm((p) => ({ ...p, uses_transport: true }))}
-                                                                    className={`px-3 py-0.5 text-xs rounded font-medium ${
+                                                                    className={`h-7 px-3 text-xs rounded-[var(--r-sm)] font-semibold transition-colors cursor-pointer ${
                                                                         actionForm.uses_transport
-                                                                            ? "bg-emerald-600 text-white"
-                                                                            : "text-muted-foreground"
+                                                                            ? "bg-[var(--primary-tint)] text-primary border border-primary/30"
+                                                                            : "text-text-secondary hover:text-foreground border border-transparent"
                                                                     }`}
                                                                 >
                                                                     Yes
@@ -1630,10 +1853,10 @@ export function StudentProfileSheet({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setActionForm((p) => ({ ...p, uses_transport: false }))}
-                                                                    className={`px-3 py-0.5 text-xs rounded font-medium ${
+                                                                    className={`h-7 px-3 text-xs rounded-[var(--r-sm)] font-semibold transition-colors cursor-pointer ${
                                                                         !actionForm.uses_transport
-                                                                            ? "bg-muted text-foreground"
-                                                                            : "text-muted-foreground"
+                                                                            ? "bg-card text-foreground border border-border"
+                                                                            : "text-text-secondary hover:text-foreground border border-transparent"
                                                                     }`}
                                                                 >
                                                                     No
@@ -1644,21 +1867,21 @@ export function StudentProfileSheet({
                                                         {actionForm.uses_transport && (
                                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                                                                 <div className="space-y-1">
-                                                                    <Label className="text-[10px] text-muted-foreground font-medium">Route</Label>
-                                                                    <Input placeholder="e.g. Route 4 (Agrabad - Campus)" value={actionForm.transport_route} onChange={(e) => setActionForm((p) => ({ ...p, transport_route: e.target.value }))}
- className="h-8 text-xs"
+                                                                    <Label htmlFor="profile-route" className="text-[11px] text-muted-foreground font-medium">Route</Label>
+                                                                    <Input id="profile-route" placeholder="e.g. Route 4 (Agrabad - Campus)" value={actionForm.transport_route} onChange={(e) => setActionForm((p) => ({ ...p, transport_route: e.target.value }))}
+ className="h-8.5 text-xs"
  />
                                                                 </div>
                                                                 <div className="space-y-1">
-                                                                    <Label className="text-[10px] text-muted-foreground font-medium">Pickup Point</Label>
-                                                                    <Input placeholder="e.g. GEC Circle" value={actionForm.pickup_point} onChange={(e) => setActionForm((p) => ({ ...p, pickup_point: e.target.value }))}
- className="h-8 text-xs"
+                                                                    <Label htmlFor="profile-pickup" className="text-[11px] text-muted-foreground font-medium">Pickup Point</Label>
+                                                                    <Input id="profile-pickup" placeholder="e.g. GEC Circle" value={actionForm.pickup_point} onChange={(e) => setActionForm((p) => ({ ...p, pickup_point: e.target.value }))}
+ className="h-8.5 text-xs"
  />
                                                                 </div>
                                                                 <div className="space-y-1">
-                                                                    <Label className="text-[10px] text-muted-foreground font-medium">Vehicle / Bus No</Label>
-                                                                    <Input placeholder="e.g. Bus-05" value={actionForm.vehicle_no} onChange={(e) => setActionForm((p) => ({ ...p, vehicle_no: e.target.value }))}
- className="h-8 text-xs"
+                                                                    <Label htmlFor="profile-vehicle" className="text-[11px] text-muted-foreground font-medium">Vehicle / Bus No</Label>
+                                                                    <Input id="profile-vehicle" placeholder="e.g. Bus-05" value={actionForm.vehicle_no} onChange={(e) => setActionForm((p) => ({ ...p, vehicle_no: e.target.value }))}
+ className="h-8.5 text-xs"
  />
                                                                 </div>
                                                             </div>
@@ -1668,9 +1891,9 @@ export function StudentProfileSheet({
 
                                                 {actionForm.residence_type === "residential" && (
                                                     <div className="pt-2 border-t border-border/50 space-y-1">
-                                                        <Label className="text-xs font-medium text-foreground">Hostel / Dormitory & Room Details</Label>
-                                                        <Input placeholder="e.g. Hall A, 3rd Floor, Room 302" value={actionForm.dormitory_info} onChange={(e) => setActionForm((p) => ({ ...p, dormitory_info: e.target.value }))}
- className="h-8 text-xs"
+                                                        <Label htmlFor="profile-dormitory" className="text-xs font-medium text-foreground">Hostel / Dormitory & Room Details</Label>
+                                                        <Input id="profile-dormitory" placeholder="e.g. Hall A, 3rd Floor, Room 302" value={actionForm.dormitory_info} onChange={(e) => setActionForm((p) => ({ ...p, dormitory_info: e.target.value }))}
+ className="h-8.5 text-xs"
  />
                                                     </div>
                                                 )}
@@ -1724,11 +1947,11 @@ export function StudentProfileSheet({
                                                 <CreditCard className="h-4 w-4 text-primary shrink-0" />
                                                 <span>Student ID Card (CR80)</span>
                                             </Button>
-                                            <Button variant="outline" size="sm" onClick={handlePrintTestimonial} className="justify-start gap-2 h-10">
+                                            <Button variant="outline" size="sm" onClick={() => void handlePrintTestimonial()} className="justify-start gap-2 h-10">
                                                 <FileText className="h-4 w-4 text-primary shrink-0" />
                                                 <span>Testimonial / Certificate</span>
                                             </Button>
-                                            <Button variant="outline" size="sm" onClick={handlePrintTransferCertificate} className="justify-start gap-2 h-10">
+                                            <Button variant="outline" size="sm" onClick={() => void handlePrintTransferCertificate()} className="justify-start gap-2 h-10">
                                                 <MoveRight className="h-4 w-4 text-primary shrink-0" />
                                                 <span>Transfer Certificate (TC)</span>
                                             </Button>
@@ -1736,7 +1959,7 @@ export function StudentProfileSheet({
                                                 <School className="h-4 w-4 text-primary shrink-0" />
                                                 <span>Admission Form (Archival)</span>
                                             </Button>
-                                            <Button variant="outline" size="sm" onClick={handlePrintHonorCertificate} className="justify-start gap-2 h-10">
+                                            <Button variant="outline" size="sm" onClick={() => void handlePrintHonorCertificate()} className="justify-start gap-2 h-10">
                                                 <Award className="h-4 w-4 text-primary shrink-0" />
                                                 <span>Certificate of Merit</span>
                                             </Button>
@@ -1747,17 +1970,17 @@ export function StudentProfileSheet({
                                         </CardContent>
                                     </Card>
 
-                                    <Card className="border-red-200 bg-red-50/30">
-                                        <CardHeader><CardTitle className="text-sm text-red-600">Danger Zone</CardTitle></CardHeader>
+                                    <Card className="border-[var(--danger-border)] bg-card">
+                                        <CardHeader><CardTitle className="text-sm text-[var(--danger-text)]">Danger Zone</CardTitle></CardHeader>
                                         <CardContent className="flex gap-2">
                                             <Button variant="destructive" onClick={() => onRequestDelete?.(student)}><Trash2 className="h-4 w-4 mr-1" strokeWidth={1.2} />Delete Student</Button>
                                         </CardContent>
                                     </Card>
                                 </TabsContent>
                             </Tabs>
-                        </div>
-                    )}
-            </DialogContent>
-        </Dialog>
+                    </DrawerBody>
+                )}
+            </DrawerContent>
+        </Drawer>
     );
 }

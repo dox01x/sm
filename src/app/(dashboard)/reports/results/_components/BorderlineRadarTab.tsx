@@ -1,18 +1,18 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import {
   AlertTriangle,
   AlertCircle,
   CheckCircle2,
   Target,
-  BookOpen,
   Printer,
   Search,
   Users,
   Award,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +45,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | "marginal_pass" | "near_fail">("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 300);
   const [riskTierFilter, setRiskTierFilter] = useState<"all" | "HIGH" | "MODERATE" | "STABLE" | "HIGH_ACHIEVER">("all");
 
   // Distinct subjects in borderline records
@@ -56,29 +57,31 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
 
   // Filtered borderline records
   const filteredBorderline = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
     return radar.borderlineRecords.filter((r) => {
       const matchSub = subjectFilter === "all" || r.subjectName === subjectFilter;
       const matchType = typeFilter === "all" || r.type === typeFilter;
       const matchQuery =
-        !searchQuery ||
-        r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.roll.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.subjectName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.sectionName.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        r.name.toLowerCase().includes(q) ||
+        r.roll.toLowerCase().includes(q) ||
+        r.subjectName.toLowerCase().includes(q) ||
+        r.sectionName.toLowerCase().includes(q);
       return matchSub && matchType && matchQuery;
     });
-  }, [radar.borderlineRecords, subjectFilter, typeFilter, searchQuery]);
+  }, [radar.borderlineRecords, subjectFilter, typeFilter, debouncedSearch]);
 
   // Filtered at-risk students (sorted numerically by Roll ascending)
   const filteredAtRiskStudents = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
     return radar.atRiskStudents
       .filter((s) => {
         const matchTier = riskTierFilter === "all" || s.riskTier === riskTierFilter;
         const matchQuery =
-          !searchQuery ||
-          s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          s.roll.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          s.sectionName.toLowerCase().includes(searchQuery.toLowerCase());
+          !q ||
+          s.name.toLowerCase().includes(q) ||
+          s.roll.toLowerCase().includes(q) ||
+          s.sectionName.toLowerCase().includes(q);
         return matchTier && matchQuery;
       })
       .sort((a, b) => {
@@ -87,7 +90,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
         if (!isNaN(na) && !isNaN(nb)) return na - nb;
         return a.roll.localeCompare(b.roll, undefined, { numeric: true });
       });
-  }, [radar.atRiskStudents, riskTierFilter, searchQuery]);
+  }, [radar.atRiskStudents, riskTierFilter, debouncedSearch]);
 
   return (
     <div className="space-y-6">
@@ -108,7 +111,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
                 {radar.highRiskCount}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -134,7 +137,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
                 {radar.moderateRiskCount}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -160,7 +163,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
                 {radar.stableCount}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -186,7 +189,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                 {radar.highAchieverCount}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -253,9 +256,6 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                 <Target className="w-4 h-4 text-primary" />
                 Borderline Threshold Radar ({filteredBorderline.length} Incidents)
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Students who passed by &le; 5 marks (Marginal Pass) or failed by &le; 5 marks (Near Fail).
-              </CardDescription>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
@@ -392,9 +392,6 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                 <Users className="w-4 h-4 text-primary" />
                 Comprehensive Student Risk Stratification ({filteredAtRiskStudents.length} Students)
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Individual student risk ranking based on failed subjects and borderline vulnerabilities.
-              </CardDescription>
             </div>
 
             <div className="flex items-center gap-2">

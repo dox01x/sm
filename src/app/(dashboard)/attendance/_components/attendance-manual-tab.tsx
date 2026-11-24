@@ -1,17 +1,61 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { compareStudentRoll } from "@/lib/class-normalization";
+import { getDhakaYearMonth } from "@/lib/date-utils";
+import { queryKeys } from "@/lib/queries/query-keys";
 import { STUDENT_COLUMNS } from "@/lib/supabase/select-columns";
 import type { Student } from "@/lib/database.types";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
-import { Search, Save, Loader2, Pencil, RotateCcw } from "lucide-react";
+import {
+    Search,
+    Save,
+    Loader2,
+    Pencil,
+    RotateCcw,
+    AlertCircle,
+    Check,
+    X,
+    ChevronLeft,
+    ChevronRight,
+    ListChecks,
+    CalendarDays,
+} from "lucide-react";
 
 type CellStatus = "P" | "A" | null;
+type EntryMode = "daily" | "monthly";
 type AttendanceGrid = Map<string, Map<number, CellStatus>>; // student_id -> day -> status
+
+interface AttRecordRow {
+    id?: string;
+    student_id: string;
+    att_date: string;
+    status: string;
+}
+
+interface RosterQueryData {
+    students: Student[];
+    records: AttRecordRow[];
+}
+
+interface EditState {
+    scopeKey: string;
+    overrides: Map<string, Map<number, CellStatus>>;
+}
 
 type Props = {
     filters: AttendanceFilterState;
@@ -26,117 +70,252 @@ function pad2(n: number): string {
     return n.toString().padStart(2, "0");
 }
 
+function buildAttendanceGrid(students: Student[], records: AttRecordRow[]): AttendanceGrid {
+    const newGrid: AttendanceGrid = new Map();
+    for (const stu of students) {
+        newGrid.set(stu.id, new Map());
+    }
+    for (const rec of records) {
+        const day = parseInt(rec.att_date.split("-")[2] ?? "", 10);
+        if (!Number.isFinite(day)) continue;
+        const studentMap = newGrid.get(rec.student_id);
+        if (studentMap && (rec.status === "P" || rec.status === "A")) {
+            studentMap.set(day, rec.status);
+        }
+    }
+    return newGrid;
+}
+
 export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     const supabase = useMemo(() => createClient(), []);
+    const queryClient = useQueryClient();
     const { selectedClass, selectedSection, year, month } = filters;
     const daysInMonth = getDaysInMonth(year, month);
+    const scopeKey = `${selectedClass}:${selectedSection}:${year}:${month}`;
 
-    const [students, setStudents] = useState<Student[]>([]);
-    const [grid, setGrid] = useState<AttendanceGrid>(new Map());
-    const [originalGrid, setOriginalGrid] = useState<AttendanceGrid>(new Map());
-    const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
-    const [hasChanges, setHasChanges] = useState(false);
-    const _saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [selectedActionDay, setSelectedActionDay] = useState<number>(() =>
+        Math.min(getDhakaYearMonth().day, daysInMonth)
+    );
+    const effectiveActionDay = Math.max(1, Math.min(selectedActionDay, daysInMonth));
 
-    // Load students + existing attendance data
-    const loadData = useCallback(async () => {
-        if (!selectedClass || !selectedSection) return;
-        setLoading(true);
-        try {
-            const [studentsRes, attRes] = await Promise.all([
-                supabase
-                    .from("students")
-                    .select(STUDENT_COLUMNS)
-                    .eq("class_id", selectedClass)
-                    .eq("section_id", selectedSection)
-                    .order("roll"),
-                supabase
-                    .from("attendance_records")
-                    .select("student_id,att_date,status")
-                    .eq("class_id", selectedClass)
-                    .eq("section_id", selectedSection)
-                    .gte("att_date", `${year}-${pad2(month)}-01`)
-                    .lte("att_date", `${year}-${pad2(month)}-${pad2(daysInMonth)}`),
-            ]);
-
-            const stuList = (studentsRes.data || []).sort((a: Student, b: Student) => {
-                const na = parseInt(a.roll), nb = parseInt(b.roll);
-                if (!isNaN(na) && !isNaN(nb)) return na - nb;
-                return a.roll.localeCompare(b.roll);
-            });
-            setStudents(stuList);
-
-            // Build grid from existing records
-            const newGrid: AttendanceGrid = new Map();
-            for (const stu of stuList) {
-                newGrid.set(stu.id, new Map());
-            }
-            for (const rec of (attRes.data || []) as { student_id: string; att_date: string; status: string }[]) {
-                const day = parseInt(rec.att_date.split("-")[2], 10);
-                const studentMap = newGrid.get(rec.student_id);
-                if (studentMap) {
-                    studentMap.set(day, rec.status as CellStatus);
-                }
-            }
-            setGrid(newGrid);
-            // Deep copy for change detection
-            const copy: AttendanceGrid = new Map();
-            for (const [sid, dayMap] of newGrid) {
-                copy.set(sid, new Map(dayMap));
-            }
-            setOriginalGrid(copy);
-            setHasChanges(false);
-        } catch {
-            toast.error("Failed to load data");
-        } finally {
-            setLoading(false);
-        }
-    }, [supabase, selectedClass, selectedSection, year, month, daysInMonth]);
+    // Entry mode: deterministic SSR default, safely switches to "daily" on <768px after mount
+    const [entryMode, setEntryMode] = useState<EntryMode>("monthly");
+    const hasAutoDetectedModeRef = useRef(false);
+    const userToggledModeRef = useRef(false);
 
     useEffect(() => {
-        void loadData();
-    }, [loadData]);
+        if (hasAutoDetectedModeRef.current || userToggledModeRef.current) return;
+        hasAutoDetectedModeRef.current = true;
+        if (typeof window !== "undefined" && window.innerWidth < 768) {
+            setEntryMode("daily");
+        }
+    }, []);
 
-    // Toggle cell status
-    const toggleCell = useCallback((studentId: string, day: number) => {
-        setGrid((prev) => {
-            const next = new Map(prev);
-            const studentMap = new Map(next.get(studentId) || new Map());
-            const current = studentMap.get(day);
-            // Cycle: null -> P -> A -> null
+    const handleModeChange = useCallback((mode: EntryMode) => {
+        userToggledModeRef.current = true;
+        setEntryMode(mode);
+    }, []);
+
+    // Active row tracking for Daily Roll Call keyboard shortcuts
+    const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
+    const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+    // Scoped edits map (preserves dirty state cleanly across modes & background refetches)
+    const [editState, setEditState] = useState<EditState>({
+        scopeKey: "",
+        overrides: new Map(),
+    });
+
+    const rosterQueryKey = useMemo(
+        () => queryKeys.attendanceRoster(selectedClass, selectedSection, year, month),
+        [selectedClass, selectedSection, year, month]
+    );
+
+    const rosterQuery = useQuery<RosterQueryData>({
+        queryKey: rosterQueryKey,
+        enabled: Boolean(selectedClass && selectedSection),
+        queryFn: async () => {
+            const startDate = `${year}-${pad2(month)}-01`;
+            const endDate = `${year}-${pad2(month)}-${pad2(daysInMonth)}`;
+
+            const [studentsRes, attRes] = await Promise.all([
+                fetchAllPages<Student>((from, to) =>
+                    supabase
+                        .from("students")
+                        .select(STUDENT_COLUMNS)
+                        .eq("class_id", selectedClass)
+                        .eq("section_id", selectedSection)
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: Student[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
+                fetchAllPages<AttRecordRow>((from, to) =>
+                    supabase
+                        .from("attendance_records")
+                        .select("id,student_id,att_date,status")
+                        .eq("class_id", selectedClass)
+                        .eq("section_id", selectedSection)
+                        .gte("att_date", startDate)
+                        .lte("att_date", endDate)
+                        .order("att_date", { ascending: true })
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: AttRecordRow[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
+            ]);
+
+            if (studentsRes.error) {
+                console.error("[AttendanceManualTab] Failed loading students:", studentsRes.error);
+                throw new Error(studentsRes.error.message || "Failed to load student roster");
+            }
+            if (attRes.error) {
+                console.error("[AttendanceManualTab] Failed loading attendance:", attRes.error);
+                throw new Error(attRes.error.message || "Failed to load attendance records");
+            }
+
+            const sortedStudents = [...(studentsRes.data ?? [])].sort((a, b) =>
+                compareStudentRoll(a.roll, b.roll)
+            );
+
+            return {
+                students: sortedStudents,
+                records: attRes.data ?? [],
+            };
+        },
+    });
+
+    useEffect(() => {
+        if (rosterQuery.isError && rosterQuery.error) {
+            console.error("[AttendanceManualTab] Query error:", rosterQuery.error);
+        }
+    }, [rosterQuery.isError, rosterQuery.error]);
+
+    const students = useMemo(
+        () => rosterQuery.data?.students ?? [],
+        [rosterQuery.data]
+    );
+
+    const originalGrid = useMemo(
+        () => buildAttendanceGrid(students, rosterQuery.data?.records ?? []),
+        [students, rosterQuery.data]
+    );
+
+    const activeOverrides = useMemo(
+        () => (editState.scopeKey === scopeKey ? editState.overrides : new Map<string, Map<number, CellStatus>>()),
+        [editState, scopeKey]
+    );
+
+    // Effective grid combines original DB grid + active user edits
+    const grid = useMemo<AttendanceGrid>(() => {
+        if (activeOverrides.size === 0) return originalGrid;
+        const merged: AttendanceGrid = new Map();
+        for (const [sid, origDays] of originalGrid) {
+            const overrideDays = activeOverrides.get(sid);
+            if (!overrideDays || overrideDays.size === 0) {
+                merged.set(sid, origDays);
+                continue;
+            }
+            const nextDays = new Map(origDays);
+            for (const [day, val] of overrideDays) {
+                if (val === null) {
+                    nextDays.delete(day);
+                } else {
+                    nextDays.set(day, val);
+                }
+            }
+            merged.set(sid, nextDays);
+        }
+        return merged;
+    }, [originalGrid, activeOverrides]);
+
+    const hasChanges = activeOverrides.size > 0;
+
+    // Apply edits cleanly, pruning overrides that revert back to originalGrid
+    const applyEdits = useCallback(
+        (updates: Array<{ studentId: string; day: number; status: CellStatus }>) => {
+            setEditState((prev) => {
+                const nextOverrides =
+                    prev.scopeKey === scopeKey
+                        ? new Map(prev.overrides)
+                        : new Map<string, Map<number, CellStatus>>();
+
+                for (const { studentId, day, status } of updates) {
+                    const origStatus = originalGrid.get(studentId)?.get(day) ?? null;
+                    const studentOverrides = new Map(nextOverrides.get(studentId) ?? new Map());
+
+                    if (status === origStatus) {
+                        studentOverrides.delete(day);
+                    } else {
+                        studentOverrides.set(day, status);
+                    }
+
+                    if (studentOverrides.size === 0) {
+                        nextOverrides.delete(studentId);
+                    } else {
+                        nextOverrides.set(studentId, studentOverrides);
+                    }
+                }
+
+                return {
+                    scopeKey,
+                    overrides: nextOverrides,
+                };
+            });
+        },
+        [scopeKey, originalGrid]
+    );
+
+    // Monthly Grid cell cycling: null -> P -> A -> null
+    const toggleCell = useCallback(
+        (studentId: string, day: number) => {
+            const current = grid.get(studentId)?.get(day) ?? null;
             let newStatus: CellStatus;
-            if (current === null || current === undefined) newStatus = "P";
+            if (current === null) newStatus = "P";
             else if (current === "P") newStatus = "A";
             else newStatus = null;
 
-            if (newStatus === null) {
-                studentMap.delete(day);
-            } else {
-                studentMap.set(day, newStatus);
-            }
-            next.set(studentId, studentMap);
-            return next;
-        });
-        setHasChanges(true);
-    }, []);
+            applyEdits([{ studentId, day, status: newStatus }]);
+        },
+        [grid, applyEdits]
+    );
+
+    // Explicit setter for Daily Roll Call mode
+    const setCellStatus = useCallback(
+        (studentId: string, day: number, status: CellStatus) => {
+            applyEdits([{ studentId, day, status }]);
+        },
+        [applyEdits]
+    );
 
     // Mark all present / all absent for a day
-    const markAllForDay = useCallback((day: number, status: "P" | "A") => {
-        setGrid((prev) => {
-            const next = new Map(prev);
-            for (const [sid, dayMap] of next) {
-                const newDayMap = new Map(dayMap);
-                newDayMap.set(day, status);
-                next.set(sid, newDayMap);
-            }
-            return next;
-        });
-        setHasChanges(true);
-    }, []);
+    const markAllForDay = useCallback(
+        (day: number, status: "P" | "A") => {
+            applyEdits(students.map((s) => ({ studentId: s.id, day, status })));
+        },
+        [students, applyEdits]
+    );
 
-    // Save changes
+    // Clear all attendance for a day (set as off-day / holiday)
+    const clearAllForDay = useCallback(
+        (day: number) => {
+            applyEdits(students.map((s) => ({ studentId: s.id, day, status: null })));
+        },
+        [students, applyEdits]
+    );
+
+    // Reset unsaved changes and refetch latest server state
+    const handleReset = useCallback(() => {
+        setEditState({ scopeKey, overrides: new Map() });
+        void rosterQuery.refetch();
+    }, [scopeKey, rosterQuery]);
+
+    // Save changes (sends only modified/cleared cells)
     const saveChanges = useCallback(async () => {
         if (!selectedClass || !selectedSection) return;
         setSaving(true);
@@ -150,25 +329,41 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 accessToken = refreshed.session?.access_token || "";
             }
 
-            // Collect all non-null cells as records
-            const records: { student_id: string; class_id: string; section_id: string; att_date: string; status: "P" | "A" }[] = [];
-            for (const [studentId, dayMap] of grid) {
-                for (const [day, status] of dayMap) {
-                    if (status) {
+            const records: {
+                student_id: string;
+                class_id: string;
+                section_id: string;
+                att_date: string;
+                status: "P" | "A";
+            }[] = [];
+            const deleted: { student_id: string; att_date: string }[] = [];
+
+            for (const [studentId, dayOverrides] of activeOverrides) {
+                const origDays = originalGrid.get(studentId);
+                for (const [day, nextStatus] of dayOverrides) {
+                    const origStatus = origDays?.get(day) ?? null;
+                    if (nextStatus === origStatus) continue;
+                    const attDate = `${year}-${pad2(month)}-${pad2(day)}`;
+                    if (nextStatus === "P" || nextStatus === "A") {
                         records.push({
                             student_id: studentId,
                             class_id: selectedClass,
                             section_id: selectedSection,
-                            att_date: `${year}-${pad2(month)}-${pad2(day)}`,
-                            status,
+                            att_date: attDate,
+                            status: nextStatus,
+                        });
+                    } else if (origStatus !== null) {
+                        deleted.push({
+                            student_id: studentId,
+                            att_date: attDate,
                         });
                     }
                 }
             }
 
-            if (records.length === 0) {
-                toast.info("No attendance data to save");
-                setSaving(false);
+            if (records.length === 0 && deleted.length === 0) {
+                toast.info("No attendance changes to save");
+                setEditState({ scopeKey, overrides: new Map() });
                 return;
             }
 
@@ -179,30 +374,62 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                     "Content-Type": "application/json",
                     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                 },
-                body: JSON.stringify({ records }),
+                body: JSON.stringify({ records, deleted }),
             });
-            const json = await res.json();
+            const json = (await res.json().catch(() => ({}))) as {
+                success?: boolean;
+                error?: string;
+            };
             if (!res.ok || !json.success) {
                 toast.error(json.error || "Save failed");
                 return;
             }
-            toast.success(`Saved ${json.data.upserted} attendance records`);
-            setHasChanges(false);
-            // Update original grid
-            const copy: AttendanceGrid = new Map();
-            for (const [sid, dayMap] of grid) {
-                copy.set(sid, new Map(dayMap));
+
+            // Update React Query cache immediately from committed grid, then invalidate
+            const nextRecords: AttRecordRow[] = [];
+            for (const [studentId, dayMap] of grid) {
+                for (const [day, status] of dayMap) {
+                    if (status === "P" || status === "A") {
+                        nextRecords.push({
+                            student_id: studentId,
+                            att_date: `${year}-${pad2(month)}-${pad2(day)}`,
+                            status,
+                        });
+                    }
+                }
             }
-            setOriginalGrid(copy);
+            queryClient.setQueryData<RosterQueryData>(rosterQueryKey, {
+                students,
+                records: nextRecords,
+            });
+            setEditState({ scopeKey, overrides: new Map() });
+
+            await queryClient.invalidateQueries({ queryKey: rosterQueryKey });
+            toast.success("Saved attendance changes successfully");
             onSaveComplete?.();
         } catch (err: unknown) {
+            console.error("[AttendanceManualTab] Save failed:", err);
             toast.error(err instanceof Error ? err.message : "Save failed");
         } finally {
             setSaving(false);
         }
-    }, [supabase, grid, selectedClass, selectedSection, year, month, onSaveComplete]);
+    }, [
+        selectedClass,
+        selectedSection,
+        supabase,
+        activeOverrides,
+        originalGrid,
+        year,
+        month,
+        scopeKey,
+        grid,
+        queryClient,
+        rosterQueryKey,
+        students,
+        onSaveComplete,
+    ]);
 
-    // Funnels students
+    // Filter students
     const filtered = useMemo(() => {
         if (!searchQuery.trim()) return students;
         const q = searchQuery.toLowerCase();
@@ -210,6 +437,119 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             (s) => s.name.toLowerCase().includes(q) || s.roll.toLowerCase().includes(q)
         );
     }, [students, searchQuery]);
+
+    // Derive valid active index for Daily Roll Call keyboard shortcuts
+    const activeIndex = useMemo(() => {
+        if (filtered.length === 0) return -1;
+        if (activeStudentId) {
+            const found = filtered.findIndex((s) => s.id === activeStudentId);
+            if (found >= 0) return found;
+        }
+        return 0;
+    }, [filtered, activeStudentId]);
+
+    // Daily summary stats for effectiveActionDay
+    const dailyStats = useMemo(() => {
+        let present = 0;
+        let absent = 0;
+        let unmarked = 0;
+        for (const s of students) {
+            const st = grid.get(s.id)?.get(effectiveActionDay) ?? null;
+            if (st === "P") present++;
+            else if (st === "A") absent++;
+            else unmarked++;
+        }
+        return { present, absent, unmarked };
+    }, [students, grid, effectiveActionDay]);
+
+    // Keyboard shortcuts in Daily Roll Call mode: P = Present, A = Absent, ArrowUp/ArrowDown move row focus
+    useEffect(() => {
+        if (entryMode !== "daily" || filtered.length === 0 || rosterQuery.isLoading || rosterQuery.isError) {
+            return;
+        }
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+            const target = e.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === "INPUT" ||
+                    target.tagName === "TEXTAREA" ||
+                    target.tagName === "SELECT" ||
+                    target.isContentEditable ||
+                    Boolean(
+                        target.closest(
+                            '[role="combobox"], [role="listbox"], [role="menu"], [role="dialog"]'
+                        )
+                    ))
+            ) {
+                return;
+            }
+
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                const currentIdx = activeIndex >= 0 ? activeIndex : 0;
+                const nextIdx = Math.min(filtered.length - 1, currentIdx + 1);
+                const nextStudent = filtered[nextIdx];
+                if (nextStudent) {
+                    setActiveStudentId(nextStudent.id);
+                    const el = rowRefs.current[nextStudent.id];
+                    el?.focus({ preventScroll: false });
+                    el?.scrollIntoView({ block: "nearest" });
+                }
+                return;
+            }
+
+            if (e.key === "ArrowUp") {
+                e.preventDefault();
+                const currentIdx = activeIndex >= 0 ? activeIndex : 0;
+                const prevIdx = Math.max(0, currentIdx - 1);
+                const prevStudent = filtered[prevIdx];
+                if (prevStudent) {
+                    setActiveStudentId(prevStudent.id);
+                    const el = rowRefs.current[prevStudent.id];
+                    el?.focus({ preventScroll: false });
+                    el?.scrollIntoView({ block: "nearest" });
+                }
+                return;
+            }
+
+            const activeStudent = filtered[activeIndex >= 0 ? activeIndex : 0];
+            if (!activeStudent) return;
+
+            if (e.key === "p" || e.key === "P") {
+                e.preventDefault();
+                setActiveStudentId(activeStudent.id);
+                setCellStatus(activeStudent.id, effectiveActionDay, "P");
+                return;
+            }
+
+            if (e.key === "a" || e.key === "A") {
+                e.preventDefault();
+                setActiveStudentId(activeStudent.id);
+                setCellStatus(activeStudent.id, effectiveActionDay, "A");
+                return;
+            }
+
+            if (e.key === "Backspace" || e.key === "Delete") {
+                e.preventDefault();
+                setActiveStudentId(activeStudent.id);
+                setCellStatus(activeStudent.id, effectiveActionDay, null);
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [
+        entryMode,
+        filtered,
+        activeIndex,
+        effectiveActionDay,
+        setCellStatus,
+        rosterQuery.isLoading,
+        rosterQuery.isError,
+    ]);
 
     if (!selectedClass || !selectedSection) {
         return (
@@ -220,11 +560,44 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         );
     }
 
-    if (loading) {
+    if (rosterQuery.isLoading) {
         return (
             <div className="space-y-4">
                 <div className="h-10 w-48 rounded-lg bg-muted animate-pulse" />
                 <div className="h-64 rounded-lg bg-muted animate-pulse" />
+            </div>
+        );
+    }
+
+    if (rosterQuery.isError) {
+        const errMessage =
+            rosterQuery.error instanceof Error
+                ? rosterQuery.error.message
+                : "Failed to load attendance data";
+        return (
+            <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+                <div className="flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                    <div>
+                        <p className="text-sm font-semibold text-destructive">
+                            Unable to load attendance roster
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{errMessage}</p>
+                    </div>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void rosterQuery.refetch()}
+                    className="shrink-0"
+                >
+                    <RotateCcw size={14} className="mr-1.5" />
+                    Retry
+                </Button>
             </div>
         );
     }
@@ -237,17 +610,63 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         );
     }
 
+    const activeDayObj = new Date(year, month - 1, effectiveActionDay);
+    const activeDayOfWeek = activeDayObj.getDay();
+    const isActiveDayFriday = activeDayOfWeek === 5;
+    const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+    const activeDayLabel = shortDays[activeDayOfWeek] || "";
+
     return (
         <div className="space-y-4">
             {/* Toolbar */}
             <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="relative max-w-xs flex-1">
-                    <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-                    <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Search student..."
- className="pl-9 h-9 border border-input bg-card text-sm text-foreground shadow-xs"
- />
+                <div className="flex items-center gap-2.5 flex-1 min-w-[220px] flex-wrap">
+                    <div className="relative flex-1 min-w-[180px] max-w-xs">
+                        <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                        <Input
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search student..."
+                            aria-label="Search student"
+                            className="pl-9 h-9 border border-input bg-card text-sm text-foreground shadow-xs"
+                        />
+                    </div>
+
+                    {/* Mode Switcher: Daily Roll Call | Monthly Grid */}
+                    <div
+                        role="group"
+                        aria-label="Attendance entry mode"
+                        className="inline-flex items-center rounded-md border border-border bg-muted/60 p-0.5"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => handleModeChange("daily")}
+                            aria-pressed={entryMode === "daily"}
+                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                                entryMode === "daily"
+                                    ? "bg-card text-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            <ListChecks className="h-3.5 w-3.5" />
+                            Daily Roll Call
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleModeChange("monthly")}
+                            aria-pressed={entryMode === "monthly"}
+                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                                entryMode === "monthly"
+                                    ? "bg-card text-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            Monthly Grid
+                        </button>
+                    </div>
                 </div>
+
                 <div className="flex items-center gap-2">
                     {hasChanges && (
                         <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-widest flex items-center gap-1.5 mr-2">
@@ -255,17 +674,22 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             Unsaved changes
                         </span>
                     )}
-                    <Button variant="outline" size="sm" onClick={() => void loadData()}
- disabled={saving}
- className="h-9 rounded-md font-medium shadow-xs"
- >
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleReset}
+                        disabled={saving || rosterQuery.isFetching}
+                        className="h-9 rounded-md font-medium shadow-xs"
+                    >
                         <RotateCcw size={15} strokeWidth={1.75} className="mr-1.5" />
                         Reset
                     </Button>
-                    <Button size="sm" onClick={() => void saveChanges()}
- disabled={saving || !hasChanges}
- className="h-9 rounded-md shadow-xs px-4"
- >
+                    <Button
+                        size="sm"
+                        onClick={() => void saveChanges()}
+                        disabled={saving || !hasChanges}
+                        className="h-9 rounded-md shadow-xs px-4"
+                    >
                         {saving ? (
                             <>
                                 <Loader2 size={15} strokeWidth={2} className="mr-1.5 animate-spin" />
@@ -281,86 +705,330 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 </div>
             </div>
 
-
-            {/* Grid */}
-            <div className="bg-surface rounded-lg border border-border overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                        <thead>
-                            <tr className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
-                                <th className="sticky left-0 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
-                                    Roll
-                                </th>
-                                <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] min-w-[120px] max-w-[140px] border-r border-border">
-                                    Name
-                                </th>
-                                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
-                                    <th
-                                        key={d}
-                                        className="text-center py-2 px-0 font-semibold text-muted-foreground w-[32px] min-w-[32px] cursor-pointer hover:text-foreground transition-colors"
-                                        title={`Click to mark all Present for day ${d}. Ctrl+Click for all Absent.`}
-                                        onClick={(e) => {
-                                            markAllForDay(d, e.ctrlKey || e.metaKey ? "A" : "P");
-                                        }}
-                                    >
-                                        {d}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filtered.map((student, idx) => {
-                                const dayMap = grid.get(student.id) || new Map();
+            {/* Day Selector & Quick Attendance Actions */}
+            <div className="flex items-center gap-2 flex-wrap bg-muted/50 p-2.5 rounded-lg border border-border text-xs">
+                <div className="flex items-center gap-1 font-semibold text-foreground">
+                    <span>Day:</span>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-xs"
+                        aria-label="Previous day"
+                        disabled={effectiveActionDay <= 1}
+                        onClick={() => setSelectedActionDay(Math.max(1, effectiveActionDay - 1))}
+                        className="h-8 w-8 bg-card"
+                    >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                    </Button>
+                    <Select
+                        value={String(effectiveActionDay)}
+                        onValueChange={(val) => setSelectedActionDay(Number(val))}
+                    >
+                        <SelectTrigger className="h-8 w-[135px] bg-card border-border text-xs font-semibold px-2.5">
+                            <SelectValue placeholder={`Day ${effectiveActionDay}`} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60">
+                            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                                const dObj = new Date(year, month - 1, d);
+                                const dayOfWeek = dObj.getDay();
+                                const isFriday = dayOfWeek === 5;
+                                const dayName = shortDays[dayOfWeek] || "";
                                 return (
-                                    <tr
-                                        key={student.id}
-                                        className={`border-b border-border hover:bg-[var(--surface-hover)] transition-colors ${idx % 2 === 0 ? "bg-surface" : "bg-surface"}`}
-                                    >
-                                        <td className="sticky left-0 z-10 bg-surface py-2 px-3 font-mono font-semibold text-muted-foreground border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
-                                            {student.roll}
-                                        </td>
-                                        <td className="sticky left-14 z-10 bg-surface py-2 px-3 font-semibold text-foreground truncate min-w-[120px] max-w-[140px] border-r border-border text-xs">
-                                            {student.name}
-                                        </td>
-                                        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                                            const status = dayMap.get(d);
-                                            const origStatus = originalGrid.get(student.id)?.get(d);
-                                            const isChanged = status !== origStatus;
-                                            return (
-                                                <td
-                                                    key={d}
-                                                    className={`text-center py-1.5 px-0 cursor-pointer select-none transition-colors ${
-                                                        isChanged ? "bg-[var(--primary-tint)]" : ""
-                                                    }`}
-                                                    onClick={() => toggleCell(student.id, d)}
-                                                >
-                                                    {status === "P" ? (
-                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[10px]">
-                                                            P
-                                                        </span>
-                                                    ) : status === "A" ? (
-                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[10px]">
-                                                            A
-                                                        </span>
-                                                    ) : (
-                                                        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm text-muted-foreground/40 text-xs">
-                                                            ·
-                                                        </span>
-                                                    )}
-                                                </td>
-                                            );
-                                        })}
-                                    </tr>
+                                    <SelectItem key={d} value={String(d)} className="text-xs font-medium">
+                                        Day {d} ({dayName}{isFriday ? " - Off" : ""})
+                                    </SelectItem>
                                 );
                             })}
-                        </tbody>
-                    </table>
+                        </SelectContent>
+                    </Select>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-xs"
+                        aria-label="Next day"
+                        disabled={effectiveActionDay >= daysInMonth}
+                        onClick={() => setSelectedActionDay(Math.min(daysInMonth, effectiveActionDay + 1))}
+                        className="h-8 w-8 bg-card"
+                    >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
                 </div>
-                <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
-                    <span>{filtered.length} student{filtered.length !== 1 ? "s" : ""}</span>
 
-                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs px-2.5 bg-card"
+                    onClick={() => markAllForDay(effectiveActionDay, "P")}
+                >
+                    Mark All Present
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs px-2.5 bg-card text-destructive hover:bg-destructive/10"
+                    onClick={() => markAllForDay(effectiveActionDay, "A")}
+                >
+                    Mark All Absent
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs px-2.5 bg-card text-muted-foreground hover:text-foreground"
+                    onClick={() => clearAllForDay(effectiveActionDay)}
+                    title="Clear attendance for this day (set as off-day/holiday)"
+                >
+                    Clear Day (Set Off)
+                </Button>
+
+                {entryMode === "daily" ? (
+                    <div className="ml-auto flex items-center gap-2 text-[11px] font-semibold">
+                        <span className="text-emerald-700 dark:text-emerald-400">
+                            Present: {dailyStats.present}
+                        </span>
+                        <span className="text-destructive">
+                            Absent: {dailyStats.absent}
+                        </span>
+                        <span className="text-muted-foreground">
+                            Unmarked: {dailyStats.unmarked}
+                        </span>
+                    </div>
+                ) : (
+                    <span className="hidden md:inline ml-auto text-[11px] text-muted-foreground">
+                        Click day column header to mark all Present (Ctrl+Click for Absent)
+                    </span>
+                )}
             </div>
+
+            {filtered.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border p-8 text-center space-y-2">
+                    <p className="text-sm text-muted-foreground">No students match your search</p>
+                    <Button variant="outline" size="sm" onClick={() => setSearchQuery("")}>
+                        Clear Search
+                    </Button>
+                </div>
+            ) : entryMode === "daily" ? (
+                /* Fast Daily Roll Call View */
+                <div className="bg-surface rounded-lg border border-border overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-[var(--surface-sunken)] text-xs">
+                        <div className="font-semibold text-foreground flex items-center gap-2">
+                            <span>
+                                Day {effectiveActionDay} ({activeDayLabel})
+                            </span>
+                            {isActiveDayFriday && (
+                                <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-destructive/10 text-destructive">
+                                    Friday Off
+                                </span>
+                            )}
+                        </div>
+                        <span className="hidden md:inline text-[11px] text-muted-foreground">
+                            Shortcuts: ArrowUp/ArrowDown move row • P Present • A Absent
+                        </span>
+                    </div>
+
+                    <div className="divide-y divide-border" role="list" aria-label="Daily roll call student list">
+                        {filtered.map((student, idx) => {
+                            const status = grid.get(student.id)?.get(effectiveActionDay) ?? null;
+                            const origStatus = originalGrid.get(student.id)?.get(effectiveActionDay) ?? null;
+                            const isChanged = status !== origStatus;
+                            const isActive = idx === activeIndex;
+
+                            return (
+                                <div
+                                    key={student.id}
+                                    ref={(el) => {
+                                        rowRefs.current[student.id] = el;
+                                    }}
+                                    role="listitem"
+                                    tabIndex={isActive ? 0 : -1}
+                                    onFocus={() => setActiveStudentId(student.id)}
+                                    onClick={() => setActiveStudentId(student.id)}
+                                    className={`flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 outline-none transition-colors ${
+                                        isActive
+                                            ? "bg-[var(--primary-tint)] ring-1 ring-inset ring-primary/40"
+                                            : isChanged
+                                              ? "bg-muted/30"
+                                              : "hover:bg-[var(--surface-hover)]"
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <span className="inline-flex h-8 min-w-[38px] px-1.5 items-center justify-center rounded bg-muted font-mono text-xs font-semibold text-muted-foreground shrink-0">
+                                            {student.roll}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-semibold text-foreground truncate">
+                                                {student.name}
+                                            </p>
+                                            {isChanged && (
+                                                <p className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                                    Modified
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <button
+                                            type="button"
+                                            aria-label={`Mark ${student.name} Present`}
+                                            aria-pressed={status === "P"}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setActiveStudentId(student.id);
+                                                setCellStatus(
+                                                    student.id,
+                                                    effectiveActionDay,
+                                                    status === "P" ? null : "P"
+                                                );
+                                            }}
+                                            className={`min-h-[44px] min-w-[64px] sm:min-w-[88px] px-3 rounded-md border font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none ${
+                                                status === "P"
+                                                    ? "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border-[var(--badge-success-border)] shadow-xs"
+                                                    : "bg-card text-foreground border-border hover:bg-muted/60"
+                                            }`}
+                                        >
+                                            <Check className="h-4 w-4" />
+                                            <span>P</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-label={`Mark ${student.name} Absent`}
+                                            aria-pressed={status === "A"}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setActiveStudentId(student.id);
+                                                setCellStatus(
+                                                    student.id,
+                                                    effectiveActionDay,
+                                                    status === "A" ? null : "A"
+                                                );
+                                            }}
+                                            className={`min-h-[44px] min-w-[64px] sm:min-w-[88px] px-3 rounded-md border font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none ${
+                                                status === "A"
+                                                    ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border-[var(--badge-error-border)] shadow-xs"
+                                                    : "bg-card text-foreground border-border hover:bg-muted/60"
+                                            }`}
+                                        >
+                                            <X className="h-4 w-4" />
+                                            <span>A</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+                        <span>
+                            {filtered.length} student{filtered.length !== 1 ? "s" : ""}
+                        </span>
+                        <span>
+                            Present: {dailyStats.present} • Absent: {dailyStats.absent}
+                        </span>
+                    </div>
+                </div>
+            ) : (
+                /* Monthly Grid View */
+                <div className="bg-surface rounded-lg border border-border overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                            <thead>
+                                <tr className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
+                                    <th className="sticky left-0 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
+                                        Roll
+                                    </th>
+                                    <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] min-w-[120px] max-w-[140px] border-r border-border">
+                                        Name
+                                    </th>
+                                    {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                                        const dObj = new Date(year, month - 1, d);
+                                        const dayOfWeek = dObj.getDay();
+                                        const isFriday = dayOfWeek === 5;
+                                        const dayName = shortDays[dayOfWeek] || "";
+                                        return (
+                                            <th
+                                                key={d}
+                                                className={`text-center py-1.5 px-0 font-semibold w-[32px] min-w-[32px] cursor-pointer transition-colors ${
+                                                    isFriday
+                                                        ? "bg-destructive/10 text-destructive hover:bg-destructive/15"
+                                                        : "text-muted-foreground hover:text-foreground"
+                                                }`}
+                                                title={`Day ${d} (${dayName}${isFriday ? " - Friday Off" : ""}). Click to mark all Present, Ctrl+Click for all Absent.`}
+                                                onClick={(e) => {
+                                                    markAllForDay(d, e.ctrlKey || e.metaKey ? "A" : "P");
+                                                }}
+                                            >
+                                                <div>{d}</div>
+                                                <div className={`text-[8.5px] ${isFriday ? "font-bold text-destructive" : "font-medium text-muted-foreground/70"}`}>
+                                                    {dayName}
+                                                </div>
+                                            </th>
+                                        );
+                                    })}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {filtered.map((student) => {
+                                    const dayMap = grid.get(student.id) || new Map();
+                                    return (
+                                        <tr
+                                            key={student.id}
+                                            className="group border-b border-border hover:bg-[var(--surface-hover)] transition-colors bg-surface"
+                                        >
+                                            <td className="sticky left-0 z-10 bg-surface group-hover:bg-[var(--surface-hover)] py-2 px-3 font-mono font-semibold text-muted-foreground group-hover:text-primary transition-colors border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
+                                                {student.roll}
+                                            </td>
+                                            <td className="sticky left-14 z-10 bg-surface group-hover:bg-[var(--surface-hover)] py-2 px-3 font-semibold text-foreground group-hover:text-primary transition-colors truncate min-w-[120px] max-w-[140px] border-r border-border text-xs">
+                                                {student.name}
+                                            </td>
+                                            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                                                const dObj = new Date(year, month - 1, d);
+                                                const dayOfWeek = dObj.getDay();
+                                                const isFriday = dayOfWeek === 5;
+                                                const status = dayMap.get(d) ?? null;
+                                                const origStatus = originalGrid.get(student.id)?.get(d) ?? null;
+                                                const isChanged = status !== origStatus;
+                                                return (
+                                                    <td
+                                                        key={d}
+                                                        className={`text-center py-1.5 px-0 cursor-pointer select-none transition-colors ${
+                                                            isChanged
+                                                                ? "bg-[var(--primary-tint)]"
+                                                                : isFriday && !status
+                                                                    ? "bg-muted/30"
+                                                                    : ""
+                                                        }`}
+                                                        onClick={() => toggleCell(student.id, d)}
+                                                    >
+                                                        {status === "P" ? (
+                                                            <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[10px]">
+                                                                P
+                                                            </span>
+                                                        ) : status === "A" ? (
+                                                            <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[10px]">
+                                                                A
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm text-muted-foreground/40 text-xs">
+                                                                ·
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                );
+                                            })}
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+                        <span>{filtered.length} student{filtered.length !== 1 ? "s" : ""}</span>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

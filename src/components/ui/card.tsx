@@ -7,7 +7,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "bg-white text-[#1C2321] flex flex-col rounded-[8px] border border-[#E3DFD6] shadow-none transition-none",
+        "bg-card text-card-foreground flex flex-col rounded-xl border border-border shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150",
         className
       )}
       {...props}
@@ -20,7 +20,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "flex flex-col gap-1.5 p-4 sm:p-6 pb-0 [.border-b]:pb-4 sm:[.border-b]:pb-6",
+        "flex flex-col gap-1 p-5 sm:p-6 pb-0 [.border-b]:pb-4 sm:[.border-b]:pb-5",
         className
       )}
       {...props}
@@ -32,7 +32,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-snug font-semibold text-[17px] text-[#1C2321] tracking-tight", className)}
+      className={cn("leading-snug font-bold text-[15.5px] text-card-foreground tracking-[-0.015em]", className)}
       {...props}
     />
   )
@@ -42,7 +42,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-[#66706B] text-[14px] leading-normal", className)}
+      className={cn("text-text-muted text-[13.5px] leading-relaxed", className)}
       {...props}
     />
   )
@@ -62,7 +62,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("p-4 sm:p-6", className?.includes("p-0") && "sm:p-0", className)}
+      className={cn("p-5 sm:p-6", className?.includes("p-0") && "p-0 sm:p-0", className)}
       {...props}
     />
   )
@@ -72,7 +72,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={cn("flex items-center p-4 sm:p-6 pt-0 [.border-t]:pt-4 sm:[.border-t]:pt-6", className)}
+      className={cn("flex items-center p-5 sm:p-6 pt-0 [.border-t]:pt-4 sm:[.border-t]:pt-5", className)}
       {...props}
     />
   )

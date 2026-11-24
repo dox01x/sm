@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useMemo } from "react";
-import { Lock } from "lucide-react";
 import type { Student } from "@/lib/database.types";
 import MarkInputCell from "./mark-input-cell";
 
@@ -105,31 +104,30 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
     const detailedTotal = useDetailed
         ? (parseFloat(entry.theory) || 0) +
-          (showMcq ? (parseFloat(entry.mcq) || 0) : 0) +
-          (showPractical ? (parseFloat(entry.practical) || 0) : 0)
+        (showMcq ? (parseFloat(entry.mcq) || 0) : 0) +
+        (showPractical ? (parseFloat(entry.practical) || 0) : 0)
         : 0;
 
     const isEven = rowIndex % 2 === 0;
 
     return (
         <tr
-            className={`group border-b border-border/60 transition-colors ${
-                isEven ? "bg-card" : "bg-muted/15"
-            } hover:bg-muted/30`}
+            className={`group border-b border-border/60 transition-colors ${isEven ? "bg-card" : "bg-muted/15"
+                } hover:bg-[var(--surface-hover)]`}
         >
             {/* Roll */}
-            <td className="sticky left-0 z-10 bg-card group-hover:bg-muted/30 px-3 py-2 font-mono text-xs text-muted-foreground w-16 text-center border-r border-border/60">
+            <td className="sticky left-0 z-10 bg-card group-hover:bg-[var(--surface-hover)] px-2.5 sm:px-3 py-2 font-mono text-xs text-muted-foreground group-hover:text-primary transition-colors w-14 sm:w-16 text-center border-r border-border/60 tabular-nums">
                 {student.roll}
             </td>
 
-            {/* Name */}
-            <td className="sticky left-[64px] z-10 bg-card group-hover:bg-muted/30 px-3 py-2 text-[13px] font-medium text-foreground whitespace-nowrap border-r border-border/60 max-w-[150px] truncate">
+            {/* Name (un-stuck below 640px so 375px viewports have generous room for numeric mark inputs) */}
+            <td className="sm:sticky sm:left-[64px] sm:z-10 bg-card group-hover:bg-[var(--surface-hover)] px-3 py-2 text-[13px] font-medium text-foreground group-hover:text-primary transition-colors whitespace-nowrap border-r border-border/60 max-w-[140px] sm:max-w-[160px] truncate">
                 {student.name}
             </td>
 
             {/* Simple mode: single marks column */}
             {!useDetailed && (
-                <td className="p-1.5 w-28">
+                <td className="p-1.5 min-w-[96px] w-28">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.marks}`}
                         rowIndex={rowIndex}
@@ -144,7 +142,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
             {/* Detailed mode: theory */}
             {showTheory && (
-                <td className="p-1.5 w-24">
+                <td className="p-1.5 min-w-[84px] w-24">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.theory}`}
                         rowIndex={rowIndex}
@@ -159,7 +157,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
             {/* Detailed mode: mcq */}
             {showMcq && (
-                <td className="p-1.5 w-24">
+                <td className="p-1.5 min-w-[84px] w-24">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.mcq}`}
                         rowIndex={rowIndex}
@@ -174,7 +172,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
             {/* Detailed mode: practical */}
             {showPractical && (
-                <td className="p-1.5 w-24">
+                <td className="p-1.5 min-w-[84px] w-24">
                     <MarkInputCell
                         inputId={`mark-input-${rowIndex}-${columnMap.practical}`}
                         rowIndex={rowIndex}
@@ -191,13 +189,12 @@ const MarksTableRow = React.memo(function MarksTableRow({
             {useDetailed && (
                 <td className="p-2 text-center w-20">
                     <span
-                        className={`font-mono text-xs font-semibold tabular-nums ${
-                            detailedTotal > effectiveFullMarks
-                                ? "text-destructive"
-                                : detailedTotal > 0
+                        className={`font-mono text-xs font-semibold tabular-nums ${detailedTotal > effectiveFullMarks
+                            ? "text-destructive"
+                            : detailedTotal > 0
                                 ? "text-foreground"
                                 : "text-muted-foreground"
-                        }`}
+                            }`}
                     >
                         {detailedTotal || "—"}
                     </span>
@@ -238,10 +235,10 @@ const MarksTable = React.memo(function MarksTable({
                 {/* ── Sticky Header ── */}
                 <thead className="sticky top-0 z-20 bg-muted border-b border-border">
                     <tr>
-                        <th className="sticky left-0 z-30 bg-muted text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-16 border-r border-border">
+                        <th className="sticky left-0 z-30 bg-muted text-center px-2.5 sm:px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-14 sm:w-16 border-r border-border">
                             Roll
                         </th>
-                        <th className="sticky left-[64px] z-30 bg-muted text-left px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider whitespace-nowrap border-r border-border">
+                        <th className="sm:sticky sm:left-[64px] sm:z-30 bg-muted text-left px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider whitespace-nowrap border-r border-border">
                             Name
                         </th>
                         {!useDetailed && (

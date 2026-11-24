@@ -1,0 +1,304 @@
+"use client";
+
+import { AlertCircle, CheckCircle2, CreditCard, Printer, Receipt } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PartitionBar } from "@/components/ui/stat-card-group";
+import { formatTaka } from "@/lib/finance-utils";
+import type { PortalDuesSummary, PortalPayment } from "@/lib/portal/types";
+
+interface PortalDuesTabProps {
+  dues: PortalDuesSummary;
+  payments: PortalPayment[];
+  onPrintReceipt: (payment: PortalPayment, format: "standard" | "dual") => void;
+}
+
+/**
+ * Student & Guardian fee ledger featuring a PartitionBar settlement overview,
+ * 12-month schedule grid, institutional fees, and printable payment receipts.
+ */
+export function PortalDuesTab({
+  dues,
+  payments,
+  onPrintReceipt,
+}: PortalDuesTabProps) {
+  const paidAmount = Math.max(0, dues.totalPaid);
+  const outstandingAmount = Math.max(0, dues.totalOutstanding);
+
+  return (
+    <div className="space-y-5">
+      {dues.totalOutstanding > 0 ? (
+        <div
+          role="status"
+          className="bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[var(--danger-text)]"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="size-5 shrink-0 mt-0.5" strokeWidth={1.75} />
+            <div>
+              <h3 className="text-sm sm:text-base font-semibold">
+                Outstanding Tuition Dues: {formatTaka(dues.totalOutstanding)}
+              </h3>
+              <p className="text-xs sm:text-sm opacity-90 mt-0.5">
+                Please settle tuition dues for Academic Year {dues.academicYear} at
+                the school accounts desk or via official payment channels.
+              </p>
+            </div>
+          </div>
+          <Badge variant="destructive" dot className="self-start sm:self-auto font-mono uppercase">
+            Payment Due
+          </Badge>
+        </div>
+      ) : (
+        <div
+          role="status"
+          className="bg-[var(--success-bg)] border border-[var(--success-border)] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[var(--success-text)]"
+        >
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="size-5 shrink-0" strokeWidth={1.75} />
+            <div>
+              <h3 className="text-sm sm:text-base font-semibold">
+                Tuition Account Cleared
+              </h3>
+              <p className="text-xs sm:text-sm opacity-90">
+                All scheduled tuition fees up to the current month have been settled.
+              </p>
+            </div>
+          </div>
+          <Badge variant="success" dot className="self-start sm:self-auto font-mono uppercase">
+            Cleared
+          </Badge>
+        </div>
+      )}
+
+      {/* Tuition Progress Partition Bar + Monthly Breakdown */}
+      <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              Academic Year {dues.academicYear} Tuition Schedule
+            </h3>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Monthly rate:{" "}
+              <strong className="text-foreground font-mono">
+                {formatTaka(dues.monthlyTuitionRate)}
+              </strong>{" "}
+              / month
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge variant="neutral" className="font-mono text-xs h-7 px-2.5">
+              Scheduled: {formatTaka(dues.totalScheduled)}
+            </Badge>
+            <Badge variant="success" className="font-mono text-xs h-7 px-2.5">
+              Paid: {formatTaka(dues.totalPaid)}
+            </Badge>
+          </div>
+        </div>
+
+        {(paidAmount > 0 || outstandingAmount > 0) && (
+          <div className="px-4 sm:px-5 pt-4 pb-1">
+            <PartitionBar
+              segments={[
+                {
+                  id: "paid",
+                  label: "Paid Tuition",
+                  value: paidAmount,
+                  displayValue: formatTaka(paidAmount),
+                  colorVar: "var(--success)",
+                },
+                {
+                  id: "outstanding",
+                  label: "Outstanding Balance",
+                  value: outstandingAmount,
+                  displayValue: formatTaka(outstandingAmount),
+                  colorVar: "var(--danger)",
+                },
+              ]}
+            />
+          </div>
+        )}
+
+        <div className="p-4 sm:p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            {dues.months.map((m) => (
+              <div
+                key={m.month}
+                className="p-3.5 rounded-lg border border-border bg-background/55 flex flex-col justify-between hover:border-border-strong transition-colors"
+              >
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="font-semibold text-[13px] text-foreground">
+                    {m.monthName}
+                  </span>
+                  <Badge
+                    variant={
+                      m.status === "paid"
+                        ? "success"
+                        : m.status === "partial"
+                          ? "warning"
+                          : m.status === "overdue"
+                            ? "destructive"
+                            : m.status === "due"
+                              ? "info"
+                              : "neutral"
+                    }
+                    className="text-[10px] font-mono h-5 px-1.5 uppercase"
+                  >
+                    {m.status}
+                  </Badge>
+                </div>
+
+                <div className="text-xs space-y-1">
+                  <div className="flex justify-between text-text-secondary">
+                    <span>Scheduled</span>
+                    <span className="font-mono text-foreground tabular-nums">
+                      {formatTaka(m.scheduled)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary">
+                    <span>Paid</span>
+                    <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums">
+                      {formatTaka(m.paid)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-1.5 border-t border-border/80">
+                    <span className="font-medium text-foreground">Balance</span>
+                    <span
+                      className={`font-mono font-semibold tabular-nums ${
+                        m.remaining > 0
+                          ? "text-[var(--danger-text)]"
+                          : "text-[var(--success-text)]"
+                      }`}
+                    >
+                      {formatTaka(m.remaining)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Annual & Institutional Fees */}
+      {dues.nonMonthlyFees.length > 0 && (
+        <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35">
+            <h3 className="text-sm sm:text-base font-semibold text-foreground">
+              Annual &amp; Institutional Fees
+            </h3>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Session admission, term exam fees, and facility charges.
+            </p>
+          </div>
+          <div className="divide-y divide-border">
+            {dues.nonMonthlyFees.map((fee) => (
+              <div
+                key={fee.id}
+                className="p-3.5 sm:px-5 flex items-center justify-between gap-3 text-[13px]"
+              >
+                <div>
+                  <span className="font-semibold text-foreground block">
+                    {fee.description || fee.feeType.toUpperCase()}
+                  </span>
+                  <span className="text-[11.5px] text-text-muted capitalize">
+                    {fee.feeType.replace("_", " ")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                    {formatTaka(fee.amount)}
+                  </span>
+                  <Badge
+                    variant={fee.isPaid ? "success" : "warning"}
+                    dot
+                    className="text-[10.5px] font-mono uppercase"
+                  >
+                    {fee.isPaid ? "PAID" : "PENDING"}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Verified Payment Receipts */}
+      <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35">
+          <h3 className="text-sm sm:text-base font-semibold text-foreground">
+            Verified Payment Receipts
+          </h3>
+          <p className="text-xs text-text-secondary mt-0.5">
+            Official payment transactions recorded on student account.
+          </p>
+        </div>
+
+        {payments.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              compact
+              icons={[Receipt, CreditCard]}
+              title="No payment receipts yet"
+              description="Official tuition and fee receipts will appear here once transactions are processed."
+            />
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {payments.map((pay) => (
+              <div
+                key={pay.id}
+                className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono font-semibold text-xs text-primary">
+                      {pay.receipt_number}
+                    </span>
+                    <span className="text-xs text-text-muted">
+                      ·{" "}
+                      {new Date(pay.payment_date).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-[13.5px] font-semibold text-foreground">
+                    {pay.fee_type || "Tuition Fee"}{" "}
+                    {pay.month ? `(Month ${pay.month}/${pay.year || ""})` : ""}
+                  </p>
+                  <p className="text-xs text-text-muted capitalize">
+                    Method: {pay.payment_method || "Cash"}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap pt-2 sm:pt-0 border-t sm:border-t-0 border-border">
+                  <span className="font-mono font-semibold text-sm text-foreground tabular-nums mr-1">
+                    {formatTaka(pay.amount_paid)}
+                  </span>
+                  <Button
+                    onClick={() => onPrintReceipt(pay, "standard")}
+                    variant="outline"
+                    size="default"
+                    className="h-10 px-3.5 text-xs font-medium gap-1.5"
+                  >
+                    <Printer className="size-3.5 text-primary" /> Print Receipt
+                  </Button>
+                  <Button
+                    onClick={() => onPrintReceipt(pay, "dual")}
+                    variant="secondary"
+                    size="default"
+                    className="h-10 px-3.5 text-xs font-medium gap-1.5"
+                  >
+                    Dual Copy
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

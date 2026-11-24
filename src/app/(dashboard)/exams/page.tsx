@@ -1,157 +1,232 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { createClient } from "@/lib/supabase/client";
-import type { Exam, GradingRule, Class, ExamSubjectConfig } from "@/lib/database.types";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-    ClipboardList,
-    Medal,
-    SlidersHorizontal,
-    Users,
-    Briefcase,
-    Building2,
-    FileCheck,
-    LayoutDashboard,
-} from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
-import { ExamTermsTab } from "./_components/ExamTermsTab";
-import { SubjectConfigTab } from "./_components/SubjectConfigTab";
-import { GradingTab } from "./_components/GradingTab";
-import { SeatPlanTab } from "./_components/SeatPlanTab";
-import { ExamDutiesTab } from "./_components/ExamDutiesTab";
-import { RoomsTab } from "./_components/RoomsTab";
-import { PaperCheckingTab } from "./_components/PaperCheckingTab";
-import { ExamDashboardTab } from "./_components/ExamDashboardTab";
+import {
+  ClipboardList,
+  Medal,
+  SlidersHorizontal,
+  Users,
+  Briefcase,
+  Building2,
+  FileCheck,
+  LayoutDashboard,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import type {
+  Exam,
+  GradingRule,
+  Class,
+  ExamSubjectConfig,
+} from "@/lib/database.types";
+import { deduplicateGradingRules } from "@/lib/class-normalization";
+import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
+import { PageHeader } from "@/components/layout/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getCachedClasses,
+  getCachedExams,
+  getCachedGradingRules,
+  getCachedExamConfigs,
+  invalidateMasterCache,
+} from "@/lib/cache/master-data-cache";
 
-import { getCachedClasses, getCachedExams, getCachedGradingRules, getCachedExamConfigs, invalidateMasterCache } from "@/lib/cache/master-data-cache";
+function TabPanelSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+      </div>
+      <Skeleton className="h-64 w-full rounded-xl" />
+    </div>
+  );
+}
+
+const ExamDashboardTab = dynamic(
+  () =>
+    import("./_components/ExamDashboardTab").then((m) => m.ExamDashboardTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const ExamTermsTab = dynamic(
+  () => import("./_components/ExamTermsTab").then((m) => m.ExamTermsTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const SubjectConfigTab = dynamic(
+  () =>
+    import("./_components/SubjectConfigTab").then((m) => m.SubjectConfigTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const GradingTab = dynamic(
+  () => import("./_components/GradingTab").then((m) => m.GradingTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const RoomsTab = dynamic(
+  () => import("./_components/RoomsTab").then((m) => m.RoomsTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const SeatPlanTab = dynamic(
+  () => import("./_components/SeatPlanTab").then((m) => m.SeatPlanTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const ExamDutiesTab = dynamic(
+  () => import("./_components/ExamDutiesTab").then((m) => m.ExamDutiesTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const PaperCheckingTab = dynamic(
+  () =>
+    import("./_components/PaperCheckingTab").then((m) => m.PaperCheckingTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
 
 export default function ExamsPage() {
-    const [activeTab, setActiveTab] = useState("dashboard");
-    const [exams, setExams] = useState<Exam[]>([]);
-    const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
-    const [classes, setClasses] = useState<Class[]>([]);
-    const [examConfigs, setExamConfigs] = useState<ExamSubjectConfig[]>([]);
-    const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("dashboard");
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
+  const [examConfigs, setExamConfigs] = useState<ExamSubjectConfig[]>([]);
+  const [loading, setLoading] = useState(true);
 
-    const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => createClient(), []);
 
-    const fetchAll = useCallback(async () => {
-        try {
-            invalidateMasterCache("exams");
-            invalidateMasterCache("gradingRules");
-            invalidateMasterCache("classes");
-            invalidateMasterCache("examConfigs");
-            const [examData, gradeData, classData, configData] = await Promise.all([
-                getCachedExams(),
-                getCachedGradingRules(),
-                getCachedClasses(),
-                getCachedExamConfigs(),
-            ]);
-            setExams(examData);
-            setGradingRules(gradeData);
-            setClasses(classData);
-            setExamConfigs(configData);
-        } catch {
-            toast.error("Failed to load exam configuration");
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+  const fetchAll = useCallback(async () => {
+    try {
+      invalidateMasterCache("exams");
+      invalidateMasterCache("gradingRules");
+      invalidateMasterCache("classes");
+      invalidateMasterCache("examConfigs");
+      const [examData, gradeData, classData, configData] = await Promise.all([
+        getCachedExams(),
+        getCachedGradingRules(),
+        getCachedClasses(),
+        getCachedExamConfigs(),
+      ]);
+      setExams(examData);
+      setGradingRules(
+        deduplicateGradingRules(
+          gradeData as unknown as Array<
+            GradingRule & { marks_category: string }
+          >
+        ) as unknown as GradingRule[]
+      );
+      setClasses(classData);
+      setExamConfigs(configData);
+    } catch {
+      toast.error("Failed to load exam configuration");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-    useEffect(() => {
-        fetchAll();
-    }, [fetchAll]);
+  useEffect(() => {
+    void fetchAll();
+  }, [fetchAll]);
 
+  const examTabs: Tab[] = useMemo(
+    () => [
+      {
+        id: "dashboard",
+        label: "Dashboard",
+        icon: <LayoutDashboard className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "exams",
+        label: "Exam Terms",
+        icon: <ClipboardList className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "subjectConfig",
+        label: "Subject Config",
+        icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "grading",
+        label: "Grading System",
+        icon: <Medal className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "rooms",
+        label: "Rooms",
+        icon: <Building2 className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "seatPlan",
+        label: "Seat Plan",
+        icon: <Users className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "examDuties",
+        label: "Duties",
+        icon: <Briefcase className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "paperChecking",
+        label: "Paper Checking",
+        icon: <FileCheck className="size-4" strokeWidth={1.75} />,
+      },
+    ],
+    []
+  );
 
+  return (
+    <div className="space-y-6">
+      <PageHeader icon={ClipboardList} title="Examinations" />
 
-    return (
-        <div className="space-y-6">
-            <PageHeader
-                icon={ClipboardList}
-                title="Examinations"
-                subtitle="Administer examination terms, grading criteria, room allocations, invigilation duties, and seat plans."
-            />
+      <VercelTabs
+        tabs={examTabs}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        className="mb-6"
+      />
 
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-                <div className="w-full overflow-x-auto no-scrollbar">
-                    <TabsList className="w-max md:w-full justify-start">
-                        <TabsTrigger value="dashboard">
-                            <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />
-                            Dashboard
-                        </TabsTrigger>
-                        <TabsTrigger value="exams">
-                            <ClipboardList className="h-4 w-4" strokeWidth={1.5} />
-                            Exam Terms
-                        </TabsTrigger>
-                        <TabsTrigger value="subjectConfig">
-                            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
-                            Subject Config
-                        </TabsTrigger>
-                        <TabsTrigger value="grading">
-                            <Medal className="h-4 w-4" strokeWidth={1.5} />
-                            Grading System
-                        </TabsTrigger>
-                        <TabsTrigger value="rooms">
-                            <Building2 className="h-4 w-4" strokeWidth={1.5} />
-                            Rooms
-                        </TabsTrigger>
-                        <TabsTrigger value="seatPlan">
-                            <Users className="h-4 w-4" strokeWidth={1.5} />
-                            Seat Plan
-                        </TabsTrigger>
-                        <TabsTrigger value="examDuties">
-                            <Briefcase className="h-4 w-4" strokeWidth={1.5} />
-                            Duties
-                        </TabsTrigger>
-                        <TabsTrigger value="paperChecking">
-                            <FileCheck className="h-4 w-4" strokeWidth={1.5} />
-                            Paper Checking
-                        </TabsTrigger>
-                    </TabsList>
-                </div>
+      <div className="space-y-4">
+        {activeTab === "dashboard" && (
+          <ExamDashboardTab
+            exams={exams}
+            loading={loading}
+            onSelectTab={(t) => setActiveTab(t)}
+          />
+        )}
 
-                <TabsContent value="dashboard" className="space-y-4">
-                    {activeTab === "dashboard" && <ExamDashboardTab exams={exams} onSelectTab={(t) => setActiveTab(t)} />}
-                </TabsContent>
+        {activeTab === "exams" && (
+          <ExamTermsTab
+            exams={exams}
+            loading={loading}
+            supabase={supabase}
+            onRefresh={fetchAll}
+          />
+        )}
 
-                <TabsContent value="exams" className="space-y-4">
-                    {activeTab === "exams" && <ExamTermsTab exams={exams} loading={loading} supabase={supabase} onRefresh={fetchAll} />}
-                </TabsContent>
+        {activeTab === "subjectConfig" && (
+          <SubjectConfigTab
+            exams={exams}
+            classes={classes}
+            examConfigs={examConfigs}
+            supabase={supabase}
+            onRefresh={fetchAll}
+          />
+        )}
 
-                <TabsContent value="subjectConfig" className="space-y-4">
-                    {activeTab === "subjectConfig" && (
-                        <SubjectConfigTab
-                            exams={exams}
-                            classes={classes}
-                            examConfigs={examConfigs}
-                            supabase={supabase}
-                            onRefresh={fetchAll}
-                        />
-                    )}
-                </TabsContent>
+        {activeTab === "grading" && (
+          <GradingTab
+            gradingRules={gradingRules}
+            loading={loading}
+            supabase={supabase}
+            onRefresh={fetchAll}
+          />
+        )}
 
-                <TabsContent value="grading" className="space-y-4">
-                    {activeTab === "grading" && <GradingTab gradingRules={gradingRules} loading={loading} supabase={supabase} onRefresh={fetchAll} />}
-                </TabsContent>
+        {activeTab === "rooms" && <RoomsTab />}
 
-                <TabsContent value="rooms" className="space-y-4">
-                    {activeTab === "rooms" && <RoomsTab />}
-                </TabsContent>
+        {activeTab === "seatPlan" && <SeatPlanTab exams={exams} />}
 
-                <TabsContent value="seatPlan" className="space-y-4">
-                    {activeTab === "seatPlan" && <SeatPlanTab exams={exams} />}
-                </TabsContent>
+        {activeTab === "examDuties" && <ExamDutiesTab exams={exams} />}
 
-                <TabsContent value="examDuties" className="space-y-4">
-                    {activeTab === "examDuties" && <ExamDutiesTab exams={exams} />}
-                </TabsContent>
-
-                <TabsContent value="paperChecking" className="space-y-4">
-                    {activeTab === "paperChecking" && <PaperCheckingTab exams={exams} />}
-                </TabsContent>
-            </Tabs>
-        </div>
-    );
+        {activeTab === "paperChecking" && <PaperCheckingTab exams={exams} />}
+      </div>
+    </div>
+  );
 }

@@ -1,30 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FileQuestion, LayoutGrid, ArrowLeft } from "lucide-react";
+import { ArrowLeft, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
-  const router = useRouter();
-
   return (
-    <div className="min-h-[70vh] flex items-center justify-center p-4">
-      <div className="max-w-md w-full text-center space-y-4 bg-surface p-8 rounded-lg border border-border">
-        <div className="text-muted-foreground flex items-center justify-center">
-          <FileQuestion className="w-10 h-10" strokeWidth={1.5} />
+    <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+      <div className="max-w-md w-full text-center space-y-5 bg-card p-8 rounded-2xl border border-border shadow-[var(--shadow-card)]">
+        <div className="inline-flex items-center rounded-full border border-border bg-surface-sunken px-3 py-1 text-xs font-mono font-medium text-text-muted">
+          404 · Not Found
         </div>
-        <div className="space-y-1">
-          <h1 className="text-xl font-serif font-bold text-foreground">Page Not Found</h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            The requested page does not exist or has been moved.
+        <div className="space-y-1.5">
+          <h1 className="text-xl font-semibold text-foreground tracking-[-0.02em]">
+            Page not found
+          </h1>
+          <p className="text-sm text-text-muted leading-relaxed">
+            The requested route does not exist, has moved, or is no longer available.
           </p>
         </div>
-        <div className="pt-2 flex justify-center">
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+          <Button asChild variant="outline" size="default">
+            <Link href="/" className="gap-2">
+              <ArrowLeft className="size-4" strokeWidth={1.75} />
+              Go Home
+            </Link>
+          </Button>
           <Button asChild size="default">
             <Link href="/dashboard" className="gap-2">
-              <LayoutGrid className="w-4 h-4" strokeWidth={1.5} />
-              Return to Dashboard
+              <LayoutGrid className="size-4" strokeWidth={1.75} />
+              Open Dashboard
             </Link>
           </Button>
         </div>

@@ -1,7 +1,14 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
 import { NextResponse } from "next/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { redirect } from "next/navigation";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+
+export interface AssignedClassSection {
+  class_id: string;
+  section_id: string;
+}
 
 /**
  * Dev-only escape hatch: allows unauthenticated requests when explicitly
@@ -9,6 +16,77 @@ import type { Database } from "@/lib/database.types";
  */
 export function isDevAuthDisabled(): boolean {
   return process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
+}
+
+/**
+ * Logs full error details on the server and returns a safe static message
+ * for API responses so internal DB/stack details are never exposed to clients.
+ */
+export function sanitizeApiError(err: unknown, fallback = "Internal server error"): string {
+  if (err !== undefined && err !== null) {
+    console.error("[API Error]", err);
+  }
+  return fallback;
+}
+
+/**
+ * Fetches class_teacher_assignments for a user.
+ * Fails closed: returns empty array + error if query fails.
+ */
+export async function getAssignedClasses(
+  supabase: SupabaseClient<Database>,
+  userId: string
+): Promise<{ data: AssignedClassSection[]; error: PostgrestError | null }> {
+  if (!userId) {
+    return { data: [], error: null };
+  }
+
+  const { data, error } = await supabase
+    .from("class_teacher_assignments")
+    .select("class_id, section_id")
+    .eq("user_id", userId);
+
+  if (error || !data) {
+    return { data: [], error: error ?? null };
+  }
+
+  return {
+    data: data.map((row) => ({
+      class_id: row.class_id,
+      section_id: row.section_id,
+    })),
+    error: null,
+  };
+}
+
+/**
+ * Server Component layout/page guard enforcing authenticated role membership.
+ * Redirects unauthenticated users to /login?next=... and unauthorized users to /dashboard?access=denied.
+ */
+export async function requirePageRole(
+  allowedRoles: readonly string[],
+  loginNextPath: string
+): Promise<void> {
+  if (isDevAuthDisabled()) {
+    return;
+  }
+
+  const ctx = await getAuthenticatedUserContext();
+  if (!ctx.user) {
+    redirect(`/login?next=${encodeURIComponent(loginNextPath)}`);
+  }
+
+  if (!ctx.profile) {
+    redirect("/dashboard?access=denied");
+  }
+
+  if (ctx.role === "super_admin") {
+    return;
+  }
+
+  if (!allowedRoles.includes(ctx.role)) {
+    redirect("/dashboard?access=denied");
+  }
 }
 
 export interface AuthContext {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import {
   TrendingUp,
   TrendingDown,
@@ -21,7 +22,7 @@ import {
   AlertCircle,
   BookOpen,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,8 +44,6 @@ import {
 import type { Exam } from "@/lib/database.types";
 import type {
   LongitudinalGrowthAnalytics,
-  MarginalSubjectTransition,
-  ChronicFailureTransition,
 } from "@/features/reports/analytics/results-analytics-engine";
 
 interface LongitudinalGrowthTabProps {
@@ -69,6 +68,8 @@ export function LongitudinalGrowthTab({
   onPrint,
 }: LongitudinalGrowthTabProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 300);
+  const [rosterPage, setRosterPage] = useState(1);
   const [filterTrajectory, setFilterTrajectory] = useState<"all" | "improved" | "declined" | "unchanged">("all");
   const [sortBy, setSortBy] = useState<"roll" | "delta_desc" | "delta_asc" | "name">("roll");
   const [viewMode, setViewMode] = useState<"roster" | "split" | "marginal" | "deteriorating">("roster");
@@ -100,8 +101,8 @@ export function LongitudinalGrowthTab({
       list = list.filter((s) => s.trajectory === "UNCHANGED");
     }
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
+    if (q) {
       list = list.filter(
         (s) =>
           s.name.toLowerCase().includes(q) ||
@@ -127,26 +128,38 @@ export function LongitudinalGrowthTab({
     }
 
     return sorted;
-  }, [growth, filterTrajectory, searchQuery, sortBy]);
+  }, [growth, filterTrajectory, debouncedSearch, sortBy]);
+
+  const ROSTER_PAGE_SIZE = 50;
+  const totalRosterPages = Math.max(1, Math.ceil(filteredStudents.length / ROSTER_PAGE_SIZE));
+  const currentRosterPage = Math.min(rosterPage, totalRosterPages);
+  const paginatedRosterStudents = useMemo(() => {
+    const start = (currentRosterPage - 1) * ROSTER_PAGE_SIZE;
+    return filteredStudents.slice(start, start + ROSTER_PAGE_SIZE);
+  }, [filteredStudents, currentRosterPage]);
 
   // For split view
   const filteredProgressors = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
     return (growth?.progressors || []).filter(
       (s) =>
-        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.roll.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.sectionName.toLowerCase().includes(searchQuery.toLowerCase())
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.roll.toLowerCase().includes(q) ||
+        s.sectionName.toLowerCase().includes(q)
     );
-  }, [growth?.progressors, searchQuery]);
+  }, [growth?.progressors, debouncedSearch]);
 
   const filteredRegressors = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
     return (growth?.regressors || []).filter(
       (s) =>
-        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.roll.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.sectionName.toLowerCase().includes(searchQuery.toLowerCase())
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.roll.toLowerCase().includes(q) ||
+        s.sectionName.toLowerCase().includes(q)
     );
-  }, [growth?.regressors, searchQuery]);
+  }, [growth?.regressors, debouncedSearch]);
 
   // Filter marginal pass transitions
   const marginalTransitions = marginalAnalytics?.transitions;
@@ -166,8 +179,8 @@ export function LongitudinalGrowthTab({
       list = list.filter((t) => t.subjectId === marginalSubjectFilter);
     }
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
+    if (q) {
       list = list.filter(
         (t) =>
           t.name.toLowerCase().includes(q) ||
@@ -178,7 +191,7 @@ export function LongitudinalGrowthTab({
     }
 
     return list;
-  }, [marginalTransitions, marginalStatusFilter, marginalSubjectFilter, searchQuery]);
+  }, [marginalTransitions, marginalStatusFilter, marginalSubjectFilter, debouncedSearch]);
 
   // Filter chronic/deteriorating failure transitions
   const chronicTransitions = chronicAnalytics?.transitions;
@@ -198,8 +211,8 @@ export function LongitudinalGrowthTab({
       list = list.filter((t) => t.subjectId === chronicSubjectFilter);
     }
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
+    if (q) {
       list = list.filter(
         (t) =>
           t.name.toLowerCase().includes(q) ||
@@ -210,7 +223,7 @@ export function LongitudinalGrowthTab({
     }
 
     return list;
-  }, [chronicTransitions, chronicStatusFilter, chronicSubjectFilter, searchQuery]);
+  }, [chronicTransitions, chronicStatusFilter, chronicSubjectFilter, debouncedSearch]);
 
   const totalCount = growth?.allStudents?.length || 0;
 
@@ -301,7 +314,7 @@ export function LongitudinalGrowthTab({
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span
-                    className={`text-2xl font-bold font-mono ${
+                    className={`kpi-value text-2xl font-bold font-mono ${
                       growth.averageGpaDelta >= 0
                         ? "text-emerald-600 dark:text-emerald-400"
                         : "text-rose-600 dark:text-rose-400"
@@ -334,7 +347,7 @@ export function LongitudinalGrowthTab({
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                     {growth.improvedCount}
                   </span>
                   <span className="text-xs text-muted-foreground">of {totalCount}</span>
@@ -360,7 +373,7 @@ export function LongitudinalGrowthTab({
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                  <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
                     {growth.declinedCount}
                   </span>
                   <span className="text-xs text-muted-foreground">of {totalCount}</span>
@@ -386,7 +399,7 @@ export function LongitudinalGrowthTab({
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold font-mono text-foreground">
+                  <span className="kpi-value text-2xl font-bold font-mono text-foreground">
                     {growth.unchangedCount}
                   </span>
                   <span className="text-xs text-muted-foreground">of {totalCount}</span>
@@ -422,9 +435,9 @@ export function LongitudinalGrowthTab({
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    <strong className="text-emerald-600 dark:text-emerald-400">{marginalAnalytics.improvedCount}</strong> improved to solid pass,{" "}
-                    <strong className="text-amber-600 dark:text-amber-400">{marginalAnalytics.retainedCount}</strong> remained marginal, and{" "}
-                    <strong className="text-rose-600 dark:text-rose-400">{marginalAnalytics.regressedCount}</strong> deteriorated to fail in {growth.comparativeExamName || "Target"}.
+                    <strong className="text-emerald-600">{marginalAnalytics.improvedCount}</strong> improved to solid pass,{" "}
+                    <strong className="text-amber-600">{marginalAnalytics.retainedCount}</strong> remained marginal, and{" "}
+                    <strong className="text-rose-600">{marginalAnalytics.regressedCount}</strong> deteriorated to fail in {growth.comparativeExamName || "Target"}.
                   </p>
                 </div>
               </div>
@@ -443,12 +456,12 @@ export function LongitudinalGrowthTab({
               onClick={() => setViewMode("deteriorating")}
               className={`rounded-lg border p-4 cursor-pointer transition-all shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 viewMode === "deteriorating"
-                  ? "border-rose-500 bg-rose-500/10 dark:bg-rose-950/30 ring-1 ring-rose-500/30"
+                  ? "border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/30"
                   : "border-rose-500/30 bg-rose-500/5 hover:border-rose-500/50 hover:bg-rose-500/10"
               }`}
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-md bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-md bg-rose-500/20 text-rose-600 flex items-center justify-center shrink-0">
                   <AlertCircle className="w-4 h-4" />
                 </div>
                 <div>
@@ -456,7 +469,7 @@ export function LongitudinalGrowthTab({
                     <h4 className="text-sm font-bold text-foreground">
                       Deteriorating Subject Failures ({chronicAnalytics.deterioratedCount} Cases with Decreased Score in {growth.comparativeExamName || "Target"})
                     </h4>
-                    <Badge variant="outline" className="text-[10px] border-rose-500/40 text-rose-600 dark:text-rose-400 bg-rose-500/10 font-bold">
+                    <Badge variant="outline" className="text-[10px] border-rose-500/40 text-rose-600 bg-rose-500/10 font-bold">
                       Urgent Remedial Focus
                     </Badge>
                   </div>
@@ -720,9 +733,6 @@ export function LongitudinalGrowthTab({
                       <Users className="w-4 h-4 text-primary" />
                       Cohort Longitudinal Progress Roster ({filteredStudents.length})
                     </CardTitle>
-                    <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                      All students sorted numerically by Roll showing performance change from {growth.baselineExamName || "Baseline"} to {growth.comparativeExamName || "Current"}.
-                    </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="text-xs font-mono font-bold">
@@ -754,8 +764,8 @@ export function LongitudinalGrowthTab({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredStudents.length > 0 ? (
-                      filteredStudents.map((st) => {
+                    {paginatedRosterStudents.length > 0 ? (
+                      paginatedRosterStudents.map((st) => {
                         const isImproved = st.trajectory === "IMPROVED";
                         const isDeclined = st.trajectory === "DECLINED";
 
@@ -864,6 +874,43 @@ export function LongitudinalGrowthTab({
                     )}
                   </TableBody>
                 </Table>
+                {totalRosterPages > 1 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-muted/20 text-xs text-muted-foreground">
+                    <span className="tabular-nums">
+                      Showing{" "}
+                      <strong className="text-foreground">
+                        {(currentRosterPage - 1) * ROSTER_PAGE_SIZE + 1}–
+                        {Math.min(currentRosterPage * ROSTER_PAGE_SIZE, filteredStudents.length)}
+                      </strong>{" "}
+                      of <strong className="text-foreground">{filteredStudents.length}</strong> students
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 px-3 text-xs"
+                        disabled={currentRosterPage <= 1}
+                        onClick={() => setRosterPage((p) => Math.max(1, p - 1))}
+                      >
+                        Previous
+                      </Button>
+                      <span className="font-mono tabular-nums px-2 text-foreground font-semibold">
+                        Page {currentRosterPage} / {totalRosterPages}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 px-3 text-xs"
+                        disabled={currentRosterPage >= totalRosterPages}
+                        onClick={() => setRosterPage((p) => Math.min(totalRosterPages, p + 1))}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
@@ -1009,7 +1056,7 @@ export function LongitudinalGrowthTab({
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-foreground">
+                        <span className="kpi-value text-2xl font-bold font-mono text-foreground">
                           {marginalAnalytics.totalMarginalCases}
                         </span>
                         <span className="text-xs text-muted-foreground">subject cases</span>
@@ -1032,7 +1079,7 @@ export function LongitudinalGrowthTab({
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                        <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                           {marginalAnalytics.improvedCount}
                         </span>
                         <span className="text-xs text-muted-foreground">
@@ -1057,7 +1104,7 @@ export function LongitudinalGrowthTab({
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                        <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
                           {marginalAnalytics.retainedCount}
                         </span>
                         <span className="text-xs text-muted-foreground">
@@ -1082,7 +1129,7 @@ export function LongitudinalGrowthTab({
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                        <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
                           {marginalAnalytics.regressedCount}
                         </span>
                         <span className="text-xs text-muted-foreground">
@@ -1106,9 +1153,6 @@ export function LongitudinalGrowthTab({
                         <Target className="w-4 h-4 text-amber-500" />
                         Marginal-Pass Student Subject Progression Roster ({filteredMarginalTransitions.length} Records)
                       </CardTitle>
-                      <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                        Students who passed with marginal marks in {growth.baselineExamName || "earlier term"} and their subsequent performance in {growth.comparativeExamName || "target term"}.
-                      </CardDescription>
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-xs font-mono font-semibold border-border">
@@ -1278,7 +1322,7 @@ export function LongitudinalGrowthTab({
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                      <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
                         {chronicAnalytics.deterioratedCount}
                       </span>
                       <span className="text-xs text-muted-foreground">
@@ -1303,7 +1347,7 @@ export function LongitudinalGrowthTab({
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                      <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
                         {chronicAnalytics.improvedFailCount}
                       </span>
                       <span className="text-xs text-muted-foreground">
@@ -1328,7 +1372,7 @@ export function LongitudinalGrowthTab({
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                      <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                         {chronicAnalytics.recoveredCount}
                       </span>
                       <span className="text-xs text-muted-foreground">
@@ -1353,7 +1397,7 @@ export function LongitudinalGrowthTab({
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl font-bold font-mono text-foreground">
+                      <span className="kpi-value text-2xl font-bold font-mono text-foreground">
                         {chronicAnalytics.totalBaselineFailures}
                       </span>
                       <span className="text-xs text-muted-foreground">Total occurrences</span>
@@ -1374,9 +1418,6 @@ export function LongitudinalGrowthTab({
                         <AlertCircle className="w-4 h-4 text-rose-500" />
                         Persistent Failure Progression & Trajectory Roster ({filteredChronicTransitions.length} Records)
                       </CardTitle>
-                      <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                        Students who failed in {growth.baselineExamName || "earlier term"} and their subsequent performance in {growth.comparativeExamName || "target term"}.
-                      </CardDescription>
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-xs font-mono font-semibold border-border text-rose-600 dark:text-rose-400">

@@ -109,19 +109,30 @@ export class MockSandboxGateway {
     };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async verifyWebhook(payload: Record<string, any>): Promise<WebhookValidationResult> {
-    const isSuccess = payload.status !== "failed" && payload.status !== "cancelled";
+  async verifyWebhook(payload: Record<string, unknown>): Promise<WebhookValidationResult> {
+    const statusStr = typeof payload.status === "string" ? payload.status : "";
+    const isSuccess = statusStr !== "failed" && statusStr !== "cancelled";
+    const eventId = typeof payload.event_id === "string" ? payload.event_id : `evt_${Date.now()}`;
+    const eventType = typeof payload.event_type === "string" ? payload.event_type : "PAYMENT_SUCCESS";
+    const orderId = typeof payload.order_id === "string" ? payload.order_id : undefined;
+    const trxId = typeof payload.trx_id === "string" ? payload.trx_id : `TRX_${Date.now().toString().slice(-6)}`;
+    const amountVal =
+      typeof payload.amount === "number"
+        ? payload.amount
+        : typeof payload.amount === "string" && payload.amount.trim() !== ""
+          ? parseFloat(payload.amount)
+          : undefined;
+    const currency = typeof payload.currency === "string" ? payload.currency : "BDT";
 
     return {
       is_valid: true,
-      event_id: payload.event_id || `evt_${Date.now()}`,
-      event_type: payload.event_type || "PAYMENT_SUCCESS",
-      order_id: payload.order_id,
-      gateway_transaction_id: payload.trx_id || `TRX_${Date.now().toString().slice(-6)}`,
+      event_id: eventId,
+      event_type: eventType,
+      order_id: orderId,
+      gateway_transaction_id: trxId,
       status: isSuccess ? "SUCCESS" : "FAILED",
-      amount: payload.amount ? parseFloat(payload.amount) : undefined,
-      currency: payload.currency || "BDT",
+      amount: amountVal,
+      currency,
       raw_payload: payload,
     };
   }

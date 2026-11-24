@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual, createHash } from "crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { isDevAuthDisabled } from "@/lib/api-auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isDevAuthDisabled, sanitizeApiError } from "@/lib/api-auth";
+import { getValidatedEnv } from "@/lib/env";
+import type { Database } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
+
+const SYNC_CONCURRENCY = 5;
 
 interface SheetConfigRecord {
     id: string;
@@ -19,6 +25,17 @@ interface StudentGroupRecord {
     group_name: string | null;
 }
 
+interface SyncResultItem {
+    config_id: string;
+    success: boolean;
+    count?: number;
+    error?: string;
+}
+
+interface GoogleSheetValuesResponse {
+    values?: string[][];
+}
+
 function normRoll(r: string): string {
     return (r || "").toString().trim().replace(/^0+/, "") || "0";
 }
@@ -29,12 +46,120 @@ function normalizeGroupName(val: string): string | null {
 
     if (s === "science") return "Science";
     if (s === "arts" || s === "humanities") return "Arts";
-    if (
-        s === "commerce" ||
-        s === "business"
-    ) return "Commerce";
+    if (s === "commerce" || s === "business") return "Commerce";
 
     return null;
+}
+
+async function syncSingleSheetConfig(
+    supabase: SupabaseClient<Database>,
+    config: SheetConfigRecord,
+    apiKey: string
+): Promise<SyncResultItem> {
+    try {
+        const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(config.sheet_id)}/values/${encodeURIComponent(config.sheet_range)}?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+            signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) {
+            return {
+                config_id: config.id,
+                success: false,
+                error: `Failed to fetch Google Sheet: status ${res.status}`,
+            };
+        }
+
+        const json = (await res.json()) as GoogleSheetValuesResponse;
+        const rows: string[][] = json.values || [];
+        if (rows.length < 2) {
+            return { config_id: config.id, success: false, error: "No data rows found" };
+        }
+
+        const headers = rows[0].map((h) => h.toLowerCase().trim());
+        const rollIdx = headers.findIndex((h) => h === "roll");
+        const nameIdx = headers.findIndex((h) => h === "name" || h === "student name");
+        const grpIdx = headers.findIndex(
+            (h) => h === "group" || h === "group_name" || h === "group name"
+        );
+
+        if (rollIdx < 0 || nameIdx < 0) {
+            return {
+                config_id: config.id,
+                success: false,
+                error: "Missing 'roll' or 'name' columns in headers",
+            };
+        }
+
+        // Fetch existing groups for this section to preserve them
+        const { data: rawExistingStudents } = await supabase
+            .from("students")
+            .select("roll, group_name")
+            .eq("class_id", config.class_id)
+            .eq("section_id", config.section_id);
+
+        const existingStudents = (rawExistingStudents || []) as StudentGroupRecord[];
+        const existingGroups = new Map<string, string | null>(
+            existingStudents.map((s) => [normRoll(s.roll), s.group_name])
+        );
+
+        const toUpsertMap = new Map<
+            string,
+            {
+                class_id: string;
+                section_id: string;
+                roll: string;
+                name: string;
+                group_name: string | null;
+            }
+        >();
+
+        for (let i = 1; i < rows.length; i++) {
+            const rawRoll = (rows[i][rollIdx] || "").toString().trim();
+            const name = (rows[i][nameIdx] || "").toString().trim();
+
+            if (!rawRoll || !name) continue;
+
+            let group_name: string | null = null;
+            if (grpIdx >= 0 && rows[i][grpIdx]) {
+                group_name = normalizeGroupName(rows[i][grpIdx]);
+            }
+
+            if (!group_name && existingGroups.has(normRoll(rawRoll))) {
+                group_name = existingGroups.get(normRoll(rawRoll)) || null;
+            }
+
+            toUpsertMap.set(normRoll(rawRoll), {
+                class_id: config.class_id,
+                section_id: config.section_id,
+                roll: rawRoll,
+                name,
+                group_name,
+            });
+        }
+
+        const toUpsert = Array.from(toUpsertMap.values());
+
+        if (toUpsert.length === 0) {
+            return { config_id: config.id, success: true, count: 0 };
+        }
+
+        const { error } = await supabase
+            .from("students")
+            .upsert(toUpsert, { onConflict: "class_id,section_id,roll" });
+
+        if (error) {
+            return {
+                config_id: config.id,
+                success: false,
+                error: `Database upsert error: ${error.message}`,
+            };
+        }
+
+        return { config_id: config.id, success: true, count: toUpsert.length };
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Internal error";
+        return { config_id: config.id, success: false, error: message };
+    }
 }
 
 export async function GET(req: NextRequest) {
@@ -49,8 +174,6 @@ export async function GET(req: NextRequest) {
     const querySecret = process.env.NODE_ENV !== "production" ? searchParams.get("secret") : null;
     const providedSecret = bearerSecret || headerSecret || querySecret;
 
-    const supabase = await createServerSupabaseClient();
-
     if (process.env.CRON_SECRET) {
         // Constant-time comparison to prevent timing attacks.
         const a = createHash("sha256").update(providedSecret || "").digest();
@@ -59,20 +182,33 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
         }
     } else if (!isDevAuthDisabled()) {
-        const { data: { user } } = await supabase.auth.getUser();
+        const sessionClient = await createServerSupabaseClient();
+        const {
+            data: { user },
+        } = await sessionClient.auth.getUser();
         if (!user) {
-            return NextResponse.json({ success: false, error: "Unauthorized - CRON_SECRET or Admin session required" }, { status: 401 });
+            return NextResponse.json(
+                { success: false, error: "Unauthorized - CRON_SECRET or Admin session required" },
+                { status: 401 }
+            );
         }
-        const { data: profile } = await supabase
+        const { data: profile } = await sessionClient
             .from("profiles")
             .select("role")
             .eq("id", user.id)
             .maybeSingle();
 
         if (profile?.role !== "super_admin" && profile?.role !== "admin") {
-            return NextResponse.json({ success: false, error: "Forbidden - Admin role required" }, { status: 403 });
+            return NextResponse.json(
+                { success: false, error: "Forbidden - Admin role required" },
+                { status: 403 }
+            );
         }
     }
+
+    // After verifying CRON_SECRET / admin authorization, use createAdminClient() so RLS
+    // does not block server-to-server cron syncs without a user session.
+    const supabase = createAdminClient();
 
     try {
         // Fetch all student sheet configurations
@@ -82,111 +218,64 @@ export async function GET(req: NextRequest) {
             .eq("type", "students");
 
         if (configError) {
-            return NextResponse.json({ success: false, error: configError.message }, { status: 500 });
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(configError, "Failed to load sheet configurations") },
+                { status: 500 }
+            );
         }
 
-        const configs = (rawConfigs || []) as SheetConfigRecord[];
+        const configs = (rawConfigs || []) as unknown as SheetConfigRecord[];
 
         if (configs.length === 0) {
-            return NextResponse.json({ success: true, message: "No active sheet configurations found" });
+            return NextResponse.json({
+                success: true,
+                message: "No active sheet configurations found",
+            });
         }
 
-        const apiKey = process.env.GOOGLE_SHEETS_API_KEY;
+        const apiKey = getValidatedEnv().GOOGLE_SHEETS_API_KEY;
         if (!apiKey) {
-            return NextResponse.json({ success: false, error: "GOOGLE_SHEETS_API_KEY is not configured" }, { status: 500 });
+            return NextResponse.json(
+                { success: false, error: "GOOGLE_SHEETS_API_KEY is not configured" },
+                { status: 500 }
+            );
         }
 
         let totalUpserted = 0;
-        const syncResults: { config_id: string; success: boolean; count?: number; error?: string }[] = [];
+        const syncResults: SyncResultItem[] = [];
 
-        for (const config of configs) {
-            try {
-                // Fetch sheet data
-                const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(config.sheet_id)}/values/${encodeURIComponent(config.sheet_range)}?key=${apiKey}`;
-                const res = await fetch(url);
-                if (!res.ok) {
-                    syncResults.push({ config_id: config.id, success: false, error: `Failed to fetch Google Sheet: status ${res.status}` });
-                    continue;
-                }
+        // Bounded concurrency (batches of 5) using Promise.allSettled
+        for (let i = 0; i < configs.length; i += SYNC_CONCURRENCY) {
+            const batch = configs.slice(i, i + SYNC_CONCURRENCY);
+            const outcomes = await Promise.allSettled(
+                batch.map((config) => syncSingleSheetConfig(supabase, config, apiKey))
+            );
 
-                const json = await res.json();
-                const rows: string[][] = json.values || [];
-                if (rows.length < 2) {
-                    syncResults.push({ config_id: config.id, success: false, error: "No data rows found" });
-                    continue;
-                }
-
-                const headers = rows[0].map((h: string) => h.toLowerCase().trim());
-                const rollIdx = headers.findIndex((h) => h === "roll");
-                const nameIdx = headers.findIndex((h) => h === "name" || h === "student name");
-                const grpIdx = headers.findIndex((h) => h === "group" || h === "group_name" || h === "group name");
-
-                if (rollIdx < 0 || nameIdx < 0) {
-                    syncResults.push({ config_id: config.id, success: false, error: "Missing 'roll' or 'name' columns in headers" });
-                    continue;
-                }
-
-                // Fetch existing groups for this section to maintain them
-                const { data: rawExistingStudents } = await supabase
-                    .from("students")
-                    .select("roll, group_name")
-                    .eq("class_id", config.class_id)
-                    .eq("section_id", config.section_id);
-
-                const existingStudents = (rawExistingStudents || []) as StudentGroupRecord[];
-                const existingGroups = new Map<string, string | null>(
-                    existingStudents.map((s) => [normRoll(s.roll), s.group_name])
-                );
-
-                const toUpsertMap = new Map<string, { class_id: string; section_id: string; roll: string; name: string; group_name: string | null }>();
-
-                for (let i = 1; i < rows.length; i++) {
-                    const rawRoll = (rows[i][rollIdx] || "").toString().trim();
-                    const name = (rows[i][nameIdx] || "").toString().trim();
-
-                    if (!rawRoll || !name) continue;
-
-                    let group_name: string | null = null;
-                    if (grpIdx >= 0 && rows[i][grpIdx]) {
-                        group_name = normalizeGroupName(rows[i][grpIdx]);
+            outcomes.forEach((outcome, idx) => {
+                const config = batch[idx];
+                if (outcome.status === "fulfilled") {
+                    const item = outcome.value;
+                    syncResults.push(item);
+                    if (item.success && item.count) {
+                        totalUpserted += item.count;
                     }
-
-                    if (!group_name && existingGroups.has(normRoll(rawRoll))) {
-                        group_name = existingGroups.get(normRoll(rawRoll)) || null;
-                    }
-
-                    toUpsertMap.set(normRoll(rawRoll), {
-                        class_id: config.class_id,
-                        section_id: config.section_id,
-                        roll: rawRoll,
-                        name,
-                        group_name,
-                    });
+                } else {
+                    const message =
+                        outcome.reason instanceof Error ? outcome.reason.message : "Internal error";
+                    syncResults.push({ config_id: config.id, success: false, error: message });
                 }
-
-                const toUpsert = Array.from(toUpsertMap.values());
-
-                if (toUpsert.length > 0) {
-                    const { error } = await supabase
-                        .from("students")
-                        .upsert(toUpsert, { onConflict: "class_id,section_id,roll" });
-
-                    if (error) {
-                        syncResults.push({ config_id: config.id, success: false, error: `Database upsert error: ${error.message}` });
-                    } else {
-                        syncResults.push({ config_id: config.id, success: true, count: toUpsert.length });
-                        totalUpserted += toUpsert.length;
-                    }
-                }
-            } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : "Internal error";
-                syncResults.push({ config_id: config.id, success: false, error: message });
-            }
+            });
         }
 
-        return NextResponse.json({ success: true, total_upserted: totalUpserted, results: syncResults });
+        return NextResponse.json({
+            success: true,
+            total_upserted: totalUpserted,
+            results: syncResults,
+        });
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal error") },
+            { status: 500 }
+        );
     }
 }

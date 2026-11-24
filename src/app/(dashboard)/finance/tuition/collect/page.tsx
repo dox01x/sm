@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { printHtml } from '@/lib/print-utils';
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,10 +19,19 @@ import {
   Ban, ShieldAlert 
 } from "lucide-react";
 import { formatTaka, getMonthName, roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
+import { getDhakaYearMonth } from '@/lib/date-utils';
+import { matchesClassName } from '@/lib/class-normalization';
 import PrintReceipt from '@/components/finance/PrintReceipt';
 import { generateTuitionReceiptHtml, ReceiptFormat } from '@/lib/finance-receipt-template';
 import { generateIdempotencyKey } from '@/lib/payment/idempotency';
-import { computeStudentPaymentSummary, isMonthlyFee, isPerExamFee } from '@/lib/finance/due-calculator';
+import {
+  computeStudentPaymentSummary,
+  isMonthlyFee,
+  isPerExamFee,
+  type PaymentRecord,
+} from '@/lib/finance/due-calculator';
+import type { Database } from '@/lib/database.types';
+import type { FeeDetailItem, PaymentStatus, TuitionReceiptData } from '@/types/finance';
 
 type FeeItem = {
   type: string;
@@ -31,31 +40,115 @@ type FeeItem = {
   selected: boolean;
 };
 
+type ClassOption = Pick<Database['public']['Tables']['classes']['Row'], 'id' | 'name'>;
+type SectionOption = Pick<Database['public']['Tables']['sections']['Row'], 'id' | 'name'>;
+type StudentDropdownOption = Pick<
+  Database['public']['Tables']['students']['Row'],
+  'id' | 'name' | 'roll' | 'student_id'
+>;
+type ExamOption = Pick<
+  Database['public']['Tables']['exams']['Row'],
+  'id' | 'name' | 'exam_type' | 'term'
+>;
+type TuitionPaymentRow = Database['public']['Tables']['tuition_payments']['Row'];
+
+interface SchoolHeaderInfo {
+  name: string;
+  address: string;
+  phone: string;
+  email?: string;
+  established_year?: string | number;
+  logo_url?: string;
+  website?: string;
+  principal_name?: string;
+}
+
+interface SelectedStudentDetail {
+  id: string;
+  name: string;
+  class_id: string;
+  section_id: string;
+  roll: string;
+  student_id: string | null;
+  classes: { name: string } | { name: string }[] | null;
+  sections: { name: string } | { name: string }[] | null;
+}
+
+interface CollectPaymentApiResponse {
+  success?: boolean;
+  error?: string;
+  data?: {
+    receipt_number: string;
+    fee_type: string;
+    amount_due: number;
+    discount: number;
+    fine: number;
+    amount_paid: number;
+    payment_date?: string;
+    status?: PaymentStatus;
+    collected_by?: string;
+  };
+}
+
+function getJoinedName(rel: { name: string } | { name: string }[] | null | undefined): string {
+  if (!rel) return '';
+  return Array.isArray(rel) ? (rel[0]?.name ?? '') : (rel.name ?? '');
+}
+
+function parseFeeDetails(raw: unknown): FeeDetailItem[] | undefined {
+  return Array.isArray(raw) ? (raw as FeeDetailItem[]) : undefined;
+}
+
+function toPaymentRecord(row: TuitionPaymentRow): PaymentRecord {
+  return {
+    id: row.id,
+    student_id: row.student_id ?? undefined,
+    year: row.year,
+    month: row.month,
+    fee_type: row.fee_type,
+    payment_date: row.payment_date,
+    amount_due: row.amount_due,
+    amount_paid: row.amount_paid,
+    fine: row.fine,
+    discount: row.discount,
+    status: row.status,
+    note: row.note,
+    void_reason: row.void_reason,
+    fee_details: parseFeeDetails(row.fee_details) ?? null,
+  };
+}
+
+function sortStudentsByRoll(list: StudentDropdownOption[]): StudentDropdownOption[] {
+  return [...list].sort((a, b) => {
+    const na = parseInt(a.roll, 10);
+    const nb = parseInt(b.roll, 10);
+    if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+    return (a.roll || '').localeCompare(b.roll || '');
+  });
+}
+
 export default function CollectTuitionPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   // Search
   const [searchId, setSearchId] = useState('');
   const [searching, setSearching] = useState(false);
 
   // Student
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [student, setStudent] = useState<any>(null);
+  const [student, setStudent] = useState<SelectedStudentDetail | null>(null);
 
   // Class/Section/Student dropdown
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [classes, setClasses] = useState<any[]>([]);
+  const [classes, setClasses] = useState<ClassOption[]>([]);
   const [selectedClassId, setSelectedClassId] = useState('');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [sections, setSections] = useState<any[]>([]);
+  const [sections, setSections] = useState<SectionOption[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState('');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [studentsList, setStudentsList] = useState<any[]>([]);
+  const [studentsList, setStudentsList] = useState<StudentDropdownOption[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState('');
 
   // Billing
-  const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
+  const dhakaNow = useMemo(() => getDhakaYearMonth(), []);
+  const currentYear = dhakaNow.year;
+  const currentMonth = dhakaNow.month;
   const [fees, setFees] = useState<FeeItem[]>([]);
   const [paymentYear, setPaymentYear] = useState(currentYear.toString());
   const [paymentMonths, setPaymentMonths] = useState<string[]>([currentMonth.toString()]);
@@ -66,8 +159,7 @@ export default function CollectTuitionPage() {
   const [lateFineStr, setLateFineStr] = useState('');
 
   // Smart states
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [pastPayments, setPastPayments] = useState<any[]>([]);
+  const [pastPayments, setPastPayments] = useState<TuitionPaymentRow[]>([]);
   const [paidMonths, setPaidMonths] = useState<number[]>([]);
   const [partiallyPaidMonths, setPartiallyPaidMonths] = useState<Record<number, { paid: number; scheduled: number }>>({});
   const [paidYearlyFees, setPaidYearlyFees] = useState<string[]>([]);
@@ -76,47 +168,84 @@ export default function CollectTuitionPage() {
   const [arrearsToPayStr, setArrearsToPayStr] = useState('');
 
   // Exam selection for per-exam fees
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [examList, setExamList] = useState<any[]>([]);
+  const [examList, setExamList] = useState<ExamOption[]>([]);
   const [selectedExamForFee, setSelectedExamForFee] = useState<Record<string, string[]>>({});
 
   // Submit & Print
   const [submitting, setSubmitting] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [lastReceipt, setLastReceipt] = useState<any>(null);
+  const [lastReceipt, setLastReceipt] = useState<TuitionReceiptData | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
   const [receiptFormat, setReceiptFormat] = useState<ReceiptFormat>('standard');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [schoolInfo, setSchoolInfo] = useState<any>(null);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
+  const [initDone, setInitDone] = useState(false);
+  const didAutoLoadRef = useRef(false);
 
   // Voiding Dialog State
   const [voidDialogOpen, setVoidDialogOpen] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [paymentToVoid, setPaymentToVoid] = useState<any>(null);
+  const [paymentToVoid, setPaymentToVoid] = useState<TuitionPaymentRow | null>(null);
   const [voidReason, setVoidReason] = useState('');
   const [voiding, setVoiding] = useState(false);
 
+  const resetBilling = useCallback(() => {
+    setStudent(null);
+    setFees([]);
+    setDiscount('0');
+    setAmountPaidStr('');
+    setArrearsToPayStr('');
+    setPastPayments([]);
+    setNote('');
+    setLateFineStr('');
+    setSelectedExamForFee({});
+    setLastReceipt(null);
+    setShowReceipt(false);
+  }, []);
+
   // ──────────────────────── Init ────────────────────────
   useEffect(() => {
+    let cancelled = false;
     const init = async () => {
-      const [classRes, schoolRes, examRes] = await Promise.all([
-        supabase.from('classes').select('id, name').order('numeric_value', { ascending: true }),
-        supabase.from('school_info').select('name, address, phone, logo_url').limit(1).maybeSingle(),
-        supabase.from('exams').select('id, name, exam_type, term').order('term').order('exam_type')
-      ]);
-      if (classRes.data) setClasses(classRes.data);
-      if (schoolRes.data) setSchoolInfo(schoolRes.data);
-      if (examRes.data) setExamList(examRes.data);
+      try {
+        const [classRes, schoolRes, examRes] = await Promise.all([
+          supabase.from('classes').select('id, name').order('numeric_value', { ascending: true }),
+          supabase.from('school_info').select('name, address, phone, email, established_year, logo_url, website, principal_name').limit(1).maybeSingle(),
+          supabase.from('exams').select('id, name, exam_type, term').order('term').order('exam_type')
+        ]);
+        if (cancelled) return;
+        if (classRes.data) setClasses(classRes.data);
+        if (schoolRes.data) {
+          setSchoolInfo({
+            name: schoolRes.data.name,
+            address: schoolRes.data.address,
+            phone: schoolRes.data.phone,
+            email: schoolRes.data.email || undefined,
+            established_year: schoolRes.data.established_year || undefined,
+            logo_url: schoolRes.data.logo_url || undefined,
+            website: schoolRes.data.website || undefined,
+            principal_name: schoolRes.data.principal_name || undefined,
+          });
+        }
+        if (examRes.data) setExamList(examRes.data);
+      } finally {
+        if (!cancelled) {
+          setInitDone(true);
+        }
+      }
     };
-    init();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase]);
 
   // ──────────────────────── Compute paid months & arrears ────────────────────────
   useEffect(() => {
     const yr = parseInt(paymentYear, 10);
     const tuitionFeeRate = fees.find(f => isMonthlyFee(f.type))?.amount || 0;
-    const summary = computeStudentPaymentSummary(pastPayments, tuitionFeeRate, yr);
+    const summary = computeStudentPaymentSummary(
+      pastPayments.map(toPaymentRecord),
+      tuitionFeeRate,
+      yr
+    );
 
     setPaidMonths(summary.paidMonths);
     setPartiallyPaidMonths(summary.partiallyPaidMonths);
@@ -140,59 +269,16 @@ export default function CollectTuitionPage() {
     });
   }, [paidMonths]);
 
-  // ──────────────────────── Class/Section handlers ────────────────────────
-  const handleClassChange = async (classId: string) => {
-    setSelectedClassId(classId);
-    setSelectedSectionId('');
-    setSelectedStudentId('');
-    setStudentsList([]);
-    resetBilling();
-
-    const [secRes, stuRes] = await Promise.all([
-      supabase.from('sections').select('id, name').eq('class_id', classId),
-      supabase.from('students').select('id, name, roll, student_id').eq('class_id', classId).order('roll')
-    ]);
-    if (secRes.data) setSections(secRes.data);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if (stuRes.data) setStudentsList([...stuRes.data].sort((a: any, b: any) => {
-      const na = parseInt(a.roll, 10), nb = parseInt(b.roll, 10);
-      if (!isNaN(na) && !isNaN(nb)) return na - nb;
-      return (a.roll || '').localeCompare(b.roll || '');
-    }));
-  };
-
-  const handleSectionChange = async (sectionId: string) => {
-    setSelectedSectionId(sectionId);
-    setSelectedStudentId('');
-    resetBilling();
-
-    let query = supabase.from('students').select('id, name, roll, student_id').eq('class_id', selectedClassId);
-    if (sectionId !== 'all') {
-      if (sectionId === 'none') query = query.is('section_id', null);
-      else query = query.eq('section_id', sectionId);
-    }
-    const { data } = await query.order('roll');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if (data) setStudentsList([...data].sort((a: any, b: any) => {
-      const na = parseInt(a.roll, 10), nb = parseInt(b.roll, 10);
-      if (!isNaN(na) && !isNaN(nb)) return na - nb;
-      return (a.roll || '').localeCompare(b.roll || '');
-    }));
-  };
-
-  const handleStudentDropdownChange = (studentId: string) => {
-    setSelectedStudentId(studentId);
-    loadStudentData(studentId, true);
-  };
-
   // ──────────────────────── Load student data ────────────────────────
-  const loadStudentData = async (queryVal: string, isUUID: boolean) => {
+  const loadStudentData = useCallback(async (queryVal: string, isUUID: boolean) => {
     if (!queryVal.trim()) return;
     setSearching(true);
     resetBilling();
 
     try {
-      let query = supabase.from('students').select('id, name, class_id, section_id, roll, student_id, classes(name), sections(name)');
+      let query = supabase
+        .from('students')
+        .select('id, name, class_id, section_id, roll, student_id, classes(name), sections(name)');
 
       if (isUUID || (queryVal.length > 20 && queryVal.includes('-'))) {
         query = query.eq('id', queryVal.trim());
@@ -213,21 +299,28 @@ export default function CollectTuitionPage() {
         return;
       }
 
-      setStudent(data);
+      const studentDetail: SelectedStudentDetail = data as SelectedStudentDetail;
+      setStudent(studentDetail);
 
       // Load fee structure for this class
-      const className = (data.classes as { name?: string })?.name;
+      const className = getJoinedName(studentDetail.classes);
       if (className) {
-        const { data: structs } = await supabase
+        const { data: allStructs } = await supabase
           .from('fee_structure')
-          .select('fee_type, amount')
-          .eq('class_name', className)
+          .select('class_name, fee_type, amount')
           .eq('academic_year', currentYear.toString())
           .eq('is_active', true);
 
-        if (structs && structs.length > 0) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          setFees(structs.map((s: any) => ({
+        const exactStructs = (allStructs || []).filter(
+          (s) => s.class_name.trim().toLowerCase() === className.trim().toLowerCase()
+        );
+        const structs =
+          exactStructs.length > 0
+            ? exactStructs
+            : (allStructs || []).filter((s) => matchesClassName(s.class_name, className));
+
+        if (structs.length > 0) {
+          setFees(structs.map((s) => ({
             type: s.fee_type,
             amount: Number(s.amount),
             label: s.fee_type.charAt(0).toUpperCase() + s.fee_type.slice(1).replace('_', ' ') + ' Fee',
@@ -252,7 +345,7 @@ export default function CollectTuitionPage() {
       const { data: past, error: pastError } = await supabase
         .from('tuition_payments')
         .select('*')
-        .eq('student_id', data.id)
+        .eq('student_id', studentDetail.id)
         .order('payment_date', { ascending: false });
 
       if (pastError) {
@@ -260,48 +353,67 @@ export default function CollectTuitionPage() {
       }
 
       setPastPayments(past || []);
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Student load error:', err);
-      toast.error(err?.message || "Error loading student data");
+      toast.error(err instanceof Error ? err.message : "Error loading student data");
     } finally {
       setSearching(false);
     }
+  }, [supabase, currentYear, resetBilling]);
+
+  // ──────────────────────── Auto-load from URL (after init completes) ────────────────────────
+  useEffect(() => {
+    if (!initDone || didAutoLoadRef.current || typeof window === 'undefined') return;
+    didAutoLoadRef.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const sid = params.get('student_id');
+    if (sid) {
+      setSearchId(sid);
+      void loadStudentData(sid, true);
+      window.history.replaceState({}, '', '/finance/tuition/collect');
+    }
+  }, [initDone, loadStudentData]);
+
+  // ──────────────────────── Class/Section handlers ────────────────────────
+  const handleClassChange = async (classId: string) => {
+    setSelectedClassId(classId);
+    setSelectedSectionId('');
+    setSelectedStudentId('');
+    setStudentsList([]);
+    resetBilling();
+
+    const [secRes, stuRes] = await Promise.all([
+      supabase.from('sections').select('id, name').eq('class_id', classId),
+      supabase.from('students').select('id, name, roll, student_id').eq('class_id', classId).order('roll')
+    ]);
+    if (secRes.data) setSections(secRes.data);
+    if (stuRes.data) setStudentsList(sortStudentsByRoll(stuRes.data));
   };
 
-  // ──────────────────────── Auto-load from URL ────────────────────────
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const sid = params.get('student_id');
-      if (sid) {
-        setSearchId(sid);
-        loadStudentData(sid, true);
-        window.history.replaceState({}, '', '/finance/tuition/collect');
-      }
+  const handleSectionChange = async (sectionId: string) => {
+    setSelectedSectionId(sectionId);
+    setSelectedStudentId('');
+    resetBilling();
+
+    let query = supabase.from('students').select('id, name, roll, student_id').eq('class_id', selectedClassId);
+    if (sectionId !== 'all') {
+      if (sectionId === 'none') query = query.is('section_id', null);
+      else query = query.eq('section_id', sectionId);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const { data } = await query.order('roll');
+    if (data) setStudentsList(sortStudentsByRoll(data));
+  };
+
+  const handleStudentDropdownChange = (studentId: string) => {
+    setSelectedStudentId(studentId);
+    void loadStudentData(studentId, true);
+  };
 
   const handleSearch = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!searchId.trim()) return;
-    loadStudentData(searchId, false);
-  };
-
-  const resetBilling = () => {
-    setStudent(null);
-    setFees([]);
-    setDiscount('0');
-    setAmountPaidStr('');
-    setArrearsToPayStr('');
-    setPastPayments([]);
-    setNote('');
-    setLateFineStr('');
-    setSelectedExamForFee({});
-    setLastReceipt(null);
-    setShowReceipt(false);
+    void loadStudentData(searchId, false);
   };
 
   // ──────────────────────── Calculations ────────────────────────
@@ -334,41 +446,48 @@ export default function CollectTuitionPage() {
 
   const toggleFee = (idx: number) => {
     const newFees = [...fees];
-    newFees[idx].selected = !newFees[idx].selected;
+    newFees[idx] = { ...newFees[idx], selected: !newFees[idx].selected };
     setFees(newFees);
   };
 
   const handleAmountChange = (idx: number, val: string) => {
     const newFees = [...fees];
-    newFees[idx].amount = roundCurrency(Number(val));
+    newFees[idx] = { ...newFees[idx], amount: roundCurrency(Number(val)) };
     setFees(newFees);
   };
 
   // ──────────────────────── View Past Receipt ────────────────────────
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleViewReceipt = (p: any) => {
+  const handleViewReceipt = (p: TuitionPaymentRow) => {
     const isVoid = isPaymentVoid(p);
-    const receiptData = {
+    const statusValue: PaymentStatus = isVoid
+      ? 'void'
+      : p.status === 'refunded'
+        ? 'refunded'
+        : 'completed';
+
+    const receiptData: TuitionReceiptData = {
       school: schoolInfo || { name: 'School Name', address: 'Address', phone: 'Phone' },
       receipt_number: p.receipt_number,
       student: {
         name: student?.name || p.student_name || 'Student',
-        class_name: (student?.classes as { name?: string })?.name || student?.class_name || p.class_name || 'N/A',
-        section: (student?.sections as { name?: string })?.name || student?.section || p.section || '',
+        class_name: getJoinedName(student?.classes) || p.class_name || 'N/A',
+        section: getJoinedName(student?.sections) || p.section || '',
         roll: student?.roll || student?.student_id || p.roll || ''
       },
       fee_type: p.fee_type,
-      fee_details: p.fee_details,
+      fee_details: parseFeeDetails(p.fee_details),
       month_name: p.month ? getMonthName(p.month) : undefined,
       year: p.year,
-      amount_due: p.amount_due,
-      discount: p.discount || 0,
-      fine: p.fine || 0,
-      amount_paid: p.amount_paid,
+      amount_due: Number(p.amount_due),
+      discount: Number(p.discount || 0),
+      fine: Number(p.fine || 0),
+      amount_paid: Number(p.amount_paid),
       payment_method: p.payment_method || 'cash',
       payment_date: p.payment_date || '',
-      status: isVoid ? 'void' : (p.status || 'completed'),
-      note: p.note
+      collected_by: p.collected_by || '',
+      status: statusValue,
+      note: p.note || undefined,
+      is_computer_generated: true,
     };
 
     setLastReceipt(receiptData);
@@ -393,8 +512,7 @@ export default function CollectTuitionPage() {
 
     setSubmitting(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const feeDetails: any[] = [];
+      const feeDetails: FeeDetailItem[] = [];
 
       for (const f of activeFees) {
         if (isPerExamFee(f.type)) {
@@ -415,8 +533,8 @@ export default function CollectTuitionPage() {
         } else if (isPerExamFee(f.type)) {
           const selected = selectedExamForFee[f.type] || [];
           selected.forEach(examId => {
-             const exam = examList.find(e => e.id === examId);
-             feeDetails.push({ type: f.type, amount: Number(f.amount), year: parseInt(paymentYear, 10), exam_name: exam?.name || '' });
+            const exam = examList.find(e => e.id === examId);
+            feeDetails.push({ type: f.type, amount: Number(f.amount), year: parseInt(paymentYear, 10), exam_name: exam?.name || '' });
           });
         } else {
           feeDetails.push({ type: f.type, amount: Number(f.amount), year: parseInt(paymentYear, 10) });
@@ -427,10 +545,13 @@ export default function CollectTuitionPage() {
         feeDetails.push({ type: 'arrears', amount: arrearsToPayNum, year: parseInt(paymentYear, 10) });
       }
 
+      const studentClassName = getJoinedName(student.classes) || 'N/A';
+      const studentSectionName = getJoinedName(student.sections) || '';
+
       const payload = {
         student_id: student.id,
-        class_name: (student.classes as { name?: string })?.name || student.class_name || 'N/A',
-        section: (student.sections as { name?: string })?.name || student.section || '',
+        class_name: studentClassName,
+        section: studentSectionName,
         fee_details: feeDetails,
         year: parseInt(paymentYear, 10),
         amount_paid: actualPaid,
@@ -444,38 +565,40 @@ export default function CollectTuitionPage() {
 
       const res = await fetch('/api/finance/tuition/collect', {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
           'Idempotency-Key': idempKey
         },
         body: JSON.stringify(payload)
       });
-      const result = await res.json();
+      const result: CollectPaymentApiResponse = await res.json();
 
       if (result.success && result.data) {
         toast.success("Payment completed successfully!");
 
-        const receiptData = {
+        const receiptData: TuitionReceiptData = {
           school: schoolInfo || { name: 'School Name', address: 'Address', phone: 'Phone' },
           receipt_number: result.data.receipt_number,
           student: {
             name: student.name,
-            class_name: (student.classes as { name?: string })?.name || student.class_name || 'N/A',
-            section: (student.sections as { name?: string })?.name || student.section || '',
+            class_name: studentClassName,
+            section: studentSectionName,
             roll: student.roll || student.student_id || ''
           },
           fee_type: result.data.fee_type,
           fee_details: feeDetails,
           month_name: activeMonths.length > 0 ? getMonthName(parseInt(activeMonths[0], 10)) : undefined,
           year: parseInt(paymentYear, 10),
-          amount_due: result.data.amount_due,
-          discount: result.data.discount,
-          fine: result.data.fine,
-          amount_paid: result.data.amount_paid,
+          amount_due: Number(result.data.amount_due),
+          discount: Number(result.data.discount || 0),
+          fine: Number(result.data.fine || 0),
+          amount_paid: Number(result.data.amount_paid),
           payment_method: paymentMethod,
           payment_date: result.data.payment_date || new Date().toISOString(),
+          collected_by: result.data.collected_by || '',
           status: result.data.status || 'completed',
-          note: note
+          note: note || undefined,
+          is_computer_generated: true,
         };
 
         setLastReceipt(receiptData);
@@ -491,22 +614,19 @@ export default function CollectTuitionPage() {
         if (updatedPast) {
           setPastPayments(updatedPast);
         }
-
       } else {
         toast.error(result.error || "Payment failed");
       }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Submission error:', err);
-      toast.error(err?.message || "Network or server error. Please verify payment history and try again.");
+      toast.error(err instanceof Error ? err.message : "Network or server error. Please verify payment history and try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
   // ──────────────────────── Void Payment Action ────────────────────────
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleOpenVoidDialog = (payment: any) => {
+  const handleOpenVoidDialog = (payment: TuitionPaymentRow) => {
     setPaymentToVoid(payment);
     setVoidReason('');
     setVoidDialogOpen(true);
@@ -528,7 +648,7 @@ export default function CollectTuitionPage() {
           reason: voidReason.trim()
         })
       });
-      const result = await res.json();
+      const result: { success?: boolean; message?: string; error?: string } = await res.json();
 
       if (result.success) {
         toast.success(result.message || "Payment voided successfully");
@@ -550,10 +670,9 @@ export default function CollectTuitionPage() {
       } else {
         toast.error(result.error || "Failed to void payment");
       }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Void error:', err);
-      toast.error(err?.message || "Error voiding payment");
+      toast.error(err instanceof Error ? err.message : "Error voiding payment");
     } finally {
       setVoiding(false);
     }
@@ -563,7 +682,7 @@ export default function CollectTuitionPage() {
     if (!lastReceipt) return;
     const html = generateTuitionReceiptHtml(lastReceipt, {
       format: receiptFormat,
-      school: lastReceipt.school || schoolInfo
+      school: lastReceipt.school || schoolInfo || undefined
     });
     printHtml(html);
   };
@@ -579,7 +698,7 @@ export default function CollectTuitionPage() {
   // ═══════════════════════ RECEIPT VIEW ═══════════════════════
   if (showReceipt && lastReceipt) {
     return (
-      <div className="space-y-6 max-w-4xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="space-y-6 max-w-4xl mx-auto pb-12">
         {/* Top Control Bar */}
         <div className="bg-card border border-border rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
@@ -659,7 +778,6 @@ export default function CollectTuitionPage() {
       <PageHeader
         icon={Receipt}
         title="Collect Fees"
-        subtitle="Select student, allocate fees & partial payments, collect and issue verified receipts."
       />
 
       {/* ─── Search Bar ─── */}
@@ -667,26 +785,26 @@ export default function CollectTuitionPage() {
         <div className="flex flex-col lg:flex-row gap-3 items-end">
           <div className="flex-1 min-w-[140px]">
             <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Class</p>
-            <Select value={selectedClassId} onValueChange={handleClassChange}>
-              <SelectTrigger className="w-full h-9 border border-input bg-card hover:bg-muted/40 transition-colors text-foreground text-xs sm:text-sm font-medium shadow-xs focus:ring-1 focus:ring-ring/30">
+            <Select value={selectedClassId} onValueChange={(v) => void handleClassChange(v)}>
+              <SelectTrigger size="sm" aria-label="Select Class" className="w-full text-sm">
                 <SelectValue placeholder="Select Class" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border shadow-md">
-                {classes.map(c => <SelectItem key={c.id} value={c.id} className="rounded-md">{c.name}</SelectItem>)}
+              <SelectContent>
+                {classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="flex-1 min-w-[140px]">
             <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Section</p>
-            <Select value={selectedSectionId} onValueChange={handleSectionChange} disabled={!selectedClassId}>
-              <SelectTrigger className="w-full h-9 border border-input bg-card hover:bg-muted/40 transition-colors text-foreground text-xs sm:text-sm font-medium shadow-xs focus:ring-1 focus:ring-ring/30">
+            <Select value={selectedSectionId} onValueChange={(v) => void handleSectionChange(v)} disabled={!selectedClassId}>
+              <SelectTrigger size="sm" aria-label="Select Section" className="w-full text-sm">
                 <SelectValue placeholder="Select Section" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border shadow-md">
-                <SelectItem value="all" className="rounded-md">All Sections</SelectItem>
+              <SelectContent>
+                <SelectItem value="all">All Sections</SelectItem>
                 {sections.length === 0
-                  ? <SelectItem value="none" className="rounded-md">No Sections</SelectItem>
-                  : sections.map(s => <SelectItem key={s.id} value={s.id} className="rounded-md">{s.name}</SelectItem>)
+                  ? <SelectItem value="none">No Sections</SelectItem>
+                  : sections.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)
                 }
               </SelectContent>
             </Select>
@@ -694,27 +812,31 @@ export default function CollectTuitionPage() {
           <div className="flex-[1.2] min-w-[140px]">
             <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Student</p>
             <Select value={selectedStudentId} onValueChange={handleStudentDropdownChange} disabled={studentsList.length === 0}>
-              <SelectTrigger className="w-full h-9 border border-input bg-card hover:bg-muted/40 transition-colors text-foreground text-xs sm:text-sm font-medium shadow-xs focus:ring-1 focus:ring-ring/30">
+              <SelectTrigger size="sm" aria-label="Select Student" className="w-full text-sm">
                 <SelectValue placeholder="Select Student" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border shadow-md">
+              <SelectContent>
                 {studentsList.map(st => (
-                  <SelectItem key={st.id} value={st.id} className="rounded-md">{st.name} (Roll: {st.roll})</SelectItem>
+                  <SelectItem key={st.id} value={st.id}>{st.name} (Roll: {st.roll})</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          
-          <div className="hidden lg:flex h-9 items-center px-1 font-semibold text-muted-foreground/60 text-xs">OR</div>
-          
+
+          <div className="hidden lg:flex h-[38px] items-center px-1 font-semibold text-muted-foreground/60 text-xs">OR</div>
+
           <div className="flex-[1.5] min-w-[140px]">
             <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Search by ID, Roll or Name</p>
             <form onSubmit={handleSearch} className="flex space-x-2">
-              <Input placeholder="Student ID, Roll, or Name..." value={searchId} onChange={e => setSearchId(e.target.value)}
- className="flex-1 h-9 border border-input bg-card text-foreground font-medium shadow-xs px-3 text-xs sm:text-sm"
- />
-              <Button type="submit" disabled={searching} size="sm" className="h-9 px-4 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors">
-                {searching ? <Loader2 size={16} strokeWidth={1.5} className="animate-spin" /> : <Search size={16} strokeWidth={1.5} />}
+              <Input
+                aria-label="Search student by ID, roll, or name"
+                placeholder="Student ID, Roll, or Name..."
+                value={searchId}
+                onChange={e => setSearchId(e.target.value)}
+                className="flex-1 h-[40px] sm:h-[38px] font-medium px-3 text-sm"
+              />
+              <Button type="submit" disabled={searching} size="sm" className="px-4" aria-label="Search student">
+                {searching ? <Loader2 size={16} strokeWidth={1.75} className="animate-spin" /> : <Search size={16} strokeWidth={1.75} />}
               </Button>
             </form>
           </div>
@@ -727,7 +849,7 @@ export default function CollectTuitionPage() {
         {/* Left: Profile & Past Payments */}
         <div className="lg:col-span-4 space-y-4">
           {student && (
-            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-4">
+            <div className="space-y-4">
               {/* Student Card */}
               <Card className="border border-border shadow-none bg-card rounded-lg relative overflow-hidden">
                 <CardHeader className="pb-3">
@@ -740,11 +862,11 @@ export default function CollectTuitionPage() {
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Class</p>
-                      <p className="font-semibold text-foreground">{student.classes?.name}</p>
+                      <p className="font-semibold text-foreground">{getJoinedName(student.classes)}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Section</p>
-                      <p className="font-semibold text-foreground">{student.sections?.name || 'N/A'}</p>
+                      <p className="font-semibold text-foreground">{getJoinedName(student.sections) || 'N/A'}</p>
                     </div>
                     <div className="col-span-2">
                       <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Roll / ID</p>
@@ -774,7 +896,7 @@ export default function CollectTuitionPage() {
                     <div>
                       <p className="text-[10px] font-bold text-muted-foreground mb-2 uppercase tracking-widest">Fully Paid Months</p>
                       <div className="flex flex-wrap gap-1.5">
-                        {paidMonths.sort((a, b) => a - b).map(m => (
+                        {[...paidMonths].sort((a, b) => a - b).map(m => (
                           <Badge key={m} className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40 text-[10px] font-bold px-2 py-0.5 ">
                             <CheckCircle2 size={12} strokeWidth={2} className="mr-1" />{getMonthName(m)}
                           </Badge>
@@ -792,7 +914,7 @@ export default function CollectTuitionPage() {
                           const remainingDueOnMonth = info.scheduled - info.paid;
                           return (
                             <Badge key={mStr} variant="outline" className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 text-[10px] font-bold px-2 py-0.5 ">
-                              {getMonthName(mNum)} (Paid: {info.paid}, Due: {remainingDueOnMonth} TK)
+                              {getMonthName(mNum)} (Paid: {info.paid}, Due: {remainingDueOnMonth} BDT)
                             </Badge>
                           );
                         })}
@@ -831,16 +953,22 @@ export default function CollectTuitionPage() {
                               </div>
 
                               <div className="mt-2.5 pt-2 border-t border-border/50 flex items-center justify-between gap-2">
-                                <Button variant="outline" size="sm" onClick={() => handleViewReceipt(p)}
- className="h-6 px-2 text-[10px] text-foreground hover:bg-muted/80 rounded-md border-border shadow-none"
- >
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleViewReceipt(p)}
+                                  className="h-6 px-2 text-[10px] text-foreground hover:bg-muted/80 rounded-md border-border shadow-none"
+                                >
                                   <Printer size={11} className="mr-1" /> View / Print Receipt
                                 </Button>
 
                                 {!isVoid && (
-                                  <Button variant="ghost" size="sm" onClick={() => handleOpenVoidDialog(p)}
- className="h-6 px-2 text-[10px] text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md "
- >
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleOpenVoidDialog(p)}
+                                    className="h-6 px-2 text-[10px] text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md "
+                                  >
                                     <Ban size={11} className="mr-1" /> Void Payment
                                   </Button>
                                 )}
@@ -859,7 +987,7 @@ export default function CollectTuitionPage() {
 
         {/* Right: Billing & Fee Allocations */}
         <div className="lg:col-span-8">
-          <Card className={`border border-border shadow-none bg-card rounded-lg transition-all duration-300 ${!student ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
+          <Card className={`border border-border shadow-none bg-card rounded-lg transition-opacity duration-200 ${!student ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
             <CardHeader className="border-b border-border pb-4">
               <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground tracking-tight">
                 <Receipt size={20} strokeWidth={1.5} className="text-muted-foreground" /> Billing Details
@@ -909,7 +1037,7 @@ export default function CollectTuitionPage() {
                               <CheckCircle2 size={12} strokeWidth={2} /> Paid
                             </span>
                           ) : (
-                            new Date(2000, i).toLocaleString('default', { month: 'short' })
+                            new Date(2000, i).toLocaleString('en-US', { month: 'short' })
                           )}
                         </button>
                       );
@@ -924,6 +1052,12 @@ export default function CollectTuitionPage() {
                 </div>
 
                 {/* Fee Items */}
+                {selectedStudentId && fees.length > 0 && fees.some(f => !isMonthlyFee(f.type) && !isPerExamFee(f.type)) && fees.filter(f => !isMonthlyFee(f.type) && !isPerExamFee(f.type)).every(f => paidYearlyFees.includes(f.type.toLowerCase().trim())) && (
+                  <div className="flex items-center gap-2 p-3 bg-muted/60 text-muted-foreground border border-border rounded-lg text-xs font-medium mb-2">
+                    <CheckCircle2 className="size-4 text-primary shrink-0" />
+                    <span>All annual and session fees for Academic Year {paymentYear} are cleared. You can collect monthly fees or arrears below.</span>
+                  </div>
+                )}
                 <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
                   {fees.map((fee, idx) => {
                     const monthly = isMonthlyFee(fee.type);
@@ -939,7 +1073,7 @@ export default function CollectTuitionPage() {
                       : [];
 
                     return (
-                      <div key={idx} className="space-y-1.5">
+                      <div key={fee.type || idx} className="space-y-1.5">
                         <label className={`flex items-center gap-3 p-3 rounded-lg border transition-all shadow-none
                           ${locked ? 'opacity-50 cursor-not-allowed bg-muted/80 border-transparent' : fee.selected ? 'bg-muted/50 border-primary cursor-pointer shadow-xs' : 'bg-muted border-transparent hover:bg-muted/80 cursor-pointer'}`}
                         >
@@ -952,10 +1086,13 @@ export default function CollectTuitionPage() {
                               {perExam && <Badge className="bg-muted text-muted-foreground border-0 text-[10px] font-bold px-1.5 h-4 shadow-none">Per Exam</Badge>}
                             </p>
                           </div>
-                          <Input type="number" value={fee.amount} onChange={e => handleAmountChange(idx, e.target.value)}
- disabled={!fee.selected || locked}
- className="w-24 h-8 bg-background border border-border text-right text-sm px-2 font-mono font-bold focus-visible:ring-1 focus-visible:ring-ring/30 disabled:opacity-100 shadow-xs text-foreground"
- />
+                          <Input
+                            type="number"
+                            value={fee.amount}
+                            onChange={e => handleAmountChange(idx, e.target.value)}
+                            disabled={!fee.selected || locked}
+                            className="w-24 h-8 bg-background border border-border text-right text-sm px-2 font-mono font-bold focus-visible:ring-1 focus-visible:ring-ring/30 disabled:opacity-100 shadow-xs text-foreground"
+                          />
                         </label>
 
                         {/* Exam selector for per-exam fees */}
@@ -966,12 +1103,12 @@ export default function CollectTuitionPage() {
                               const isPaidExam = paidExamFees.includes(examKey);
                               const selectedExams = selectedExamForFee[fee.type] || [];
                               const isSelected = selectedExams.includes(exam.id);
-                              
+
                               return (
                                 <label key={exam.id} className={`flex items-center gap-2 p-2 rounded-lg transition-all ${isPaidExam ? 'opacity-50 cursor-not-allowed bg-muted/50' : isSelected ? 'bg-primary/5 cursor-pointer' : 'hover:bg-muted/50 cursor-pointer'}`}>
-                                  <Checkbox 
-                                    disabled={isPaidExam} 
-                                    checked={isSelected || isPaidExam} 
+                                  <Checkbox
+                                    disabled={isPaidExam}
+                                    checked={isSelected || isPaidExam}
                                     onCheckedChange={(checked) => {
                                       setSelectedExamForFee(prev => {
                                         const curr = prev[fee.type] || [];
@@ -1013,25 +1150,46 @@ export default function CollectTuitionPage() {
                         <span className="text-[10px] font-bold text-red-500 uppercase tracking-widest">Available: {formatTaka(totalArrears)}</span>
                       )}
                     </span>
-                    <Input type="number" dir="rtl" className="w-24 h-9 bg-background shadow-xs border border-border focus-visible:ring-1 focus-visible:ring-orange-200 text-orange-700 dark:text-orange-400 font-mono font-bold" value={arrearsToPayStr} onChange={(e) => setArrearsToPayStr(e.target.value)}
- placeholder="0"
- />
+                    <Input
+                      type="number"
+                      min="0"
+                      dir="rtl"
+                      className="w-28 h-10 text-orange-700 dark:text-orange-400 font-mono font-bold"
+                      value={arrearsToPayStr}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "" || Number(val) >= 0) {
+                          setArrearsToPayStr(val);
+                        }
+                      }}
+                      placeholder="0"
+                    />
                   </div>
 
                   {/* Discount */}
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
                     <span className="text-muted-foreground font-bold tracking-tight">Authorized Discount</span>
-                    <Input type="number" dir="rtl" className="w-24 h-9 bg-background shadow-xs border border-border text-red-500 font-mono font-bold focus-visible:ring-1 focus-visible:ring-ring/20" value={discount} onChange={(e) => setDiscount(e.target.value)}
- placeholder="0"
- />
+                    <Input
+                      type="number"
+                      dir="rtl"
+                      className="w-28 h-10 text-red-500 font-mono font-bold"
+                      value={discount}
+                      onChange={(e) => setDiscount(e.target.value)}
+                      placeholder="0"
+                    />
                   </div>
 
                   {/* Late Fine (Optional) */}
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
                     <span className="text-muted-foreground font-bold tracking-tight">Late Fine <span className="text-[10px] uppercase font-bold text-muted-foreground/60 tracking-widest ml-1">(optional)</span></span>
-                    <Input type="number" dir="rtl" className="w-24 h-9 bg-background shadow-xs border border-border text-foreground font-mono font-bold focus-visible:ring-1 focus-visible:ring-ring/20" value={lateFineStr} onChange={(e) => setLateFineStr(e.target.value)}
- placeholder="0"
- />
+                    <Input
+                      type="number"
+                      dir="rtl"
+                      className="w-28 h-10 text-foreground font-mono font-bold"
+                      value={lateFineStr}
+                      onChange={(e) => setLateFineStr(e.target.value)}
+                      placeholder="0"
+                    />
                   </div>
 
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
@@ -1041,9 +1199,14 @@ export default function CollectTuitionPage() {
 
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
                     <span className="font-bold text-foreground tracking-tight">Amount Being Paid</span>
-                    <Input type="number" dir="rtl" className="w-32 h-10 bg-background shadow-none border border-border focus-visible:ring-1 focus-visible:ring-ring/30 font-mono font-semibold text-lg text-foreground " value={amountPaidStr} onChange={(e) => setAmountPaidStr(e.target.value)}
- placeholder={netPayable.toString()}
- />
+                    <Input
+                      type="number"
+                      dir="rtl"
+                      className="w-28 h-10 font-mono font-semibold text-lg text-foreground"
+                      value={amountPaidStr}
+                      onChange={(e) => setAmountPaidStr(e.target.value)}
+                      placeholder={netPayable.toString()}
+                    />
                   </div>
 
                   {remainingDue > 0 && (
@@ -1051,26 +1214,28 @@ export default function CollectTuitionPage() {
                       <span className="text-sm font-semibold text-red-600 dark:text-red-400 tracking-tight">Remaining Due</span>
                       <span className="text-xl font-semibold text-red-600 dark:text-red-400 font-mono tracking-tighter">{formatTaka(remainingDue)}</span>
                     </div>
-                 )}
+                  )}
                 </div>
 
                 {/* Method & Notes */}
                 <div className="space-y-3 px-1">
                   <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Payment Method & Reference</Label>
                   <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                    <SelectTrigger className="bg-background border border-border shadow-none h-11 font-medium text-foreground focus:ring-1 focus:ring-ring/30"><SelectValue /></SelectTrigger>
-                    <SelectContent className="border-border shadow-md rounded-lg">
-                      <SelectItem value="cash" className="rounded-md">Cash Payment</SelectItem>
-                      <SelectItem value="bank" className="rounded-md">Bank Transfer</SelectItem>
-                      <SelectItem value="mobile_banking" className="rounded-md">bKash / Nagad / Rocket</SelectItem>
+                    <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="cash">Cash Payment</SelectItem>
+                      <SelectItem value="bank">Bank Transfer</SelectItem>
+                      <SelectItem value="mobile_banking">Mobile Banking (bKash / Nagad / Rocket)</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Input value={note} onChange={e => setNote(e.target.value)}
- placeholder="Optional remarks (e.g. bKash TrxID)"
- className="bg-background border border-border shadow-none h-11 focus-visible:ring-1 focus-visible:ring-ring/30 font-medium"
- />
+                  <Input
+                    value={note}
+                    onChange={e => setNote(e.target.value)}
+                    placeholder="Optional remarks (e.g. bKash TrxID)"
+                    className="h-11"
+                  />
 
-                  <Button size="lg" className="w-full h-11 mt-2 text-base bg-primary text-primary-foreground shadow-none rounded-md hover:bg-primary/90 transition-colors" onClick={handleSubmit} disabled={submitting || (activeFees.length === 0 && arrearsToPayNum === 0)} >
+                  <Button size="lg" className="w-full mt-2" onClick={() => void handleSubmit()} disabled={submitting || (activeFees.length === 0 && arrearsToPayNum === 0)} >
                     {submitting ? <Loader2 size={18} strokeWidth={1.5} className="mr-2 animate-spin" /> : <CheckCircle2 size={18} strokeWidth={2} className="mr-2" />}
                     Confirm Payment & Generate Receipt
                   </Button>
@@ -1113,22 +1278,31 @@ export default function CollectTuitionPage() {
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Reason for Voiding *</Label>
-                <Input value={voidReason} onChange={e => setVoidReason(e.target.value)}
- placeholder="e.g. Wrong student selected / Payment entered in error"
- className=" border border-input bg-card h-9 text-xs font-medium"
- />
+                <Input
+                  value={voidReason}
+                  onChange={e => setVoidReason(e.target.value)}
+                  placeholder="e.g. Wrong student selected / Payment entered in error"
+                  className=" border border-input bg-card h-9 text-xs font-medium"
+                />
               </div>
             </div>
           )}
 
           <DialogFooter className="flex gap-2 sm:justify-end">
-            <Button variant="outline" onClick={() => setVoidDialogOpen(false)}
- disabled={voiding}
- className="rounded-md border-border h-9"
- >
+            <Button
+              variant="outline"
+              onClick={() => setVoidDialogOpen(false)}
+              disabled={voiding}
+              className="rounded-md border-border h-9"
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleConfirmVoid} disabled={voiding || !voidReason.trim() || voidReason.trim().length < 3} className="rounded-md font-medium h-9" >
+            <Button
+              variant="destructive"
+              onClick={() => void handleConfirmVoid()}
+              disabled={voiding || !voidReason.trim() || voidReason.trim().length < 3}
+              className="rounded-md font-medium h-9"
+            >
               {voiding ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Ban size={16} className="mr-2" />}
               Confirm Void
             </Button>

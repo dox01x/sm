@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { runUnsettledPaymentsScan, reconcileSinglePayment } from "@/lib/payment/reconciliation";
+import { formatZodError, paymentReconcileSchema } from "@/lib/schemas/api";
 
 export async function POST(request: Request) {
   try {
@@ -8,8 +9,16 @@ export async function POST(request: Request) {
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
-    const body = await request.json().catch(() => ({}));
-    const { order_id, older_than_minutes = 5 } = body;
+    const rawBody: unknown = await request.json().catch(() => ({}));
+    const parsed = paymentReconcileSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: formatZodError(parsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const { order_id, older_than_minutes } = parsed.data;
 
     if (order_id) {
       const singleRes = await reconcileSinglePayment(supabase, order_id);
@@ -24,7 +33,9 @@ export async function POST(request: Request) {
       message: `Reconciliation scan completed. Scanned: ${report.scannedCount}, Reconciled: ${report.reconciledCount}`,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, "Internal server error") },
+      { status: 500 }
+    );
   }
 }

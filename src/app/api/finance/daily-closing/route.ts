@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import type { PostgrestError } from '@supabase/supabase-js';
 import { ApiResponse } from '@/types/finance';
-import { requireRole } from '@/lib/api-auth';
+import { requireRole, sanitizeApiError } from '@/lib/api-auth';
+import { fetchAllPages } from '@/lib/supabase/fetch-all';
 import { roundCurrency, isPaymentVoid, getBangladeshDayBoundsUtc } from '@/lib/finance-utils';
 
 interface TuitionPaymentRow {
@@ -52,7 +54,6 @@ interface StaffSalaryRow {
   staffs?: { name: string } | null;
 }
 
-
 export async function GET(request: Request) {
   try {
     const auth = await requireRole(['super_admin', 'admin', 'accountant']);
@@ -63,57 +64,95 @@ export async function GET(request: Request) {
     const dateStr = searchParams.get('date');
 
     if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      return NextResponse.json({ success: false, error: "date is required (YYYY-MM-DD)" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: 'date is required (YYYY-MM-DD)' },
+        { status: 400 }
+      );
     }
 
     const { startUtc: dateStart, endUtc: dateEnd } = getBangladeshDayBoundsUtc(dateStr);
 
-    // 1. Fetch tuition payments for this date (and filter void in-memory)
-    const { data: rawTuition } = await supabase
-      .from('tuition_payments')
-      .select('*')
-      .gte('payment_date', dateStart)
-      .lt('payment_date', dateEnd)
-      .order('payment_date', { ascending: true });
+    const [tuitionRes, incomeRes, expenseRes, salaryRes, staffSalaryRes] = await Promise.all([
+      fetchAllPages<TuitionPaymentRow>((from, to) =>
+        supabase
+          .from('tuition_payments')
+          .select('*')
+          .gte('payment_date', dateStart)
+          .lt('payment_date', dateEnd)
+          .order('payment_date', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: TuitionPaymentRow[] | null;
+          error: PostgrestError | null;
+        }>
+      ),
+      fetchAllPages<IncomeEntryRow>((from, to) =>
+        supabase
+          .from('income_entries')
+          .select('*')
+          .eq('income_date', dateStr)
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: IncomeEntryRow[] | null;
+          error: PostgrestError | null;
+        }>
+      ),
+      fetchAllPages<ExpenseEntryRow>((from, to) =>
+        supabase
+          .from('expense_entries')
+          .select('*')
+          .eq('expense_date', dateStr)
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: ExpenseEntryRow[] | null;
+          error: PostgrestError | null;
+        }>
+      ),
+      fetchAllPages<TeacherSalaryRow>((from, to) =>
+        supabase
+          .from('salary_payments')
+          .select('slip_number, net_salary, payment_method, payment_date, teachers(name)')
+          .gte('payment_date', dateStart)
+          .lt('payment_date', dateEnd)
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: TeacherSalaryRow[] | null;
+          error: PostgrestError | null;
+        }>
+      ),
+      (async (): Promise<{ data: StaffSalaryRow[]; error: PostgrestError | null }> => {
+        try {
+          const res = await fetchAllPages<StaffSalaryRow>((from, to) =>
+            supabase
+              .from('staff_salary_payments')
+              .select('slip_number, net_salary, payment_method, payment_date, staffs(name)')
+              .gte('payment_date', dateStart)
+              .lt('payment_date', dateEnd)
+              .order('id', { ascending: true })
+              .range(from, to) as unknown as PromiseLike<{
+              data: StaffSalaryRow[] | null;
+              error: PostgrestError | null;
+            }>
+          );
+          return { data: res.data || [], error: null };
+        } catch {
+          return { data: [], error: null };
+        }
+      })(),
+    ]);
 
-    // 2. Fetch other income entries (excluding auto-generated tuition entries)
-    const { data: rawIncome } = await supabase
-      .from('income_entries')
-      .select('*')
-      .eq('income_date', dateStr);
-
-    // 3. Fetch general expense entries (excluding auto-generated salary entries)
-    const { data: rawExpense } = await supabase
-      .from('expense_entries')
-      .select('*')
-      .eq('expense_date', dateStr);
-
-    // 4. Fetch teacher salary payments for this date
-    const { data: rawSalary } = await supabase
-      .from('salary_payments')
-      .select('slip_number, net_salary, payment_method, payment_date, teachers(name)')
-      .gte('payment_date', dateStart)
-      .lt('payment_date', dateEnd);
-
-    // 5. Fetch staff salary payments for this date
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let rawStaffSalary: any[] = [];
-    try {
-      const { data } = await supabase
-        .from('staff_salary_payments')
-        .select('slip_number, net_salary, payment_method, payment_date, staffs(name)')
-        .gte('payment_date', dateStart)
-        .lt('payment_date', dateEnd);
-      rawStaffSalary = data || [];
-    } catch {
-      // ignore
+    const firstErr = [tuitionRes, incomeRes, expenseRes, salaryRes].find((r) => r.error)?.error;
+    if (firstErr) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(firstErr, 'Failed to load daily closing data') },
+        { status: 500 }
+      );
     }
 
-    const tuitionPayments = ((rawTuition || []) as unknown as TuitionPaymentRow[]).filter(p => !isPaymentVoid(p));
-    const incomeEntries = (rawIncome || []) as unknown as IncomeEntryRow[];
-    const expenseEntries = (rawExpense || []) as unknown as ExpenseEntryRow[];
-    const salaryPayments = (rawSalary || []) as unknown as TeacherSalaryRow[];
-    const staffSalaryPayments = (rawStaffSalary || []) as unknown as StaffSalaryRow[];
+    const tuitionPayments = (tuitionRes.data || []).filter((p) => !isPaymentVoid(p));
+    const incomeEntries = incomeRes.data || [];
+    const expenseEntries = expenseRes.data || [];
+    const salaryPayments = salaryRes.data || [];
+    const staffSalaryPayments = staffSalaryRes.data || [];
 
     // Calculate totals by payment method
     const methodBreakdown: Record<string, { income: number; expense: number }> = {
@@ -242,7 +281,9 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ success: true, data: summary } as ApiResponse<typeof summary>);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, 'Internal server error') },
+      { status: 500 }
+    );
   }
 }

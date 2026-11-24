@@ -28,33 +28,24 @@ export const ROLE_COLORS: Record<UserRole, string> = {
 const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   // User management — super_admin only
   { path: "/settings/users", roles: ["super_admin"] },
-  { path: "/dashboard/users", roles: ["super_admin"] },
 
   // Settings & Permissions — admin+
   { path: "/settings", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/settings", roles: ["super_admin", "admin"] },
 
   // Finance — admin + accountant
   { path: "/finance", roles: ["super_admin", "admin", "accountant"] },
-  { path: "/dashboard/finance", roles: ["super_admin", "admin", "accountant"] },
 
   // Examination & Marks — admin + exam_controller + class_teacher (marks only)
   { path: "/marks", roles: ["super_admin", "admin", "exam_controller", "class_teacher"] },
   { path: "/exams", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/results", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/exam-configuration", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/dashboard/marks", roles: ["super_admin", "admin", "exam_controller", "class_teacher"] },
-  { path: "/dashboard/exams", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/dashboard/results", roles: ["super_admin", "admin", "exam_controller"] },
 
   // Academic & Reports
   { path: "/students", roles: ["super_admin", "admin", "class_teacher"] },
   { path: "/classes", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/subjects", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/reports", roles: ["super_admin", "admin", "exam_controller", "accountant"] },
-  { path: "/dashboard/students", roles: ["super_admin", "admin", "class_teacher"] },
-  { path: "/dashboard/classes", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/dashboard/subjects", roles: ["super_admin", "admin", "exam_controller"] },
 
   // Administration
   { path: "/administration", roles: ["super_admin", "admin"] },
@@ -66,24 +57,15 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/administration/teacher-shift", roles: ["super_admin", "admin"] },
   { path: "/attendance", roles: ["super_admin", "admin", "class_teacher"] },
   { path: "/promotion", roles: ["super_admin", "admin"] },
-  { path: "/archive", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/administration/teachers-rooms", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/administration/staff", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/administration/routine", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/administration/exam-schedule", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/dashboard/administration/notice", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/administration/teacher-shift", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/attendance", roles: ["super_admin", "admin", "class_teacher"] },
-  { path: "/dashboard/promotion", roles: ["super_admin", "admin"] },
-  { path: "/dashboard/archive", roles: ["super_admin", "admin"] },
 
-  // Dashboard — everyone
+  // Dashboard & account self-service — everyone
   { path: "/dashboard", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
+  { path: "/reset-password", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
 ];
 
 // User management is reserved for super_admin, even though admins bypass the
 // rest of the route matrix (the matching API routes/actions enforce this too).
-const SUPER_ADMIN_ONLY_PREFIXES = ["/settings/users", "/dashboard/users"];
+const SUPER_ADMIN_ONLY_PREFIXES = ["/settings/users"];
 
 /**
  * Check if a role can access a given pathname.
@@ -105,10 +87,8 @@ export function canAccessRoute(role: UserRole | null | undefined, pathname: stri
     }
   }
 
-  // Unlisted dashboard routes are restricted to admin roles
-  if (pathname.startsWith("/dashboard")) return false;
-
-  return true;
+  // Unlisted routes are restricted to admin roles (fail closed)
+  return false;
 }
 
 /**

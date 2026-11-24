@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +33,7 @@ export function RoomsTab() {
     const [roomDialogOpen, setRoomDialogOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
+    const debouncedSearch = useDebounce(searchQuery, 300);
 
     const [roomForm, setRoomForm] = useState({
         id: "",
@@ -81,8 +83,10 @@ export function RoomsTab() {
     }, [loadData]);
 
     const filteredRooms = useMemo(() => {
-        return rooms.filter((r) => r.name.toLowerCase().includes(searchQuery.toLowerCase()));
-    }, [rooms, searchQuery]);
+        const q = debouncedSearch.trim().toLowerCase();
+        if (!q) return rooms;
+        return rooms.filter((r) => r.name.toLowerCase().includes(q));
+    }, [rooms, debouncedSearch]);
 
     const metrics = useMemo(() => {
         const totalCapacity = rooms.reduce(
@@ -174,17 +178,17 @@ export function RoomsTab() {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 w-full max-w-full min-w-0">
             {/* Top Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-lg border border-border">
-                <div className="relative w-full max-w-xs sm:w-64">
-                    <Search size={14} className="absolute left-3 top-2.5 text-muted-foreground" />
-                    <Input type="search" placeholder="Search rooms..." className="pl-9 h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                <div className="relative w-full sm:w-64">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input type="search" placeholder="Search rooms..." className="pl-9 h-10 sm:h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
  />
                 </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                    <Button className="bg-primary text-primary-foreground font-medium text-xs rounded-md hover:bg-primary/90 h-9 px-4 shadow-none gap-1.5" onClick={() => {
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end sm:self-center">
+                    <Button className="bg-primary text-primary-foreground font-medium text-xs rounded-md hover:bg-primary/90 h-10 sm:h-9 w-full sm:w-auto px-4 shadow-none gap-1.5" onClick={() => {
  setRoomForm({
  id: "",
  name: "",
@@ -208,7 +212,7 @@ export function RoomsTab() {
                     <CardContent className="p-4 flex items-center justify-between">
                         <div className="space-y-0.5">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Configured Rooms</p>
-                            <p className="text-xl font-bold text-foreground">{metrics.totalRooms}</p>
+                            <p className="kpi-value text-xl font-bold text-foreground">{metrics.totalRooms}</p>
                             <p className="text-[11px] text-muted-foreground font-medium">Classrooms &amp; Halls</p>
                         </div>
                         <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center">
@@ -221,10 +225,10 @@ export function RoomsTab() {
                     <CardContent className="p-4 flex items-center justify-between">
                         <div className="space-y-0.5">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Seating Capacity</p>
-                            <p className="text-xl font-bold text-foreground">{metrics.totalCapacity}</p>
+                            <p className="kpi-value text-xl font-bold text-foreground">{metrics.totalCapacity}</p>
                             <p className="text-[11px] text-muted-foreground font-medium">Examinees capacity</p>
                         </div>
-                        <div className="h-10 w-10 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <div className="h-10 w-10 rounded-md bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] flex items-center justify-center">
                             <Users size={18} />
                         </div>
                     </CardContent>
@@ -234,10 +238,10 @@ export function RoomsTab() {
                     <CardContent className="p-4 flex items-center justify-between">
                         <div className="space-y-0.5">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Tables</p>
-                            <p className="text-xl font-bold text-foreground">{metrics.totalTables}</p>
+                            <p className="kpi-value text-xl font-bold text-foreground">{metrics.totalTables}</p>
                             <p className="text-[11px] text-muted-foreground font-medium">Benches &amp; Desks</p>
                         </div>
-                        <div className="h-10 w-10 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                        <div className="h-10 w-10 rounded-md bg-[var(--info-bg)] text-[var(--info-text)] border border-[var(--info-border)] flex items-center justify-center">
                             <Hash size={18} />
                         </div>
                     </CardContent>
@@ -265,8 +269,8 @@ export function RoomsTab() {
                         </Badge>
                     </CardHeader>
                     <CardContent className="p-0">
-                        <div className="overflow-x-auto">
-                            <Table>
+                        <div className="w-full max-w-full overflow-x-auto">
+                            <Table variant="plain">
                                 <TableHeader>
                                     <TableRow className="bg-muted/30 hover:bg-muted/30">
                                         <TableHead className=" w-12 text-center">#</TableHead>
@@ -281,29 +285,29 @@ export function RoomsTab() {
                                 <TableBody>
                                     {filteredRooms.map((room, idx) => (
                                         <TableRow key={room.id} className="hover:bg-muted/20">
-                                            <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                            <TableCell className="text-center font-sans tabular-nums text-xs text-muted-foreground">
                                                 {idx + 1}
                                             </TableCell>
                                             <TableCell className="font-semibold text-foreground text-xs">
                                                 {room.name}
                                             </TableCell>
-                                            <TableCell className="text-center font-mono text-xs text-foreground">
+                                            <TableCell className="text-center font-sans tabular-nums text-xs text-foreground">
                                                 {room.tables_count ?? "—"}
                                             </TableCell>
-                                            <TableCell className="text-center font-mono text-xs text-foreground">
+                                            <TableCell className="text-center font-sans tabular-nums text-xs text-foreground">
                                                 {room.seats_per_table ?? "—"}
                                             </TableCell>
                                             <TableCell className="text-center">
-                                                <Badge variant="outline" className="font-mono text-xs font-bold border-primary/30 text-primary">
+                                                <Badge variant="outline" className="font-sans tabular-nums text-xs font-bold border-primary/30 text-primary">
                                                     {(room.tables_count > 0 ? room.tables_count * room.seats_per_table : room.capacity)} seats
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                            <TableCell className="text-center font-sans tabular-nums text-xs text-muted-foreground">
                                                 {room.order_index ?? idx + 1}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex items-center justify-end gap-1">
-                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" onClick={() => {
+                                                    <Button variant="ghost" size="sm" className="h-10 w-10 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-foreground" onClick={() => {
  const computedCap = room.tables_count > 0
  ? room.tables_count * (room.seats_per_table || 2)
  : room.capacity;
@@ -321,7 +325,7 @@ export function RoomsTab() {
  >
                                                         <Pencil size={13} />
                                                     </Button>
-                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDeleteState({ open: true, room })}
+                                                    <Button variant="ghost" size="sm" className="h-10 w-10 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDeleteState({ open: true, room })}
  >
                                                         <Trash size={13} />
                                                     </Button>

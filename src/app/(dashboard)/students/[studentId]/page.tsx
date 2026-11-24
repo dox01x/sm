@@ -1,17 +1,83 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, User, Award, Receipt, Building2, Clock, School, Bus, Home, MapPin } from "lucide-react";
+import {
+  ArrowLeft,
+  User,
+  Award,
+  Receipt,
+  Building2,
+  Clock,
+  School,
+  Bus,
+  Home,
+  MapPin,
+  Printer,
+  CreditCard,
+  FileText,
+  MoveRight,
+  GraduationCap,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { createClient } from "@/lib/supabase/client";
+import { getCachedExams, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import type { Exam, SchoolInfo } from "@/lib/database.types";
+import { printHtml } from "@/lib/print-utils";
+import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
+import { issueCertificateSerial } from "@/lib/certificates";
 import { formatDate } from "@/lib/utils";
-import { formatCurrency } from "@/lib/finance-utils";
+import { formatCurrency, isPaymentVoid } from "@/lib/finance-utils";
 import type { Student } from "@/types/student";
+import { toast } from "sonner";
+
+interface StudentPaymentRow {
+  id: string;
+  receipt_number: string;
+  amount_due: number;
+  amount_paid: number;
+  discount: number | null;
+  fine: number | null;
+  payment_date: string | null;
+  fee_type: string;
+  status: string;
+  void_reason: string | null;
+  note: string | null;
+}
+
+interface StudentMarkRow {
+  id: string;
+  total: number;
+  exam_id: string;
+  subjects: { name: string } | null;
+  exams: { name: string } | null;
+}
+
+interface FeeStructureRow {
+  fee_type: string;
+  amount: number;
+}
 
 export default function StudentDetailPage({
   params,
@@ -20,22 +86,40 @@ export default function StudentDetailPage({
 }) {
   const { studentId } = use(params);
   const [student, setStudent] = useState<Student | null>(null);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [loading, setLoading] = useState(true);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [payments, setPayments] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [marks, setMarks] = useState<any[]>([]);
+  const [payments, setPayments] = useState<StudentPaymentRow[]>([]);
+  const [marks, setMarks] = useState<StudentMarkRow[]>([]);
+  const [feeStructures, setFeeStructures] = useState<FeeStructureRow[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+
+  // Admit Card exam selector dialog
+  const [admitModalOpen, setAdmitModalOpen] = useState(false);
+  const [selectedAdmitExamId, setSelectedAdmitExamId] = useState<string>("");
+  const [printingAdmit, setPrintingAdmit] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     async function loadData() {
       try {
         setLoading(true);
         const supabase = createClient();
-        const { data: s } = await supabase
-          .from("students")
-          .select("*, classes(id, name), sections(id, name)")
-          .eq("id", studentId)
-          .maybeSingle();
+        const [{ data: s }, sInfo, examList] = await Promise.all([
+          supabase
+            .from("students")
+            .select("*, classes(id, name), sections(id, name)")
+            .eq("id", studentId)
+            .maybeSingle(),
+          getCachedSchoolInfo(),
+          getCachedExams(),
+        ]);
+
+        if (cancelled) return;
+        if (sInfo) setSchoolInfo(sInfo);
+        setExams(examList);
+        if (examList.length > 0) {
+          setSelectedAdmitExamId(examList[examList.length - 1].id);
+        }
 
         if (s) {
           const studentObj: Student = {
@@ -46,19 +130,62 @@ export default function StudentDetailPage({
           };
           setStudent(studentObj);
 
-          const [{ data: p }, { data: m }] = await Promise.all([
-            supabase.from("tuition_payments").select("*").eq("student_id", studentId).order("created_at", { ascending: false }),
-            supabase.from("marks").select("*, subjects(name), exams(name)").eq("student_id", studentId),
+          const activeYear =
+            sInfo?.current_academic_year || String(new Date().getFullYear());
+          const className = (s.classes as { name?: string } | null)?.name || "";
+
+          const [{ data: p }, { data: m }, feeRes] = await Promise.all([
+            supabase
+              .from("tuition_payments")
+              .select("id, receipt_number, amount_due, amount_paid, discount, fine, payment_date, fee_type, status, void_reason, note")
+              .eq("student_id", studentId)
+              .order("payment_date", { ascending: false }),
+            supabase
+              .from("marks")
+              .select("id, total, exam_id, subjects(name), exams(name)")
+              .eq("student_id", studentId)
+              .order("created_at", { ascending: false }),
+            className
+              ? supabase
+                  .from("fee_structure")
+                  .select("fee_type, amount")
+                  .eq("class_name", className)
+                  .eq("academic_year", activeYear)
+                  .eq("is_active", true)
+              : Promise.resolve({ data: [] as FeeStructureRow[] }),
           ]);
-          setPayments(p || []);
-          setMarks(m || []);
+
+          if (cancelled) return;
+          setPayments((p || []) as StudentPaymentRow[]);
+          setMarks((m || []) as unknown as StudentMarkRow[]);
+          setFeeStructures((feeRes.data || []) as FeeStructureRow[]);
         }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
-    loadData();
+    void loadData();
+    return () => {
+      cancelled = true;
+    };
   }, [studentId]);
+
+  const pendingDue = useMemo(() => {
+    const activePayments = payments.filter((p) => !isPaymentVoid(p));
+    const totalPaid = activePayments.reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+    const totalDiscount = activePayments.reduce((sum, p) => sum + Number(p.discount || 0), 0);
+    const totalFine = activePayments.reduce((sum, p) => sum + Number(p.fine || 0), 0);
+
+    let annualAssigned = 0;
+    feeStructures.forEach((fs) => {
+      const fType = (fs.fee_type || "").toLowerCase().trim();
+      const isMonthly = ["tuition", "tuition fee", "hostel", "transport", "boarding"].includes(fType);
+      annualAssigned += Number(fs.amount || 0) * (isMonthly ? 12 : 1);
+    });
+
+    const netPayableYear = Math.max(0, annualAssigned + totalFine - totalDiscount);
+    return Math.max(0, netPayableYear - totalPaid);
+  }, [payments, feeStructures]);
 
   if (loading) {
     return (
@@ -83,6 +210,222 @@ export default function StudentDetailPage({
     );
   }
 
+  const printSchool = schoolInfo as unknown as PrintSchoolInfo | null;
+  const currentYear =
+    schoolInfo?.current_academic_year || String(new Date().getFullYear());
+
+  const handleOpenAdmitModal = () => {
+    if (exams.length === 0) {
+      void executePrintAdmitCard("");
+      return;
+    }
+    setAdmitModalOpen(true);
+  };
+
+  const executePrintAdmitCard = async (examId: string) => {
+    try {
+      setPrintingAdmit(true);
+      const supabase = createClient();
+      const chosenExam = exams.find((e) => e.id === examId) || null;
+
+      let scheduleItems: Array<{ date: string; day: string; subject: string; time: string; room?: string }> = [];
+      if (examId && student.class_id) {
+        const { data: schedRows } = await supabase
+          .from("exam_schedules")
+          .select("exam_date, start_time, end_time, subjects(name), rooms(name)")
+          .eq("exam_id", examId)
+          .eq("class_id", student.class_id)
+          .order("exam_date")
+          .order("start_time");
+
+        scheduleItems = (schedRows || []).map((row) => {
+          const subObj = row.subjects as unknown as { name?: string } | null;
+          const roomObj = row.rooms as unknown as { name?: string } | null;
+          const dObj = row.exam_date ? new Date(row.exam_date) : null;
+          const d = dObj && !Number.isNaN(dObj.getTime())
+            ? dObj.toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "TBA";
+          const day = dObj && !Number.isNaN(dObj.getTime())
+            ? dObj.toLocaleDateString("en-US", { weekday: "short" })
+            : "";
+          const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
+          const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
+          return {
+            date: d,
+            day,
+            subject: subObj?.name || "Subject",
+            time: start && end ? `${start} - ${end}` : start || "TBA",
+            room: roomObj?.name || undefined,
+          };
+        });
+      }
+
+      const { generateAdmitCardHtml } = await import("@/lib/print-document-builder");
+      const html = generateAdmitCardHtml(
+        {
+          examName: chosenExam?.name || "Upcoming Examination",
+          academicYear: currentYear,
+          studentName: student.name,
+          fatherName: student.father_name || undefined,
+          className: student.classes?.name || "—",
+          sectionName: student.sections?.name || undefined,
+          roll: student.roll,
+          studentId: student.student_id || student.roll,
+          studentPhotoUrl: student.photo_url || undefined,
+          schedule: scheduleItems,
+        },
+        printSchool
+      );
+      printHtml(html);
+      setAdmitModalOpen(false);
+    } catch {
+      toast.error("Failed to generate admit card");
+    } finally {
+      setPrintingAdmit(false);
+    }
+  };
+
+  const handlePrintIdCard = async () => {
+    const { generateStudentIdCardHtml } = await import("@/lib/print-document-builder");
+    const html = generateStudentIdCardHtml(
+      {
+        id: student.id,
+        name: student.name,
+        roll: student.roll,
+        studentId: student.student_id || student.roll,
+        className: student.classes?.name || "—",
+        sectionName: student.sections?.name || "—",
+        bloodGroup: student.blood_group || undefined,
+        photoUrl: student.photo_url || undefined,
+        guardianName: student.father_name || student.mother_name || undefined,
+        emergencyPhone: student.phone || undefined,
+        address: student.address || undefined,
+        academicYear: currentYear,
+      },
+      printSchool
+    );
+    printHtml(html);
+  };
+
+  const handlePrintTestimonial = async () => {
+    const [serialNumber, { generateTestimonialHtml }] = await Promise.all([
+      issueCertificateSerial({
+        certificateType: "TESTIMONIAL",
+        studentId: student.id,
+        studentName: student.name,
+        studentRoll: student.roll,
+        className: student.classes?.name || null,
+        academicYear: currentYear,
+      }),
+      import("@/lib/print-document-builder"),
+    ]);
+
+    const html = generateTestimonialHtml(
+      {
+        studentName: student.name,
+        fatherName: student.father_name || undefined,
+        motherName: student.mother_name || undefined,
+        address: student.address || undefined,
+        roll: student.roll,
+        studentId: student.student_id || undefined,
+        className: student.classes?.name || "—",
+        sectionName: student.sections?.name || undefined,
+        academicYear: currentYear,
+        dateOfBirth: student.date_of_birth || undefined,
+      },
+      printSchool,
+      serialNumber ? { serialNumber } : undefined
+    );
+    printHtml(html);
+  };
+
+  const handlePrintTransferCertificate = async () => {
+    const [serialNumber, { generateTransferCertificateHtml }] = await Promise.all([
+      issueCertificateSerial({
+        certificateType: "TC",
+        studentId: student.id,
+        studentName: student.name,
+        studentRoll: student.roll,
+        className: student.classes?.name || null,
+        academicYear: currentYear,
+        metadata: { duesCleared: pendingDue <= 0, pendingDue },
+      }),
+      import("@/lib/print-document-builder"),
+    ]);
+
+    const html = generateTransferCertificateHtml(
+      {
+        studentName: student.name,
+        fatherName: student.father_name || undefined,
+        motherName: student.mother_name || undefined,
+        roll: student.roll,
+        admissionNo: student.student_id || `ADM-${student.roll}`,
+        lastClass: student.classes?.name || "—",
+        sectionName: student.sections?.name || undefined,
+        dateOfBirth: student.date_of_birth || undefined,
+        academicYear: currentYear,
+        duesCleared: pendingDue <= 0,
+      },
+      printSchool,
+      serialNumber ? { serialNumber } : undefined
+    );
+    printHtml(html);
+  };
+
+  const handlePrintAdmissionForm = async () => {
+    const { generateAdmissionFormHtml } = await import("@/lib/print-document-builder");
+    const html = generateAdmissionFormHtml(
+      {
+        formNo: student.student_id ? `ADM-${student.student_id}` : undefined,
+        seekingClass: student.classes?.name || undefined,
+        studentName: student.name,
+        gender: student.gender || undefined,
+        dateOfBirth: student.date_of_birth || undefined,
+        bloodGroup: student.blood_group || undefined,
+        fatherName: student.father_name || undefined,
+        motherName: student.mother_name || undefined,
+        fatherPhone: student.phone || undefined,
+        emergencyContact: student.phone || undefined,
+        presentAddress: student.address || undefined,
+        permanentAddress: student.address || undefined,
+      },
+      printSchool
+    );
+    printHtml(html);
+  };
+
+  const handlePrintHonorCertificate = async () => {
+    const [serialNumber, { generateHonorCertificateHtml }] = await Promise.all([
+      issueCertificateSerial({
+        certificateType: "MERIT",
+        studentId: student.id,
+        studentName: student.name,
+        studentRoll: student.roll,
+        className: student.classes?.name || null,
+        academicYear: currentYear,
+      }),
+      import("@/lib/print-document-builder"),
+    ]);
+
+    const html = generateHonorCertificateHtml(
+      {
+        studentName: student.name,
+        className: student.classes?.name || "—",
+        sectionName: student.sections?.name || undefined,
+        roll: student.roll,
+        achievement: "Outstanding Academic Excellence & Exemplary Discipline",
+        academicYear: currentYear,
+      },
+      printSchool,
+      serialNumber ? { serialNumber } : undefined
+    );
+    printHtml(html);
+  };
+
   return (
     <div className="space-y-6">
       <Breadcrumbs
@@ -105,7 +448,7 @@ export default function StudentDetailPage({
               </Badge>
 
               {/* Residence Badge */}
-              <Badge variant="secondary" className={`font-semibold text-xs flex items-center gap-1 ${ student.residence_type === "residential" ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300" : student.residence_type === "day_care" ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" }`} >
+              <Badge variant="secondary" className="font-medium text-xs bg-[var(--surface-sunken)] text-foreground border border-border">
                 {student.residence_type === "residential" ? (
                   <>
                     <Building2 size={12} /> Residential
@@ -123,19 +466,61 @@ export default function StudentDetailPage({
 
               {/* Transport Badge */}
               {student.uses_transport && (
-                <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 font-semibold text-xs flex items-center gap-1">
+                <Badge variant="secondary" className="bg-[var(--surface-sunken)] text-foreground border border-border font-medium text-xs">
                   <Bus size={12} /> Transport: {student.transport_route || "Yes"}
                 </Badge>
               )}
             </div>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Roll: <span className="font-semibold text-foreground">{student.roll || student.roll_number}</span> • Class:{" "}
+              Roll: <span className="font-mono tabular-nums font-semibold text-foreground">{student.roll || student.roll_number}</span> • Class:{" "}
               <span className="font-semibold text-foreground">{student.classes?.name || "N/A"}</span> ({student.sections?.name || "N/A"})
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <DropdownMenu
+            align="end"
+            buttonSize="sm"
+            triggerClassName="gap-1.5"
+            options={[
+              {
+                label: "Examination Admit Card",
+                onClick: handleOpenAdmitModal,
+                Icon: <GraduationCap className="h-4 w-4" />,
+              },
+              {
+                label: "Student ID Card (CR80)",
+                onClick: () => void handlePrintIdCard(),
+                Icon: <CreditCard className="h-4 w-4" />,
+              },
+              {
+                label: "Testimonial / Certificate",
+                onClick: () => void handlePrintTestimonial(),
+                Icon: <FileText className="h-4 w-4" />,
+              },
+              {
+                label: "Transfer Certificate (TC)",
+                onClick: () => void handlePrintTransferCertificate(),
+                Icon: <MoveRight className="h-4 w-4" />,
+              },
+              {
+                label: "Admission Form (Archival)",
+                onClick: () => void handlePrintAdmissionForm(),
+                Icon: <School className="h-4 w-4" />,
+              },
+              {
+                label: "Certificate of Merit",
+                onClick: () => void handlePrintHonorCertificate(),
+                Icon: <Award className="h-4 w-4" />,
+              },
+            ]}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Printer className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>Print Documents</span>
+            </span>
+          </DropdownMenu>
           <Button asChild variant="outline" size="sm">
             <Link href="/students">
               <ArrowLeft className="w-4 h-4 mr-1.5" /> All Students
@@ -144,18 +529,20 @@ export default function StudentDetailPage({
         </div>
       </div>
 
-      <Tabs defaultValue="profile" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="profile" className="gap-1.5">
-            <User className="w-4 h-4" /> Profile Info
-          </TabsTrigger>
-          <TabsTrigger value="academic" className="gap-1.5">
-            <Award className="w-4 h-4" /> Academic & Marks
-          </TabsTrigger>
-          <TabsTrigger value="finance" className="gap-1.5">
-            <Receipt className="w-4 h-4" /> Tuition & Fees
-          </TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="profile" className="space-y-6">
+        <div className="w-full overflow-x-auto no-scrollbar">
+          <TabsList className="w-max md:w-full justify-start">
+            <TabsTrigger value="profile" className="gap-2">
+              <User className="h-4 w-4" strokeWidth={1.5} /> Profile Info
+            </TabsTrigger>
+            <TabsTrigger value="academic" className="gap-2">
+              <Award className="h-4 w-4" strokeWidth={1.5} /> Academic & Marks
+            </TabsTrigger>
+            <TabsTrigger value="finance" className="gap-2">
+              <Receipt className="h-4 w-4" strokeWidth={1.5} /> Tuition & Fees
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="profile" className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -174,7 +561,7 @@ export default function StudentDetailPage({
                 </div>
                 <div>
                   <span className="text-muted-foreground text-xs block">Phone Number</span>
-                  <span className="font-medium">{student.phone || student.guardian_phone || "—"}</span>
+                  <span className="font-mono tabular-nums font-medium">{student.phone || student.guardian_phone || "—"}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground text-xs block">Gender</span>
@@ -182,7 +569,7 @@ export default function StudentDetailPage({
                 </div>
                 <div>
                   <span className="text-muted-foreground text-xs block">Date of Birth</span>
-                  <span className="font-medium">{formatDate(student.date_of_birth)}</span>
+                  <span className="font-mono tabular-nums font-medium">{formatDate(student.date_of_birth)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground text-xs block">Blood Group</span>
@@ -212,8 +599,8 @@ export default function StudentDetailPage({
                     {student.residence_type === "residential"
                       ? "Residential"
                       : student.residence_type === "day_care"
-                      ? "Day Care"
-                      : "Non-Residential"}
+                        ? "Day Care"
+                        : "Non-Residential"}
                   </Badge>
                 </div>
 
@@ -228,7 +615,7 @@ export default function StudentDetailPage({
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">School Transport Service</span>
-                      <Badge variant="secondary" className={ student.uses_transport ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-muted text-muted-foreground" } >
+                      <Badge variant="secondary" className={student.uses_transport ? "bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)]" : "bg-muted text-muted-foreground"} >
                         {student.uses_transport ? "Active (Yes)" : "Not Used (No)"}
                       </Badge>
                     </div>
@@ -265,14 +652,14 @@ export default function StudentDetailPage({
                 <p className="text-sm text-muted-foreground py-6 text-center">No examination marks recorded yet.</p>
               ) : (
                 <div className="divide-y divide-border/40">
-                  {marks.map((m, idx) => (
-                    <div key={idx} className="py-3 flex items-center justify-between text-sm">
+                  {marks.map((m) => (
+                    <div key={m.id} className="py-3 flex items-center justify-between text-sm">
                       <div>
                         <span className="font-semibold text-foreground">{m.subjects?.name}</span>
                         <span className="text-xs text-muted-foreground block">{m.exams?.name}</span>
                       </div>
-                      <div className="font-mono font-bold text-primary">
-                        {m.total ?? m.total_marks ?? m.marks_obtained ?? "—"}
+                      <div className="font-mono tabular-nums font-bold text-primary">
+                        {m.total ?? "—"}
                       </div>
                     </div>
                   ))}
@@ -284,22 +671,25 @@ export default function StudentDetailPage({
 
         <TabsContent value="finance">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Fee & Tuition Payment History</CardTitle>
+              <Badge variant={pendingDue > 0 ? "destructive" : "secondary"} className="font-mono tabular-nums text-xs">
+                {pendingDue > 0 ? `Pending Due: ${formatCurrency(pendingDue)}` : "Dues Cleared"}
+              </Badge>
             </CardHeader>
             <CardContent>
               {payments.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6 text-center">No fee payments found for this student.</p>
               ) : (
                 <div className="divide-y divide-border/40">
-                  {payments.map((p, idx) => (
-                    <div key={idx} className="py-3 flex items-center justify-between text-sm">
+                  {payments.map((p) => (
+                    <div key={p.id} className="py-3 flex items-center justify-between text-sm">
                       <div>
-                        <span className="font-semibold text-foreground">Receipt #{p.receipt_number}</span>
-                        <span className="text-xs text-muted-foreground block">{formatDate(p.payment_date || p.created_at)}</span>
+                        <span className="font-mono font-semibold text-foreground">Receipt #{p.receipt_number}</span>
+                        <span className="text-xs text-muted-foreground block">{formatDate(p.payment_date)}</span>
                       </div>
                       <div className="text-right">
-                        <span className="font-mono font-bold text-emerald-600 block">{formatCurrency(p.amount_paid)}</span>
+                        <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums block">{formatCurrency(p.amount_paid)}</span>
                         <Badge variant="outline" className="text-[10px] uppercase">
                           {p.status || "Paid"}
                         </Badge>
@@ -312,6 +702,47 @@ export default function StudentDetailPage({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Admit Card Exam Selector Dialog */}
+      <Dialog open={admitModalOpen} onOpenChange={setAdmitModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Select Examination for Admit Card</DialogTitle>
+            <DialogDescription>
+              Choose the examination term to load its official schedule, room numbers, and timings.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="admit-exam-select">Examination</Label>
+            <Select value={selectedAdmitExamId} onValueChange={setSelectedAdmitExamId}>
+              <SelectTrigger id="admit-exam-select">
+                <SelectValue placeholder="Select examination" />
+              </SelectTrigger>
+              <SelectContent>
+                {exams.map((ex) => (
+                  <SelectItem key={ex.id} value={ex.id}>
+                    {ex.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setAdmitModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={printingAdmit || !selectedAdmitExamId}
+              onClick={() => void executePrintAdmitCard(selectedAdmitExamId)}
+              className="gap-1.5"
+            >
+              <Printer className="h-4 w-4" />
+              {printingAdmit ? "Preparing..." : "Print Admit Card"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

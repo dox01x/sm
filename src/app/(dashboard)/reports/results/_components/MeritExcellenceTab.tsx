@@ -5,9 +5,8 @@ import {
   BookOpen,
   Users,
   Printer,
-  CheckCircle2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +40,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                 {merit.quartiles.q4Top25Count}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -63,7 +62,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
                 {merit.quartiles.q3MidHighCount}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -85,7 +84,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
                 {merit.quartiles.q2MidLowCount}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -107,7 +106,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
                 {merit.quartiles.q1Bottom25Count}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -128,9 +127,6 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
                 <Award className="w-4 h-4 text-primary" />
                 Class Merit Roster (Top {merit.topRankers.length} Rankers)
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Ranked using deterministic 4-tier priority: Pass Status &rarr; Final GPA &rarr; Total Marks &rarr; Roll.
-              </CardDescription>
             </div>
 
             <Button variant="outline" size="sm" onClick={onPrint} className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
@@ -162,23 +158,21 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
                   return (
                     <TableRow
                       key={st.id}
-                      className={`hover:bg-muted/40 ${
-                        st.rank === 1
-                          ? "bg-amber-50/20 dark:bg-amber-950/10 font-semibold"
-                          : ""
-                      }`}
+                      className={`hover:bg-muted/40 ${st.rank === 1
+                        ? "bg-amber-50/20 dark:bg-amber-950/10 font-semibold"
+                        : ""
+                        }`}
                     >
                       <TableCell className="text-center font-mono font-bold text-xs">
                         <span
-                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-                            st.rank === 1
-                              ? "bg-amber-500 text-white"
-                              : st.rank === 2
+                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${st.rank === 1
+                            ? "bg-amber-500 text-white"
+                            : st.rank === 2
                               ? "bg-slate-400 text-white"
                               : st.rank === 3
-                              ? "bg-amber-700 text-white"
-                              : "text-muted-foreground"
-                          }`}
+                                ? "bg-amber-700 text-white"
+                                : "text-muted-foreground"
+                            }`}
                         >
                           {st.rank}
                         </span>
@@ -230,9 +224,6 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
             <BookOpen className="w-4 h-4 text-primary" />
             Subject Champions (Highest Scorers by Subject)
           </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground">
-            Students who achieved the highest numerical score in each examination subject.
-          </CardDescription>
         </CardHeader>
 
         <CardContent className="p-0">

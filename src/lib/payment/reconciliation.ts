@@ -2,12 +2,16 @@
  * Financial Reconciliation & Background Verification Service
  */
 
-import { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { PaymentGatewayManager } from "./gateway-manager";
 import { assertValidTransition } from "./state-machine";
-import { roundCurrency } from "../finance-utils";
-import { generateReceiptNumber } from "../finance-utils";
+import {
+  roundCurrency,
+  generateReceiptNumber,
+  getBangladeshLocalDateString,
+} from "../finance-utils";
 import { PaymentError } from "./errors";
+import type { PaymentOrder, PaymentStatus, PaymentVerificationResult } from "./types";
 
 export interface ReconciliationReport {
   scannedCount: number;
@@ -21,23 +25,40 @@ export interface ReconciliationReport {
   }[];
 }
 
+interface QueryableGateway {
+  queryPayment(paymentId: string): Promise<PaymentVerificationResult>;
+}
+
+interface ClaimedOrderRow {
+  id: string;
+  tuition_payment_id: string | null;
+}
+
+const RECONCILIATION_CONCURRENCY = 5;
+
 /**
  * Reconciles a single payment order against the authoritative gateway API.
+ * Accepts an optional pre-fetched PaymentOrder to avoid redundant DB reads in batch scans.
  */
 export async function reconcileSinglePayment(
   supabase: SupabaseClient,
-  orderId: string
+  orderId: string,
+  prefetchedOrder?: PaymentOrder | null,
+  gatewayPaymentIdOverride?: string | null
 ): Promise<{ success: boolean; status: string; message: string }> {
-  // 1. Fetch order
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: order, error: orderErr } = await (supabase as any)
-    .from("payment_orders")
-    .select("*")
-    .eq("order_id", orderId)
-    .single();
+  // 1. Use pre-fetched order if provided, otherwise fetch from database
+  let order: PaymentOrder | null = prefetchedOrder ?? null;
+  if (!order) {
+    const { data, error: orderErr } = await supabase
+      .from("payment_orders")
+      .select("*")
+      .eq("order_id", orderId)
+      .maybeSingle();
 
-  if (orderErr || !order) {
-    return { success: false, status: "UNKNOWN", message: "Payment order not found" };
+    if (orderErr || !data) {
+      return { success: false, status: "UNKNOWN", message: "Payment order not found" };
+    }
+    order = data as unknown as PaymentOrder;
   }
 
   if (order.status === "SUCCESS" || order.status === "REFUNDED") {
@@ -46,27 +67,45 @@ export async function reconcileSinglePayment(
 
   // 2. Query gateway status
   const gatewayInfo = PaymentGatewayManager.resolveGateway(order.gateway);
-  const paymentId = order.gateway_payment_id || order.gateway_transaction_id;
+  const paymentId =
+    gatewayPaymentIdOverride || order.gateway_payment_id || order.gateway_transaction_id;
 
   if (!paymentId) {
     return { success: false, status: order.status, message: "No gateway identifier on record" };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const queryRes = await (gatewayInfo.adapter as any).queryPayment(paymentId);
+  const adapter: QueryableGateway = gatewayInfo.adapter;
+  const queryRes = await adapter.queryPayment(paymentId);
 
   if (!queryRes || queryRes.status === "VERIFICATION_REQUIRED") {
     return { success: false, status: "VERIFICATION_REQUIRED", message: "Gateway query timed out" };
   }
 
   if (queryRes.status === "SUCCESS" && queryRes.verified) {
+    // Defense-in-depth: if the gateway returned an authoritative order_id, it must match.
+    if (queryRes.order_id && queryRes.order_id.trim() !== order.order_id) {
+      await supabase
+        .from("payment_orders")
+        .update({
+          status: "VERIFICATION_REQUIRED",
+          failure_reason: "Gateway order ID mismatch — manual review required",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("order_id", orderId)
+        .eq("status", order.status);
+      throw new PaymentError(
+        "INVALID_SIGNATURE",
+        `Gateway order ID ${queryRes.order_id} does not match expected order ${order.order_id}`
+      );
+    }
+
     // Defense-in-depth: the gateway-confirmed amount must match the order amount.
     if (
       queryRes.amount_paid != null &&
       order.amount_paid != null &&
       roundCurrency(Number(queryRes.amount_paid)) !== roundCurrency(Number(order.amount_paid))
     ) {
-      await (supabase as any)
+      await supabase
         .from("payment_orders")
         .update({
           status: "VERIFICATION_REQUIRED",
@@ -81,12 +120,11 @@ export async function reconcileSinglePayment(
       );
     }
 
-    assertValidTransition(order.status, "SUCCESS");
+    assertValidTransition(order.status as PaymentStatus, "SUCCESS");
 
     // Atomic claim: only ONE concurrent reconcile/verify/webhook wins this
     // guarded update, preventing duplicate receipts & income entries.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: claimedRows, error: claimErr } = await (supabase as any)
+    const { data: claimedRows, error: claimErr } = await supabase
       .from("payment_orders")
       .update({
         status: "SUCCESS",
@@ -100,17 +138,17 @@ export async function reconcileSinglePayment(
     if (claimErr) {
       throw new Error(claimErr.message || "Failed to claim payment order");
     }
-    if (!claimedRows || claimedRows.length === 0) {
+    const typedClaimed = (claimedRows || []) as unknown as ClaimedOrderRow[];
+    if (typedClaimed.length === 0) {
       return { success: true, status: "SUCCESS", message: "Order already settled (idempotent)" };
     }
 
-    let tuitionId = (claimedRows[0] as any).tuition_payment_id;
+    let tuitionId = typedClaimed[0].tuition_payment_id;
 
     if (!tuitionId) {
       const receiptNo = await generateReceiptNumber(supabase, order.year);
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: tuitionPayment, error: tpErr } = await (supabase as any)
+      const { data: tuitionPayment, error: tpErr } = await supabase
         .from("tuition_payments")
         .insert({
           receipt_number: receiptNo,
@@ -136,50 +174,54 @@ export async function reconcileSinglePayment(
 
       if (tpErr || !tuitionPayment) {
         // Roll back the claim so reconciliation can be retried safely.
-        await (supabase as any)
+        await supabase
           .from("payment_orders")
           .update({ status: order.status, completed_at: null, updated_at: new Date().toISOString() })
-          .eq("id", (claimedRows[0] as any).id);
+          .eq("id", typedClaimed[0].id);
         throw new Error(tpErr?.message || "Failed to create tuition payment");
       }
 
-      tuitionId = tuitionPayment.id;
+      tuitionId = (tuitionPayment as { id: string }).id;
 
-      // Insert synchronized income entry
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error: incomeErr } = await (supabase as any).from("income_entries").insert({
+      // Insert synchronized income entry using Asia/Dhaka business date
+      const bdDate = getBangladeshLocalDateString();
+      const bdMonth = parseInt(bdDate.split("-")[1], 10);
+
+      const { error: incomeErr } = await supabase.from("income_entries").insert({
         category: order.fee_type === "tuition" ? "tuition" : "other",
         amount: order.amount_paid,
         description: `Fees collected (${order.fee_type}) - Reconciled Receipt: ${receiptNo}`,
         received_from: order.student_id,
         payment_method: order.payment_method,
-        income_date: new Date().toISOString().split("T")[0],
+        income_date: bdDate,
         academic_year: order.year.toString(),
-        month: order.month || new Date().getMonth() + 1,
+        month: order.month || bdMonth,
         year: order.year,
         reference_type: "tuition_payment",
         reference_id: tuitionId,
       });
 
       if (incomeErr) {
-        console.error("[Reconciliation] Income entry sync failed for receipt:", receiptNo, incomeErr.message);
+        console.error(
+          "[Reconciliation] Income entry sync failed for receipt:",
+          receiptNo,
+          incomeErr.message
+        );
       }
 
       // Link receipt back to the order so retries stay idempotent.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase as any)
+      await supabase
         .from("payment_orders")
         .update({
           gateway_transaction_id: queryRes.gateway_transaction_id || order.gateway_transaction_id,
           tuition_payment_id: tuitionId,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", (claimedRows[0] as any).id);
+        .eq("id", typedClaimed[0].id);
     }
 
     // Audit log
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any).from("finance_audit_logs").insert({
+    await supabase.from("finance_audit_logs").insert({
       action: "RECONCILE_PAYMENT_SUCCESS",
       target_table: "payment_orders",
       target_id: order.id,
@@ -200,8 +242,7 @@ export async function reconcileSinglePayment(
 
   if (queryRes.status === "FAILED") {
     // Guarded update so a concurrently settled order is never overwritten.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any)
+    await supabase
       .from("payment_orders")
       .update({
         status: "FAILED",
@@ -211,14 +252,18 @@ export async function reconcileSinglePayment(
       .eq("order_id", orderId)
       .eq("status", order.status);
 
-    return { success: true, status: "FAILED", message: "Order marked as failed based on gateway status" };
+    return {
+      success: true,
+      status: "FAILED",
+      message: "Order marked as failed based on gateway status",
+    };
   }
 
   return { success: true, status: order.status, message: "Order remains pending at gateway" };
 }
 
 /**
- * Scans unsettled payments and reconciles with gateway.
+ * Scans unsettled payments and reconciles with gateway using bounded concurrency.
  */
 export async function runUnsettledPaymentsScan(
   supabase: SupabaseClient,
@@ -226,55 +271,66 @@ export async function runUnsettledPaymentsScan(
 ): Promise<ReconciliationReport> {
   const threshold = new Date(Date.now() - olderThanMinutes * 60 * 1000).toISOString();
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: unsettledOrders, error } = await (supabase as any)
+  const { data: rawOrders, error } = await supabase
     .from("payment_orders")
-    .select("order_id, status, gateway, created_at")
+    .select("*")
     .in("status", ["PENDING", "PROCESSING", "VERIFICATION_REQUIRED", "INITIATED"])
     .lte("created_at", threshold)
     .neq("gateway", "counter")
     .limit(50);
 
+  const unsettledOrders = (rawOrders || []) as unknown as PaymentOrder[];
+
   const report: ReconciliationReport = {
-    scannedCount: unsettledOrders ? unsettledOrders.length : 0,
+    scannedCount: unsettledOrders.length,
     reconciledCount: 0,
     mismatchCount: 0,
     details: [],
   };
 
-  if (error || !unsettledOrders || unsettledOrders.length === 0) {
+  if (error || unsettledOrders.length === 0) {
     return report;
   }
 
-  for (const order of unsettledOrders) {
-    try {
-      const res = await reconcileSinglePayment(supabase, order.order_id);
-      if (res.status === "SUCCESS") {
-        report.reconciledCount++;
+  // Process in bounded concurrent batches of 5 instead of sequential N+1 queries
+  for (let i = 0; i < unsettledOrders.length; i += RECONCILIATION_CONCURRENCY) {
+    const batch = unsettledOrders.slice(i, i + RECONCILIATION_CONCURRENCY);
+    const settled = await Promise.allSettled(
+      batch.map((order) => reconcileSinglePayment(supabase, order.order_id, order))
+    );
+
+    settled.forEach((outcome, idx) => {
+      const order = batch[idx];
+      if (outcome.status === "fulfilled") {
+        const res = outcome.value;
+        if (res.status === "SUCCESS") {
+          report.reconciledCount++;
+          report.details.push({
+            order_id: order.order_id,
+            previous_status: order.status,
+            resolved_status: res.status,
+            action_taken: res.message,
+          });
+        } else if (res.status === "FAILED") {
+          report.details.push({
+            order_id: order.order_id,
+            previous_status: order.status,
+            resolved_status: res.status,
+            action_taken: "Marked as FAILED",
+          });
+        }
+      } else {
+        report.mismatchCount++;
+        const errMsg =
+          outcome.reason instanceof Error ? outcome.reason.message : "Reconciliation failed";
         report.details.push({
           order_id: order.order_id,
           previous_status: order.status,
-          resolved_status: res.status,
-          action_taken: res.message,
-        });
-      } else if (res.status === "FAILED") {
-        report.details.push({
-          order_id: order.order_id,
-          previous_status: order.status,
-          resolved_status: res.status,
-          action_taken: "Marked as FAILED",
+          resolved_status: "ERROR",
+          action_taken: errMsg,
         });
       }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      report.mismatchCount++;
-      report.details.push({
-        order_id: order.order_id,
-        previous_status: order.status,
-        resolved_status: "ERROR",
-        action_taken: err?.message || "Reconciliation failed",
-      });
-    }
+    });
   }
 
   return report;

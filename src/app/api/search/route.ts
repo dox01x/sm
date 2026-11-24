@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { canAccessRoute, type UserRole } from "@/lib/rbac";
+import { APP_ROLES } from "@/lib/schemas/api";
 import type { GlobalSearchHit } from "@/lib/global-search-types";
 
 export const dynamic = "force-dynamic";
@@ -45,50 +47,104 @@ function cleanQuery(q: string): string {
     return q.replace(/[,."':;()\[\]{}|\\]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function likePattern(q: string): string {
-    const cleaned = cleanQuery(q);
+function likePattern(cleaned: string): string {
     const escaped = cleaned.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
     return `%${escaped}%`;
 }
 
 export async function GET(request: NextRequest) {
-    const rawQ = request.nextUrl.searchParams.get("q")?.trim() ?? "";
-    if (rawQ.length < 1) {
-        return NextResponse.json({ results: [] as GlobalSearchHit[] });
-    }
-    if (rawQ.length > 200) {
-        return NextResponse.json({ error: "Query too long" }, { status: 400 });
-    }
+    try {
+        const rawQ = request.nextUrl.searchParams.get("q")?.trim() ?? "";
+        if (rawQ.length < 1) {
+            return NextResponse.json({ results: [] as GlobalSearchHit[] });
+        }
+        if (rawQ.length > 200) {
+            return NextResponse.json({ error: "Query too long" }, { status: 400 });
+        }
 
-    const auth = await requireAuth();
-    if (auth instanceof NextResponse) return auth;
-    const { supabase } = auth;
+        const auth = await requireRole([...APP_ROLES]);
+        if (auth instanceof NextResponse) return auth;
+        const { supabase, user } = auth;
+        const role = auth.role as UserRole;
 
-    const pat = likePattern(rawQ);
-    const limit = 8;
+        const cleaned = cleanQuery(rawQ);
+        if (!cleaned) {
+            return NextResponse.json({ results: [] as GlobalSearchHit[] });
+        }
 
-    const [studentsRes, teachersRes, staffsRes, classesRes, subjectsRes, examsRes, noticesRes] =
-        await Promise.all([
-            supabase
-                .from("students")
-                .select("id, name, roll, student_id")
-                .or(`name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat}`)
-                .limit(limit),
-            supabase
-                .from("teachers")
-                .select("id, name, email, subject_specialty")
-                .or(`name.ilike.${pat},email.ilike.${pat}`)
-                .limit(6),
-            supabase
-                .from("staffs")
-                .select("id, name, email, designation")
-                .or(`name.ilike.${pat},email.ilike.${pat}`)
-                .limit(6),
-            supabase.from("classes").select("id, name").ilike("name", pat).limit(6),
-            supabase.from("subjects").select("id, name").ilike("name", pat).limit(6),
-            supabase.from("exams").select("id, name, exam_type").ilike("name", pat).limit(6),
-            supabase.from("notices").select("id, title").ilike("title", pat).limit(6),
-        ]);
+        const pat = likePattern(cleaned);
+        const limit = 8;
+
+        const canStudents = canAccessRoute(role, "/students");
+        const canTeachers = canAccessRoute(role, "/administration/teachers-rooms");
+        const canStaff = canAccessRoute(role, "/administration/staff");
+        const canClasses = canAccessRoute(role, "/classes");
+        const canSubjects = canAccessRoute(role, "/subjects");
+        const canExams = canAccessRoute(role, "/exams");
+        const canNotices = canAccessRoute(role, "/administration/notice");
+
+        let studentOrScope: string | null = null;
+        let hasStudentScope = canStudents;
+        if (canStudents && role === "class_teacher") {
+            const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+            if (assignErr || assigned.length === 0) {
+                if (assignErr) console.error("[Search] getAssignedClasses failed:", assignErr);
+                hasStudentScope = false;
+            } else {
+                studentOrScope = assigned
+                    .map((a) => `and(class_id.eq.${a.class_id},section_id.eq.${a.section_id})`)
+                    .join(",");
+            }
+        }
+
+        const emptyResult = { data: [] as unknown[], error: null };
+
+        const [studentsRes, teachersRes, staffsRes, classesRes, subjectsRes, examsRes, noticesRes] =
+            await Promise.all([
+                hasStudentScope
+                    ? (() => {
+                          let q = supabase
+                              .from("students")
+                              .select("id, name, roll, student_id")
+                              .or(`name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat}`)
+                              .limit(limit);
+                          if (studentOrScope) q = q.or(studentOrScope);
+                          return q;
+                      })()
+                    : Promise.resolve(emptyResult),
+                canTeachers
+                    ? supabase
+                          .from("teachers")
+                          .select("id, name, email, subject_specialty")
+                          .or(`name.ilike.${pat},email.ilike.${pat}`)
+                          .limit(6)
+                    : Promise.resolve(emptyResult),
+                canStaff
+                    ? supabase
+                          .from("staffs")
+                          .select("id, name, email, designation")
+                          .or(`name.ilike.${pat},email.ilike.${pat}`)
+                          .limit(6)
+                    : Promise.resolve(emptyResult),
+                canClasses
+                    ? supabase.from("classes").select("id, name").ilike("name", pat).limit(6)
+                    : Promise.resolve(emptyResult),
+                canSubjects
+                    ? supabase.from("subjects").select("id, name").ilike("name", pat).limit(6)
+                    : Promise.resolve(emptyResult),
+                canExams
+                    ? supabase.from("exams").select("id, name, exam_type").ilike("name", pat).limit(6)
+                    : Promise.resolve(emptyResult),
+                canNotices
+                    ? supabase.from("notices").select("id, title").ilike("title", pat).limit(6)
+                    : Promise.resolve(emptyResult),
+            ]);
+
+        for (const res of [studentsRes, teachersRes, staffsRes, classesRes, subjectsRes, examsRes, noticesRes]) {
+            if (res.error) {
+                console.error("[Search] Sub-query error:", res.error);
+            }
+        }
 
     const byId = new Map<string, GlobalSearchHit>();
 
@@ -174,7 +230,13 @@ export async function GET(request: NextRequest) {
         });
     }
 
-    const results = [...byId.values()].slice(0, 24);
+        const results = [...byId.values()].slice(0, 24);
 
-    return NextResponse.json({ results });
+        return NextResponse.json({ results });
+    } catch (err: unknown) {
+        return NextResponse.json(
+            { error: sanitizeApiError(err, "Search failed") },
+            { status: 500 }
+        );
+    }
 }
