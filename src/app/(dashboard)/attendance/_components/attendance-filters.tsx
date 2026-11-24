@@ -1,6 +1,7 @@
 "use client";
 
 import type { Class, Section } from "@/lib/database.types";
+import { getDhakaYearMonth } from "@/lib/date-utils";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -21,6 +22,8 @@ export type AttendanceFilterState = {
 type Props = {
     classes: Class[];
     sections: Section[];
+    classCounts?: Record<string, number>;
+    sectionCounts?: Record<string, number>;
     filters: AttendanceFilterState;
     onClassChange: (classId: string) => void;
     onSectionChange: (sectionId: string) => void;
@@ -41,7 +44,7 @@ export function AttendanceFilters({
     loading,
     compact,
 }: Props) {
-    const currentYear = new Date().getFullYear();
+    const currentYear = getDhakaYearMonth().year;
     const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
 
     return (
@@ -49,12 +52,14 @@ export function AttendanceFilters({
             <div className="space-y-1.5">
                 <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Class</Label>
                 <Select value={filters.selectedClass} onValueChange={onClassChange} disabled={loading}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger className="w-full text-xs sm:text-sm">
                         <SelectValue placeholder="Select class" />
                     </SelectTrigger>
                     <SelectContent>
                         {classes.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                            <SelectItem key={c.id} value={c.id}>
+                                {c.name}
+                            </SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -62,12 +67,14 @@ export function AttendanceFilters({
             <div className="space-y-1.5">
                 <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Section</Label>
                 <Select value={filters.selectedSection} onValueChange={onSectionChange} disabled={!filters.selectedClass || loading}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger className="w-full text-xs sm:text-sm">
                         <SelectValue placeholder={filters.selectedClass ? "Select section" : "Select class first"} />
                     </SelectTrigger>
                     <SelectContent>
                         {sections.map((s) => (
-                            <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                            <SelectItem key={s.id} value={s.id}>
+                                {s.name}
+                            </SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -78,7 +85,7 @@ export function AttendanceFilters({
             <div className="space-y-1.5">
                 <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Year</Label>
                 <Select value={String(filters.year)} onValueChange={(v) => onYearChange(Number(v))}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger className="w-full text-xs sm:text-sm">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -91,7 +98,7 @@ export function AttendanceFilters({
             <div className="space-y-1.5">
                 <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Month</Label>
                 <Select value={String(filters.month)} onValueChange={(v) => onMonthChange(Number(v))}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger className="w-full text-xs sm:text-sm">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

@@ -5,32 +5,32 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-[4px] border px-2 h-[24px] text-[13px] font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none transition-none overflow-hidden leading-none select-none tracking-normal",
+  "inline-flex items-center justify-center rounded-full border px-2.5 h-6 text-[12px] font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none transition-colors duration-150 overflow-hidden leading-none select-none tracking-[0.005em] tabular-nums",
   {
     variants: {
       variant: {
         default:
-          "bg-[#EEECE6] text-[#4F5A56] border-[#D8D4C9]",
+          "bg-[var(--primary-tint)] text-[var(--accent-foreground)] border-primary/20",
         secondary:
-          "bg-[#EEECE6] text-[#4F5A56] border-[#D8D4C9]",
+          "bg-secondary text-secondary-foreground border-border",
         neutral:
-          "bg-[#EEECE6] text-[#4F5A56] border-[#D8D4C9]",
+          "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]",
         destructive:
-          "bg-[#FBE9E6] text-[#A32D22] border-[#EBBDB6]",
+          "bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] border-[var(--badge-danger-border)]",
         danger:
-          "bg-[#FBE9E6] text-[#A32D22] border-[#EBBDB6]",
+          "bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] border-[var(--badge-danger-border)]",
         outline:
-          "bg-white text-[#1C2321] border-[#CFC9BC]",
+          "bg-card text-foreground border-border-strong",
         ghost:
-          "text-[#4F5A56] border-transparent bg-transparent",
+          "text-text-secondary border-transparent bg-transparent",
         link:
-          "text-[#155E47] border-transparent bg-transparent underline-offset-2 hover:underline",
+          "text-primary border-transparent bg-transparent underline-offset-2 hover:underline",
         success:
-          "bg-[#E6F1EA] text-[#1D6B3F] border-[#BBD8C5]",
+          "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border-[var(--badge-success-border)]",
         warning:
-          "bg-[#FBF1DC] text-[#7A4F00] border-[#EBCF93]",
+          "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border-[var(--badge-warning-border)]",
         info:
-          "bg-[#E6EEF5] text-[#234E73] border-[#B9CCDD]",
+          "bg-[var(--badge-info-bg)] text-[var(--badge-info-text)] border-[var(--badge-info-border)]",
       },
     },
     defaultVariants: {
@@ -39,22 +39,54 @@ const badgeVariants = cva(
   }
 )
 
+const DOT_COLOR_MAP: Record<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, string> = {
+  default: "bg-primary",
+  secondary: "bg-text-muted",
+  neutral: "bg-text-muted",
+  destructive: "bg-[var(--danger)]",
+  danger: "bg-[var(--danger)]",
+  outline: "bg-foreground/60",
+  ghost: "bg-text-muted",
+  link: "bg-primary",
+  success: "bg-[var(--success)]",
+  warning: "bg-[var(--warning)]",
+  info: "bg-[var(--info)]",
+}
+
 function Badge({
   className,
   variant = "default",
+  dot = false,
   asChild = false,
+  children,
   ...props
 }: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+  VariantProps<typeof badgeVariants> & {
+    asChild?: boolean
+    dot?: boolean
+  }) {
   const Comp = asChild ? Slot.Root : "span"
+  const safeVariant = variant ?? "default"
 
   return (
     <Comp
       data-slot="badge"
-      data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
+      data-variant={safeVariant}
+      className={cn(badgeVariants({ variant: safeVariant }), className)}
       {...props}
-    />
+    >
+      {dot ? (
+        <>
+          <span
+            aria-hidden="true"
+            className={cn("size-1.5 rounded-full shrink-0", DOT_COLOR_MAP[safeVariant])}
+          />
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 

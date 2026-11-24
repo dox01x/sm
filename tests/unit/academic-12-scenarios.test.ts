@@ -1,4 +1,3 @@
-import { describe, it } from "node:test";
 import assert from "node:assert";
 import {
     calculateSubjectGrade,
@@ -6,7 +5,6 @@ import {
     sortAndRankStudentResults,
     getPositionSuffix,
     type StudentSubjectCalculation,
-    type StudentRankedResult,
 } from "../../src/lib/academic-calculator";
 import type { Subject, Student, Mark } from "../../src/lib/database.types";
 

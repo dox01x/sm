@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/api-auth";
+import { formatZodError, yearlyPromotionSchema } from "@/lib/schemas/api";
 
 export const dynamic = "force-dynamic";
 
@@ -9,8 +10,16 @@ export async function POST(request: Request) {
     const { supabase } = auth;
 
     try {
-        const body = await request.json().catch(() => ({}));
-        const targetYear = body.target_academic_year || null;
+        const rawBody: unknown = await request.json().catch(() => ({}));
+        const parsed = yearlyPromotionSchema.safeParse(rawBody ?? {});
+        if (!parsed.success) {
+            return NextResponse.json(
+                { success: false, error: formatZodError(parsed.error) },
+                { status: 400 }
+            );
+        }
+
+        const targetYear = parsed.data.target_academic_year ?? undefined;
 
         const { data, error } = await supabase.rpc("perform_yearly_promotion", {
             p_target_year: targetYear,

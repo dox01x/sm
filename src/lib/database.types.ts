@@ -11,15 +11,24 @@ export type Database = {
                     logo_url: string;
                     principal_name: string;
                     established_year: string;
+                    eiin?: string;
+                    school_code?: string;
+                    website?: string;
+                    government_text?: string;
                     current_academic_year: string;
                     last_promotion_year: string;
                     detailed_marks: boolean;
                     gender_split_class_id: string | null;
                     paper_checking_rate?: number | null;
                     exam_duty_rate?: number | null;
-                    guest_invigilators?: any;
+                    guest_invigilators?: unknown[] | null;
                     include_oral_in_bill?: boolean | null;
                     oral_subject_names?: string[] | null;
+                    board_evaluation_mode?: "normal" | "board_standard" | null;
+                    board_evaluation_classes?: string[] | null;
+                    board_evaluation_exam_scope?: "all" | "specific" | null;
+                    board_evaluation_exam_ids?: string[] | null;
+                    board_subject_pairs?: unknown[] | null;
                     created_at?: string;
                     updated_at: string;
                 };
@@ -32,15 +41,24 @@ export type Database = {
                     logo_url?: string;
                     principal_name?: string;
                     established_year?: string;
+                    eiin?: string | null;
+                    school_code?: string | null;
+                    website?: string | null;
+                    government_text?: string | null;
                     current_academic_year?: string;
                     last_promotion_year?: string;
                     detailed_marks?: boolean;
                     gender_split_class_id?: string | null;
                     paper_checking_rate?: number | null;
                     exam_duty_rate?: number | null;
-                    guest_invigilators?: any;
+                    guest_invigilators?: unknown[] | null;
                     include_oral_in_bill?: boolean | null;
                     oral_subject_names?: string[] | null;
+                    board_evaluation_mode?: "normal" | "board_standard" | null;
+                    board_evaluation_classes?: string[] | null;
+                    board_evaluation_exam_scope?: "all" | "specific" | null;
+                    board_evaluation_exam_ids?: string[] | null;
+                    board_subject_pairs?: unknown[] | null;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -53,15 +71,24 @@ export type Database = {
                     logo_url?: string;
                     principal_name?: string;
                     established_year?: string;
+                    eiin?: string | null;
+                    school_code?: string | null;
+                    website?: string | null;
+                    government_text?: string | null;
                     current_academic_year?: string;
                     last_promotion_year?: string;
                     detailed_marks?: boolean;
                     gender_split_class_id?: string | null;
                     paper_checking_rate?: number | null;
                     exam_duty_rate?: number | null;
-                    guest_invigilators?: any;
+                    guest_invigilators?: unknown[] | null;
                     include_oral_in_bill?: boolean | null;
                     oral_subject_names?: string[] | null;
+                    board_evaluation_mode?: "normal" | "board_standard" | null;
+                    board_evaluation_classes?: string[] | null;
+                    board_evaluation_exam_scope?: "all" | "specific" | null;
+                    board_evaluation_exam_ids?: string[] | null;
+                    board_subject_pairs?: unknown[] | null;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -198,12 +225,14 @@ export type Database = {
                     address: string;
                     blood_group: string;
                     group_name: string | null;
+                    photo_url?: string | null;
                     residence_type?: string | null;
                     uses_transport?: boolean | null;
                     transport_route?: string | null;
                     pickup_point?: string | null;
                     vehicle_no?: string | null;
                     dormitory_info?: string | null;
+                    advance_balance?: number;
                     created_at: string;
                 };
                 Insert: {
@@ -221,12 +250,14 @@ export type Database = {
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;
+                    photo_url?: string | null;
                     residence_type?: string | null;
                     uses_transport?: boolean | null;
                     transport_route?: string | null;
                     pickup_point?: string | null;
                     vehicle_no?: string | null;
                     dormitory_info?: string | null;
+                    advance_balance?: number;
                     created_at?: string;
                 };
                 Update: {
@@ -244,12 +275,14 @@ export type Database = {
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;
+                    photo_url?: string | null;
                     residence_type?: string | null;
                     uses_transport?: boolean | null;
                     transport_route?: string | null;
                     pickup_point?: string | null;
                     vehicle_no?: string | null;
                     dormitory_info?: string | null;
+                    advance_balance?: number;
                     created_at?: string;
                 };
                 Relationships: [
@@ -1005,10 +1038,10 @@ export type Database = {
                 Row: {
                     id: string;
                     exam_id: string;
-                    shifts: any;
-                    dates: any;
-                    instructions: any;
-                    temp_teachers?: any;
+                    shifts: unknown;
+                    dates: unknown;
+                    instructions: unknown;
+                    temp_teachers?: unknown;
                     selected_shift_id: string | null;
                     created_at: string;
                     updated_at: string;
@@ -1016,10 +1049,10 @@ export type Database = {
                 Insert: {
                     id?: string;
                     exam_id: string;
-                    shifts?: any;
-                    dates?: any;
-                    instructions?: any;
-                    temp_teachers?: any;
+                    shifts?: unknown;
+                    dates?: unknown;
+                    instructions?: unknown;
+                    temp_teachers?: unknown;
                     selected_shift_id?: string | null;
                     created_at?: string;
                     updated_at?: string;
@@ -1027,10 +1060,10 @@ export type Database = {
                 Update: {
                     id?: string;
                     exam_id?: string;
-                    shifts?: any;
-                    dates?: any;
-                    instructions?: any;
-                    temp_teachers?: any;
+                    shifts?: unknown;
+                    dates?: unknown;
+                    instructions?: unknown;
+                    temp_teachers?: unknown;
                     selected_shift_id?: string | null;
                     created_at?: string;
                     updated_at?: string;
@@ -1736,6 +1769,10 @@ export type Database = {
                     description: string | null;
                     academic_year: string;
                     is_active: boolean | null;
+                    service_id?: string | null;
+                    billing_frequency?: string;
+                    effective_from?: string;
+                    effective_to?: string | null;
                     created_at: string | null;
                 };
                 Insert: {
@@ -1746,6 +1783,10 @@ export type Database = {
                     description?: string | null;
                     academic_year: string;
                     is_active?: boolean | null;
+                    service_id?: string | null;
+                    billing_frequency?: string;
+                    effective_from?: string;
+                    effective_to?: string | null;
                     created_at?: string | null;
                 };
                 Update: {
@@ -1756,15 +1797,29 @@ export type Database = {
                     description?: string | null;
                     academic_year?: string;
                     is_active?: boolean | null;
+                    service_id?: string | null;
+                    billing_frequency?: string;
+                    effective_from?: string;
+                    effective_to?: string | null;
                     created_at?: string | null;
                 };
-                Relationships: [];
+                Relationships: [
+                    {
+                        foreignKeyName: "fee_structure_service_id_fkey";
+                        columns: ["service_id"];
+                        isOneToOne: false;
+                        referencedRelation: "services";
+                        referencedColumns: ["id"];
+                    }
+                ];
             };
             tuition_payments: {
                 Row: {
                     id: string;
                     receipt_number: string;
                     student_id: string | null;
+                    student_name?: string | null;
+                    roll?: string | null;
                     class_name: string;
                     section: string | null;
                     fee_type: string;
@@ -1789,6 +1844,8 @@ export type Database = {
                     id?: string;
                     receipt_number: string;
                     student_id?: string | null;
+                    student_name?: string | null;
+                    roll?: string | null;
                     class_name: string;
                     section?: string | null;
                     fee_type: string;
@@ -1813,6 +1870,8 @@ export type Database = {
                     id?: string;
                     receipt_number?: string;
                     student_id?: string | null;
+                    student_name?: string | null;
+                    roll?: string | null;
                     class_name?: string;
                     section?: string | null;
                     fee_type?: string;
@@ -2226,11 +2285,308 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            archived_students: {
+                Row: {
+                    id: string;
+                    original_student_id: string | null;
+                    student_id_text: string | null;
+                    class_name: string;
+                    section_name: string;
+                    roll: string;
+                    name: string;
+                    gender: string;
+                    father_name: string;
+                    mother_name: string;
+                    date_of_birth: string;
+                    phone: string;
+                    address: string;
+                    blood_group: string;
+                    group_name: string | null;
+                    final_total_marks: number;
+                    final_total_full_marks: number;
+                    final_gpa: number;
+                    final_grade: string;
+                    final_position: number | null;
+                    marks_snapshot: unknown;
+                    old_class_id: string | null;
+                    old_section_id: string | null;
+                    archived_year: string;
+                    created_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    original_student_id?: string | null;
+                    student_id_text?: string | null;
+                    class_name: string;
+                    section_name: string;
+                    roll: string;
+                    name: string;
+                    gender?: string;
+                    father_name?: string;
+                    mother_name?: string;
+                    date_of_birth?: string;
+                    phone?: string;
+                    address?: string;
+                    blood_group?: string;
+                    group_name?: string | null;
+                    final_total_marks?: number;
+                    final_total_full_marks?: number;
+                    final_gpa?: number;
+                    final_grade?: string;
+                    final_position?: number | null;
+                    marks_snapshot?: unknown;
+                    old_class_id?: string | null;
+                    old_section_id?: string | null;
+                    archived_year: string;
+                    created_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    original_student_id?: string | null;
+                    student_id_text?: string | null;
+                    class_name?: string;
+                    section_name?: string;
+                    roll?: string;
+                    name?: string;
+                    gender?: string;
+                    father_name?: string;
+                    mother_name?: string;
+                    date_of_birth?: string;
+                    phone?: string;
+                    address?: string;
+                    blood_group?: string;
+                    group_name?: string | null;
+                    final_total_marks?: number;
+                    final_total_full_marks?: number;
+                    final_gpa?: number;
+                    final_grade?: string;
+                    final_position?: number | null;
+                    marks_snapshot?: unknown;
+                    old_class_id?: string | null;
+                    old_section_id?: string | null;
+                    archived_year?: string;
+                    created_at?: string;
+                };
+                Relationships: [];
+            };
+            services: {
+                Row: {
+                    id: string;
+                    code: string;
+                    name: string;
+                    description: string | null;
+                    category: string;
+                    is_mandatory: boolean;
+                    is_active: boolean;
+                    created_at: string;
+                    updated_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    code: string;
+                    name: string;
+                    description?: string | null;
+                    category: string;
+                    is_mandatory?: boolean;
+                    is_active?: boolean;
+                    created_at?: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    code?: string;
+                    name?: string;
+                    description?: string | null;
+                    category?: string;
+                    is_mandatory?: boolean;
+                    is_active?: boolean;
+                    created_at?: string;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            student_ledger: {
+                Row: {
+                    id: string;
+                    student_id: string;
+                    transaction_type: string;
+                    fee_type: string;
+                    service_id: string | null;
+                    period_month: number | null;
+                    period_year: number;
+                    exam_name: string | null;
+                    debit_amount: number;
+                    credit_amount: number;
+                    running_balance: number;
+                    reference_table: string;
+                    reference_id: string | null;
+                    receipt_number: string | null;
+                    note: string | null;
+                    created_by: string | null;
+                    created_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    student_id: string;
+                    transaction_type: string;
+                    fee_type: string;
+                    service_id?: string | null;
+                    period_month?: number | null;
+                    period_year: number;
+                    exam_name?: string | null;
+                    debit_amount?: number;
+                    credit_amount?: number;
+                    running_balance?: number;
+                    reference_table: string;
+                    reference_id?: string | null;
+                    receipt_number?: string | null;
+                    note?: string | null;
+                    created_by?: string | null;
+                    created_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    student_id?: string;
+                    transaction_type?: string;
+                    fee_type?: string;
+                    service_id?: string | null;
+                    period_month?: number | null;
+                    period_year?: number;
+                    exam_name?: string | null;
+                    debit_amount?: number;
+                    credit_amount?: number;
+                    running_balance?: number;
+                    reference_table?: string;
+                    reference_id?: string | null;
+                    receipt_number?: string | null;
+                    note?: string | null;
+                    created_by?: string | null;
+                    created_at?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "student_ledger_student_id_fkey";
+                        columns: ["student_id"];
+                        isOneToOne: false;
+                        referencedRelation: "students";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "student_ledger_service_id_fkey";
+                        columns: ["service_id"];
+                        isOneToOne: false;
+                        referencedRelation: "services";
+                        referencedColumns: ["id"];
+                    }
+                ];
+            };
+            fee_settings: {
+                Row: {
+                    id: string;
+                    key: string;
+                    value: unknown;
+                    description: string | null;
+                    updated_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    key: string;
+                    value: unknown;
+                    description?: string | null;
+                    updated_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    key?: string;
+                    value?: unknown;
+                    description?: string | null;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            document_sequences: {
+                Row: {
+                    prefix: string;
+                    last_val: number;
+                    updated_at: string;
+                };
+                Insert: {
+                    prefix: string;
+                    last_val?: number;
+                    updated_at?: string;
+                };
+                Update: {
+                    prefix?: string;
+                    last_val?: number;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            issued_certificates: {
+                Row: {
+                    id: string;
+                    serial_number: string;
+                    certificate_type: string;
+                    student_id: string | null;
+                    student_name: string;
+                    student_roll: string | null;
+                    class_name: string | null;
+                    academic_year: string | null;
+                    metadata: Record<string, unknown>;
+                    issued_by: string | null;
+                    issued_at: string;
+                    revoked_at: string | null;
+                    revoke_reason: string | null;
+                };
+                Insert: {
+                    id?: string;
+                    serial_number: string;
+                    certificate_type: string;
+                    student_id?: string | null;
+                    student_name: string;
+                    student_roll?: string | null;
+                    class_name?: string | null;
+                    academic_year?: string | null;
+                    metadata?: Record<string, unknown>;
+                    issued_by?: string | null;
+                    issued_at?: string;
+                    revoked_at?: string | null;
+                    revoke_reason?: string | null;
+                };
+                Update: {
+                    id?: string;
+                    serial_number?: string;
+                    certificate_type?: string;
+                    student_id?: string | null;
+                    student_name?: string;
+                    student_roll?: string | null;
+                    class_name?: string | null;
+                    academic_year?: string | null;
+                    metadata?: Record<string, unknown>;
+                    issued_by?: string | null;
+                    issued_at?: string;
+                    revoked_at?: string | null;
+                    revoke_reason?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "issued_certificates_student_id_fkey";
+                        columns: ["student_id"];
+                        isOneToOne: false;
+                        referencedRelation: "students";
+                        referencedColumns: ["id"];
+                    }
+                ];
+            };
         };
         Views: {
             [_ in never]: never;
         };
         Functions: {
+            profile_role: {
+                Args: Record<string, never>;
+                Returns: string | null;
+            };
             preview_yearly_promotion: {
                 Args: Record<string, never>;
                 Returns: Record<string, unknown>;
@@ -2241,6 +2597,84 @@ export type Database = {
             };
             undo_yearly_promotion: {
                 Args: { p_log_id: string };
+                Returns: Record<string, unknown>;
+            };
+            next_document_number: {
+                Args: { p_prefix: string; p_year?: number; p_pad?: number };
+                Returns: string;
+            };
+            verify_document_by_serial: {
+                Args: { p_serial: string };
+                Returns: Record<string, unknown>;
+            };
+            get_finance_summary_stats: {
+                Args: { p_year?: number | null };
+                Returns: Record<string, unknown>;
+            };
+            collect_tuition_atomic: {
+                Args: {
+                    p_receipt_number: string;
+                    p_student_id: string;
+                    p_student_name: string;
+                    p_roll: string | null;
+                    p_class_name: string;
+                    p_section: string;
+                    p_fee_type: string;
+                    p_fee_details: unknown;
+                    p_month: number | null;
+                    p_year: number;
+                    p_amount_due: number;
+                    p_amount_paid: number;
+                    p_discount: number;
+                    p_fine: number;
+                    p_payment_method: string;
+                    p_collected_by: string | null;
+                    p_payment_date: string;
+                    p_note: string | null;
+                    p_income_category: string;
+                    p_income_description: string;
+                    p_income_date: string;
+                    p_income_month: number;
+                    p_order_id: string;
+                    p_idempotency_key: string | null;
+                    p_actor_name: string;
+                };
+                Returns: Record<string, unknown>;
+            };
+            process_payment_refund_atomic: {
+                Args: {
+                    p_refund_id: string;
+                    p_payment_order_id: string | null;
+                    p_tuition_payment_id: string | null;
+                    p_amount: number;
+                    p_reason: string;
+                    p_gateway: string;
+                    p_gateway_refund_id: string | null;
+                    p_gateway_response: unknown;
+                    p_refunded_by: string;
+                    p_actor_name: string;
+                    p_idempotency_key: string | null;
+                    p_expense_date: string;
+                };
+                Returns: Record<string, unknown>;
+            };
+            void_tuition_payment_atomic: {
+                Args: {
+                    p_payment_id: string;
+                    p_reason: string;
+                    p_actor_id: string | null;
+                    p_actor_name: string;
+                };
+                Returns: Record<string, unknown>;
+            };
+            create_leave_request_with_proxies: {
+                Args: {
+                    p_teacher_id: string;
+                    p_start_date: string;
+                    p_end_date: string;
+                    p_reason: string | null;
+                    p_proxies: unknown;
+                };
                 Returns: Record<string, unknown>;
             };
         };
@@ -2266,11 +2700,13 @@ export type Mark = Database["public"]["Tables"]["marks"]["Row"];
 export type Result = Database["public"]["Tables"]["results"]["Row"];
 export type FinalResult = Database["public"]["Tables"]["final_results"]["Row"];
 export type FinalResultDetail = Database["public"]["Tables"]["final_result_details"]["Row"];
+export type ArchivedStudent = Database["public"]["Tables"]["archived_students"]["Row"];
 export type SheetConfig = Database["public"]["Tables"]["sheet_configs"]["Row"];
 export type AttendanceRecord = Database["public"]["Tables"]["attendance_records"]["Row"];
 export type Teacher = Database["public"]["Tables"]["teachers"]["Row"];
 export type Room = Database["public"]["Tables"]["rooms"]["Row"];
 export type ClassRoutine = Database["public"]["Tables"]["class_routines"]["Row"];
+export type ClassTeacherAssignment = Database["public"]["Tables"]["class_teacher_assignments"]["Row"];
 export type ExamSchedule = Database["public"]["Tables"]["exam_schedules"]["Row"];
 export type ExamRoutineConfig = Database["public"]["Tables"]["exam_routine_configs"]["Row"];
 export type TeacherShift = Database["public"]["Tables"]["teacher_shifts"]["Row"];
@@ -2278,15 +2714,27 @@ export type LeaveRequest = Database["public"]["Tables"]["leave_requests"]["Row"]
 export type Notice = Database["public"]["Tables"]["notices"]["Row"];
 export type RoutineSettingsRow = Database["public"]["Tables"]["routine_settings"]["Row"];
 export type ProxyAssignment = Database["public"]["Tables"]["proxy_assignments"]["Row"];
+export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type PromotionLog = Database["public"]["Tables"]["promotion_logs"]["Row"];
 export type ExamSeatPlan = Database["public"]["Tables"]["exam_seat_plans"]["Row"];
 export type ExamDuty = Database["public"]["Tables"]["exam_duties"]["Row"];
 export type ExamPaperDistribution = Database["public"]["Tables"]["exam_paper_distributions"]["Row"];
 export type Staff = Database["public"]["Tables"]["staffs"]["Row"];
+export type FeeStructure = Database["public"]["Tables"]["fee_structure"]["Row"];
+export type TuitionPayment = Database["public"]["Tables"]["tuition_payments"]["Row"];
+export type SalaryPayment = Database["public"]["Tables"]["salary_payments"]["Row"];
+export type IncomeEntry = Database["public"]["Tables"]["income_entries"]["Row"];
+export type ExpenseEntry = Database["public"]["Tables"]["expense_entries"]["Row"];
+export type FinanceAuditLog = Database["public"]["Tables"]["finance_audit_logs"]["Row"];
 export type StaffSalaryConfig = Database["public"]["Tables"]["staff_salary_configs"]["Row"];
 export type StaffSalaryPayment = Database["public"]["Tables"]["staff_salary_payments"]["Row"];
 export type PaymentOrder = Database["public"]["Tables"]["payment_orders"]["Row"];
 export type PaymentIdempotencyKey = Database["public"]["Tables"]["payment_idempotency_keys"]["Row"];
 export type PaymentRefund = Database["public"]["Tables"]["payment_refunds"]["Row"];
 export type PaymentWebhookEvent = Database["public"]["Tables"]["payment_webhook_events"]["Row"];
+export type Service = Database["public"]["Tables"]["services"]["Row"];
+export type StudentLedgerEntry = Database["public"]["Tables"]["student_ledger"]["Row"];
+export type FeeSetting = Database["public"]["Tables"]["fee_settings"]["Row"];
+export type DocumentSequence = Database["public"]["Tables"]["document_sequences"]["Row"];
+export type IssuedCertificate = Database["public"]["Tables"]["issued_certificates"]["Row"];
 

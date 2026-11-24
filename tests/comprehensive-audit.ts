@@ -73,7 +73,7 @@ console.log("▶ 1. Academic Calculation Engine & Edge Cases");
 console.log("\n▶ 2. Finance Calculation & State Machine");
 {
   assert(roundCurrency(10.1 + 20.2) === 30.3, "Floating point precision rounding");
-  assert(formatCurrency(1250) === "1,250 TK", "Currency formatting (1,250 TK)");
+  assert(formatCurrency(1250) === "BDT 1,250", "Currency formatting (BDT 1,250)");
   assert(amountInWords(2500) === "Two Thousand Five Hundred Taka Only", "Number to words conversion");
 
   const trend = calculateTrendPercentage(150, 100);

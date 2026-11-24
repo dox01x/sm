@@ -1,18 +1,25 @@
-'use client';
+"use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PaymentHistoryTable } from "@/components/finance/PaymentHistoryTable";
+import {
+  PaymentHistoryTable,
+  type PaymentHistoryItem,
+} from "@/components/finance/PaymentHistoryTable";
 import PrintReceipt from "@/components/finance/PrintReceipt";
 import { createClient } from "@/lib/supabase/client";
 import { formatTaka, getMonthName, roundCurrency } from "@/lib/finance-utils";
-import { ReceiptFormat, generateTuitionReceiptHtml } from "@/lib/finance-receipt-template";
+import {
+  type ReceiptFormat,
+  generateTuitionReceiptHtml,
+} from "@/lib/finance-receipt-template";
 import { printHtml } from "@/lib/print-utils";
+import type { FeeDetailItem, TuitionReceiptData } from "@/types/finance";
 import {
   Banknote,
-  CreditCard,
   RotateCcw,
   CheckCircle2,
   AlertCircle,
@@ -23,9 +30,10 @@ import {
   FileText,
   Loader2,
   Printer,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
-import Link from "next/link";
 import { TableSkeleton } from "@/components/feedback/table-skeleton";
 import {
   Dialog,
@@ -38,7 +46,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
-const PAYMENT_STATS_PAGE_SIZE = 1000;
+const PAGE_SIZE = 50;
+const PAYMENT_STATS_FALLBACK_PAGE_SIZE = 1000;
 
 type BrowserSupabase = ReturnType<typeof createClient>;
 
@@ -48,21 +57,80 @@ interface PaymentStats {
   totalVoidCount: number;
 }
 
-async function fetchPaymentStats(supabase: BrowserSupabase): Promise<PaymentStats> {
+interface SchoolHeaderInfo {
+  name: string;
+  address: string;
+  phone: string;
+  email?: string;
+  established_year?: string | number;
+  logo_url?: string;
+  website?: string;
+  principal_name?: string;
+}
+
+interface UnsettledOrderRow {
+  id: string;
+  status: string;
+  created_at: string;
+}
+
+interface RawTuitionPaymentRow {
+  id: string;
+  receipt_number: string;
+  student_name?: string | null;
+  class_name?: string | null;
+  section?: string | null;
+  roll?: string | null;
+  fee_type?: string | null;
+  fee_details?: FeeDetailItem[] | null;
+  month?: number | null;
+  year?: number | null;
+  amount_due?: number | null;
+  amount_paid?: number | null;
+  discount?: number | null;
+  fine?: number | null;
+  payment_method?: string | null;
+  payment_date?: string | null;
+  status?: string | null;
+  void_reason?: string | null;
+  note?: string | null;
+  collected_by?: string | null;
+  students?:
+    | {
+        name?: string | null;
+        roll?: string | null;
+        classes?: { name?: string | null } | null;
+        sections?: { name?: string | null } | null;
+      }
+    | null;
+}
+
+interface FinanceSummaryRpcPayload {
+  tuition_total_paid?: number | string | null;
+  tuition_count?: number | string | null;
+  tuition_void_count?: number | string | null;
+}
+
+async function fetchPaymentStatsFallback(
+  supabase: BrowserSupabase
+): Promise<PaymentStats> {
   const { count, error: countError } = await supabase
     .from("tuition_payments")
     .select("id", { count: "exact", head: true });
 
   if (countError) throw countError;
 
-  const pages = Math.ceil((count || 0) / PAYMENT_STATS_PAGE_SIZE);
+  const pages = Math.ceil((count || 0) / PAYMENT_STATS_FALLBACK_PAGE_SIZE);
   const pageResults = await Promise.all(
-    Array.from({ length: pages }, (_, page) =>
+    Array.from({ length: pages }, (_, idx) =>
       supabase
         .from("tuition_payments")
         .select("status, amount_paid")
         .order("id", { ascending: true })
-        .range(page * PAYMENT_STATS_PAGE_SIZE, page * PAYMENT_STATS_PAGE_SIZE + PAYMENT_STATS_PAGE_SIZE - 1)
+        .range(
+          idx * PAYMENT_STATS_FALLBACK_PAGE_SIZE,
+          idx * PAYMENT_STATS_FALLBACK_PAGE_SIZE + PAYMENT_STATS_FALLBACK_PAGE_SIZE - 1
+        )
     )
   );
 
@@ -78,7 +146,9 @@ async function fetchPaymentStats(supabase: BrowserSupabase): Promise<PaymentStat
         totalVoidCount++;
       } else {
         totalCompletedCount++;
-        totalCollected = roundCurrency(totalCollected + Number(payment.amount_paid || 0));
+        totalCollected = roundCurrency(
+          totalCollected + Number(payment.amount_paid || 0)
+        );
       }
     }
   }
@@ -86,16 +156,40 @@ async function fetchPaymentStats(supabase: BrowserSupabase): Promise<PaymentStat
   return { totalCollected, totalCompletedCount, totalVoidCount };
 }
 
+async function fetchPaymentStats(
+  supabase: BrowserSupabase
+): Promise<PaymentStats> {
+  const { data, error } = await supabase.rpc("get_finance_summary_stats");
+
+  if (!error && data && typeof data === "object" && !Array.isArray(data)) {
+    const payload = data as FinanceSummaryRpcPayload;
+    return {
+      totalCollected: roundCurrency(Number(payload.tuition_total_paid ?? 0)),
+      totalCompletedCount: Number(payload.tuition_count ?? 0),
+      totalVoidCount: Number(payload.tuition_void_count ?? 0),
+    };
+  }
+
+  return fetchPaymentStatsFallback(supabase);
+}
+
+const RECEIPT_FORMAT_OPTIONS: Array<{ id: ReceiptFormat; label: string }> = [
+  { id: "standard", label: "Standard (A4)" },
+  { id: "dual", label: "Dual Copy (A4)" },
+  { id: "pos", label: "POS Thermal (80mm)" },
+];
+
 export default function PaymentsPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [loading, setLoading] = useState(true);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [payments, setPayments] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [unsettledOrders, setUnsettledOrders] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [schoolInfo, setSchoolInfo] = useState<any>(null);
+  const [payments, setPayments] = useState<PaymentHistoryItem[]>([]);
+  const [unsettledOrders, setUnsettledOrders] = useState<UnsettledOrderRow[]>([]);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
+
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const [totalPaymentsCount, setTotalPaymentsCount] = useState(0);
 
   // Statistics
   const [stats, setStats] = useState({
@@ -106,135 +200,197 @@ export default function PaymentsPage() {
   });
 
   // Receipt Modal State
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [selectedReceipt, setSelectedReceipt] = useState<any>(null);
+  const [selectedReceipt, setSelectedReceipt] = useState<TuitionReceiptData | null>(null);
+  const [selectedReceiptPaymentId, setSelectedReceiptPaymentId] = useState<string | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
-  const [receiptFormat, _setReceiptFormat] = useState<ReceiptFormat>("standard");
+  const [receiptFormat, setReceiptFormat] = useState<ReceiptFormat>("standard");
+  const [printingReceipt, setPrintingReceipt] = useState(false);
 
   // Voiding Dialog State
   const [voidDialogOpen, setVoidDialogOpen] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [paymentToVoid, setPaymentToVoid] = useState<any>(null);
+  const [paymentToVoid, setPaymentToVoid] = useState<PaymentHistoryItem | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voiding, setVoiding] = useState(false);
 
   // Reconciliation Scan State
   const [reconciling, setReconciling] = useState(false);
 
-  // Load Payments & Orders
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const [paymentsRes, ordersRes, schoolRes, allTimeStats] = await Promise.all([
-        supabase
-          .from("tuition_payments")
-          .select("*, students(name, roll, classes(name), sections(name))")
-          .order("payment_date", { ascending: false })
-          .limit(100),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (supabase as any)
-          .from("payment_orders")
-          .select("*")
-          .in("status", ["PENDING", "PROCESSING", "VERIFICATION_REQUIRED", "INITIATED"])
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("school_info")
-          .select("name, address, phone, logo_url")
-          .limit(1)
-          .maybeSingle(),
-        fetchPaymentStats(supabase).catch(() => null),
-      ]);
+  const loadData = useCallback(
+    async (targetPage: number) => {
+      try {
+        setLoading(true);
+        const from = (targetPage - 1) * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
 
-      const rawPayments = paymentsRes.data || [];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const formattedPayments = rawPayments.map((p: any) => ({
-        ...p,
-        student_name: p.student_name || p.students?.name || "Student",
-        class_name: p.class_name || p.students?.classes?.name || "N/A",
-        section: p.section || p.students?.sections?.name || "",
-        roll: p.roll || p.students?.roll || "",
-      }));
+        const [paymentsRes, ordersRes, schoolRes, allTimeStats] = await Promise.all([
+          supabase
+            .from("tuition_payments")
+            .select("*, students(name, roll, classes(name), sections(name))", {
+              count: "exact",
+            })
+            .order("payment_date", { ascending: false })
+            .range(from, to),
+          supabase
+            .from("payment_orders")
+            .select("id, status, created_at")
+            .in("status", [
+              "PENDING",
+              "PROCESSING",
+              "VERIFICATION_REQUIRED",
+              "INITIATED",
+            ])
+            .order("created_at", { ascending: false })
+            .limit(20),
+          supabase
+            .from("school_info")
+            .select("name, address, phone, email, established_year, logo_url, website, principal_name")
+            .limit(1)
+            .maybeSingle(),
+          fetchPaymentStats(supabase).catch(() => null),
+        ]);
 
-      setPayments(formattedPayments);
-      setUnsettledOrders(ordersRes.data || []);
-      if (schoolRes.data) setSchoolInfo(schoolRes.data);
+        const rawPayments = (paymentsRes.data ?? []) as unknown as RawTuitionPaymentRow[];
+        const formattedPayments: PaymentHistoryItem[] = rawPayments.map((p) => ({
+          id: p.id,
+          receipt_number: p.receipt_number,
+          student_name: p.student_name || p.students?.name || "Student",
+          class_name: p.class_name || p.students?.classes?.name || "N/A",
+          section: p.section || p.students?.sections?.name || "",
+          roll: p.roll || p.students?.roll || "",
+          fee_type: p.fee_type || "tuition",
+          fee_details: Array.isArray(p.fee_details) ? p.fee_details : undefined,
+          month: p.month ?? undefined,
+          year: p.year ?? undefined,
+          amount_due: Number(p.amount_due ?? 0),
+          amount_paid: Number(p.amount_paid ?? 0),
+          discount: Number(p.discount ?? 0),
+          fine: Number(p.fine ?? 0),
+          payment_method: p.payment_method || "cash",
+          payment_date: p.payment_date || "",
+          status: p.status || "completed",
+          void_reason: p.void_reason ?? undefined,
+          note: p.note ?? undefined,
+          collected_by: p.collected_by ?? undefined,
+        }));
 
-      // Fall back to the latest 100 rows only if the all-time stats request failed.
-      let collected = 0;
-      let completedCount = 0;
-      let voidCount = 0;
+        setPayments(formattedPayments);
+        setTotalPaymentsCount(paymentsRes.count ?? formattedPayments.length);
+        setUnsettledOrders((ordersRes.data ?? []) as UnsettledOrderRow[]);
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      formattedPayments.forEach((p: any) => {
-        const isVoid = p.status === "void" || p.status === "refunded";
-        if (isVoid) {
-          voidCount++;
-        } else {
-          completedCount++;
-          collected = roundCurrency(collected + Number(p.amount_paid || 0));
+        if (schoolRes.data) {
+          setSchoolInfo({
+            name: schoolRes.data.name || "School Name",
+            address: schoolRes.data.address || "",
+            phone: schoolRes.data.phone || "",
+            email: schoolRes.data.email || undefined,
+            established_year: schoolRes.data.established_year || undefined,
+            logo_url: schoolRes.data.logo_url || undefined,
+            website: schoolRes.data.website || undefined,
+            principal_name: schoolRes.data.principal_name || undefined,
+          });
         }
-      });
 
-      setStats({
-        totalCollected: allTimeStats?.totalCollected ?? collected,
-        totalCompletedCount: allTimeStats?.totalCompletedCount ?? completedCount,
-        totalVoidCount: allTimeStats?.totalVoidCount ?? voidCount,
-        totalPendingCount: (ordersRes.data || []).length,
-      });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      console.error("Error loading payments:", err);
-      toast.error("Failed to load payment records.");
-    } finally {
-      setLoading(false);
-    }
-  };
+        // Fallback to current page totals only if both RPC & fallback failed
+        let collected = 0;
+        let completedCount = 0;
+        let voidCount = 0;
+
+        formattedPayments.forEach((p) => {
+          const isVoid = p.status === "void" || p.status === "refunded";
+          if (isVoid) {
+            voidCount++;
+          } else {
+            completedCount++;
+            collected = roundCurrency(collected + Number(p.amount_paid || 0));
+          }
+        });
+
+        setStats({
+          totalCollected: allTimeStats?.totalCollected ?? collected,
+          totalCompletedCount: allTimeStats?.totalCompletedCount ?? completedCount,
+          totalVoidCount: allTimeStats?.totalVoidCount ?? voidCount,
+          totalPendingCount: (ordersRes.data || []).length,
+        });
+      } catch (err: unknown) {
+        console.error("Error loading payments:", err);
+        toast.error("Failed to load payment records.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [supabase]
+  );
 
   useEffect(() => {
-    loadData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void loadData(page);
+  }, [loadData, page]);
 
   // View Receipt
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleViewReceipt = (p: any) => {
-    const isVoid = p.status === "void" || p.status === "refunded";
-    const receiptData = {
-      school: schoolInfo || { name: "School Name", address: "Address", phone: "Phone" },
-      receipt_number: p.receipt_number,
-      student: {
-        name: p.student_name,
-        class_name: p.class_name,
-        section: p.section,
-        roll: p.roll,
-      },
-      fee_type: p.fee_type,
-      fee_details: p.fee_details,
-      month_name: p.month ? getMonthName(p.month) : undefined,
-      year: p.year,
-      amount_due: p.amount_due,
-      discount: p.discount || 0,
-      fine: p.fine || 0,
-      amount_paid: p.amount_paid,
-      payment_method: p.payment_method || "cash",
-      payment_date: p.payment_date || "",
-      status: isVoid ? "void" : "completed",
-      note: p.note,
-      is_computer_generated: true,
-    };
+  const handleViewReceipt = useCallback(
+    (p: PaymentHistoryItem) => {
+      const isVoid = p.status === "void" || p.status === "refunded";
+      const receiptData: TuitionReceiptData = {
+        school: schoolInfo || {
+          name: "School Name",
+          address: "Address",
+          phone: "Phone",
+        },
+        receipt_number: p.receipt_number,
+        student: {
+          name: p.student_name || "Student",
+          class_name: p.class_name,
+          section: p.section ?? "",
+          roll: p.roll,
+        },
+        fee_type: p.fee_type,
+        fee_details: p.fee_details ?? undefined,
+        month_name: p.month ? getMonthName(p.month) : undefined,
+        year: p.year ?? new Date().getFullYear(),
+        amount_due: p.amount_due,
+        discount: p.discount || 0,
+        fine: p.fine || 0,
+        amount_paid: p.amount_paid,
+        payment_method: p.payment_method || "cash",
+        payment_date: p.payment_date || "",
+        collected_by: p.collected_by || "Office Counter",
+        status: isVoid ? "void" : "completed",
+        note: p.note ?? undefined,
+        is_computer_generated: true,
+      };
 
-    setSelectedReceipt(receiptData);
-    setShowReceiptModal(true);
-  };
+      setSelectedReceipt(receiptData);
+      setSelectedReceiptPaymentId(p.id);
+      setShowReceiptModal(true);
+    },
+    [schoolInfo]
+  );
+
+  const handlePrintReceipt = useCallback(async () => {
+    if (!selectedReceipt) return;
+    setPrintingReceipt(true);
+    try {
+      if (selectedReceiptPaymentId) {
+        await fetch("/api/finance/tuition/receipt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ payment_id: selectedReceiptPaymentId }),
+        }).catch(() => undefined);
+      }
+      const html = generateTuitionReceiptHtml(selectedReceipt, {
+        format: receiptFormat,
+      });
+      printHtml(html);
+    } finally {
+      setPrintingReceipt(false);
+    }
+  }, [selectedReceipt, selectedReceiptPaymentId, receiptFormat]);
 
   // Void / Refund Action
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleOpenVoidDialog = (payment: any) => {
+  const handleOpenVoidDialog = useCallback((payment: PaymentHistoryItem) => {
     setPaymentToVoid(payment);
     setVoidReason("");
     setVoidDialogOpen(true);
-  };
+  }, []);
 
   const handleConfirmVoid = async () => {
     if (!paymentToVoid || !voidReason.trim() || voidReason.trim().length < 3) {
@@ -252,19 +408,18 @@ export default function PaymentsPage() {
           reason: voidReason.trim(),
         }),
       });
-      const result = await res.json();
+      const result = (await res.json()) as { success?: boolean; error?: string };
 
       if (result.success) {
         toast.success("Payment voided successfully.");
         setVoidDialogOpen(false);
         setPaymentToVoid(null);
-        loadData();
+        void loadData(page);
       } else {
         toast.error(result.error || "Failed to void payment.");
       }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      toast.error(err?.message || "Network error occurred.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Network error occurred.");
     } finally {
       setVoiding(false);
     }
@@ -279,31 +434,45 @@ export default function PaymentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ older_than_minutes: 0 }),
       });
-      const result = await res.json();
+      const result = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
 
       if (result.success) {
         toast.success(result.message || "Reconciliation completed successfully.");
-        loadData();
+        void loadData(page);
       } else {
         toast.error(result.error || "Reconciliation failed.");
       }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      toast.error(err?.message || "Reconciliation request failed.");
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Reconciliation request failed."
+      );
     } finally {
       setReconciling(false);
     }
   };
+
+  const totalPages = Math.max(1, Math.ceil(totalPaymentsCount / PAGE_SIZE));
+  const rangeStart = totalPaymentsCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(page * PAGE_SIZE, totalPaymentsCount);
 
   return (
     <div className="space-y-6 font-sans">
       <PageHeader
         icon={Banknote}
         title="Payments & Ledger"
-        subtitle="Manage online and counter school fee collections, receipts, and financial reconciliation"
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleRunReconciliation} disabled={reconciling} >
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={handleRunReconciliation}
+              disabled={reconciling}
+            >
               {reconciling ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
               ) : (
@@ -311,69 +480,77 @@ export default function PaymentsPage() {
               )}
               Reconciliation Scan
             </Button>
-            <Link href="/finance/tuition/collect">
-              <Button size="sm" className="gap-1.5">
+            <Button asChild size="sm" className="gap-1.5">
+              <Link href="/finance/tuition/collect">
                 <PlusCircle className="w-4 h-4" />
                 Collect Fees
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         }
       />
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="rounded-lg p-4 border-border bg-card ">
+        <Card className="rounded-lg p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <CheckCircle2 size={18} strokeWidth={1.8} />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Total Collected</p>
-              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground font-medium">
+                Total Collected
+              </p>
+              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
                 {formatTaka(stats.totalCollected)}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card ">
+        <Card className="rounded-lg p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <Receipt size={18} strokeWidth={1.8} />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Successful Receipts</p>
-              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
-                {stats.totalCompletedCount}
+              <p className="text-xs text-muted-foreground font-medium">
+                Successful Receipts
+              </p>
+              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
+                {stats.totalCompletedCount.toLocaleString()}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card ">
+        <Card className="rounded-lg p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <Clock size={18} strokeWidth={1.8} />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Pending Orders</p>
-              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
-                {stats.totalPendingCount}
+              <p className="text-xs text-muted-foreground font-medium">
+                Pending Orders
+              </p>
+              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
+                {stats.totalPendingCount.toLocaleString()}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card ">
+        <Card className="rounded-lg p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
             <div className="p-2 rounded-md bg-muted text-foreground border border-border">
               <RotateCcw size={18} strokeWidth={1.8} />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Voided / Refunded</p>
-              <p className="text-base sm:text-lg font-bold text-foreground mt-0.5">
-                {stats.totalVoidCount}
+              <p className="text-xs text-muted-foreground font-medium">
+                Voided / Refunded
+              </p>
+              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
+                {stats.totalVoidCount.toLocaleString()}
               </p>
             </div>
           </CardContent>
@@ -382,20 +559,28 @@ export default function PaymentsPage() {
 
       {/* Unsettled Orders Banner (if any) */}
       {unsettledOrders.length > 0 && (
-        <Card className="rounded-lg border-warning/30 bg-warning-soft p-4">
+        <Card className="rounded-lg border-[var(--warning-border)] bg-warning-soft p-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-5 h-5 text-warning shrink-0" />
               <div>
-                <h4 className="font-semibold text-sm text-amber-900 dark:text-amber-300">
-                  {unsettledOrders.length} online payment orders are pending verification
+                <h4 className="font-semibold text-sm text-[var(--warning-text)]">
+                  {unsettledOrders.length} online payment orders are pending
+                  verification
                 </h4>
-                <p className="text-xs text-amber-700 dark:text-amber-400">
-                  Run a reconciliation scan to resolve and finalize pending payments with the gateway.
+                <p className="text-xs text-[var(--warning-text)]/80">
+                  Run a reconciliation scan to resolve and finalize pending
+                  payments with the gateway.
                 </p>
               </div>
             </div>
-            <Button size="sm" variant="outline" className=" border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10" onClick={handleRunReconciliation} disabled={reconciling} >
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-[var(--warning-border)] text-[var(--warning-text)] hover:bg-warning/10"
+              onClick={handleRunReconciliation}
+              disabled={reconciling}
+            >
               Reconcile Now
             </Button>
           </div>
@@ -403,48 +588,118 @@ export default function PaymentsPage() {
       )}
 
       {/* Payment History Section */}
-      <Card className="rounded-lg border-border bg-card ">
-        <CardHeader className="p-5 pb-3">
+      <Card className="rounded-lg border-border bg-card">
+        <CardHeader className="p-5 pb-3 flex flex-row items-center justify-between gap-2">
           <CardTitle className="text-base font-bold flex items-center gap-2">
             <FileText className="w-4 h-4 text-primary" />
-            Payment History & Receipts
+            Payment History &amp; Receipts
           </CardTitle>
+          {totalPaymentsCount > 0 && (
+            <span className="text-xs font-mono text-muted-foreground tabular-nums">
+              {totalPaymentsCount.toLocaleString()} total records
+            </span>
+          )}
         </CardHeader>
-        <CardContent className="p-5 pt-0">
+        <CardContent className="p-5 pt-0 space-y-4">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
           ) : (
-            <PaymentHistoryTable
-              payments={payments}
-              onViewReceipt={handleViewReceipt}
-              onVoidPayment={handleOpenVoidDialog}
-            />
+            <>
+              <PaymentHistoryTable
+                payments={payments}
+                onViewReceipt={handleViewReceipt}
+                onVoidPayment={handleOpenVoidDialog}
+              />
+
+              {/* Server-Side Pagination Controls */}
+              {totalPaymentsCount > PAGE_SIZE && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border">
+                  <p className="text-xs text-muted-foreground font-medium tabular-nums">
+                    Showing {rangeStart}–{rangeEnd} of{" "}
+                    {totalPaymentsCount.toLocaleString()} receipts · Page {page}{" "}
+                    of {totalPages}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1 || loading}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="gap-1 min-h-[36px]"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page >= totalPages || loading}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="gap-1 min-h-[36px]"
+                    >
+                      Next
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
 
       {/* Print Receipt Dialog */}
       <Dialog open={showReceiptModal} onOpenChange={setShowReceiptModal}>
-        <DialogContent className="w-[96vw] max-w-4xl sm:max-w-4xl p-6 border-border bg-card">
+        <DialogContent className="w-[96vw] max-w-4xl sm:max-w-4xl max-h-[92vh] overflow-y-auto p-6 border-border bg-card">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Payment Receipt Preview</DialogTitle>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-8">
+              <DialogTitle className="text-lg font-bold">
+                Payment Receipt Preview
+              </DialogTitle>
+              <div
+                className="inline-flex items-center rounded-md border border-border bg-muted/40 p-0.5 self-start sm:self-auto"
+                role="group"
+                aria-label="Receipt print format"
+              >
+                {RECEIPT_FORMAT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setReceiptFormat(opt.id)}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+                      receiptFormat === opt.id
+                        ? "bg-card text-foreground shadow-xs border border-border font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </DialogHeader>
           {selectedReceipt && (
             <div className="space-y-4">
-              <div className="border border-border rounded-lg p-3 bg-white text-slate-800 overflow-x-auto">
+              <div className="border border-border rounded-lg p-3 sm:p-4 bg-muted/40 overflow-x-auto">
                 <PrintReceipt data={selectedReceipt} format={receiptFormat} />
               </div>
               <DialogFooter className="flex gap-2 sm:justify-end">
-                <Button variant="outline" onClick={() => setShowReceiptModal(false)}>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowReceiptModal(false)}
+                >
                   Close
                 </Button>
-                <Button onClick={() => {
- const html = generateTuitionReceiptHtml(selectedReceipt, { format: receiptFormat });
- printHtml(html);
- }}
- className="rounded-lg gap-1.5 bg-primary text-primary-foreground"
- >
-                  <Printer className="w-4 h-4" />
+                <Button
+                  onClick={() => void handlePrintReceipt()}
+                  disabled={printingReceipt}
+                  className="gap-1.5"
+                >
+                  {printingReceipt ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Printer className="w-4 h-4" />
+                  )}
                   Print Receipt
                 </Button>
               </DialogFooter>
@@ -461,29 +716,43 @@ export default function PaymentsPage() {
               Void Payment Confirmation
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
-              Receipt No: {paymentToVoid?.receipt_number} ({formatTaka(paymentToVoid?.amount_paid)})
+              Receipt No: {paymentToVoid?.receipt_number} (
+              {formatTaka(paymentToVoid?.amount_paid)})
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 my-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Reason for Voiding *</Label>
-              <Input placeholder="e.g. Duplicate entry / Incorrect student selected" value={voidReason} onChange={(e) => setVoidReason(e.target.value)}
-
- />
+              <Label className="text-xs font-semibold">
+                Reason for Voiding *
+              </Label>
+              <Input
+                placeholder="e.g. Duplicate entry / Incorrect student selected"
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+              />
             </div>
             <p className="text-xs text-muted-foreground bg-muted/50 p-2.5 rounded-lg border">
-              Warning: Voiding this payment will mark the receipt as void and automatically reverse the corresponding income entry.
+              Warning: Voiding this payment will mark the receipt as void and
+              automatically reverse the corresponding income entry.
             </p>
           </div>
 
           <DialogFooter className="flex gap-2">
-            <Button variant="outline" onClick={() => setVoidDialogOpen(false)}
- >
+            <Button
+              variant="outline"
+              onClick={() => setVoidDialogOpen(false)}
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleConfirmVoid} disabled={voiding || voidReason.trim().length < 3} >
-              {voiding ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
+            <Button
+              variant="destructive"
+              onClick={() => void handleConfirmVoid()}
+              disabled={voiding || voidReason.trim().length < 3}
+            >
+              {voiding ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+              ) : null}
               Confirm Void
             </Button>
           </DialogFooter>

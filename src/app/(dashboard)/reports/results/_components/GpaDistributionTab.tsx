@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import {
   BarChart3,
   Award,
@@ -9,7 +10,7 @@ import {
   Printer,
   Search,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,15 +39,19 @@ interface GpaDistributionTabProps {
 export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTabProps) {
   const [selectedTier, setSelectedTier] = useState<GradeDistributionTier | null>(null);
   const [tierSearchQuery, setTierSearchQuery] = useState("");
+  const debouncedTierSearch = useDebounce(tierSearchQuery, 300);
 
-  const filteredStudents = selectedTier
-    ? selectedTier.students.filter(
-        (s) =>
-          s.name.toLowerCase().includes(tierSearchQuery.toLowerCase()) ||
-          s.roll.toLowerCase().includes(tierSearchQuery.toLowerCase()) ||
-          s.sectionName.toLowerCase().includes(tierSearchQuery.toLowerCase())
-      )
-    : [];
+  const filteredStudents = useMemo(() => {
+    if (!selectedTier) return [];
+    const q = debouncedTierSearch.trim().toLowerCase();
+    if (!q) return selectedTier.students;
+    return selectedTier.students.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.roll.toLowerCase().includes(q) ||
+        s.sectionName.toLowerCase().includes(q)
+    );
+  }, [selectedTier, debouncedTierSearch]);
 
   return (
     <div className="space-y-6">
@@ -63,7 +68,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-foreground">
+              <span className="kpi-value text-2xl font-bold font-mono text-foreground">
                 {distribution.meanGpa.toFixed(2)}
               </span>
               <span className="text-xs text-muted-foreground">/ 5.00</span>
@@ -85,7 +90,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                 {distribution.qualityPassRate}%
               </span>
               <Badge variant="secondary" className="font-semibold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -109,7 +114,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
                 {distribution.overallPassRate}%
               </span>
               <Badge variant="outline" className="font-semibold text-[11px] border-blue-200 text-blue-800 dark:text-blue-300">
@@ -133,7 +138,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
               </div>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+              <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
                 {distribution.goldenAplusCount}
               </span>
               <span className="text-xs text-muted-foreground">Students</span>
@@ -154,9 +159,6 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                 <BarChart3 className="w-4 h-4 text-primary" />
                 Grade Distribution & Bell-Curve Cohort Analysis
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Distribution of grades across all {distribution.totalAssessed} assessed examination candidates.
-              </CardDescription>
             </div>
 
             <Button variant="outline" size="sm" onClick={onPrint} className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
@@ -250,9 +252,6 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                   <CardTitle className="text-sm font-bold text-amber-950 dark:text-amber-200">
                     Golden A+ Honor Roll ({distribution.goldenAplusStudents.length} Students)
                   </CardTitle>
-                  <CardDescription className="text-xs text-amber-800/80 dark:text-amber-400/80">
-                    Achieved A+ in all mandatory subjects independently, without depending on 4th optional subject points.
-                  </CardDescription>
                 </div>
               </div>
               <Badge className="bg-amber-600 text-white font-bold text-[10px] uppercase tracking-wider">

@@ -1,19 +1,22 @@
-import * as React from "react"
+import * as React from "react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
-function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+function Textarea({
+  className,
+  ...props
+}: React.ComponentProps<"textarea">) {
   return (
     <textarea
       data-slot="textarea"
       className={cn(
-        "flex min-h-[96px] w-full rounded-[6px] border border-[#CFC9BC] bg-white text-[#1C2321] px-3 py-2.5 text-[16px] transition-colors placeholder:text-[#66706B] outline-none focus:outline-none focus:border-[#155E47] focus-visible:outline-none focus-visible:border-[#155E47] disabled:cursor-not-allowed disabled:bg-[#F1EEE7] disabled:text-[#8A918D] shadow-none",
-        "aria-invalid:border-[#B3382C]",
+        "flex min-h-[96px] w-full rounded-lg border border-input bg-card text-foreground px-3.5 py-2.5 text-base md:text-sm transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-text-muted outline-none focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 shadow-none",
+        "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20",
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
-export { Textarea }
+export { Textarea };

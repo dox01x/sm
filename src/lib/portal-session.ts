@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import type { NextResponse } from "next/server";
 
 /**
  * Signed, HttpOnly portal session tokens.
  *
  * The token format is: base64url("<studentId>.<expiryMs>") + "." + HMAC-SHA256(payload)
- * The signing secret comes from PORTAL_SESSION_SECRET, falling back to Supabase
- * secrets so local development works without extra configuration.
+ * The signing secret comes strictly from PORTAL_SESSION_SECRET in production
+ * (never reusing SUPABASE_SERVICE_ROLE_KEY). A local dev fallback is used only outside production.
  */
 
 export const PORTAL_SESSION_COOKIE = "portal_session";
@@ -13,12 +14,14 @@ export const PORTAL_SESSION_COOKIE = "portal_session";
 export const PORTAL_SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 function getSessionSecret(): string {
-  const secret = process.env.PORTAL_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (secret) return secret;
+  const secret = process.env.PORTAL_SESSION_SECRET;
+  if (secret && secret.trim().length > 0) {
+    return secret.trim();
+  }
 
   if (process.env.NODE_ENV === "production") {
     throw new Error(
-      "Critical Security Configuration Error: PORTAL_SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY must be set in production to sign portal sessions."
+      "Critical Security Configuration Error: PORTAL_SESSION_SECRET must be set in production to sign portal sessions."
     );
   }
 
@@ -78,7 +81,7 @@ export function verifyPortalSessionToken(
   return studentId;
 }
 
-export function clearPortalSessionCookie(response: import("next/server").NextResponse): void {
+export function clearPortalSessionCookie(response: NextResponse): void {
   response.cookies.set(PORTAL_SESSION_COOKIE, "", {
     path: "/",
     httpOnly: true,

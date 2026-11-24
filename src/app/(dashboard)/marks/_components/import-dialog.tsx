@@ -14,7 +14,6 @@ import {
     DialogClose,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import Papa from "papaparse";
 
 /** Mark entry shape for import matching */
 interface MarkImportEntry {
@@ -68,43 +67,51 @@ const ImportDialog = React.memo(function ImportDialog({
 
     /** Parse and match CSV rows against student rolls */
     const handleCSVImport = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => {
+        async (e: React.ChangeEvent<HTMLInputElement>) => {
             const file = e.target.files?.[0];
+            e.target.value = "";
             if (!file) return;
 
-            Papa.parse(file, {
-                header: true,
-                skipEmptyLines: true,
-                complete: (results) => {
-                    const rows = results.data as Record<string, string>[];
-                    const updates: Record<string, Partial<MarkImportEntry>> = {};
-                    let matched = 0;
+            try {
+                const Papa = (await import("papaparse")).default;
+                Papa.parse<Record<string, string>>(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: (results) => {
+                        const rows = results.data;
+                        const updates: Record<string, Partial<MarkImportEntry>> = {};
+                        let matched = 0;
 
-                    rows.forEach((row) => {
-                        const roll = (row.roll || row.Roll || "").toString().trim();
-                        const student = students.find((s) => s.roll === roll);
-                        if (!student) return;
+                        rows.forEach((row) => {
+                            const roll = (row.roll || row.Roll || "").toString().trim();
+                            const student = students.find((s) => s.roll === roll);
+                            if (!student) return;
 
-                        const entry: Partial<MarkImportEntry> = {};
-                        const marksVal = (row.marks || row.Marks || row.number || row.Number || "").trim();
-                        if (marksVal) entry.marks = marksVal;
+                            const entry: Partial<MarkImportEntry> = {};
+                            const marksVal = (row.marks || row.Marks || row.number || row.Number || "").trim();
+                            if (marksVal) entry.marks = marksVal;
 
-                        if (useDetailed) {
-                            if (row.theory || row.Theory) entry.theory = (row.theory || row.Theory || "").trim();
-                            if (row.mcq || row.MCQ) entry.mcq = (row.mcq || row.MCQ || "").trim();
-                            if (row.practical || row.Practical) entry.practical = (row.practical || row.Practical || "").trim();
-                        }
+                            if (useDetailed) {
+                                if (row.theory || row.Theory) entry.theory = (row.theory || row.Theory || "").trim();
+                                if (row.mcq || row.MCQ) entry.mcq = (row.mcq || row.MCQ || "").trim();
+                                if (row.practical || row.Practical) entry.practical = (row.practical || row.Practical || "").trim();
+                            }
 
-                        updates[student.id] = entry;
-                        matched++;
-                    });
+                            updates[student.id] = entry;
+                            matched++;
+                        });
 
-                    onImport(updates);
-                    toast.success(`${matched} students matched from CSV`);
-                    onOpenChange(false);
-                },
-            });
-            e.target.value = "";
+                        onImport(updates);
+                        toast.success(`${matched} students matched from CSV`);
+                        onOpenChange(false);
+                    },
+                    error: () => {
+                        toast.error("Failed to parse CSV file");
+                    },
+                });
+            } catch {
+                toast.error("Failed to load CSV parser");
+            }
         },
         [students, useDetailed, onImport, onOpenChange]
     );
@@ -131,10 +138,16 @@ const ImportDialog = React.memo(function ImportDialog({
                 <DialogHeader>
                     <DialogTitle>Import Marks</DialogTitle>
                 </DialogHeader>
-                <Tabs defaultValue="csv" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2 bg-muted rounded-lg p-1 h-10">
-                        <TabsTrigger value="csv" className="rounded-md data-[state=active]:bg-card data-[state=active]:shadow-xs text-xs font-medium">CSV File</TabsTrigger>
-                        <TabsTrigger value="sheets" className="rounded-md data-[state=active]:bg-card data-[state=active]:shadow-xs text-xs font-medium">Google Sheets</TabsTrigger>
+                <Tabs defaultValue="csv" className="w-full space-y-4">
+                    <TabsList className="w-full justify-start border-b border-border">
+                        <TabsTrigger value="csv" className="gap-2">
+                            <Upload className="h-4 w-4" strokeWidth={1.5} />
+                            CSV File
+                        </TabsTrigger>
+                        <TabsTrigger value="sheets" className="gap-2">
+                            <DownloadSimple className="h-4 w-4" strokeWidth={1.5} />
+                            Google Sheets
+                        </TabsTrigger>
                     </TabsList>
 
                     {/* ── CSV Tab ── */}

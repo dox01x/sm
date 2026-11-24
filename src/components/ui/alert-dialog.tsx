@@ -1,15 +1,15 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
+import * as React from "react";
+import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 function AlertDialog({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
 }
 
 function AlertDialogTrigger({
@@ -17,7 +17,7 @@ function AlertDialogTrigger({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Trigger>) {
   return (
     <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...props} />
-  )
+  );
 }
 
 function AlertDialogPortal({
@@ -25,7 +25,7 @@ function AlertDialogPortal({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>) {
   return (
     <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
-  )
+  );
 }
 
 function AlertDialogOverlay({
@@ -36,35 +36,58 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[rgba(28,35,33,0.45)] transition-opacity duration-150",
+        "fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200",
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
-function AlertDialogContent({
+function AlertDialogPortalSurface({
   className,
   size = "default",
+  style,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
-  size?: "default" | "sm"
+  size?: "default" | "sm";
 }) {
   return (
-    <AlertDialogPortal>
+    <>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         data-size={size}
+        style={style}
+        onCloseAutoFocus={() => {
+          if (typeof document !== "undefined") {
+            document.body.style.pointerEvents = "";
+          }
+        }}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[480px] translate-x-[-50%] translate-y-[-50%] gap-5 rounded-[12px] border border-[#E3DFD6] bg-white p-6 shadow-[0_8px_24px_rgba(28,35,33,0.14)] duration-150 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 outline-none",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[460px] translate-x-[-50%] translate-y-[-50%] gap-5 rounded-2xl border border-border bg-card text-card-foreground p-6 shadow-[var(--shadow-modal)] outline-none",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200 ease-[var(--ease)]",
           className
         )}
         {...props}
-      />
+      >
+        {children}
+      </AlertDialogPrimitive.Content>
+    </>
+  );
+}
+
+function AlertDialogContent(
+  props: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
+    size?: "default" | "sm";
+  }
+) {
+  return (
+    <AlertDialogPortal>
+      <AlertDialogPortalSurface {...props} />
     </AlertDialogPortal>
-  )
+  );
 }
 
 function AlertDialogHeader({
@@ -74,13 +97,10 @@ function AlertDialogHeader({
   return (
     <div
       data-slot="alert-dialog-header"
-      className={cn(
-        "flex flex-col gap-1.5 text-left",
-        className
-      )}
+      className={cn("flex flex-col gap-1.5 text-left", className)}
       {...props}
     />
-  )
+  );
 }
 
 function AlertDialogFooter({
@@ -91,12 +111,12 @@ function AlertDialogFooter({
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pt-3 border-t border-[#E3DFD6]",
+        "flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end pt-3.5 border-t border-border",
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
 function AlertDialogTitle({
@@ -107,12 +127,12 @@ function AlertDialogTitle({
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
       className={cn(
-        "text-[18px] font-sans font-semibold text-[#1C2321] tracking-tight",
+        "text-[17px] font-sans font-bold text-card-foreground tracking-[-0.015em]",
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
 function AlertDialogDescription({
@@ -122,10 +142,13 @@ function AlertDialogDescription({
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
-      className={cn("text-[14px] text-[#66706B] leading-normal", className)}
+      className={cn(
+        "text-[13.5px] text-text-muted leading-relaxed",
+        className
+      )}
       {...props}
     />
-  )
+  );
 }
 
 function AlertDialogAction({
@@ -143,7 +166,7 @@ function AlertDialogAction({
         {...props}
       />
     </Button>
-  )
+  );
 }
 
 function AlertDialogCancel({
@@ -161,7 +184,7 @@ function AlertDialogCancel({
         {...props}
       />
     </Button>
-  )
+  );
 }
 
 export {
@@ -176,4 +199,4 @@ export {
   AlertDialogPortal,
   AlertDialogTitle,
   AlertDialogTrigger,
-}
+};

@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isDevAuthDisabled, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
-import { requireRole } from "@/lib/api-auth";
+import { formatZodError, schoolInfoUpdateSchema } from "@/lib/schemas/api";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
     try {
         const supabase = await createServerSupabaseClient();
+        const {
+            data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user && !isDevAuthDisabled()) {
+            const branding = await getPublicSchoolBranding();
+            return NextResponse.json({ success: true, data: branding });
+        }
 
         const { data, error } = await supabase
             .from("school_info")
@@ -16,13 +26,18 @@ export async function GET() {
             .maybeSingle();
 
         if (error) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(error, "Failed to fetch school settings") },
+                { status: 500 }
+            );
         }
 
         return NextResponse.json({ success: true, data });
     } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(error, "Failed to fetch school settings") },
+            { status: 500 }
+        );
     }
 }
 
@@ -32,13 +47,34 @@ export async function PUT(request: Request) {
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 
-        const body = await request.json();
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json(
+                { success: false, error: "Invalid JSON request body" },
+                { status: 400 }
+            );
+        }
+
+        const parsed = schoolInfoUpdateSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { success: false, error: formatZodError(parsed.error) },
+                { status: 400 }
+            );
+        }
+
         const {
             name,
             address,
             phone,
             email,
             logo_url,
+            website,
+            eiin,
+            school_code,
+            government_text,
             principal_name,
             established_year,
             current_academic_year,
@@ -47,7 +83,7 @@ export async function PUT(request: Request) {
             paper_checking_rate,
             exam_duty_rate,
             guest_invigilators,
-        } = body;
+        } = parsed.data;
 
         const { data: existing } = await supabase
             .from("school_info")
@@ -55,48 +91,48 @@ export async function PUT(request: Request) {
             .limit(1)
             .maybeSingle();
 
-        let result;
+        const payload: Record<string, unknown> = {
+            name,
+            ...(address !== undefined ? { address: address ?? "" } : {}),
+            ...(phone !== undefined ? { phone: phone ?? "" } : {}),
+            ...(email !== undefined ? { email: email ?? "" } : {}),
+            ...(logo_url !== undefined ? { logo_url: logo_url ?? "" } : {}),
+            ...(website !== undefined ? { website: website || null } : {}),
+            ...(eiin !== undefined ? { eiin: eiin || null } : {}),
+            ...(school_code !== undefined ? { school_code: school_code || null } : {}),
+            ...(government_text !== undefined ? { government_text: government_text || null } : {}),
+            ...(principal_name !== undefined ? { principal_name: principal_name ?? "" } : {}),
+            ...(established_year !== undefined ? { established_year: established_year ?? "" } : {}),
+            ...(current_academic_year !== undefined
+                ? { current_academic_year: current_academic_year ?? "" }
+                : {}),
+            ...(detailed_marks !== undefined ? { detailed_marks } : {}),
+            ...(gender_split_class_id !== undefined ? { gender_split_class_id } : {}),
+            ...(paper_checking_rate !== undefined ? { paper_checking_rate } : {}),
+            ...(exam_duty_rate !== undefined ? { exam_duty_rate } : {}),
+            ...(guest_invigilators !== undefined ? { guest_invigilators } : {}),
+        };
+
+        let result: unknown;
         if (existing?.id) {
             const { data, error } = await supabase
                 .from("school_info")
-                .update({
-                    name,
-                    address,
-                    phone,
-                    email,
-                    logo_url,
-                    principal_name,
-                    established_year,
-                    current_academic_year,
-                    detailed_marks,
-                    gender_split_class_id,
-                    ...(paper_checking_rate !== undefined ? { paper_checking_rate } : {}),
-                    ...(exam_duty_rate !== undefined ? { exam_duty_rate } : {}),
-                    ...(guest_invigilators !== undefined ? { guest_invigilators } : {}),
-                })
+                .update(payload as never)
                 .eq("id", existing.id)
                 .select(SCHOOL_INFO_COLUMNS)
                 .single();
             if (error) throw error;
             result = data;
         } else {
+            const insertPayload: Record<string, unknown> = {
+                ...payload,
+                paper_checking_rate: paper_checking_rate ?? 0,
+                exam_duty_rate: exam_duty_rate ?? 0,
+                guest_invigilators: guest_invigilators ?? [],
+            };
             const { data, error } = await supabase
                 .from("school_info")
-                .insert({
-                    name,
-                    address,
-                    phone,
-                    email,
-                    logo_url,
-                    principal_name,
-                    established_year,
-                    current_academic_year,
-                    detailed_marks,
-                    gender_split_class_id,
-                    paper_checking_rate: paper_checking_rate ?? 0,
-                    exam_duty_rate: exam_duty_rate ?? 0,
-                    guest_invigilators: guest_invigilators ?? [],
-                })
+                .insert(insertPayload as never)
                 .select(SCHOOL_INFO_COLUMNS)
                 .single();
             if (error) throw error;
@@ -105,8 +141,9 @@ export async function PUT(request: Request) {
 
         return NextResponse.json({ success: true, data: result });
     } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : "Internal server error";
-        return NextResponse.json({ success: false, error: message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(error, "Failed to update school settings") },
+            { status: 500 }
+        );
     }
 }
-

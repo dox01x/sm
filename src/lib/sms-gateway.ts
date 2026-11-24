@@ -10,29 +10,38 @@
  * Set SMS_GATEWAY=none (or leave unset) to disable SMS.
  */
 
+import { getValidatedEnv } from '@/lib/env';
+
 export type SmsResult = {
   success: boolean;
   message: string;
   gateway?: string;
 };
 
+const SMS_TIMEOUT_MS = 10_000;
+
+function maskPhoneForLog(phone: string): string {
+  const trimmed = (phone || '').trim();
+  if (trimmed.length <= 4) return '****';
+  return `***${trimmed.slice(-4)}`;
+}
+
 /**
  * Send an SMS message.
  * Returns silently on failure — SMS should never block a payment from completing.
  */
 export async function sendSms(phone: string, text: string): Promise<SmsResult> {
-  const gateway = process.env.SMS_GATEWAY?.toLowerCase().trim() || 'none';
-  const apiKey = process.env.SMS_API_KEY || '';
-  const senderId = process.env.SMS_SENDER_ID || 'SchoolERP';
+  const env = getValidatedEnv();
+  const gateway = (process.env.SMS_GATEWAY || env.SMS_GATEWAY || 'none').toLowerCase().trim();
+  const apiKey = env.SMS_API_KEY || '';
+  const senderId = env.SMS_SENDER_ID || 'SchoolERP';
 
   if (gateway === 'none' || !apiKey) {
     // Fallback to console mock in development mode to allow testing without live credentials
-    if (process.env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
-      console.log(`\n=================== [SMS MOCK GATEWAY] ===================`);
-      console.log(`To: ${phone}`);
-      console.log(`Message: "${text}"`);
-      console.log(`==========================================================\n`);
-      return { success: true, message: `Simulated SMS to ${phone} (Mock Mode)`, gateway: 'mock' };
+    if (env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
+      const masked = maskPhoneForLog(phone);
+      console.info(`[SMS MOCK GATEWAY] Simulated dispatch to ${masked} (${text.length} chars)`);
+      return { success: true, message: `Simulated SMS to ${masked} (Mock Mode)`, gateway: 'mock' };
     }
     return { success: false, message: 'SMS gateway not configured', gateway };
   }
@@ -61,10 +70,10 @@ export async function sendSms(phone: string, text: string): Promise<SmsResult> {
     }
 
     return result;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (error: any) {
-    console.error('[SMS Gateway Error]', error.message);
-    return { success: false, message: error.message, gateway };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown SMS gateway error';
+    console.error('[SMS Gateway Error]', message);
+    return { success: false, message, gateway };
   }
 }
 
@@ -86,7 +95,7 @@ export async function sendPaymentConfirmationSms(params: {
 
   const amountStr = amount.toLocaleString('en-IN');
   const school = schoolName || 'School';
-  const text = `${school}: Received ${amountStr} TK from ${studentName}. Receipt: ${receiptNumber}. Thank you.`;
+  const text = `${school}: Received BDT ${amountStr} from ${studentName}. Receipt: ${receiptNumber}. Thank you.`;
 
   return sendSms(phone, text);
 }
@@ -111,7 +120,7 @@ export async function sendSalaryConfirmationSms(params: {
 
   const amountStr = netSalary.toLocaleString('en-IN');
   const school = schoolName || 'School';
-  const text = `${school}: Salary ${amountStr} TK for ${month} ${year} credited to ${staffName}. Slip: ${slipNumber}.`;
+  const text = `${school}: Salary BDT ${amountStr} for ${month} ${year} credited to ${staffName}. Slip: ${slipNumber}.`;
 
   return sendSms(phone, text);
 }
@@ -134,7 +143,7 @@ export async function sendOverdueReminderSms(params: {
 
   const amountStr = outstanding.toLocaleString('en-IN');
   const school = schoolName || 'School';
-  const text = `${school}: Dear guardian, ${studentName}'s ${monthName} tuition fee of ${amountStr} TK is overdue. Please pay at your earliest convenience.`;
+  const text = `${school}: Dear guardian, ${studentName}'s ${monthName} tuition fee of BDT ${amountStr} is overdue. Please pay at your earliest convenience.`;
 
   return sendSms(phone, text);
 }
@@ -201,7 +210,8 @@ async function sendViaBulkSmsBD(apiKey: string, senderId: string, phone: string,
       number: phone,
       message: text,
       type: 'text'
-    })
+    }),
+    signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
   });
   const data = await res.json();
   return {
@@ -222,7 +232,8 @@ async function sendViaSslWireless(apiKey: string, senderId: string, phone: strin
       msisdn: phone,
       sms: text,
       csms_id: `SMS_${Date.now()}`
-    })
+    }),
+    signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
   });
   const data = await res.json();
   return {
@@ -234,7 +245,9 @@ async function sendViaSslWireless(apiKey: string, senderId: string, phone: strin
 
 async function sendViaGreenWeb(apiKey: string, phone: string, text: string): Promise<SmsResult> {
   const url = `https://api.greenweb.com.bd/api.php?token=${encodeURIComponent(apiKey)}&to=${phone}&message=${encodeURIComponent(text)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
+  });
   const responseText = await res.text();
   const success = responseText.includes('Ok') || responseText.includes('ok');
   return {

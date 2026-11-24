@@ -4,17 +4,31 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, GraduationCap, Building2, Users, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
-import { wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
+import {
+  type SchoolInfo as PrintSchoolInfo,
+  wrapInPrintHtml,
+  renderCompactHeader,
+  renderWatermark,
+  renderDocTitle,
+  renderSignatureBlocks,
+  renderDocFooter,
+} from "@/lib/print-document-builder";
 import { escapeHtml } from "@/lib/utils";
 
+interface ClassEnrollmentRow {
+  id: string;
+  name: string;
+  numeric_value: number | null;
+  students?: { count: number }[];
+}
+
 export default function StudentDemographicsReportPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [classes, setClasses] = useState<any[]>([]);
+  const [classes, setClasses] = useState<ClassEnrollmentRow[]>([]);
   const [studentCount, setStudentCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
@@ -24,11 +38,11 @@ export default function StudentDemographicsReportPage() {
         setLoading(true);
         const supabase = createClient();
         const [{ data: cData }, { count }] = await Promise.all([
-          supabase.from("classes").select("*, students(count)"),
+          supabase.from("classes").select("id, name, numeric_value, students(count)").order("numeric_value", { ascending: true }),
           supabase.from("students").select("*", { count: "exact", head: true }),
         ]);
 
-        setClasses(cData || []);
+        setClasses((cData as unknown as ClassEnrollmentRow[]) || []);
         setStudentCount(count || 0);
       } finally {
         setLoading(false);
@@ -40,48 +54,60 @@ export default function StudentDemographicsReportPage() {
   const handlePrintReport = async () => {
     const supabase = createClient();
     const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
-    const yearStr = String(new Date().getFullYear());
-    
+    const printSchool = (school || null) as unknown as PrintSchoolInfo | null;
+    const yearStr = printSchool?.current_academic_year || String(new Date().getFullYear());
+
     const rowsHtml = classes.map((cls, idx) => `
       <tr>
-        <td class="pd-text-center pd-mono" style="width: 14mm;">${idx + 1}</td>
-        <td style="font-weight: 600;">${escapeHtml(cls.name)}</td>
-        <td class="pd-num pd-mono" style="font-weight: 700; width: 35mm;">${cls.students?.[0]?.count || 0}</td>
+        <td class="pd-text-center pd-mono" style="width: 14mm; font-weight: 400; color: var(--p-ink-3);">${idx + 1}</td>
+        <td style="font-weight: 600; color: var(--p-ink);">${escapeHtml(cls.name)}</td>
+        <td class="pd-text-center pd-num pd-mono" style="width: 46mm; font-weight: 600;">${cls.students?.[0]?.count || 0}</td>
       </tr>
     `).join("");
 
     const totalStudents = classes.reduce((sum, c) => sum + (c.students?.[0]?.count || 0), 0);
 
     const body = `
-      ${renderCompactHeader(school)}
-      ${renderDocTitle("STUDENT ENROLLMENT & DEMOGRAPHICS REPORT", `Academic Session: ${yearStr} • Total Enrolled Students: ${totalStudents}`)}
-      
-      <table class="pd-table" style="margin-top: 4mm; margin-bottom: 6mm;">
-        <thead>
-          <tr>
-            <th class="pd-text-center" style="width: 14mm;">Sl</th>
-            <th>Grade / Class Level</th>
-            <th class="pd-num" style="width: 35mm;">Enrolled Students</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-          <tr style="border-top: 1pt solid var(--p-rule); background: var(--p-fill);">
-            <td colspan="2" style="font-weight: 700; text-align: right;">Total Enrollment:</td>
-            <td class="pd-num pd-mono" style="font-weight: 800; font-size: 11pt; color: var(--p-accent);">${totalStudents}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div style="position: relative;">
+        ${renderWatermark(printSchool)}
+        <div class="pd-doc-content">
+          ${renderCompactHeader(printSchool)}
+          ${renderDocTitle("STUDENT ENROLLMENT & DEMOGRAPHICS REPORT", `Academic Session: ${yearStr} • Total Enrolled Students: ${totalStudents}`)}
 
-      ${renderSignatureBlocks([
-        { title: "Academic In-Charge" },
-        { title: "Head Teacher / Principal", showSealCircle: true },
-      ])}
+          <table class="pd-table" style="margin-top: 4mm; margin-bottom: 6mm;">
+            <thead>
+              <tr>
+                <th class="pd-text-center" style="width: 14mm;">Sl.</th>
+                <th>Grade / Class Level</th>
+                <th class="pd-text-center pd-num" style="width: 46mm; white-space: nowrap;">Enrolled Students</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="3" class="pd-text-center" style="padding: 5mm; color: var(--p-ink-3);">No class enrollment records found.</td></tr>`}
+            </tbody>
+            <tfoot>
+              <tr class="pd-total-row">
+                <td colspan="2" style="text-align: right;">Total Enrollment:</td>
+                <td class="pd-text-center pd-num pd-mono">${totalStudents}</td>
+              </tr>
+            </tfoot>
+          </table>
 
-      ${renderDocFooter({
-        docNo: `EnrollmentReport-${yearStr}`,
-        website: (school as any)?.website || "Official Institutional Academic Demographic Record",
-      })}
+          ${renderSignatureBlocks([
+            { title: "Academic In-Charge" },
+            {
+              title: "Head Teacher / Principal",
+              name: printSchool?.principal_name || undefined,
+              showSealCircle: true,
+            },
+          ])}
+
+          ${renderDocFooter({
+            docNo: `EnrollmentReport-${yearStr}`,
+            website: printSchool?.website || "Official Institutional Academic Demographic Record",
+          })}
+        </div>
+      </div>
     `;
 
     const html = wrapInPrintHtml({
@@ -98,7 +124,6 @@ export default function StudentDemographicsReportPage() {
       <PageHeader
         icon={GraduationCap}
         title="Student Enrollment & Demographics"
-        subtitle="Institutional enrollment statistics, grade distributions, and cohort capacity utilization."
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handlePrintReport} disabled={loading || classes.length === 0} className="gap-1.5 ">
@@ -121,7 +146,7 @@ export default function StudentDemographicsReportPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-extrabold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-extrabold text-foreground tracking-tight tabular-nums">
               {loading ? "…" : studentCount}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Across all registered grades and sections</p>
@@ -135,7 +160,7 @@ export default function StudentDemographicsReportPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-extrabold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-extrabold text-foreground tracking-tight tabular-nums">
               {loading ? "…" : classes.length}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Active grade level divisions</p>
@@ -146,7 +171,6 @@ export default function StudentDemographicsReportPage() {
       <Card className="border-border rounded-lg overflow-hidden">
         <CardHeader className="bg-muted/30 border-b border-border py-3 px-5">
           <CardTitle className="text-sm font-bold text-foreground">Class-wise Enrollment Distribution</CardTitle>
-          <CardDescription className="text-xs text-muted-foreground">Roster sizes breakdown by grade</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -171,7 +195,7 @@ export default function StudentDemographicsReportPage() {
                     </TableCell>
                     <TableCell className="text-right px-5">
                       <Button asChild variant="ghost" size="sm" className="h-7 text-xs text-primary">
-                        <Link href={`/classes/${cls.id}`}>
+                        <Link href={`/students?classId=${cls.id}`}>
                           View Roster →
                         </Link>
                       </Button>

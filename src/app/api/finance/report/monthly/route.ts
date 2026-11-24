@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireRole } from '@/lib/api-auth';
+import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { ApiResponse, MonthlyReport } from '@/types/finance';
 import { roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
@@ -44,8 +44,8 @@ export async function GET(request: Request) {
     const month = parseInt(searchParams.get('month') || '', 10);
     const year = parseInt(searchParams.get('year') || '', 10);
 
-    if (!month || !year || isNaN(month) || isNaN(year)) {
-      return NextResponse.json({ success: false, error: "Valid month and year are required" }, { status: 400 });
+    if (!month || !year || isNaN(month) || month < 1 || month > 12 || isNaN(year) || year < 2000 || year > 2100) {
+      return NextResponse.json({ success: false, error: "Valid month (1-12) and year are required" }, { status: 400 });
     }
 
     const [
@@ -192,7 +192,9 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ success: true, data: report } as ApiResponse<MonthlyReport>);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, "Internal server error") },
+      { status: 500 }
+    );
   }
 }

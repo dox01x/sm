@@ -1,17 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import {
   Split,
   BarChart2,
-  Users,
   CheckCircle2,
   XCircle,
   Printer,
   Search,
   AlertTriangle,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,10 +32,15 @@ interface SectionBenchmarkTabProps {
 
 export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
-  const filteredSubjects = benchmark.subjectComparisons.filter((sub) =>
-    sub.subjectName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredSubjects = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    if (!q) return benchmark.subjectComparisons;
+    return benchmark.subjectComparisons.filter((sub) =>
+      sub.subjectName.toLowerCase().includes(q)
+    );
+  }, [benchmark.subjectComparisons, debouncedSearch]);
 
   if (!benchmark.hasMultipleSections) {
     return (
@@ -88,13 +93,13 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
                   <div className="grid grid-cols-2 gap-2">
                     <div className="p-2.5 rounded-lg bg-muted/30 border border-border/50">
                       <span className="text-[10px] font-semibold text-muted-foreground uppercase">Average GPA</span>
-                      <div className="text-lg font-bold font-mono text-foreground mt-0.5">
+                      <div className="kpi-value text-lg font-bold font-mono text-foreground mt-0.5">
                         {sec.averageGpa.toFixed(2)}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-muted/30 border border-border/50">
                       <span className="text-[10px] font-semibold text-muted-foreground uppercase">Average Total</span>
-                      <div className="text-lg font-bold font-mono text-foreground mt-0.5">
+                      <div className="kpi-value text-lg font-bold font-mono text-foreground mt-0.5">
                         {sec.averageTotalMarks}
                       </div>
                     </div>
@@ -148,9 +153,6 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
                 <BarChart2 className="w-4 h-4 text-primary" />
                 Subject Variance & Instructional Parity Matrix
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Compares average marks and pass percentages across sections for every subject to identify teaching imbalances.
-              </CardDescription>
             </div>
 
             <div className="relative w-full sm:w-64">

@@ -1,93 +1,106 @@
-"use client";
-
-import { Card, CardContent } from "@/components/ui/card";
 import Link from "next/link";
-import { CalendarCheck, UserCog, Megaphone, ArrowRight, Shield, CalendarDays, ArrowUpCircle, CheckSquare, Users, Briefcase } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { requirePageRole } from "@/lib/api-auth";
 import { PageHeader } from "@/components/layout/page-header";
+import { ScrollReveal } from "@/components/motion";
 
-const modules = [
-    {
-        title: "Faculty & Teachers",
-        description: "Manage teachers, assigned classrooms, contact details, and teaching specialties.",
-        href: "/administration/teachers-rooms",
-        icon: Users,
-    },
-    {
-        title: "Administrative Staff",
-        description: "Maintain employee records, administrative roles, responsibilities, and staff profiles.",
-        href: "/administration/staff",
-        icon: Briefcase,
-    },
-    {
-        title: "Daily Attendance Tracking",
-        description: "Record and review daily class attendance for enrolled students with instant absence notifications.",
-        href: "/attendance",
-        icon: CheckSquare,
-    },
-    {
-        title: "Class Routine & Timetable",
-        description: "Create and publish weekly class schedules for each grade with teacher and room conflict detection.",
-        href: "/administration/routine",
-        icon: CalendarDays,
-    },
-    {
-        title: "Examination Timetable",
-        description: "Plan examination dates, assign exam halls, and schedule faculty invigilation rosters.",
-        href: "/administration/exam-schedule",
-        icon: CalendarCheck,
-    },
-    {
-        title: "Faculty Shifts & Duty Rosters",
-        description: "Administer teacher duty assignments, rotation shifts, and faculty leave authorizations.",
-        href: "/administration/teacher-shift",
-        icon: UserCog,
-    },
-    {
-        title: "Institutional Notice Board",
-        description: "Publish official bulletins and circulars for faculty, students, and parents with export options.",
-        href: "/administration/notice",
-        icon: Megaphone,
-    },
-    {
-        title: "Academic Session Progression",
-        description: "Evaluate annual student performance and batch promote students to next academic grades.",
-        href: "/promotion",
-        icon: ArrowUpCircle,
-    },
+const primaryOperations = [
+  {
+    title: "Daily Attendance Tracking",
+    href: "/attendance",
+  },
+  {
+    title: "Class Routine & Timetable",
+    href: "/administration/routine",
+  },
+  {
+    title: "Examination Timetable",
+    href: "/administration/exam-schedule",
+  },
 ];
 
-export default function AdministrationPage() {
-    return (
-        <div className="space-y-6">
-            <PageHeader
-                icon={Shield}
-                title="Administration Hub"
-                subtitle="Central portal for institutional timetables, attendance tracking, faculty rosters, and promotions."
-            />
+const directoryModules = [
+  {
+    title: "Faculty & Teachers",
+    href: "/administration/teachers-rooms",
+  },
+  {
+    title: "Administrative Staff",
+    href: "/administration/staff",
+  },
+  {
+    title: "Faculty Shifts & Duty Rosters",
+    href: "/administration/teacher-shift",
+  },
+  {
+    title: "Institutional Notice Board",
+    href: "/administration/notice",
+  },
+  {
+    title: "Academic Session Progression",
+    href: "/promotion",
+  },
+];
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {modules.map((mod) => {
-                    const Icon = mod.icon;
-                    return (
-                        <Link key={mod.href} href={mod.href} className="group">
-                            <Card className="h-full transition-all duration-150 border border-border rounded-lg bg-card shadow-none hover:border-primary">
-                                <CardContent className="p-5 flex flex-col gap-3">
-                                    <div className="flex items-center gap-3">
-                                        <Icon className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" strokeWidth={1.5} />
-                                        <div className="flex-1 min-w-0">
-                                            <h3 className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">{mod.title}</h3>
-                                        </div>
-                                        <ArrowRight size={15} strokeWidth={1.5} className="text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                                    </div>
-                                    <p className="text-xs text-muted-foreground leading-relaxed">
-                                        {mod.description}
-                                    </p>
-                                </CardContent>
-                            </Card>
-                        </Link>
-                    );
-                })}
-            </div>
-        </div>
-    );
+export default async function AdministrationPage() {
+  await requirePageRole(["super_admin", "admin"], "/administration");
+
+  return (
+    <div className="space-y-8">
+      <PageHeader title="Administration Hub" />
+
+      <ScrollReveal delayIndex={1}>
+        <section aria-label="Core Daily Operations" className="space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            Core Operations
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {primaryOperations.map((mod) => (
+              <Link
+                key={mod.href}
+                href={mod.href}
+                className="group bg-card border border-border rounded-xl p-5 hover:border-primary/50 hover:-translate-y-[1px] active:scale-[0.99] transition-all duration-200 ease-[var(--ease)] flex flex-col justify-between min-h-[112px]"
+              >
+                <h3 className="text-base font-semibold text-foreground group-hover:text-primary transition-colors duration-150">
+                  {mod.title}
+                </h3>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
+                  Open <ArrowRight className="size-4 transition-transform duration-200 ease-[var(--ease)] group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </ScrollReveal>
+
+      <ScrollReveal delayIndex={3}>
+        <section aria-label="Institutional Registry Directory" className="space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            Directory &amp; Governance
+          </h2>
+
+          <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
+            {directoryModules.map((mod) => (
+              <Link
+                key={mod.href}
+                href={mod.href}
+                className="group flex items-center justify-between gap-4 p-4 sm:px-5 min-h-[56px] hover:bg-surface-sunken/60 active:scale-[0.995] transition-all duration-200 ease-[var(--ease)]"
+              >
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors duration-150">
+                    {mod.title}
+                  </h3>
+                </div>
+
+                <span className="inline-flex items-center gap-1 text-sm font-medium text-text-secondary group-hover:text-primary shrink-0">
+                  Manage <ArrowRight className="size-4 transition-transform duration-200 ease-[var(--ease)] group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </ScrollReveal>
+    </div>
+  );
 }

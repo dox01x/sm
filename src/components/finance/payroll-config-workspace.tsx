@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,8 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { PageHeader } from "@/components/layout/page-header";
 import { Loader2, Plus, Trash, CheckCircle2 } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
+import { getDhakaDateString } from '@/lib/date-utils';
+import type { PayrollEmployee } from './payroll-payment-workspace';
 
 export interface SalaryComponentItem {
   name: string;
@@ -23,14 +25,28 @@ export interface PayrollConfigWorkspaceProps {
   employeeType: 'teacher' | 'staff';
 }
 
+function toComponentList(raw: unknown): SalaryComponentItem[] {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  return Object.entries(raw as Record<string, unknown>).map(([k, v]) => ({
+    name: k,
+    amount: String(v ?? '0'),
+  }));
+}
+
+function getErrorCode(err: unknown): string | undefined {
+  if (err && typeof err === 'object' && 'code' in err && typeof err.code === 'string') {
+    return err.code;
+  }
+  return undefined;
+}
+
 export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceProps) {
   const isTeacher = employeeType === 'teacher';
   const entityLabel = isTeacher ? 'Teacher' : 'Staff Member';
   const tableName = isTeacher ? 'staff_salary_config' : 'staff_salary_configs';
 
   const { role: userRole } = useUserRole();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [staffList, setStaffList] = useState<any[]>([]);
+  const [staffList, setStaffList] = useState<PayrollEmployee[]>([]);
   const [selectedStaffId, setSelectedStaffId] = useState("");
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -39,22 +55,26 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
   const [allowances, setAllowances] = useState<SalaryComponentItem[]>([]);
   const [deductions, setDeductions] = useState<SalaryComponentItem[]>([]);
 
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchStaff = async () => {
       const query = isTeacher
         ? supabase.from('teachers').select('id, name, designation, phone').order('name')
         : supabase.from('staffs').select(STAFF_COLUMNS).order('name');
 
       const { data } = await query;
-      if (data) setStaffList(data);
+      if (!cancelled && data) setStaffList(data as PayrollEmployee[]);
     };
-    fetchStaff();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isTeacher]);
+    void fetchStaff();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, isTeacher]);
 
   useEffect(() => {
+    let cancelled = false;
     if (!selectedStaffId) return;
     const loadConfig = async () => {
       setLoadingConfig(true);
@@ -69,18 +89,16 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
         .eq('is_active', true)
         .maybeSingle();
 
+      if (cancelled) return;
       if (data) {
-        setBasicSalary(data.basic_salary?.toString() || "0");
-        setAllowances(
-          data.allowances
-            ? Object.entries(data.allowances).map(([k, v]) => ({ name: k, amount: String(v) }))
-            : []
-        );
-        setDeductions(
-          data.deductions
-            ? Object.entries(data.deductions).map(([k, v]) => ({ name: k, amount: String(v) }))
-            : []
-        );
+        const raw = data as {
+          basic_salary?: number | null;
+          allowances?: unknown;
+          deductions?: unknown;
+        };
+        setBasicSalary(raw.basic_salary?.toString() || "0");
+        setAllowances(toComponentList(raw.allowances));
+        setDeductions(toComponentList(raw.deductions));
       } else {
         setBasicSalary("0");
         setAllowances([]);
@@ -88,9 +106,11 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
       }
       setLoadingConfig(false);
     };
-    loadConfig();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStaffId, tableName, isTeacher]);
+    void loadConfig();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, selectedStaffId, tableName, isTeacher]);
 
   const addComponent = (type: 'allowance' | 'deduction') => {
     if (type === 'allowance') setAllowances([...allowances, { name: '', amount: '0' }]);
@@ -138,7 +158,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
         basic_salary: Number(basicSalary),
         allowances: allowObj,
         deductions: dedObj,
-        effective_from: new Date().toISOString().split('T')[0]
+        effective_from: getDhakaDateString()
       };
 
       if (existing) {
@@ -152,19 +172,19 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
         if (error) throw error;
       }
       toast.success(`${entityLabel} Salary Configuration Saved!`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      if (err?.code === '23503') {
-        toast.error("Database Error: Foreign Key Constraint. Please tell your developer to run 'ALTER TABLE staff_salary_config DROP CONSTRAINT staff_salary_config_staff_id_fkey'");
+    } catch (err: unknown) {
+      if (getErrorCode(err) === '23503') {
+        toast.error("Database foreign key constraint prevented saving this salary configuration.");
       } else {
-        toast.error(err?.message || "Failed to save configuration");
+        toast.error(err instanceof Error ? err.message : "Failed to save configuration");
       }
     } finally {
       setSubmitting(false);
     }
   };
 
-  const gross = Number(basicSalary) + allowances.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+  const totalAllowances = allowances.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+  const gross = Number(basicSalary) + totalAllowances;
   const totalDed = deductions.reduce((sum, d) => sum + Number(d.amount || 0), 0);
   const net = gross - totalDed;
 
@@ -172,7 +192,6 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
     <div className="space-y-6">
       <PageHeader
         title={isTeacher ? "Teacher Salary Configuration" : "Staff Salary Configuration"}
-        subtitle={isTeacher ? "Set basic salary, allowances and deductions for teachers." : "Set basic salary, allowances and deductions for general staff members."}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -182,12 +201,12 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
               {isTeacher ? "Teacher Configuration" : "Staff Configuration"}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             <form onSubmit={handleSave} className="space-y-6">
               <div className="space-y-2">
                 <Label>{entityLabel}</Label>
                 <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full h-11 sm:h-10">
                     <SelectValue placeholder={`Select ${entityLabel.toLowerCase()}...`} />
                   </SelectTrigger>
                   <SelectContent>
@@ -203,85 +222,98 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
               {selectedStaffId && (
                 <>
                   <div className="space-y-2">
-                    <Label>Basic Salary (Monthly)</Label>
+                    <Label>Basic Salary (Monthly, BDT)</Label>
                     <Input
                       type="number"
                       value={basicSalary}
                       onChange={(e) => setBasicSalary(e.target.value)}
+                      className="h-11 sm:h-10 font-mono"
                       required
                     />
                   </div>
 
                   {/* Allowances */}
-                  <div className="space-y-4 pt-4 border-t border-border">
-                    <div className="flex justify-between items-center">
-                      <Label className="text-base font-semibold">Allowances (House Rent, Medical, etc.)</Label>
-                      <Button type="button" variant="outline" size="sm" onClick={() => addComponent('allowance')}>
+                  <div className="space-y-3 pt-4 border-t border-border">
+                    <div className="flex flex-wrap justify-between items-center gap-2">
+                      <Label className="text-sm sm:text-base font-semibold">Allowances (House Rent, Medical, etc.)</Label>
+                      <Button type="button" variant="outline" size="sm" className="min-h-[44px] sm:min-h-0" onClick={() => addComponent('allowance')}>
                         <Plus className="w-4 h-4 mr-1" /> Add Allowance
                       </Button>
                     </div>
 
                     {allowances.map((item, idx) => (
-                      <div key={idx} className="flex gap-4 items-center">
+                      <div key={idx} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 sm:items-center p-3 sm:p-0 rounded-lg sm:rounded-none border sm:border-0 border-border bg-muted/20 sm:bg-transparent">
                         <Input
                           placeholder="Allowance Name (e.g. Medical)"
                           value={item.name}
                           onChange={(e) => updateComponent('allowance', idx, 'name', e.target.value)}
+                          className="h-11 sm:h-10 flex-1"
                         />
-                        <Input
-                          type="number"
-                          placeholder="Amount"
-                          value={item.amount}
-                          onChange={(e) => updateComponent('allowance', idx, 'amount', e.target.value)}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeComponent('allowance', idx)}
-                        >
-                          <Trash className="w-4 h-4 text-destructive" />
-                        </Button>
+                        <div className="flex gap-2 items-center sm:w-44">
+                          <Input
+                            type="number"
+                            placeholder="Amount (BDT)"
+                            value={item.amount}
+                            onChange={(e) => updateComponent('allowance', idx, 'amount', e.target.value)}
+                            className="h-11 sm:h-10 font-mono flex-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 shrink-0"
+                            onClick={() => removeComponent('allowance', idx)}
+                            aria-label="Remove allowance"
+                          >
+                            <Trash className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
 
                   {/* Deductions */}
-                  <div className="space-y-4 pt-4 border-t border-border">
-                    <div className="flex justify-between items-center">
-                      <Label className="text-base font-semibold">Deductions (Provident Fund, Tax, etc.)</Label>
-                      <Button type="button" variant="outline" size="sm" onClick={() => addComponent('deduction')}>
+                  <div className="space-y-3 pt-4 border-t border-border">
+                    <div className="flex flex-wrap justify-between items-center gap-2">
+                      <Label className="text-sm sm:text-base font-semibold">Deductions (Provident Fund, Tax, etc.)</Label>
+                      <Button type="button" variant="outline" size="sm" className="min-h-[44px] sm:min-h-0" onClick={() => addComponent('deduction')}>
                         <Plus className="w-4 h-4 mr-1" /> Add Deduction
                       </Button>
                     </div>
 
                     {deductions.map((item, idx) => (
-                      <div key={idx} className="flex gap-4 items-center">
+                      <div key={idx} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 sm:items-center p-3 sm:p-0 rounded-lg sm:rounded-none border sm:border-0 border-border bg-muted/20 sm:bg-transparent">
                         <Input
                           placeholder="Deduction Name (e.g. Tax)"
                           value={item.name}
                           onChange={(e) => updateComponent('deduction', idx, 'name', e.target.value)}
+                          className="h-11 sm:h-10 flex-1"
                         />
-                        <Input
-                          type="number"
-                          placeholder="Amount"
-                          value={item.amount}
-                          onChange={(e) => updateComponent('deduction', idx, 'amount', e.target.value)}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeComponent('deduction', idx)}
-                        >
-                          <Trash className="w-4 h-4 text-destructive" />
-                        </Button>
+                        <div className="flex gap-2 items-center sm:w-44">
+                          <Input
+                            type="number"
+                            placeholder="Amount (BDT)"
+                            value={item.amount}
+                            onChange={(e) => updateComponent('deduction', idx, 'amount', e.target.value)}
+                            className="h-11 sm:h-10 font-mono flex-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 shrink-0"
+                            onClick={() => removeComponent('deduction', idx)}
+                            aria-label="Remove deduction"
+                          >
+                            <Trash className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
 
                   {['super_admin', 'admin', 'accountant'].includes(userRole || '') && (
-                    <Button type="submit" disabled={submitting || loadingConfig} className="w-full">
+                    <Button type="submit" disabled={submitting || loadingConfig} className="w-full min-h-[44px] sm:min-h-0">
                       {submitting || loadingConfig ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
                       {submitting ? "Saving..." : loadingConfig ? "Loading..." : "Save Configuration"}
                     </Button>
@@ -297,22 +329,22 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
           <CardHeader className="bg-muted/30 border-b border-border">
             <CardTitle className="text-lg font-bold text-foreground">Monthly Estimate</CardTitle>
           </CardHeader>
-          <CardContent className="p-6 space-y-4">
+          <CardContent className="p-4 sm:p-6 space-y-4">
             <div className="flex justify-between items-center text-sm">
               <span className="text-muted-foreground">Basic:</span>
-              <span className="font-semibold">{formatTaka(basicSalary)}</span>
+              <span className="font-mono font-semibold tabular-nums">{formatTaka(basicSalary)}</span>
             </div>
             <div className="flex justify-between items-center text-sm text-emerald-600 dark:text-emerald-400">
               <span>Total Allowances:</span>
-              <span className="font-semibold">+{formatTaka(allowances.reduce((sum, a) => sum + Number(a.amount || 0), 0))}</span>
+              <span className="font-mono font-semibold tabular-nums">+{formatTaka(totalAllowances)}</span>
             </div>
             <div className="flex justify-between items-center text-sm text-rose-600 dark:text-rose-400">
               <span>Total Deductions:</span>
-              <span className="font-semibold">-{formatTaka(totalDed)}</span>
+              <span className="font-mono font-semibold tabular-nums">-{formatTaka(totalDed)}</span>
             </div>
             <div className="border-t border-border pt-4 flex justify-between items-center text-base font-bold text-primary">
               <span>Net Salary:</span>
-              <span>{formatTaka(net)}</span>
+              <span className="font-mono tabular-nums">{formatTaka(net)}</span>
             </div>
           </CardContent>
         </Card>

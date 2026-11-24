@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
+import type { PostgrestError } from '@supabase/supabase-js';
 import { ApiResponse, ExpenseEntry } from '@/types/finance';
-import { requireRole } from '@/lib/api-auth';
+import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { roundCurrency } from '@/lib/finance-utils';
+import { fetchAllPages } from '@/lib/supabase/fetch-all';
+import { expenseCreateSchema, formatZodError } from '@/lib/schemas/api';
+import { isUuid } from '@/lib/validation';
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireRole(["super_admin", "admin", "accountant"]);
+    const auth = await requireRole(['super_admin', 'admin', 'accountant']);
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
@@ -17,28 +21,36 @@ export async function GET(request: Request) {
     const to = searchParams.get('to');
     const type = searchParams.get('type');
 
-    let query = supabase.from('expense_entries').select('*');
+    const { data: rawData, error } = await fetchAllPages<ExpenseEntry>((rangeFrom, rangeTo) => {
+      let query = supabase.from('expense_entries').select('*');
 
-    if (category) query = query.eq('category', category);
-    if (month) query = query.eq('month', parseInt(month, 10));
-    if (year) query = query.eq('year', parseInt(year, 10));
-    if (from) query = query.gte('expense_date', from);
-    if (to) query = query.lte('expense_date', to);
+      if (category) query = query.eq('category', category);
+      if (month) query = query.eq('month', parseInt(month, 10));
+      if (year) query = query.eq('year', parseInt(year, 10));
+      if (from) query = query.gte('expense_date', from);
+      if (to) query = query.lte('expense_date', to);
 
-    query = query.order('expense_date', { ascending: false }).order('created_at', { ascending: false });
-
-    const { data: rawData, error } = await query;
+      return query
+        .order('expense_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(rangeFrom, rangeTo) as unknown as PromiseLike<{
+        data: ExpenseEntry[] | null;
+        error: PostgrestError | null;
+      }>;
+    });
     if (error) throw error;
 
-    let data = (rawData || []) as ExpenseEntry[];
+    let data = rawData || [];
     if (type === 'manual') {
-      data = data.filter(e => !e.reference_type || e.reference_type === 'manual');
+      data = data.filter((e) => !e.reference_type || e.reference_type === 'manual');
     }
 
     return NextResponse.json({ success: true, data } as ApiResponse<ExpenseEntry[]>);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, 'Internal server error') },
+      { status: 500 }
+    );
   }
 }
 
@@ -48,85 +60,92 @@ export async function POST(request: Request) {
     if (auth instanceof NextResponse) return auth;
     const { user, supabase } = auth;
 
-    const body = await request.json();
-    const { category, amount, description, vendor, payment_method = 'cash', expense_date, receipt_url } = body;
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid JSON request body' },
+        { status: 400 }
+      );
+    }
+
+    const parsed = expenseCreateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: formatZodError(parsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const {
+      category,
+      amount,
+      description,
+      vendor,
+      payment_method,
+      expense_date,
+      receipt_url,
+    } = parsed.data;
 
     const parsedAmount = roundCurrency(amount);
+    const [yearStr, monthStr] = expense_date.split('-');
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
 
-    if (!category || parsedAmount <= 0 || !description || !expense_date) {
-      return NextResponse.json({ success: false, error: "Missing required fields or invalid positive amount" }, { status: 400 });
-    }
-
-    const dateObj = new Date(expense_date);
-    if (isNaN(dateObj.getTime())) {
-      return NextResponse.json({ success: false, error: "Invalid expense_date format" }, { status: 400 });
-    }
-
-    const month = dateObj.getMonth() + 1;
-    const year = dateObj.getFullYear();
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const insertPayload: Record<string, any> = {
-      category, 
-      amount: parsedAmount, 
-      description: description.trim(), 
-      vendor: vendor || null, 
-      payment_method, 
-      paid_by: user.id || null, 
-      expense_date, 
-      receipt_url: receipt_url || null, 
-      month, 
+    const insertPayload = {
+      category,
+      amount: parsedAmount,
+      description: description.trim(),
+      vendor: vendor || null,
+      payment_method,
+      paid_by: user.id || null,
+      expense_date,
+      receipt_url: receipt_url || null,
+      month,
       year,
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let data: any = null;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let insertError: any = null;
+    let data: ExpenseEntry | null = null;
+    const res1 = await supabase
+      .from('expense_entries')
+      .insert({ ...insertPayload, reference_type: 'manual' })
+      .select('*')
+      .single();
 
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res1 = await (supabase as any)
-        .from('expense_entries')
-        .insert({ ...insertPayload, reference_type: 'manual' })
-        .select('*')
-        .single();
-      data = res1.data;
-      insertError = res1.error;
-    } catch (e) {
-      insertError = e;
-    }
-
-    if (insertError || !data) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res2 = await (supabase as any)
+    if (res1.error || !res1.data) {
+      const res2 = await supabase
         .from('expense_entries')
         .insert(insertPayload)
         .select('*')
         .single();
-      if (res2.error) throw res2.error;
-      data = res2.data;
+      if (res2.error || !res2.data) throw res2.error || new Error('Failed to create expense entry');
+      data = res2.data as unknown as ExpenseEntry;
+    } else {
+      data = res1.data as unknown as ExpenseEntry;
     }
 
     // Audit log
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase as any).from('finance_audit_logs').insert({
-        actor_id: user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+      await supabase.from('finance_audit_logs').insert({
+        actor_id:
+          user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
         actor_name: user?.email || 'Staff',
         action: 'CREATE_MANUAL_EXPENSE',
         target_table: 'expense_entries',
         target_id: data.id,
-        details: { category, amount: parsedAmount, description, vendor }
+        details: { category, amount: parsedAmount, description, vendor },
       });
-    } catch {
-      // Non-blocking
+    } catch (err: unknown) {
+      console.warn('[finance/expense] audit log warning:', err);
     }
 
     return NextResponse.json({ success: true, data } as ApiResponse<ExpenseEntry>);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, 'Internal server error') },
+      { status: 500 }
+    );
   }
 }
 
@@ -139,27 +158,31 @@ export async function DELETE(request: Request) {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
-    if (!id) {
-      return NextResponse.json({ success: false, error: "id is required" }, { status: 400 });
+    if (!id || !isUuid(id)) {
+      return NextResponse.json({ success: false, error: 'Valid id is required' }, { status: 400 });
     }
 
     const { data: existing, error: fetchErr } = await supabase
       .from('expense_entries')
       .select('*')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
-    if (fetchErr || !existing) {
-      return NextResponse.json({ success: false, error: "Expense entry not found" }, { status: 404 });
+    if (fetchErr) throw fetchErr;
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Expense entry not found' }, { status: 404 });
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const raw = existing as Record<string, any>;
+    const raw = existing as Record<string, unknown>;
     if (raw.reference_type === 'salary_payment' || raw.reference_type === 'staff_salary_payment') {
-      return NextResponse.json({ 
-        success: false, 
-        error: "This expense entry is linked to a staff/teacher salary payment. Please manage through the salary payroll section." 
-      }, { status: 400 });
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'This expense entry is linked to a staff/teacher salary payment. Please manage through the salary payroll section.',
+        },
+        { status: 400 }
+      );
     }
 
     const { error: delErr } = await supabase.from('expense_entries').delete().eq('id', id);
@@ -167,22 +190,24 @@ export async function DELETE(request: Request) {
 
     // Audit Log
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase as any).from('finance_audit_logs').insert({
-        actor_id: user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+      await supabase.from('finance_audit_logs').insert({
+        actor_id:
+          user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
         actor_name: user?.email || 'Staff',
         action: 'DELETE_MANUAL_EXPENSE',
         target_table: 'expense_entries',
         target_id: id,
-        details: { category: raw.category, amount: raw.amount, description: raw.description }
+        details: { category: raw.category, amount: raw.amount, description: raw.description } as never,
       });
-    } catch {
-      // Non-blocking
+    } catch (err: unknown) {
+      console.warn('[finance/expense] delete audit warning:', err);
     }
 
-    return NextResponse.json({ success: true, message: "Expense entry deleted successfully" });
+    return NextResponse.json({ success: true, message: 'Expense entry deleted successfully' });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, 'Internal server error') },
+      { status: 500 }
+    );
   }
 }

@@ -23,9 +23,9 @@ function runCalculatorTests() {
   assert(roundCurrency("invalid") === 0, "invalid string should return 0");
 
   // 2. Format Currency
-  assert(formatCurrency(1250) === "1,250 TK", "1250 should format as '1,250 TK'");
+  assert(formatCurrency(1250) === "BDT 1,250", "1250 should format as 'BDT 1,250'");
   assert(formatCurrency(1250, false) === "1,250", "1250 without symbol should format as '1,250'");
-  assert(formatCurrency(1050000) === "1,050,000 TK", "1050000 should format as '1,050,000 TK'");
+  assert(formatCurrency(1050000) === "BDT 1,050,000", "1050000 should format as 'BDT 1,050,000'");
 
   // 3. English Number-to-Words (Taka System)
   assert(amountInWords(0) === "Zero Taka Only", "0 should return 'Zero Taka Only'");

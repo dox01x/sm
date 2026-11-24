@@ -11,7 +11,6 @@ import {
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import type { Class, Section, Student } from "@/lib/database.types";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,29 +49,21 @@ import {
     Printer,
     FileText,
     CreditCard,
-    ChevronDown,
+    FileSpreadsheet,
+    AlertCircle,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import Papa from "papaparse";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { prefetchStudentProfile } from "@/components/students/student-profile-sheet";
 import { AddressPicker } from "@/components/common/address-picker";
 import { Home, Bus, School, Clock, Building2 } from "lucide-react";
 import {
     DropdownMenu,
-    DropdownMenuTrigger,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { printHtml } from "@/lib/print-utils";
-import {
-    generateStudentRosterHtml,
-    generateBulkIdCardsHtml,
-    generateAdmissionFormHtml,
-} from "@/lib/print-document-builder";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { createClient } from "@/lib/supabase/client";
 import {
     saveStudentAction,
@@ -114,6 +105,8 @@ export interface StudentsViewProps {
     classes: Class[];
     sections: Section[];
     allSections: Section[];
+    classCounts: Record<string, number>;
+    sectionCounts: Record<string, number>;
     selectedClassId: string;
     selectedSectionId: string;
     searchQuery: string;
@@ -122,12 +115,14 @@ export interface StudentsViewProps {
     totalCount: number;
     students: Student[];
     initialProfileStudentId: string | null;
+    loadError?: string | null;
 }
 
 export function StudentsView({
     classes,
     sections,
     allSections,
+    sectionCounts,
     selectedClassId,
     selectedSectionId,
     searchQuery,
@@ -136,9 +131,15 @@ export function StudentsView({
     totalCount,
     students,
     initialProfileStudentId,
+    loadError,
 }: StudentsViewProps) {
     const router = useRouter();
     const [isNavigating, startNavigation] = useTransition();
+
+    const defaultWriteSectionId =
+        selectedSectionId && selectedSectionId !== "all"
+            ? selectedSectionId
+            : (sections.find((s) => (sectionCounts[s.id] ?? 0) > 0)?.id ?? sections[0]?.id ?? "");
 
     // ── URL-driven selection ───────────────────────────────────────────────
     const navigate = useCallback(
@@ -146,7 +147,7 @@ export function StudentsView({
             const current: Record<UrlParamKey, string | null> = {
                 classId: selectedClassId,
                 sectionId: selectedSectionId,
-                page: null,
+                page: page > 1 ? String(page) : null,
                 q: searchQuery || null,
                 studentId: null,
             };
@@ -160,7 +161,7 @@ export function StudentsView({
                 router.push(`/students${qs ? `?${qs}` : ""}`, { scroll: false });
             });
         },
-        [router, selectedClassId, selectedSectionId, searchQuery]
+        [router, selectedClassId, selectedSectionId, page, searchQuery]
     );
 
     // ── Profile sheet (deep-link aware) ────────────────────────────────────
@@ -173,17 +174,9 @@ export function StudentsView({
 
     useEffect(() => {
         const sp = new URLSearchParams(window.location.search);
-        let changed = false;
         if (sp.has("studentId")) {
             setProfileDialogOpen(true);
             sp.delete("studentId");
-            changed = true;
-        }
-        if (sp.has("page")) {
-            sp.delete("page");
-            changed = true;
-        }
-        if (changed) {
             router.replace(`/students${sp.toString() ? `?${sp}` : ""}`, { scroll: false });
         }
     }, [initialProfileStudentId, router]);
@@ -191,6 +184,7 @@ export function StudentsView({
     // ── Add / Edit dialog ──────────────────────────────────────────────────
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+    const [formSectionId, setFormSectionId] = useState<string>(defaultWriteSectionId);
     const [form, setForm] = useState({ ...EMPTY_FORM });
     const rollInputRef = useRef<HTMLInputElement>(null);
     const [formState, formAction, savePending] = useActionState(saveStudentAction, null);
@@ -210,12 +204,14 @@ export function StudentsView({
     const openCreateDialog = useCallback(() => {
         setForm({ ...EMPTY_FORM });
         setEditingStudent(null);
+        setFormSectionId(defaultWriteSectionId);
         setDialogOpen(true);
         setTimeout(() => rollInputRef.current?.focus(), 100);
-    }, []);
+    }, [defaultWriteSectionId]);
 
     const openEditDialog = useCallback((student: Student) => {
         setEditingStudent(student);
+        setFormSectionId(student.section_id || defaultWriteSectionId);
         setForm({
             roll: student.roll,
             name: student.name,
@@ -236,7 +232,7 @@ export function StudentsView({
             dormitory_info: student.dormitory_info || "",
         });
         setDialogOpen(true);
-    }, []);
+    }, [defaultWriteSectionId]);
 
     // ── Quick-add row ──────────────────────────────────────────────────────
     const quickAddRollRef = useRef<HTMLInputElement>(null);
@@ -335,10 +331,11 @@ export function StudentsView({
     };
 
     // ── CSV import (parse locally, write via Server Action) ────────────────
-    const handleCSVImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleCSVImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         e.target.value = "";
-        if (!file || !selectedClassId || !selectedSectionId) return;
+        if (!file || !selectedClassId || !defaultWriteSectionId) return;
+        const Papa = (await import("papaparse")).default;
         Papa.parse<Record<string, string>>(file, {
             header: true,
             skipEmptyLines: true,
@@ -356,7 +353,7 @@ export function StudentsView({
 
                 const res = await importStudentsFromCsvAction({
                     class_id: selectedClassId,
-                    section_id: selectedSectionId,
+                    section_id: defaultWriteSectionId,
                     rows,
                 });
 
@@ -403,7 +400,7 @@ export function StudentsView({
 
             const actionRes = await importStudentsFromSheetsAction({
                 class_id: selectedClassId,
-                section_id: selectedSectionId,
+                section_id: defaultWriteSectionId,
                 sheet_id: sheetId,
                 sheet_range: range,
                 rows: parsedRows,
@@ -412,7 +409,7 @@ export function StudentsView({
             if (!actionRes.success) throw new Error(actionRes.message ?? "Database upsert failed");
             return actionRes.imported ?? 0;
         },
-        [selectedClassId, selectedSectionId]
+        [selectedClassId, defaultWriteSectionId]
     );
 
     const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -424,8 +421,8 @@ export function StudentsView({
             toast.error("Sheet ID and Range are required");
             return;
         }
-        if (!selectedClassId || !selectedSectionId) {
-            toast.error("Select class and section first");
+        if (!selectedClassId || !defaultWriteSectionId) {
+            toast.error("Select a Class and Section first");
             return;
         }
         setSheetsLoading(true);
@@ -517,15 +514,17 @@ export function StudentsView({
             toast.error("No students to print in current view");
             return;
         }
-        const supabase = createClient();
-        const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+        const [school, { generateStudentRosterHtml }] = await Promise.all([
+            getCachedSchoolInfo(),
+            import("@/lib/print-document-builder"),
+        ]);
         const currentClass = classes.find((c) => c.id === selectedClassId);
         const currentSection = sections.find((s) => s.id === selectedSectionId);
 
         const html = generateStudentRosterHtml({
             className: currentClass?.name || "All Classes",
             sectionName: currentSection?.name || undefined,
-            academicYear: String(new Date().getFullYear()),
+            academicYear: school?.current_academic_year || String(new Date().getFullYear()),
             students: sortedStudents,
             school: school,
         });
@@ -537,37 +536,138 @@ export function StudentsView({
             toast.error("No students to print in current view");
             return;
         }
-        const supabase = createClient();
-        const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+        const [school, { generateBulkIdCardsHtml }] = await Promise.all([
+            getCachedSchoolInfo(),
+            import("@/lib/print-document-builder"),
+        ]);
         const currentClass = classes.find((c) => c.id === selectedClassId);
         const currentSection = sections.find((s) => s.id === selectedSectionId);
+        const academicYear = school?.current_academic_year || String(new Date().getFullYear());
 
-        const cardsData = sortedStudents.map((s) => ({
-            id: s.id,
-            name: s.name,
-            roll: s.roll,
-            studentId: s.student_id || s.roll,
-            className: currentClass?.name || "—",
-            sectionName: currentSection?.name || "—",
-            bloodGroup: s.blood_group || undefined,
-            guardianName: s.father_name || s.mother_name || undefined,
-            emergencyPhone: s.phone || undefined,
-            address: s.address || undefined,
-            academicYear: String(new Date().getFullYear()),
-        }));
+        const cardsData = sortedStudents.map((s) => {
+            const stuClass = classes.find((c) => c.id === s.class_id) || currentClass;
+            const stuSection =
+                allSections.find((sec) => sec.id === s.section_id) ||
+                sections.find((sec) => sec.id === s.section_id) ||
+                currentSection;
+            return {
+                id: s.id,
+                name: s.name,
+                roll: s.roll,
+                studentId: s.student_id || s.roll,
+                className: stuClass?.name || "—",
+                sectionName: stuSection?.name || "—",
+                bloodGroup: s.blood_group || undefined,
+                photoUrl: s.photo_url || undefined,
+                guardianName: s.father_name || s.mother_name || undefined,
+                emergencyPhone: s.phone || undefined,
+                address: s.address || undefined,
+                academicYear,
+            };
+        });
 
         const html = generateBulkIdCardsHtml(cardsData, school);
         printHtml(html);
     };
 
     const handlePrintBlankAdmissionForm = async () => {
-        const supabase = createClient();
-        const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+        const [school, { generateAdmissionFormHtml }] = await Promise.all([
+            getCachedSchoolInfo(),
+            import("@/lib/print-document-builder"),
+        ]);
         const currentClass = classes.find((c) => c.id === selectedClassId);
         const html = generateAdmissionFormHtml(
             currentClass ? { seekingClass: currentClass.name } : null,
             school
         );
+        printHtml(html);
+    };
+
+    const handlePrintBulkAdmitCards = async () => {
+        if (!students || students.length === 0) {
+            toast.error("No students to print in current view");
+            return;
+        }
+        const supabase = createClient();
+        const [school, { data: latestExam }, { generateBulkAdmitCardsHtml }] = await Promise.all([
+            getCachedSchoolInfo(),
+            supabase
+                .from("exams")
+                .select("id, name")
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+            import("@/lib/print-document-builder"),
+        ]);
+
+        const currentClass = classes.find((c) => c.id === selectedClassId);
+        const currentSection = sections.find((s) => s.id === selectedSectionId);
+        const classIds = Array.from(
+            new Set(sortedStudents.map((s) => s.class_id).filter(Boolean))
+        );
+
+        const scheduleByClass = new Map<string, Array<{ date: string; day: string; subject: string; time: string; room?: string }>>();
+        if (latestExam && classIds.length > 0) {
+            const { data: schedRows } = await supabase
+                .from("exam_schedules")
+                .select("class_id, exam_date, start_time, end_time, subjects(name), rooms(name)")
+                .eq("exam_id", latestExam.id)
+                .in("class_id", classIds)
+                .order("exam_date")
+                .order("start_time");
+
+            (schedRows || []).forEach((row) => {
+                const subObj = row.subjects as unknown as { name?: string } | null;
+                const roomObj = row.rooms as unknown as { name?: string } | null;
+                const dObj = row.exam_date ? new Date(row.exam_date) : null;
+                const d = dObj && !Number.isNaN(dObj.getTime())
+                    ? dObj.toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                    })
+                    : "TBA";
+                const day = dObj && !Number.isNaN(dObj.getTime())
+                    ? dObj.toLocaleDateString("en-US", { weekday: "short" })
+                    : "";
+                const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
+                const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
+                const list = scheduleByClass.get(row.class_id) || [];
+                list.push({
+                    date: d,
+                    day,
+                    subject: subObj?.name || "Subject",
+                    time: start && end ? `${start} - ${end}` : start || "TBA",
+                    room: roomObj?.name || undefined,
+                });
+                scheduleByClass.set(row.class_id, list);
+            });
+        }
+
+        const academicYear =
+            school?.current_academic_year || String(new Date().getFullYear());
+
+        const cardsData = sortedStudents.map((s) => {
+            const stuClass = classes.find((c) => c.id === s.class_id) || currentClass;
+            const stuSec =
+                allSections.find((sec) => sec.id === s.section_id) ||
+                sections.find((sec) => sec.id === s.section_id) ||
+                currentSection;
+            return {
+                examName: latestExam?.name || "Upcoming Examination",
+                academicYear,
+                studentName: s.name,
+                fatherName: s.father_name || undefined,
+                className: stuClass?.name || "—",
+                sectionName: stuSec?.name || undefined,
+                roll: s.roll,
+                studentId: s.student_id || s.roll,
+                studentPhotoUrl: s.photo_url || undefined,
+                schedule: scheduleByClass.get(s.class_id) || [],
+            };
+        });
+
+        const html = generateBulkAdmitCardsHtml(cardsData, school);
         printHtml(html);
     };
 
@@ -580,7 +680,6 @@ export function StudentsView({
                 <PageHeader
                     icon={GraduationCap}
                     title="Student Directory"
-                    subtitle="Manage student enrollments, profiles, records, and transfers."
                     actions={
                         <div className="flex items-center gap-2 flex-wrap">
                             {bgSyncing && (
@@ -588,91 +687,118 @@ export function StudentsView({
                                     <RefreshCw className="h-3 w-3 mr-1.5 animate-spin" strokeWidth={2} /> Syncing
                                 </span>
                             )}
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" className="gap-2">
-                                        <Printer className="h-4 w-4" strokeWidth={1.8} />
-                                        Print Documents
-                                        <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-56">
-                                    <DropdownMenuItem onClick={handlePrintRoster} disabled={!students.length} className="gap-2 cursor-pointer">
-                                        <FileText className="h-4 w-4 text-primary" />
-                                        <span>Class Roster Register</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={handlePrintBulkIdCards} disabled={!students.length} className="gap-2 cursor-pointer">
-                                        <CreditCard className="h-4 w-4 text-primary" />
-                                        <span>Bulk ID Cards (8-up A4)</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onClick={handlePrintBlankAdmissionForm} className="gap-2 cursor-pointer">
-                                        <School className="h-4 w-4 text-primary" />
-                                        <span>Blank Admission Form</span>
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
+                            <DropdownMenu
+                                align="end"
+                                triggerClassName="gap-2"
+                                options={[
+                                    {
+                                        label: "Class Roster Register",
+                                        onClick: handlePrintRoster,
+                                        Icon: <FileText className="h-4 w-4" />,
+                                        disabled: !students.length,
+                                    },
+                                    {
+                                        label: "Bulk ID Cards (8-up A4)",
+                                        onClick: handlePrintBulkIdCards,
+                                        Icon: <CreditCard className="h-4 w-4" />,
+                                        disabled: !students.length,
+                                    },
+                                    {
+                                        label: "Bulk Admit Cards (2-up A4)",
+                                        onClick: handlePrintBulkAdmitCards,
+                                        Icon: <GraduationCap className="h-4 w-4" />,
+                                        disabled: !students.length,
+                                    },
+                                    {
+                                        label: "Blank Admission Form",
+                                        onClick: handlePrintBlankAdmissionForm,
+                                        Icon: <School className="h-4 w-4" />,
+                                    },
+                                ]}
+                            >
+                                <Printer className="h-4 w-4" strokeWidth={1.75} />
+                                <span>Print Documents</span>
                             </DropdownMenu>
                             <Button
                                 variant="outline"
                                 onClick={() => {
-                                    if (!selectedSectionId) {
-                                        toast.info("Please select a Class and Section first to import students");
+                                    if (!defaultWriteSectionId) {
+                                        toast.info("Create a Section for this class before importing students");
                                         return;
                                     }
                                     setImportDialogOpen(true);
                                 }}
                                 className="gap-2"
                             >
-                                <Upload className="h-4 w-4" strokeWidth={1.8} /> Import
+                                <Upload className="h-4 w-4" strokeWidth={1.75} /> Import
                             </Button>
                             <Button
                                 onClick={() => {
-                                    if (!selectedSectionId) {
-                                        toast.info("Please select a Class and Section first to add a student");
+                                    if (!defaultWriteSectionId) {
+                                        toast.info("Create a Section for this class before adding a student");
                                         return;
                                     }
                                     openCreateDialog();
                                 }}
                                 className="gap-2"
                             >
-                                <Plus size={16} strokeWidth={2} /> Add Student
+                                <Plus size={16} strokeWidth={1.75} /> Add Student
                             </Button>
                         </div>
                     }
                 />
 
+                {loadError && (
+                    <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 text-sm text-destructive">
+                            <AlertCircle className="h-4 w-4 shrink-0" />
+                            <span>Failed to load full student directory: {loadError}</span>
+                        </div>
+                        <Button variant="outline" size="sm" onClick={() => router.refresh()}>
+                            Retry
+                        </Button>
+                    </div>
+                )}
+
                 {/* Filter Funnel & Search Card */}
-                <div className="bg-surface rounded-lg border border-border p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
+                <div className="bg-card rounded-xl border border-border p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
                     <div className="flex items-end gap-3 flex-1 flex-wrap sm:flex-nowrap">
                         <div className="flex-1 min-w-[140px] space-y-1.5">
-                            <Label className="text-xs font-semibold text-muted-foreground">Class</Label>
+                            <Label htmlFor="students-filter-class" className="text-xs font-semibold text-muted-foreground">Class</Label>
                             <Select
                                 value={selectedClassId}
-                                onValueChange={(v) => navigate({ classId: v, sectionId: null, page: null })}
+                                onValueChange={(v) => navigate({ classId: v, sectionId: "all", page: null })}
                             >
-                                <SelectTrigger className="w-full h-10 bg-background border-border text-sm font-medium">
+                                <SelectTrigger id="students-filter-class" className="w-full h-10 text-sm font-medium">
                                     <SelectValue placeholder="Select class" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {classes.map((c) => (
-                                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                        <SelectItem key={c.id} value={c.id}>
+                                            {c.name}
+                                        </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                         </div>
 
                         <div className="flex-1 min-w-[140px] space-y-1.5">
-                            <Label className="text-xs font-semibold text-muted-foreground">Section</Label>
+                            <Label htmlFor="students-filter-section" className="text-xs font-semibold text-muted-foreground">Section</Label>
                             <Select
                                 value={selectedSectionId}
                                 onValueChange={(v) => navigate({ sectionId: v, page: null })}
                             >
-                                <SelectTrigger className="w-full h-10 bg-background border-border text-sm font-medium">
+                                <SelectTrigger id="students-filter-section" className="w-full h-10 text-sm font-medium">
                                     <SelectValue placeholder="Select section" />
                                 </SelectTrigger>
                                 <SelectContent>
+                                    <SelectItem value="all">
+                                        All Sections
+                                    </SelectItem>
                                     {sections.map((s) => (
-                                        <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                                        <SelectItem key={s.id} value={s.id}>
+                                            {s.name}
+                                        </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
@@ -682,12 +808,12 @@ export function StudentsView({
                     <div className="flex items-center gap-3 w-full md:w-auto">
                         <div className="relative flex-1 md:w-80">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                            <Input placeholder="Filter by name, roll, or ID..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
- className="pl-9 h-10 bg-background border-border text-sm"
+                            <Input aria-label="Search students" placeholder="Filter by name, roll, or ID..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
+ className="pl-9 h-10 text-sm"
  />
                         </div>
-                        {selectedSectionId && (
-                            <span className="h-10 px-3 bg-[var(--surface-sunken)] border border-border text-foreground font-semibold rounded-md shrink-0 text-xs flex items-center">
+                        {selectedClassId && (
+                            <span className="h-10 px-3 bg-[var(--surface-sunken)] border border-border text-foreground font-semibold rounded-lg shrink-0 text-xs flex items-center tabular-nums">
                                 {totalCount} {totalCount === 1 ? "Student" : "Students"}
                             </span>
                         )}
@@ -719,9 +845,26 @@ export function StudentsView({
                         </DialogHeader>
                         <form action={formAction}>
                             <input type="hidden" name="class_id" value={selectedClassId} />
-                            <input type="hidden" name="section_id" value={selectedSectionId} />
+                            <input type="hidden" name="section_id" value={formSectionId} />
                             <input type="hidden" name="id" value={editingStudent?.id ?? ""} />
                             <div className="space-y-4 py-2">
+                                {sections.length > 0 && (
+                                    <div className="space-y-1.5">
+                                        <Label>Section *</Label>
+                                        <Select value={formSectionId} onValueChange={setFormSectionId}>
+                                            <SelectTrigger className="h-10">
+                                                <SelectValue placeholder="Select section" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {sections.map((s) => (
+                                                    <SelectItem key={s.id} value={s.id}>
+                                                        {s.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
                                 {/* Basic Info: Roll, ID & Full Name */}
                                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-12">
                                     <div className="space-y-1.5 sm:col-span-3">
@@ -807,7 +950,7 @@ export function StudentsView({
                                                 : "Non-Residential"}
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-2 pt-1">
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                                         {[
                                             { value: "non_residential", label: "Non-Residential", icon: School },
                                             { value: "residential", label: "Residential", icon: Building2 },
@@ -820,14 +963,14 @@ export function StudentsView({
                                                     key={opt.value}
                                                     type="button"
                                                     onClick={() => setForm({ ...form, residence_type: opt.value })}
-                                                    className={`flex flex-col items-center justify-center p-2.5 rounded-lg border transition-all text-center gap-1.5 ${
+                                                    className={`flex items-center justify-center gap-1.5 min-h-[40px] h-10 sm:h-[38px] px-2.5 sm:px-3 rounded-[var(--r-md)] border transition-colors text-xs font-semibold cursor-pointer ${
                                                         isSelected
-                                                            ? "bg-primary text-primary-foreground border-primary shadow-xs font-semibold"
-                                                            : "bg-background hover:bg-muted/60 text-muted-foreground border-border"
+                                                            ? "bg-[var(--primary-tint)] text-primary border-primary/30"
+                                                            : "bg-card hover:bg-surface-sunken text-text-secondary border-border"
                                                     }`}
                                                 >
-                                                    <IconComp size={16} />
-                                                    <span className="text-xs font-bold leading-tight">{opt.label}</span>
+                                                    <IconComp size={15} />
+                                                    <span className="leading-tight">{opt.label}</span>
                                                 </button>
                                             );
                                         })}
@@ -837,7 +980,7 @@ export function StudentsView({
                                     {/* Conditional Transport Details for Non-Residential & Day Care */}
                                     {(form.residence_type === "non_residential" || form.residence_type === "day_care") && (
                                         <div className="mt-3 pt-3 border-t border-border/50 space-y-3">
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <div className="flex items-center gap-2">
                                                     <Bus size={15} className="text-amber-500" />
                                                     <div>
@@ -847,14 +990,14 @@ export function StudentsView({
                                                         <p className="text-[10px] text-muted-foreground">Enable if student uses school bus or van service</p>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-1 bg-background p-1 rounded-lg border border-border">
+                                                <div className="flex items-center gap-1 bg-surface-sunken p-1 rounded-[var(--r-md)] border border-border">
                                                     <button
                                                         type="button"
                                                         onClick={() => setForm({ ...form, uses_transport: true })}
-                                                        className={`px-3 py-1 text-xs rounded-md font-semibold transition-all ${
+                                                        className={`h-10 sm:h-7 px-3.5 sm:px-3 text-xs rounded-[var(--r-sm)] font-semibold transition-colors cursor-pointer ${
                                                             form.uses_transport
-                                                                ? "bg-emerald-600 text-white shadow-xs"
-                                                                : "text-muted-foreground hover:text-foreground"
+                                                                ? "bg-[var(--primary-tint)] text-primary border border-primary/30"
+                                                                : "text-text-secondary hover:text-foreground border border-transparent"
                                                         }`}
                                                     >
                                                         Yes
@@ -862,10 +1005,10 @@ export function StudentsView({
                                                     <button
                                                         type="button"
                                                         onClick={() => setForm({ ...form, uses_transport: false })}
-                                                        className={`px-3 py-1 text-xs rounded-md font-semibold transition-all ${
+                                                        className={`h-10 sm:h-7 px-3.5 sm:px-3 text-xs rounded-[var(--r-sm)] font-semibold transition-colors cursor-pointer ${
                                                             !form.uses_transport
-                                                                ? "bg-muted text-foreground shadow-xs"
-                                                                : "text-muted-foreground hover:text-foreground"
+                                                                ? "bg-card text-foreground border border-border"
+                                                                : "text-text-secondary hover:text-foreground border border-transparent"
                                                         }`}
                                                     >
                                                         No
@@ -879,19 +1022,19 @@ export function StudentsView({
                                                     <div className="space-y-1">
                                                         <Label className="text-[11px] text-muted-foreground font-medium">Transport Route</Label>
                                                         <Input name="transport_route" placeholder="e.g. Route 4 (Agrabad - Campus)" value={form.transport_route} onChange={(e) => setForm({ ...form, transport_route: e.target.value })}
- className="h-8.5 text-xs bg-background"
+ className="h-8.5 text-xs"
  />
                                                     </div>
                                                     <div className="space-y-1">
                                                         <Label className="text-[11px] text-muted-foreground font-medium">Pickup Point</Label>
                                                         <Input name="pickup_point" placeholder="e.g. GEC Circle / Gate 2" value={form.pickup_point} onChange={(e) => setForm({ ...form, pickup_point: e.target.value })}
- className="h-8.5 text-xs bg-background"
+ className="h-8.5 text-xs"
  />
                                                     </div>
                                                     <div className="space-y-1">
                                                         <Label className="text-[11px] text-muted-foreground font-medium">Vehicle / Bus No</Label>
                                                         <Input name="vehicle_no" placeholder="e.g. Bus-05 / Van-02" value={form.vehicle_no} onChange={(e) => setForm({ ...form, vehicle_no: e.target.value })}
- className="h-8.5 text-xs bg-background"
+ className="h-8.5 text-xs"
  />
                                                     </div>
                                                 </div>
@@ -903,11 +1046,11 @@ export function StudentsView({
                                     {form.residence_type === "residential" && (
                                         <div className="mt-3 pt-3 border-t border-border/50 space-y-1.5 animate-in fade-in-50 duration-200">
                                             <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                                                <Building2 size={14} className="text-indigo-500" />
+                                                <Building2 size={14} className="text-primary" />
                                                 Hostel / Dormitory & Room Info
                                             </Label>
                                             <Input name="dormitory_info" placeholder="e.g. Hall A, 3rd Floor, Room 302, Seat 2" value={form.dormitory_info} onChange={(e) => setForm({ ...form, dormitory_info: e.target.value })}
- className="h-8.5 text-xs bg-background"
+ className="h-8.5 text-xs"
  />
                                         </div>
                                     )}
@@ -1010,10 +1153,16 @@ export function StudentsView({
                 <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
                     <DialogContent className="max-w-md">
                         <DialogHeader><DialogTitle>Import Students</DialogTitle></DialogHeader>
-                        <Tabs defaultValue="csv" className="w-full">
-                            <TabsList className="grid w-full grid-cols-2">
-                                <TabsTrigger value="csv">CSV File</TabsTrigger>
-                                <TabsTrigger value="sheets">Google Sheets</TabsTrigger>
+                        <Tabs defaultValue="csv" className="w-full space-y-4">
+                            <TabsList className="w-full justify-start border-b border-border">
+                                <TabsTrigger value="csv" className="gap-2">
+                                    <Upload className="h-4 w-4" strokeWidth={1.5} />
+                                    CSV File
+                                </TabsTrigger>
+                                <TabsTrigger value="sheets" className="gap-2">
+                                    <FileSpreadsheet className="h-4 w-4" strokeWidth={1.5} />
+                                    Google Sheets
+                                </TabsTrigger>
                             </TabsList>
 
                             <TabsContent value="csv" className="space-y-4 pt-4 min-h-[220px] flex flex-col justify-between">
@@ -1053,7 +1202,7 @@ export function StudentsView({
 
                 {/* Empty State */}
                 {!isNavigating && students.length === 0 && selectedSectionId && (
-                    <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                    <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-card">
                         <div className="text-muted-foreground mb-3 flex items-center justify-center">
                             <GraduationCap className="w-10 h-10" strokeWidth={1.5} />
                         </div>
@@ -1075,21 +1224,21 @@ export function StudentsView({
 
                 {/* Student Records List (Mobile Item Cards & Desktop Table) */}
                 {students.length > 0 && (
-                    <div className={`rounded-lg overflow-hidden border border-border bg-surface transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
+                    <div className={`rounded-lg overflow-hidden border border-border bg-card transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
                         {/* Mobile Item Cards (< 768px) */}
                         <div className="md:hidden divide-y divide-border">
                             {sortedStudents.map((student) => (
                                 <div
                                     key={student.id}
-                                    className="flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors"
+                                    className="group flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors duration-150"
                                     onMouseEnter={() => prefetchStudentProfile(student.id)}
                                     onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                 >
-                                    <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center font-bold text-sm shrink-0">
+                                    <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
                                         {student.name.charAt(0).toUpperCase()}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className="font-semibold text-base text-foreground truncate">
+                                        <p className="font-semibold text-base text-foreground group-hover:text-primary transition-colors truncate">
                                             {student.name}
                                         </p>
                                         <p className="text-sm text-muted-foreground truncate">
@@ -1097,11 +1246,11 @@ export function StudentsView({
                                         </p>
                                     </div>
                                     {student.group_name && student.group_name !== "None" ? (
-                                        <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground shrink-0">
+                                        <span className="text-xs text-muted-foreground shrink-0">
                                             {student.group_name}
                                         </span>
                                     ) : (
-                                        <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-muted-foreground shrink-0">
+                                        <span className="text-xs text-muted-foreground shrink-0">
                                             General
                                         </span>
                                     )}
@@ -1126,16 +1275,16 @@ export function StudentsView({
                                     {sortedStudents.map((student) => (
                                         <TableRow
                                             key={student.id}
-                                            className="h-[48px] cursor-pointer hover:bg-[var(--surface-hover)] transition-colors group border-b border-border"
+                                            className="h-[50px] cursor-pointer hover:bg-[var(--surface-hover)] transition-colors duration-150 group border-b border-border"
                                             onMouseEnter={() => prefetchStudentProfile(student.id)}
                                             onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                         >
-                                            <TableCell className="text-center font-mono text-sm font-semibold text-muted-foreground">
+                                            <TableCell className="relative text-center font-mono text-sm font-semibold text-muted-foreground group-hover:text-primary transition-colors before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary before:opacity-0 group-hover:before:opacity-100 before:transition-opacity">
                                                 {student.roll}
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2.5">
-                                                    <div className="h-7 w-7 rounded-md bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center font-semibold text-xs shrink-0">
+                                                    <div className="h-7 w-7 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-semibold text-xs shrink-0 transition-colors duration-150">
                                                         {student.name.charAt(0).toUpperCase()}
                                                     </div>
                                                     <div className="min-w-0">
@@ -1163,16 +1312,8 @@ export function StudentsView({
                                                     </span>
                                                 ) : "—"}
                                             </TableCell>
-                                            <TableCell className="text-sm font-medium text-foreground">
-                                                {student.group_name && student.group_name !== "None" ? (
-                                                    <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground">
-                                                        {student.group_name}
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-muted-foreground">
-                                                        General
-                                                    </span>
-                                                )}
+                                            <TableCell className="text-sm text-muted-foreground">
+                                                {student.group_name && student.group_name !== "None" ? student.group_name : "General"}
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -1181,15 +1322,16 @@ export function StudentsView({
                         </div>
 
                         {/* Quick-Add Row */}
+                        {defaultWriteSectionId && (
                         <form
                             ref={quickAddFormRef}
                             action={qaAction}
                             className="flex items-center gap-2 p-3 bg-[var(--surface-sunken)] border-t border-border"
                         >
                             <input type="hidden" name="class_id" value={selectedClassId} />
-                            <input type="hidden" name="section_id" value={selectedSectionId} />
+                            <input type="hidden" name="section_id" value={defaultWriteSectionId} />
                             <Input ref={quickAddRollRef} name="roll" placeholder="Roll" value={quickAdd.roll} onChange={(e) => setQuickAdd({ ...quickAdd, roll: e.target.value })}
- className="w-20 h-10 text-sm text-center font-mono font-bold bg-background"
+ className="w-20 h-10 text-sm text-center font-mono font-bold"
  onKeyDown={(e) => {
  if (e.key === "Enter") {
  e.preventDefault();
@@ -1198,7 +1340,7 @@ export function StudentsView({
  }}
  />
                             <Input id="quick-add-name" name="name" placeholder={qaPending ? "Adding..." : "Student name (Press Enter to add)"} value={quickAdd.name} onChange={(e) => setQuickAdd({ ...quickAdd, name: e.target.value })}
- className="flex-1 h-10 text-sm bg-background"
+ className="flex-1 h-10 text-sm"
  onKeyDown={(e) => {
  if (e.key === "Enter") {
  e.preventDefault();
@@ -1210,6 +1352,7 @@ export function StudentsView({
                                 Press ↵
                             </span>
                         </form>
+                        )}
                     </div>
                 )}
 

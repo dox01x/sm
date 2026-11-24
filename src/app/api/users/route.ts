@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
+import type { PostgrestError, User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isDevAuthDisabled, type AuthContext } from "@/lib/api-auth";
-import { isValidRole } from "@/lib/rbac";
+import { isDevAuthDisabled, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import {
+  createUserSchema,
+  deleteUserSchema,
+  formatZodError,
+  updateUserSchema,
+} from "@/lib/schemas/api";
 
 interface UserProfileRow {
   id: string;
@@ -22,7 +29,9 @@ interface ClassTeacherAssignmentRow {
 /** Helper: check caller is super_admin (dev-only bypass when AUTH_DISABLED=true) */
 async function requireSuperAdmin(): Promise<{ error: string; status: number } | AuthContext> {
   const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) {
     if (!isDevAuthDisabled()) {
@@ -53,23 +62,62 @@ export async function GET() {
 
   const admin = createAdminClient();
 
-  // Get all auth users (page 1, perPage 1000 to prevent truncation)
-  const { data: { users }, error: authError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (authError) return NextResponse.json({ error: authError.message }, { status: 500 });
+  // Paginate auth users so >1,000 accounts are never silently truncated
+  const users: User[] = [];
+  for (let page = 1; ; page++) {
+    const {
+      data: { users: pageUsers },
+      error: authError,
+    } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (authError) {
+      return NextResponse.json(
+        { error: sanitizeApiError(authError, "Failed to load users") },
+        { status: 500 }
+      );
+    }
+    const batch = pageUsers || [];
+    users.push(...batch);
+    if (batch.length < 1000) break;
+  }
 
-  // Get all profiles
-  const { data: rawProfiles } = await admin.from("profiles").select("id, role, full_name, updated_at");
-  const profiles = (rawProfiles || []) as unknown as UserProfileRow[];
+  // Get all profiles with pagination helper
+  const { data: rawProfiles, error: profileErr } = await fetchAllPages<UserProfileRow>((from, to) =>
+    admin
+      .from("profiles")
+      .select("id, role, full_name, updated_at")
+      .order("id", { ascending: true })
+      .range(from, to) as unknown as PromiseLike<{
+      data: UserProfileRow[] | null;
+      error: PostgrestError | null;
+    }>
+  );
+  if (profileErr) {
+    return NextResponse.json(
+      { error: sanitizeApiError(profileErr, "Failed to load user profiles") },
+      { status: 500 }
+    );
+  }
+  const profiles = rawProfiles || [];
   const profileMap = new Map<string, UserProfileRow>(profiles.map((p) => [p.id, p]));
 
-  // Get class teacher assignments
+  // Get class teacher assignments with pagination helper
   const assignmentMap = new Map<string, ClassTeacherAssignmentRow[]>();
   try {
-    const { data: rawAssignments } = await admin
-      .from("class_teacher_assignments")
-      .select("user_id, class_id, section_id, classes ( name ), sections ( name )");
-
-    const assignments = (rawAssignments || []) as unknown as ClassTeacherAssignmentRow[];
+    const { data: rawAssignments, error: assignErr } = await fetchAllPages<ClassTeacherAssignmentRow>(
+      (from, to) =>
+        admin
+          .from("class_teacher_assignments")
+          .select("user_id, class_id, section_id, classes ( name ), sections ( name )")
+          .order("user_id", { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: ClassTeacherAssignmentRow[] | null;
+          error: PostgrestError | null;
+        }>
+    );
+    if (assignErr) {
+      console.error("[Users GET] assignments load error:", assignErr);
+    }
+    const assignments = rawAssignments || [];
     assignments.forEach((a) => {
       const uid = a.user_id;
       if (!assignmentMap.has(uid)) assignmentMap.set(uid, []);
@@ -108,22 +156,19 @@ export async function POST(request: Request) {
   const check = await requireSuperAdmin();
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
 
-  const body = await request.json();
-  const { email, password, role, full_name, assignments } = body;
-
-  if (!email || !password || !role) {
-    return NextResponse.json({ error: "email, password, and role are required" }, { status: 400 });
-  }
-  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: "Invalid email format" }, { status: 400 });
-  }
-  if (!isValidRole(role)) {
-    return NextResponse.json({ error: `Invalid role: ${role}` }, { status: 400 });
-  }
-  if (password.length < 6) {
-    return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
   }
 
+  const parsed = createUserSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  }
+
+  const { email, password, role, full_name, assignments } = parsed.data;
   const admin = createAdminClient();
 
   // Create auth user
@@ -131,29 +176,38 @@ export async function POST(request: Request) {
     email,
     password,
     email_confirm: true,
-    user_metadata: { full_name: full_name || "" },
+    user_metadata: { full_name },
   });
 
-  if (createError) {
-    return NextResponse.json({ error: createError.message }, { status: 400 });
+  if (createError || !newUser.user) {
+    const rawMsg = createError?.message || "";
+    const status = rawMsg.toLowerCase().includes("already") ? 409 : 400;
+    const safeMsg = status === 409 ? "A user with this email already exists" : sanitizeApiError(createError, "Failed to create user");
+    return NextResponse.json({ error: safeMsg }, { status });
   }
 
-  // Update profile role
-  const { error: profileError } = await admin
-    .from("profiles")
-    .upsert({
-      id: newUser.user.id,
-      role,
-      full_name: full_name || "",
-    });
+  // Update profile role (roll back auth.users row on failure to prevent orphan accounts)
+  const { error: profileError } = await admin.from("profiles").upsert({
+    id: newUser.user.id,
+    role,
+    full_name,
+  });
 
   if (profileError) {
-    return NextResponse.json({ error: profileError.message }, { status: 500 });
+    try {
+      await admin.auth.admin.deleteUser(newUser.user.id);
+    } catch (cleanupErr) {
+      console.error("[Users POST] Failed to rollback orphan auth user:", cleanupErr);
+    }
+    return NextResponse.json(
+      { error: sanitizeApiError(profileError, "Failed to create user profile") },
+      { status: 500 }
+    );
   }
 
-  // If class_teacher, create assignments
-  if (role === "class_teacher" && assignments?.length) {
-    const assignmentRows = assignments.map((a: { class_id: string; section_id: string }) => ({
+  // If class_teacher, create assignments (roll back auth.users row on failure)
+  if (role === "class_teacher" && assignments && assignments.length > 0) {
+    const assignmentRows = assignments.map((a) => ({
       user_id: newUser.user.id,
       class_id: a.class_id,
       section_id: a.section_id,
@@ -164,16 +218,27 @@ export async function POST(request: Request) {
       .insert(assignmentRows);
 
     if (assignError) {
-      return NextResponse.json({ error: `User created but assignment failed: ${assignError.message}` }, { status: 500 });
+      try {
+        await admin.auth.admin.deleteUser(newUser.user.id);
+      } catch (cleanupErr) {
+        console.error("[Users POST] Failed to rollback orphan auth user after assignment error:", cleanupErr);
+      }
+      return NextResponse.json(
+        { error: sanitizeApiError(assignError, "Failed to assign classes to user") },
+        { status: 500 }
+      );
     }
   }
 
-  return NextResponse.json({
-    id: newUser.user.id,
-    email: newUser.user.email,
-    role,
-    full_name,
-  }, { status: 201 });
+  return NextResponse.json(
+    {
+      id: newUser.user.id,
+      email: newUser.user.email,
+      role,
+      full_name,
+    },
+    { status: 201 }
+  );
 }
 
 /**
@@ -184,14 +249,21 @@ export async function PATCH(request: Request) {
   const check = await requireSuperAdmin();
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
 
-  const body = await request.json();
-  const { user_id, role, full_name, assignments } = body;
-
-  if (!user_id) {
-    return NextResponse.json({ error: "user_id is required" }, { status: 400 });
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
   }
 
-  // Prevent modifying own role
+  const parsed = updateUserSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  }
+
+  const { user_id, role, full_name, assignments } = parsed.data;
+
+  // Prevent modifying own role (blocks super_admin self-demotion)
   if (user_id === check.user.id && role && role !== "super_admin") {
     return NextResponse.json({ error: "Cannot change your own role" }, { status: 400 });
   }
@@ -199,33 +271,35 @@ export async function PATCH(request: Request) {
   const admin = createAdminClient();
 
   // Update profile
-  const updates: Record<string, string> = {};
-  if (role) {
-    if (!isValidRole(role)) return NextResponse.json({ error: `Invalid role: ${role}` }, { status: 400 });
-    updates.role = role;
-  }
+  const updates: { role?: string; full_name?: string } = {};
+  if (role !== undefined) updates.role = role;
   if (full_name !== undefined) updates.full_name = full_name;
 
   if (Object.keys(updates).length > 0) {
-    const { error } = await admin
-      .from("profiles")
-      .update(updates)
-      .eq("id", user_id);
-
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { error } = await admin.from("profiles").update(updates).eq("id", user_id);
+    if (error) {
+      return NextResponse.json(
+        { error: sanitizeApiError(error, "Failed to update user profile") },
+        { status: 500 }
+      );
+    }
   }
 
-  // Update assignments if provided
-  if (assignments !== undefined) {
-    // Delete existing assignments
-    await admin
+  // Clear assignments if role changed away from class_teacher, or replace when provided
+  if (assignments !== undefined || (role !== undefined && role !== "class_teacher")) {
+    const { error: delAssignErr } = await admin
       .from("class_teacher_assignments")
       .delete()
       .eq("user_id", user_id);
+    if (delAssignErr) {
+      return NextResponse.json(
+        { error: sanitizeApiError(delAssignErr, "Failed to update class teacher assignments") },
+        { status: 500 }
+      );
+    }
 
-    // Insert new ones
-    if (assignments.length > 0) {
-      const assignmentRows = assignments.map((a: { class_id: string; section_id: string }) => ({
+    if (assignments && assignments.length > 0 && (role === undefined || role === "class_teacher")) {
+      const assignmentRows = assignments.map((a) => ({
         user_id,
         class_id: a.class_id,
         section_id: a.section_id,
@@ -236,7 +310,10 @@ export async function PATCH(request: Request) {
         .insert(assignmentRows);
 
       if (assignError) {
-        return NextResponse.json({ error: `Role updated but assignment failed: ${assignError.message}` }, { status: 500 });
+        return NextResponse.json(
+          { error: sanitizeApiError(assignError, "Failed to save class teacher assignments") },
+          { status: 500 }
+        );
       }
     }
   }
@@ -252,12 +329,19 @@ export async function DELETE(request: Request) {
   const check = await requireSuperAdmin();
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
 
-  const body = await request.json();
-  const { user_id } = body;
-
-  if (!user_id) {
-    return NextResponse.json({ error: "user_id is required" }, { status: 400 });
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
   }
+
+  const parsed = deleteUserSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
+  }
+
+  const { user_id } = parsed.data;
 
   // Prevent self-deletion
   if (user_id === check.user.id) {
@@ -268,7 +352,12 @@ export async function DELETE(request: Request) {
 
   // Delete auth user (cascade will handle profiles and assignments)
   const { error } = await admin.auth.admin.deleteUser(user_id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    return NextResponse.json(
+      { error: sanitizeApiError(error, "Failed to delete user") },
+      { status: 500 }
+    );
+  }
 
   return NextResponse.json({ success: true });
 }

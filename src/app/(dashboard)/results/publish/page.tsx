@@ -4,14 +4,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { TableSkeleton } from "@/components/feedback/table-skeleton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { validatePublishPayload } from "@/features/results/validation";
 import type { Exam } from "@/types/exam";
 
 export default function PublishResultsPage() {
@@ -37,18 +39,28 @@ export default function PublishResultsPage() {
 
   async function handleTogglePublish(exam: Exam) {
     const nextStatus = !exam.is_published;
+    const validation = validatePublishPayload({
+      exam_id: exam.id,
+      is_published: nextStatus,
+    });
+    if (!validation.valid) {
+      toast.error(validation.errors.join(" "));
+      return;
+    }
+
     setToggling(exam.id);
     try {
-      const supabase = createClient();
-      // Requires supabase/migrations/20260108000000_exams_is_published.sql
-      // (the column is not part of the generated types until applied).
-      const { error } = await supabase
-        .from("exams")
-        .update({ is_published: nextStatus } as unknown as Record<string, never>)
-        .eq("id", exam.id);
+      const res = await fetch("/api/results/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ exam_id: exam.id, is_published: nextStatus }),
+      });
+      const json = (await res.json()) as { success?: boolean; error?: string };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to update publication status.");
+      }
 
-      if (error) throw error;
-
+      invalidateMasterCache("exams");
       toast.success(nextStatus ? `Published results for ${exam.name}!` : `Unpublished ${exam.name}`);
       setExams((prev) =>
         prev.map((e) => (e.id === exam.id ? { ...e, is_published: nextStatus } : e))
@@ -72,7 +84,6 @@ export default function PublishResultsPage() {
 
       <PageHeader
         title="Publish Exam Results"
-        subtitle="Control result visibility for students, teachers, and public scorecards."
         actions={
           <Button asChild variant="outline" size="sm">
             <Link href="/results">
@@ -95,24 +106,19 @@ export default function PublishResultsPage() {
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-base font-bold">{exam.name}</CardTitle>
-                  <CardDescription className="text-xs">
+                  <span className="text-xs text-muted-foreground mt-0.5 block">
                     {exam.term
                       ? `Term ${String(exam.term).replace("_", " ")}`
                       : exam.exam_type
                         ? String(exam.exam_type).replace("_", " ").toUpperCase()
                         : "Exam"}
-                  </CardDescription>
+                  </span>
                 </div>
                 <Badge variant={exam.is_published ? "default" : "secondary"} className="text-xs">
                   {exam.is_published ? "Live & Published" : "Draft / Unpublished"}
                 </Badge>
               </CardHeader>
-              <CardContent className="pt-2 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  {exam.is_published
-                    ? "Marksheets and transcripts are currently visible."
-                    : "Scores are hidden from students."}
-                </span>
+              <CardContent className="pt-2 flex items-center justify-end">
                 <Button size="sm" variant={exam.is_published ? "outline" : "default"} onClick={() => setConfirmExam(exam)}
  disabled={toggling === exam.id}
  >

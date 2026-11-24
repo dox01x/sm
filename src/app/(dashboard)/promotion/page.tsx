@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { csvRow } from "@/lib/csv";
 import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS } from "@/lib/supabase/select-columns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,21 +67,36 @@ export default function PromotionPage() {
         if (!year) return;
         setCheckingEligibility(true);
         try {
-            // Find marks in current academic year
-            const { data: marks } = await supabase
-                .from("marks")
-                .select("student_id, total, subjects(pass_marks)")
-                .eq("academic_year", year);
+            interface EligibilityMarkRow {
+                id: string;
+                student_id: string;
+                total: number | null;
+                subjects: { pass_marks: number } | null;
+            }
+            interface EligibilityStudentRow {
+                id: string;
+                name: string;
+                roll: string;
+                classes: { name: string } | null;
+            }
 
-            if (marks) {
-                interface EligibilityMarkRow {
-                    student_id: string;
-                    total: number | null;
-                    subjects: { pass_marks: number } | null;
-                }
+            // Find marks in current academic year via pagination
+            const { data: marks, error: marksErr } = await fetchAllPages<EligibilityMarkRow>((from, to) =>
+                supabase
+                    .from("marks")
+                    .select("id, student_id, total, subjects(pass_marks)")
+                    .eq("academic_year", year)
+                    .order("id", { ascending: true })
+                    .range(from, to) as unknown as PromiseLike<{
+                    data: EligibilityMarkRow[] | null;
+                    error: PostgrestError | null;
+                }>
+            );
+            if (marksErr) throw marksErr;
 
+            if (marks && marks.length > 0) {
                 // Filter marks where total < pass_marks
-                const failedMarks = (marks as unknown as EligibilityMarkRow[]).filter((m) => {
+                const failedMarks = marks.filter((m) => {
                     const passMarks = m.subjects?.pass_marks ?? 33;
                     return m.total !== null && Number(m.total) < passMarks;
                 });
@@ -92,28 +109,35 @@ export default function PromotionPage() {
                     });
 
                     const studentIds = Object.keys(failedMap);
+                    const studentsData: EligibilityStudentRow[] = [];
+                    const STUDENT_CHUNK_SIZE = 200;
 
-                    // Fetch student profiles and class details
-                    const { data: studentsData } = await supabase
-                        .from("students")
-                        .select("id, name, roll, classes ( name )")
-                        .in("id", studentIds);
-
-                    if (studentsData) {
-                        const mapped = (studentsData as unknown as {
-                            id: string;
-                            name: string;
-                            roll: string;
-                            classes: { name: string } | null;
-                        }[]).map((s) => ({
-                            id: s.id,
-                            name: s.name,
-                            roll: s.roll,
-                            className: s.classes?.name || "N/A",
-                            failedCount: failedMap[s.id] || 0
-                        }));
-                        setFailingStudents(mapped);
+                    // Fetch student profiles and class details in chunked paginated queries
+                    for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
+                        const chunk = studentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+                        const { data: chunkStudents, error: stdErr } = await fetchAllPages<EligibilityStudentRow>((from, to) =>
+                            supabase
+                                .from("students")
+                                .select("id, name, roll, classes ( name )")
+                                .in("id", chunk)
+                                .order("id", { ascending: true })
+                                .range(from, to) as unknown as PromiseLike<{
+                                data: EligibilityStudentRow[] | null;
+                                error: PostgrestError | null;
+                            }>
+                        );
+                        if (stdErr) throw stdErr;
+                        if (chunkStudents) studentsData.push(...chunkStudents);
                     }
+
+                    const mapped = studentsData.map((s) => ({
+                        id: s.id,
+                        name: s.name,
+                        roll: s.roll,
+                        className: s.classes?.name || "N/A",
+                        failedCount: failedMap[s.id] || 0
+                    }));
+                    setFailingStudents(mapped);
                 } else {
                     setFailingStudents([]);
                 }
@@ -205,7 +229,7 @@ export default function PromotionPage() {
 
     return (
         <div className="space-y-6">
-            <PageHeader icon={ArrowUpCircle} title="Yearly Promotion" subtitle="Promote students to the next academic year safely." />
+            <PageHeader icon={ArrowUpCircle} title="Yearly Promotion" />
 
             {/* Stepper */}
             <div className="flex items-center gap-1 overflow-x-auto pb-2">
@@ -281,10 +305,10 @@ export default function PromotionPage() {
                                     <p className="text-xl font-semibold text-foreground">{currentYear}</p>
                                     <p className="text-xs text-muted-foreground mt-0.5">Calendar year</p>
                                 </div>
-                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-muted border-border' : 'bg-red-50/50 border-red-200'}`}>
-                                    <p className={`text-[11px] uppercase tracking-wider font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-red-600'}`}>Active Academic Year</p>
-                                    <p className={`text-xl font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-red-900'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
-                                    <p className={`text-xs mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-red-700'}`}>Active academic year in system</p>
+                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-muted border-border' : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'}`}>
+                                    <p className={`text-[11px] uppercase tracking-wider font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]'}`}>Active Academic Year</p>
+                                    <p className={`text-xl font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
+                                    <p className={`text-xs mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]/80'}`}>Active academic year in system</p>
                                 </div>
                                 <div className="rounded-lg border border-border p-4 bg-muted">
                                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Next Year</p>
@@ -344,7 +368,7 @@ export default function PromotionPage() {
                                 <CardContent className="py-4 flex items-center gap-3">
                                     <s.icon size={20} strokeWidth={1.5} className={`${s.color} shrink-0`} />
                                     <div>
-                                        <p className="text-2xl font-display font-semibold text-foreground">{s.value}</p>
+                                        <p className="kpi-value text-2xl font-bold text-foreground tabular-nums">{s.value}</p>
                                         <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</p>
                                     </div>
                                 </CardContent>
@@ -424,12 +448,12 @@ export default function PromotionPage() {
                                 <p><strong className="font-bold text-foreground">Students to archive:</strong> {preview.total_archive}</p>
                             </div>
                             <div className="space-y-2">
-                                <p className="text-sm text-red-600 dark:text-red-400 font-bold">Type &quot;PROMOTE&quot; to confirm this action:</p>
-                                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-bold tracking-widest border border-border bg-background h-11 focus-visible:ring-1 focus-visible:ring-red-500 shadow-sm text-foreground" />
+                                <p className="text-sm text-destructive font-bold">Type &quot;PROMOTE&quot; to confirm this action:</p>
+                                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-bold tracking-widest h-11" />
                             </div>
                             <div className="flex gap-3">
-                                <Button variant="outline" onClick={() => { setStep(1); setConfirmText(""); }} className="h-11 border-border bg-card hover:bg-muted text-foreground shadow-none px-6">← Back</Button>
-                                <Button onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="bg-red-600 text-white shadow-none hover:bg-red-700 h-11 px-6">
+                                <Button variant="outline" size="lg" onClick={() => { setStep(1); setConfirmText(""); }} className="px-6">← Back</Button>
+                                <Button variant="destructive" size="lg" onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="px-6">
                                     {promoting ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Promoting...</> : <>Execute Promotion</>}
                                 </Button>
                             </div>
@@ -441,20 +465,20 @@ export default function PromotionPage() {
             {/* ─── STEP 3: Report ─── */}
             {step === 3 && result && (
                 <div className="space-y-4">
-                    <Card className="border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-none rounded-lg">
+                    <Card className="border border-emerald-200 bg-emerald-50/50 shadow-none rounded-lg">
                         <CardContent className="py-8 text-center space-y-4">
                             <div className="h-20 w-20 rounded-full bg-emerald-100/80 flex items-center justify-center mx-auto mb-2">
                                 <CheckCircle2 size={40} strokeWidth={2} className="text-emerald-600" />
                             </div>
-                            <h2 className="text-2xl font-serif font-semibold text-emerald-900 dark:text-emerald-300 tracking-tight">Promotion Completed Successfully!</h2>
+                            <h2 className="text-2xl font-semibold text-foreground tracking-tight">Promotion Completed Successfully!</h2>
                             <p className="text-sm font-medium text-emerald-700/80 dark:text-emerald-400">{result.academic_year_from} → {result.academic_year_to}</p>
                         </CardContent>
                     </Card>
 
                     <div className="grid gap-3 md:grid-cols-3">
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="text-3xl font-display font-semibold text-foreground">{result.promoted}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Students Promoted</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="text-3xl font-display font-semibold text-foreground">{result.new_examinee}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">New Examinee</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="text-3xl font-display font-semibold text-muted-foreground/60">{result.archived}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground/60 mt-2">Archived</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-foreground tabular-nums">{result.promoted}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Students Promoted</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-foreground tabular-nums">{result.new_examinee}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">New Examinee</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-muted-foreground/60 tabular-nums">{result.archived}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground/60 mt-2">Archived</p></CardContent></Card>
                     </div>
 
                     <div className="flex gap-3">

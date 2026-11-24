@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Save, Wand2, AlertTriangle, Plus, Trash2, Printer, Tag, FileText, ChevronDown } from "lucide-react";
-import { autoAllocateSeats, RoomCapacity, SectionDemand } from "@/lib/exam-seat-utils";
+import { Save, AlertTriangle, Plus, Trash2, Printer, Tag, FileText, ChevronDown, GraduationCap, Clock } from "lucide-react";
+import { RoomCapacity } from "@/lib/exam-seat-utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,8 +19,10 @@ import {
     renderDocTitle,
     renderDocFooter,
     renderSignatureBlocks,
-    wrapInPrintHtml
+    wrapInPrintHtml,
+    type SchoolInfo as PrintSchoolInfo,
 } from "@/lib/print-document-builder";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { escapeHtml } from "@/lib/utils";
 import {
     DropdownMenu,
@@ -42,13 +45,7 @@ interface ExamScheduleEntry {
     end_time: string;
 }
 
-interface SchoolInfo {
-    name: string;
-    address: string;
-    phone: string;
-    email: string;
-    logo_url?: string;
-}
+type SchoolInfo = PrintSchoolInfo;
 
 export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }) {
     const [selectedExam, setSelectedExam] = useState<string>("");
@@ -196,17 +193,27 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     const fetchBaseData = useCallback(async () => {
         setLoading(true);
         try {
-            const [roomsRes, classesRes, sectionsRes, studentsRes, schoolRes] = await Promise.all([
+            const [roomsRes, classesRes, sectionsRes, studentsRes, cachedSchool] = await Promise.all([
                 supabase.from("rooms").select("id, name, capacity, tables_count, seats_per_table, order_index").order("order_index", { ascending: true }),
                 supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true }),
                 supabase.from("sections").select("id, class_id, name"),
-                supabase.from("students").select("id, class_id, section_id, roll, name"),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                (supabase as any).from("school_info").select("name, address, phone, email, logo_url").limit(1).maybeSingle(),
+                fetchAllPages((from, to) =>
+                    supabase
+                        .from("students")
+                        .select("id, class_id, section_id, roll, name")
+                        .order("id", { ascending: true })
+                        .range(from, to)
+                ),
+                getCachedSchoolInfo(),
             ]);
 
-            if (schoolRes.data) {
-                setSchoolInfo(schoolRes.data as SchoolInfo);
+            if (roomsRes.error) throw roomsRes.error;
+            if (classesRes.error) throw classesRes.error;
+            if (sectionsRes.error) throw sectionsRes.error;
+            if (studentsRes.error) throw studentsRes.error;
+
+            if (cachedSchool) {
+                setSchoolInfo(cachedSchool as unknown as SchoolInfo);
             }
 
             const parsedRooms: RoomCapacity[] = (roomsRes.data || []).map((r) => ({
@@ -258,8 +265,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     const [examConfig, setExamConfig] = useState<{
         shifts?: Array<{ id: string; name: string; start_time: string; end_time: string; class_ids?: string[] }>;
         dates?: string[];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        instructions?: any[];
+        instructions?: unknown[];
     } | null>(null);
 
     // Fetch schedules and config when exam selected
@@ -274,10 +280,20 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         let isCancelled = false;
 
         const fetchSchedules = async () => {
-            const { data } = await supabase
-                .from("exam_schedules")
-                .select("class_id, subject_id, start_time, end_time")
-                .eq("exam_id", selectedExam);
+            const { data, error } = await fetchAllPages((from, to) =>
+                supabase
+                    .from("exam_schedules")
+                    .select("class_id, subject_id, start_time, end_time")
+                    .eq("exam_id", selectedExam)
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
+            if (error) {
+                if (!isCancelled) {
+                    toast.error("Failed to load exam schedules");
+                }
+                return;
+            }
             if (!isCancelled) {
                 setSchedules(data || []);
                 setSelectedShift("");
@@ -292,13 +308,17 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                     setExamConfig(result.data);
                     return;
                 }
-            } catch {}
+            } catch (err) {
+                console.warn("[SeatPlanTab] Failed to fetch exam config from API:", err);
+            }
 
             if (!isCancelled) {
                 try {
                     const saved = localStorage.getItem(`exam_config_${selectedExam}`);
                     if (saved) setExamConfig(JSON.parse(saved));
-                } catch {}
+                } catch (storageErr) {
+                    console.warn("[SeatPlanTab] Failed to read exam config from localStorage:", storageErr);
+                }
             }
         };
 
@@ -330,11 +350,16 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }
         const [start, end] = selectedShift.split("||");
         try {
-            const { data, error } = await supabase.from("exam_seat_plans")
-                .select("id, class_id, section_id, room_id, allocated_students")
-                .eq("exam_id", selectedExam)
-                .eq("start_time", start)
-                .eq("end_time", end);
+            const { data, error } = await fetchAllPages((from, to) =>
+                supabase
+                    .from("exam_seat_plans")
+                    .select("id, class_id, section_id, room_id, allocated_students")
+                    .eq("exam_id", selectedExam)
+                    .eq("start_time", start)
+                    .eq("end_time", end)
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
             if (error) throw error;
             setAllocations((data || []).map((d) => ({
                 room_id: d.room_id,
@@ -352,7 +377,6 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     }, [fetchAllocations]);
 
     const unconfiguredRooms = useMemo(() => rooms.filter(r => r.tables_count === 0 && r.capacity === 0), [rooms]);
-    const configuredRooms = useMemo(() => rooms.filter(r => r.capacity > 0), [rooms]);
 
     const activeClassIds = useMemo(() => {
         return new Set(activeSchedules.map(s => s.class_id));
@@ -444,52 +468,16 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }));
     };
 
-    const handleAutoAllocate = () => {
-        if (!selectedExam || !selectedShift) {
-            toast.warning("Please select exam and shift first");
-            return;
-        }
-
-        if (configuredRooms.length === 0) {
-            toast.error("No rooms with table configuration found. Please set tables_count for rooms first.");
-            return;
-        }
-
-        // Convert customDemands record to SectionDemand array
-        const demands: SectionDemand[] = Object.entries(customDemands)
-            .map(([key, count]) => {
-                const [class_id, section_id] = key.split("||");
-                return { class_id, section_id, student_count: count };
-            })
-            .filter(d => d.student_count > 0);
-
-        if (demands.length === 0) {
-            toast.warning("Please specify student counts for at least one class/section");
-            return;
-        }
-
-        const newAllocations = autoAllocateSeats(demands, configuredRooms);
-        setAllocations(newAllocations);
-
-        const totalStudents = demands.reduce((sum, d) => sum + d.student_count, 0);
-        const placedStudents = newAllocations.reduce((sum, a) => sum + a.allocated_students, 0);
-        
-        if (placedStudents < totalStudents) {
-            toast.warning(`Auto-allocation complete but ${totalStudents - placedStudents} students could not be placed (insufficient room capacity). Please save to apply.`);
-        } else {
-            toast.success("Auto-allocation complete. Please save to apply changes.");
-        }
-    };
-
     const handleSave = async () => {
         if (!selectedExam || !selectedShift) return;
         setSaving(true);
         const [start_time, end_time] = selectedShift.split("||");
         try {
-            await supabase.from("exam_seat_plans").delete()
+            const { error: deleteErr } = await supabase.from("exam_seat_plans").delete()
                 .eq("exam_id", selectedExam)
                 .eq("start_time", start_time)
                 .eq("end_time", end_time);
+            if (deleteErr) throw deleteErr;
             
             const inserts = allocations
                 .filter(a => a.allocated_students > 0)
@@ -665,16 +653,20 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             try {
                 const saved = localStorage.getItem(`exam_config_${selectedExam}`);
                 if (saved) {
-                    const config = JSON.parse(saved);
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    const found = (config.shifts || []).find((s: any) => 
-                        normTime(s.start_time) === normTime(startTime) && normTime(s.end_time) === normTime(endTime)
+                    const config = JSON.parse(saved) as {
+                        shifts?: Array<{ name?: string; start_time?: string; end_time?: string }>;
+                    };
+                    const found = (config.shifts || []).find((s) =>
+                        normTime(s.start_time || "") === normTime(startTime) &&
+                        normTime(s.end_time || "") === normTime(endTime)
                     );
                     if (found?.name) {
                         shiftName = found.name;
                     }
                 }
-            } catch {}
+            } catch (storageErr) {
+                console.warn("[SeatPlanTab] Failed to parse localStorage shift label:", storageErr);
+            }
         }
 
         // Clean any existing time portion in parentheses from shiftName, e.g. "Shift 1 (8:00 AM - 10:00 AM)" -> "Shift 1"
@@ -730,15 +722,15 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 <div class="pd-page pd-door-card-page" style="page-break-after: ${idx < arr.length - 1 ? 'always' : 'auto'}; break-after: ${idx < arr.length - 1 ? 'page' : 'auto'}; min-height: 175mm; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         ${headerHtml}
-                        <div class="pd-meta-row" style="margin-top: 10px; margin-bottom: 12px; background: var(--p-fill); padding: 9px 16px; border: 0.5pt solid var(--p-hair); border-radius: 4px; font-size: 11.5pt;">
-                            <div><strong style="color: var(--p-ink-2);">EXAMINATION:</strong> <span style="font-weight: 700; color: var(--p-ink);">${escapeHtml(examName)}</span></div>
-                            <div><strong style="color: var(--p-ink-2);">SHIFT / TIMING:</strong> <span style="font-weight: 700; color: var(--p-ink);">${escapeHtml(shiftText)}</span></div>
+                        <div class="pd-meta-row" style="margin-top: 6px; margin-bottom: 12px; font-size: 15pt;">
+                            <div><strong style="color: var(--p-ink-2);">EXAMINATION:</strong> <span style="color: var(--p-ink);">${escapeHtml(examName)}</span></div>
+                            <div><strong style="color: var(--p-ink-2);">SHIFT / TIMING:</strong> <span style="color: var(--p-ink);">${escapeHtml(shiftText)}</span></div>
                         </div>
 
-                        <div style="text-align: center; margin: 12px 0 18px 0; border: 1.5pt solid var(--p-ink); border-radius: 6px; padding: 14px 20px; background: #ffffff;">
-                            <div style="font-size: 12pt; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--p-accent); margin-bottom: 4px;">EXAM HALL DOOR NOTICE</div>
-                            <div style="font-size: 42pt; font-weight: 800; line-height: 1.1; font-family: var(--p-font-serif, serif); letter-spacing: 0.5px; color: var(--p-ink);">${escapeHtml(room.name)}</div>
-                            <div style="font-size: 11.5pt; font-weight: 600; color: var(--p-ink-2); margin-top: 6px;">Total Capacity: ${room.capacity} Candidates &nbsp;|&nbsp; Seated Candidates: <strong>${totalInRoom}</strong></div>
+                        <div style="text-align: center; margin: 12px 0 18px 0; border: 1.5pt solid var(--p-ink); border-radius: 6px; padding: 14px 20px; background: var(--p-paper);">
+                            <div class="pd-section-title" style="font-size: 12pt; letter-spacing: 2.5px; text-transform: uppercase; color: var(--p-accent); margin-bottom: 4px;">EXAM HALL DOOR NOTICE</div>
+                            <div class="pd-door-room-number" data-heading="true" style="font-size: 46pt; font-weight: 700; line-height: 1.1; font-family: var(--p-font-sans); letter-spacing: 0.5px; color: var(--p-ink);">${escapeHtml(room.name)}</div>
+                            <div style="font-size: 11.5pt; color: var(--p-ink-2); margin-top: 6px;">Total Capacity: ${room.capacity} Candidates &nbsp;|&nbsp; Seated Candidates: <strong>${totalInRoom}</strong></div>
                         </div>
 
                         <table class="pd-table" style="margin-bottom: 16px; width: 100%;">
@@ -753,10 +745,10 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                             <tbody>
                                 ${items.map(item => `
                                     <tr>
-                                        <td style="font-weight: 700; font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(item.className)}</td>
+                                        <td style="font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(item.className)}</td>
                                         <td style="font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(item.sectionName.replace(/^Section\s+/i, ''))}</td>
-                                        <td style="text-align: center; font-weight: 700; font-size: 13.5pt; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; padding: 2.8mm 3.5mm;">${item.count}</td>
-                                        <td style="text-align: right; font-weight: 700; font-size: 13.5pt; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent); padding: 2.8mm 3.5mm;">${escapeHtml(item.rollRange)}</td>
+                                        <td style="text-align: center; font-size: 13.5pt; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; padding: 2.8mm 3.5mm;">${item.count}</td>
+                                        <td style="text-align: right; font-size: 13.5pt; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent); padding: 2.8mm 3.5mm;">${escapeHtml(item.rollRange)}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
@@ -776,30 +768,36 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             body: cardsHtml,
             extraCss: `
                 .pd-door-card-page .pd-header-compact {
-                    justify-content: center !important;
                     text-align: center !important;
                     padding-bottom: 2.5mm;
                     margin-bottom: 3.5mm;
                 }
-                .pd-door-card-page .pd-header-compact-logo {
-                    width: 18mm;
-                    height: 18mm;
+                .pd-door-card-page .pd-meta-row,
+                .pd-door-card-page .pd-meta-row * {
+                    font-size: 15pt !important;
+                    font-weight: 700 !important;
+                    font-variation-settings: "GRAD" 150 !important;
+                    color: var(--p-ink) !important;
                 }
-                .pd-door-card-page .pd-header-compact-info h2 {
-                    font-size: 17pt;
-                    font-weight: 800;
-                    letter-spacing: 0.5px;
+                .pd-door-card-page .pd-meta-row strong {
+                    font-weight: 700 !important;
+                    font-variation-settings: "GRAD" 120 !important;
+                    color: var(--p-ink-2) !important;
                 }
-                .pd-door-card-page .pd-header-compact-info p {
-                    font-size: 9.5pt;
-                    margin-top: 1mm;
+                .pd-door-card-page .pd-meta-row span {
+                    font-weight: 700 !important;
+                    font-variation-settings: "GRAD" 200 !important;
+                    color: var(--p-ink) !important;
+                }
+                .pd-door-card-page .pd-door-room-number {
+                    font-weight: 700 !important;
+                    font-variation-settings: "GRAD" 200 !important;
                 }
                 .pd-door-card-page .pd-sig-block {
                     width: 58mm;
                 }
                 .pd-door-card-page .pd-sig-title {
                     font-size: 11pt;
-                    font-weight: 700;
                 }
             `
         });
@@ -841,7 +839,12 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         });
 
         const currentExam = exams.find(e => e.id === selectedExam);
-        const examName = currentExam ? currentExam.name : "EXAMINATION";
+        const cleanedExamName = (currentExam?.name || "Examination").trim();
+        const slipYear = String(schoolInfo?.current_academic_year || new Date().getFullYear()).trim();
+        const hasYearInExamName = Boolean(slipYear && cleanedExamName.includes(slipYear));
+        const examHeading = hasYearInExamName
+            ? cleanedExamName
+            : [cleanedExamName, slipYear].filter(Boolean).join(" ");
         const sName = schoolInfo?.name || "SCHOOL / COLLEGE NAME";
 
         interface DeskSlip {
@@ -868,28 +871,28 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             const slipsInPageHtml = pageSlips.map(slip => `
                 <div class="pd-desk-slip" style="border: 0.75pt dashed #000000; border-radius: 4px; padding: 4.5mm 6mm; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; height: 64mm; box-sizing: border-box; overflow: hidden;">
                     <div style="border-bottom: 0.75pt solid #000000; padding-bottom: 2mm; text-align: center;">
-                        <div style="font-size: 13pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #000000; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(sName)}</div>
-                        <div style="font-size: 10pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #000000; margin-top: 1.5mm;">${escapeHtml(examName)}</div>
+                        <div class="pd-desk-slip-school" data-heading="true" style="font-family: var(--p-font-sans); font-size: 14pt; font-weight: 700; color: #000000; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(sName)}</div>
+                        <div class="pd-desk-slip-exam" style="font-size: 10pt; font-weight: 700; text-transform: none; letter-spacing: 0.3px; color: #000000; margin-top: 1.5mm;">${escapeHtml(examHeading)}</div>
                     </div>
                     <div style="margin-top: 3.5mm; line-height: 1.4; display: flex; flex-direction: column; justify-content: space-around; flex: 1;">
                         <div style="font-size: 13pt; font-weight: 700; color: #000000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                            <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 6px;">NAME:</span>
-                            <span style="font-weight: 800; font-size: 13pt; color: #000000;">${escapeHtml(slip.studentName || "—")}</span>
+                            <span class="pd-desk-slip-label" style="font-size: 11pt; font-weight: 660; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 6px;">NAME:</span>
+                            <span class="pd-desk-slip-value" style="font-weight: 700; font-size: 13pt; color: #000000;">${escapeHtml(slip.studentName || "—")}</span>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; width: 100%; margin-top: 2.5mm;">
                             <div style="justify-self: start; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">CLASS:</span>
-                                <strong style="font-size: 13pt; font-weight: 800; color: #000000;">${escapeHtml(slip.className)}</strong>
+                                <span class="pd-desk-slip-label" style="font-size: 11pt; font-weight: 660; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">CLASS:</span>
+                                <strong class="pd-desk-slip-value" style="font-size: 13pt; font-weight: 700; color: #000000;">${escapeHtml(slip.className)}</strong>
                             </div>
                             <div style="justify-self: center; text-align: center; white-space: nowrap; padding: 0 4px;">
                                 ${slip.sectionName ? `
-                                    <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">SEC:</span>
-                                    <strong style="font-size: 13pt; font-weight: 800; color: #000000;">${escapeHtml(slip.sectionName.replace(/^Section\s+/i, ''))}</strong>
+                                    <span class="pd-desk-slip-label" style="font-size: 11pt; font-weight: 660; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">SEC:</span>
+                                    <strong class="pd-desk-slip-value" style="font-size: 13pt; font-weight: 700; color: #000000;">${escapeHtml(slip.sectionName.replace(/^Section\s+/i, ''))}</strong>
                                 ` : ''}
                             </div>
                             <div style="justify-self: end; text-align: right; white-space: nowrap;">
-                                <span style="font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">ROLL:</span>
-                                <strong style="font-size: 14pt; font-weight: 800; color: #000000; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${escapeHtml(slip.studentRoll)}</strong>
+                                <span class="pd-desk-slip-label" style="font-size: 11pt; font-weight: 660; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; margin-right: 4px;">ROLL:</span>
+                                <strong class="pd-desk-slip-value" style="font-size: 14pt; font-weight: 700; color: #000000; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${escapeHtml(slip.studentRoll)}</strong>
                             </div>
                         </div>
                     </div>
@@ -925,7 +928,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }
 
         const fullHtml = wrapInPrintHtml({
-            title: `Desk Slips - ${examName}`,
+            title: `Desk Slips - ${examHeading}`,
             orientation: "portrait",
             body: pagesHtml,
             extraCss: `
@@ -949,6 +952,23 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 .pd-desk-page {
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
+                }
+                .pd-desk-slip .pd-desk-slip-school {
+                    font-weight: 700 !important;
+                    font-variation-settings: "GRAD" 200 !important;
+                }
+                .pd-desk-slip .pd-desk-slip-exam {
+                    font-weight: 700 !important;
+                    font-variation-settings: "GRAD" 120 !important;
+                    text-transform: none !important;
+                }
+                .pd-desk-slip .pd-desk-slip-label {
+                    font-weight: 660 !important;
+                    font-variation-settings: "GRAD" 80 !important;
+                }
+                .pd-desk-slip .pd-desk-slip-value {
+                    font-weight: 700 !important;
+                    font-variation-settings: "GRAD" 180 !important;
                 }
             `
         });
@@ -998,13 +1018,13 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         const rowsHtml = Array.from(roomsMap.values()).map(({ room, items }) => {
             const roomTotal = items.reduce((sum, i) => sum + i.count, 0);
             const classesSummary = items.map(i => `${escapeHtml(i.className)} (${escapeHtml(i.sectionName.replace(/^Section\s+/i, ''))})`).join(", ");
-            const rollRangesSummary = items.map(i => `<span style="font-weight: 600;">${escapeHtml(i.className)} (${escapeHtml(i.sectionName.replace(/^Section\s+/i, ''))}):</span> <span style="font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--p-accent);">${escapeHtml(i.rollRange)}</span>`).join("<br/>");
+            const rollRangesSummary = items.map(i => `<span>${escapeHtml(i.className)} (${escapeHtml(i.sectionName.replace(/^Section\s+/i, ''))}):</span> <span style="font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent);">${escapeHtml(i.rollRange)}</span>`).join("<br/>");
 
             return `
                 <tr>
-                    <td style="font-weight: 700; color: var(--p-ink);">${escapeHtml(room.name)}</td>
-                    <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${room.capacity}</td>
-                    <td style="text-align: center; font-weight: 700; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${roomTotal}</td>
+                    <td style="color: var(--p-ink);">${escapeHtml(room.name)}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${room.capacity}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${roomTotal}</td>
                     <td>${classesSummary}</td>
                     <td style="font-size: 8.5pt; line-height: 1.4;">${rollRangesSummary}</td>
                 </tr>
@@ -1021,11 +1041,10 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         const footerHtml = renderDocFooter({
             docNo: `SEATPLAN-${selectedExam.substring(0, 8).toUpperCase()}`,
             timestamp: new Date().toLocaleString(),
-            website: (schoolInfo as any)?.website
+            website: schoolInfo?.website
         });
 
         const bodyHtml = `
-            <div class="pd-page">
                 ${headerHtml}
                 ${titleHtml}
 
@@ -1037,7 +1056,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 </div>
 
                 <div style="text-align: center; margin-bottom: 14px;">
-                    <span style="display: inline-block; padding: 4px 16px; border: 0.5pt dashed var(--p-hair); font-size: 8.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--p-ink-2); background: var(--p-fill);">
+                    <span style="display: inline-block; padding: 4px 16px; border: 0.5pt dashed var(--p-hair); font-size: 8.5pt; text-transform: uppercase; letter-spacing: 1px; color: var(--p-ink-2); background: var(--p-fill);">
                         ▲ Teacher's Desk / Front Direction Indicator ▲
                     </span>
                 </div>
@@ -1058,10 +1077,10 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                     <tfoot>
                         <tr class="pd-total-row">
                             <td>TOTAL SUMMARY</td>
-                            <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalCapacity}</td>
-                            <td style="text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalAllocated}</td>
-                            <td colspan="2" style="font-size: 8.5pt; color: var(--p-ink-2); font-weight: normal;">
-                                Total ${roomsMap.size} examination hall(s) configured for ${examName}.
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalCapacity}</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalAllocated}</td>
+                            <td colspan="2" style="font-size: 8.5pt; color: var(--p-ink-2);">
+                                Total ${roomsMap.size} examination hall(s) configured for ${escapeHtml(examName)}.
                             </td>
                         </tr>
                     </tfoot>
@@ -1073,7 +1092,6 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 <div style="margin-top: 16px;">
                     ${footerHtml}
                 </div>
-            </div>
         `;
 
         const fullHtml = wrapInPrintHtml({
@@ -1118,9 +1136,11 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             roomAllocMap.set(alloc.room_id, list);
         });
 
-        roomAllocMap.forEach((allocsInRoom, roomId) => {
-            const room = rooms.find(r => r.id === roomId);
-            if (!room) return;
+        const sectionOffsets = new Map<string, number>();
+        const orderedRooms = [...rooms].filter((r) => roomAllocMap.has(r.id));
+
+        orderedRooms.forEach((room) => {
+            const allocsInRoom = roomAllocMap.get(room.id) || [];
 
             const roomStudents: { className: string; sectionName: string; roll: string; name: string }[] = [];
             allocsInRoom.forEach(alloc => {
@@ -1137,15 +1157,19 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         return (a.roll || "").localeCompare(b.roll || "", undefined, { numeric: true });
                     });
 
+                const secKey = `${alloc.classId}::${alloc.sectionId}`;
+                const startOffset = sectionOffsets.get(secKey) || 0;
                 for (let i = 0; i < alloc.count; i++) {
-                    const stud = secStudents[i];
+                    const studIdx = startOffset + i;
+                    const stud = secStudents[studIdx];
                     roomStudents.push({
                         className: cls.name,
                         sectionName: sec.name,
-                        roll: stud?.roll || (i + 1).toString(),
+                        roll: stud?.roll || (studIdx + 1).toString(),
                         name: stud?.name || "—"
                     });
                 }
+                sectionOffsets.set(secKey, startOffset + alloc.count);
             });
 
             const totalBenches = room.tables_count > 0 ? room.tables_count : Math.ceil(roomStudents.length / 2);
@@ -1180,9 +1204,9 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         const pagesHtml = Array.from(roomAuditMap.values()).map((audit, idx, arr) => {
             const rowsHtml = audit.students.map(s => `
                 <tr>
-                    <td style="font-weight: 600; text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">Bench #${s.benchNo} (${s.position})</td>
-                    <td style="font-weight: 700; text-align: center; font-family: var(--p-font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
-                    <td style="font-weight: 600;">${escapeHtml(s.name)}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">Bench #${s.benchNo} (${s.position})</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
+                    <td>${escapeHtml(s.name)}</td>
                     <td style="text-align: center;">${escapeHtml(s.className)} (${escapeHtml(s.sectionName.replace(/^Section\s+/i, ''))})</td>
                     <td style="width: 110px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
                     <td style="width: 90px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
@@ -1198,7 +1222,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             const footerHtml = renderDocFooter({
                 docNo: `AUDIT-${audit.roomName.toUpperCase().replace(/\s+/g, '-')}`,
                 timestamp: new Date().toLocaleString(),
-                website: (schoolInfo as any)?.website
+                website: schoolInfo?.website
             });
 
             return `
@@ -1213,7 +1237,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                     </div>
 
                     <div style="text-align: center; margin-bottom: 12px;">
-                        <span style="display: inline-block; padding: 3px 14px; border: 0.5pt dashed var(--p-hair); font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--p-ink-2); background: var(--p-fill);">
+                        <span style="display: inline-block; padding: 3px 14px; border: 0.5pt dashed var(--p-hair); font-size: 8pt; text-transform: uppercase; letter-spacing: 0.8px; color: var(--p-ink-2); background: var(--p-fill);">
                             ▲ Teacher's Desk / Front Direction ▲
                         </span>
                     </div>
@@ -1253,37 +1277,49 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     };
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center gap-3 flex-wrap">
-                <Select value={selectedExam} onValueChange={setSelectedExam}>
-                    <SelectTrigger className="w-full sm:w-[200px] h-11 border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
-                        <SelectValue placeholder="Select Exam" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-lg border-border shadow-md">
-                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-md font-medium">{e.name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
+        <div className="space-y-4 w-full max-w-full min-w-0">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-card p-4 rounded-xl border border-border shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-end gap-3 flex-wrap">
+                    <div className="grid gap-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                            <GraduationCap className="h-3.5 w-3.5 text-primary" /> Exam Term
+                        </Label>
+                        <Select value={selectedExam} onValueChange={setSelectedExam}>
+                            <SelectTrigger className="w-full sm:w-[220px] h-10 border border-input bg-background hover:bg-accent/40 text-foreground text-sm font-medium rounded-xl shadow-xs transition-colors focus:ring-2 focus:ring-primary/20">
+                                <SelectValue placeholder="Select Exam" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {exams.map(e => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
 
-                <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedExam || availableShifts.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[260px] h-11 border-0 bg-muted text-foreground text-sm font-semibold shadow-none focus:ring-1 focus:ring-ring/30">
-                        <SelectValue placeholder="Select Shift" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-lg border-border shadow-md">
-                        {availableShifts.map((s, idx) => {
-                            const label = getShiftLabel(s) || `Shift ${idx + 1}`;
-                            return <SelectItem key={s} value={s} className="rounded-md font-medium">{label}</SelectItem>;
-                        })}
-                    </SelectContent>
-                </Select>
+                    <div className="grid gap-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-primary" /> Exam Shift
+                        </Label>
+                        <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedExam || availableShifts.length === 0}>
+                            <SelectTrigger className="w-full sm:w-[280px] h-10 border border-input bg-background hover:bg-accent/40 text-foreground text-sm font-medium rounded-xl shadow-xs transition-colors focus:ring-2 focus:ring-primary/20">
+                                <SelectValue placeholder={!selectedExam ? "Select exam first" : availableShifts.length === 0 ? "No shifts found" : "Select Shift"} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {availableShifts.map((s, idx) => {
+                                    const label = getShiftLabel(s) || `Shift ${idx + 1}`;
+                                    return <SelectItem key={s} value={s}>{label}</SelectItem>;
+                                })}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
 
-                <div className="w-full sm:w-auto flex gap-2 flex-wrap sm:ml-auto">
+                <div className="flex items-center gap-2 flex-wrap sm:ml-auto">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="outline" disabled={students.length === 0} className="w-full sm:w-auto h-11 border-border text-foreground bg-background hover:bg-muted shadow-none transition-all duration-200" >
+                            <Button variant="outline" disabled={students.length === 0} className="w-full sm:w-auto h-10 rounded-xl border-border text-foreground bg-background hover:bg-muted shadow-xs transition-all duration-200" >
                                 <Printer className="mr-2 h-4 w-4" /> Print Reports <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64 rounded-lg border-border shadow-md">
+                        <DropdownMenuContent align="end" className="w-64">
                             <DropdownMenuItem onClick={handlePrintDoorNoticeCards} className="rounded-lg cursor-pointer py-2.5">
                                 <Printer className="mr-2.5 h-4 w-4 text-primary" />
                                 <div>
@@ -1306,9 +1342,9 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                 </div>
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={handlePrintStudentSeatAuditSheet} className="rounded-lg cursor-pointer py-2.5">
-                                <Printer className="mr-2.5 h-4 w-4 text-emerald-600" />
+                                <Printer className="mr-2.5 h-4 w-4 text-[var(--success)]" />
                                 <div>
-                                    <div className="font-semibold text-xs text-emerald-700 dark:text-emerald-400">Student Seat Audit Sheet</div>
+                                    <div className="font-semibold text-xs text-[var(--success-text)]">Student Seat Audit Sheet</div>
                                     <div className="text-[10px] text-muted-foreground">Print invigilator seat verification list</div>
                                 </div>
                             </DropdownMenuItem>
@@ -1316,22 +1352,22 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                     </DropdownMenu>
 
                     <Button variant="outline" onClick={() => setIsManualDialogOpen(true)} 
- disabled={!selectedShift || loading}
- className="w-full sm:w-auto h-11 border-border text-foreground bg-background hover:bg-muted shadow-none transition-all duration-200"
- >
+                        disabled={!selectedShift || loading}
+                        className="w-full sm:w-auto h-10 rounded-xl border-border text-foreground bg-background hover:bg-muted shadow-xs transition-all duration-200"
+                    >
                         <Plus className="mr-2 h-4 w-4" /> Add Allocation
                     </Button>
                     
-                    <Button onClick={handleSave} disabled={!selectedShift || saving || allocations.length === 0} className="w-full sm:w-auto h-11 bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200" >
+                    <Button onClick={handleSave} disabled={!selectedShift || saving || allocations.length === 0} className="w-full sm:w-auto h-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs transition-all duration-200" >
                         <Save className="mr-2 h-4 w-4" /> Save Seat Plan
                     </Button>
                 </div>
             </div>
 
             {selectedExam && availableShifts.length === 0 && schedules.length === 0 && (
-                <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm mb-4">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-                    <span className="text-amber-700 dark:text-amber-300">
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] text-sm mb-4">
+                    <AlertTriangle className="h-4 w-4 text-[var(--warning)] mt-0.5 shrink-0" />
+                    <span className="text-[var(--warning-text)]">
                         No exam schedule found for this exam. Please create an exam schedule with shifts first from 
                         <strong> Administration → Exam Schedule</strong>.
                     </span>
@@ -1339,22 +1375,22 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             )}
 
             {unconfiguredRooms.length > 0 && selectedShift && (
-                <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm mb-4">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] text-sm mb-4">
+                    <AlertTriangle className="h-4 w-4 text-[var(--warning)] mt-0.5 shrink-0" />
                     <div>
-                        <span className="font-semibold text-amber-700 dark:text-amber-300">
+                        <span className="font-semibold text-[var(--warning-text)]">
                             {unconfiguredRooms.length} room(s) have no table configuration:
                         </span>{" "}
-                        <span className="text-amber-600 dark:text-amber-400">
+                        <span className="text-[var(--warning-text)]">
                             {unconfiguredRooms.map(r => r.name).join(", ")}. 
-                            Set <code className="text-xs bg-amber-200/50 dark:bg-amber-800/50 px-1 rounded">tables_count</code> and <code className="text-xs bg-amber-200/50 dark:bg-amber-800/50 px-1 rounded">seats_per_table</code> in the rooms settings.
+                            Set <code className="text-xs bg-card/70 border border-[var(--warning-border)] px-1 rounded">tables_count</code> and <code className="text-xs bg-card/70 border border-[var(--warning-border)] px-1 rounded">seats_per_table</code> in the rooms settings.
                         </span>
                     </div>
                 </div>
             )}
 
             {selectedShift && (
-                <div className="flex flex-col lg:flex-row gap-6">
+                <div className="flex flex-col lg:flex-row gap-6 min-w-0">
                     {/* Left Column: Student Demands box */}
                     <div className="w-full lg:w-80 shrink-0">
                         <Card className="border-border shadow-none rounded-lg">
@@ -1362,8 +1398,8 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                 <CardTitle className="text-base font-bold text-foreground">Student Demands</CardTitle>
                                 <p className="text-xs text-muted-foreground">Specify total student counts for each class/section in this shift.</p>
                             </CardHeader>
-                            <CardContent className="pt-4 space-y-4">
-                                <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
+                            <CardContent className="pt-4">
+                                <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
                                     {classDemands.map(d => {
                                         const key = `${d.class_id}||${d.section_id}`;
                                         const value = customDemands[key] ?? 0;
@@ -1384,7 +1420,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                                     </span>
                                                 </div>
                                                 <Input type="number" min="0" value={value || ""} onChange={(e) => handleUpdateCustomDemand(d.class_id, d.section_id, parseInt(e.target.value) || 0)}
- className={`w-20 h-9 text-center font-semibold bg-background text-foreground border-border focus:ring-1 ${isScheduled ? 'border-primary/20 focus:ring-primary' : ''}`}
+ className={`w-20 h-10 sm:h-9 text-center font-semibold bg-background text-foreground border-border focus:ring-1 ${isScheduled ? 'border-primary/20 focus:ring-primary' : ''}`}
  placeholder="0"
  />
                                             </div>
@@ -1394,29 +1430,25 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                         <div className="text-sm italic text-muted-foreground text-center py-4">No classes found in the system.</div>
                                     )}
                                 </div>
-                                
-                                <Button onClick={handleAutoAllocate} disabled={loading || classDemands.length === 0} className="w-full h-11 bg-secondary hover:bg-secondary/80 text-secondary-foreground shadow-none transition-all duration-200" >
-                                    <Wand2 className="mr-2 h-4 w-4" /> Auto Allocate
-                                </Button>
                             </CardContent>
                         </Card>
                     </div>
 
                     {/* Right Column: Rooms Grid and Unallocated Students list */}
-                    <div className="flex-1 space-y-4">
+                    <div className="flex-1 min-w-0 space-y-4">
                         {unallocatedDemands.length > 0 && (
-                            <Card className="border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 shadow-none rounded-lg">
+                            <Card className="border-[var(--warning-border)] bg-[var(--warning-bg)] shadow-none rounded-lg">
                                 <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                                    <CardTitle className="text-base font-semibold text-amber-700 dark:text-amber-300">Unallocated Students</CardTitle>
-                                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                                    <CardTitle className="text-base font-semibold text-[var(--warning-text)]">Unallocated Students</CardTitle>
+                                    <AlertTriangle className="h-4 w-4 text-[var(--warning)]" />
                                 </CardHeader>
                                 <CardContent>
-                                    <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">These students could not be placed due to insufficient room capacity.</p>
+                                    <p className="text-xs text-[var(--warning-text)] mb-3">These students have not yet been allocated to any room.</p>
                                     <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
                                         {unallocatedDemands.map((u, idx) => (
-                                            <div key={idx} className="flex justify-between text-sm bg-white/50 dark:bg-black/20 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800">
-                                                <span className="text-amber-800 dark:text-amber-200 font-medium">{u.name}</span>
-                                                <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">{u.count} Left</span>
+                                            <div key={idx} className="flex justify-between text-sm bg-card/85 px-3 py-1.5 rounded-lg border border-[var(--warning-border)]">
+                                                <span className="text-foreground font-medium">{u.name}</span>
+                                                <span className="font-mono text-xs font-bold text-[var(--warning-text)]">{u.count} Left</span>
                                             </div>
                                         ))}
                                     </div>
@@ -1450,16 +1482,16 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                             {util?.sections && util.sections.length > 0 ? (
                                                 <div className="space-y-2">
                                                     {util.sections.map((s, idx) => (
-                                                        <div key={idx} className="flex items-center justify-between gap-2 text-sm bg-muted/50 pl-3 pr-2 py-1.5 rounded-lg border border-border/30">
+                                                        <div key={idx} className="flex items-center justify-between gap-2 text-sm bg-muted/50 pl-3 pr-2 py-1.5 rounded-lg border border-border/30 min-w-0">
                                                             <span className="font-semibold text-foreground truncate">{s.name}</span>
                                                             <div className="flex items-center gap-1.5 shrink-0">
                                                                 <Input type="number" min="0" value={s.count} onChange={(e) => {
  const count = parseInt(e.target.value) || 0;
  handleUpdateAllocationCount(room.id, s.class_id, s.section_id, count);
  }}
- className="w-16 h-8 text-center font-mono font-bold border-border bg-background text-foreground"
+ className="w-16 h-10 sm:h-8 text-center font-sans tabular-nums font-bold border-border bg-background text-foreground"
  />
-                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive " onClick={() => handleRemoveAllocation(room.id, s.class_id, s.section_id)}
+                                                                <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleRemoveAllocation(room.id, s.class_id, s.section_id)}
  >
                                                                     <Trash2 className="h-4 w-4" />
                                                                 </Button>

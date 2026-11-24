@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { CheckIcon } from "lucide-react"
-import { Checkbox as CheckboxPrimitive } from "radix-ui"
+import * as React from "react";
+import { CheckIcon } from "lucide-react";
+import { Checkbox as CheckboxPrimitive } from "radix-ui";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 function Checkbox({
   className,
@@ -14,7 +14,8 @@ function Checkbox({
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer size-[20px] shrink-0 rounded-[4px] border border-[#CFC9BC] bg-white transition-colors outline-none focus:outline-none focus-visible:outline-none focus-visible:border-[#155E47] disabled:cursor-not-allowed disabled:bg-[#F1EEE7] disabled:text-[#8A918D] data-[state=checked]:border-[#155E47] data-[state=checked]:bg-[#155E47] data-[state=checked]:text-white shadow-none",
+        "peer relative size-[20px] shrink-0 rounded-[var(--r-sm)] border border-border-strong bg-card transition-colors duration-150 outline-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground shadow-none cursor-pointer",
+        "after:content-[''] after:absolute after:-inset-3 sm:after:-inset-1.5",
         className
       )}
       {...props}
@@ -26,7 +27,7 @@ function Checkbox({
         <CheckIcon className="size-3.5 stroke-[2.5]" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
-  )
+  );
 }
 
-export { Checkbox }
+export { Checkbox };

@@ -1,21 +1,17 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import {
   RotateCw,
-  Calendar,
   Download,
-  Filter,
-  ShieldCheck,
+  UserPlus,
+  Receipt,
+  ClipboardList,
+  Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -23,7 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ROLE_LABELS_EN } from "@/lib/rbac";
+import { cn } from "@/lib/utils";
+import { isNavItemVisible, isValidRole } from "@/lib/rbac";
 import type { DateRangePreset } from "@/lib/dashboard/dashboard-service";
 
 interface Props {
@@ -39,8 +36,18 @@ interface Props {
   onRangeChange: (range: DateRangePreset) => void;
   onClassChange: (classId?: string) => void;
   onRefresh: () => void;
-  onExport: (type: "summary" | "transactions" | "due", format: "csv" | "json") => void;
+  onExport: (
+    type: "summary" | "transactions" | "due",
+    format: "csv" | "json"
+  ) => void;
 }
+
+const QUICK_RANGES: { value: DateRangePreset; label: string }[] = [
+  { value: "7d", label: "7D" },
+  { value: "30d", label: "30D" },
+  { value: "this_month", label: "Month" },
+  { value: "this_year", label: "Year" },
+];
 
 const RANGE_LABELS: Record<DateRangePreset, string> = {
   today: "Today",
@@ -54,6 +61,13 @@ const RANGE_LABELS: Record<DateRangePreset, string> = {
   custom: "Custom Range",
 };
 
+function formatShortName(userName: string): string {
+  const cleaned = (userName || "").trim();
+  if (!cleaned) return "Administrator";
+  const firstToken = cleaned.split(/\s+/)[0];
+  return firstToken || cleaned;
+}
+
 export function DashboardHeader({
   role,
   userName,
@@ -63,67 +77,131 @@ export function DashboardHeader({
   selectedClassId,
   classes,
   isRefreshing,
-  lastUpdated,
   onRangeChange,
   onClassChange,
   onRefresh,
   onExport,
 }: Props) {
-  const [freshnessText, setFreshnessText] = useState("Just now");
+  const sessionYear = academicYear?.trim() || "2026";
+  const displayFirstName = formatShortName(userName);
+  const displaySchoolName = schoolName?.trim() || "School Management";
+  const validRole = isValidRole(role) ? role : null;
+  const canExportFinance = Boolean(
+    validRole && isNavItemVisible(validRole, "/finance")
+  );
 
-  const updateFreshness = useCallback(() => {
-    const now = new Date();
-    const diffSecs = Math.floor((now.getTime() - lastUpdated.getTime()) / 1000);
-    if (diffSecs < 10) setFreshnessText("Just now");
-    else if (diffSecs < 60) setFreshnessText(`${diffSecs}s ago`);
-    else {
-      const mins = Math.floor(diffSecs / 60);
-      setFreshnessText(`${mins}m ago`);
-    }
-  }, [lastUpdated]);
+  const exportOptions = [
+    {
+      label: "Summary Overview (CSV)",
+      onClick: () => onExport("summary", "csv"),
+      Icon: <Download className="size-4" strokeWidth={1.75} />,
+    },
+    ...(canExportFinance
+      ? [
+          {
+            label: "Transactions Log (CSV)",
+            onClick: () => onExport("transactions", "csv"),
+            Icon: <Download className="size-4" strokeWidth={1.75} />,
+          },
+          {
+            label: "Defaulter Register (CSV)",
+            onClick: () => onExport("due", "csv"),
+            Icon: <Download className="size-4" strokeWidth={1.75} />,
+          },
+        ]
+      : []),
+  ];
 
-  useEffect(() => {
-    const interval = setInterval(updateFreshness, 5000);
-    return () => clearInterval(interval);
-  }, [updateFreshness]);
+  let primaryAction: {
+    label: string;
+    href: string;
+    Icon: typeof UserPlus;
+  } | null = null;
 
-  const now = new Date();
-  const dateStr = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  const roleLabel = ROLE_LABELS_EN[role as keyof typeof ROLE_LABELS_EN] || role;
+  if (validRole && isNavItemVisible(validRole, "/students")) {
+    primaryAction = {
+      label: "Add Student",
+      href: "/students",
+      Icon: UserPlus,
+    };
+  } else if (
+    validRole &&
+    isNavItemVisible(validRole, "/finance/tuition/collect")
+  ) {
+    primaryAction = {
+      label: "Collect Fee",
+      href: "/finance/tuition/collect",
+      Icon: Receipt,
+    };
+  } else if (validRole && isNavItemVisible(validRole, "/exams")) {
+    primaryAction = {
+      label: "Examinations",
+      href: "/exams",
+      Icon: ClipboardList,
+    };
+  }
 
   return (
-    <div className="mb-6 pb-4 border-b border-[#E3DFD6]">
-      {/* Signature 40px × 3px Green Accent Bar */}
-      <div className="w-[40px] h-[3px] bg-[#155E47] mb-2" />
-
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-serif text-[24px] sm:text-[28px] font-semibold text-[#1C2321] tracking-tight leading-tight">
-              Institutional Dashboard
-            </h1>
-            <Badge variant="outline" className="text-[12px] bg-white text-[#4F5A56] border-[#CFC9BC]">
-              <ShieldCheck size={12} className="mr-1 inline text-[#1D6B3F]" />
-              {roleLabel} · {userName}
+    <header className="pb-5 border-b border-border">
+      <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4">
+        <div className="min-w-0 flex flex-col gap-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge
+              variant="secondary"
+              className="gap-1.5 px-2.5 h-6 text-[11.5px] font-medium tabular-nums"
+            >
+              <Calendar className="size-3 text-text-muted" strokeWidth={1.75} />
+              Session {sessionYear}
             </Badge>
+            <span className="text-[12px] font-medium text-text-muted truncate max-w-[280px]">
+              {displaySchoolName}
+            </span>
           </div>
-          <p className="text-[14px] text-[#66706B] mt-1 flex items-center gap-2 flex-wrap">
-            <span>{dateStr}</span>
-            {academicYear && <span>· Session {academicYear}</span>}
-            {schoolName && <span>· {schoolName}</span>}
-          </p>
+          <h1 className="text-[clamp(1.375rem,2.1vw,1.75rem)] font-semibold text-foreground tracking-[-0.025em] leading-tight mt-0.5">
+            Welcome back, {displayFirstName}
+          </h1>
         </div>
 
-        {/* Global Controls: Filters, Refresh, Export */}
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-          {/* Class Filter */}
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {/* Quick Segmented Timeframe Pills */}
+          <div
+            role="group"
+            aria-label="Quick timeframe"
+            className="hidden sm:inline-flex items-center rounded-lg bg-surface-sunken p-0.5 border border-border/80"
+          >
+            {QUICK_RANGES.map((qr) => {
+              const active = range === qr.value;
+              return (
+                <button
+                  key={qr.value}
+                  type="button"
+                  onClick={() => onRangeChange(qr.value)}
+                  aria-pressed={active}
+                  className={cn(
+                    "px-2.5 h-8 rounded-md text-[12px] font-medium transition-colors cursor-pointer",
+                    active
+                      ? "bg-card text-foreground shadow-xs font-semibold"
+                      : "text-text-secondary hover:text-foreground"
+                  )}
+                >
+                  {qr.label}
+                </button>
+              );
+            })}
+          </div>
+
           {role !== "class_teacher" && classes && classes.length > 0 && (
             <Select
               value={selectedClassId || "all"}
-              onValueChange={(val) => onClassChange(val === "all" ? undefined : val)}
+              onValueChange={(val) =>
+                onClassChange(val === "all" ? undefined : val)
+              }
             >
-              <SelectTrigger size="sm" className="h-[36px] text-[13px] w-[130px] bg-white border-[#CFC9BC]">
-                <Filter size={13} className="mr-1 text-[#66706B] shrink-0" />
+              <SelectTrigger
+                size="sm"
+                aria-label="Filter by class"
+                className="h-9 text-[12.5px] w-[140px] bg-card"
+              >
                 <SelectValue placeholder="All Classes" />
               </SelectTrigger>
               <SelectContent>
@@ -137,10 +215,15 @@ export function DashboardHeader({
             </Select>
           )}
 
-          {/* Date Range Selector */}
-          <Select value={range} onValueChange={(val) => onRangeChange(val as DateRangePreset)}>
-            <SelectTrigger size="sm" className="h-[36px] text-[13px] w-[140px] bg-white border-[#CFC9BC]">
-              <Calendar size={13} className="mr-1 text-[#66706B] shrink-0" />
+          <Select
+            value={range}
+            onValueChange={(val) => onRangeChange(val as DateRangePreset)}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label="Select date range"
+              className="h-9 text-[12.5px] w-[140px] bg-card"
+            >
               <SelectValue>{RANGE_LABELS[range]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -155,43 +238,47 @@ export function DashboardHeader({
             </SelectContent>
           </Select>
 
-          {/* Export Dropdown */}
           {role !== "class_teacher" && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm" className="h-[36px] px-3 text-[13px] gap-1.5 font-medium">
-                  <Download size={13} className="text-[#66706B]" />
-                  <span>Export</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => onExport("summary", "csv")}>
-                  Summary Overview (CSV)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onExport("transactions", "csv")}>
-                  Transactions Log (CSV)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onExport("due", "csv")}>
-                  Defaulter Register (CSV)
-                </DropdownMenuItem>
-              </DropdownMenuContent>
+            <DropdownMenu
+              align="end"
+              buttonSize="sm"
+              triggerClassName="h-9 px-3 text-[12.5px]"
+              options={exportOptions}
+            >
+              <span>Export</span>
             </DropdownMenu>
           )}
 
-          {/* Manual Refresh */}
           <Button
- variant="secondary"
- size="sm"
- onClick={onRefresh}
- disabled={isRefreshing}
- className="h-[36px] px-3 text-[13px] gap-1.5"
- title={`Last updated ${freshnessText}`}
- >
-            <RotateCw size={13} className={isRefreshing ? "animate-spin text-[#155E47]" : "text-[#66706B]"} />
-            <span className="hidden sm:inline">{isRefreshing ? "Refreshing..." : "Refresh"}</span>
+            variant="outline"
+            size="icon-sm"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh dashboard"
+            title="Refresh dashboard"
+            className="size-9"
+          >
+            <RotateCw
+              className={cn(
+                "size-4",
+                isRefreshing
+                  ? "animate-spin text-primary"
+                  : "text-text-secondary"
+              )}
+              strokeWidth={1.75}
+            />
           </Button>
+
+          {primaryAction && (
+            <Button asChild size="sm" className="h-9 px-3.5 gap-1.5">
+              <Link href={primaryAction.href}>
+                <primaryAction.Icon className="size-4" strokeWidth={1.75} />
+                <span>{primaryAction.label}</span>
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
-    </div>
+    </header>
   );
 }

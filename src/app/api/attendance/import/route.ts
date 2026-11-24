@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
 import { fetchGoogleSheetValues } from "@/lib/google-sheets";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { attendanceImportSchema, formatZodError } from "@/lib/schemas/api";
 
 export const dynamic = "force-dynamic";
-
-type ImportPayload = {
-    class_id: string;
-    section_id: string;
-    sheet_id: string;
-    range: string;
-    year?: number;
-    month?: number; // 1-12 (optional; used for date normalization when headers omit year/month)
-};
 
 type WarningItem = { row?: number; message: string };
 
@@ -105,35 +99,38 @@ export async function POST(req: NextRequest) {
     if (auth instanceof NextResponse) return auth;
     const { supabase, user, role } = auth;
 
-    let payload: ImportPayload;
+    let rawBody: unknown;
     try {
-        payload = (await req.json()) as ImportPayload;
+        rawBody = await req.json();
     } catch {
         return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { class_id, section_id, sheet_id, range } = payload;
-    const year = payload.year;
-    const month = payload.month;
-
-    if (!class_id || !section_id || !sheet_id || !range) {
+    const parsed = attendanceImportSchema.safeParse(rawBody);
+    if (!parsed.success) {
         return NextResponse.json(
-            { success: false, error: "class_id, section_id, sheet_id and range are required" },
+            { success: false, error: formatZodError(parsed.error) },
             { status: 400 }
         );
     }
 
+    const { class_id, section_id, sheet_id, range, year, month } = parsed.data;
+
     // Role-based validation: class_teacher can only import attendance for assigned class/section
     if (role === "class_teacher") {
-        const { data: assignment } = await supabase
-            .from("class_teacher_assignments")
-            .select("id")
-            .eq("user_id", user.id)
-            .eq("class_id", class_id)
-            .eq("section_id", section_id)
-            .maybeSingle();
+        const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+        if (assignErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(assignErr, "Failed to verify class permissions") },
+                { status: 500 }
+            );
+        }
 
-        if (!assignment) {
+        const isAssigned = assigned.some(
+            (a) => a.class_id === class_id && a.section_id === section_id
+        );
+
+        if (!isAssigned) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized: You can only import attendance for your assigned class and section" },
                 { status: 403 }
@@ -185,17 +182,27 @@ export async function POST(req: NextRequest) {
     }
 
     // Load students for this class/section for roll matching (fast map with roll normalization)
-    const { data: rawStudents, error: stuErr } = await supabase
-        .from("students")
-        .select("id, roll, student_id, name")
-        .eq("class_id", class_id)
-        .eq("section_id", section_id);
+    type StudentRow = { id: string; roll: string; student_id: string | null; name: string };
+    const { data: rawStudents, error: stuErr } = await fetchAllPages<StudentRow>((from, to) =>
+        supabase
+            .from("students")
+            .select("id, roll, student_id, name")
+            .eq("class_id", class_id)
+            .eq("section_id", section_id)
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{
+            data: StudentRow[] | null;
+            error: PostgrestError | null;
+        }>
+    );
     if (stuErr) {
-        return NextResponse.json({ success: false, error: stuErr.message }, { status: 500 });
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(stuErr, "Failed to load students") },
+            { status: 500 }
+        );
     }
 
-    type StudentRow = { id: string; roll: string; student_id: string | null; name: string };
-    const students = (rawStudents || []) as StudentRow[];
+    const students = rawStudents || [];
 
     const byRoll = new Map<string, { id: string; name: string; roll: string; student_id: string | null }>();
     const byStudentId = new Map<string, { id: string; name: string; roll: string }>();
@@ -287,7 +294,10 @@ export async function POST(req: NextRequest) {
             .from("attendance_records")
             .upsert(chunk, { onConflict: "student_id,att_date" });
         if (error) {
-            return NextResponse.json({ success: false, error: error.message, warnings }, { status: 500 });
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(error, "Failed to save attendance records"), warnings },
+                { status: 500 }
+            );
         }
         insertedOrUpdated += chunk.length;
     }

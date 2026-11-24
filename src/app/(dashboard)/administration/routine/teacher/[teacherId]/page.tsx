@@ -2,8 +2,9 @@
 "use client";
 
 import { useEffect, useState, useMemo, use } from "react";
-import { createClient } from "@/lib/supabase/client";
 import type { Teacher } from "@/lib/database.types";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { escapeHtml } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,23 +50,33 @@ function formatTime12(t: string): string {
 
 export default function TeacherRoutinePage({ params }: { params: Promise<{ teacherId: string }> }) {
     const { teacherId } = use(params);
-    const supabase = useMemo(() => createClient(), []);
 
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [entries, setEntries] = useState<TeacherRoutineEntry[]>([]);
     const [loading, setLoading] = useState(true);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     useEffect(() => {
         (async () => {
-            const res = await fetch(`/api/administration/routine/by-teacher?teacher_id=${teacherId}`);
-            const result = await res.json();
-            if (result.success) {
+            try {
+                setLoading(true);
+                setErrorMessage(null);
+                const res = await fetch(`/api/administration/routine/by-teacher?teacher_id=${encodeURIComponent(teacherId)}`);
+                const result = await res.json();
+                if (!res.ok || !result.success) {
+                    throw new Error(result.error || "Failed to load teacher routine");
+                }
                 setTeacher(result.data.teacher);
                 setEntries(result.data.entries || []);
+            } catch (err: unknown) {
+                const msg = err instanceof Error ? err.message : "Failed to load teacher routine";
+                console.error("[TeacherRoutinePage] fetch error:", err);
+                setErrorMessage(msg);
+            } finally {
+                setLoading(false);
             }
-            setLoading(false);
         })();
-    }, [teacherId, supabase]);
+    }, [teacherId]);
 
     // Detect conflicts and warnings within this teacher's schedule
     const { conflicts, warnings } = useMemo(() => {
@@ -99,6 +110,18 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
         );
     }
 
+    if (errorMessage) {
+        return (
+            <div className="text-center py-16 space-y-3" role="alert">
+                <p className="text-destructive font-semibold">Failed to load teacher routine</p>
+                <p className="text-sm text-muted-foreground">{errorMessage}</p>
+                <Link href="/administration/routine">
+                    <Button variant="outline" className="mt-2">Back to Routine</Button>
+                </Link>
+            </div>
+        );
+    }
+
     if (!teacher) {
         return (
             <div className="text-center py-16">
@@ -112,18 +135,9 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
 
     const handlePrint = async () => {
         if (!teacher) return;
-        let schoolInfo: any = null;
-        try {
-            const { data } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
-            schoolInfo = data;
-        } catch {
-            // ignore
-        }
+        const schoolInfo = await getCachedSchoolInfo();
 
-        const headerHtml = renderCompactHeader(schoolInfo, {
-            centered: true,
-            noBorder: true
-        });
+        const headerHtml = renderCompactHeader(schoolInfo);
         const titleHtml = renderDocTitle(
             "Faculty Weekly Class Schedule",
             `Faculty Member: ${teacher.name} (${teacher.designation || "Teacher"})${teacher.subject_specialty ? ` • Subject: ${teacher.subject_specialty}` : ""}`
@@ -137,7 +151,7 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
             if (dayEntries.length === 0) {
                 return `
                     <tr>
-                        <td class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill);">${dayName}</td>
+                        <td class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill);">${escapeHtml(dayName)}</td>
                         <td colspan="5" class="pd-text-center" style="color: var(--p-ink-3); font-style: italic;">No classes scheduled</td>
                     </tr>
                 `;
@@ -145,18 +159,18 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
 
             return dayEntries.map((e, idx) => `
                 <tr>
-                    ${idx === 0 ? `<td rowspan="${dayEntries.length}" class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill); vertical-align: middle;">${dayName}</td>` : ""}
-                    <td class="pd-text-center" style="font-family: monospace; font-weight: 600; width: 35mm;">
-                        ${formatTime12(e.start_time)} – ${formatTime12(e.end_time)}
+                    ${idx === 0 ? `<td rowspan="${dayEntries.length}" class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill); vertical-align: middle;">${escapeHtml(dayName)}</td>` : ""}
+                    <td class="pd-text-center pd-num" style="font-weight: 600; width: 35mm;">
+                        ${escapeHtml(formatTime12(e.start_time))} – ${escapeHtml(formatTime12(e.end_time))}
                     </td>
                     <td style="font-weight: 700; width: 40mm;">
-                        ${e.classes?.name || "—"} (${e.sections?.name || "—"})
+                        ${escapeHtml(e.classes?.name || "—")} (${escapeHtml(e.sections?.name || "—")})
                     </td>
                     <td style="font-weight: 600;">
-                        ${e.subjects?.name || "—"}
+                        ${escapeHtml(e.subjects?.name || "—")}
                     </td>
                     <td class="pd-text-center" style="width: 30mm;">
-                        ${e.rooms?.name || "—"}
+                        ${escapeHtml(e.rooms?.name || "—")}
                     </td>
                     <td class="pd-text-center" style="width: 25mm; font-size: 8.5pt; color: var(--p-ink-2);">
                         ${conflicts.has(e.id) ? '<span style="font-weight: 700;">Conflict</span>' : 'Regular'}
@@ -219,7 +233,7 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
                 <div>
                     <div className="flex items-center gap-2 mb-1 print:hidden">
                         <Link href="/administration/routine">
-                            <Button variant="ghost" size="icon" className="h-7 w-7">
+                            <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8">
                                 <ArrowLeft className="h-4 w-4" />
                             </Button>
                         </Link>
@@ -232,7 +246,7 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
                         {teacher.phone && ` · ${teacher.phone}`}
                     </p>
                 </div>
-                <div className="flex items-center gap-2 no-print">
+                <div className="flex flex-wrap items-center gap-2 no-print">
                     <Badge variant="secondary">{entries.length} classes/week</Badge>
                     {conflicts.size > 0 && (
                         <Badge variant="destructive" className="gap-1">
@@ -241,12 +255,12 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
                         </Badge>
                     )}
                     {warnings.size > 0 && (
-                        <Badge variant="secondary" className="gap-1 bg-amber-500 text-white hover:bg-amber-600 border-none">
+                        <Badge variant="secondary" className="gap-1 bg-warning text-warning-foreground hover:bg-warning/90 border-none">
                             <Warning size={12} strokeWidth={1.5} />
                             {warnings.size} warnings
                         </Badge>
                     )}
-                    <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
+                    <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5 h-10 sm:h-9">
                         <Printer size={16} strokeWidth={1.5} />
                         Print
                     </Button>
@@ -277,22 +291,22 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
                                                 key={e.id}
                                                 className={`rounded-lg p-2.5 transition-colors ${
                                                     hasConflict
-                                                        ? "bg-destructive/10 dark:bg-destructive/100/10 border border-red-200 dark:border-red-500/30"
+                                                        ? "bg-destructive/10 border border-destructive/30"
                                                         : hasWarning
-                                                        ? "bg-amber-500/10 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30"
+                                                        ? "bg-warning/10 border border-warning/30"
                                                         : "bg-accent/50"
                                                 }`}
                                             >
                                                 {hasConflict && (
                                                     <div className="flex items-center gap-1 mb-1">
-                                                        <Warning size={12} strokeWidth={1.5} className=" text-red-500" />
-                                                        <span className="text-[10px] text-destructive dark:text-red-400 font-medium">Time Conflict</span>
+                                                        <Warning size={12} strokeWidth={1.5} className="text-destructive" />
+                                                        <span className="text-[10px] text-destructive font-medium">Time Conflict</span>
                                                     </div>
                                                 )}
                                                 {hasWarning && (
                                                     <div className="flex items-center gap-1 mb-1">
-                                                        <Warning size={12} strokeWidth={1.5} className=" text-amber-500" />
-                                                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">Schedule Warning</span>
+                                                        <Warning size={12} strokeWidth={1.5} className="text-warning" />
+                                                        <span className="text-[10px] text-warning font-medium">Schedule Warning</span>
                                                     </div>
                                                 )}
                                                 <div className="text-[11px] text-muted-foreground font-medium">

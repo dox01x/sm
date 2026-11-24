@@ -92,8 +92,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: "Fee Collection", icon: Receipt, href: "/finance/tuition/collect" },
       { title: "Payments & Ledger", icon: Banknote, href: "/finance/payments" },
       { title: "Outstanding Dues", icon: CheckSquare, href: "/finance/tuition/overdue" },
-      { title: "Teacher Payroll", icon: Coins, href: "/finance/salary" },
-      { title: "Staff Payroll", icon: Briefcase, href: "/finance/staff-salary" },
+      { title: "Teacher Payroll", icon: Coins, href: "/finance/salary/pay" },
+      { title: "Staff Payroll", icon: Briefcase, href: "/finance/staff-salary/pay" },
       { title: "Expense Tracker", icon: TrendingDown, href: "/finance/expense" },
       { title: "Income Records", icon: TrendingUp, href: "/finance/income" },
       { title: "Daily Cash Closing", icon: Sun, href: "/finance/daily-closing" },
@@ -154,5 +154,5 @@ export function isActive(href: string, pathname: string | null, exact?: boolean)
   );
   if (hasMoreSpecificNavItem) return false;
 
-  return pathname.startsWith(href + "/") || pathname.startsWith("/dashboard" + href + "/");
+  return pathname.startsWith(href + "/");
 }

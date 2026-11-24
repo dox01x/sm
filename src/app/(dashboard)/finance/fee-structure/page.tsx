@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,11 +12,15 @@ import { toast } from "sonner";
 import { FeeStructure, FeeType } from '@/types/finance';
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign } from "lucide-react";
+import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign, Printer } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
+import { getDhakaYearMonth } from '@/lib/date-utils';
+import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
+import { printHtml } from '@/lib/print-utils';
 import { useUserRole } from '@/lib/hooks/use-user-role';
 import { PageHeader } from '@/components/layout/page-header';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import type { Class } from '@/lib/database.types';
 
 const MONTHLY_TYPES = ['tuition', 'hostel', 'transport', 'boarding'];
 const PER_EXAM_TYPES = ['mct_exam', 'semester_exam'];
@@ -29,11 +33,16 @@ function isPerExam(type: string) {
   return PER_EXAM_TYPES.includes(type.toLowerCase().trim());
 }
 
+interface FeeStructureApiResponse {
+  success?: boolean;
+  data?: FeeStructure[];
+  error?: string;
+}
+
 export default function FeeStructurePage() {
   const { role: userRole } = useUserRole();
   const [fees, setFees] = useState<FeeStructure[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [classes, setClasses] = useState<any[]>([]);
+  const [classes, setClasses] = useState<Pick<Class, 'id' | 'name' | 'numeric_value'>[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -50,28 +59,43 @@ export default function FeeStructurePage() {
     fee_type: '' as FeeType | '',
     amount: '',
     description: '',
-    academic_year: new Date().getFullYear().toString()
+    academic_year: getDhakaYearMonth().year.toString()
   });
 
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
+  const canManage = userRole === 'admin' || userRole === 'super_admin';
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const { data: classData } = await supabase.from('classes').select(CLASS_COLUMNS).order('numeric_value');
+      if (signal?.aborted) return;
       if (classData) setClasses(classData);
-      const res = await fetch(`/api/finance/fee-structure?academic_year=${form.academic_year}`);
-      const data = await res.json();
-      if (data.success) setFees(data.data);
-    } catch {
+
+      const res = await fetch(
+        `/api/finance/fee-structure?academic_year=${encodeURIComponent(form.academic_year)}`,
+        { signal }
+      );
+      const data: FeeStructureApiResponse = await res.json();
+      if (signal?.aborted) return;
+      if (data.success && Array.isArray(data.data)) {
+        setFees(data.data);
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       toast.error('Failed to load fee structure data.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [supabase, form.academic_year]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchData(); }, [form.academic_year]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchData(controller.signal);
+    return () => controller.abort();
+  }, [fetchData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,11 +110,11 @@ export default function FeeStructurePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...form, amount: parseFloat(form.amount) })
       });
-      const data = await res.json();
+      const data: { success?: boolean; error?: string } = await res.json();
       if (data.success) {
         toast.success("Fee structure configuration saved");
         setForm(prev => ({ ...prev, amount: '', description: '', fee_type: '' }));
-        fetchData();
+        void fetchData();
       } else {
         toast.error(data.error || "Failed to add fee");
       }
@@ -105,12 +129,12 @@ export default function FeeStructurePage() {
     if (!deleteConfirm.id) return;
     setDeleteConfirm(prev => ({ ...prev, loading: true }));
     try {
-      const res = await fetch(`/api/finance/fee-structure?id=${deleteConfirm.id}`, { method: 'DELETE' });
-      const data = await res.json();
+      const res = await fetch(`/api/finance/fee-structure?id=${encodeURIComponent(deleteConfirm.id)}`, { method: 'DELETE' });
+      const data: { success?: boolean; error?: string } = await res.json();
       if (data.success) {
         toast.success("Fee structure item deleted");
         setDeleteConfirm({ open: false, id: null, loading: false });
-        fetchData();
+        void fetchData();
       } else {
         toast.error(data.error || "Failed to delete fee item");
         setDeleteConfirm(prev => ({ ...prev, loading: false }));
@@ -122,7 +146,7 @@ export default function FeeStructurePage() {
   };
 
   const handleSaveEdit = async (id: string) => {
-    if (!editAmount || isNaN(Number(editAmount))) {
+    if (!editAmount || Number.isNaN(Number(editAmount))) {
       toast.error("Please enter a valid amount");
       return;
     }
@@ -132,11 +156,11 @@ export default function FeeStructurePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, amount: parseFloat(editAmount) })
       });
-      const data = await res.json();
+      const data: { success?: boolean; error?: string } = await res.json();
       if (data.success) {
         toast.success("Fee rate updated");
         setEditingId(null);
-        fetchData();
+        void fetchData();
       } else {
         toast.error(data.error || "Failed to update fee rate");
       }
@@ -152,12 +176,69 @@ export default function FeeStructurePage() {
     return acc;
   }, {});
 
+  const renderFrequencyBadge = (feeType: string) => {
+    if (isMonthly(feeType)) {
+      return (
+        <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
+          <Calendar className="w-3 h-3" /> Monthly
+        </Badge>
+      );
+    }
+    if (isPerExam(feeType)) {
+      return (
+        <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
+          <ClipboardList className="w-3 h-3" /> Per Exam
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
+        <Calendar className="w-3 h-3" /> Yearly
+      </Badge>
+    );
+  };
+
+  const handlePrintFeeStructure = async () => {
+    if (fees.length === 0) {
+      toast.info('No fee schedule configured to print.');
+      return;
+    }
+    const [schoolInfo, { generateFeeStructureHtml }] = await Promise.all([
+      getCachedSchoolInfo(),
+      import('@/lib/print'),
+    ]);
+    const rows = fees.map((f) => ({
+      className: f.class_name,
+      feeType: f.fee_type,
+      amount: Number(f.amount || 0),
+      description: f.description,
+      academicYear: f.academic_year || form.academic_year,
+      isActive: f.is_active !== false,
+    }));
+    const html = generateFeeStructureHtml(rows, schoolInfo, {
+      academicYear: form.academic_year,
+    });
+    printHtml(html);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         icon={CircleDollarSign}
         title="Fee Structure Management"
-        subtitle="Configure institutional tuition rates, examination fees, and session charges by grade."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading || fees.length === 0}
+            onClick={() => void handlePrintFeeStructure()}
+            className="gap-1.5 min-h-[44px] sm:min-h-0"
+          >
+            <Printer className="h-4 w-4" />
+            Print Fee Structure
+          </Button>
+        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -167,22 +248,21 @@ export default function FeeStructurePage() {
             <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <Plus size={16} strokeWidth={2} /> Add Fee Item
             </CardTitle>
-            <CardDescription className="text-xs text-muted-foreground">
-              Define fee amount and schedule for specific class
-            </CardDescription>
           </CardHeader>
           <CardContent className="pt-5">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Academic Session</Label>
-                <Input value={form.academic_year} onChange={e => setForm({...form, academic_year: e.target.value})}
- className="h-10 bg-background border-border text-xs"
- />
+                <Input
+                  value={form.academic_year}
+                  onChange={e => setForm({ ...form, academic_year: e.target.value })}
+                  className="h-11 sm:h-10 bg-background border-border text-xs"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Class / Grade *</Label>
-                <Select value={form.class_name} onValueChange={v => setForm({...form, class_name: v})}>
-                  <SelectTrigger className="h-10 bg-background border-border text-sm font-medium">
+                <Select value={form.class_name} onValueChange={v => setForm({ ...form, class_name: v })}>
+                  <SelectTrigger className="h-11 sm:h-10 bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select class" />
                   </SelectTrigger>
                   <SelectContent className="border-border rounded-lg">
@@ -194,8 +274,8 @@ export default function FeeStructurePage() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Fee Type *</Label>
-                <Select value={form.fee_type} onValueChange={v => setForm({...form, fee_type: v as FeeType})}>
-                  <SelectTrigger className="h-10 bg-background border-border text-sm font-medium">
+                <Select value={form.fee_type} onValueChange={v => setForm({ ...form, fee_type: v as FeeType })}>
+                  <SelectTrigger className="h-11 sm:h-10 bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select fee type" />
                   </SelectTrigger>
                   <SelectContent className="border-border rounded-lg">
@@ -214,22 +294,28 @@ export default function FeeStructurePage() {
               {form.fee_type === 'other' && (
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-muted-foreground">Custom Fee Name *</Label>
-                  <Input value={form.description} onChange={e => setForm({...form, description: e.target.value})}
- placeholder="e.g., Computer Lab Fee"
- className="h-10 bg-background border-border text-xs"
- />
+                  <Input
+                    value={form.description}
+                    onChange={e => setForm({ ...form, description: e.target.value })}
+                    placeholder="e.g., Computer Lab Fee"
+                    className="h-11 sm:h-10 bg-background border-border text-xs"
+                  />
                 </div>
               )}
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Rate Amount (BDT) *</Label>
-                <Input type="number" step="1" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})}
- placeholder="0"
- className="h-10 bg-background border-border font-mono text-xs font-bold"
- />
+                <Input
+                  type="number"
+                  step="1"
+                  value={form.amount}
+                  onChange={e => setForm({ ...form, amount: e.target.value })}
+                  placeholder="0"
+                  className="h-11 sm:h-10 bg-background border-border font-mono text-xs font-bold"
+                />
               </div>
 
-              <Button type="submit" disabled={submitting} className="w-full h-10 bg-primary text-primary-foreground text-xs " >
+              <Button type="submit" disabled={submitting} className="w-full min-h-[44px] sm:min-h-0 sm:h-10 bg-primary text-primary-foreground text-xs">
                 {submitting ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
                 Save Fee Configuration
               </Button>
@@ -240,16 +326,18 @@ export default function FeeStructurePage() {
         {/* Existing Classes Fee Breakdown */}
         <div className="lg:col-span-8 space-y-4">
           <Card className="border-border rounded-lg overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border py-3 px-5 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-sm font-bold text-foreground">Current Schedule of Fees</CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">Active rates for session {form.academic_year}</CardDescription>
+            <CardHeader className="bg-muted/30 border-b border-border py-3 px-4 sm:px-5 flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-sm font-bold text-foreground">Current Schedule of Fees</CardTitle>
+              <div className="flex items-center gap-2 shrink-0">
+                <Badge variant="secondary" className="text-xs font-mono">
+                  {form.academic_year}
+                </Badge>
+                <Badge variant="outline" className="bg-background text-xs font-semibold text-foreground">
+                  {Object.keys(grouped).length} Grades
+                </Badge>
               </div>
-              <Badge variant="outline" className="bg-background text-xs font-semibold text-foreground">
-                {Object.keys(grouped).length} Grades Configured
-              </Badge>
             </CardHeader>
-            <CardContent className="p-5">
+            <CardContent className="p-4 sm:p-5">
               {loading ? (
                 <div className="text-center py-12">
                   <Loader2 className="w-5 h-5 animate-spin mx-auto text-primary" />
@@ -268,19 +356,94 @@ export default function FeeStructurePage() {
                           {items.length} {items.length === 1 ? 'component' : 'components'}
                         </span>
                       </div>
-                      <div className="border border-border rounded-lg overflow-hidden">
+
+                      {/* Mobile Stacked Card View */}
+                      <div className="md:hidden divide-y divide-border border border-border rounded-lg overflow-hidden bg-card">
+                        {items.map(f => {
+                          const isEditing = editingId === f.id;
+                          const feeLabel = f.fee_type === 'other' && f.description
+                            ? `${f.description} Fee`
+                            : `${f.fee_type.replace('_', ' ')} Fee`;
+                          return (
+                            <div key={f.id} className="p-3.5 space-y-3">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="space-y-1.5 min-w-0">
+                                  <p className="font-semibold text-foreground text-sm capitalize truncate">{feeLabel}</p>
+                                  {renderFrequencyBadge(f.fee_type)}
+                                </div>
+                                {!isEditing && (
+                                  <span className="font-mono font-bold text-sm text-foreground tabular-nums shrink-0">
+                                    {formatTaka(f.amount)}
+                                  </span>
+                                )}
+                              </div>
+
+                              {isEditing ? (
+                                <div className="flex items-center gap-2">
+                                  <Input
+                                    type="number"
+                                    value={editAmount}
+                                    onChange={e => setEditAmount(e.target.value)}
+                                    className="flex-1 min-h-[44px] text-sm bg-background border-border font-mono font-bold px-3 text-right"
+                                    autoFocus
+                                  />
+                                  <Button
+                                    size="icon"
+                                    variant="default"
+                                    className="min-h-[44px] min-w-[44px] rounded-md shrink-0"
+                                    onClick={() => void handleSaveEdit(f.id)}
+                                    aria-label="Save rate"
+                                  >
+                                    <Check size={16} strokeWidth={2} />
+                                  </Button>
+                                  <Button
+                                    size="icon"
+                                    variant="outline"
+                                    className="min-h-[44px] min-w-[44px] rounded-md text-destructive shrink-0"
+                                    onClick={() => setEditingId(null)}
+                                    aria-label="Cancel editing"
+                                  >
+                                    <X size={16} strokeWidth={2} />
+                                  </Button>
+                                </div>
+                              ) : canManage ? (
+                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-[44px] text-xs gap-1.5"
+                                    onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" /> Edit Rate
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-[44px] text-xs gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                    onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
+                                  >
+                                    <Trash2 size={14} strokeWidth={1.8} /> Delete
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Desktop Table View */}
+                      <div className="hidden md:block border border-border rounded-lg overflow-hidden">
                         <Table>
                           <TableHeader>
                             <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
                               <TableHead>Fee Type</TableHead>
                               <TableHead>Frequency</TableHead>
-                              <TableHead className=" text-right">Amount</TableHead>
-                              <TableHead className=" text-right w-20">Actions</TableHead>
+                              <TableHead className="text-right">Amount</TableHead>
+                              <TableHead className="text-right w-20">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
                             {items.map(f => {
-                              const monthly = isMonthly(f.fee_type);
                               const isEditing = editingId === f.id;
                               return (
                                 <TableRow key={f.id} className="group border-border hover:bg-muted/30">
@@ -288,53 +451,54 @@ export default function FeeStructurePage() {
                                     {f.fee_type === 'other' && f.description ? f.description : f.fee_type.replace('_', ' ')} Fee
                                   </TableCell>
                                   <TableCell>
-                                    {monthly ? (
-                                      <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
-                                        <Calendar className="w-3 h-3" /> Monthly
-                                      </Badge>
-                                    ) : isPerExam(f.fee_type) ? (
-                                      <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
-                                        <ClipboardList className="w-3 h-3" /> Per Exam
-                                      </Badge>
-                                    ) : (
-                                      <Badge variant="outline" className="text-[10px] font-semibold gap-1 border-border">
-                                        <Calendar className="w-3 h-3" /> Yearly
-                                      </Badge>
-                                    )}
+                                    {renderFrequencyBadge(f.fee_type)}
                                   </TableCell>
                                   <TableCell className="text-right">
                                     {isEditing ? (
-                                      <Input type="number" value={editAmount} onChange={e => setEditAmount(e.target.value)}
- className="w-24 h-7 text-xs bg-background border-border font-mono font-bold px-2 text-right ml-auto"
- autoFocus
- />
+                                      <Input
+                                        type="number"
+                                        value={editAmount}
+                                        onChange={e => setEditAmount(e.target.value)}
+                                        className="w-24 h-7 text-xs bg-background border-border font-mono font-bold px-2 text-right ml-auto"
+                                        autoFocus
+                                      />
                                     ) : (
-                                      <span className="font-mono font-bold text-xs text-foreground">{formatTaka(f.amount)}</span>
+                                      <span className="font-mono font-bold text-xs text-foreground tabular-nums">{formatTaka(f.amount)}</span>
                                     )}
                                   </TableCell>
                                   <TableCell className="text-right">
                                     {isEditing ? (
                                       <div className="flex gap-1 justify-end">
-                                        <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md hover:bg-muted" onClick={() => handleSaveEdit(f.id)}>
+                                        <Button size="icon" variant="ghost" className="h-7 w-7 rounded-md hover:bg-muted" onClick={() => void handleSaveEdit(f.id)} aria-label="Save rate">
                                           <Check size={13} strokeWidth={2} />
                                         </Button>
-                                        <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md hover:bg-red-50 dark:hover:bg-red-950/40 text-red-500 hover:text-red-700" onClick={() => setEditingId(null)}>
-                                          <X size={13} strokeWidth={2} className="text-red-500" />
+                                        <Button size="icon" variant="ghost" className="h-7 w-7 rounded-md hover:bg-destructive/10 text-destructive" onClick={() => setEditingId(null)} aria-label="Cancel editing">
+                                          <X size={13} strokeWidth={2} className="transition-colors" />
                                         </Button>
                                       </div>
                                     ) : (
-                                      <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-                                        {(userRole === 'admin' || userRole === 'super_admin') && (
-                                          <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted" onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
- title="Edit Rate"
- >
+                                      <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                                        {canManage && (
+                                          <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+                                            onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
+                                            title="Edit Rate"
+                                            aria-label="Edit Rate"
+                                          >
                                             <Pencil className="w-3 h-3" />
                                           </Button>
                                         )}
-                                        {(userRole === 'admin' || userRole === 'super_admin') && (
-                                          <Button size="icon" variant="ghost" className="h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
- title="Delete Component"
- >
+                                        {canManage && (
+                                          <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                            onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
+                                            title="Delete Component"
+                                            aria-label="Delete Component"
+                                          >
                                             <Trash2 size={13} strokeWidth={1.8} />
                                           </Button>
                                         )}

@@ -1,21 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
-    Search,
-    Loader2,
-    X,
-    GraduationCap,
-    User,
-    School,
-    BookOpen,
-    ClipboardList,
-    Megaphone,
-    Briefcase,
-    ArrowRight,
-    CornerDownLeft,
+  Search,
+  GraduationCap,
+  User,
+  School,
+  BookOpen,
+  ClipboardList,
+  Megaphone,
+  Briefcase,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GlobalSearchHit } from "@/lib/global-search-types";
@@ -23,462 +19,408 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible } from "@/lib/rbac";
 import { NAV_GROUPS } from "@/config/navigation";
 import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  ActionSearchBar,
+  type Action,
+} from "@/components/ui/action-search-bar";
 
 const StudentProfileSheet = dynamic(
-    () => import("@/components/students/student-profile-sheet").then((m) => m.StudentProfileSheet),
-    { ssr: false }
+  () =>
+    import("@/components/students/student-profile-sheet").then(
+      (m) => m.StudentProfileSheet
+    ),
+  { ssr: false }
 );
 const TeacherProfileSheet = dynamic(
-    () => import("@/components/teachers/teacher-profile-sheet").then((m) => m.TeacherProfileSheet),
-    { ssr: false }
+  () =>
+    import("@/components/teachers/teacher-profile-sheet").then(
+      (m) => m.TeacherProfileSheet
+    ),
+  { ssr: false }
 );
 const StaffProfileSheet = dynamic(
-    () => import("@/components/staff/staff-profile-sheet").then((m) => m.StaffProfileSheet),
-    { ssr: false }
+  () =>
+    import("@/components/staff/staff-profile-sheet").then(
+      (m) => m.StaffProfileSheet
+    ),
+  { ssr: false }
 );
 
 const typeIcons = {
-    student: GraduationCap,
-    teacher: User,
-    staff: Briefcase,
-    class: School,
-    subject: BookOpen,
-    exam: ClipboardList,
-    notice: Megaphone,
+  student: GraduationCap,
+  teacher: User,
+  staff: Briefcase,
+  class: School,
+  subject: BookOpen,
+  exam: ClipboardList,
+  notice: Megaphone,
 } as const;
 
 const typeLabel: Record<GlobalSearchHit["type"], string> = {
-    student: "Student",
-    teacher: "Teacher",
-    staff: "Staff",
-    class: "Class",
-    subject: "Subject",
-    exam: "Exam",
-    notice: "Notice",
+  student: "Student",
+  teacher: "Teacher",
+  staff: "Staff",
+  class: "Class",
+  subject: "Subject",
+  exam: "Exam",
+  notice: "Notice",
 };
+
+interface QuickActionDef {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  icon: React.ReactNode;
+}
+
+const QUICK_ACTION_DEFS: QuickActionDef[] = [
+  {
+    id: "quick-enroll",
+    label: "Enroll New Student",
+    icon: <GraduationCap className="h-4 w-4" />,
+    description: "Admit a new student to academic roster",
+    href: "/students",
+  },
+  {
+    id: "quick-attendance",
+    label: "Take Daily Attendance",
+    icon: <BookOpen className="h-4 w-4" />,
+    description: "Mark student class attendance register",
+    href: "/attendance",
+  },
+  {
+    id: "quick-fee",
+    label: "Collect Tuition Fee",
+    icon: <ClipboardList className="h-4 w-4" />,
+    description: "Receive tuition and fee payment",
+    href: "/finance/tuition/collect",
+  },
+  {
+    id: "quick-marks",
+    label: "Marks & Tabulation",
+    icon: <School className="h-4 w-4" />,
+    description: "Enter subject marks and evaluate grades",
+    href: "/marks",
+  },
+];
 
 export const OPEN_COMMAND_PALETTE_EVENT = "open-command-palette";
 
 export function openCommandPalette() {
-    window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT));
-}
-
-interface PaletteAction {
-    key: string;
-    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-    label: string;
-    hint?: string;
-    group?: string;
-    run: () => void;
+  window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT));
 }
 
 export function CommandPalette() {
-    const router = useRouter();
-    const { role } = useUserRole();
+  const router = useRouter();
+  const { role } = useUserRole();
 
-    const [open, setOpen] = useState(false);
-    const [query, setQuery] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [hits, setHits] = useState<GlobalSearchHit[]>([]);
-    const [activeIndex, setActiveIndex] = useState(0);
-    const listRef = useRef<HTMLDivElement>(null);
-    const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [hits, setHits] = useState<GlobalSearchHit[]>([]);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
 
-    // Profile sheets
-    const [studentOpen, setStudentOpen] = useState(false);
-    const [studentId, setStudentId] = useState<string | null>(null);
-    const [teacherOpen, setTeacherOpen] = useState(false);
-    const [teacherId, setTeacherId] = useState<string | null>(null);
-    const [staffOpen, setStaffOpen] = useState(false);
-    const [staffId, setStaffId] = useState<string | null>(null);
+  const [studentOpen, setStudentOpen] = useState(false);
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [teacherOpen, setTeacherOpen] = useState(false);
+  const [teacherId, setTeacherId] = useState<string | null>(null);
+  const [staffOpen, setStaffOpen] = useState(false);
+  const [staffId, setStaffId] = useState<string | null>(null);
 
-    /* ── Open triggers ─────────────────────────────────────────── */
-    useEffect(() => {
-        const onCustom = () => setOpen(true);
-        window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onCustom);
-        return () => window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onCustom);
-    }, []);
+  useEffect(() => {
+    const onCustom = () => setOpen(true);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onCustom);
+    return () =>
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onCustom);
+  }, []);
 
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            const target = e.target as HTMLElement | null;
-            const isTyping =
-                target &&
-                (target.tagName === "INPUT" ||
-                    target.tagName === "TEXTAREA" ||
-                    target.tagName === "SELECT" ||
-                    target.isContentEditable);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
 
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-                e.preventDefault();
-                setOpen((prev) => !prev);
-                return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === "/" && !isTyping && !open) {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setQuery("");
+      setHits([]);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+
+    const trimmed = query.trim();
+    if (!open || !role || trimmed.length < 2) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    debounceRef.current = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (!res.ok) {
+          setHits([]);
+          return;
+        }
+        const data = (await res.json()) as { results?: GlobalSearchHit[] };
+        if (!controller.signal.aborted) {
+          setHits(data.results ?? []);
+        }
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setHits([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }, 200);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      controller.abort();
+    };
+  }, [query, open, role]);
+
+  const handleQueryChange = (nextQuery: string) => {
+    setQuery(nextQuery);
+    if (nextQuery.trim().length < 2) {
+      setHits([]);
+      setLoading(false);
+    }
+  };
+
+  const quickActions = useMemo<Action[]>(() => {
+    if (!role) return [];
+    return QUICK_ACTION_DEFS.filter((def) =>
+      isNavItemVisible(role, def.href)
+    ).map((def) => ({
+      id: def.id,
+      label: def.label,
+      icon: def.icon,
+      description: def.description,
+      group: "Quick Actions",
+      onClick: () => {
+        handleOpenChange(false);
+        router.push(def.href);
+      },
+    }));
+  }, [role, router]);
+
+  const navActions = useMemo<Action[]>(() => {
+    if (!role) return [];
+    const items: Action[] = [];
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (!isNavItemVisible(role, item.href)) continue;
+        const Icon = item.icon;
+        items.push({
+          id: `nav-${item.href}`,
+          label: item.title,
+          icon: <Icon className="h-4 w-4" strokeWidth={1.75} />,
+          description:
+            group.label.charAt(0) + group.label.slice(1).toLowerCase(),
+          group: group.label,
+          onClick: () => {
+            handleOpenChange(false);
+            router.push(item.href);
+          },
+        });
+      }
+    }
+    return items;
+  }, [role, router]);
+
+  const hitActions = useMemo<Action[]>(
+    () =>
+      hits.map((hit) => {
+        const HitIcon = typeIcons[hit.type] || School;
+        return {
+          id: `${hit.type}-${hit.id}`,
+          label: hit.title,
+          icon: <HitIcon className="h-4 w-4" strokeWidth={1.75} />,
+          description: hit.subtitle || typeLabel[hit.type],
+          group: "Search Results",
+          onClick: () => {
+            if (hit.type === "student") {
+              setStudentId(hit.id);
+              setStudentOpen(true);
+              handleOpenChange(false);
+            } else if (hit.type === "teacher") {
+              setTeacherId(hit.id);
+              setTeacherOpen(true);
+              handleOpenChange(false);
+            } else if (hit.type === "staff") {
+              setStaffId(hit.id);
+              setStaffOpen(true);
+              handleOpenChange(false);
+            } else {
+              handleOpenChange(false);
+              router.push(hit.href);
             }
-            if (e.key === "/" && !isTyping && !open) {
-                e.preventDefault();
-                setOpen(true);
-            }
+          },
         };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [open]);
+      }),
+    [hits, router]
+  );
 
-    /* ── Reset on close ────────────────────────────────────────── */
-    useEffect(() => {
-        if (!open) {
-            setQuery("");
-            setHits([]);
-            setActiveIndex(0);
-        }
-    }, [open]);
+  // Filter local navigation matches cleanly while preserving EVERY server hit verbatim
+  // so phone/ID/roll search results returned by `/api/search` are never stripped out.
+  const combinedActions = useMemo<Action[]>(() => {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) {
+      return [...quickActions, ...navActions];
+    }
 
-    /* ── Role-aware navigation entries ─────────────────────────── */
-    const navItems = useMemo(() => {
-        const items: PaletteAction[] = [];
- for (const group of NAV_GROUPS) {
-            for (const item of group.items) {
-                if (role && !isNavItemVisible(role, item.href)) continue;
-                const Icon = item.icon;
-                items.push({
-                    key: `nav-${item.href}`,
-                    icon: Icon,
-                    label: item.title,
-                    hint: group.label.charAt(0) + group.label.slice(1).toLowerCase(),
-                    group: group.label,
-                    run: () => router.push(item.href),
-                });
-            }
-        }
-        return items;
-    }, [role, router]);
+    const matchingNav = navActions.filter((action) => {
+      const hay =
+        `${action.label} ${action.description || ""} ${action.group || ""}`.toLowerCase();
+      return hay.includes(trimmed);
+    });
 
-    /* ── Search hits → actions ─────────────────────────────────── */
-    const hitActions = useMemo<PaletteAction[]>(
-        () =>
-            hits.map((hit) => ({
-                key: `${hit.type}-${hit.id}`,
-                icon: typeIcons[hit.type],
-                label: hit.title,
-                hint: typeLabel[hit.type] + (hit.subtitle ? ` · ${hit.subtitle}` : ""),
-                group: "Results",
-                run: () => {
-                    if (hit.type === "student") {
-                        setStudentId(hit.id);
-                        setStudentOpen(true);
-                        setOpen(false);
-                    } else if (hit.type === "teacher") {
-                        setTeacherId(hit.id);
-                        setTeacherOpen(true);
-                        setOpen(false);
-                    } else if (hit.type === "staff") {
-                        setStaffId(hit.id);
-                        setStaffOpen(true);
-                        setOpen(false);
-                    } else {
-                        setOpen(false);
-                        router.push(hit.href);
-                    }
-                },
-            })),
-        [hits, router]
-    );
+    return [...hitActions, ...matchingNav];
+  }, [query, quickActions, hitActions, navActions]);
 
-    /* ── Visible actions ───────────────────────────────────────── */
-    const q = query.trim().toLowerCase();
-    const visibleActions = useMemo<PaletteAction[]>(() => {
-        if (!q) return navItems;
-        const navMatches = navItems.filter(
-            (item) =>
-                item.label.toLowerCase().includes(q) ||
-                (item.hint ?? "").toLowerCase().includes(q)
-        );
-        return [...navMatches, ...hitActions];
-    }, [q, navItems, hitActions]);
+  return (
+    <>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent
+          showCloseButton={false}
+          className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl overflow-hidden border border-border rounded-2xl shadow-[var(--shadow-modal)] bg-card"
+          aria-describedby={undefined}
+        >
+          <DialogHeader className="sr-only">
+            <DialogTitle>Command Palette</DialogTitle>
+            <DialogDescription>
+              Search modules, students, teachers, staff, and records.
+            </DialogDescription>
+          </DialogHeader>
 
-    /* ── Grouped rendering order ───────────────────────────────── */
-    const groups = useMemo(() => {
-        const out: { label: string; actions: PaletteAction[] }[] = [];
-        for (const action of visibleActions) {
-            const label = q ? (action.group ?? "Results") : (action.group ?? "Navigate");
-            const existing = out.find((g) => g.label === label);
-            if (existing) existing.actions.push(action);
-            else out.push({ label, actions: [action] });
-        }
-        return out;
-    }, [visibleActions, q]);
+          <ActionSearchBar
+            embedded
+            autoFocus
+            disableClientFilter
+            query={query}
+            onQueryChange={handleQueryChange}
+            loading={loading}
+            onClose={() => handleOpenChange(false)}
+            actions={combinedActions}
+            placeholder="Search commands, students, roll, ID, modules..."
+            emptyMessage={`No records found for "${query}"`}
+          />
+        </DialogContent>
+      </Dialog>
 
-    /* ── Reset active index when list changes ──────────────────── */
-    useEffect(() => {
-        setActiveIndex(0);
-    }, [query]);
-
-    useEffect(() => {
-        if (activeIndex >= visibleActions.length) setActiveIndex(0);
-    }, [visibleActions.length, activeIndex]);
-
-    /* ── Debounced entity search against /api/search ───────────── */
-    useEffect(() => {
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        const trimmed = query.trim();
-        if (trimmed.length < 2) {
-            setHits([]);
-            setLoading(false);
-            return;
-        }
-        setLoading(true);
-        debounceRef.current = setTimeout(async () => {
-            try {
-                const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
-                if (!res.ok) {
-                    setHits([]);
-                    return;
-                }
-                const data = (await res.json()) as { results?: GlobalSearchHit[] };
-                setHits(data.results ?? []);
-            } catch {
-                setHits([]);
-            } finally {
-                setLoading(false);
-            }
-        }, 200);
-        return () => {
-            if (debounceRef.current) clearTimeout(debounceRef.current);
-        };
-    }, [query]);
-
-    /* ── Keyboard navigation ───────────────────────────────────── */
-    const moveActive = useCallback(
-        (delta: 1 | -1) => {
-            setActiveIndex((prev) => {
-                if (visibleActions.length === 0) return 0;
-                const next = (prev + delta + visibleActions.length) % visibleActions.length;
-                return next;
-            });
-        },
-        [visibleActions.length]
-    );
-
-    useEffect(() => {
-        if (!open) return;
-        const el = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
-        el?.scrollIntoView({ block: "nearest" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeIndex]);
-
-    const onKeyDown = useCallback(
-        (e: React.KeyboardEvent) => {
-            if (e.key === "ArrowDown") {
-                e.preventDefault();
-                moveActive(1);
-            } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                moveActive(-1);
-            } else if (e.key === "Enter") {
-                e.preventDefault();
-                const action = visibleActions[activeIndex];
-                if (action) action.run();
-            }
-        },
-        [moveActive, visibleActions, activeIndex]
-    );
-
-    let flatIndex = -1;
-
-    return (
-        <>
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent showCloseButton={false} className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl overflow-hidden" aria-describedby={undefined} >
-                    <DialogHeader className="sr-only">
-                        <DialogTitle>Command palette</DialogTitle>
-                        <DialogDescription>
-                            Search modules, students, teachers, and records.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {/* Input row */}
-                    <div className="flex items-center gap-2.5 border-b border-border px-4">
-                        <Search className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden />
-                        <input
-                            role="combobox"
-                            aria-autocomplete="list"
-                            aria-expanded
-                            aria-controls="command-palette-list"
-                            aria-label="Search and jump to"
-                            autoFocus
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            onKeyDown={onKeyDown}
-                            placeholder="Search modules, students, staff…"
-                            autoComplete="off"
-                            spellCheck={false}
-                            className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                        />
-                        {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />}
-                        {!loading && (
-                            <button
-                                type="button"
-                                onClick={() => setOpen(false)}
-                                title="Close"
-                                aria-label="Close search"
-                                className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        )}
-                    </div>
-
-                    {/* Results */}
-                    <div
-                        ref={listRef}
-                        id="command-palette-list"
-                        role="listbox"
-                        aria-label="Command results"
-                        className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain thin-scrollbar p-2"
-                    >
-                        {visibleActions.length === 0 && !loading && (
-                            <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                                <div className="rounded-full bg-muted p-3">
-                                    <Search className="h-5 w-5 text-muted-foreground" aria-hidden />
-                                </div>
-                                <p className="text-sm font-medium text-foreground">No matches</p>
-                                <p className="text-xs text-muted-foreground max-w-[220px]">
-                                    Try a different name, roll number, or module title.
-                                </p>
-                            </div>
-                        )}
-
-                        {groups.map((group) => (
-                            <div key={group.label} className="mb-1 last:mb-0">
-                                <p className="px-2 pt-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                    {group.label}
-                                </p>
-                                <ul role="presentation">
-                                    {group.actions.map((action) => {
-                                        flatIndex += 1;
-                                        const index = flatIndex;
-                                        const isActive = index === activeIndex;
-                                        const Icon = action.icon;
-                                        return (
-                                            <li key={action.key}>
-                                                <button
-                                                    type="button"
-                                                    role="option"
-                                                    aria-selected={isActive}
-                                                    data-active={isActive || undefined}
-                                                    onMouseMove={() => setActiveIndex(index)}
-                                                    onClick={() => action.run()}
-                                                    className={cn(
-                                                        "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150",
-                                                        isActive ? "bg-primary/10" : "hover:bg-muted/70"
-                                                    )}
-                                                >
-                                                    <span
-                                                        className={cn(
-                                                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border",
-                                                            isActive
-                                                                ? "border-primary/25 bg-primary/10 text-primary"
-                                                                : "border-border/60 bg-muted/50 text-muted-foreground"
-                                                        )}
-                                                    >
-                                                        <Icon className="h-4 w-4" strokeWidth={1.8} />
-                                                    </span>
-                                                    <span className="min-w-0 flex-1">
-                                                        <span className={cn("block truncate text-sm", isActive ? "font-medium text-foreground" : "text-foreground/90")}>
-                                                            {action.label}
-                                                        </span>
-                                                        {action.hint && (
-                                                            <span className="block truncate text-[11px] text-muted-foreground">
-                                                                {action.hint}
-                                                            </span>
-                                                        )}
-                                                    </span>
-                                                    {isActive ? (
-                                                        <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                                                    ) : (
-                                                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-transparent" aria-hidden />
-                                                    )}
-                                                </button>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </div>
-                        ))}
-                    </div>
-                </DialogContent>
-            </Dialog>
-
-            {/* Entity profile overlays */}
-            <StudentProfileSheet
-                open={studentOpen}
-                onOpenChange={(o) => {
-                    setStudentOpen(o);
-                    if (!o) setStudentId(null);
-                }}
-                studentId={studentId}
-                onRequestEdit={() => router.push("/students")}
-                onRequestTransfer={() => router.push("/students")}
-                onRequestDelete={() => router.push("/students")}
-            />
-            <TeacherProfileSheet
-                open={teacherOpen}
-                onOpenChange={(o) => {
-                    setTeacherOpen(o);
-                    if (!o) setTeacherId(null);
-                }}
-                teacherId={teacherId}
-            />
-            <StaffProfileSheet
-                open={staffOpen}
-                onOpenChange={(o) => {
-                    setStaffOpen(o);
-                    if (!o) setStaffId(null);
-                }}
-                staffId={staffId}
-            />
-        </>
-    );
+      <StudentProfileSheet
+        open={studentOpen}
+        onOpenChange={(o) => {
+          setStudentOpen(o);
+          if (!o) setStudentId(null);
+        }}
+        studentId={studentId}
+        onRequestEdit={(student) => {
+          setStudentOpen(false);
+          router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
+        }}
+        onRequestTransfer={(student) => {
+          setStudentOpen(false);
+          router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
+        }}
+        onRequestDelete={(student) => {
+          setStudentOpen(false);
+          router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
+        }}
+      />
+      <TeacherProfileSheet
+        open={teacherOpen}
+        onOpenChange={(o) => {
+          setTeacherOpen(o);
+          if (!o) setTeacherId(null);
+        }}
+        teacherId={teacherId}
+      />
+      <StaffProfileSheet
+        open={staffOpen}
+        onOpenChange={(o) => {
+          setStaffOpen(o);
+          if (!o) setStaffId(null);
+        }}
+        staffId={staffId}
+      />
+    </>
+  );
 }
 
-/** Desktop trigger — input-styled button for the top bar. */
 export function SearchTrigger({ className }: { className?: string }) {
-    return (
-        <button
-            type="button"
-            onClick={openCommandPalette}
-            aria-label="Search"
-            className={cn(
-                "flex h-[40px] w-64 xl:w-80 max-w-[320px] items-center gap-2 rounded-[6px] border border-[#CFC9BC] bg-white px-3 text-[14px] text-[#66706B]",
-                "transition-colors hover:border-[#1C2321] hover:text-[#1C2321]",
-                "focus:outline-none focus:border-[#155E47] focus-visible:outline-none focus-visible:border-[#155E47]",
-                className
-            )}
-        >
-            <Search className="h-4 w-4 shrink-0 text-[#66706B]" aria-hidden />
-            <span className="truncate">Search records...</span>
-            <kbd className="ml-auto hidden xl:inline-block select-none rounded-[4px] border border-[#E3DFD6] bg-[#F1EEE7] px-1.5 py-0.5 text-[11px] font-mono text-[#66706B]">
-                Ctrl K
-            </kbd>
-        </button>
-    );
+  return (
+    <button
+      type="button"
+      onClick={openCommandPalette}
+      aria-label="Search commands and records"
+      className={cn(
+        "flex h-9 w-56 xl:w-72 items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-[13px] text-text-muted",
+        "transition-colors hover:border-border-strong hover:text-foreground hover:bg-surface-hover",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+        className
+      )}
+    >
+      <Search className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+      <span className="truncate">Search records &amp; commands...</span>
+      <kbd className="ml-auto hidden xl:inline-flex items-center gap-0.5 select-none rounded border border-border bg-surface-sunken px-1.5 py-0.5 text-[10px] font-mono text-text-muted">
+        ⌘K
+      </kbd>
+    </button>
+  );
 }
 
-/** Mobile trigger — compact icon button. */
 export function MobileSearchTrigger() {
-    return (
-        <button
-            type="button"
-            onClick={openCommandPalette}
-            aria-label="Search"
-            className="flex h-[40px] w-[40px] items-center justify-center rounded-[6px] text-[#66706B] transition-colors hover:bg-[#F1EEE7] hover:text-[#1C2321] focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#155E47]"
-        >
-            <Search size={18} strokeWidth={1.8} aria-hidden />
-        </button>
-    );
+  return (
+    <button
+      type="button"
+      onClick={openCommandPalette}
+      aria-label="Search commands and records"
+      className="flex size-9.5 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer shrink-0"
+    >
+      <Search size={17} strokeWidth={1.8} aria-hidden="true" />
+    </button>
+  );
 }

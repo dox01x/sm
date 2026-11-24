@@ -16,9 +16,30 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/page-header";
-import { UserCog, Plus, Trash2, CheckCircle, XCircle } from "lucide-react";
+import { UserCog, Plus, Trash2, CheckCircle, XCircle, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+
+interface RoutineSlotRow {
+    id: string;
+    day_of_week: number;
+    start_time: string;
+    end_time: string;
+    classes: { name: string } | { name: string }[] | null;
+    sections: { name: string } | { name: string }[] | null;
+    subjects: { name: string } | { name: string }[] | null;
+}
+
+interface ClassToCoverItem {
+    date: string;
+    routine: RoutineSlotRow;
+}
+
+function getNamedRelation(rel: { name: string } | { name: string }[] | null | undefined, fallback: string): string {
+    if (!rel) return fallback;
+    if (Array.isArray(rel)) return rel[0]?.name || fallback;
+    return rel.name || fallback;
+}
 
 export default function TeacherShiftPage() {
     const supabase = useMemo(() => createClient(), []);
@@ -48,8 +69,7 @@ export default function TeacherShiftPage() {
         reason: "",
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [classesToCover, setClassesToCover] = useState<any[]>([]);
+    const [classesToCover, setClassesToCover] = useState<ClassToCoverItem[]>([]);
     const [proxyAssignments, setProxyAssignments] = useState<Record<string, string>>({}); // "date_routineId" -> proxyTeacherId
     const [deleteShiftConfirm, setDeleteShiftConfirm] = useState<{ open: boolean; id: string | null; loading: boolean }>({
         open: false,
@@ -92,14 +112,13 @@ export default function TeacherShiftPage() {
                     .in("day_of_week", daysToFetch);
 
                 if (data) {
-                    const cover = [];
+                    const typedData = data as RoutineSlotRow[];
+                    const cover: ClassToCoverItem[] = [];
                     for (const d of dates) {
                         const day = dateToSchoolDay(d);
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        const routinesForDay = data.filter((r: any) => r.day_of_week === day);
+                        const routinesForDay = typedData.filter((r) => r.day_of_week === day);
                         const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        for (const r of (routinesForDay as any[])) {
+                        for (const r of routinesForDay) {
                             cover.push({
                                 date: dateStr,
                                 routine: r,
@@ -109,7 +128,7 @@ export default function TeacherShiftPage() {
                     setClassesToCover(cover);
                 }
             };
-            fetchRoutines();
+            void fetchRoutines();
         } else {
             setClassesToCover([]);
         }
@@ -230,22 +249,22 @@ export default function TeacherShiftPage() {
         }
     };
 
-    const dutyTypeBadge = (type: string) => {
-        const map: Record<string, string> = {
-            regular: "bg-muted text-muted-foreground border-0 rounded-md font-medium",
-            exam_duty: "bg-muted text-foreground border-0 rounded-md font-medium",
-            extra: "bg-muted text-foreground border-0 rounded-md font-medium",
+    const dutyTypeVariant = (type: string): "secondary" | "default" | "info" => {
+        const map: Record<string, "secondary" | "default" | "info"> = {
+            regular: "secondary",
+            exam_duty: "info",
+            extra: "default",
         };
-        return map[type] || "";
+        return map[type] || "secondary";
     };
 
-    const statusBadge = (status: string) => {
-        const map: Record<string, string> = {
-            pending: "bg-muted text-muted-foreground border-0 rounded-md font-medium",
-            approved: "bg-primary text-primary-foreground border-0 rounded-md font-medium",
-            rejected: "bg-muted text-muted-foreground line-through border-0 rounded-md font-medium",
+    const statusVariant = (status: string): "warning" | "success" | "destructive" | "secondary" => {
+        const map: Record<string, "warning" | "success" | "destructive"> = {
+            pending: "warning",
+            approved: "success",
+            rejected: "destructive",
         };
-        return map[status] || "";
+        return map[status] || "secondary";
     };
 
     if (loading) {
@@ -262,21 +281,26 @@ export default function TeacherShiftPage() {
             <PageHeader
                 icon={UserCog}
                 title="Teacher Shift Management"
-                subtitle="Manage duty rosters and handle leave requests."
             />
 
-            <Tabs defaultValue="shifts">
-                <TabsList className="bg-muted border-0 rounded-lg p-1 mb-4">
-                    <TabsTrigger value="shifts" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">Duty Roster</TabsTrigger>
-                    <TabsTrigger value="leaves" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none">
-                        Leave Requests
-                        {leaveRequests.filter((l) => l.status === "pending").length > 0 && (
-                            <Badge variant="secondary" className="ml-1.5 h-5 px-1.5 text-[10px] bg-muted text-foreground border-0">
-                                {leaveRequests.filter((l) => l.status === "pending").length}
-                            </Badge>
-                        )}
-                    </TabsTrigger>
-                </TabsList>
+            <Tabs defaultValue="shifts" className="space-y-6">
+                <div className="w-full overflow-x-auto no-scrollbar">
+                    <TabsList className="w-max md:w-full justify-start">
+                        <TabsTrigger value="shifts" className="gap-2">
+                            <Calendar className="h-4 w-4" strokeWidth={1.5} />
+                            Duty Roster
+                        </TabsTrigger>
+                        <TabsTrigger value="leaves" className="gap-2">
+                            <Clock className="h-4 w-4" strokeWidth={1.5} />
+                            Leave Requests
+                            {leaveRequests.filter((l) => l.status === "pending").length > 0 && (
+                                <Badge variant="secondary" className="ml-1.5 h-5 px-1.5 text-[10px] bg-primary/10 text-primary border-0 font-mono">
+                                    {leaveRequests.filter((l) => l.status === "pending").length}
+                                </Badge>
+                            )}
+                        </TabsTrigger>
+                    </TabsList>
+                </div>
 
                 <TabsContent value="shifts" className="space-y-4">
                     <div className="flex justify-end">
@@ -284,14 +308,14 @@ export default function TeacherShiftPage() {
  setShiftForm({ id: "", teacher_id: "", shift_date: "", start_time: "08:00", end_time: "14:00", duty_type: "regular", notes: "" });
  setShiftDialogOpen(true);
  }}>
-                            <Plus size={16} strokeWidth={1.2} className=" mr-1" /> Add Shift
+                            <Plus size={16} strokeWidth={1.75} className=" mr-1" /> Add Shift
                         </Button>
                     </div>
 
                     {shifts.length === 0 ? (
                         <Card className="border-dashed border-2 border-border bg-transparent shadow-none">
                             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                                <UserCog className="h-12 w-12 text-muted-foreground/40 mb-4" strokeWidth={1.2} />
+                                <UserCog className="h-12 w-12 text-muted-foreground/40 mb-4" strokeWidth={1.75} />
                                 <h3 className="font-semibold text-lg text-foreground mb-1">No Shifts Assigned</h3>
                                 <p className="text-sm text-muted-foreground max-w-sm">Click &quot;Add Shift&quot; to assign a duty shift to a teacher.</p>
                             </CardContent>
@@ -325,12 +349,12 @@ export default function TeacherShiftPage() {
                                                     <TableCell>{s.shift_date}</TableCell>
                                                     <TableCell className="text-muted-foreground">{s.start_time} — {s.end_time}</TableCell>
                                                     <TableCell>
-                                                        <Badge className={dutyTypeBadge(s.duty_type)}>{s.duty_type.replace("_", " ")}</Badge>
+                                                        <Badge variant={dutyTypeVariant(s.duty_type)} className="capitalize">{s.duty_type.replace("_", " ")}</Badge>
                                                     </TableCell>
                                                     <TableCell className="text-muted-foreground text-sm max-w-[150px] truncate">{s.notes || "—"}</TableCell>
                                                     <TableCell>
-                                                        <Button size="icon" variant="ghost" className="h-8 w-8 hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-colors" onClick={() => setDeleteShiftConfirm({ open: true, id: s.id, loading: false })} aria-label="Delete Shift">
-                                                            <Trash2 size={16} strokeWidth={1.2} />
+                                                        <Button size="icon-xs" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors" onClick={() => setDeleteShiftConfirm({ open: true, id: s.id, loading: false })} aria-label="Delete Shift">
+                                                            <Trash2 size={14} strokeWidth={1.75} />
                                                         </Button>
                                                     </TableCell>
                                                 </TableRow>
@@ -350,14 +374,14 @@ export default function TeacherShiftPage() {
  setProxyAssignments({});
  setLeaveDialogOpen(true);
  }}>
-                            <Plus size={16} strokeWidth={1.2} className=" mr-1" /> Request Leave
+                            <Plus size={16} strokeWidth={1.75} className=" mr-1" /> Request Leave
                         </Button>
                     </div>
 
                     {leaveRequests.length === 0 ? (
                         <Card className="border-dashed border-2 border-border bg-transparent shadow-none">
                             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                                <UserCog className="h-12 w-12 text-muted-foreground/40 mb-4" strokeWidth={1.2} />
+                                <UserCog className="h-12 w-12 text-muted-foreground/40 mb-4" strokeWidth={1.75} />
                                 <h3 className="font-semibold text-lg text-foreground mb-1">No Leave Requests</h3>
                                 <p className="text-sm text-muted-foreground max-w-sm">No leave requests have been submitted.</p>
                             </CardContent>
@@ -385,16 +409,16 @@ export default function TeacherShiftPage() {
                                                     <TableCell>{l.end_date}</TableCell>
                                                     <TableCell className="text-muted-foreground text-sm max-w-[200px] truncate">{l.reason || "—"}</TableCell>
                                                     <TableCell>
-                                                        <Badge className={statusBadge(l.status)}>{l.status}</Badge>
+                                                        <Badge variant={statusVariant(l.status)} className="capitalize">{l.status}</Badge>
                                                     </TableCell>
                                                     <TableCell>
                                                         {l.status === "pending" && (
                                                             <div className="flex items-center gap-1">
-                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700" onClick={() => handleLeaveAction(l.id, "approved")}>
+                                                                <Button size="icon-xs" variant="ghost" className="text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700" onClick={() => handleLeaveAction(l.id, "approved")}>
                                                                     <CheckCircle className="h-4 w-4 text-emerald-600" strokeWidth={1.5} />
                                                                 </Button>
-                                                                <Button size="icon" variant="ghost" className="h-8 w-8 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700" onClick={() => handleLeaveAction(l.id, "rejected")}>
-                                                                    <XCircle className="h-4 w-4 text-red-500" strokeWidth={1.5} />
+                                                                <Button size="icon-xs" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleLeaveAction(l.id, "rejected")}>
+                                                                    <XCircle className="h-4 w-4 transition-colors" strokeWidth={1.5} />
                                                                 </Button>
                                                             </div>
                                                         )}
@@ -494,10 +518,8 @@ export default function TeacherShiftPage() {
                                 <Label className="text-sm font-semibold text-foreground mb-1">Proxy Assignments</Label>
                                 {classesToCover.map((c, i) => {
                                     const key = `${c.date}_${c.routine.id}`;
-                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                    const classItem = (c.routine.classes as any)?.name || "Class";
-                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                    const subjectItem = (c.routine.subjects as any)?.name || "Subject";
+                                    const classItem = getNamedRelation(c.routine.classes, "Class");
+                                    const subjectItem = getNamedRelation(c.routine.subjects, "Subject");
                                     return (
                                         <div key={i} className="flex flex-col gap-2 p-3 rounded-lg bg-muted/50 border-0">
                                             <div className="flex justify-between items-center text-xs text-muted-foreground font-medium">

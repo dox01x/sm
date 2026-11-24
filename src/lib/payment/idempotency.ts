@@ -3,7 +3,8 @@
  * Universal Implementation (Compatible with Browser, Node.js, Edge, and Turbopack)
  */
 
-import { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
 
 export interface IdempotencyCheckResult {
   isDuplicate: boolean;
@@ -65,7 +66,7 @@ const memoryIdempotencyStore = new Map<
  * Checks and acquires an idempotency lock for a mutation request.
  */
 export async function acquireIdempotencyLock(
-  supabase: SupabaseClient | null,
+  supabase: SupabaseClient<Database> | null,
   key: string,
   scope: string,
   payload: unknown,
@@ -112,10 +113,9 @@ export async function acquireIdempotencyLock(
 
   try {
     // 1. Check if key already exists
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existingRecord, error: selectErr } = await (supabase as any)
+    const { data: existingRecord, error: selectErr } = await supabase
       .from("payment_idempotency_keys")
-      .select("*")
+      .select("key, request_hash, status, locked_at, response_status, response_body")
       .eq("key", trimmedKey)
       .maybeSingle();
 
@@ -156,8 +156,7 @@ export async function acquireIdempotencyLock(
     // 2. Atomically acquire the lock.
     // ignoreDuplicates makes the upsert a no-op if the key already exists
     // (PK conflict) — 0 inserted rows means another request holds the lock.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: insertedRows, error: insertErr } = await (supabase as any)
+    const { data: insertedRows, error: insertErr } = await supabase
       .from("payment_idempotency_keys")
       .upsert(
         {
@@ -186,10 +185,9 @@ export async function acquireIdempotencyLock(
     if (!insertedRows || insertedRows.length === 0) {
       // Key already exists — it was created between our first check and the
       // insert, OR it is a stale lock we intended to recover. Re-read and decide.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: record } = await (supabase as any)
+      const { data: record } = await supabase
         .from("payment_idempotency_keys")
-        .select("*")
+        .select("key, request_hash, status, locked_at, response_status, response_body")
         .eq("key", trimmedKey)
         .maybeSingle();
 
@@ -224,8 +222,7 @@ export async function acquireIdempotencyLock(
       }
 
       // Attempt to steal a stale (>60s) PROCESSING or FAILED lock.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: stolenRows } = await (supabase as any)
+      const { data: stolenRows } = await supabase
         .from("payment_idempotency_keys")
         .update({ status: "PROCESSING", locked_at: new Date().toISOString() })
         .eq("key", trimmedKey)
@@ -245,8 +242,7 @@ export async function acquireIdempotencyLock(
     }
 
     return { isDuplicate: false, inProgress: false };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Idempotency lock error:", err);
     // Fail closed on unexpected errors as well.
     return {
@@ -261,7 +257,7 @@ export async function acquireIdempotencyLock(
  * Finalizes the idempotency lock by storing the response status and body.
  */
 export async function completeIdempotencyLock(
-  supabase: SupabaseClient | null,
+  supabase: SupabaseClient<Database> | null,
   key: string,
   statusCode: number,
   responseBody: unknown
@@ -281,13 +277,12 @@ export async function completeIdempotencyLock(
 
   try {
     const isSuccess = statusCode >= 200 && statusCode < 300;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any)
+    await supabase
       .from("payment_idempotency_keys")
       .update({
         status: isSuccess ? "COMPLETED" : "FAILED",
         response_status: statusCode,
-        response_body: responseBody,
+        response_body: responseBody as Database["public"]["Tables"]["payment_idempotency_keys"]["Update"]["response_body"],
         updated_at: new Date().toISOString(),
       })
       .eq("key", trimmedKey);
@@ -300,7 +295,7 @@ export async function completeIdempotencyLock(
  * Releases or clears an idempotency lock on failure.
  */
 export async function releaseIdempotencyLock(
-  supabase: SupabaseClient | null,
+  supabase: SupabaseClient<Database> | null,
   key: string
 ): Promise<void> {
   if (!key) return;
@@ -312,8 +307,7 @@ export async function releaseIdempotencyLock(
   }
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any)
+    await supabase
       .from("payment_idempotency_keys")
       .delete()
       .eq("key", trimmedKey);

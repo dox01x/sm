@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { GradingRule } from "@/lib/database.types";
 import { ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,19 +27,19 @@ interface GradingTabProps {
 const getGradeBadgeColor = (grade: string) => {
     switch (grade.toUpperCase()) {
         case "A+":
-            return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
+            return "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]";
         case "A":
-            return "bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/30";
+            return "bg-[var(--primary-tint)] text-[var(--accent-foreground)] border-primary/25";
         case "A-":
-            return "bg-teal-500/15 text-teal-700 dark:text-teal-400 border-teal-500/30";
+            return "bg-[var(--info-bg)] text-[var(--info-text)] border-[var(--info-border)]";
         case "B":
-            return "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30";
+            return "bg-secondary text-secondary-foreground border-border";
         case "C":
-            return "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
+            return "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]";
         case "D":
-            return "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
+            return "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]";
         case "F":
-            return "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30 font-bold";
+            return "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] font-semibold";
         default:
             return "bg-muted text-muted-foreground border-border";
     }
@@ -47,6 +48,7 @@ const getGradeBadgeColor = (grade: string) => {
 export function GradingTab({ gradingRules, loading, supabase, onRefresh }: GradingTabProps) {
     const [categoryFilter, setCategoryFilter] = useState<string>("all");
     const [searchQuery, setSearchQuery] = useState<string>("");
+    const debouncedSearch = useDebounce(searchQuery, 300);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingGrade, setEditingGrade] = useState<GradingRule | null>(null);
     const [form, setForm] = useState({
@@ -64,26 +66,35 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
         title: string;
         description: string;
         onConfirm: () => void;
-    }>({ open: false, title: "", description: "", onConfirm: () => {} });
+    }>({ open: false, title: "", description: "", onConfirm: () => { } });
+
+    const dedupedGradingRules = useMemo(() => {
+        const seen = new Set<string>();
+        return gradingRules.filter((rule) => {
+            const key = `${rule.marks_category}::${rule.grade.trim().toUpperCase()}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [gradingRules]);
 
     // Distinct categories in the system
     const availableCategories = useMemo(() => {
         const set = new Set<number>([100, 75, 50, 25]);
-        gradingRules.forEach((r) => set.add(r.marks_category));
+        dedupedGradingRules.forEach((r) => set.add(r.marks_category));
         return Array.from(set).sort((a, b) => b - a);
-    }, [gradingRules]);
+    }, [dedupedGradingRules]);
 
     // Filtered rules
     const filteredRules = useMemo(() => {
-        return gradingRules.filter((r) => {
+        const q = debouncedSearch.trim().toLowerCase();
+        return dedupedGradingRules.filter((r) => {
             const matchesCat =
                 categoryFilter === "all" ? true : r.marks_category.toString() === categoryFilter;
-            const matchesSearch = searchQuery
-                ? r.grade.toLowerCase().includes(searchQuery.toLowerCase())
-                : true;
+            const matchesSearch = q ? r.grade.toLowerCase().includes(q) : true;
             return matchesCat && matchesSearch;
         });
-    }, [gradingRules, categoryFilter, searchQuery]);
+    }, [dedupedGradingRules, categoryFilter, debouncedSearch]);
 
     // Validation logic
     const validateForm = () => {
@@ -110,7 +121,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
         }
 
         // Check range overlap with existing rules in the same category
-        const conflictingRule = gradingRules.find((r) => {
+        const conflictingRule = dedupedGradingRules.find((r) => {
             if (r.id === editingGrade?.id) return false;
             if (r.marks_category !== form.marks_category) return false;
             // Overlap condition: !(max1 < min2 || min1 > max2)
@@ -192,8 +203,10 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                 "All custom grading rules will be replaced with standard 100, 75, 50, and 25-mark NCTB scale rules (A+: 80-100%, A: 70-79%, A-: 60-69%, B: 50-59%, C: 40-49%, D: 33-39%, F: <33%).",
             onConfirm: async () => {
                 try {
-                    await supabase.from("grading_rules").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-                    await supabase.from("grading_rules").insert(ALL_DEFAULT_GRADING);
+                    const { error: deleteErr } = await supabase.from("grading_rules").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+                    if (deleteErr) throw deleteErr;
+                    const { error: insertErr } = await supabase.from("grading_rules").insert(ALL_DEFAULT_GRADING);
+                    if (insertErr) throw insertErr;
                     toast.success("Grading rules reset to NCTB defaults successfully");
                     onRefresh();
                 } catch (err: unknown) {
@@ -232,19 +245,19 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 w-full max-w-full min-w-0">
             {/* Top Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
                 <div className="flex items-center gap-2 flex-wrap flex-1">
                     {/* Category Filter */}
                     <div className="w-full sm:w-auto">
                         <Tabs value={categoryFilter} onValueChange={setCategoryFilter}>
-                            <TabsList className="bg-muted/60 rounded-md p-0.5 h-8">
-                                <TabsTrigger value="all" className="rounded-sm text-xs font-medium px-2.5">
-                                    All ({gradingRules.length})
+                            <TabsList className="bg-muted p-1 rounded-lg h-auto sm:h-9 flex flex-wrap sm:inline-flex w-full sm:w-auto">
+                                <TabsTrigger value="all" className="h-10 sm:h-7 px-3 sm:px-2.5 text-xs">
+                                    All ({dedupedGradingRules.length})
                                 </TabsTrigger>
                                 {availableCategories.map((cat) => (
-                                    <TabsTrigger key={cat} value={cat.toString()} className="rounded-sm text-xs font-medium px-2.5">
+                                    <TabsTrigger key={cat} value={cat.toString()} className="h-10 sm:h-7 px-3 sm:px-2.5 text-xs">
                                         {cat}M
                                     </TabsTrigger>
                                 ))}
@@ -253,19 +266,19 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                     </div>
 
                     {/* Search */}
-                    <div className="relative w-full sm:w-40">
-                        <Search size={14} className="absolute left-2.5 top-2.5 text-muted-foreground" />
-                        <Input type="search" placeholder="Filter grade..." className="pl-8 h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
- />
+                    <div className="relative w-full sm:w-48">
+                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                        <Input type="search" placeholder="Filter grade..." className="pl-8 h-10 sm:h-9 text-xs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                        />
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                    <Button variant="outline" size="sm" className="border-border text-foreground rounded-md hover:bg-muted text-xs h-9" onClick={handleReset} >
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end sm:self-center">
+                    <Button variant="outline" size="sm" onClick={handleReset} className="h-10 sm:h-8 flex-1 sm:flex-none">
                         <ArrowCounterClockwise size={14} className="mr-1.5" />
                         Reset Defaults
                     </Button>
-                    <Button size="sm" className="bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-xs h-9 px-3 shadow-none" onClick={openAdd} >
+                    <Button size="sm" onClick={openAdd} className="h-10 sm:h-8 flex-1 sm:flex-none">
                         <Plus size={15} className="mr-1" />
                         Add Rule
                     </Button>
@@ -273,7 +286,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
             </div>
 
             {/* Empty State */}
-            {gradingRules.length === 0 && !loading ? (
+            {dedupedGradingRules.length === 0 && !loading ? (
                 <Card className="bg-transparent rounded-lg border-2 border-dashed border-border shadow-none">
                     <CardContent className="flex flex-col items-center justify-center py-12 text-center space-y-3">
                         <Medal size={32} strokeWidth={1.2} className="text-muted-foreground/40" />
@@ -292,7 +305,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                 .filter((r) => r.marks_category === cat)
                                 .sort((a, b) => b.min_marks - a.min_marks);
 
-                            if (catRules.length === 0 && searchQuery) return null;
+                            if (catRules.length === 0 && debouncedSearch.trim()) return null;
 
                             return (
                                 <Card key={cat} className="bg-card rounded-lg border-border shadow-none overflow-hidden">
@@ -306,8 +319,8 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                         </Badge>
                                     </CardHeader>
                                     <CardContent className="p-0">
-                                        <div className="overflow-x-auto">
-                                            <Table>
+                                        <div className="w-full max-w-full overflow-x-auto">
+                                            <Table variant="plain">
                                                 <TableHeader>
                                                     <TableRow className="bg-muted/30 hover:bg-muted/30">
                                                         <TableHead className=" w-40">Score Range</TableHead>
@@ -322,10 +335,10 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                                         const pctMin = Math.round((rule.min_marks / cat) * 100);
                                                         const pctMax = Math.round((rule.max_marks / cat) * 100);
                                                         return (
-                                                            <TableRow key={rule.id} className="hover:bg-muted/40 transition-colors">
+                                                            <TableRow key={rule.id || `${cat}-${rule.grade}-${rule.min_marks}`} className="hover:bg-muted/40 transition-colors">
                                                                 <TableCell className="font-bold text-xs">
                                                                     <div className="flex items-center gap-2">
-                                                                        <span className="font-mono text-foreground text-sm">
+                                                                        <span className="tabular-nums font-semibold text-foreground text-sm">
                                                                             {rule.min_marks} - {rule.max_marks}
                                                                         </span>
                                                                         <span className="text-[10px] text-muted-foreground">
@@ -334,11 +347,11 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                                                     </div>
                                                                 </TableCell>
                                                                 <TableCell className="text-center">
-                                                                    <Badge variant="outline" className={`text-xs font-semibold px-2 py-0.5 ${getGradeBadgeColor( rule.grade )}`} >
+                                                                    <Badge variant="outline" className={`text-xs font-semibold px-2 py-0.5 ${getGradeBadgeColor(rule.grade)}`} >
                                                                         {rule.grade}
                                                                     </Badge>
                                                                 </TableCell>
-                                                                <TableCell className="text-center font-mono font-bold text-sm text-foreground">
+                                                                <TableCell className="text-center font-bold text-sm text-foreground tabular-nums">
                                                                     {Number(rule.grade_point).toFixed(2)}
                                                                 </TableCell>
                                                                 <TableCell className="text-center">
@@ -357,17 +370,17 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                                                 </TableCell>
                                                                 <TableCell className="text-right">
                                                                     <div className="flex justify-end gap-1">
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground" onClick={() => openEdit(rule)}
- >
+                                                                        <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground" onClick={() => openEdit(rule)}
+                                                                        >
                                                                             <Pencil size={13} />
                                                                         </Button>
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => handleDelete(rule)}
- >
+                                                                        <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => handleDelete(rule)}
+                                                                        >
                                                                             <Trash size={13} />
                                                                         </Button>
                                                                     </div>
                                                                 </TableCell>
-                                                             </TableRow>
+                                                            </TableRow>
                                                         );
                                                     })}
                                                 </TableBody>
@@ -416,7 +429,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                 <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
                                     <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent className="rounded-md border-border shadow-md">
+                                <SelectContent>
                                     <SelectItem value="100" className="text-xs">100 Full Marks Scale</SelectItem>
                                     <SelectItem value="75" className="text-xs">75 Full Marks Scale</SelectItem>
                                     <SelectItem value="50" className="text-xs">50 Full Marks Scale</SelectItem>
@@ -429,20 +442,20 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Min Marks</Label>
                                 <Input type="number" min={0} max={form.marks_category} value={form.min_marks} onChange={(e) => {
- setForm({ ...form, min_marks: parseFloat(e.target.value) || 0 });
- if (formError) setFormError("");
- }}
- className="h-9 text-xs font-medium"
- />
+                                    setForm({ ...form, min_marks: parseFloat(e.target.value) || 0 });
+                                    if (formError) setFormError("");
+                                }}
+                                    className="h-9 text-xs font-medium"
+                                />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Max Marks</Label>
                                 <Input type="number" min={0} max={form.marks_category} value={form.max_marks} onChange={(e) => {
- setForm({ ...form, max_marks: parseFloat(e.target.value) || 0 });
- if (formError) setFormError("");
- }}
- className="h-9 text-xs font-medium"
- />
+                                    setForm({ ...form, max_marks: parseFloat(e.target.value) || 0 });
+                                    if (formError) setFormError("");
+                                }}
+                                    className="h-9 text-xs font-medium"
+                                />
                             </div>
                         </div>
 
@@ -450,20 +463,20 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Letter Grade</Label>
                                 <Input placeholder="A+, A, A-, B, C, D, F" value={form.grade} onChange={(e) => {
- setForm({ ...form, grade: e.target.value.toUpperCase() });
- if (formError) setFormError("");
- }}
- className="h-9 text-xs font-semibold uppercase"
- />
+                                    setForm({ ...form, grade: e.target.value.toUpperCase() });
+                                    if (formError) setFormError("");
+                                }}
+                                    className="h-9 text-xs font-semibold uppercase"
+                                />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Grade Point (0.0 - 5.0)</Label>
                                 <Input type="number" step="0.01" min={0} max={5.0} value={form.grade_point} onChange={(e) => {
- setForm({ ...form, grade_point: parseFloat(e.target.value) || 0 });
- if (formError) setFormError("");
- }}
- className="h-9 text-xs font-mono font-semibold"
- />
+                                    setForm({ ...form, grade_point: parseFloat(e.target.value) || 0 });
+                                    if (formError) setFormError("");
+                                }}
+                                    className="h-9 text-xs font-mono font-semibold"
+                                />
                             </div>
                         </div>
 

@@ -1,112 +1,195 @@
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import {
-    CLASS_COLUMNS,
-    SECTION_COLUMNS,
-    STUDENT_COLUMNS,
+  CLASS_COLUMNS,
+  SECTION_COLUMNS,
+  STUDENT_COLUMNS,
 } from "@/lib/supabase/select-columns";
+import {
+  compareStudentRoll,
+  filterDisplayClasses,
+} from "@/lib/class-normalization";
 import type { Class, Section, Student } from "@/lib/database.types";
 import { StudentsView } from "./_components/students-view";
 
 export const revalidate = 0;
 
+const PAGE_SIZE = 50;
+
 interface StudentsPageProps {
-    searchParams: Promise<{
-        classId?: string;
-        sectionId?: string;
-        page?: string;
-        q?: string;
-        studentId?: string;
-    }>;
+  searchParams: Promise<{
+    classId?: string;
+    sectionId?: string;
+    page?: string;
+    q?: string;
+    studentId?: string;
+  }>;
+}
+
+interface StudentCountRow {
+  class_id: string;
+  section_id: string | null;
 }
 
 /** Escapes user input before embedding into PostgREST `or(...)` filters. */
 function sanitizeSearchTerm(raw: string): string {
-    return raw.replace(/[,()"\\]/g, "").trim();
+  return raw.replace(/[,()"\\]/g, "").trim();
 }
 
 /**
  * Server-first student directory.
- * All reads happen here (parallel master-data fetch + paginated roster query);
- * mutations go through Server Actions in @/features/students/actions.
+ * Supports "All Sections" mode, deduplicates empty seeded classes against populated
+ * real classes, sorts rolls numerically across page boundaries, and surfaces errors.
  */
 export default async function StudentsPage({ searchParams }: StudentsPageProps) {
-    const sp = await searchParams;
-    const supabase = await createServerSupabaseClient();
+  const sp = await searchParams;
+  const supabase = await createServerSupabaseClient();
 
-    const searchTerm = sanitizeSearchTerm(sp.q ?? "");
+  const searchTerm = sanitizeSearchTerm(sp.q ?? "");
+  const parsedPage = Number.parseInt(sp.page ?? "1", 10);
+  const requestedPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
-    const [classesRes, sectionsRes, profileRes] = await Promise.all([
-        supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
-        supabase.from("sections").select(SECTION_COLUMNS).order("name"),
-        sp.studentId
-            ? supabase.from("students").select(STUDENT_COLUMNS).eq("id", sp.studentId).maybeSingle()
-            : Promise.resolve({ data: null }),
-    ]);
+  const [classesRes, sectionsRes, countsRes, profileRes] = await Promise.all([
+    supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
+    supabase.from("sections").select(SECTION_COLUMNS).order("name"),
+    fetchAllPages<StudentCountRow>((from, to) =>
+      supabase
+        .from("students")
+        .select("class_id, section_id")
+        .range(from, to) as unknown as PromiseLike<{
+        data: StudentCountRow[] | null;
+        error: PostgrestError | null;
+      }>
+    ),
+    sp.studentId
+      ? supabase
+          .from("students")
+          .select(STUDENT_COLUMNS)
+          .eq("id", sp.studentId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
 
-    const classes = ((classesRes.data ?? []) as Class[]).sort((a, b) => {
-        const aVal = typeof a.numeric_value === "number" ? a.numeric_value : 999;
-        const bVal = typeof b.numeric_value === "number" ? b.numeric_value : 999;
-        return aVal - bVal;
-    });
-    const allSections = (sectionsRes.data ?? []) as Section[];
+  const errors: string[] = [];
+  if (classesRes.error) errors.push(`Classes: ${classesRes.error.message}`);
+  if (sectionsRes.error) errors.push(`Sections: ${sectionsRes.error.message}`);
+  if (countsRes.error) errors.push(`Roster counts: ${countsRes.error.message}`);
 
-    const defaultClass = classes[0] ?? null;
-    const selectedClass = sp.classId
-        ? classes.find((c) => c.id === sp.classId) ?? defaultClass
-        : defaultClass;
-    const sections = selectedClass
-        ? allSections
-            .filter((s) => s.class_id === selectedClass.id)
-            .sort((a, b) => a.name.localeCompare(b.name))
-        : [];
-    const defaultSection = sections[0] ?? null;
-    const selectedSection = sp.sectionId
-        ? sections.find((s) => s.id === sp.sectionId) ?? defaultSection
-        : defaultSection;
-
-    let students: Student[] = [];
-    let totalCount = 0;
-
-    if (selectedClass && selectedSection) {
-        let query = supabase
-            .from("students")
-            .select(STUDENT_COLUMNS, { count: "exact" })
-            .eq("class_id", selectedClass.id)
-            .eq("section_id", selectedSection.id);
-
-        if (searchTerm) {
-            query = query.or(
-                `name.ilike.%${searchTerm}%,roll.ilike.%${searchTerm}%,student_id.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%`,
-            );
-        }
-
-        const { data, count } = await query.limit(1000);
-
-        const rawStudents = (data ?? []) as Student[];
-        students = rawStudents.sort((a, b) => {
-            const na = Number.parseInt(a.roll || "", 10);
-            const nb = Number.parseInt(b.roll || "", 10);
-            if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
-            return (a.roll || "").localeCompare(b.roll || "", undefined, { numeric: true });
-        });
-        totalCount = count ?? students.length;
+  const classCountMap = new Map<string, number>();
+  const sectionCountMap = new Map<string, number>();
+  for (const row of countsRes.data ?? []) {
+    if (row.class_id) {
+      classCountMap.set(row.class_id, (classCountMap.get(row.class_id) ?? 0) + 1);
     }
+    if (row.section_id) {
+      sectionCountMap.set(
+        row.section_id,
+        (sectionCountMap.get(row.section_id) ?? 0) + 1
+      );
+    }
+  }
 
-    return (
-        <StudentsView
-            classes={classes}
-            sections={sections}
-            allSections={allSections}
-            selectedClassId={selectedClass?.id ?? ""}
-            selectedSectionId={selectedSection?.id ?? ""}
-            searchQuery={searchTerm}
-            page={1}
-            pageSize={Math.max(totalCount, 1)}
-            totalCount={totalCount}
-            students={students}
-            initialProfileStudentId={
-                sp.studentId && profileRes.data ? sp.studentId : null
-            }
-        />
-    );
+  const rawClasses = (classesRes.data ?? []) as Class[];
+  const classes = filterDisplayClasses(rawClasses, classCountMap);
+  const allSections = (sectionsRes.data ?? []) as Section[];
+
+  const defaultClass =
+    classes.find((c) => (classCountMap.get(c.id) ?? 0) > 0) ?? classes[0] ?? null;
+
+  const selectedClass = sp.classId
+    ? classes.find((c) => c.id === sp.classId) ??
+      rawClasses.find((c) => c.id === sp.classId) ??
+      defaultClass
+    : defaultClass;
+
+  const sections = selectedClass
+    ? allSections
+        .filter((s) => s.class_id === selectedClass.id)
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+
+  // Default to "all" sections so classes like Six (Girls only) always show students immediately
+  const selectedSectionId =
+    sp.sectionId && sp.sectionId !== "all" && sections.some((s) => s.id === sp.sectionId)
+      ? sp.sectionId
+      : "all";
+
+  let students: Student[] = [];
+  let totalCount = 0;
+  let currentPage = requestedPage;
+
+  if (selectedClass) {
+    const buildStudentsRes = await fetchAllPages<Student>((from, to) => {
+      let q = supabase
+        .from("students")
+        .select(STUDENT_COLUMNS)
+        .eq("class_id", selectedClass.id);
+
+      if (selectedSectionId !== "all") {
+        q = q.eq("section_id", selectedSectionId);
+      }
+
+      if (searchTerm) {
+        q = q.or(
+          `name.ilike.%${searchTerm}%,roll.ilike.%${searchTerm}%,student_id.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%`
+        );
+      }
+
+      return q.order("id", { ascending: true }).range(from, to) as unknown as PromiseLike<{
+        data: Student[] | null;
+        error: PostgrestError | null;
+      }>;
+    });
+
+    if (buildStudentsRes.error) {
+      errors.push(`Students: ${buildStudentsRes.error.message}`);
+    } else {
+      const sorted = (buildStudentsRes.data ?? []).sort((a, b) =>
+        compareStudentRoll(a.roll, b.roll)
+      );
+      totalCount = sorted.length;
+      const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+      if (currentPage > totalPages) {
+        currentPage = totalPages;
+      }
+      const start = (currentPage - 1) * PAGE_SIZE;
+      students = sorted.slice(start, start + PAGE_SIZE);
+    }
+  }
+
+  const classCounts: Record<string, number> = {};
+  classCountMap.forEach((v, k) => {
+    classCounts[k] = v;
+  });
+
+  const sectionCounts: Record<string, number> = {};
+  sectionCountMap.forEach((v, k) => {
+    sectionCounts[k] = v;
+  });
+
+  if (errors.length > 0) {
+    console.error("[StudentsPage] Query issues:", errors.join(" | "));
+  }
+
+  return (
+    <StudentsView
+      classes={classes}
+      sections={sections}
+      allSections={allSections}
+      classCounts={classCounts}
+      sectionCounts={sectionCounts}
+      selectedClassId={selectedClass?.id ?? ""}
+      selectedSectionId={selectedSectionId}
+      searchQuery={searchTerm}
+      page={currentPage}
+      pageSize={PAGE_SIZE}
+      totalCount={totalCount}
+      students={students}
+      initialProfileStudentId={
+        sp.studentId && profileRes.data ? sp.studentId : null
+      }
+      loadError={errors.length > 0 ? errors.join(" • ") : null}
+    />
+  );
 }

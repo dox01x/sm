@@ -1,5 +1,4 @@
-import { calculateSubjectGrade } from "@/lib/academic-calculator";
-import type { GradingRule, Subject, Student, Section } from "@/lib/database.types";
+import type { Subject, Section } from "@/lib/database.types";
 
 export interface StudentEvaluatedRecord {
   studentId: string;

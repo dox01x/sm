@@ -1,28 +1,85 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { use, useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { ArrowLeft, ClipboardList } from "lucide-react";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { toast } from "sonner";
+import {
+  ArrowLeft,
+  ClipboardList,
+  LayoutDashboard,
+  SlidersHorizontal,
+  Medal,
+  Building2,
+  Users,
+  Briefcase,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { deduplicateGradingRules } from "@/lib/class-normalization";
 import {
   CLASS_COLUMNS,
   EXAM_COLUMNS,
   EXAM_SUBJECT_CONFIG_COLUMNS,
   GRADING_RULE_COLUMNS,
 } from "@/lib/supabase/select-columns";
-import type { Exam, GradingRule, Class, ExamSubjectConfig } from "@/lib/database.types";
+import type {
+  Exam,
+  GradingRule,
+  Class,
+  ExamSubjectConfig,
+} from "@/lib/database.types";
 
-// Import tabs
-import { ExamDashboardTab } from "../_components/ExamDashboardTab";
-import { ExamTermsTab } from "../_components/ExamTermsTab";
-import { ExamDutiesTab } from "../_components/ExamDutiesTab";
-import { RoomsTab } from "../_components/RoomsTab";
-import { SeatPlanTab } from "../_components/SeatPlanTab";
-import { GradingTab } from "../_components/GradingTab";
-import { SubjectConfigTab } from "../_components/SubjectConfigTab";
+function TabPanelSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+      </div>
+      <Skeleton className="h-64 w-full rounded-xl" />
+    </div>
+  );
+}
+
+const ExamDashboardTab = dynamic(
+  () =>
+    import("../_components/ExamDashboardTab").then((m) => m.ExamDashboardTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const ExamTermsTab = dynamic(
+  () => import("../_components/ExamTermsTab").then((m) => m.ExamTermsTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const SubjectConfigTab = dynamic(
+  () =>
+    import("../_components/SubjectConfigTab").then((m) => m.SubjectConfigTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const GradingTab = dynamic(
+  () => import("../_components/GradingTab").then((m) => m.GradingTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const RoomsTab = dynamic(
+  () => import("../_components/RoomsTab").then((m) => m.RoomsTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const SeatPlanTab = dynamic(
+  () => import("../_components/SeatPlanTab").then((m) => m.SeatPlanTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
+const ExamDutiesTab = dynamic(
+  () => import("../_components/ExamDutiesTab").then((m) => m.ExamDutiesTab),
+  { loading: () => <TabPanelSkeleton />, ssr: false }
+);
 
 export default function ExamDetailPage({
   params,
@@ -43,59 +100,147 @@ export default function ExamDetailPage({
     try {
       setLoading(true);
       const [examRes, gradeRes, classRes, configRes] = await Promise.all([
-        supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
-        supabase.from("grading_rules").select(GRADING_RULE_COLUMNS).order("min_marks", { ascending: false }),
+        supabase
+          .from("exams")
+          .select(EXAM_COLUMNS)
+          .order("term")
+          .order("exam_type"),
+        supabase
+          .from("grading_rules")
+          .select(GRADING_RULE_COLUMNS)
+          .order("min_marks", { ascending: false }),
         supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
-        supabase.from("exam_subject_config").select(EXAM_SUBJECT_CONFIG_COLUMNS),
+        fetchAllPages<ExamSubjectConfig>((from, to) =>
+          supabase
+            .from("exam_subject_config")
+            .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{
+            data: ExamSubjectConfig[] | null;
+            error: PostgrestError | null;
+          }>
+        ),
       ]);
+
+      if (examRes.error) throw new Error(examRes.error.message);
+      if (gradeRes.error) throw new Error(gradeRes.error.message);
+      if (classRes.error) throw new Error(classRes.error.message);
+      if (configRes.error) throw new Error(configRes.error.message);
+
       setExams(examRes.data || []);
-      setGradingRules(gradeRes.data || []);
+      setGradingRules(
+        deduplicateGradingRules(
+          (gradeRes.data || []) as unknown as Array<
+            GradingRule & { marks_category: string }
+          >
+        ) as unknown as GradingRule[]
+      );
       setClasses(classRes.data || []);
       setExamConfigs(configRes.data || []);
+    } catch (err: unknown) {
+      console.error("[ExamDetailPage] Load error:", err);
+      toast.error(
+        err instanceof Error ? err.message : "Failed to load examination data"
+      );
     } finally {
       setLoading(false);
     }
   }, [supabase]);
 
   useEffect(() => {
-    fetchAll();
+    void fetchAll();
   }, [fetchAll]);
 
   const currentExam = exams.find((e) => e.id === examId) || exams[0];
+
+  const detailTabs: Tab[] = useMemo(
+    () => [
+      {
+        id: "dashboard",
+        label: "Overview",
+        icon: <LayoutDashboard className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "exams",
+        label: "Terms & Weight",
+        icon: <ClipboardList className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "subjectConfig",
+        label: "Subject Config",
+        icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "grading",
+        label: "Grading Rules",
+        icon: <Medal className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "rooms",
+        label: "Rooms",
+        icon: <Building2 className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "seatPlan",
+        label: "Seat Plan",
+        icon: <Users className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "examDuties",
+        label: "Duties",
+        icon: <Briefcase className="size-4" strokeWidth={1.75} />,
+      },
+    ],
+    []
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
         icon={ClipboardList}
         title={currentExam?.name || "Examination Workspace"}
-        subtitle={`Term ${currentExam?.term || 1} • Type: ${currentExam?.exam_type || 'General'} • Manage subject marks, invigilation duties, seating, and grading scale.`}
+        badge={
+          currentExam ? (
+            <Badge variant="outline" className="tabular-nums uppercase">
+              {currentExam.exam_type} · Term {currentExam.term ?? 1}
+            </Badge>
+          ) : undefined
+        }
         actions={
-          <Button asChild variant="outline" size="sm" className=" gap-1.5 ">
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
             <Link href="/exams">
-              <ArrowLeft className="w-4 h-4" /> All Examinations
+              <ArrowLeft className="size-4" strokeWidth={1.75} />
+              All Examinations
             </Link>
           </Button>
         }
       />
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="bg-muted rounded-lg p-1 h-auto flex w-max md:w-full md:flex-wrap border-0 shadow-none gap-0.5">
-          <TabsTrigger value="dashboard" className="rounded-lg text-xs font-semibold">Overview</TabsTrigger>
-          <TabsTrigger value="exams" className="rounded-lg text-xs font-semibold">Terms & Weight</TabsTrigger>
-          <TabsTrigger value="subjectConfig" className="rounded-lg text-xs font-semibold">Subject Config</TabsTrigger>
-          <TabsTrigger value="grading" className="rounded-lg text-xs font-semibold">Grading Rules</TabsTrigger>
-          <TabsTrigger value="rooms" className="rounded-lg text-xs font-semibold">Rooms</TabsTrigger>
-          <TabsTrigger value="seatPlan" className="rounded-lg text-xs font-semibold">Seat Plan</TabsTrigger>
-          <TabsTrigger value="examDuties" className="rounded-lg text-xs font-semibold">Duties</TabsTrigger>
-        </TabsList>
+      <VercelTabs
+        tabs={detailTabs}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        className="mb-6"
+      />
 
-        <TabsContent value="dashboard" className="space-y-4">
-          <ExamDashboardTab exams={exams} onSelectTab={(t) => setActiveTab(t)} />
-        </TabsContent>
-        <TabsContent value="exams" className="space-y-4">
-          <ExamTermsTab exams={exams} loading={loading} supabase={supabase} onRefresh={fetchAll} />
-        </TabsContent>
-        <TabsContent value="subjectConfig" className="space-y-4">
+      <div className="space-y-4">
+        {activeTab === "dashboard" && (
+          <ExamDashboardTab
+            exams={exams}
+            initialExamId={examId}
+            loading={loading}
+            onSelectTab={(t) => setActiveTab(t)}
+          />
+        )}
+        {activeTab === "exams" && (
+          <ExamTermsTab
+            exams={exams}
+            loading={loading}
+            supabase={supabase}
+            onRefresh={fetchAll}
+          />
+        )}
+        {activeTab === "subjectConfig" && (
           <SubjectConfigTab
             exams={exams}
             classes={classes}
@@ -103,25 +248,19 @@ export default function ExamDetailPage({
             supabase={supabase}
             onRefresh={fetchAll}
           />
-        </TabsContent>
-        <TabsContent value="grading" className="space-y-4">
+        )}
+        {activeTab === "grading" && (
           <GradingTab
             gradingRules={gradingRules}
             loading={loading}
             supabase={supabase}
             onRefresh={fetchAll}
           />
-        </TabsContent>
-        <TabsContent value="rooms" className="space-y-4">
-          <RoomsTab />
-        </TabsContent>
-        <TabsContent value="seatPlan" className="space-y-4">
-          <SeatPlanTab exams={exams} />
-        </TabsContent>
-        <TabsContent value="examDuties" className="space-y-4">
-          <ExamDutiesTab exams={exams} />
-        </TabsContent>
-      </Tabs>
+        )}
+        {activeTab === "rooms" && <RoomsTab />}
+        {activeTab === "seatPlan" && <SeatPlanTab exams={exams} />}
+        {activeTab === "examDuties" && <ExamDutiesTab exams={exams} />}
+      </div>
     </div>
   );
 }

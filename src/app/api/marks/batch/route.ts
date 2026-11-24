@@ -1,24 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { formatZodError, marksBatchSchema } from "@/lib/schemas/api";
 
-/** Shape of a single mark entry in the batch request body. */
-interface MarkEntryPayload {
-    student_id: string;
-    theory: number | null;
-    mcq: number | null;
-    practical: number | null;
-    total: number;
-}
-
-/** Expected JSON body for POST /api/marks/batch */
-interface BatchMarksBody {
-    subject_id: string;
-    exam_id: string;
-    academic_year: string;
-    entries: MarkEntryPayload[];
-}
+const STUDENT_VERIFY_BATCH_SIZE = 200;
 
 interface SubjectRecord {
+    class_id: string;
     full_marks: number;
     theory_marks: number;
     mcq_marks: number;
@@ -33,57 +20,49 @@ interface SubjectRecord {
  *
  * Server-side validated batch upsert of student marks.
  * 1. Authenticates request using requireRole guard
- * 2. Validates all required fields are present
+ * 2. Validates request payload with Zod (`marksBatchSchema`)
  * 3. Fetches subject config + exam overrides to determine real max marks
- * 4. Validates every entry against component flags & max values
- * 5. Performs a deduplicated single Supabase upsert with composite onConflict key
+ * 4. Verifies student ownership & class_teacher_assignments (fail-closed)
+ * 5. Validates every entry against component flags & max values
+ * 6. Performs a deduplicated single Supabase upsert with composite onConflict key
  */
 export async function POST(req: NextRequest) {
     try {
         const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher"]);
         if (auth instanceof NextResponse) return auth;
-        const { supabase } = auth;
+        const { supabase, user, role } = auth;
 
-        const body = (await req.json()) as BatchMarksBody;
-        const { subject_id, exam_id, academic_year, entries } = body;
-
-        // ── 1. Basic field validation ──
-        if (!subject_id || !exam_id || !academic_year) {
+        let rawBody: unknown;
+        try {
+            rawBody = await req.json();
+        } catch {
             return NextResponse.json(
-                { error: "subject_id, exam_id, and academic_year are required" },
+                { error: "Invalid JSON request body" },
                 { status: 400 }
             );
         }
-        if (!Array.isArray(entries) || entries.length === 0) {
+
+        const parsed = marksBatchSchema.safeParse(rawBody);
+        if (!parsed.success) {
             return NextResponse.json(
-                { error: "entries must be a non-empty array" },
+                { error: formatZodError(parsed.error) },
                 { status: 400 }
             );
         }
+
+        const { subject_id, exam_id, academic_year, entries } = parsed.data;
 
         // Deduplicate entries by student_id (keep last entry)
-        const entriesMap = new Map<string, MarkEntryPayload>();
-        for (const entry of entries) {
-            if (entry && entry.student_id) {
-                entriesMap.set(entry.student_id, entry);
-            }
-        }
+        const entriesMap = new Map(entries.map((entry) => [entry.student_id, { ...entry }]));
         const uniqueEntries = Array.from(entriesMap.values());
-
-        if (uniqueEntries.length === 0) {
-            return NextResponse.json(
-                { error: "No valid student entries found in request" },
-                { status: 400 }
-            );
-        }
 
         // ── 2 & 3. Fetch subject and exam-specific overrides in parallel ──
         const [subjectRes, examConfigRes] = await Promise.all([
             supabase
                 .from("subjects")
-                .select("full_marks,theory_marks,mcq_marks,practical_marks,has_theory,has_mcq,has_practical")
+                .select("class_id,full_marks,theory_marks,mcq_marks,practical_marks,has_theory,has_mcq,has_practical")
                 .eq("id", subject_id)
-                .single(),
+                .maybeSingle(),
             supabase
                 .from("exam_subject_config")
                 .select("full_marks")
@@ -96,15 +75,101 @@ export async function POST(req: NextRequest) {
         const subjectErr = subjectRes.error;
         const examConfig = examConfigRes.data;
 
-        if (subjectErr || !rawSubject) {
+        if (subjectErr) {
+            return NextResponse.json(
+                { error: sanitizeApiError(subjectErr, "Failed to load subject configuration") },
+                { status: 500 }
+            );
+        }
+        if (!rawSubject) {
             return NextResponse.json(
                 { error: "Subject not found" },
                 { status: 404 }
             );
         }
 
-        const subject = rawSubject as SubjectRecord;
-        const effectiveFullMarks = (examConfig as { full_marks?: number } | null)?.full_marks ?? subject.full_marks;
+        const subject = rawSubject as unknown as SubjectRecord;
+
+        // ── 3b. Verify student existence, subject class match, and class_teacher scope ──
+        const studentIds = uniqueEntries.map((e) => e.student_id);
+        const studentMap = new Map<string, { class_id: string; section_id: string }>();
+
+        for (let i = 0; i < studentIds.length; i += STUDENT_VERIFY_BATCH_SIZE) {
+            const batchIds = studentIds.slice(i, i + STUDENT_VERIFY_BATCH_SIZE);
+            const { data: studentRows, error: studentErr } = await supabase
+                .from("students")
+                .select("id, class_id, section_id")
+                .in("id", batchIds);
+
+            if (studentErr) {
+                return NextResponse.json(
+                    { error: sanitizeApiError(studentErr, "Failed to verify student records") },
+                    { status: 500 }
+                );
+            }
+
+            for (const s of studentRows || []) {
+                studentMap.set(s.id, { class_id: s.class_id, section_id: s.section_id });
+            }
+        }
+
+        for (const e of uniqueEntries) {
+            const stu = studentMap.get(e.student_id);
+            if (!stu) {
+                return NextResponse.json(
+                    { error: `Student not found: ${e.student_id}` },
+                    { status: 400 }
+                );
+            }
+        }
+
+        if (role === "class_teacher") {
+            const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+            if (assignErr) {
+                return NextResponse.json(
+                    { error: sanitizeApiError(assignErr, "Failed to verify class teacher permissions") },
+                    { status: 500 }
+                );
+            }
+            if (assigned.length === 0) {
+                return NextResponse.json(
+                    { error: "Forbidden: No class assignments found for your account" },
+                    { status: 403 }
+                );
+            }
+
+            const assignedClassIds = new Set(assigned.map((a) => a.class_id));
+            const assignedSectionKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+
+            if (!assignedClassIds.has(subject.class_id)) {
+                return NextResponse.json(
+                    { error: "Forbidden: You are not assigned to this subject's class" },
+                    { status: 403 }
+                );
+            }
+
+            for (const e of uniqueEntries) {
+                const stu = studentMap.get(e.student_id)!;
+                if (!assignedSectionKeys.has(`${stu.class_id}:${stu.section_id}`)) {
+                    return NextResponse.json(
+                        { error: "Forbidden: You can only submit marks for your assigned class and section" },
+                        { status: 403 }
+                    );
+                }
+            }
+        }
+
+        for (const e of uniqueEntries) {
+            const stu = studentMap.get(e.student_id)!;
+            if (stu.class_id !== subject.class_id) {
+                return NextResponse.json(
+                    { error: "One or more students do not belong to the subject's class" },
+                    { status: 400 }
+                );
+            }
+        }
+        const effectiveFullMarks =
+            (examConfig as { full_marks?: number } | null)?.full_marks ?? subject.full_marks;
 
         // Guard against misconfigured subjects with zero full_marks
         if (!subject.full_marks || subject.full_marks <= 0) {
@@ -135,61 +200,55 @@ export async function POST(req: NextRequest) {
         for (let i = 0; i < uniqueEntries.length; i++) {
             const e = uniqueEntries[i];
 
-            if (!e.student_id) {
-                validationErrors.push(`Entry ${i}: missing student_id`);
-                continue;
-            }
-
             // If simple-mode submission passed total as theory for a subject without theory
-            if (!subject.has_theory && e.theory !== null && e.theory !== undefined) {
-                if (e.mcq === null || e.mcq === undefined) {
-                    if (e.practical === null || e.practical === undefined) {
-                        e.total = e.total ?? e.theory;
-                        e.theory = null;
-                    }
+            if (!subject.has_theory && e.theory !== null) {
+                if (e.mcq === null && e.practical === null) {
+                    e.total = e.total ?? e.theory;
+                    e.theory = null;
                 }
             }
 
             // Validate theory component flags and boundaries
-            if (!subject.has_theory && e.theory !== null && e.theory !== undefined) {
-                validationErrors.push(`Entry ${i} (${e.student_id}): theory marks provided for a subject that has no theory component`);
-            } else if (e.theory !== null && e.theory !== undefined) {
-                if (typeof e.theory !== "number" || e.theory < 0 || e.theory > maxTheory) {
-                    validationErrors.push(
-                        `Entry ${i} (${e.student_id}): theory ${e.theory} out of range [0, ${maxTheory}]`
-                    );
-                }
+            if (!subject.has_theory && e.theory !== null) {
+                validationErrors.push(
+                    `Entry ${i} (${e.student_id}): theory marks provided for a subject that has no theory component`
+                );
+            } else if (e.theory !== null && (e.theory < 0 || e.theory > maxTheory)) {
+                validationErrors.push(
+                    `Entry ${i} (${e.student_id}): theory ${e.theory} out of range [0, ${maxTheory}]`
+                );
             }
 
             // Validate MCQ component flags and boundaries
-            if (!subject.has_mcq && e.mcq !== null && e.mcq !== undefined) {
-                validationErrors.push(`Entry ${i} (${e.student_id}): MCQ marks provided for a subject that has no MCQ component`);
-            } else if (e.mcq !== null && e.mcq !== undefined) {
-                if (typeof e.mcq !== "number" || e.mcq < 0 || e.mcq > maxMcq) {
-                    validationErrors.push(
-                        `Entry ${i} (${e.student_id}): mcq ${e.mcq} out of range [0, ${maxMcq}]`
-                    );
-                }
+            if (!subject.has_mcq && e.mcq !== null) {
+                validationErrors.push(
+                    `Entry ${i} (${e.student_id}): MCQ marks provided for a subject that has no MCQ component`
+                );
+            } else if (e.mcq !== null && (e.mcq < 0 || e.mcq > maxMcq)) {
+                validationErrors.push(
+                    `Entry ${i} (${e.student_id}): mcq ${e.mcq} out of range [0, ${maxMcq}]`
+                );
             }
 
             // Validate practical component flags and boundaries
-            if (!subject.has_practical && e.practical !== null && e.practical !== undefined) {
-                validationErrors.push(`Entry ${i} (${e.student_id}): practical marks provided for a subject that has no practical component`);
-            } else if (e.practical !== null && e.practical !== undefined) {
-                if (typeof e.practical !== "number" || e.practical < 0 || e.practical > maxPractical) {
-                    validationErrors.push(
-                        `Entry ${i} (${e.student_id}): practical ${e.practical} out of range [0, ${maxPractical}]`
-                    );
-                }
+            if (!subject.has_practical && e.practical !== null) {
+                validationErrors.push(
+                    `Entry ${i} (${e.student_id}): practical marks provided for a subject that has no practical component`
+                );
+            } else if (e.practical !== null && (e.practical < 0 || e.practical > maxPractical)) {
+                validationErrors.push(
+                    `Entry ${i} (${e.student_id}): practical ${e.practical} out of range [0, ${maxPractical}]`
+                );
             }
 
             // Calculate & verify total sum consistency
             const computedTotal = (e.theory ?? 0) + (e.mcq ?? 0) + (e.practical ?? 0);
-            const totalToUse = (e.theory !== null || e.mcq !== null || e.practical !== null)
-                ? computedTotal
-                : Number(e.total);
+            const totalToUse =
+                e.theory !== null || e.mcq !== null || e.practical !== null
+                    ? computedTotal
+                    : Number(e.total ?? 0);
 
-            if (typeof totalToUse !== "number" || isNaN(totalToUse) || totalToUse < 0 || totalToUse > effectiveFullMarks) {
+            if (isNaN(totalToUse) || totalToUse < 0 || totalToUse > effectiveFullMarks) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): total ${totalToUse} out of range [0, ${effectiveFullMarks}]`
                 );
@@ -223,14 +282,16 @@ export async function POST(req: NextRequest) {
 
         if (upsertErr) {
             return NextResponse.json(
-                { error: upsertErr.message },
+                { error: sanitizeApiError(upsertErr, "Failed to save marks") },
                 { status: 500 }
             );
         }
 
         return NextResponse.json({ success: true, count: validatedUpsertRows.length });
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        return NextResponse.json({ error: message }, { status: 500 });
+        return NextResponse.json(
+            { error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
     }
 }

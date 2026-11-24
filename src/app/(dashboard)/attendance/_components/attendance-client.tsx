@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Class, Section } from "@/lib/database.types";
+import { getDhakaYearMonth } from "@/lib/date-utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BarChart3 as ChartBar, Download as DownloadSimple, PenLine as PencilSimpleLine, CalendarCheck, Plus } from "lucide-react";
+import { AlertCircle, BarChart3 as ChartBar, Download as DownloadSimple, PenLine as PencilSimpleLine, CalendarCheck, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import { AttendanceFilters, type AttendanceFilterState } from "./attendance-filters";
@@ -15,72 +17,169 @@ import { AttendanceManualTab } from "./attendance-manual-tab";
 interface AttendanceClientProps {
     classes: Class[];
     allSections: Section[];
+    classCounts?: Record<string, number>;
+    sectionCounts?: Record<string, number>;
+    initialClassId?: string | null;
+    initialSectionId?: string | null;
+    loadError?: string | null;
 }
 
-export function AttendanceClient({ classes, allSections }: AttendanceClientProps) {
-    const now = new Date();
+function getDefaultClassId(
+    classes: Class[],
+    classCounts: Record<string, number>,
+    initialClassId?: string | null,
+): string {
+    if (classes.length === 0) return "";
+    const hasPopulatedClass = classes.some((c) => (classCounts[c.id] ?? 0) > 0);
+    if (
+        initialClassId &&
+        classes.some((c) => c.id === initialClassId) &&
+        (!hasPopulatedClass || (classCounts[initialClassId] ?? 0) > 0)
+    ) {
+        return initialClassId;
+    }
+    if (hasPopulatedClass) {
+        return classes.find((c) => (classCounts[c.id] ?? 0) > 0)!.id;
+    }
+    return classes[0].id;
+}
+
+function getDefaultSectionId(
+    allSections: Section[],
+    classId: string,
+    sectionCounts: Record<string, number> = {},
+    initialSectionId?: string | null,
+): string {
+    if (!classId) return "";
+    const classSections = allSections.filter((s) => s.class_id === classId);
+    if (classSections.length === 0) return "";
+
+    const hasPopulatedSection = classSections.some((s) => (sectionCounts[s.id] ?? 0) > 0);
+
+    if (
+        initialSectionId &&
+        classSections.some((s) => s.id === initialSectionId) &&
+        (!hasPopulatedSection || (sectionCounts[initialSectionId] ?? 0) > 0)
+    ) {
+        return initialSectionId;
+    }
+
+    if (hasPopulatedSection) {
+        return classSections.find((s) => (sectionCounts[s.id] ?? 0) > 0)!.id;
+    }
+
+    return classSections[0].id;
+}
+
+export function AttendanceClient({
+    classes,
+    allSections,
+    classCounts = {},
+    sectionCounts = {},
+    initialClassId,
+    initialSectionId,
+    loadError,
+}: AttendanceClientProps) {
+    const router = useRouter();
+    const initialDate = getDhakaYearMonth();
+
+    // Deterministic SSR-safe initial values (no localStorage reads during render)
+    const defaultClass = getDefaultClassId(classes, classCounts, initialClassId);
+    const defaultSection = getDefaultSectionId(
+        allSections,
+        defaultClass,
+        sectionCounts,
+        initialSectionId,
+    );
 
     // Shared filter state
-    const [selectedClass, setSelectedClass] = useState("");
-    const [selectedSection, setSelectedSection] = useState("");
-    const [year, setYear] = useState(now.getFullYear());
-    const [month, setMonth] = useState(now.getMonth() + 1);
+    const [selectedClass, setSelectedClass] = useState(defaultClass);
+    const [selectedSection, setSelectedSection] = useState(defaultSection);
+    const [year, setYear] = useState(initialDate.year);
+    const [month, setMonth] = useState(initialDate.month);
     const [activeTab, setActiveTab] = useState("report");
 
     // Key to force refresh report tab when import/manual save completes
     const [reportRefreshKey, setReportRefreshKey] = useState(0);
+
+    // Track whether saved localStorage preferences have been restored on the client
+    const hasRestoredStorageRef = useRef(false);
 
     // Sections of the currently selected class (derived — no extra fetch)
     const sections = selectedClass
         ? allSections.filter((s) => s.class_id === selectedClass)
         : [];
 
-    // Restore last selection during render (avoids cascading renders from effects)
-    const [initialized, setInitialized] = useState(false);
-    if (!initialized && classes.length > 0) {
-        const savedClassId =
-            typeof window !== "undefined"
-                ? localStorage.getItem("attendance:selectedClass")
-                : null;
-        const preferredClass =
-            savedClassId && classes.some((c) => c.id === savedClassId)
-                ? savedClassId
-                : classes[0].id;
-        setInitialized(true);
-        setSelectedClass(preferredClass);
-    }
-
-    // Resolve section whenever the class changes
-    const [resolvedSectionFor, setResolvedSectionFor] = useState<string | null>(null);
-    if (selectedClass && resolvedSectionFor !== selectedClass) {
-        const classSections = allSections.filter((s) => s.class_id === selectedClass);
-        let preferredSection = "";
-        if (classSections.length > 0) {
-            const savedSectionId =
-                typeof window !== "undefined"
-                    ? localStorage.getItem(`attendance:selectedSection:${selectedClass}`)
-                    : null;
-            preferredSection =
-                savedSectionId && classSections.some((s) => s.id === savedSectionId)
-                    ? savedSectionId
-                    : classSections[0].id;
-        }
-        setResolvedSectionFor(selectedClass);
-        setSelectedSection(preferredSection);
-    }
-
-    // Persist selections
+    // Restore last selection after hydration on the client to avoid SSR mismatches
     useEffect(() => {
-        if (!selectedClass) return;
-        localStorage.setItem("attendance:selectedClass", selectedClass);
+        if (hasRestoredStorageRef.current || classes.length === 0) return;
+        let cancelled = false;
+
+        queueMicrotask(() => {
+            if (cancelled || hasRestoredStorageRef.current) return;
+            hasRestoredStorageRef.current = true;
+
+            try {
+                const savedClassId = window.localStorage.getItem("attendance:selectedClass");
+                const hasPopulatedClass = classes.some((c) => (classCounts[c.id] ?? 0) > 0);
+                const preferredClass =
+                    savedClassId &&
+                    classes.some((c) => c.id === savedClassId) &&
+                    (!hasPopulatedClass || (classCounts[savedClassId] ?? 0) > 0)
+                        ? savedClassId
+                        : getDefaultClassId(classes, classCounts, initialClassId);
+
+                const classSections = allSections.filter((s) => s.class_id === preferredClass);
+                const hasPopulatedSection = classSections.some(
+                    (s) => (sectionCounts[s.id] ?? 0) > 0,
+                );
+                const savedSectionId = window.localStorage.getItem(
+                    `attendance:selectedSection:${preferredClass}`,
+                );
+                const preferredSection =
+                    savedSectionId &&
+                    classSections.some((s) => s.id === savedSectionId) &&
+                    (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
+                        ? savedSectionId
+                        : getDefaultSectionId(
+                              allSections,
+                              preferredClass,
+                              sectionCounts,
+                              initialSectionId,
+                          );
+
+                setSelectedClass((prev) => (prev === preferredClass ? prev : preferredClass));
+                setSelectedSection((prev) => (prev === preferredSection ? prev : preferredSection));
+            } catch {
+                // Storage may be unavailable in restricted browsing contexts
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [classes, allSections, classCounts, sectionCounts, initialClassId, initialSectionId]);
+
+    // Persist selections after initial hydration restoration
+    useEffect(() => {
+        if (!hasRestoredStorageRef.current || !selectedClass) return;
+        try {
+            window.localStorage.setItem("attendance:selectedClass", selectedClass);
+        } catch {
+            // Ignore storage quota / privacy errors
+        }
     }, [selectedClass]);
 
     useEffect(() => {
-        if (!selectedClass || !selectedSection) return;
-        localStorage.setItem(
-            `attendance:selectedSection:${selectedClass}`,
-            selectedSection
-        );
+        if (!hasRestoredStorageRef.current || !selectedClass || !selectedSection) return;
+        try {
+            window.localStorage.setItem(
+                `attendance:selectedSection:${selectedClass}`,
+                selectedSection,
+            );
+        } catch {
+            // Ignore storage quota / privacy errors
+        }
     }, [selectedClass, selectedSection]);
 
     const filters: AttendanceFilterState = {
@@ -90,9 +189,31 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
         month,
     };
 
-    // Class change handler (section is re-resolved during the next render)
+    // Class change handler resolves the preferred populated section for the new class
     function handleClassChange(classId: string) {
         setSelectedClass(classId);
+        const classSections = allSections.filter((s) => s.class_id === classId);
+        let nextSection = "";
+        if (classSections.length > 0) {
+            const hasPopulatedSection = classSections.some(
+                (s) => (sectionCounts[s.id] ?? 0) > 0,
+            );
+            let savedSectionId: string | null = null;
+            try {
+                savedSectionId = window.localStorage.getItem(
+                    `attendance:selectedSection:${classId}`,
+                );
+            } catch {
+                savedSectionId = null;
+            }
+            nextSection =
+                savedSectionId &&
+                classSections.some((s) => s.id === savedSectionId) &&
+                (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
+                    ? savedSectionId
+                    : getDefaultSectionId(allSections, classId, sectionCounts, initialSectionId);
+        }
+        setSelectedSection(nextSection);
     }
 
     // Trigger report refresh
@@ -108,10 +229,24 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
             <PageHeader
                 icon={CalendarCheck}
                 title="Attendance"
-                subtitle="View reports, import from Google Sheets, or enter attendance manually."
             />
 
-            {classes.length === 0 ? (
+            {loadError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex items-center justify-between gap-3"
+                >
+                    <div className="flex items-center gap-2.5 text-sm text-destructive">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>Failed to load attendance filters: {loadError}</span>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => router.refresh()}>
+                        Retry
+                    </Button>
+                </div>
+            )}
+
+            {classes.length === 0 && !loadError ? (
                 <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <CalendarCheck className="w-10 h-10 text-muted-foreground" strokeWidth={1.5} />
@@ -126,13 +261,15 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
                         </Link>
                     </Button>
                 </div>
-            ) : (
+            ) : classes.length > 0 ? (
                 <>
                     {/* Shared Filters */}
                     <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
                         <AttendanceFilters
                             classes={classes}
                             sections={sections}
+                            classCounts={classCounts}
+                            sectionCounts={sectionCounts}
                             filters={filters}
                             onClassChange={handleClassChange}
                             onSectionChange={setSelectedSection}
@@ -144,31 +281,24 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
 
                     {/* Tabs */}
                     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-                        <TabsList className="bg-muted rounded-lg p-1 h-auto flex-wrap border-0 shadow-none">
-                            <TabsTrigger
-                                value="report"
-                                className="rounded-md text-xs font-semibold px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-xs data-[state=active]:text-foreground text-muted-foreground transition-all"
-                            >
-                                <ChartBar size={14} strokeWidth={1.75} className="mr-1.5" />
-                                Report
-                            </TabsTrigger>
-                            <TabsTrigger
-                                value="import"
-                                className="rounded-md text-xs font-semibold px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-xs data-[state=active]:text-foreground text-muted-foreground transition-all"
-                            >
-                                <DownloadSimple size={14} strokeWidth={1.75} className="mr-1.5" />
-                                Google Sheets Import
-                            </TabsTrigger>
-                            <TabsTrigger
-                                value="manual"
-                                className="rounded-md text-xs font-semibold px-4 py-2 data-[state=active]:bg-card data-[state=active]:shadow-xs data-[state=active]:text-foreground text-muted-foreground transition-all"
-                            >
-                                <PencilSimpleLine size={14} strokeWidth={1.75} className="mr-1.5" />
-                                Manual Entry
-                            </TabsTrigger>
-                        </TabsList>
+                        <div className="w-full overflow-x-auto no-scrollbar">
+                            <TabsList className="w-max md:w-full justify-start">
+                                <TabsTrigger value="report" className="gap-2">
+                                    <ChartBar className="h-4 w-4" strokeWidth={1.5} />
+                                    Report
+                                </TabsTrigger>
+                                <TabsTrigger value="import" className="gap-2">
+                                    <DownloadSimple className="h-4 w-4" strokeWidth={1.5} />
+                                    Google Sheets Import
+                                </TabsTrigger>
+                                <TabsTrigger value="manual" className="gap-2">
+                                    <PencilSimpleLine className="h-4 w-4" strokeWidth={1.5} />
+                                    Manual Entry
+                                </TabsTrigger>
+                            </TabsList>
+                        </div>
 
-                        <TabsContent value="report" className="mt-0">
+                        <TabsContent value="report" className="space-y-4">
                             {activeTab === "report" && (
                                 <AttendanceReportTab
                                     key={reportRefreshKey}
@@ -177,7 +307,7 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
                             )}
                         </TabsContent>
 
-                        <TabsContent value="import" className="mt-0">
+                        <TabsContent value="import" className="space-y-4">
                             {activeTab === "import" && (
                                 <AttendanceImportTab
                                     filters={filters}
@@ -186,7 +316,7 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
                             )}
                         </TabsContent>
 
-                        <TabsContent value="manual" className="mt-0">
+                        <TabsContent value="manual" className="space-y-4">
                             {activeTab === "manual" && (
                                 <AttendanceManualTab
                                     filters={filters}
@@ -196,7 +326,7 @@ export function AttendanceClient({ classes, allSections }: AttendanceClientProps
                         </TabsContent>
                     </Tabs>
                 </>
-            )}
+            ) : null}
         </div>
     );
 }

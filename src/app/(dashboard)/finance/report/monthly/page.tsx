@@ -19,7 +19,16 @@ import { createClient } from '@/lib/supabase/client';
 export default function MonthlyReportPage() {
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const [loading, setLoading] = useState(false);
-  const [schoolInfo, setSchoolInfo] = useState<{name: string, address: string, phone: string, logo_url?: string} | null>(null);
+  const [schoolInfo, setSchoolInfo] = useState<{
+    name: string;
+    address: string;
+    phone: string;
+    email?: string | null;
+    established_year?: string | number | null;
+    logo_url?: string | null;
+    website?: string | null;
+    principal_name?: string | null;
+  } | null>(null);
 
   const currentYear = new Date().getFullYear();
   const currentMonth = new Date().getMonth() + 1;
@@ -42,15 +51,19 @@ export default function MonthlyReportPage() {
     }
   };
 
-  useEffect(() => { 
+  useEffect(() => {
     loadReport();
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
-      const { data } = await supabase.from('school_info').select('name, address, phone, logo_url').limit(1).maybeSingle();
+      const { data } = await supabase
+        .from('school_info')
+        .select('name, address, phone, email, established_year, logo_url, website, principal_name')
+        .limit(1)
+        .maybeSingle();
       if (data) setSchoolInfo(data);
     };
     fetchSchoolInfo();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handlePrint = () => {
@@ -66,7 +79,6 @@ export default function MonthlyReportPage() {
       <PageHeader
         icon={BarChart2}
         title="Monthly Financial Report"
-        subtitle="Detailed revenue and expense breakdown for any academic or calendar month."
       />
 
       {/* Funnels */}
@@ -75,12 +87,12 @@ export default function MonthlyReportPage() {
           <div className="space-y-1.5 w-full md:w-48">
             <Label className="text-xs text-muted-foreground font-semibold px-0.5">Month</Label>
             <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none">
+              <SelectTrigger className="h-9">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-border rounded-lg shadow-md">
-                {Array.from({length: 12}, (_, i) => i + 1).map(m => (
-                  <SelectItem key={m} value={m.toString()} className="rounded-md font-medium">{getMonthName(m)}</SelectItem>
+              <SelectContent>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                  <SelectItem key={m} value={m.toString()}>{getMonthName(m)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -88,21 +100,21 @@ export default function MonthlyReportPage() {
           <div className="space-y-1.5 w-full md:w-32">
             <Label className="text-xs text-muted-foreground font-semibold px-0.5">Year</Label>
             <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none">
+              <SelectTrigger className="h-9">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-border rounded-lg shadow-md">
+              <SelectContent>
                 {[currentYear - 1, currentYear, currentYear + 1].map(y => (
-                  <SelectItem key={y} value={y.toString()} className="rounded-md font-medium">{y}</SelectItem>
+                  <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={loadReport} disabled={loading} className="w-full md:w-auto h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-none px-4">
+          <Button onClick={loadReport} disabled={loading} size="sm" className="w-full md:w-auto">
             {loading ? <Loader2 size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={15} strokeWidth={2} className="mr-2" />}
             Generate
           </Button>
-          <Button onClick={handlePrint} variant="outline" disabled={!report} className="w-full md:w-auto md:ml-auto h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-4">
+          <Button onClick={handlePrint} variant="outline" disabled={!report} size="sm" className="w-full md:w-auto md:ml-auto">
             <Printer size={15} strokeWidth={2} className="mr-2" /> Print
           </Button>
         </CardContent>
@@ -138,7 +150,7 @@ export default function MonthlyReportPage() {
                       </TableRow>
                     ))}
                     {report.income_breakdown.length === 0 && (
-                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground/60 text-xs font-medium py-6">No income this month</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground text-xs font-medium py-6">No income this month</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
@@ -162,7 +174,7 @@ export default function MonthlyReportPage() {
                       </TableRow>
                     ))}
                     {report.expense_breakdown.length === 0 && (
-                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground/60 text-xs font-medium py-6">No expenses this month</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground text-xs font-medium py-6">No expenses this month</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
@@ -176,9 +188,9 @@ export default function MonthlyReportPage() {
               <CardContent className="p-6 text-center space-y-3">
                 <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Tuition Fees</p>
                 <div className="flex flex-col items-center gap-1">
-                    <p className="text-xs font-medium text-muted-foreground">Expected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_due)}</span></p>
-                    <p className="text-xs font-medium text-muted-foreground">Collected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_collected)}</span></p>
-                    <p className="text-xs font-medium text-muted-foreground">Overdue: <span className="font-mono text-destructive font-semibold">{formatTaka(report.tuition_summary.total_overdue)}</span></p>
+                  <p className="text-xs font-medium text-muted-foreground">Expected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_due)}</span></p>
+                  <p className="text-xs font-medium text-muted-foreground">Collected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_collected)}</span></p>
+                  <p className="text-xs font-medium text-muted-foreground">Overdue: <span className="font-mono text-destructive font-semibold">{formatTaka(report.tuition_summary.total_overdue)}</span></p>
                 </div>
                 <Badge className="bg-muted hover:bg-muted/80 text-foreground border-0 px-2 py-0.5 font-semibold text-xs">{report.tuition_summary.collection_rate}% collected</Badge>
               </CardContent>
@@ -187,8 +199,8 @@ export default function MonthlyReportPage() {
               <CardContent className="p-6 text-center space-y-3">
                 <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Staff Salaries</p>
                 <div className="flex flex-col items-center gap-1">
-                    <p className="text-xs font-medium text-muted-foreground">Teachers: <span className="text-foreground font-semibold">{report.salary_summary.total_teachers}</span></p>
-                    <p className="text-xs font-medium text-muted-foreground">Staff: <span className="text-foreground font-semibold">{report.salary_summary.total_staff}</span></p>
+                  <p className="text-xs font-medium text-muted-foreground">Teachers: <span className="text-foreground font-semibold">{report.salary_summary.total_teachers}</span></p>
+                  <p className="text-xs font-medium text-muted-foreground">Staff: <span className="text-foreground font-semibold">{report.salary_summary.total_staff}</span></p>
                 </div>
                 <p className="text-lg font-bold font-mono text-foreground mt-2">{formatTaka(report.salary_summary.total_paid)}</p>
               </CardContent>
@@ -198,7 +210,7 @@ export default function MonthlyReportPage() {
           {/* Net */}
           <div className="text-center pt-6 border-t-2 border-border">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">Net Balance</p>
-            <p className={`text-4xl sm:text-5xl font-display font-semibold tracking-tight tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-red-600'}`}>
+            <p className={`kpi-value text-4xl sm:text-5xl font-sans font-semibold tracking-tight tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
               {report.net_balance >= 0 ? '+' : ''}{formatTaka(report.net_balance)}
             </p>
           </div>

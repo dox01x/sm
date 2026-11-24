@@ -33,6 +33,66 @@ export interface SubjectGradeResult {
     percentage: number;
 }
 
+export interface SubjectPairConfig {
+    name: string;
+    paper1: string;
+    paper2: string;
+    fullMarks: number;
+    passMarks: number;
+    enabled?: boolean;
+}
+
+export interface PairedSubjectGroup {
+    name: string;
+    paper1Subject: Subject;
+    paper2Subject: Subject;
+    paper1Obtained: number;
+    paper2Obtained: number;
+    totalObtained: number;
+    totalFullMarks: number;
+    passMarks: number;
+    percentage: number;
+    grade: string;
+    gradePoint: number;
+    isPass: boolean;
+    isOptional?: boolean;
+}
+
+export const DEFAULT_BOARD_SUBJECT_PAIRS: SubjectPairConfig[] = [
+    {
+        name: "Bangla",
+        paper1: "Bangla 1st Paper",
+        paper2: "Bangla 2nd Paper",
+        fullMarks: 200,
+        passMarks: 66,
+        enabled: true,
+    },
+    {
+        name: "English",
+        paper1: "English 1st Paper",
+        paper2: "English 2nd Paper",
+        fullMarks: 200,
+        passMarks: 66,
+        enabled: true,
+    },
+    {
+        name: "Arabic",
+        paper1: "Arabic 1st Paper",
+        paper2: "Arabic 2nd Paper",
+        fullMarks: 200,
+        passMarks: 66,
+        enabled: true,
+    },
+    {
+        name: "Quran & Hadith",
+        paper1: "Quran Majid & Tajweed",
+        paper2: "Hadith Sharif",
+        fullMarks: 200,
+        passMarks: 66,
+        enabled: true,
+    },
+];
+
 export interface StudentSubjectCalculation {
     subject: Subject;
     mark: Mark | null;
@@ -43,6 +103,8 @@ export interface StudentSubjectCalculation {
     weightedFull: number;
     mctObtained?: number;
     semesterObtained?: number;
+    isPaired?: boolean;
+    pairedGroupName?: string;
 }
 
 export interface SemesterResultBreakdown {
@@ -60,6 +122,7 @@ export interface SemesterResultBreakdown {
 export interface StudentRankedResult {
     student: Student;
     subjects: StudentSubjectCalculation[];
+    pairedSubjects?: PairedSubjectGroup[];
     totalMarks: number;
     totalFullMarks: number;
     percentage: number;
@@ -71,6 +134,7 @@ export interface StudentRankedResult {
     attendanceCount?: number;
     semesterBreakdown?: SemesterResultBreakdown[];
     failedSubjectCount?: number;
+    evaluationMode?: "normal" | "board_standard";
 }
 
 /**
@@ -197,6 +261,188 @@ export function calculateStudentSemesterSummary(
         displayGpa,
         grade: finalGrade,
         failedSubjectCount: failedMandatory.length,
+        evaluationMode: "normal",
+    };
+}
+
+/**
+ * Flexible matching for subject names and aliases against configuration patterns.
+ */
+export function matchesSubjectPattern(subjectName: string, pattern: string): boolean {
+    if (!subjectName || !pattern) return false;
+    const s = subjectName.toLowerCase().replace(/[-_.]/g, " ").replace(/\s+/g, " ").trim();
+    const p = pattern.toLowerCase().replace(/[-_.]/g, " ").replace(/\s+/g, " ").trim();
+
+    if (s === p) return true;
+    if (s.includes(p) || p.includes(s)) return true;
+
+    // Bangla paper 1 / 2 matching
+    if (p.includes("bangla") && (p.includes("1") || p.includes("1st")) && s.includes("bangla") && (s.includes("1") || s.includes("1st") || s.includes("first"))) return true;
+    if (p.includes("bangla") && (p.includes("2") || p.includes("2nd")) && s.includes("bangla") && (s.includes("2") || s.includes("2nd") || s.includes("second"))) return true;
+
+    // English paper 1 / 2 matching
+    if (p.includes("english") && (p.includes("1") || p.includes("1st")) && s.includes("english") && (s.includes("1") || s.includes("1st") || s.includes("first"))) return true;
+    if (p.includes("english") && (p.includes("2") || p.includes("2nd")) && s.includes("english") && (s.includes("2") || s.includes("2nd") || s.includes("second"))) return true;
+
+    // Arabic paper 1 / 2 matching
+    if (p.includes("arabic") && (p.includes("1") || p.includes("1st")) && s.includes("arabic") && (s.includes("1") || s.includes("1st") || s.includes("first"))) return true;
+    if (p.includes("arabic") && (p.includes("2") || p.includes("2nd")) && s.includes("arabic") && (s.includes("2") || s.includes("2nd") || s.includes("second"))) return true;
+
+    // Quran matching
+    if ((p.includes("quran") || p.includes("qur'an") || p.includes("koran")) && (s.includes("quran") || s.includes("qur'an") || s.includes("koran"))) return true;
+
+    // Hadith matching
+    if ((p.includes("hadith") || p.includes("hadis") || p.includes("hadeeth")) && (s.includes("hadith") || s.includes("hadis") || s.includes("hadeeth"))) return true;
+
+    return false;
+}
+
+/**
+ * Calculate student semester result under Board Standard Regulations (SSC / Dakhil)
+ *
+ * Special Board Rules:
+ * 1. Paired subjects (Bangla 1st & 2nd, English 1st & 2nd, Arabic 1st & 2nd, Quran & Hadith) are jointly evaluated:
+ *    - Full marks = 200 (100 + 100)
+ *    - Pass threshold = 66 / 200 (aggregate 33%)
+ *    - Letter Grade and Grade Point are computed on the scaled average out of 100: (Paper 1 + Paper 2) / 2
+ *    - Counts as ONE subject in the overall GPA divisor
+ * 2. Unpaired subjects are evaluated individually as normal.
+ * 3. 4th optional subject: points above 2.00 contribute to GPA numerator, capped at 5.00.
+ * 4. Failure in any mandatory subject/pair leads to overall 'F' and display GPA = 0.00.
+ */
+export function calculateBoardStandardSemesterSummary(
+    student: Student,
+    subjectResults: StudentSubjectCalculation[],
+    applicableSubjects: Subject[],
+    pairsConfig: SubjectPairConfig[] = DEFAULT_BOARD_SUBJECT_PAIRS,
+    customRules?: GradingRule[]
+): StudentRankedResult {
+    const totalObtained = subjectResults.reduce((sum, r) => sum + r.weightedObtained, 0);
+    const totalFull = applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
+    const percentage = totalFull > 0 ? Math.round((totalObtained / totalFull) * 10000 + 0.0001) / 100 : 0;
+
+    const pairedResults: PairedSubjectGroup[] = [];
+    const usedSubjectIds = new Set<string>();
+
+    const activePairs = (pairsConfig && pairsConfig.length > 0)
+        ? pairsConfig.filter((p) => p.enabled !== false)
+        : DEFAULT_BOARD_SUBJECT_PAIRS;
+
+    // Identify and process pairs
+    for (const pair of activePairs) {
+        const p1Result = subjectResults.find(
+            (r) => !usedSubjectIds.has(r.subject.id) && matchesSubjectPattern(r.subject.name, pair.paper1)
+        );
+        const p2Result = subjectResults.find(
+            (r) => !usedSubjectIds.has(r.subject.id) && r.subject.id !== p1Result?.subject.id && matchesSubjectPattern(r.subject.name, pair.paper2)
+        );
+
+        if (p1Result && p2Result) {
+            usedSubjectIds.add(p1Result.subject.id);
+            usedSubjectIds.add(p2Result.subject.id);
+
+            p1Result.isPaired = true;
+            p1Result.pairedGroupName = pair.name;
+            p2Result.isPaired = true;
+            p2Result.pairedGroupName = pair.name;
+
+            const p1Obtained = p1Result.weightedObtained;
+            const p2Obtained = p2Result.weightedObtained;
+            const combinedObtained = Math.round((p1Obtained + p2Obtained) * 100 + 0.0001) / 100;
+            const combinedFull = pair.fullMarks || (p1Result.weightedFull + p2Result.weightedFull);
+            const combinedPass = pair.passMarks || 66;
+
+            const isPass = combinedObtained >= combinedPass;
+            const combinedPercentage = combinedFull > 0
+                ? Math.round((combinedObtained / combinedFull) * 10000 + 0.0001) / 100
+                : 0;
+
+            // Scale to 100 marks for grading
+            const scaledTo100 = (combinedFull > 0)
+                ? (combinedObtained / combinedFull) * 100
+                : combinedObtained / 2;
+
+            const gradeInfo = calculateSubjectGrade(scaledTo100, 100, customRules);
+            const finalGrade = isPass ? gradeInfo.grade : "F";
+            const finalGP = isPass && finalGrade !== "F" ? gradeInfo.gradePoint : 0.0;
+
+            const isOptional = p1Result.subject.is_optional || p2Result.subject.is_optional;
+
+            pairedResults.push({
+                name: pair.name,
+                paper1Subject: p1Result.subject,
+                paper2Subject: p2Result.subject,
+                paper1Obtained: p1Obtained,
+                paper2Obtained: p2Obtained,
+                totalObtained: combinedObtained,
+                totalFullMarks: combinedFull,
+                passMarks: combinedPass,
+                percentage: combinedPercentage,
+                grade: finalGrade,
+                gradePoint: finalGP,
+                isPass: isPass && finalGrade !== "F",
+                isOptional,
+            });
+        }
+    }
+
+    // Process unpaired subjects
+    const unpairedResults = subjectResults.filter((r) => !usedSubjectIds.has(r.subject.id));
+
+    // Mandatory vs Optional units
+    const mandatoryPaired = pairedResults.filter((p) => !p.isOptional);
+    const optionalPaired = pairedResults.filter((p) => p.isOptional);
+
+    const mandatoryUnpaired = unpairedResults.filter((r) => !r.subject.is_optional);
+    const optionalUnpaired = unpairedResults.filter((r) => r.subject.is_optional);
+
+    const totalMandatoryCount = mandatoryPaired.length + mandatoryUnpaired.length;
+
+    // Failure checks
+    const failedMandatoryPaired = mandatoryPaired.filter((p) => !p.isPass || p.grade === "F" || p.gradePoint === 0);
+    const failedMandatoryUnpaired = mandatoryUnpaired.filter((r) => r.grade === "F" || r.gradePoint === 0);
+    const failedMandatoryCount = failedMandatoryPaired.length + failedMandatoryUnpaired.length;
+    const hasFailed = failedMandatoryCount > 0;
+
+    let baseGpa = 0;
+    let gpa = 0;
+
+    if (totalMandatoryCount > 0) {
+        const mandatoryGpSum =
+            mandatoryPaired.reduce((sum, p) => sum + p.gradePoint, 0) +
+            mandatoryUnpaired.reduce((sum, r) => sum + r.gradePoint, 0);
+
+        baseGpa = Math.min(5.0, Math.round((mandatoryGpSum / totalMandatoryCount) * 100 + 0.0001) / 100);
+
+        // 4th optional subject extra points (points above 2.00)
+        let extraPoints = 0;
+        optionalPaired.forEach((opt) => {
+            if (opt.gradePoint > 2.0) extraPoints += opt.gradePoint - 2.0;
+        });
+        optionalUnpaired.forEach((opt) => {
+            if (opt.gradePoint > 2.0) extraPoints += opt.gradePoint - 2.0;
+        });
+
+        const totalGpWithOptional = mandatoryGpSum + extraPoints;
+        gpa = Math.min(5.0, Math.round((totalGpWithOptional / totalMandatoryCount) * 100 + 0.0001) / 100);
+    }
+
+    const displayGpa = hasFailed ? 0.0 : gpa;
+    const finalGrade = hasFailed ? "F" : getGradeFromGpa(gpa);
+
+    return {
+        student,
+        subjects: subjectResults,
+        pairedSubjects: pairedResults,
+        totalMarks: Math.round(totalObtained * 100 + 0.0001) / 100,
+        totalFullMarks: totalFull,
+        percentage,
+        baseGpa,
+        gpa,
+        displayGpa,
+        grade: finalGrade,
+        failedSubjectCount: failedMandatoryCount,
+        evaluationMode: "board_standard",
     };
 }
 

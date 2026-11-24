@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,59 +12,114 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle, ExternalLink as ArrowSquareOut, Bell } from "lucide-react";
+import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle, ExternalLink as ArrowSquareOut, Bell, Printer } from "lucide-react";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
+import { getDhakaYearMonth } from '@/lib/date-utils';
+import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
+import { printHtml } from '@/lib/print-utils';
+import type { Class } from '@/lib/database.types';
 import Link from 'next/link';
 
-export default function OverdueTuitionPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [classes, setClasses] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [overdueList, setOverdueList] = useState<any[]>([]);
+interface OverdueStudentInfo {
+  id: string;
+  name?: string | null;
+  roll?: string | null;
+}
+
+interface OverdueStudentItem {
+  student_id?: string | null;
+  student_info?: OverdueStudentInfo | null;
+  class_name: string;
+  amount_due: number;
+  amount_paid: number;
+  outstanding: number;
+  days_overdue: number;
+}
+
+interface OverdueApiResponse {
+  success?: boolean;
+  data?: OverdueStudentItem[];
+  error?: string;
+}
+
+function OverdueTuitionContent() {
+  const [classes, setClasses] = useState<Pick<Class, 'id' | 'name' | 'numeric_value'>[]>([]);
+  const [overdueList, setOverdueList] = useState<OverdueStudentItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [sendingReminders, setSendingReminders] = useState<string[]>([]);
 
   const searchParams = useSearchParams();
-  const currentYear = new Date().getFullYear();
+  const currentYear = getDhakaYearMonth().year;
 
   const [selectedClass, setSelectedClass] = useState(searchParams.get('class_name') || 'all');
   const [month, setMonth] = useState(searchParams.get('month') || 'all');
   const [year, setYear] = useState(searchParams.get('year') || currentYear.toString());
 
-  const supabase = createClient();
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
     const fetchClasses = async () => {
       const { data } = await supabase.from('classes').select(CLASS_COLUMNS).order('numeric_value');
-      if (data) setClasses(data);
+      if (!cancelled && data) {
+        setClasses(data);
+      }
     };
-    fetchClasses();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    void fetchClasses();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const loadOverdue = useCallback(async () => {
-    if (!month || !year) { toast.error("Month and year are required"); return; }
+  const loadOverdue = useCallback(async (signal?: AbortSignal) => {
+    if (!month || !year) {
+      toast.error("Month and year are required");
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = signal ? null : new AbortController();
+    const activeSignal = signal ?? controller?.signal;
+    if (controller) {
+      abortControllerRef.current = controller;
+    }
+
     setLoading(true);
     try {
-      let url = `/api/finance/tuition/overdue?month=${month}&year=${year}`;
-      if (selectedClass !== 'all') url += `&class_name=${selectedClass}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.success) setOverdueList(data.data);
-      else toast.error(data.error || "Failed to fetch list");
-    } catch {
+      let url = `/api/finance/tuition/overdue?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+      if (selectedClass !== 'all') {
+        url += `&class_name=${encodeURIComponent(selectedClass)}`;
+      }
+      const res = await fetch(url, { signal: activeSignal });
+      const data: OverdueApiResponse = await res.json();
+      if (activeSignal?.aborted) return;
+      if (data.success && Array.isArray(data.data)) {
+        setOverdueList(data.data);
+      } else {
+        toast.error(data.error || "Failed to fetch list");
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       toast.error("An error occurred");
     } finally {
-      setLoading(false);
+      if (!activeSignal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [month, year, selectedClass]);
 
-  // Auto-run the query on first load so the dashboard link lands on real data.
+  // Auto-run the query on first load and filter changes with AbortController cleanup
   useEffect(() => {
-    void loadOverdue();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    void loadOverdue(controller.signal);
+    return () => {
+      controller.abort();
+    };
   }, [loadOverdue]);
 
-  const sendReminder = async (studentId: string, outstanding: number) => {
+  const sendReminder = async (studentId: string | undefined, outstanding: number) => {
     if (!studentId) return;
     setSendingReminders(prev => [...prev, studentId]);
     try {
@@ -77,7 +132,7 @@ export default function OverdueTuitionPage() {
           monthName: month === 'all' ? 'All Months' : getMonthName(Number(month))
         })
       });
-      const data = await res.json();
+      const data: { success?: boolean; error?: string } = await res.json();
       if (data.success) {
         toast.success("SMS Reminder sent successfully!");
       } else {
@@ -92,35 +147,77 @@ export default function OverdueTuitionPage() {
 
   const totalOutstanding = overdueList.reduce((s, item) => s + (item.outstanding || 0), 0);
 
+  const handlePrintReport = async () => {
+    if (overdueList.length === 0) return;
+    const [schoolInfo, { generateOverdueReportHtml }] = await Promise.all([
+      getCachedSchoolInfo(),
+      import('@/lib/print'),
+    ]);
+    const rows = overdueList.map((item) => ({
+      studentId: item.student_info?.id || item.student_id || null,
+      studentName: item.student_info?.name || 'Student',
+      roll: item.student_info?.roll || null,
+      className: item.class_name,
+      totalDue: Number(item.amount_due || 0),
+      totalPaid: Number(item.amount_paid || 0),
+      balanceDue: Number(item.outstanding || 0),
+    }));
+    const html = generateOverdueReportHtml(
+      rows,
+      {
+        className: selectedClass !== 'all' ? selectedClass : undefined,
+        monthLabel: month === 'all' ? 'All Months' : getMonthName(Number(month)) || month,
+        academicYear: year,
+        totalStudents: overdueList.length,
+        totalOutstanding,
+      },
+      schoolInfo
+    );
+    printHtml(html);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         icon={AlertTriangle}
         title="Overdue Tuition"
-        subtitle="Identify students with pending tuition fees and manage payment recovery."
+        actions={
+          overdueList.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handlePrintReport()}
+              className="gap-1.5 min-h-[44px] sm:min-h-0"
+            >
+              <Printer className="h-4 w-4" />
+              Print Report
+            </Button>
+          ) : undefined
+        }
       />
 
-      {/* Funnels */}
+      {/* Filters */}
       <Card className="bg-card rounded-lg border border-border shadow-none">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:w-48">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Class</Label>
             <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-              <SelectContent className="border-border rounded-lg shadow-md">
-                <SelectItem value="all" className="rounded-md font-medium">All Classes</SelectItem>
-                {classes.map(c => <SelectItem key={c.id} value={c.name} className="rounded-md font-medium">{c.name}</SelectItem>)}
+              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Classes</SelectItem>
+                {classes.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5 w-full md:w-40">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Month</Label>
             <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-              <SelectContent className="border-border rounded-lg shadow-md">
-                <SelectItem value="all" className="rounded-md font-medium">All Months (All-Time)</SelectItem>
-                {Array.from({length: 12}, (_, i) => i + 1).map(m => (
-                  <SelectItem key={m} value={m.toString()} className="rounded-md font-medium">{getMonthName(m)}</SelectItem>
+              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Months (All-Time)</SelectItem>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                  <SelectItem key={m} value={m.toString()}>{getMonthName(m)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -128,15 +225,15 @@ export default function OverdueTuitionPage() {
           <div className="space-y-1.5 w-full md:w-32">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Year</Label>
             <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-9 border border-input bg-card font-medium text-foreground focus:ring-1 focus:ring-ring/30 shadow-none"><SelectValue /></SelectTrigger>
-              <SelectContent className="border-border rounded-lg shadow-md">
+              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
                 {[currentYear - 1, currentYear, currentYear + 1].map(y => (
-                  <SelectItem key={y} value={y.toString()} className="rounded-md font-medium">{y}</SelectItem>
+                  <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={loadOverdue} disabled={loading} className="w-full md:w-auto h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-none px-4">
+          <Button onClick={() => void loadOverdue()} disabled={loading} size="sm" className="w-full md:w-auto min-h-[44px] md:min-h-0 px-4">
             {loading ? <SpinnerGap size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <MagnifyingGlass size={15} strokeWidth={2.5} className="mr-2" />}
             Search
           </Button>
@@ -163,63 +260,150 @@ export default function OverdueTuitionPage() {
               <p className="text-xs text-muted-foreground mt-1">All student accounts are currently up to date for this selection.</p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
-                  <TableHead className="tracking-widest">Student</TableHead>
-                  <TableHead className="tracking-widest">Class</TableHead>
-                  <TableHead className="tracking-widest text-right">Due</TableHead>
-                  <TableHead className="tracking-widest text-right">Paid</TableHead>
-                  <TableHead className="tracking-widest text-right">Outstanding</TableHead>
-                  <TableHead className="tracking-widest text-right">Days</TableHead>
-                  <TableHead className="w-48"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {overdueList.map((item, idx) => (
-                  <TableRow key={item.student_info?.id || item.student_id || `overdue-row-${idx}`} className="border-border hover:bg-muted/30">
-                    <TableCell>
-                      <p className="font-bold text-sm text-foreground">{item.student_info?.name || 'Unknown Student'}</p>
-                      <p className="text-[10px] font-bold text-muted-foreground/60">Roll: {item.student_info?.roll || 'N/A'}</p>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 shadow-none">{item.class_name}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-bold text-foreground text-sm">{formatTaka(item.amount_due)}</TableCell>
-                    <TableCell className="text-right font-mono font-bold text-muted-foreground text-sm">{formatTaka(item.amount_paid)}</TableCell>
-                    <TableCell className="text-right font-mono font-semibold text-destructive text-sm">{formatTaka(item.outstanding)}</TableCell>
-                    <TableCell className="text-right">
-                      <Badge variant="outline" className={`border-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-[#FBE9E6] text-[#A32D22]' : 'bg-[#FBF1DC] text-[#7A4F00]'}`}>
-                        {item.days_overdue}d
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center gap-2 justify-end">
-                        <Button size="sm" variant="outline" onClick={() => sendReminder(item.student_info?.id, item.outstanding)} 
- disabled={sendingReminders.includes(item.student_info?.id)}
- className="h-8 px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5"
- >
-                          {sendingReminders.includes(item.student_info?.id) ? (
-                            <SpinnerGap size={12} strokeWidth={2} className="animate-spin text-muted-foreground" />
+            <>
+              {/* Mobile Stacked Card View */}
+              <div className="md:hidden divide-y divide-border">
+                {overdueList.map((item, idx) => {
+                  const sid = item.student_info?.id || item.student_id || '';
+                  return (
+                    <div key={sid || `overdue-card-${idx}`} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-foreground truncate">{item.student_info?.name || 'Unknown Student'}</p>
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
+                            <span className="text-[11px] font-semibold text-muted-foreground">Roll: {item.student_info?.roll || 'N/A'}</span>
+                            <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 shadow-none">
+                              {item.class_name}
+                            </Badge>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className={`shrink-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-destructive/15 text-destructive border-destructive/30' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'}`}>
+                          {item.days_overdue}d overdue
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-md bg-muted/30 border border-border p-2.5">
+                        <div>
+                          <p className="text-[10px] uppercase font-semibold text-muted-foreground">Due</p>
+                          <p className="font-mono font-bold text-xs text-foreground tabular-nums mt-0.5">{formatTaka(item.amount_due)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase font-semibold text-muted-foreground">Paid</p>
+                          <p className="font-mono font-bold text-xs text-muted-foreground tabular-nums mt-0.5">{formatTaka(item.amount_paid)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] uppercase font-semibold text-destructive">Outstanding</p>
+                          <p className="font-mono font-bold text-xs text-destructive tabular-nums mt-0.5">{formatTaka(item.outstanding)}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void sendReminder(sid || undefined, item.outstanding)}
+                          disabled={!sid || sendingReminders.includes(sid)}
+                          className="min-h-[44px] px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-xs gap-1.5"
+                        >
+                          {sid && sendingReminders.includes(sid) ? (
+                            <SpinnerGap size={14} strokeWidth={2} className="animate-spin text-muted-foreground" />
                           ) : (
-                            <Bell size={12} strokeWidth={2} />
+                            <Bell size={14} strokeWidth={2} />
                           )}
                           Remind
                         </Button>
-                        <Link href={`/finance/tuition/collect?student_id=${item.student_info?.id}`}>
-                          <Button size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5">
-                            Collect <ArrowSquareOut className="w-3 h-3" />
-                          </Button>
-                        </Link>
+                        <Button asChild size="sm" variant="default" className="min-h-[44px] px-3 shadow-none text-xs gap-1.5">
+                          <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
+                            Collect <ArrowSquareOut className="w-3.5 h-3.5" />
+                          </Link>
+                        </Button>
                       </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
+                      <TableHead className="tracking-widest">Student</TableHead>
+                      <TableHead className="tracking-widest">Class</TableHead>
+                      <TableHead className="tracking-widest text-right">Due</TableHead>
+                      <TableHead className="tracking-widest text-right">Paid</TableHead>
+                      <TableHead className="tracking-widest text-right">Outstanding</TableHead>
+                      <TableHead className="tracking-widest text-right">Days</TableHead>
+                      <TableHead className="w-48"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {overdueList.map((item, idx) => {
+                      const sid = item.student_info?.id || item.student_id || '';
+                      return (
+                        <TableRow key={sid || `overdue-row-${idx}`} className="group border-border hover:bg-[var(--surface-hover)]">
+                          <TableCell>
+                            <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">{item.student_info?.name || 'Unknown Student'}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground/60">Roll: {item.student_info?.roll || 'N/A'}</p>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 shadow-none">{item.class_name}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold text-foreground text-sm tabular-nums">{formatTaka(item.amount_due)}</TableCell>
+                          <TableCell className="text-right font-mono font-bold text-muted-foreground text-sm tabular-nums">{formatTaka(item.amount_paid)}</TableCell>
+                          <TableCell className="text-right font-mono font-semibold text-destructive text-sm tabular-nums">{formatTaka(item.outstanding)}</TableCell>
+                          <TableCell className="text-right">
+                            <Badge variant="outline" className={`uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-destructive/15 text-destructive border-destructive/30' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'}`}>
+                              {item.days_overdue}d
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center gap-2 justify-end">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void sendReminder(sid || undefined, item.outstanding)}
+                                disabled={!sid || sendingReminders.includes(sid)}
+                                className="h-8 px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5"
+                              >
+                                {sid && sendingReminders.includes(sid) ? (
+                                  <SpinnerGap size={12} strokeWidth={2} className="animate-spin text-muted-foreground" />
+                                ) : (
+                                  <Bell size={12} strokeWidth={2} />
+                                )}
+                                Remind
+                              </Button>
+                              <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
+                                <Button size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5">
+                                  Collect <ArrowSquareOut className="w-3 h-3" />
+                                </Button>
+                              </Link>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function OverdueTuitionPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex justify-center py-16">
+          <SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" />
+        </div>
+      }
+    >
+      <OverdueTuitionContent />
+    </Suspense>
   );
 }

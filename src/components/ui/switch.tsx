@@ -1,9 +1,9 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { Switch as SwitchPrimitive } from "radix-ui"
+import * as React from "react";
+import { Switch as SwitchPrimitive } from "radix-ui";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 function Switch({
   className,
@@ -13,7 +13,9 @@ function Switch({
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer data-[state=checked]:bg-[#155E47] data-[state=unchecked]:bg-[#CFC9BC] inline-flex h-[24px] w-[40px] shrink-0 items-center rounded-full border-2 border-transparent transition-colors outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#155E47] disabled:cursor-not-allowed disabled:opacity-50",
+        "peer relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-150 outline-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+        "data-[state=checked]:bg-primary data-[state=unchecked]:bg-border-strong",
+        "after:content-[''] after:absolute after:-inset-y-2.5 after:-inset-x-1 sm:after:inset-0",
         className
       )}
       {...props}
@@ -21,11 +23,11 @@ function Switch({
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none block size-[18px] rounded-full bg-white transition-transform data-[state=checked]:translate-x-[16px] data-[state=unchecked]:translate-x-0"
+          "pointer-events-none block size-[18px] rounded-full bg-white shadow-xs transition-transform duration-150 ease-[var(--ease)] data-[state=checked]:translate-x-[18px] data-[state=unchecked]:translate-x-0.5"
         )}
       />
     </SwitchPrimitive.Root>
-  )
+  );
 }
 
-export { Switch }
+export { Switch };

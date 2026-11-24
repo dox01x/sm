@@ -92,7 +92,7 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 ".",
             ];
 
-            if (!allowedKeys.includes(e.key) && !/^[0-9০-৯]$/.test(e.key)) {
+            if (!allowedKeys.includes(e.key) && !/^[0-9\u09E6-\u09EF]$/.test(e.key)) {
                 e.preventDefault();
                 return;
             }

@@ -2,14 +2,18 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { printHtml } from "@/lib/print-utils";
 import {
     renderCompactHeader,
     renderDocTitle,
     renderDocFooter,
     renderSignatureBlocks,
-    wrapInPrintHtml
+    wrapInPrintHtml,
+    amountInWords,
 } from "@/lib/print-document-builder";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import type { SchoolInfo } from "@/lib/database.types";
 import { escapeHtml } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,15 +85,12 @@ interface SubjectInfo {
     name: string;
 }
 
-interface SchoolInfo {
+interface GuestInvigilatorJson {
     id?: string;
-    name: string;
-    address: string;
-    phone: string;
-    logo_url: string;
-    exam_duty_rate?: number | null;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    guest_invigilators?: any[] | null;
+    name?: string;
+    designation?: string;
+    phone?: string;
+    default_duties?: number | string;
 }
 
 // What a room looks like after we combine all data
@@ -150,8 +151,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     const [examConfig, setExamConfig] = useState<{
         shifts?: Array<{ id: string; name: string; start_time: string; end_time: string; class_ids?: string[] }>;
         dates?: string[];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        instructions?: any[];
+        instructions?: unknown[];
         selectedShiftId?: string;
     } | null>(null);
 
@@ -162,39 +162,70 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     // Fetch base data
     useEffect(() => {
         const fetchBase = async () => {
-            const [roomsRes, teachersRes, classesRes, sectionsRes, subjectsRes, schoolRes, routinesRes] = await Promise.all([
-                supabase.from("rooms").select("id, name, order_index").order("order_index"),
-                supabase.from("teachers").select("id, name, designation, phone").order("name"),
-                supabase.from("classes").select("id, name, numeric_value").order("numeric_value"),
-                supabase.from("sections").select("id, class_id, name"),
-                supabase.from("subjects").select("id, class_id, name"),
-                supabase.from("school_info").select("id, name, address, phone, logo_url, exam_duty_rate, guest_invigilators").limit(1).maybeSingle(),
-                supabase.from("class_routines").select("class_id, subject_id, teacher_id")
-            ]);
-            setRooms(roomsRes.data || []);
-            setTeachers((teachersRes.data || []).map(t => ({
-                id: t.id,
-                name: t.name,
-                designation: t.designation || "",
-                phone: t.phone || ""
-            })));
-            setClasses(classesRes.data || []);
-            setSections(sectionsRes.data || []);
-            setSubjects(subjectsRes.data || []);
-            setRoutines(routinesRes.data || []);
-            
-            if (schoolRes.data) {
-                setSchoolInfo(schoolRes.data);
-                if (Array.isArray(schoolRes.data.guest_invigilators)) {
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    setGuestTeachers(schoolRes.data.guest_invigilators.map((g: any) => ({
-                        id: g.id,
-                        name: g.name,
-                        designation: g.designation || "Guest Invigilator",
-                        phone: g.phone || "",
-                        duties: typeof g.default_duties === "number" ? g.default_duties : (parseInt(g.default_duties) || 1),
-                    })));
+            try {
+                const [roomsRes, teachersRes, classesRes, sectionsRes, subjectsRes, cachedSchool, routinesRes] = await Promise.all([
+                    supabase.from("rooms").select("id, name, order_index").order("order_index"),
+                    supabase.from("teachers").select("id, name, designation, phone").order("name"),
+                    supabase.from("classes").select("id, name, numeric_value").order("numeric_value"),
+                    supabase.from("sections").select("id, class_id, name"),
+                    fetchAllPages((from, to) =>
+                        supabase
+                            .from("subjects")
+                            .select("id, class_id, name")
+                            .order("id", { ascending: true })
+                            .range(from, to)
+                    ),
+                    getCachedSchoolInfo(),
+                    fetchAllPages((from, to) =>
+                        supabase
+                            .from("class_routines")
+                            .select("class_id, subject_id, teacher_id")
+                            .order("id", { ascending: true })
+                            .range(from, to)
+                    ),
+                ]);
+
+                if (roomsRes.error) throw roomsRes.error;
+                if (teachersRes.error) throw teachersRes.error;
+                if (classesRes.error) throw classesRes.error;
+                if (sectionsRes.error) throw sectionsRes.error;
+                if (subjectsRes.error) throw subjectsRes.error;
+                if (routinesRes.error) throw routinesRes.error;
+
+                setRooms(roomsRes.data || []);
+                setTeachers((teachersRes.data || []).map(t => ({
+                    id: t.id,
+                    name: t.name,
+                    designation: t.designation || "",
+                    phone: t.phone || ""
+                })));
+                setClasses(classesRes.data || []);
+                setSections(sectionsRes.data || []);
+                setSubjects(subjectsRes.data || []);
+                setRoutines(routinesRes.data || []);
+
+                if (cachedSchool) {
+                    setSchoolInfo(cachedSchool);
+                    if (Array.isArray(cachedSchool.guest_invigilators)) {
+                        const guests = cachedSchool.guest_invigilators as GuestInvigilatorJson[];
+                        setGuestTeachers(
+                            guests
+                                .filter((g) => Boolean(g?.id && g?.name))
+                                .map((g) => ({
+                                    id: String(g.id),
+                                    name: String(g.name),
+                                    designation: g.designation || "Guest Invigilator",
+                                    phone: g.phone || "",
+                                    duties:
+                                        typeof g.default_duties === "number"
+                                            ? g.default_duties
+                                            : (Number.parseInt(String(g.default_duties ?? "1"), 10) || 1),
+                                }))
+                        );
+                    }
                 }
+            } catch {
+                toast.error("Failed to load exam duty base data");
             }
         };
         fetchBase();
@@ -213,10 +244,18 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         let isCancelled = false;
 
         const fetchSchedules = async () => {
-            const { data } = await supabase
-                .from("exam_schedules")
-                .select("exam_date, start_time, end_time")
-                .eq("exam_id", selectedExam);
+            const { data, error } = await fetchAllPages((from, to) =>
+                supabase
+                    .from("exam_schedules")
+                    .select("exam_date, start_time, end_time")
+                    .eq("exam_id", selectedExam)
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
+            if (error) {
+                if (!isCancelled) toast.error("Failed to load exam schedules");
+                return;
+            }
             if (!isCancelled) {
                 setSchedules(data || []);
                 setSelectedDate("");
@@ -232,7 +271,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     setExamConfig(result.data);
                     return;
                 }
-            } catch {}
+            } catch (err) {
+                console.warn("[ExamDutiesTab] Failed to fetch exam config from API:", err);
+            }
 
             if (!isCancelled) {
                 try {
@@ -240,7 +281,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     if (saved) {
                         setExamConfig(JSON.parse(saved));
                     }
-                } catch {}
+                } catch (storageErr) {
+                    console.warn("[ExamDutiesTab] Failed to read exam config from localStorage:", storageErr);
+                }
             }
         };
 
@@ -262,18 +305,30 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const normStart = normalizeTime(start);
         const normEnd = normalizeTime(end);
 
+        let isCancelled = false;
         const fetchSeatPlans = async () => {
-            const { data } = await supabase
-                .from("exam_seat_plans")
-                .select("room_id, class_id, section_id, allocated_students, start_time, end_time")
-                .eq("exam_id", selectedExam);
+            const { data, error } = await fetchAllPages((from, to) =>
+                supabase
+                    .from("exam_seat_plans")
+                    .select("room_id, class_id, section_id, allocated_students, start_time, end_time")
+                    .eq("exam_id", selectedExam)
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
+            if (error) {
+                if (!isCancelled) toast.error("Failed to load seat plans");
+                return;
+            }
             const filtered = (data || []).filter(sp =>
                 normalizeTime(sp.start_time) === normStart &&
                 normalizeTime(sp.end_time) === normEnd
             );
-            setSeatPlans(filtered);
+            if (!isCancelled) {
+                setSeatPlans(filtered);
+            }
         };
         fetchSeatPlans();
+        return () => { isCancelled = true; };
     }, [selectedExam, selectedDate, selectedShift, supabase]);
 
     // Fetch exam schedules for specific date+shift to know subjects per class
@@ -286,19 +341,31 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const normStart = normalizeTime(start_time);
         const normEnd = normalizeTime(end_time);
 
+        let isCancelled = false;
         const fetchExamScheduleDetails = async () => {
-            const { data } = await supabase
-                .from("exam_schedules")
-                .select("class_id, subject_id, exam_date, start_time, end_time")
-                .eq("exam_id", selectedExam)
-                .eq("exam_date", selectedDate);
+            const { data, error } = await fetchAllPages((from, to) =>
+                supabase
+                    .from("exam_schedules")
+                    .select("class_id, subject_id, exam_date, start_time, end_time")
+                    .eq("exam_id", selectedExam)
+                    .eq("exam_date", selectedDate)
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
+            if (error) {
+                if (!isCancelled) toast.error("Failed to load exam subject schedule");
+                return;
+            }
             const filtered = (data || []).filter(es =>
                 normalizeTime(es.start_time) === normStart &&
                 normalizeTime(es.end_time) === normEnd
             );
-            setExamSchedules(filtered);
+            if (!isCancelled) {
+                setExamSchedules(filtered);
+            }
         };
         fetchExamScheduleDetails();
+        return () => { isCancelled = true; };
     }, [selectedExam, selectedDate, selectedShift, supabase]);
 
     // Derived Dates and Shifts
@@ -413,12 +480,16 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const normSelectedEnd = normalizeTime(end_time);
 
         try {
-            const { data: allDuties, error } = await supabase
-                .from("exam_duties")
-                .select("id, room_id, teacher_id, exam_date, start_time, end_time")
-                .eq("exam_id", selectedExam)
-                .order("exam_date", { ascending: true })
-                .order("start_time", { ascending: true });
+            const { data: allDuties, error } = await fetchAllPages((from, to) =>
+                supabase
+                    .from("exam_duties")
+                    .select("id, room_id, teacher_id, exam_date, start_time, end_time")
+                    .eq("exam_id", selectedExam)
+                    .order("exam_date", { ascending: true })
+                    .order("start_time", { ascending: true })
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
 
             if (error) throw error;
 
@@ -550,11 +621,15 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const normSelectedEnd = normalizeTime(end_time);
         
         try {
-            const { data: existingDuties, error: fetchError } = await supabase
-                .from("exam_duties")
-                .select("id, start_time, end_time")
-                .eq("exam_id", selectedExam)
-                .eq("exam_date", selectedDate);
+            const { data: existingDuties, error: fetchError } = await fetchAllPages((from, to) =>
+                supabase
+                    .from("exam_duties")
+                    .select("id, start_time, end_time")
+                    .eq("exam_id", selectedExam)
+                    .eq("exam_date", selectedDate)
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
 
             if (fetchError) throw fetchError;
 
@@ -639,16 +714,20 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             try {
                 const saved = localStorage.getItem(`exam_config_${selectedExam}`);
                 if (saved) {
-                    const config = JSON.parse(saved);
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    const found = (config.shifts || []).find((s: any) => 
-                        normTime(s.start_time) === normTime(startTime) && normTime(s.end_time) === normTime(endTime)
+                    const config = JSON.parse(saved) as {
+                        shifts?: Array<{ name?: string; start_time?: string; end_time?: string }>;
+                    };
+                    const found = (config.shifts || []).find((s) =>
+                        normTime(s.start_time || "") === normTime(startTime) &&
+                        normTime(s.end_time || "") === normTime(endTime)
                     );
                     if (found?.name) {
                         shiftName = found.name;
                     }
                 }
-            } catch {}
+            } catch (storageErr) {
+                console.warn("[ExamDutiesTab] Failed to parse localStorage shift label:", storageErr);
+            }
         }
 
         if (shiftName) {
@@ -706,6 +785,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const formattedDateStr = !isNaN(dateObj.getTime())
             ? dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase()
             : selectedDate;
+        const subtitleDateStr = !isNaN(dateObj.getTime())
+            ? dateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+            : selectedDate;
 
         const currentShiftName = getShiftName(selectedShift);
         const shiftTimeFormatted = shiftTimes[0] && shiftTimes[1] ? `${formatTime(shiftTimes[0])} — ${formatTime(shiftTimes[1])}` : "";
@@ -717,12 +799,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 row.teachers.forEach((teacher, tIdx) => {
                     tableRowsHtml += "<tr>";
                     if (tIdx === 0) {
-                        tableRowsHtml += `<td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11pt;" rowspan="${row.teachers.length}">${(roomIdx + 1).toString().padStart(2, '0')}</td>`;
-                        tableRowsHtml += `<td style="text-align: center; font-weight: 800; font-size: 13pt; color: var(--p-ink);" rowspan="${row.teachers.length}">${escapeHtml(row.roomName)}</td>`;
+                        tableRowsHtml += `<td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 500; font-size: 10pt;" rowspan="${row.teachers.length}">${(roomIdx + 1).toString().padStart(2, '0')}</td>`;
+                        tableRowsHtml += `<td style="text-align: center; font-weight: 600; font-size: 11pt; color: var(--p-ink);" rowspan="${row.teachers.length}">${escapeHtml(row.roomName)}</td>`;
                         tableRowsHtml += `<td rowspan="${row.teachers.length}">${row.classText}</td>`;
-                        tableRowsHtml += `<td rowspan="${row.teachers.length}" style="white-space: nowrap;">${row.subjectText}</td>`;
+                        tableRowsHtml += `<td rowspan="${row.teachers.length}">${row.subjectText}</td>`;
                     }
-                    tableRowsHtml += `<td style="font-weight: 600; font-size: 11pt; color: var(--p-ink);">${escapeHtml(teacher.name)}</td>`;
+                    tableRowsHtml += `<td style="font-weight: 500; font-size: 10pt; color: var(--p-ink);">${escapeHtml(teacher.name)}</td>`;
                     tableRowsHtml += `<td style="border-bottom: 0.5pt dashed var(--p-hair);"></td>`;
                     tableRowsHtml += "</tr>";
                 });
@@ -732,25 +814,43 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         }
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const shiftInfoText = currentShiftName
-            ? ` • ${currentShiftName}${shiftTimeFormatted ? ` (${shiftTimeFormatted})` : ''}`
+        const shiftSegment = currentShiftName
+            ? `${currentShiftName}${shiftTimeFormatted ? ` (${shiftTimeFormatted})` : ''}`
             : '';
-        const titleHtml = renderDocTitle("EXAMINATION HALL GUARD DUTY ROSTER", `${selectedExamName} • ${dayName}, ${formattedDateStr}${shiftInfoText}`);
+        const rosterYear =
+            (!isNaN(dateObj.getTime()) ? String(dateObj.getFullYear()) : "") ||
+            String(schoolInfo?.current_academic_year || new Date().getFullYear());
+        const cleanedExamName = (selectedExamName || "").trim();
+        const hasYearInName = Boolean(rosterYear && cleanedExamName.includes(rosterYear));
+        const rosterTitle = [
+            cleanedExamName,
+            "HALL GUARD DUTY ROSTER",
+            hasYearInName ? "" : rosterYear,
+        ]
+            .filter(Boolean)
+            .join(" ");
+        const dateLine = [dayName, subtitleDateStr].filter(Boolean).join(", ");
+        const subtitleText = [dateLine, shiftSegment].filter(Boolean).join(" • ");
+        const titleHtml = renderDocTitle(rosterTitle, subtitleText);
+        const footerHtml = renderDocFooter({
+            docNo: `DUTY-ROSTER-${selectedDate || "SESSION"}`,
+            timestamp: new Date().toLocaleString(),
+            website: schoolInfo?.website
+        });
 
         const bodyHtml = `
-            <div class="pd-page">
                 ${headerHtml}
                 ${titleHtml}
 
                 <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
                     <thead>
                         <tr>
-                            <th style="width: 42px; text-align: center;">Sl.</th>
-                            <th style="width: 65px; text-align: center;">Hall</th>
-                            <th style="width: 22%;">Class (Section)</th>
-                            <th style="width: 22%;">Subject</th>
-                            <th style="white-space: nowrap;">Invigilator Name</th>
-                            <th style="width: 140px; min-width: 130px; text-align: center;">Signature</th>
+                            <th style="width: 36px; text-align: center;">Sl.</th>
+                            <th style="width: 58px; text-align: center;">Hall</th>
+                            <th style="width: 19%;">Class</th>
+                            <th style="width: 21%;">Subject</th>
+                            <th>Invigilator Name</th>
+                            <th style="width: 135px; text-align: center;">Signature</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -758,7 +858,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     </tbody>
                 </table>
 
-            </div>
+                <div style="margin-top: 14px;">
+                    ${footerHtml}
+                </div>
         `;
 
         const fullHtml = wrapInPrintHtml({
@@ -766,45 +868,30 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             orientation: "portrait",
             body: bodyHtml,
             extraCss: `
-                .pd-header-compact {
-                    justify-content: center !important;
-                    text-align: center !important;
-                }
-                .pd-header-compact-info h2 {
-                    font-size: 18pt !important;
-                    font-weight: 800 !important;
-                }
-                .pd-header-compact-info p {
-                    font-size: 9pt !important;
-                }
                 .pd-doc-title {
-                    font-size: 16.5pt !important;
+                    font-size: 14pt !important;
                     font-weight: 700 !important;
-                    letter-spacing: 0.5px !important;
+                    text-transform: none !important;
+                    letter-spacing: 0.04em !important;
                     line-height: 1.3 !important;
                 }
                 .pd-doc-subtitle {
-                    font-size: 11pt !important;
-                    font-weight: 600 !important;
+                    font-size: 9.5pt !important;
+                    font-weight: 660 !important;
                     color: var(--p-ink-2) !important;
                     margin-top: 1.2mm !important;
                 }
-                .pd-title-accent {
-                    width: 34mm !important;
-                    height: 1.3mm !important;
-                    margin-top: 2mm !important;
-                }
                 .pd-table {
-                    font-size: 11pt !important;
+                    font-size: 10pt !important;
                 }
                 .pd-table th {
-                    font-size: 10.5pt !important;
-                    font-weight: 800 !important;
+                    font-size: 9.5pt !important;
+                    font-weight: 600 !important;
                     padding: 2.2mm 2.4mm !important;
                     letter-spacing: 0.03em !important;
                 }
                 .pd-table td {
-                    font-size: 10.5pt !important;
+                    font-size: 10pt !important;
                     padding: 2.2mm 2.4mm !important;
                     line-height: 1.4 !important;
                 }
@@ -860,12 +947,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             const amount = t.count * examDutyRate;
             return `
                 <tr>
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${(index + 1).toString().padStart(2, "0")}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${(index + 1).toString().padStart(2, "0")}</td>
                     <td style="font-weight: 600; color: var(--p-ink);">${escapeHtml(t.name)}${t.isGuest ? ' <span style="font-size: 8pt; color: var(--p-accent); font-weight: 700; border: 0.5pt solid var(--p-accent); padding: 1px 4px; border-radius: 3px;">Guest</span>' : ''}</td>
-                    <td style="text-align: center; font-weight: 700; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${t.count}</td>
+                    <td style="text-align: center; font-weight: 700; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${t.count}</td>
                     ${hasRate ? `
-                    <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${examDutyRate}</td>
-                    <td style="text-align: right; font-weight: 700; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${amount.toLocaleString()}</td>
+                    <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${examDutyRate}</td>
+                    <td style="text-align: right; font-weight: 700; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${amount.toLocaleString()}</td>
                     ` : ""}
                     <td style="width: 180px; min-width: 175px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
                 </tr>
@@ -879,16 +966,15 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
             { title: "Exam Controller" },
-            { title: "Principal / Headmaster", showSealCircle: true }
+            { title: "Principal / Headmaster", name: schoolInfo?.principal_name || undefined, showSealCircle: true }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `DUTY-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
             timestamp: new Date().toLocaleString(),
-            website: (schoolInfo as any)?.website
+            website: schoolInfo?.website
         });
 
         const bodyHtml = `
-            <div class="pd-page">
                 ${headerHtml}
                 ${titleHtml}
 
@@ -911,15 +997,17 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     <tfoot>
                         <tr class="pd-total-row">
                             <td colspan="2" style="text-align: right; padding-right: 12px;">GRAND TOTAL</td>
-                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${totalDuties}</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalDuties}</td>
                             ${hasRate ? `
-                            <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">—</td>
-                            <td style="text-align: right; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">${grandTotalAmount.toLocaleString()}</td>
+                            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">—</td>
+                            <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${grandTotalAmount.toLocaleString()}</td>
                             ` : ""}
                             <td></td>
                         </tr>
                     </tfoot>
                 </table>
+
+                ${hasRate && grandTotalAmount > 0 ? `<div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 14px;"><strong>Total Amount in Words:</strong> ${escapeHtml(amountInWords(grandTotalAmount))}</div>` : ""}
 
                 <div style="margin-top: 32px;">
                     ${sigHtml}
@@ -927,7 +1015,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <div style="margin-top: 16px;">
                     ${footerHtml}
                 </div>
-            </div>
         `;
 
         const fullHtml = wrapInPrintHtml({
@@ -935,45 +1022,29 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             orientation: "portrait",
             body: bodyHtml,
             extraCss: `
-                .pd-header-compact {
-                    justify-content: center !important;
-                    text-align: center !important;
-                }
-                .pd-header-compact-info h2 {
-                    font-size: 18pt !important;
-                    font-weight: 800 !important;
-                }
-                .pd-header-compact-info p {
-                    font-size: 9pt !important;
-                }
                 .pd-doc-title {
-                    font-size: 16.5pt !important;
+                    font-size: 14pt !important;
                     font-weight: 700 !important;
-                    letter-spacing: 0.5px !important;
+                    letter-spacing: 0.04em !important;
                     line-height: 1.3 !important;
                 }
                 .pd-doc-subtitle {
-                    font-size: 11pt !important;
-                    font-weight: 600 !important;
+                    font-size: 9.5pt !important;
+                    font-weight: 400 !important;
                     color: var(--p-ink-2) !important;
                     margin-top: 1.2mm !important;
                 }
-                .pd-title-accent {
-                    width: 34mm !important;
-                    height: 1.3mm !important;
-                    margin-top: 2mm !important;
-                }
                 .pd-table {
-                    font-size: 11pt !important;
+                    font-size: 10pt !important;
                 }
                 .pd-table th {
-                    font-size: 10.5pt !important;
-                    font-weight: 800 !important;
+                    font-size: 9.5pt !important;
+                    font-weight: 600 !important;
                     padding: 2.4mm 3mm !important;
                     letter-spacing: 0.03em !important;
                 }
                 .pd-table td {
-                    font-size: 11pt !important;
+                    font-size: 10pt !important;
                     padding: 2.5mm 3.2mm !important;
                 }
             `
@@ -1005,12 +1076,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             const dayName = !isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString('en-GB', { weekday: 'long' }) : '—';
             return `
                 <tr>
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${d.sl.toString().padStart(2, '0')}</td>
+                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${d.sl.toString().padStart(2, '0')}</td>
                     <td style="font-weight: 700;">${formatDate(d.date)}</td>
                     <td style="text-align: center;">${dayName}</td>
                     <td style="text-align: center;">
                         <div style="font-weight: 700;">${escapeHtml(getShiftName(d.startTime + '||' + d.endTime))}</div>
-                        <div style="font-size: 8pt; color: var(--p-ink-2); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">(${formatTime(d.startTime)} — ${formatTime(d.endTime)})</div>
+                        <div style="font-size: 8pt; color: var(--p-ink-2); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">(${formatTime(d.startTime)} — ${formatTime(d.endTime)})</div>
                     </td>
                     <td style="text-align: center; font-weight: 700; font-size: 11pt; color: var(--p-ink);">${escapeHtml(d.roomName)}</td>
                     <td style="width: 150px; min-width: 140px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
@@ -1023,27 +1094,26 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const sigHtml = renderSignatureBlocks([
             { title: "Teacher's Signature" },
             { title: "Exam Controller" },
-            { title: "Head of Institute", showSealCircle: true }
+            { title: "Head of Institute", name: schoolInfo?.principal_name || undefined, showSealCircle: true }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `SLIP-${t.name.toUpperCase().replace(/\s+/g, '-')}`,
             timestamp: new Date().toLocaleString(),
-            website: (schoolInfo as any)?.website
+            website: schoolInfo?.website
         });
 
         const bodyHtml = `
-            <div class="pd-page">
                 ${headerHtml}
                 ${titleHtml}
 
-                <div class="pd-meta-row" style="margin-bottom: 12px; background: var(--p-fill); padding: 10px 14px; border: 0.5pt solid var(--p-hair); border-radius: 4px;">
+                <div class="pd-meta-row" style="margin-bottom: 10px;">
                     <div>
                         <div>Teacher: <strong style="color: var(--p-ink); font-size: 11pt;">${escapeHtml(t.name)}</strong></div>
                         <div style="font-size: 9.5pt; color: var(--p-ink-2); margin-top: 2px;">Designation: <strong>${escapeHtml(t.designation || "—")}</strong> &nbsp;|&nbsp; Contact: <strong>${escapeHtml(t.phone || "—")}</strong></div>
                     </div>
                     <div style="text-align: right;">
-                        <div>Total Duties: <strong style="color: var(--p-ink); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums; font-size: 12pt;">${teacherDuties.length}</strong></div>
-                        ${hasRate ? `<div style="font-size: 9.5pt; color: var(--p-ink-2); margin-top: 2px;">Rate: BDT ${examDutyRate} &nbsp;|&nbsp; Total: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Source Sans 3', system-ui, -apple-system, sans-serif); font-variant-numeric: tabular-nums;">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ''}
+                        <div>Total Duties: <strong style="color: var(--p-ink); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 12pt;">${teacherDuties.length}</strong></div>
+                        ${hasRate ? `<div style="font-size: 9.5pt; color: var(--p-ink-2); margin-top: 2px;">Rate: BDT ${examDutyRate} &nbsp;|&nbsp; Total: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ''}
                     </div>
                 </div>
 
@@ -1063,13 +1133,14 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     </tbody>
                 </table>
 
+                ${hasRate && totalRemuneration > 0 ? `<div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 14px;"><strong>Payable in Words:</strong> ${escapeHtml(amountInWords(totalRemuneration))}</div>` : ""}
+
                 <div style="margin-top: 32px;">
                     ${sigHtml}
                 </div>
                 <div style="margin-top: 16px;">
                     ${footerHtml}
                 </div>
-            </div>
         `;
 
         const fullHtml = wrapInPrintHtml({
@@ -1077,40 +1148,27 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             orientation: "portrait",
             body: bodyHtml,
             extraCss: `
-                .pd-header-compact {
-                    justify-content: center !important;
-                    text-align: center !important;
-                }
-                .pd-header-compact-info h2 {
-                    font-size: 18pt !important;
-                    font-weight: 800 !important;
-                }
                 .pd-doc-title {
-                    font-size: 16.5pt !important;
+                    font-size: 14pt !important;
                     font-weight: 700 !important;
-                    letter-spacing: 0.5px !important;
+                    letter-spacing: 0.04em !important;
                 }
                 .pd-doc-subtitle {
-                    font-size: 11pt !important;
-                    font-weight: 600 !important;
+                    font-size: 9.5pt !important;
+                    font-weight: 400 !important;
                     color: var(--p-ink-2) !important;
                     margin-top: 1.2mm !important;
                 }
-                .pd-title-accent {
-                    width: 34mm !important;
-                    height: 1.3mm !important;
-                    margin-top: 2mm !important;
-                }
                 .pd-table {
-                    font-size: 10.5pt !important;
+                    font-size: 10pt !important;
                 }
                 .pd-table th {
-                    font-size: 10pt !important;
-                    font-weight: 800 !important;
+                    font-size: 9.5pt !important;
+                    font-weight: 600 !important;
                     padding: 2.2mm 2.8mm !important;
                 }
                 .pd-table td {
-                    font-size: 10.5pt !important;
+                    font-size: 10pt !important;
                     padding: 2.2mm 2.8mm !important;
                 }
             `
@@ -1221,35 +1279,35 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
                 <Select value={selectedExam} onValueChange={setSelectedExam}>
-                    <SelectTrigger className="w-full sm:w-[200px] h-9.5 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[200px] h-9 text-xs">
                         <SelectValue placeholder="Select Exam" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-md border-border shadow-md">
-                        {exams.map(e => <SelectItem key={e.id} value={e.id} className="rounded-sm">{e.name}</SelectItem>)}
+                    <SelectContent>
+                        {exams.map(e => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedDate} onValueChange={setSelectedDate} disabled={!selectedExam || availableDates.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[180px] h-9.5 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[180px] h-9 text-xs">
                         <SelectValue placeholder="Select Date" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-md border-border shadow-md">
+                    <SelectContent>
                         {availableDates.map(d => (
-                            <SelectItem key={d} value={d} className="rounded-sm">{formatDate(d)}</SelectItem>
+                            <SelectItem key={d} value={d}>{formatDate(d)}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
 
                 <Select value={selectedShift} onValueChange={setSelectedShift} disabled={!selectedDate || availableShifts.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[260px] h-9.5 border border-input bg-card hover:bg-accent/50 transition-colors text-foreground text-sm font-medium shadow-none">
+                    <SelectTrigger className="w-full sm:w-[260px] h-9 text-xs">
                         <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-md border-border shadow-md">
+                    <SelectContent>
                         {availableShifts.map((s, idx) => {
                             const sTimes = s.split("||");
                             const timeStr = sTimes[0] && sTimes[1] ? ` (${formatTime(sTimes[0])} – ${formatTime(sTimes[1])})` : "";
                             return (
-                                <SelectItem key={s} value={s} className="rounded-sm">
+                                <SelectItem key={s} value={s}>
                                     {getShiftName(s, idx)}{timeStr}
                                 </SelectItem>
                             );
@@ -1275,9 +1333,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             </div>
 
             {selectedExam && availableDates.length === 0 && schedules.length === 0 && (
-                <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-                    <span className="text-amber-700 dark:text-amber-300">
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] text-sm">
+                    <AlertTriangle className="h-4 w-4 text-[var(--warning)] mt-0.5 shrink-0" />
+                    <span className="text-[var(--warning-text)]">
                         No exam schedule found for this exam. Please create an exam schedule with shifts first from 
                         <strong> Administration → Exam Schedule</strong>.
                     </span>
@@ -1288,16 +1346,16 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <>
                     {/* Subject summary for this shift */}
                     {shiftSubjectsSummary.length > 0 && (
-                        <Card className="shadow-none border-border rounded-lg bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800">
+                        <Card className="shadow-none rounded-lg bg-[var(--info-bg)] border-[var(--info-border)]">
                             <CardContent className="py-3 px-4">
-                                <p className="text-xs font-semibold text-blue-700 dark:text-blue-300 mb-2">Subjects in this shift:</p>
+                                <p className="text-xs font-semibold text-[var(--info-text)] mb-2">Subjects in this shift:</p>
                                 <div className="flex flex-wrap gap-2">
                                     {shiftSubjectsSummary.map((s, idx) => {
                                         const teacherSuffix = s.teacher_names.length > 0 
                                             ? ` (${s.teacher_names.join(", ")})` 
                                              : "";
                                         return (
-                                            <Badge key={idx} variant="secondary" className=" text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 border-0">
+                                            <Badge key={idx} variant="info" className="text-xs">
                                                 {s.class_name}: {s.subject_name}{teacherSuffix}
                                             </Badge>
                                         );
@@ -1386,7 +1444,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                                 <button 
                                                                     type="button"
                                                                     onClick={() => handleRemoveTeacher(detail.room.id, d.teacher_id)}
-                                                                    className="ml-0.5 hover:bg-destructive hover:text-destructive-foreground rounded-full h-4 w-4 inline-flex items-center justify-center text-xs transition-colors"
+                                                                    className="ml-0.5 hover:bg-destructive hover:text-destructive-foreground rounded-full min-h-[28px] min-w-[28px] sm:min-h-0 sm:min-w-0 sm:h-4 sm:w-4 inline-flex items-center justify-center text-xs transition-colors"
                                                                     title="Remove teacher from this room"
                                                                 >
                                                                     ×
@@ -1401,7 +1459,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                     key={`${detail.room.id}-${selectKeyRef.current}`}
                                                     onValueChange={(val) => handleAssignTeacher(detail.room.id, val)}
                                                 >
-                                                    <SelectTrigger className="h-8 text-xs ">
+                                                    <SelectTrigger className="h-10 sm:h-8 text-xs">
                                                         <SelectValue placeholder="Add Teacher..." />
                                                     </SelectTrigger>
                                                     <SelectContent className="rounded-lg">
@@ -1440,23 +1498,23 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                         <CardTitle className="text-sm font-semibold">Total Duty Counts</CardTitle>
                                         {hasDutyRate && (
                                             <p className="text-[11px] text-muted-foreground">
-                                                Rate: <span className="font-mono font-bold text-foreground">Tk {examDutyRate}</span> / Duty
+                                                Rate: <span className="font-sans tabular-nums font-bold text-foreground">BDT {examDutyRate}</span> / Duty
                                             </p>
                                         )}
                                     </div>
-                                    <Button variant="outline" size="sm" onClick={handlePrintTotalDutyCounts} className="h-7 px-2.5 text-xs gap-1.5 shadow-none border-border hover:bg-background transition-colors" title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts"} >
+                                    <Button variant="outline" size="sm" onClick={handlePrintTotalDutyCounts} className="h-10 sm:h-8 px-3 sm:px-2.5 text-xs gap-1.5 shadow-none border-border hover:bg-background transition-colors" title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts"} >
                                         <Printer className="h-3.5 w-3.5" />
                                         Print
                                     </Button>
                                 </CardHeader>
                                 
                                 {hasDutyRate && (
-                                    <div className="px-4 py-2.5 bg-emerald-50/50 dark:bg-emerald-950/20 border-b border-emerald-100 dark:border-emerald-900/30 flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+                                    <div className="px-4 py-2.5 bg-[var(--success-bg)] border-b border-[var(--success-border)] flex items-center justify-between">
+                                        <div className="flex items-center gap-1.5 text-xs text-[var(--success-text)] font-medium">
                                             <Coins className="h-3.5 w-3.5" />
                                             <span>Total Payable Bill</span>
                                         </div>
-                                        <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                        <span className="text-xs font-sans tabular-nums font-bold text-[var(--success-text)]">
                                             BDT {grandTotalRemuneration.toLocaleString()}
                                         </span>
                                     </div>
@@ -1464,7 +1522,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
                                 <CardContent className="p-0">
                                     <div className="max-h-[520px] overflow-y-auto">
-                                        <Table>
+                                        <Table variant="plain">
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead>Teacher</TableHead>
@@ -1492,7 +1550,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                             </TableCell>
                                                             {hasDutyRate && (
                                                                 <TableCell className="text-right font-mono text-xs font-semibold text-foreground">
-                                                                    {amount > 0 ? `Tk ${amount.toLocaleString()}` : "—"}
+                                                                    {amount > 0 ? `BDT ${amount.toLocaleString()}` : "—"}
                                                                 </TableCell>
                                                             )}
                                                         </TableRow>
@@ -1502,13 +1560,13 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                 {/* Guest / External Invigilators (Configured in Settings) */}
                                                 {guestTeachers.length > 0 && (
                                                     <>
-                                                        <TableRow className="bg-amber-50/60 dark:bg-amber-950/20 border-y border-amber-200/50 dark:border-amber-800/40">
+                                                        <TableRow className="bg-[var(--warning-bg)] border-y border-[var(--warning-border)]">
                                                             <TableCell colSpan={hasDutyRate ? 3 : 2} className="py-1.5 px-3">
                                                                 <div className="flex items-center justify-between">
-                                                                    <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                                                                    <span className="text-[11px] font-bold text-[var(--warning-text)] uppercase tracking-wider flex items-center gap-1.5">
                                                                         <Users className="h-3 w-3" /> Guest Invigilators (Settings)
                                                                     </span>
-                                                                    <Link href="/settings" className="text-[10px] text-amber-700 hover:opacity-80 transition-opacity">
+                                                                    <Link href="/settings" className="text-[10px] text-[var(--warning-text)] hover:opacity-80 transition-opacity">
                                                                         Edit in Settings
                                                                     </Link>
                                                                 </div>
@@ -1517,24 +1575,24 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                         {guestTeachers.map((g) => {
                                                             const amount = g.duties * examDutyRate;
                                                             return (
-                                                                <TableRow key={g.id} className="hover:bg-amber-50/30 dark:hover:bg-amber-950/10">
+                                                                <TableRow key={g.id} className="hover:bg-[var(--warning-bg)]/50">
                                                                     <TableCell className="text-xs font-medium">
                                                                         <div className="flex items-center gap-1.5 flex-wrap">
                                                                             <span>{g.name}</span>
-                                                                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-1 py-0.2 rounded">
+                                                                            <span className="text-[10px] font-bold text-[var(--warning-text)] bg-[var(--warning-bg)] border border-[var(--warning-border)] px-1.5 py-0.2 rounded">
                                                                                 Guest
                                                                             </span>
                                                                         </div>
                                                                     </TableCell>
                                                                     <TableCell className="text-center">
                                                                         <Input type="number" min="0" value={g.duties} onChange={(e) => handleUpdateGuestDuties(g.id, parseInt(e.target.value) || 0)}
- className="h-6 w-12 mx-auto text-xs font-mono font-bold text-center bg-card rounded px-1"
+ className="h-10 sm:h-7 w-14 sm:w-12 mx-auto text-xs font-sans tabular-nums font-bold text-center bg-card rounded px-1"
  title="Adjust duties for this exam"
  />
                                                                     </TableCell>
                                                                     {hasDutyRate && (
-                                                                        <TableCell className="text-right font-mono text-xs font-semibold text-foreground">
-                                                                            {amount > 0 ? `Tk ${amount.toLocaleString()}` : "—"}
+                                                                        <TableCell className="text-right font-sans tabular-nums text-xs font-semibold text-foreground">
+                                                                            {amount > 0 ? `BDT ${amount.toLocaleString()}` : "—"}
                                                                         </TableCell>
                                                                     )}
                                                                 </TableRow>
@@ -1558,8 +1616,8 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                         {grandTotalDutyCount}
                                                     </TableCell>
                                                     {hasDutyRate && (
-                                                        <TableCell className="text-right font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                                                            Tk {grandTotalRemuneration.toLocaleString()}
+                                                        <TableCell className="text-right font-mono text-xs font-bold text-[var(--success-text)]">
+                                                            BDT {grandTotalRemuneration.toLocaleString()}
                                                         </TableCell>
                                                     )}
                                                 </TableRow>
@@ -1595,7 +1653,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                 <span>Exam: <strong className="text-foreground">{selectedExamName || "Selected Exam"}</strong></span>
                                                 {t.phone && <span>• Phone: <strong className="text-foreground">{t.phone}</strong></span>}
                                                 {hasDutyRate && (
-                                                    <span>• Remuneration: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">BDT {tRemuneration.toLocaleString()}</strong></span>
+                                                    <span>• Remuneration: <strong className="text-[var(--success-text)] font-mono">BDT {tRemuneration.toLocaleString()}</strong></span>
                                                 )}
                                             </DialogDescription>
                                         </div>
@@ -1612,7 +1670,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                         </div>
                                     ) : (
                                         <div className="overflow-x-auto">
-                                            <Table>
+                                            <Table variant="plain">
                                                 <TableHeader>
                                                     <TableRow className="bg-muted/30 hover:bg-muted/30 border-b border-border">
                                                         <TableHead className="w-12 text-center ">#</TableHead>
@@ -1657,7 +1715,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
  setSelectedTeacherForModal(null);
  toast.info(`Switched to ${formatDate(d.date)} (${getShiftName(d.startTime + "||" + d.endTime)})`);
  }}
- className="h-8 px-3 text-xs gap-1.5 text-primary hover:text-primary hover:bg-primary/10 border-primary/20 rounded-lg shadow-none"
+ className="h-10 sm:h-8 px-3 text-xs gap-1.5 text-primary hover:text-primary hover:bg-primary/10 border-primary/20 rounded-lg shadow-none"
  >
                                                                         <ExternalLink className="h-3.5 w-3.5" /> Jump to Shift
                                                                     </Button>
@@ -1673,7 +1731,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
                                 <div className="p-4 px-5 bg-muted/40 border-t border-border flex items-center justify-between">
                                     <Button variant="outline" size="sm" disabled={tDuties.length === 0} onClick={() => handlePrintTeacherDutySlip(t)}
- className=" gap-2 shadow-none h-9 px-4"
+ className="gap-2 shadow-none h-10 sm:h-9 px-4"
  >
                                         <Printer className="h-4 w-4" /> Print Duty Slip
                                     </Button>

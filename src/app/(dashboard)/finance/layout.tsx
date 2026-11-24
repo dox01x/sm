@@ -1,39 +1,31 @@
-'use client';
+import { redirect } from "next/navigation";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isDevAuthDisabled } from "@/lib/api-auth";
 
-import { useUserRole } from "@/lib/hooks/use-user-role";
-import { ShieldAlert, Loader2 } from "lucide-react";
+const ALLOWED_FINANCE_ROLES = new Set(["super_admin", "admin", "accountant"]);
 
-export default function FinanceLayout({ children }: { children: React.ReactNode }) {
-  const { role, loading } = useUserRole();
+export default async function FinanceLayout({ children }: { children: React.ReactNode }) {
+  if (!isDevAuthDisabled()) {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 size={24} strokeWidth={1.5} className="animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+    if (!user) {
+      redirect("/login?next=/finance");
+    }
 
-  const allowed = role === 'super_admin' || role === 'admin' || role === 'accountant';
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
 
-  if (!allowed) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
-        <div className="max-w-md w-full text-center space-y-4 bg-surface p-8 rounded-lg border border-border">
-          <div className="text-destructive flex items-center justify-center">
-            <ShieldAlert className="w-10 h-10" strokeWidth={1.5} />
-          </div>
-          <div className="space-y-1">
-            <h1 className="text-xl font-serif font-bold text-foreground">Access Denied</h1>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Finance Management is restricted to Admin and Accountant roles.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+    const role = profile?.role;
+    if (!role || !ALLOWED_FINANCE_ROLES.has(role)) {
+      redirect("/dashboard?access=denied");
+    }
   }
 
   return <>{children}</>;
 }
-

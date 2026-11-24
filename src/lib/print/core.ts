@@ -5,25 +5,33 @@
  * signature lines, security verification metadata, and double rules.
  */
 
-import { escapeHtml } from "@/lib/utils";
+import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
 import QRCode from "qrcode";
 
 export interface SchoolInfo {
-  name?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
-  logo_url?: string;
-  eiin?: string;
-  school_code?: string;
-  estd?: string | number;
-  government_text?: string;
+  name?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  logo_url?: string | null;
+  eiin?: string | null;
+  school_code?: string | null;
+  estd?: string | number | null;
+  established_year?: string | number | null;
+  principal_name?: string | null;
+  current_academic_year?: string | null;
+  government_text?: string | null;
+}
+
+export interface QrSvgOptions {
+  sizeMm?: number;
+  hideCodeText?: boolean;
 }
 
 export interface SignatureBlockDef {
   title: string;
-  name?: string;
+  name?: string | null;
   designation?: string;
   school?: string;
   showSealCircle?: boolean;
@@ -55,7 +63,7 @@ export interface FooterOptions {
   docNo?: string;
   timestamp?: string;
   pageText?: string;
-  website?: string;
+  website?: string | null;
   hideDocNo?: boolean;
   hidePageText?: boolean;
   hideWebsite?: boolean;
@@ -64,7 +72,7 @@ export interface FooterOptions {
 export interface WrapPrintHtmlOptions {
   title: string;
   body: string;
-  orientation?: "portrait" | "landscape" | "a5l";
+  orientation?: "portrait" | "landscape" | "a5l" | "pos";
   extraCss?: string;
 }
 
@@ -87,20 +95,33 @@ export const PRINT_DOCS_CSS = `
    ========================================================================== */
 
 :root {
-  /* Typography Families — Unified Source Sans 3 across all print materials */
-  --p-font-serif: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --p-font-sans:  'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --p-font-mono:  'Source Sans 3', var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Institutional Typography Families */
+  --p-font-sans: var(--font-sans-stack, "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --p-font-mono: var(--p-font-sans);
 
-  --p-ink: #111111;     /* Main text & primary rules */
-  --p-ink-2: #333333;   /* Secondary labels & metadata */
-  --p-ink-3: #555555;   /* Footnotes, captions & tertiary text */
-  --p-rule: #111111;    /* Primary structural lines */
-  --p-hair: #666666;    /* Hairlines & inner table borders */
-  --p-fill: #F2F2F2;    /* Table headers & section banner fills */
-  --p-fill-2: #E6E6E6;  /* Inactive periods, breaks, weekends */
-  --p-accent: #155E47;  /* Institutional dark green accent (~3-5% coverage) */
-  --p-border: #D1D5DB;  /* Subtle card borders for screen preview */
+  --p-paper: #ffffff;   /* Crisp white document paper */
+  --p-ink: #111827;     /* Crisp charcoal primary ink */
+  --p-ink-2: #334155;   /* Secondary labels & metadata */
+  --p-ink-3: #475569;   /* Footnotes, captions & tertiary text */
+  --p-rule: #1E293B;    /* Primary structural rules */
+  --p-hair: #CBD5E1;    /* Thin 1px hairlines & inner table borders */
+  --p-fill: #F8FAFC;    /* Subtle table header & banner fills */
+  --p-fill-2: #F1F5F9;  /* Inactive periods, breaks, weekends */
+  --p-accent: #3B49DF;  /* Deep Slate Indigo site primary accent */
+  --p-danger: #B91C1C;  /* Semantic print danger ink */
+  --p-border: #CBD5E1;  /* Clean paper preview borders */
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+html, body {
+  font-family: var(--p-font-sans);
+  color: var(--p-ink);
+  background: var(--p-paper);
 }
 
 /* Page configurations */
@@ -119,33 +140,100 @@ export const PRINT_DOCS_CSS = `
   margin: 10mm;
 }
 
-/* Base print container — Unified Institutional Source Sans 3 */
+@page pos {
+  size: 80mm auto;
+  margin: 2mm;
+}
+
+/* Base print container — Unified Institutional Typography */
 .pd-page {
   font-family: var(--p-font-sans);
+  font-weight: 450;
   font-variant-numeric: tabular-nums;
   color: var(--p-ink);
-  background: #ffffff;
+  background: var(--p-paper);
   font-size: 11pt;
   line-height: 1.45;
   box-sizing: border-box;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   margin: 0 auto;
+  position: relative;
+}
+
+.pd-watermark {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 85mm;
+  height: 85mm;
+  opacity: 0.045;
+  pointer-events: none;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.pd-watermark img,
+.pd-watermark svg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: grayscale(100%);
+}
+
+.pd-doc-content {
+  position: relative;
+  z-index: 1;
 }
 
 .pd-sans {
-  font-family: var(--p-font-sans) !important;
+  font-family: var(--p-font-sans);
+}
+
+.pd-serif {
+  font-family: var(--p-font-sans);
 }
 
 .pd-mono,
-.pd-num-mono,
-.pd-num {
-  font-family: var(--p-font-sans) !important;
+.pd-num-mono {
+  font-family: var(--p-font-mono);
   font-feature-settings: "tnum" 1;
   font-variant-numeric: tabular-nums;
 }
 
-/* Enforce dashboard UI tabular alignment for all numbers in print */
+.pd-num {
+  font-family: var(--p-font-sans);
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-root,
+.salary-slip-root {
+  --p-paper: #ffffff;
+  --p-ink: #111827;
+  --p-ink-2: #334155;
+  --p-ink-3: #475569;
+  --p-rule: #1E293B;
+  --p-hair: #CBD5E1;
+  --p-fill: #F8FAFC;
+  --p-fill-2: #F1F5F9;
+  --p-accent: #3B49DF;
+  --p-danger: #B91C1C;
+  --p-border: #CBD5E1;
+}
+
+.receipt-root,
+.receipt-root *,
+.salary-slip-root,
+.salary-slip-root * {
+  font-family: var(--p-font-sans);
+}
+
+/* Enforce tabular alignment for all numbers in print */
 .pd-page td.pd-num,
 .pd-page th.pd-num,
 .pd-table td.pd-num,
@@ -154,18 +242,16 @@ export const PRINT_DOCS_CSS = `
 .pd-meta-row strong,
 .pd-stat-num,
 .pd-amount {
-  font-family: var(--p-font-sans) !important;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
 /* Institutional Full Header (Letterhead) */
 .pd-header-full {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 5mm;
-  padding-bottom: 3mm;
+  display: block;
+  text-align: center;
+  margin-bottom: 0;
+  padding-bottom: 0;
   position: relative;
 }
 
@@ -185,15 +271,15 @@ export const PRINT_DOCS_CSS = `
 }
 
 .pd-header-center {
-  flex: 1;
+  width: 100%;
   text-align: center;
-  padding: 0 4mm;
+  padding: 0;
 }
 
 .pd-header-gov {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 8.5pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--p-ink-2);
@@ -201,77 +287,71 @@ export const PRINT_DOCS_CSS = `
 }
 
 .pd-header-school-name {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 18pt;
   font-weight: 700;
-  line-height: 1.25;
+  font-variation-settings: "GRAD" 200;
+  line-height: 1.15;
   color: var(--p-ink);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  text-transform: none;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 
-.pd-header-meta-line {
-  font-family: var(--p-font-serif);
-  font-size: 9pt;
-  font-weight: 500;
+.pd-header-address-line {
+  font-family: var(--p-font-sans);
+  font-size: 10pt;
+  font-weight: 520;
   color: var(--p-ink-2);
-  margin-top: 1.5mm;
-  line-height: 1.35;
-}
-
-.pd-header-contact-line {
-  font-family: var(--p-font-serif);
-  font-size: 8.5pt;
-  color: var(--p-ink-3);
-  margin-top: 0.8mm;
+  margin-top: 1mm;
   line-height: 1.3;
 }
 
-/* Institutional signature double rule: 1pt rule + 2mm gap + 0.25pt rule */
+.pd-header-meta-line {
+  font-family: var(--p-font-sans);
+  font-size: 9.5pt;
+  font-weight: 520;
+  color: var(--p-ink-2);
+  margin-top: 0.6mm;
+  line-height: 1.3;
+}
+
+.pd-header-contact-line {
+  font-family: var(--p-font-sans);
+  font-size: 9.5pt;
+  font-weight: 520;
+  color: var(--p-ink-2);
+  margin-top: 0.6mm;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Institutional header separator rule: single clean 1pt line */
 .pd-double-rule {
   position: relative;
   width: 100%;
-  margin-top: 2.5mm;
-  margin-bottom: 4mm;
-}
-
-.pd-double-rule::before {
-  content: "";
-  display: block;
   border-top: 1pt solid var(--p-rule);
-}
-
-.pd-double-rule::after {
-  content: "";
-  display: block;
-  margin-top: 2mm;
-  border-top: 0.25pt solid var(--p-rule);
+  margin-top: 2.2mm;
+  margin-bottom: 3.5mm;
 }
 
 /* Compact Institutional Header (Receipts, Routines, Rosters) */
 .pd-header-compact {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   text-align: center;
   border-bottom: 1pt solid var(--p-rule);
-  padding-bottom: 2mm;
+  padding-bottom: 2.2mm;
   margin-bottom: 3.5mm;
   position: relative;
 }
 
 .pd-header-compact.pd-header-centered {
-  justify-content: center;
   text-align: center;
 }
 
 .pd-header-compact-left {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3mm;
   width: 100%;
+  text-align: center;
 }
 
 .pd-header-compact-logo {
@@ -280,75 +360,93 @@ export const PRINT_DOCS_CSS = `
   object-fit: contain;
 }
 
+.pd-header-compact-info {
+  width: 100%;
+  text-align: center;
+}
+
 .pd-header-compact-info h2 {
-  font-family: var(--p-font-serif);
-  font-size: 13.5pt;
+  font-family: var(--p-font-sans);
+  font-size: 18pt;
   font-weight: 700;
+  font-variation-settings: "GRAD" 200;
   color: var(--p-ink);
-  line-height: 1.2;
+  line-height: 1.15;
   margin: 0;
-  text-transform: uppercase;
+  text-transform: none;
+  letter-spacing: -0.02em;
 }
 
-.pd-header-compact-info p {
-  font-family: var(--p-font-serif);
-  font-size: 8pt;
+.pd-header-compact-info p,
+.pd-header-compact-address {
+  font-family: var(--p-font-sans);
+  font-size: 10pt;
+  font-weight: 520;
   color: var(--p-ink-2);
-  margin-top: 0.5mm;
-  line-height: 1.25;
+  margin: 1mm 0 0 0;
+  line-height: 1.3;
 }
 
-/* Meta Row (5mm below header) */
+.pd-header-compact-info p.pd-header-compact-meta,
+.pd-header-compact-meta {
+  font-family: var(--p-font-sans);
+  font-size: 9.5pt;
+  font-weight: 520;
+  color: var(--p-ink-2);
+  margin: 0.6mm 0 0 0;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Meta Row (below title) */
 .pd-meta-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
+  font-weight: 580;
   font-variant-numeric: tabular-nums;
   font-size: 9.5pt;
   color: var(--p-ink-2);
-  margin-bottom: 4mm;
+  margin-bottom: 3.5mm;
   padding: 0 1mm;
 }
 
 .pd-meta-row strong {
   color: var(--p-ink);
-  font-weight: 700;
+  font-weight: 640;
 }
 
-/* Document Title & Signature Accent Bar */
+/* Document Title */
 .pd-title-wrap {
   text-align: center;
   margin-top: 1mm;
-  margin-bottom: 5mm;
+  margin-bottom: 4mm;
 }
 
 .pd-doc-title {
-  font-family: var(--p-font-serif);
-  font-size: 15pt;
+  font-family: var(--p-font-sans);
+  font-size: 12.5pt;
   font-weight: 700;
+  font-variation-settings: "GRAD" 200;
   line-height: 1.35;
   color: var(--p-ink);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
   margin: 0;
 }
 
 .pd-doc-subtitle {
-  font-family: var(--p-font-serif);
-  font-size: 9.5pt;
+  font-family: var(--p-font-sans);
+  font-size: 9pt;
+  font-weight: 660;
+  font-variation-settings: "GRAD" 0;
   color: var(--p-ink-2);
   margin-top: 1mm;
 }
 
 .pd-title-accent {
-  width: 30mm;
-  height: 1.2mm;
-  background-color: var(--p-accent);
-  margin: 2mm auto 0 auto;
-  border-radius: 0.5px;
-  -webkit-print-color-adjust: exact !important;
-  print-color-adjust: exact !important;
+  display: none !important;
 }
 
 /* Structured Metadata Grid */
@@ -356,7 +454,7 @@ export const PRINT_DOCS_CSS = `
   display: grid;
   gap: 2mm 5mm;
   margin-bottom: 4mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -379,7 +477,7 @@ export const PRINT_DOCS_CSS = `
 
 .pd-info-label {
   font-size: 8.5pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--p-ink-2);
@@ -388,7 +486,7 @@ export const PRINT_DOCS_CSS = `
 
 .pd-info-value {
   font-size: 10pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
   line-height: 1.3;
 }
@@ -397,14 +495,14 @@ export const PRINT_DOCS_CSS = `
 .pd-table {
   width: 100%;
   border-collapse: collapse;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   font-size: 9.5pt;
   line-height: 1.4;
   border: 0.75pt solid var(--p-rule);
   margin-bottom: 4mm;
-  background: #ffffff;
+  background: var(--p-paper);
 }
 
 .pd-table thead {
@@ -420,7 +518,8 @@ export const PRINT_DOCS_CSS = `
   background-color: var(--p-fill) !important;
   color: var(--p-ink) !important;
   font-size: 9pt;
-  font-weight: 700;
+  font-weight: 600;
+  font-variation-settings: "GRAD" 0;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding: 1.8mm 2.5mm;
@@ -436,6 +535,7 @@ export const PRINT_DOCS_CSS = `
   padding: 1.6mm 2.5mm;
   border: 0.25pt solid var(--p-hair);
   color: var(--p-ink);
+  font-weight: 450;
   vertical-align: middle;
 }
 
@@ -450,7 +550,7 @@ export const PRINT_DOCS_CSS = `
 }
 
 .pd-table tr.pd-total-row td {
-  font-weight: 700;
+  font-weight: 450;
   border-top: 0.75pt solid var(--p-rule);
   background-color: var(--p-fill) !important;
   -webkit-print-color-adjust: exact !important;
@@ -465,17 +565,85 @@ export const PRINT_DOCS_CSS = `
   print-color-adjust: exact !important;
 }
 
+/* Dense Wide Table (31-day Attendance Registers, A4 Landscape 273mm printable width) */
+.pd-table-dense {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--p-font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-size: 7.5pt;
+  line-height: 1.25;
+  border: 0.75pt solid var(--p-rule);
+  margin-bottom: 3mm;
+  background: var(--p-paper);
+}
+
+.pd-table-dense thead {
+  display: table-header-group;
+}
+
+.pd-table-dense tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-table-dense th {
+  background-color: var(--p-fill) !important;
+  color: var(--p-ink) !important;
+  font-size: 7.5pt;
+  font-weight: 600;
+  font-variation-settings: "GRAD" 0;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  padding: 1mm 1.2mm;
+  border: 0.35pt solid var(--p-hair);
+  border-bottom: 0.75pt solid var(--p-rule);
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-table-dense td {
+  padding: 1mm 1.2mm;
+  font-size: 7.5pt;
+  border: 0.25pt solid var(--p-hair);
+  color: var(--p-ink);
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Official Notice Multi-Page Safe Frame */
+.pd-notice-frame {
+  position: relative;
+  display: block;
+  padding: 3mm 5mm 4mm;
+  background: var(--p-paper);
+  border-top: 1.5pt solid var(--p-rule);
+}
+
+.pd-notice-footer-block {
+  margin-top: 8mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 /* Amount in words */
 .pd-words-box {
   border-left: 1.5pt solid var(--p-rule);
   padding: 1mm 3mm;
   margin-bottom: 3.5mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
 }
 
 .pd-words-label {
   font-size: 8pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--p-ink-2);
@@ -484,7 +652,7 @@ export const PRINT_DOCS_CSS = `
 
 .pd-words-text {
   font-size: 9.5pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
 }
 
@@ -500,7 +668,7 @@ export const PRINT_DOCS_CSS = `
   display: flex;
   flex-direction: column;
   gap: 1mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   font-size: 9.5pt;
@@ -517,21 +685,21 @@ export const PRINT_DOCS_CSS = `
 .pd-summary-row.pd-net-payable {
   border-top: 0.5pt solid var(--p-hair);
   padding-top: 1mm;
-  font-weight: 700;
+  font-weight: 450;
   color: var(--p-ink);
 }
 
 .pd-summary-row.pd-amount-paid {
   border-top: 1pt solid var(--p-rule);
   padding-top: 1.5mm;
-  font-weight: 800;
+  font-weight: 450;
   color: var(--p-ink);
   font-size: 11pt;
 }
 
 .pd-summary-row.pd-remaining-due {
-  color: #B91C1C;
-  font-weight: 700;
+  color: var(--p-danger);
+  font-weight: 450;
 }
 
 /* Signatures & Seal Section */
@@ -560,7 +728,22 @@ export const PRINT_DOCS_CSS = `
 }
 
 .pd-seal-circle {
-  display: none !important;
+  width: 15mm;
+  height: 15mm;
+  border: 0.5pt dashed var(--p-hair);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 6pt;
+  font-weight: 450;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--p-ink-3);
+  opacity: 0.55;
+  text-align: center;
+  line-height: 1.15;
+  margin: 0 auto;
 }
 
 .pd-sig-line {
@@ -569,23 +752,151 @@ export const PRINT_DOCS_CSS = `
 }
 
 .pd-sig-title {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 9.5pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
   line-height: 1.25;
 }
 
 .pd-sig-sub {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 8pt;
+  font-weight: 450;
   color: var(--p-ink-2);
   line-height: 1.2;
 }
 
-/* Document Footer */
+/* Document Verification Footer */
 .pd-footer {
-  display: none !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4mm;
+  border-top: 0.5pt solid var(--p-hair);
+  padding-top: 1.5mm;
+  margin-top: 4mm;
+  font-family: var(--p-font-sans);
+  font-size: 7.5pt;
+  color: var(--p-ink-3);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-status-stamp {
+  display: inline-block;
+  padding: 0.6mm 2.5mm;
+  border: 1pt solid currentColor;
+  border-radius: 2px;
+  font-size: 8pt;
+  font-weight: 450;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-status-stamp--paid {
+  color: #166534;
+  background-color: #f0fdf4 !important;
+}
+
+.pd-status-stamp--partial {
+  color: #92400e;
+  background-color: #fffbeb !important;
+}
+
+.pd-status-stamp--void,
+.pd-status-stamp--due {
+  color: #991b1b;
+  background-color: #fef2f2 !important;
+}
+
+/* Compact Dual-Copy Receipt Layout (fits 2 copies on 1 A4 Portrait) */
+.pd-receipt-compact {
+  position: relative;
+  border: 0.5pt solid var(--p-hair);
+  padding: 2.5mm 3.5mm;
+  background: var(--p-paper);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-receipt-compact .pd-header-compact {
+  padding-bottom: 1.2mm;
+  margin-bottom: 1.5mm;
+}
+
+.pd-receipt-compact .pd-header-compact-logo {
+  width: 11mm;
+  height: 11mm;
+}
+
+.pd-receipt-compact .pd-header-compact-info h2 {
+  font-size: 15pt;
+}
+
+.pd-receipt-compact .pd-header-compact-info p {
+  font-size: 7.8pt;
+  margin-top: 0.6mm;
+}
+
+.pd-receipt-compact .pd-header-compact-info p.pd-header-compact-meta,
+.pd-receipt-compact .pd-header-compact-meta {
+  font-size: 7.4pt;
+  margin-top: 0.4mm;
+}
+
+.pd-receipt-compact .pd-info-grid {
+  gap: 1.2mm 3mm;
+  margin-bottom: 2mm;
+  padding: 1.5mm 2.5mm;
+}
+
+.pd-receipt-compact .pd-info-label {
+  font-size: 7pt;
+  margin-bottom: 0;
+}
+
+.pd-receipt-compact .pd-info-value {
+  font-size: 8.5pt;
+}
+
+.pd-receipt-compact .pd-table {
+  font-size: 8pt;
+  margin-bottom: 2mm;
+}
+
+.pd-receipt-compact .pd-table th {
+  font-size: 7.5pt;
+  padding: 1mm 2mm;
+}
+
+.pd-receipt-compact .pd-table td {
+  padding: 1mm 2mm;
+}
+
+.pd-receipt-compact .pd-signatures {
+  margin-top: 2.5mm;
+  padding-top: 0;
+}
+
+.pd-receipt-compact .pd-sig-space {
+  height: 9mm;
+}
+
+.pd-receipt-compact .pd-seal-circle {
+  width: 10mm;
+  height: 10mm;
+  font-size: 5pt;
+}
+
+.pd-receipt-compact .pd-sig-block {
+  width: 34mm;
+}
+
+.pd-receipt-compact .pd-sig-title {
+  font-size: 8pt;
 }
 
 /* Cut Perforation Divider (Dual Copy: Student & Office) */
@@ -605,11 +916,11 @@ export const PRINT_DOCS_CSS = `
 
 .pd-cut-badge {
   position: relative;
-  background: #ffffff;
+  background: var(--p-paper);
   padding: 0 3mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 8pt;
-  font-weight: 600;
+  font-weight: 450;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--p-ink-3);
@@ -634,7 +945,7 @@ export const PRINT_DOCS_CSS = `
 }
 
 .pd-qr-label {
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 7.5pt;
   color: var(--p-ink-3);
   margin-top: 1mm;
@@ -649,11 +960,14 @@ export const PRINT_DOCS_CSS = `
   border: 1.5pt solid var(--p-rule);
   padding: 3mm;
   box-sizing: border-box;
-  background: #ffffff;
-  min-height: 186mm;
-  height: 186mm;
+  background: var(--p-paper);
+  min-height: 180mm;
+  height: auto;
   display: flex;
   flex-direction: column;
+  position: relative;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .pd-cert-inner-frame {
@@ -661,25 +975,77 @@ export const PRINT_DOCS_CSS = `
   padding: 6mm 10mm;
   box-sizing: border-box;
   flex: 1;
-  min-height: 0;
+  min-height: 172mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   text-align: center;
+  position: relative;
 }
 
 /* ==========================================================================
-   ID Card (CR80: 85.6mm × 54mm) (Section 3.5)
+   ID Card (CR80: 85.6mm × 53.98mm) (Section 3.5)
    ========================================================================== */
 .pd-id-card {
   width: 85.6mm;
-  height: 54mm;
-  border: 0.5pt solid var(--p-hair);
+  height: 53.98mm;
+  border: 0.5pt solid var(--p-rule);
   box-sizing: border-box;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--p-paper);
   position: relative;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-id-crop {
+  position: relative;
+  display: inline-block;
+  width: 85.6mm;
+  height: 53.98mm;
+  overflow: visible;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-id-crop-tl,
+.pd-id-crop-tr,
+.pd-id-crop-bl,
+.pd-id-crop-br {
+  position: absolute;
+  width: 2.5mm;
+  height: 2.5mm;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.pd-id-crop-tl {
+  top: -1.8mm;
+  left: -1.8mm;
+  border-top: 0.4pt solid var(--p-rule);
+  border-left: 0.4pt solid var(--p-rule);
+}
+
+.pd-id-crop-tr {
+  top: -1.8mm;
+  right: -1.8mm;
+  border-top: 0.4pt solid var(--p-rule);
+  border-right: 0.4pt solid var(--p-rule);
+}
+
+.pd-id-crop-bl {
+  bottom: -1.8mm;
+  left: -1.8mm;
+  border-bottom: 0.4pt solid var(--p-rule);
+  border-left: 0.4pt solid var(--p-rule);
+}
+
+.pd-id-crop-br {
+  bottom: -1.8mm;
+  right: -1.8mm;
+  border-bottom: 0.4pt solid var(--p-rule);
+  border-right: 0.4pt solid var(--p-rule);
 }
 
 .pd-id-stripe {
@@ -690,23 +1056,24 @@ export const PRINT_DOCS_CSS = `
 
 .pd-id-photo {
   width: 22mm;
-  height: 28mm;
+  height: 27.5mm;
   border: 0.5pt solid var(--p-hair);
   object-fit: cover;
-  background: #fafafa;
+  background: var(--p-fill);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 7.5pt;
   color: var(--p-ink-3);
   text-align: center;
+  flex-shrink: 0;
 }
 
 .pd-id-sheet {
   display: grid;
   grid-template-columns: repeat(2, 85.6mm);
-  grid-template-rows: repeat(4, 54mm);
-  gap: 4mm 6mm;
+  grid-template-rows: repeat(4, 53.98mm);
+  gap: 5mm 7mm;
   justify-content: center;
   align-content: center;
   margin: 0 auto;
@@ -719,14 +1086,29 @@ export const PRINT_DOCS_CSS = `
   width: 100%;
   box-sizing: border-box;
   padding: 3mm 5mm;
-  background: #ffffff;
+  background: var(--p-paper);
+}
+
+.pd-admit-card .pd-header-compact-info h2 {
+  font-size: 15.5pt;
+}
+
+.pd-admit-card .pd-header-compact-info p {
+  font-size: 8pt;
+  margin-top: 0.7mm;
+}
+
+.pd-admit-card .pd-header-compact-info p.pd-header-compact-meta,
+.pd-admit-card .pd-header-compact-meta {
+  font-size: 7.6pt;
+  margin-top: 0.4mm;
 }
 
 .pd-admit-photo-box {
   width: 30mm;
   height: 38mm;
   border: 0.5pt solid var(--p-hair);
-  background: #fafafa;
+  background: var(--p-fill);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -740,7 +1122,7 @@ export const PRINT_DOCS_CSS = `
   width: 30mm;
   height: 10mm;
   border: 0.5pt solid var(--p-hair);
-  background: #fafafa;
+  background: var(--p-fill);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -756,9 +1138,10 @@ export const PRINT_DOCS_CSS = `
   background-color: var(--p-fill) !important;
   color: var(--p-ink) !important;
   padding: 1.5mm 3mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
   font-size: 9pt;
-  font-weight: 700;
+  font-weight: 660;
+  font-variation-settings: "GRAD" 0;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border-left: 2.5pt solid var(--p-accent);
@@ -773,7 +1156,7 @@ export const PRINT_DOCS_CSS = `
   align-items: flex-end;
   gap: 4mm;
   margin-bottom: 2mm;
-  font-family: var(--p-font-serif);
+  font-family: var(--p-font-sans);
 }
 
 .pd-form-field {
@@ -784,7 +1167,7 @@ export const PRINT_DOCS_CSS = `
 
 .pd-form-field-label {
   font-size: 8pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink-2);
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -795,7 +1178,7 @@ export const PRINT_DOCS_CSS = `
   min-height: 6.5mm;
   border-bottom: 0.35pt solid var(--p-hair);
   font-size: 9.5pt;
-  font-weight: 600;
+  font-weight: 450;
   color: var(--p-ink);
   padding: 0 1mm 0.5mm 1mm;
   display: flex;
@@ -811,8 +1194,78 @@ export const PRINT_DOCS_CSS = `
   justify-content: center;
   margin-right: 1.5mm;
   font-size: 7pt;
-  font-weight: 700;
+  font-weight: 450;
   vertical-align: middle;
+}
+
+.pd-section-title {
+  font-family: var(--p-font-sans);
+  font-weight: 660;
+  font-variation-settings: "GRAD" 0;
+}
+
+/* Strict tiered print document hierarchy:
+   Body = 450/GRAD 0, Letterhead sub = 520/GRAD 0, Table headers = 600/GRAD 0, Subheadings = 660/GRAD 0, Main headings = 700/GRAD 200. */
+body,
+body * {
+  font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-header-address-line, .pd-header-address-line *,
+.pd-header-meta-line, .pd-header-meta-line *,
+.pd-header-contact-line, .pd-header-contact-line *,
+.pd-header-compact-address, .pd-header-compact-address *,
+.pd-header-compact-meta, .pd-header-compact-meta *,
+.school-address, .school-address *,
+.school-meta, .school-meta * {
+  font-weight: 520 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-meta-row, .pd-meta-row * {
+  font-weight: 580 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+.pd-meta-row strong, .pd-meta-row b {
+  font-weight: 640 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+th, th * {
+  font-weight: 600 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+h3, h3 *,
+h4, h4 *,
+h5, h5 *,
+h6, h6 *,
+.pd-doc-subtitle, .pd-doc-subtitle *,
+.report-subtitle, .report-subtitle *,
+.pd-form-section-banner, .pd-form-section-banner *,
+.pd-section-title, .pd-section-title *,
+[data-subheading="true"], [data-subheading="true"] * {
+  font-weight: 660 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+
+h1, h1 *,
+h2, h2 *,
+.pd-header-school-name, .pd-header-school-name *,
+.pd-doc-title, .pd-doc-title *,
+.school-name, .school-name *,
+.report-title, .report-title *,
+[data-heading="true"], [data-heading="true"] * {
+  font-weight: 700 !important;
+  font-variation-settings: "GRAD" 200 !important;
+}
+
+th [data-regular="true"], th [data-regular="true"] *,
+[data-regular="true"], [data-regular="true"] * {
+  font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
 }
 
 /* Print Media Query */
@@ -830,8 +1283,7 @@ export const PRINT_DOCS_CSS = `
   }
 
   .pd-no-print,
-  .no-print,
-  .pd-seal-circle {
+  .no-print {
     display: none !important;
   }
 
@@ -847,45 +1299,42 @@ export const PRINT_DOCS_CSS = `
 `;
 
 /**
+ * Formats the standardized institutional contact & establishment line:
+ * `Mobile: <phone> · Email: <email> · Established: <established_year>`
+ */
+export function formatInstitutionContactLine(
+  school: SchoolInfo | null | undefined,
+  estdOverride?: string | number | null
+): string {
+  const phone = (school?.phone ?? "").toString().trim();
+  const email = (school?.email ?? "").toString().trim();
+  const rawEstd = estdOverride ?? school?.established_year ?? school?.estd ?? "";
+  const estd = String(rawEstd).trim();
+  return [
+    phone ? `Mobile: ${phone}` : "",
+    email ? `Email: ${email}` : "",
+    estd ? `Established: ${estd}` : "",
+  ]
+    .filter(Boolean)
+    .join(" \u00B7 ");
+}
+
+/**
  * Renders the Full Official Institutional Header
  */
 export function renderFullHeader(school: SchoolInfo | null, options: HeaderOptions = {}): string {
-  const name = school?.name || "Academic Institution";
-  const address = school?.address || "";
-  const phone = school?.phone || "";
-  const email = school?.email || "";
-  const logoUrl = school?.logo_url || "";
-  const eiin = school?.eiin || "";
-  const code = options.code || school?.school_code || "";
-  const estd = options.estd || school?.estd || "";
-  const govText = school?.government_text || "";
-
-  const metaParts = [
-    eiin ? `EIIN: <span class="pd-mono">${escapeHtml(eiin)}</span>` : "",
-    code ? `Code: <span class="pd-mono">${escapeHtml(code)}</span>` : "",
-    estd ? `Estd: <span class="pd-mono">${escapeHtml(String(estd))}</span>` : "",
-  ].filter(Boolean);
-
-  const contactParts = [
-    phone ? `Phone: ${escapeHtml(phone)}` : "",
-    email ? `Email: ${escapeHtml(email)}` : "",
-  ].filter(Boolean);
+  const name = (school?.name || "Academic Institution").trim();
+  const address = (school?.address || "").trim();
+  const contactLine = formatInstitutionContactLine(school, options.estd);
 
   return `
     <div class="pd-header-full">
-      <div class="pd-header-logo-box">
-        ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" class="pd-header-logo" />` : ""}
-      </div>
       <div class="pd-header-center">
-        ${options.showGovLine && govText ? `<div class="pd-gov-line">${escapeHtml(govText)}</div>` : ""}
         <h1 class="pd-header-school-name">${escapeHtml(name)}</h1>
-        ${metaParts.length > 0 ? `<div class="pd-header-meta-line">${metaParts.join(" &bull; ")}</div>` : ""}
-        ${address ? `<div class="pd-header-contact-line">${escapeHtml(address)}</div>` : ""}
-        ${contactParts.length > 0 ? `<div class="pd-header-contact-line">${contactParts.join(" &bull; ")}</div>` : ""}
+        ${address ? `<div class="pd-header-address-line">${escapeHtml(address)}</div>` : ""}
+        ${contactLine ? `<div class="pd-header-contact-line">${escapeHtml(contactLine)}</div>` : ""}
       </div>
-      <div class="pd-header-logo-box">
-        ${options.rightSlotHtml || (logoUrl ? `<div style="width:20mm;height:20mm;"></div>` : "")}
-      </div>
+      ${options.rightSlotHtml ? `<div style="position: absolute; right: 0; top: 0;">${options.rightSlotHtml}</div>` : ""}
     </div>
     ${options.hideRule ? "" : `<div class="pd-double-rule"></div>`}
   `;
@@ -895,24 +1344,51 @@ export function renderFullHeader(school: SchoolInfo | null, options: HeaderOptio
  * Renders the Compact Header for receipts, rosters, and routines
  */
 export function renderCompactHeader(school: SchoolInfo | null, options: CompactHeaderOptions = {}): string {
-  const name = school?.name || "Academic Institution";
-  const address = school?.address || "";
-  const phone = school?.phone || "";
-  const logoUrl = school?.logo_url || "";
-
-  const subtitle = [address, phone ? `Tel: ${phone}` : ""].filter(Boolean).join(" • ");
+  const name = (school?.name || "Academic Institution").trim();
+  const address = (school?.address || "").trim();
+  const contactLine = formatInstitutionContactLine(school);
   const borderStyle = options.noBorder ? "border-bottom: none; padding-bottom: 0; margin-bottom: 2.5mm;" : "";
 
   return `
-    <div class="pd-header-compact pd-header-centered" style="position: relative; text-align: center; justify-content: center; ${borderStyle}">
-      <div class="pd-header-compact-left" style="display: flex; align-items: center; justify-content: center; gap: 3.5mm; width: 100%;">
-        ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" class="pd-header-compact-logo" />` : ""}
-        <div class="pd-header-compact-info" style="${logoUrl ? 'text-align: left;' : 'text-align: center;'}">
-          <h2>${escapeHtml(name)}</h2>
-          ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ""}
-        </div>
+    <div class="pd-header-compact pd-header-centered" style="position: relative; text-align: center; ${borderStyle}">
+      <div class="pd-header-compact-info" style="text-align: center; width: 100%;">
+        <h2>${escapeHtml(name)}</h2>
+        ${address ? `<p class="pd-header-compact-address">${escapeHtml(address)}</p>` : ""}
+        ${contactLine ? `<p class="pd-header-compact-meta">${escapeHtml(contactLine)}</p>` : ""}
       </div>
       ${options.rightSlotHtml ? `<div style="position: absolute; right: 0; top: 0;">${options.rightSlotHtml}</div>` : ""}
+    </div>
+  `;
+}
+
+/**
+ * Renders a subtle institutional background watermark (logo or official academic crest)
+ */
+export function renderWatermark(school: SchoolInfo | null): string {
+  const rawSafeLogo = sanitizeLogoUrl(school?.logo_url);
+  const logoUrl = rawSafeLogo && !rawSafeLogo.startsWith("/\\") ? rawSafeLogo : null;
+  if (logoUrl) {
+    return `
+      <div class="pd-watermark" aria-hidden="true">
+        <img src="${escapeHtml(logoUrl)}" alt="" />
+      </div>
+    `;
+  }
+  const schoolName = school?.name || "ACADEMIC INSTITUTION";
+  const initials = schoolName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("") || "EDU";
+
+  return `
+    <div class="pd-watermark" aria-hidden="true">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <circle cx="100" cy="100" r="90" fill="none" stroke="#111111" stroke-width="3" />
+        <circle cx="100" cy="100" r="80" fill="none" stroke="#111111" stroke-width="1" stroke-dasharray="4 4" />
+        <text x="100" y="108" text-anchor="middle" font-size="38" font-weight="400" fill="#111111" letter-spacing="4">${escapeHtml(initials)}</text>
+      </svg>
     </div>
   `;
 }
@@ -936,20 +1412,20 @@ export function renderMetaRow(options: MetaRowOptions): string {
 }
 
 /**
- * Renders the Centered Document Title with Accent Bar
+ * Renders the Centered Document Title
  */
-export function renderDocTitle(title: string, subtitle?: string, options: DocTitleOptions = {}): string {
+export function renderDocTitle(title: string, subtitle?: string, _options: DocTitleOptions = {}): string {
+  void _options;
   return `
     <div class="pd-title-wrap">
       <h2 class="pd-doc-title">${escapeHtml(title)}</h2>
       ${subtitle ? `<p class="pd-doc-subtitle">${escapeHtml(subtitle)}</p>` : ""}
-      ${options.hideAccent ? "" : `<div class="pd-title-accent"></div>`}
     </div>
   `;
 }
 
 /**
- * Renders Signature Blocks with 45mm line, 20mm blank space
+ * Renders Signature Blocks with 45mm line, 20mm blank space, and optional official seal indicator
  */
 export function renderSignatureBlocks(blocks: SignatureBlockDef[], options: SignatureBlocksOptions = {}): string {
   if (!blocks || blocks.length === 0) return "";
@@ -960,7 +1436,9 @@ export function renderSignatureBlocks(blocks: SignatureBlockDef[], options: Sign
 
   const blocksHtml = blocks.map((b) => `
     <div class="pd-sig-block">
-      <div class="pd-sig-space"></div>
+      <div class="pd-sig-space">
+        ${b.showSealCircle ? `<div class="pd-seal-circle"><span>Official<br/>Seal</span></div>` : ""}
+      </div>
       <div class="pd-sig-line">
         <div class="pd-sig-title">${escapeHtml(b.title)}</div>
         ${b.name ? `<div class="pd-sig-sub">${escapeHtml(b.name)}</div>` : ""}
@@ -973,10 +1451,32 @@ export function renderSignatureBlocks(blocks: SignatureBlockDef[], options: Sign
 }
 
 /**
- * Renders Document Footer
+ * Renders Institutional Document Verification Footer
  */
-export function renderDocFooter(_options: FooterOptions = {}): string {
-  return "";
+export function renderDocFooter(options: FooterOptions = {}): string {
+  const leftText = options.hideDocNo
+    ? ""
+    : (options.docNo ? `Ref: ${escapeHtml(options.docNo)}` : "Official Institutional Record");
+  const centerText = options.hideWebsite
+    ? ""
+    : escapeHtml(options.website || "System-Verified Official Document");
+  const rightText = options.hidePageText
+    ? ""
+    : escapeHtml(
+        options.timestamp
+          ? `Printed: ${options.timestamp}`
+          : `Printed: ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}`
+      );
+
+  if (!leftText && !centerText && !rightText) return "";
+
+  return `
+    <div class="pd-footer">
+      <div class="pd-mono" style="text-align: left;">${leftText}</div>
+      <div style="text-align: center;">${centerText}</div>
+      <div class="pd-num" style="text-align: right;">${rightText}</div>
+    </div>
+  `;
 }
 
 /**
@@ -994,55 +1494,55 @@ export function renderCutDivider(label = "Cut Here / Separate Copy"): string {
 }
 
 /**
- * Generates an SVG QR Code for verification
+ * Builds the canonical public verification URL for a document serial / code.
  */
-export function renderQrSvg(codeText: string, label = "Verify Online"): string {
-  if (!codeText) return "";
+export function buildVerificationUrl(codeText: string): string {
+  const trimmed = (codeText || "").trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/verify/")) {
+    return trimmed;
+  }
+  const encoded = encodeURIComponent(trimmed);
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return `${window.location.origin}/verify/${encoded}`;
+  }
+  const envOrigin = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
+  return envOrigin ? `${envOrigin}/verify/${encoded}` : `/verify/${encoded}`;
+}
+
+/**
+ * Generates an inline SVG QR Code synchronously via QRCode.create() encoding the public verification URL.
+ */
+export function renderQrSvg(codeText: string, label = "Verify Online", options: QrSvgOptions = {}): string {
+  const trimmed = (codeText || "").trim();
+  if (!trimmed) return "";
 
   try {
-    let svgString = "";
-    QRCode.toString(
-      codeText,
-      {
-        type: "svg",
-        margin: 2,
-        errorCorrectionLevel: "M",
-        color: {
-          dark: "#000000",
-          light: "#ffffff",
-        },
-      },
-      (err, str) => {
-        if (!err && str) {
-          svgString = str;
+    const qrPayload = buildVerificationUrl(trimmed);
+    const qr = QRCode.create(qrPayload, { errorCorrectionLevel: "M" });
+    const size = qr.modules.size;
+    const margin = 2;
+    const totalSize = size + margin * 2;
+    let path = "";
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (qr.modules.get(r, c)) {
+          path += `M${c + margin},${r + margin}h1v1h-1z`;
         }
       }
-    );
-
-    if (!svgString) {
-      const qr = QRCode.create(codeText, { errorCorrectionLevel: "M" });
-      const size = qr.modules.size;
-      const margin = 2;
-      const totalSize = size + margin * 2;
-      let path = "";
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          if (qr.modules.get(r, c)) {
-            path += `M${c + margin},${r + margin}h1v1h-1z `;
-          }
-        }
-      }
-      svgString = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalSize} ${totalSize}" shape-rendering="crispEdges"><rect width="${totalSize}" height="${totalSize}" fill="#ffffff"/><path d="${path}" fill="#000000"/></svg>`;
     }
 
-    const styledSvg = svgString.includes("<svg ")
-      ? svgString.replace("<svg ", '<svg class="pd-qr-svg" ')
-      : svgString;
+    const sizeStyle = options.sizeMm ? ` style="width:${options.sizeMm}mm;height:${options.sizeMm}mm;"` : "";
+    const styledSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="pd-qr-svg"${sizeStyle} viewBox="0 0 ${totalSize} ${totalSize}" shape-rendering="crispEdges" role="img" aria-label="Verification QR Code"><rect width="${totalSize}" height="${totalSize}" fill="#ffffff"/><path d="${path}" fill="#111827"/></svg>`;
+
+    const codeLine = options.hideCodeText
+      ? ""
+      : `<br/><span class="pd-mono" style="font-size:6.8pt;color:#475569;">${escapeHtml(trimmed)}</span>`;
 
     return `
       <div class="pd-qr-block">
         ${styledSvg}
-        <div class="pd-qr-label">${escapeHtml(label)}<br/><span class="pd-mono" style="font-size:7pt;color:#666;">${escapeHtml(codeText)}</span></div>
+        ${label || codeLine ? `<div class="pd-qr-label">${escapeHtml(label)}${codeLine}</div>` : ""}
       </div>
     `;
   } catch (err) {
@@ -1073,14 +1573,18 @@ export function wrapInPrintHtml(options: WrapPrintHtmlOptions): string {
       ? `@page { size: A4 landscape; margin: 10mm 12mm 10mm 12mm; }`
       : orientation === "a5l"
       ? `@page { size: 210mm 148.5mm; margin: 8mm 10mm; }`
+      : orientation === "pos"
+      ? `@page { size: 80mm auto; margin: 2mm; }`
       : `@page { size: A4 portrait; margin: 12mm 15mm 14mm 15mm; }`;
+
+  const hasOuterPage = /<div[^>]+class="[^"]*\bpd-(page|desk-page)\b/i.test(options.body);
+  const bodyMarkup = hasOuterPage ? options.body : `<div class="pd-page">\n    ${options.body}\n  </div>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link href="/fonts/source-sans-3.css" rel="stylesheet">
   <title>${escapeHtml(options.title)}</title>
   <style>
     ${PRINT_DOCS_CSS}
@@ -1089,9 +1593,7 @@ export function wrapInPrintHtml(options: WrapPrintHtmlOptions): string {
   </style>
 </head>
 <body>
-  <div class="pd-page">
-    ${options.body}
-  </div>
+  ${bodyMarkup}
 </body>
 </html>`;
 }

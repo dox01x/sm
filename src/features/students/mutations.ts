@@ -134,13 +134,15 @@ export async function transferStudent(input: TransferStudentInput): Promise<Stud
   const supabase = await createServerSupabaseClient();
   const roll = input.new_roll;
 
-  const { data: existing } = await supabase
+  const { data: existing, error: existingErr } = await supabase
     .from("students")
     .select("id")
     .eq("class_id", input.target_class_id)
     .eq("section_id", input.target_section_id)
     .eq("roll", roll)
     .maybeSingle();
+
+  if (existingErr) throw existingErr;
 
   if (existing) {
     throw new Error("Roll number already exists in target class and section");
@@ -205,11 +207,13 @@ export async function importSheetStudents(input: {
 
   if (rows.length > 0) {
     // Preserve existing groups for rolls that already exist in this section.
-    const { data: existingStudents } = await supabase
+    const { data: existingStudents, error: existingErr } = await supabase
       .from("students")
       .select("roll, group_name")
       .eq("class_id", classId)
       .eq("section_id", sectionId);
+
+    if (existingErr) throw new Error("Failed to load existing student groups");
 
     const existingGroups = new Map(
       (existingStudents ?? []).map((s) => [s.roll, s.group_name]),
@@ -237,20 +241,45 @@ export async function importSheetStudents(input: {
   }
 
   if (persistConfig) {
-    await supabase
+    const { data: existingCfg, error: cfgLookupErr } = await supabase
       .from("sheet_configs")
-      .delete()
+      .select("id")
       .eq("type", "students")
       .eq("class_id", classId)
-      .eq("section_id", sectionId);
+      .eq("section_id", sectionId)
+      .limit(1)
+      .maybeSingle();
 
-    await supabase.from("sheet_configs").insert({
-      type: "students",
-      class_id: classId,
-      section_id: sectionId,
-      sheet_id: sheetId,
-      sheet_range: sheetRange,
-    });
+    if (cfgLookupErr) {
+      throw new Error("Failed to check existing sheet configuration");
+    }
+
+    if (existingCfg?.id) {
+      const { error: cfgUpdateErr } = await supabase
+        .from("sheet_configs")
+        .update({
+          sheet_id: sheetId,
+          sheet_range: sheetRange,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", existingCfg.id);
+
+      if (cfgUpdateErr) {
+        throw new Error("Failed to update sheet configuration");
+      }
+    } else {
+      const { error: cfgInsertErr } = await supabase.from("sheet_configs").insert({
+        type: "students",
+        class_id: classId,
+        section_id: sectionId,
+        sheet_id: sheetId,
+        sheet_range: sheetRange,
+      });
+
+      if (cfgInsertErr) {
+        throw new Error("Failed to save sheet configuration");
+      }
+    }
   }
 
   return rows.length;

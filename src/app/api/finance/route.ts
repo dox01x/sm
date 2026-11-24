@@ -1,8 +1,21 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
-import { roundCurrency } from "@/lib/finance-utils";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { isPaymentVoid, roundCurrency } from "@/lib/finance-utils";
 
 export const dynamic = "force-dynamic";
+
+interface TuitionAmountRow {
+  amount_paid: number | string | null;
+  status?: string | null;
+  note?: string | null;
+  void_reason?: string | null;
+}
+
+interface LedgerAmountRow {
+  amount: number | string | null;
+}
 
 export async function GET() {
   try {
@@ -10,15 +23,66 @@ export async function GET() {
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
-    const [{ data: tuition }, { data: income }, { data: expense }] = await Promise.all([
-      supabase.from("tuition_payments").select("amount_paid").neq("status", "void"),
-      supabase.from("income_entries").select("amount"),
-      supabase.from("expense_entries").select("amount"),
+    // Fetch all rows via pagination to prevent silent PostgREST 1,000-row truncation.
+    const [tuitionRes, incomeRes, expenseRes] = await Promise.all([
+      fetchAllPages<TuitionAmountRow>((from, to) =>
+        supabase
+          .from("tuition_payments")
+          .select("amount_paid, status, note, void_reason")
+          .range(from, to) as unknown as PromiseLike<{
+            data: TuitionAmountRow[] | null;
+            error: PostgrestError | null;
+          }>
+      ),
+      fetchAllPages<LedgerAmountRow>((from, to) =>
+        supabase
+          .from("income_entries")
+          .select("amount")
+          .range(from, to) as unknown as PromiseLike<{
+            data: LedgerAmountRow[] | null;
+            error: PostgrestError | null;
+          }>
+      ),
+      fetchAllPages<LedgerAmountRow>((from, to) =>
+        supabase
+          .from("expense_entries")
+          .select("amount")
+          .range(from, to) as unknown as PromiseLike<{
+            data: LedgerAmountRow[] | null;
+            error: PostgrestError | null;
+          }>
+      ),
     ]);
 
-    const totalTuition = roundCurrency((tuition || []).reduce((acc: number, t: { amount_paid?: number | string }) => acc + (Number(t.amount_paid) || 0), 0));
-    const totalIncome = roundCurrency((income || []).reduce((acc: number, i: { amount?: number | string }) => acc + (Number(i.amount) || 0), 0));
-    const totalExpense = roundCurrency((expense || []).reduce((acc: number, e: { amount?: number | string }) => acc + (Number(e.amount) || 0), 0));
+    if (tuitionRes.error) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(tuitionRes.error, "Failed to load tuition summary") },
+        { status: 500 }
+      );
+    }
+    if (incomeRes.error) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(incomeRes.error, "Failed to load income summary") },
+        { status: 500 }
+      );
+    }
+    if (expenseRes.error) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(expenseRes.error, "Failed to load expense summary") },
+        { status: 500 }
+      );
+    }
+
+    const activeTuitions = (tuitionRes.data || []).filter((t) => !isPaymentVoid(t));
+    const totalTuition = roundCurrency(
+      activeTuitions.reduce((acc, t) => acc + (Number(t.amount_paid) || 0), 0)
+    );
+    const totalIncome = roundCurrency(
+      (incomeRes.data || []).reduce((acc, i) => acc + (Number(i.amount) || 0), 0)
+    );
+    const totalExpense = roundCurrency(
+      (expenseRes.data || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0)
+    );
 
     // Income entries is the authoritative single ledger for all income including synchronized tuition.
     // If income ledger is empty but tuition exists, use totalTuition; otherwise totalIncome is the total revenue.
@@ -36,7 +100,9 @@ export async function GET() {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(err, "Internal Server Error") },
+      { status: 500 }
+    );
   }
 }

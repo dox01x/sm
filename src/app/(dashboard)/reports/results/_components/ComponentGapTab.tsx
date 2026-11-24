@@ -5,10 +5,8 @@ import {
   BookOpen,
   AlertCircle,
   CheckCircle2,
-  HelpCircle,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -65,9 +63,6 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
             <BookOpen className="w-4 h-4 text-primary" />
             Subject Component Score & Percentage Breakdown
           </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground">
-            Displaying average marks and percentage achievement across evaluation components.
-          </CardDescription>
         </CardHeader>
 
         <CardContent className="p-0">

@@ -1,11 +1,36 @@
-import { redirect } from "next/navigation";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
+import { InstitutionalGateway } from "@/components/landing/institutional-gateway";
 
-export default function HomePage() {
-  if (process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true") {
-    redirect("/dashboard");
+export const dynamic = "force-dynamic";
+
+const AUTH_DISABLED =
+  process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
+
+export default async function HomePage() {
+  const branding = await getPublicSchoolBranding();
+
+  let isStaffSignedIn = AUTH_DISABLED;
+  if (
+    !isStaffSignedIn &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    try {
+      const supabase = await createServerSupabaseClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      isStaffSignedIn = Boolean(user);
+    } catch {
+      isStaffSignedIn = false;
+    }
   }
-  redirect("/login");
+
+  return (
+    <InstitutionalGateway
+      branding={branding}
+      isStaffSignedIn={isStaffSignedIn}
+    />
+  );
 }
-
-
-

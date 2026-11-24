@@ -1,19 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import { Source_Sans_3 } from "next/font/google";
-import { GeistMono } from "geist/font/mono";
+import { Google_Sans } from "next/font/google";
 import "@/styles/globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { QueryProvider } from "@/components/providers/query-provider";
+import { MotionProvider } from "@/components/motion";
 import { Toaster } from "@/components/ui/sonner";
 
-const sourceSans3 = Source_Sans_3({
+const googleSans = Google_Sans({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
-  variable: "--font-source-sans-next",
+  weight: "variable",
+  style: ["normal", "italic"],
+  axes: ["GRAD"],
+  variable: "--font-app-sans",
   display: "swap",
+  adjustFontFallback: false,
 });
 
 export const viewport: Viewport = {
-  themeColor: "#F7F5F0",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F9F9F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#111214" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
@@ -28,14 +35,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   openGraph: {
     title: "School Management",
-    description: "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
+    description:
+      "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
     type: "website",
     locale: "en_US",
   },
   twitter: {
     card: "summary",
     title: "School Management",
-    description: "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
+    description:
+      "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
   },
 };
 
@@ -45,9 +54,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={sourceSans3.variable}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={googleSans.variable}
+    >
       <body
-        className={`${sourceSans3.className} ${GeistMono.variable} antialiased`}
+        className="font-sans antialiased"
         suppressHydrationWarning
       >
         <a
@@ -56,9 +69,18 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <ThemeProvider attribute="class" defaultTheme="light" forcedTheme="light" enableSystem={false}>
-          {children}
-          <Toaster position="bottom-left" />
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <QueryProvider>
+            <MotionProvider>
+              {children}
+              <Toaster position="bottom-right" richColors={false} />
+            </MotionProvider>
+          </QueryProvider>
         </ThemeProvider>
       </body>
     </html>

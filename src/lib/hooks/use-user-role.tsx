@@ -75,7 +75,7 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
         .from("profiles")
         .select("role, full_name")
         .eq("id", user.id)
-        .single();
+        .maybeSingle();
 
       if (profile) {
         setRole(profile.role as UserRole);
@@ -85,8 +85,7 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
 
       // Fetch class teacher assignments if applicable
       if (profile?.role === "class_teacher") {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: assignmentData } = await (supabase as any)
+        const { data: assignmentData } = await supabase
           .from("class_teacher_assignments")
           .select(`
             class_id,
@@ -97,13 +96,7 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
           .eq("user_id", user.id);
 
         if (assignmentData) {
-          interface AssignmentRow {
-            class_id: string;
-            section_id: string;
-            classes?: { name: string } | null;
-            sections?: { name: string } | null;
-          }
-          setAssignments((assignmentData as AssignmentRow[]).map((a) => ({
+          setAssignments(assignmentData.map((a) => ({
             class_id: a.class_id,
             section_id: a.section_id,
             class_name: a.classes?.name,

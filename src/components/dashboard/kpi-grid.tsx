@@ -1,244 +1,253 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AnimatedCounter } from "@/components/motion";
 import {
-  GraduationCap,
-  Users,
-  CalendarCheck,
-  Wallet,
-  AlertCircle,
-  Banknote,
-  BookOpen,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-
-export interface KpiCardData {
-  id: string;
-  label: string;
-  value: number;
-  prefix?: string;
-  suffix?: string;
-  icon: LucideIcon;
-  href: string;
-  subLabel: string;
-}
+  StatCardGroup,
+  StatCardItem,
+} from "@/components/ui/stat-card-group";
+import { isNavItemVisible, isValidRole } from "@/lib/rbac";
 
 interface Props {
   role: string;
   studentsCount: number;
+  activeStudentsCount?: number;
   staffCount: number;
+  staffMetrics?: {
+    totalTeachers: number;
+    totalGeneralStaff: number;
+    totalEmployees: number;
+  };
   attendanceToday: {
     rate: number;
     present: number;
     absent: number;
     total: number;
   };
+  attendanceSparkline?: number[];
   financeMetrics?: {
     totalCollection: number;
-    collectionTrendPct?: { pct: number; direction: "up" | "down" | "neutral"; text: string } | null;
-    todayCollection: { total: number; cash: number; online: number };
+    collectionTrendPct?: {
+      pct: number;
+      direction: "up" | "down" | "neutral";
+      text: string;
+    } | null;
+    todayCollection: number | { total: number; cash: number; online: number };
+    todayCollectionBreakdown?: { total: number; cash: number; online: number };
     totalOutstandingDue: number;
     cashCollection: number;
     onlineCollection: number;
+    collectionTrend?: { total: number }[];
   } | null;
   academicMetrics?: {
     totalExams: number;
     totalResultsPublished: number;
+    configuredSubjectsCount?: number;
   } | null;
 }
 
 export function KpiGrid({
   role,
   studentsCount,
+  activeStudentsCount,
+  staffCount,
+  staffMetrics,
   attendanceToday,
+  attendanceSparkline,
   financeMetrics,
   academicMetrics,
 }: Props) {
-  const studentsVal = studentsCount || 0;
-  const collectionVal = financeMetrics?.totalCollection || 0;
-  const dueVal = financeMetrics?.totalOutstandingDue || 0;
-  const examsVal = academicMetrics?.totalExams || 0;
+  const router = useRouter();
+  const validRole = isValidRole(role) ? role : null;
 
-  const cards: KpiCardData[] = [];
+  const safeNav = (href: string) => {
+    const basePath = href.split("?")[0];
+    const target =
+      validRole && isNavItemVisible(validRole, basePath) ? href : "/dashboard";
+    router.push(target);
+  };
 
-  // Super Admin / Admin Dashboard KPIs: 4 primary metrics
-  if (role === "super_admin" || role === "admin") {
-    cards.push(
-      {
-        id: "kpi-students",
-        label: "Total Students",
-        value: studentsVal,
-        icon: GraduationCap,
-        href: "/students",
-        subLabel: "Active enrolled learners",
-      },
-      {
-        id: "kpi-attendance",
-        label: "Today's Attendance",
-        value: attendanceToday.total === 0 ? 0 : attendanceToday.rate,
-        suffix: "%",
-        icon: CalendarCheck,
-        href: "/attendance",
-        subLabel: attendanceToday.total === 0 ? "Not recorded today" : `${attendanceToday.present} Present · ${attendanceToday.absent} Absent`,
-      },
-      {
-        id: "kpi-period-collection",
-        label: "Total Collection",
-        value: collectionVal,
-        prefix: "BDT ",
-        icon: Wallet,
-        href: "/finance/payments",
-        subLabel: "Collected this period",
-      },
-      {
-        id: "kpi-outstanding-due",
-        label: "Outstanding Due",
-        value: dueVal,
-        prefix: "BDT ",
-        icon: AlertCircle,
-        href: "/finance/tuition/overdue?month=all",
-        subLabel: "All-time tuition balance",
-      }
-    );
-  } else if (role === "accountant") {
-    // Accountant KPIs
-    cards.push(
-      {
-        id: "kpi-period-collection-acc",
-        label: "Total Collections",
-        value: collectionVal,
-        prefix: "BDT ",
-        icon: Wallet,
-        href: "/finance/payments",
-        subLabel: "Total recorded revenue",
-      },
-      {
-        id: "kpi-today-coll",
-        label: "Today's Receipts",
-        value: financeMetrics?.todayCollection?.total || 0,
-        prefix: "BDT ",
-        icon: Banknote,
-        href: "/finance/daily-closing",
-        subLabel: "Collected today",
-      },
-      {
-        id: "kpi-outstanding-acc",
-        label: "Outstanding Dues",
-        value: dueVal,
-        prefix: "BDT ",
-        icon: AlertCircle,
-        href: "/finance/tuition/overdue?month=all",
-        subLabel: "All-time unpaid balance",
-      },
-      {
-        id: "kpi-students-acc",
-        label: "Enrolled Students",
-        value: studentsVal,
-        icon: GraduationCap,
-        href: "/finance/tuition/collect",
-        subLabel: "Collect student fees",
-      }
-    );
-  } else if (role === "class_teacher") {
-    // Class Teacher KPIs (scoped, NO financial data)
-    cards.push(
-      {
-        id: "kpi-my-students",
-        label: "Assigned Students",
-        value: studentsVal,
-        icon: Users,
-        href: "/students",
-        subLabel: "Assigned section roster",
-      },
-      {
-        id: "kpi-my-attendance",
-        label: "Today's Attendance",
-        value: attendanceToday.total === 0 ? 0 : attendanceToday.rate,
-        suffix: "%",
-        icon: CalendarCheck,
-        href: "/attendance",
-        subLabel: attendanceToday.total === 0 ? "Not recorded today" : `${attendanceToday.present} Present · ${attendanceToday.absent} Absent`,
-      },
-      {
-        id: "kpi-teacher-exams",
-        label: "Active Examinations",
-        value: examsVal,
-        icon: BookOpen,
-        href: "/marks",
-        subLabel: "Enter marks and evaluations",
-      },
-      {
-        id: "kpi-teacher-results",
-        label: "Published Results",
-        value: academicMetrics?.totalResultsPublished || 0,
-        icon: GraduationCap,
-        href: "/results",
-        subLabel: "Final grade sheets",
-      }
-    );
-  } else {
-    // Exam Controller KPIs
-    cards.push(
-      {
-        id: "kpi-total-exams",
-        label: "Active Examinations",
-        value: examsVal,
-        icon: BookOpen,
-        href: "/exams",
-        subLabel: "Configured academic terms",
-      },
-      {
-        id: "kpi-results-pub",
-        label: "Results Published",
-        value: academicMetrics?.totalResultsPublished || 0,
-        icon: GraduationCap,
-        href: "/results",
-        subLabel: "Final grade sheets",
-      },
-      {
-        id: "kpi-exam-students",
-        label: "Candidate Students",
-        value: studentsVal,
-        icon: Users,
-        href: "/exam-configuration",
-        subLabel: "Enrolled in classes",
-      },
-      {
-        id: "kpi-attendance-exam",
-        label: "Today's Attendance",
-        value: attendanceToday.total === 0 ? 0 : attendanceToday.rate,
-        suffix: "%",
-        icon: CalendarCheck,
-        href: "/attendance",
-        subLabel: `${attendanceToday.present} Present · ${attendanceToday.absent} Absent`,
-      }
-    );
-  }
+  const totalStudentsVal = studentsCount || 0;
+  const activeStudentsVal = activeStudentsCount ?? totalStudentsVal;
+  const totalTeachersVal = staffMetrics?.totalTeachers ?? staffCount ?? 0;
+  const generalStaffVal = staffMetrics?.totalGeneralStaff ?? 0;
+  const attendanceRateVal =
+    attendanceToday.total === 0 ? 0 : attendanceToday.rate;
 
-  // Section 4.3 Item 2: Number Strip (Single container card with cells separated by 1px dividers)
+  const isAcademicRole = role === "exam_controller" || role === "class_teacher";
+  const showFinance = !isAcademicRole && Boolean(financeMetrics);
+
+  const collectionSpark = financeMetrics?.collectionTrend
+    ?.slice(-10)
+    .map((d) => d.total);
+
   return (
-    <div className="bg-white rounded-[8px] border border-[#E3DFD6] overflow-hidden shadow-none mb-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E3DFD6]">
-        {cards.slice(0, 4).map((c) => (
-          <Link
-            key={c.id}
-            href={c.href}
-            className="group block p-5 sm:py-5 sm:px-6 hover:bg-[#FAF8F3] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#155E47]"
-          >
-            <div className="text-[14px] font-medium text-[#66706B] truncate">
-              {c.label}
-            </div>
-            <div className="kpi-value font-serif text-[28px] sm:text-[30px] font-bold text-[#1C2321] leading-tight my-1 tabular-nums">
-              {c.prefix && <span className="text-[18px] sm:text-[20px] font-sans font-medium text-[#4F5A56] mr-1">{c.prefix}</span>}
-              <span className="font-bold">{c.value.toLocaleString()}</span>
-              {c.suffix && <span className="text-[18px] sm:text-[20px] font-sans font-medium text-[#4F5A56] ml-1">{c.suffix}</span>}
-            </div>
-            <p className="text-[13px] text-[#66706B] truncate">
-              {c.subLabel}
-            </p>
-          </Link>
-        ))}
-      </div>
-    </div>
+    <section aria-label="Key Institutional Metrics">
+      <StatCardGroup columns={4}>
+        <StatCardItem
+          label={role === "class_teacher" ? "Assigned Students" : "Active Students"}
+          value={
+            <AnimatedCounter
+              to={activeStudentsVal}
+              separator=","
+              decimals={0}
+              duration={0.6}
+            />
+          }
+          delta={
+            totalStudentsVal > 0
+              ? `${activeStudentsVal}/${totalStudentsVal}`
+              : "None"
+          }
+          deltaDirection={totalStudentsVal > 0 ? "up" : "flat"}
+          goodDirection={totalStudentsVal > 0 ? "up" : "neutral"}
+          hint="Click to open student directory"
+          onClick={() => safeNav("/students")}
+        />
+
+        <StatCardItem
+          label="Today's Attendance"
+          value={
+            <AnimatedCounter
+              to={attendanceRateVal}
+              decimals={Number.isInteger(attendanceRateVal) ? 0 : 1}
+              duration={0.6}
+            />
+          }
+          unit="%"
+          delta={
+            attendanceToday.total === 0
+              ? "Pending"
+              : `${attendanceToday.present}/${attendanceToday.total} present`
+          }
+          deltaDirection={
+            attendanceToday.total === 0
+              ? "flat"
+              : attendanceRateVal >= 80
+                ? "up"
+                : "down"
+          }
+          goodDirection="up"
+          sparkline={attendanceSparkline}
+          hint={
+            attendanceToday.absent > 0
+              ? `${attendanceToday.absent} marked absent today`
+              : "Daily register status"
+          }
+          onClick={() => safeNav("/attendance")}
+        />
+
+        {showFinance && financeMetrics ? (
+          <>
+            <StatCardItem
+              label="Fee Collection"
+              value={
+                <AnimatedCounter
+                  to={financeMetrics.totalCollection || 0}
+                  separator=","
+                  decimals={0}
+                  duration={0.6}
+                />
+              }
+              unit="BDT"
+              delta={
+                financeMetrics.collectionTrendPct?.text ??
+                `Today BDT ${(
+                  typeof financeMetrics.todayCollection === "number"
+                    ? financeMetrics.todayCollection
+                    : financeMetrics.todayCollection?.total ??
+                      financeMetrics.todayCollectionBreakdown?.total ??
+                      0
+                ).toLocaleString()}`
+              }
+              deltaDirection={
+                financeMetrics.collectionTrendPct?.direction === "up"
+                  ? "up"
+                  : financeMetrics.collectionTrendPct?.direction === "down"
+                    ? "down"
+                    : "flat"
+              }
+              goodDirection="up"
+              sparkline={collectionSpark}
+              hint={`Cash BDT ${financeMetrics.cashCollection.toLocaleString()} · Online BDT ${financeMetrics.onlineCollection.toLocaleString()}`}
+              onClick={() => safeNav("/finance/payments")}
+            />
+
+            <StatCardItem
+              label="Outstanding Dues"
+              value={
+                <AnimatedCounter
+                  to={financeMetrics.totalOutstandingDue || 0}
+                  separator=","
+                  decimals={0}
+                  duration={0.6}
+                />
+              }
+              unit="BDT"
+              delta={
+                financeMetrics.totalOutstandingDue > 0 ? "Action needed" : "Settled"
+              }
+              deltaDirection={
+                financeMetrics.totalOutstandingDue > 0 ? "up" : "down"
+              }
+              goodDirection="down"
+              hint="Click to open overdue register"
+              onClick={() => safeNav("/finance/tuition/overdue?month=all")}
+            />
+          </>
+        ) : (
+          <>
+            <StatCardItem
+              label="Faculty & Staff"
+              value={
+                <AnimatedCounter
+                  to={totalTeachersVal}
+                  separator=","
+                  decimals={0}
+                  duration={0.6}
+                />
+              }
+              delta={
+                generalStaffVal > 0 ? `+${generalStaffVal} staff` : "Faculty"
+              }
+              goodDirection="neutral"
+              hint="Teachers and support personnel"
+              onClick={() => safeNav("/administration/teachers-rooms")}
+            />
+
+            <StatCardItem
+              label={
+                role === "class_teacher" ? "Configured Subjects" : "Active Exams"
+              }
+              value={
+                <AnimatedCounter
+                  to={
+                    role === "class_teacher"
+                      ? (academicMetrics?.configuredSubjectsCount ?? 0)
+                      : (academicMetrics?.totalExams ?? 0)
+                  }
+                  decimals={0}
+                  duration={0.6}
+                />
+              }
+              delta={
+                role === "class_teacher"
+                  ? `${academicMetrics?.totalExams ?? 0} exams`
+                  : `${academicMetrics?.totalResultsPublished ?? 0} results`
+              }
+              goodDirection="up"
+              hint={
+                role === "class_teacher"
+                  ? "Open marks tabulation"
+                  : "Manage examinations"
+              }
+              onClick={() =>
+                safeNav(role === "class_teacher" ? "/marks" : "/exams")
+              }
+            />
+          </>
+        )}
+      </StatCardGroup>
+    </section>
   );
 }

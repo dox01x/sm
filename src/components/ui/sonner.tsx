@@ -18,18 +18,30 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <CircleCheckIcon className="size-4 text-[var(--success-text)]" />,
+        info: <InfoIcon className="size-4 text-[var(--info-text)]" />,
+        warning: <TriangleAlertIcon className="size-4 text-[var(--warning-text)]" />,
+        error: <OctagonXIcon className="size-4 text-[var(--danger-text)]" />,
+        loading: <Loader2Icon className="size-4 animate-spin text-primary" />,
+      }}
+      toastOptions={{
+        classNames: {
+          toast:
+            "bg-card text-card-foreground border border-border shadow-[var(--shadow-menu)] rounded-[var(--r-lg)] font-sans text-[13.5px]",
+          title: "font-bold text-foreground",
+          description: "text-text-secondary text-xs",
+          actionButton:
+            "bg-primary text-primary-foreground rounded-[var(--r-sm)] font-normal text-xs",
+          cancelButton:
+            "bg-secondary text-secondary-foreground rounded-[var(--r-sm)] font-normal text-xs",
+        },
       }}
       style={
         {
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--border-radius": "var(--r-lg)",
         } as React.CSSProperties
       }
       {...props}

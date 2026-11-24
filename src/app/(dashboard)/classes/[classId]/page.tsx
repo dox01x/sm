@@ -40,28 +40,51 @@ export default function ClassDetailPage({
   const [sections, setSections] = useState<SectionDetail[]>([]);
   const [students, setStudents] = useState<StudentDetail[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadData() {
       try {
         setLoading(true);
+        setErrorMessage(null);
         const supabase = createClient();
-        const { data: c } = await supabase.from("classes").select("*").eq("id", classId).maybeSingle();
+        const { data: c, error: classErr } = await supabase
+          .from("classes")
+          .select("*")
+          .eq("id", classId)
+          .maybeSingle();
+        if (classErr) {
+          throw new Error(classErr.message || "Failed to load class details");
+        }
         if (c) {
           setCls(c);
-          const [{ data: s }, { data: st }] = await Promise.all([
+          const [secRes, stdRes] = await Promise.all([
             supabase.from("sections").select("*").eq("class_id", classId),
-            supabase.from("students").select("*").eq("class_id", classId).order("roll", { ascending: true }),
+            supabase
+              .from("students")
+              .select("*")
+              .eq("class_id", classId)
+              .order("roll", { ascending: true }),
           ]);
-          setSections(s || []);
+          if (secRes.error) {
+            throw new Error(secRes.error.message || "Failed to load class sections");
+          }
+          if (stdRes.error) {
+            throw new Error(stdRes.error.message || "Failed to load enrolled students");
+          }
+          setSections(secRes.data || []);
 
-          const sortedStudents = ((st || []) as StudentDetail[]).sort((a, b) => {
+          const sortedStudents = ((stdRes.data || []) as StudentDetail[]).sort((a, b) => {
             const ra = parseInt(String(a.roll), 10) || 0;
             const rb = parseInt(String(b.roll), 10) || 0;
             return ra - rb;
           });
           setStudents(sortedStudents);
         }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Failed to load class details";
+        console.error("[ClassDetailPage] loadData error:", err);
+        setErrorMessage(msg);
       } finally {
         setLoading(false);
       }
@@ -74,6 +97,20 @@ export default function ClassDetailPage({
       <div className="space-y-6">
         <div className="h-10 w-48 bg-muted animate-pulse rounded-lg" />
         <div className="h-48 bg-muted animate-pulse rounded-lg" />
+      </div>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <div className="text-center py-16 space-y-4" role="alert">
+        <h2 className="text-lg font-bold text-destructive">Failed to Load Class</h2>
+        <p className="text-sm text-muted-foreground">{errorMessage}</p>
+        <Button asChild variant="outline">
+          <Link href="/classes">
+            <ArrowLeft className="w-4 h-4 mr-2" /> Return to Classes
+          </Link>
+        </Button>
       </div>
     );
   }
@@ -96,7 +133,11 @@ export default function ClassDetailPage({
       <PageHeader
         icon={Building2}
         title={cls.name}
-        subtitle={`Grade Level ${cls.numeric_value || '—'} • ${sections.length} active sections • ${students.length} enrolled students`}
+        badge={
+          cls.numeric_value ? (
+            <Badge variant="secondary">Grade {cls.numeric_value}</Badge>
+          ) : undefined
+        }
         actions={
           <Button asChild variant="outline" size="sm" className=" gap-1.5 ">
             <Link href="/classes">

@@ -3,17 +3,37 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import type { Staff } from "@/lib/database.types";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import type { Database, Staff } from "@/lib/database.types";
+import {
+    Drawer,
+    DrawerBody,
+    DrawerContent,
+    DrawerDescription,
+    DrawerHeader,
+    DrawerTitle,
+} from "@/components/ui/drawer";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Pencil, Shield, Trash2, MapPin } from "lucide-react";
+import { Pencil, Shield, Trash2, MapPin, CreditCard, Printer, Loader2 } from "lucide-react";
 import { AddressPicker } from "@/components/common/address-picker";
+import { formatTaka, getMonthName } from "@/lib/finance-utils";
+import { printStaffIdCardDocument, reprintSalarySlipDocument } from "@/lib/print-staff-docs";
+
+type StaffSalaryConfigItem = Pick<
+    Database["public"]["Tables"]["staff_salary_configs"]["Row"],
+    "id" | "basic_salary" | "allowances" | "deductions" | "effective_from" | "is_active"
+>;
+
+type StaffSalaryPaymentItem = Pick<
+    Database["public"]["Tables"]["staff_salary_payments"]["Row"],
+    "id" | "slip_number" | "month" | "year" | "basic_salary" | "allowances" | "deductions" | "gross_salary" | "net_salary" | "payment_date" | "payment_method"
+>;
 
 type StaffProfileProps = {
     open: boolean;
@@ -32,13 +52,11 @@ export function StaffProfileSheet({
     onRequestEdit,
     onRequestDelete,
 }: StaffProfileProps) {
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
     const [loading, setLoading] = useState(false);
     const [staff, setStaff] = useState<Staff | null>(null);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [salaryConfig, setSalaryConfig] = useState<any>(null);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [salaryPayments, setSalaryPayments] = useState<any[]>([]);
+    const [salaryConfig, setSalaryConfig] = useState<StaffSalaryConfigItem | null>(null);
+    const [salaryPayments, setSalaryPayments] = useState<StaffSalaryPaymentItem[]>([]);
     const [actionForm, setActionForm] = useState({
         name: "",
         phone: "",
@@ -69,12 +87,12 @@ export function StaffProfileSheet({
                 phone: staffData.phone || "",
                 email: staffData.email || "",
                 designation: staffData.designation || "",
-                address: (staffData as any).address || "",
+                address: staffData.address || "",
             });
 
             const [configRes, salaryRes] = await Promise.all([
                 supabase.from("staff_salary_configs").select("id,basic_salary,allowances,deductions,effective_from,is_active").eq("staff_id", staffId).eq("is_active", true).maybeSingle(),
-                supabase.from("staff_salary_payments").select("id,slip_number,month,year,net_salary,payment_date,payment_method").eq("staff_id", staffId).order("payment_date", { ascending: false }).limit(12),
+                supabase.from("staff_salary_payments").select("id,slip_number,month,year,basic_salary,allowances,deductions,gross_salary,net_salary,payment_date,payment_method").eq("staff_id", staffId).order("payment_date", { ascending: false }).limit(12),
             ]);
 
             if (cancelled) return;
@@ -85,8 +103,7 @@ export function StaffProfileSheet({
         return () => {
             cancelled = true;
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, staffId]);
+    }, [open, staffId, supabase]);
 
     const salaryNumbers = useMemo(() => {
         if (!salaryConfig) return { basic: 0, allowances: 0, deductions: 0, net: 0 };
@@ -128,36 +145,58 @@ export function StaffProfileSheet({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="w-[96vw] sm:max-w-[900px] p-0 gap-0 overflow-hidden bg-background">
-                <DialogHeader className="border-b border-border/50 bg-muted/30 p-6">
-                    <DialogTitle className="text-xl">Staff Profile</DialogTitle>
-                    <DialogDescription>
-                        Staff profile, payroll information and actions.
-                    </DialogDescription>
-                </DialogHeader>
-                <ScrollArea className="max-h-[75vh]">
+        <Drawer open={open} onOpenChange={onOpenChange}>
+            <DrawerContent side="right" size="xl" className="bg-background">
+                <DrawerHeader>
+                    <DrawerTitle>Staff Profile</DrawerTitle>
+                    <DrawerDescription>
+                        Administrative staff profile, payroll structure, payment history, and account controls.
+                    </DrawerDescription>
+                </DrawerHeader>
+                <DrawerBody className="space-y-6">
                     {loading || !staff ? (
-                        <div className="p-6 text-sm text-muted-foreground">Loading profile...</div>
+                        <div className="flex flex-col items-center justify-center py-20 text-sm text-text-muted gap-2.5">
+                            <Loader2 className="animate-spin h-5 w-5 text-primary" />
+                            <span>Loading staff profile...</span>
+                        </div>
                     ) : (
-                        <div className="p-6 space-y-6">
+                        <>
                             {/* Header Card */}
-                            <div className="rounded-lg border border-border/50 bg-muted/40 p-5">
+                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 sm:p-5">
                                 <div className="flex items-start justify-between gap-4 flex-wrap">
-                                    <div className="flex items-center gap-4">
-                                        <div className="h-14 w-14 rounded-lg flex items-center justify-center text-xl font-bold bg-primary-soft text-primary border border-primary/20">
+                                    <div className="flex items-center gap-3.5 min-w-0">
+                                        <div className="size-12 sm:size-14 rounded-xl flex items-center justify-center text-lg sm:text-xl font-semibold bg-[var(--primary-tint)] text-primary border border-primary/20 shrink-0">
                                             {staff.name.charAt(0).toUpperCase()}
                                         </div>
-                                        <div>
-                                            <h3 className="text-2xl font-semibold text-foreground">{staff.name}</h3>
-                                            <p className="text-sm text-muted-foreground mt-1">
+                                        <div className="min-w-0">
+                                            <h3 className="text-xl sm:text-2xl font-semibold text-foreground tracking-[-0.02em] truncate">{staff.name}</h3>
+                                            <p className="text-[13px] text-text-muted mt-0.5 truncate">
                                                 {staff.designation || "Staff"}
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex gap-2">
-                                        <Button size="sm" onClick={() => onRequestEdit?.(staff)}>
-                                            <Pencil className="h-4 w-4 mr-1" strokeWidth={1.2} />Edit
+                                    <div className="flex gap-2 flex-wrap">
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="gap-1.5"
+                                            onClick={() =>
+                                                void printStaffIdCardDocument({
+                                                    id: staff.id,
+                                                    name: staff.name,
+                                                    designation: staff.designation || "Staff",
+                                                    roleType: "staff",
+                                                    phone: staff.phone || undefined,
+                                                    email: staff.email || undefined,
+                                                    address: staff.address || undefined,
+                                                })
+                                            }
+                                        >
+                                            <CreditCard className="h-4 w-4" strokeWidth={1.6} />
+                                            Print ID Card
+                                        </Button>
+                                        <Button size="sm" onClick={() => onRequestEdit?.(staff)} className="gap-1.5">
+                                            <Pencil className="h-4 w-4" strokeWidth={1.6} />Edit
                                         </Button>
                                     </div>
                                 </div>
@@ -173,16 +212,30 @@ export function StaffProfileSheet({
                                 <TabsContent value="overview" className="space-y-4">
                                     <Card>
                                         <CardHeader><CardTitle className="text-sm">Contact Information</CardTitle></CardHeader>
-                                        <CardContent className="grid md:grid-cols-2 gap-4 text-sm">
-                                            <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Phone</p><p className="font-medium">{staff.phone || "-"}</p></div>
-                                            <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Email</p><p className="font-medium">{staff.email || "-"}</p></div>
-                                            <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Designation</p><p className="font-medium">{staff.designation || "-"}</p></div>
-                                            <div><p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">Joined</p><p className="font-medium">{staff.created_at ? new Date(staff.created_at).toLocaleDateString("en-GB") : "-"}</p></div>
-                                            <div className="md:col-span-2 pt-2 border-t border-border/50">
-                                                <p className="text-muted-foreground text-xs uppercase tracking-wider mb-1 flex items-center gap-1">
+                                        <CardContent className="grid sm:grid-cols-2 gap-4 text-sm">
+                                            <div>
+                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Phone</p>
+                                                <p className="font-medium text-foreground tabular-nums">{staff.phone || "—"}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Email</p>
+                                                <p className="font-medium text-foreground break-all">{staff.email || "—"}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Designation</p>
+                                                <p className="font-medium text-foreground">{staff.designation || "—"}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Joined</p>
+                                                <p className="font-medium text-foreground tabular-nums">
+                                                    {staff.created_at ? new Date(staff.created_at).toLocaleDateString("en-GB") : "—"}
+                                                </p>
+                                            </div>
+                                            <div className="sm:col-span-2 pt-3 border-t border-border">
+                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1 flex items-center gap-1">
                                                     <MapPin size={12} className="text-primary" /> Full Address
                                                 </p>
-                                                <p className="font-medium leading-relaxed">{(staff as any)?.address || "No address provided"}</p>
+                                                <p className="font-medium text-foreground leading-relaxed">{staff.address || "No address provided"}</p>
                                             </div>
                                         </CardContent>
                                     </Card>
@@ -190,43 +243,68 @@ export function StaffProfileSheet({
 
                                 <TabsContent value="payroll" className="space-y-4">
                                     <Card>
-                                        <CardHeader><CardTitle className="text-sm">Current Salary Structure</CardTitle></CardHeader>
-                                        <CardContent className="grid md:grid-cols-2 gap-4">
-                                            <div className="rounded-lg border-0 bg-muted p-5">
-                                                <p className="text-sm font-medium text-muted-foreground mb-1">Basic Salary</p>
-                                                <p className="text-3xl font-bold text-foreground">{salaryNumbers.basic.toFixed(2)}</p>
+                                        <CardHeader>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <CardTitle className="text-sm">Current Salary Structure</CardTitle>
+                                                {salaryConfig && (
+                                                    <Badge variant="success" dot className="text-[11px]">Active</Badge>
+                                                )}
                                             </div>
-                                            <div className="rounded-lg border-0 bg-muted p-5">
-                                                <p className="text-sm font-medium text-muted-foreground mb-1">Estimated Net</p>
-                                                <p className="text-3xl font-bold text-foreground">{salaryNumbers.net.toFixed(2)}</p>
+                                        </CardHeader>
+                                        <CardContent className="grid sm:grid-cols-2 gap-3.5">
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Basic Salary</p>
+                                                <p className="kpi-value text-xl sm:text-2xl text-foreground tabular-nums">{formatTaka(salaryNumbers.basic)}</p>
                                             </div>
-                                            <div className="rounded-lg border-0 bg-muted p-5">
-                                                <p className="text-sm font-medium text-muted-foreground mb-1">Allowances</p>
-                                                <p className="text-3xl font-bold text-foreground">{salaryNumbers.allowances.toFixed(2)}</p>
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Estimated Net</p>
+                                                <p className="kpi-value text-xl sm:text-2xl text-primary tabular-nums">{formatTaka(salaryNumbers.net)}</p>
                                             </div>
-                                            <div className="rounded-lg border-0 bg-muted p-5">
-                                                <p className="text-sm font-medium text-muted-foreground mb-1">Deductions</p>
-                                                <p className="text-3xl font-bold text-foreground">{salaryNumbers.deductions.toFixed(2)}</p>
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Allowances</p>
+                                                <p className="kpi-value text-xl sm:text-2xl text-[var(--success-text)] tabular-nums">{formatTaka(salaryNumbers.allowances)}</p>
+                                            </div>
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Deductions</p>
+                                                <p className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] tabular-nums">{formatTaka(salaryNumbers.deductions)}</p>
                                             </div>
                                         </CardContent>
                                     </Card>
                                     <Card>
                                         <CardHeader><CardTitle className="text-sm">Recent Payments</CardTitle></CardHeader>
                                         <CardContent className="space-y-3">
-                                            {salaryPayments.length === 0 && <p className="text-sm text-muted-foreground font-medium">No salary history.</p>}
-                                            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                                            {salaryPayments.map((s: any) => (
-                                                <div key={s.id} className="flex items-center justify-between border-b border-border/40 pb-3 last:border-0 last:pb-0 text-sm">
-                                                    <div className="flex flex-col gap-1">
-                                                        <p className="font-semibold text-foreground">{s.month}/{s.year}</p>
-                                                        <p className="text-xs font-mono text-muted-foreground">{s.slip_number}</p>
+                                            {salaryPayments.length === 0 ? (
+                                                <EmptyState
+                                                    compact
+                                                    title="No salary history"
+                                                    description="No salary payslips have been disbursed for this staff member yet."
+                                                />
+                                            ) : (
+                                                salaryPayments.map((s) => (
+                                                    <div key={s.id} className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0 text-sm">
+                                                        <div className="flex flex-col gap-0.5 min-w-0">
+                                                            <p className="font-semibold text-foreground">{getMonthName(s.month) || s.month} {s.year}</p>
+                                                            <p className="text-xs font-mono text-text-muted truncate">{s.slip_number}</p>
+                                                        </div>
+                                                        <div className="flex items-center gap-3 shrink-0">
+                                                            <div className="text-right flex flex-col gap-0.5">
+                                                                <p className="font-semibold text-foreground tabular-nums">{formatTaka(s.net_salary || 0)}</p>
+                                                                <p className="text-[11px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
+                                                            </div>
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                className="h-8 gap-1.5"
+                                                                onClick={() => void reprintSalarySlipDocument(s, staff)}
+                                                            >
+                                                                <Printer className="h-3.5 w-3.5" />
+                                                                Reprint Payslip
+                                                            </Button>
+                                                        </div>
                                                     </div>
-                                                    <div className="text-right flex flex-col gap-1">
-                                                        <p className="font-semibold text-foreground">{Number(s.net_salary || 0).toFixed(2)}</p>
-                                                        <p className="text-[10px] text-muted-foreground uppercase">{s.payment_date || "-"}</p>
-                                                    </div>
-                                                </div>
-                                            ))}
+                                                ))
+                                            )}
                                         </CardContent>
                                     </Card>
                                 </TabsContent>
@@ -235,11 +313,11 @@ export function StaffProfileSheet({
                                     <Card>
                                         <CardHeader><CardTitle className="text-sm">Update Profile</CardTitle></CardHeader>
                                         <CardContent className="space-y-4">
-                                            <div className="grid md:grid-cols-2 gap-4">
-                                                <div className="space-y-1"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
-                                                <div className="space-y-1"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
-                                                <div className="space-y-1"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
-                                                <div className="space-y-1"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
+                                            <div className="grid sm:grid-cols-2 gap-4">
+                                                <div className="space-y-1.5"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
+                                                <div className="space-y-1.5"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+                                                <div className="space-y-1.5"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
+                                                <div className="space-y-1.5"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
                                             </div>
 
                                             {/* Structured Address Picker */}
@@ -250,7 +328,7 @@ export function StaffProfileSheet({
                                                 label="Staff Address"
                                             />
 
-                                            <div className="mt-2">
+                                            <div className="pt-1">
                                                 <Button onClick={handleSaveInline} disabled={saving}>{saving ? "Saving..." : "Save Changes"}</Button>
                                             </div>
                                         </CardContent>
@@ -260,23 +338,25 @@ export function StaffProfileSheet({
                                         <CardContent className="flex gap-2">
                                             <Button variant="outline" asChild>
                                                 <Link href="/settings/users">
-                                                    <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />Manage Access Controls
+                                                    <Shield className="h-4 w-4 mr-2" strokeWidth={1.6} />Manage Access Controls
                                                 </Link>
                                             </Button>
                                         </CardContent>
                                     </Card>
-                                    <Card className="border-red-200 bg-red-50/30">
-                                        <CardHeader><CardTitle className="text-sm text-red-600">Danger Zone</CardTitle></CardHeader>
+                                    <Card className="border-[var(--danger-border)] bg-[var(--danger-bg)]/50">
+                                        <CardHeader><CardTitle className="text-sm text-[var(--danger-text)]">Danger Zone</CardTitle></CardHeader>
                                         <CardContent className="flex gap-2">
-                                            <Button variant="destructive" onClick={() => onRequestDelete?.(staff)}><Trash2 className="h-4 w-4 mr-2" strokeWidth={1.5} />Delete Staff</Button>
+                                            <Button variant="destructive" onClick={() => onRequestDelete?.(staff)}>
+                                                <Trash2 className="h-4 w-4 mr-2" strokeWidth={1.6} />Delete Staff
+                                            </Button>
                                         </CardContent>
                                     </Card>
                                 </TabsContent>
                             </Tabs>
-                        </div>
+                        </>
                     )}
-                </ScrollArea>
-            </DialogContent>
-        </Dialog>
+                </DrawerBody>
+            </DrawerContent>
+        </Drawer>
     );
 }

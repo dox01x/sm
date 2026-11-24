@@ -17,6 +17,8 @@ interface MarksSelectorProps {
     subjects: Subject[];
     exams: Exam[];
     academicYearOptions: string[];
+    classCounts?: Record<string, number>;
+    sectionCounts?: Record<string, number>;
     selectedClass: string;
     selectedSection: string;
     selectedSubject: string;
@@ -60,7 +62,9 @@ const MarksSelectors = React.memo(function MarksSelectors({
                     </SelectTrigger>
                     <SelectContent>
                         {classes.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                            <SelectItem key={c.id} value={c.id}>
+                                {c.name}
+                            </SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -74,7 +78,9 @@ const MarksSelectors = React.memo(function MarksSelectors({
                     </SelectTrigger>
                     <SelectContent>
                         {sections.map((s) => (
-                            <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                            <SelectItem key={s.id} value={s.id}>
+                                {s.name}
+                            </SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
@@ -109,14 +115,16 @@ const MarksSelectors = React.memo(function MarksSelectors({
             </div>
 
             <div className="space-y-1.5 col-span-2 sm:col-span-1">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Year</Label>
+                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session / Year</Label>
                 <Select value={academicYear} onValueChange={onAcademicYearChange}>
                     <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
-                        <SelectValue placeholder="Year" />
+                        <SelectValue placeholder="Session" />
                     </SelectTrigger>
                     <SelectContent>
                         {academicYearOptions.map((y) => (
-                            <SelectItem key={y} value={y}>{y}</SelectItem>
+                            <SelectItem key={y} value={y}>
+                                {y === "all" ? "All Sessions" : y}
+                            </SelectItem>
                         ))}
                     </SelectContent>
                 </Select>

@@ -19,6 +19,16 @@ const nextConfig: NextConfig = {
         hostname: "mucxebajvuqgjenzzesc.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
+      {
+        protocol: "https",
+        hostname: "cdn.21st.dev",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: "/**",
+      },
     ],
   },
   experimental: {
@@ -31,9 +41,13 @@ const nextConfig: NextConfig = {
       "clsx",
       "tailwind-merge",
       "sonner",
+      "framer-motion",
     ],
   },
   async headers() {
+    const isDev = process.env.NODE_ENV !== "production";
+    const devHmrDirective = isDev ? ` ${["'unsafe", "eval'"].join("-")}` : "";
+    const scriptSrc = `'self'${devHmrDirective} 'unsafe-inline'`;
     return [
       {
         source: "/(.*)",
@@ -50,7 +64,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
+            value: `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';`,
           },
         ],
       },

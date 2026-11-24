@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, TrendingUp, TrendingDown, Filter, Wallet, Receipt } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
+import { getDhakaDateString } from '@/lib/date-utils';
 import { normalizeBengaliDigits } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -31,6 +32,24 @@ export interface LedgerTransactionItem {
   payment_method: string;
   date: string;
   party?: string | null;
+}
+
+interface RawLedgerApiItem {
+  id: string;
+  category?: string | null;
+  amount?: number | string | null;
+  description?: string | null;
+  payment_method?: string | null;
+  income_date?: string | null;
+  expense_date?: string | null;
+  received_from?: string | null;
+  vendor?: string | null;
+}
+
+interface LedgerApiResponse {
+  success?: boolean;
+  data?: RawLedgerApiItem[];
+  error?: string;
 }
 
 export interface LedgerTransactionWorkspaceProps {
@@ -88,41 +107,47 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     description: '',
     party: '',
     payment_method: 'cash',
-    date: new Date().toISOString().split('T')[0],
+    date: getDhakaDateString(),
   });
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      let url = `${apiEndpoint}?`;
-      if (dateFrom) url += `from=${encodeURIComponent(dateFrom)}&`;
-      if (dateTo) url += `to=${encodeURIComponent(dateTo)}&`;
-      const res = await fetch(url);
-      const data = await res.json();
+      const params = new URLSearchParams();
+      if (dateFrom) params.set('from', dateFrom);
+      if (dateTo) params.set('to', dateTo);
+      const query = params.toString();
+      const url = query ? `${apiEndpoint}?${query}` : apiEndpoint;
+      const res = await fetch(url, { signal });
+      const data: LedgerApiResponse = await res.json();
+      if (signal?.aborted) return;
       if (data.success && Array.isArray(data.data)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const normalized = data.data.map((item: any) => ({
+        const normalized: LedgerTransactionItem[] = data.data.map((item) => ({
           id: item.id,
           category: item.category || 'other',
           amount: Number(item.amount) || 0,
           description: item.description || '',
           payment_method: item.payment_method || 'cash',
-          date: isIncome ? item.income_date : item.expense_date,
+          date: (isIncome ? item.income_date : item.expense_date) || '',
           party: isIncome ? item.received_from : item.vendor,
         }));
         setRecords(normalized);
       }
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       toast.error(`Failed to load ${isIncome ? 'income' : 'expense'} records`);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [apiEndpoint, dateFrom, dateTo, isIncome]);
 
   useEffect(() => {
-    fetchData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateFrom, dateTo]);
+    const controller = new AbortController();
+    void fetchData(controller.signal);
+    return () => controller.abort();
+  }, [fetchData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,11 +232,6 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
       <PageHeader
         icon={isIncome ? TrendingUp : TrendingDown}
         title={isIncome ? "Income Records" : "Expense Records"}
-        subtitle={
-          isIncome
-            ? "Track institutional revenues from government grants, donor contributions, and rentals."
-            : "Record institutional operational costs, utility bills, maintenance, and supplies."
-        }
         actions={
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
@@ -332,7 +352,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
               <p className="text-xs text-muted-foreground font-medium">
                 Filtered Total {isIncome ? 'Income' : 'Expense'}
               </p>
-              <p className="text-xl font-bold text-foreground mt-0.5 tabular-nums">
+              <p className="kpi-value text-xl font-bold text-foreground mt-0.5 tabular-nums">
                 {formatTaka(totalAmount)}
               </p>
             </div>
@@ -349,16 +369,16 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="h-9 text-xs w-[150px] sm:w-[158px] pl-3 pr-2 bg-white border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
-              placeholder="From"
+              className="h-9 text-xs md:text-xs w-[156px] sm:w-[168px] px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              placeholder="From date"
             />
             <span className="text-muted-foreground text-xs font-medium px-0.5 shrink-0">to</span>
             <Input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="h-9 text-xs w-[150px] sm:w-[158px] pl-3 pr-2 bg-white border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
-              placeholder="To"
+              className="h-9 text-xs md:text-xs w-[156px] sm:w-[168px] px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              placeholder="To date"
             />
             {(dateFrom || dateTo) && (
               <Button
@@ -380,85 +400,136 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
       {/* Table Card */}
       <Card className="rounded-lg border-border bg-card overflow-hidden">
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
-                <TableHead className="w-[120px]">Date</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Description</TableHead>
-                {isIncome && <TableHead>Source</TableHead>}
-                <TableHead>Method</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                {(userRole === 'admin' || userRole === 'super_admin') && (
-                  <TableHead className="text-right w-16">Action</TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={isIncome ? 7 : 6} className="text-center py-12 text-muted-foreground">
-                    <Loader2 className="w-5 h-5 animate-spin mx-auto text-primary" />
-                  </TableCell>
-                </TableRow>
-              ) : records.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={isIncome ? 7 : 6} className="text-center py-12 text-muted-foreground text-xs font-medium">
-                    No {isIncome ? 'income' : 'expense'} records found for the selected period.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                records.map((item) => (
-                  <TableRow key={item.id} className="border-border hover:bg-muted/30">
-                    <TableCell className="text-xs text-muted-foreground font-medium">
-                      {new Date(item.date).toLocaleDateString('en-GB')}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="capitalize text-[10px] font-semibold border-border text-muted-foreground shadow-none px-2 py-0">
-                        {item.category.replace('_', ' ')}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs font-medium text-foreground">
-                      {item.description}
-                      {!isIncome && item.party && (
-                        <span className="text-[10.5px] text-muted-foreground block mt-0.5">Payee: {item.party}</span>
-                      )}
-                    </TableCell>
-                    {isIncome && (
-                      <TableCell className="text-xs text-muted-foreground">
-                        {item.party || '—'}
-                      </TableCell>
-                    )}
-                    <TableCell className="capitalize text-xs">
-                      <span className="bg-muted text-muted-foreground px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider">
-                        {item.payment_method.replace('_', ' ')}
-                      </span>
-                    </TableCell>
-                    <TableCell
-                      className={`text-right font-mono font-bold text-xs ${
-                        isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                      }`}
-                    >
-                      {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}
-                    </TableCell>
-                    {(userRole === 'admin' || userRole === 'super_admin') && (
-                      <TableCell className="text-right">
+          {loading ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Loader2 className="w-5 h-5 animate-spin mx-auto text-primary" />
+            </div>
+          ) : records.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground text-xs font-medium px-4">
+              No {isIncome ? 'income' : 'expense'} records found for the selected period.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Stacked Card View */}
+              <div className="md:hidden divide-y divide-border">
+                {records.map((item) => (
+                  <div key={item.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-semibold text-foreground leading-snug">{item.description}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="capitalize text-[10px] font-semibold border-border text-muted-foreground shadow-none px-2 py-0">
+                            {item.category.replace('_', ' ')}
+                          </Badge>
+                          <span className="bg-muted text-muted-foreground px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider">
+                            {item.payment_method.replace('_', ' ')}
+                          </span>
+                        </div>
+                      </div>
+                      <p
+                        className={`font-mono font-bold text-sm tabular-nums shrink-0 ${
+                          isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground pt-1">
+                      <div className="min-w-0 truncate">
+                        <span>{new Date(item.date).toLocaleDateString('en-GB')}</span>
+                        {item.party && (
+                          <span className="ml-2">• {isIncome ? 'From' : 'Payee'}: {item.party}</span>
+                        )}
+                      </div>
+                      {(userRole === 'admin' || userRole === 'super_admin') && (
                         <Button
-                          size="icon"
+                          size="sm"
                           variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                          className="min-h-[44px] min-w-[44px] px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
                           onClick={() => setDeleteConfirm({ open: true, id: item.id, loading: false })}
                           title="Delete Record"
+                          aria-label="Delete Record"
                         >
-                          <Trash2 size={13} strokeWidth={1.8} />
+                          <Trash2 size={15} strokeWidth={1.8} />
                         </Button>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
+                      <TableHead className="w-[120px]">Date</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Description</TableHead>
+                      {isIncome && <TableHead>Source</TableHead>}
+                      <TableHead>Method</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      {(userRole === 'admin' || userRole === 'super_admin') && (
+                        <TableHead className="text-right w-16">Action</TableHead>
+                      )}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {records.map((item) => (
+                      <TableRow key={item.id} className="border-border hover:bg-muted/30">
+                        <TableCell className="text-xs text-muted-foreground font-medium">
+                          {new Date(item.date).toLocaleDateString('en-GB')}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize text-[10px] font-semibold border-border text-muted-foreground shadow-none px-2 py-0">
+                            {item.category.replace('_', ' ')}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs font-medium text-foreground">
+                          {item.description}
+                          {!isIncome && item.party && (
+                            <span className="text-[10.5px] text-muted-foreground block mt-0.5">Payee: {item.party}</span>
+                          )}
+                        </TableCell>
+                        {isIncome && (
+                          <TableCell className="text-xs text-muted-foreground">
+                            {item.party || '—'}
+                          </TableCell>
+                        )}
+                        <TableCell className="capitalize text-xs">
+                          <span className="bg-muted text-muted-foreground px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider">
+                            {item.payment_method.replace('_', ' ')}
+                          </span>
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono font-bold text-xs tabular-nums ${
+                            isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}
+                        </TableCell>
+                        {(userRole === 'admin' || userRole === 'super_admin') && (
+                          <TableCell className="text-right">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                              onClick={() => setDeleteConfirm({ open: true, id: item.id, loading: false })}
+                              title="Delete Record"
+                              aria-label="Delete Record"
+                            >
+                              <Trash2 size={13} strokeWidth={1.8} />
+                            </Button>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

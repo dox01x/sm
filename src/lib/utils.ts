@@ -38,6 +38,11 @@ export function escapeHtml(str: unknown): string {
     .replace(/'/g, "&#039;");
 }
 
+/** Escapes SQL LIKE/ILIKE wildcard characters (%, _, \) so user input is matched literally. */
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 export function formatDate(dateString: string | Date | null | undefined): string {
   if (!dateString) return "—";
   const date = typeof dateString === "string" ? new Date(dateString) : dateString;
@@ -87,17 +92,15 @@ export function toErrorState(
 }
 
 /**
- * Converts Bengali digits (০-৯) to standard English ASCII digits (0-9).
+ * Converts Bengali digits (\u09E6-\u09EF) to standard English ASCII digits (0-9).
  * Preserves all other characters intact.
  */
 export function normalizeBengaliDigits(input: unknown): string {
   if (input === null || input === undefined) return "";
   const str = String(input);
-  const bengaliToEnglishMap: Record<string, string> = {
-    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
-    "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
-  };
-  return str.replace(/[০-৯]/g, (char) => bengaliToEnglishMap[char] || char);
+  return str.replace(/[\u09E6-\u09EF]/g, (char) =>
+    String(char.charCodeAt(0) - 0x09e6)
+  );
 }
 
 /**
@@ -113,6 +116,27 @@ export function normalizePhoneNumber(phone: string): string {
     cleaned = cleaned.slice(2);
   }
   return cleaned;
+}
+
+/** Resolves relative url(...) references inside @font-face CSS against the source stylesheet URL. */
+export function resolveCssFontUrls(cssText: string, baseUrl: string): string {
+  return cssText.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (match, _quote, rawUrl) => {
+    const trimmed = String(rawUrl).trim();
+    if (
+      !trimmed ||
+      trimmed.startsWith("data:") ||
+      trimmed.startsWith("blob:") ||
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("https://")
+    ) {
+      return match;
+    }
+    try {
+      return `url("${new URL(trimmed, baseUrl).href}")`;
+    } catch {
+      return match;
+    }
+  });
 }
 
 /**
@@ -137,6 +161,171 @@ export function printHtml(html: string) {
     iframeDoc.write(html);
     iframeDoc.close();
 
+    try {
+      if (iframeDoc.documentElement) {
+        const existingClasses = new Set(
+          iframeDoc.documentElement.className
+            .split(/\s+/)
+            .filter((cls) => Boolean(cls) && cls !== "dark")
+        );
+        if (document.documentElement.className) {
+          document.documentElement.className
+            .split(/\s+/)
+            .filter((cls) => Boolean(cls) && cls !== "dark")
+            .forEach((cls) => existingClasses.add(cls));
+        }
+        iframeDoc.documentElement.className = Array.from(existingClasses).join(" ");
+        iframeDoc.documentElement.classList.remove("dark");
+        iframeDoc.documentElement.style.colorScheme = "light";
+      }
+
+      if (iframeDoc.head && !iframeDoc.head.querySelector("base") && window.location?.origin) {
+        const baseEl = iframeDoc.createElement("base");
+        baseEl.href = `${window.location.origin}/`;
+        iframeDoc.head.prepend(baseEl);
+      }
+
+      const collectFontFaceRules = (
+        rules: CSSRuleList,
+        baseUrl: string,
+        out: string[]
+      ): void => {
+        for (const rule of Array.from(rules)) {
+          if (
+            rule.type === CSSRule.FONT_FACE_RULE ||
+            rule.cssText.trimStart().toLowerCase().startsWith("@font-face")
+          ) {
+            out.push(resolveCssFontUrls(rule.cssText, baseUrl));
+          } else if ("cssRules" in rule) {
+            const nested = (rule as CSSGroupingRule).cssRules;
+            if (nested) collectFontFaceRules(nested, baseUrl, out);
+          }
+        }
+      };
+
+      const fontFaceRules: string[] = [];
+      for (const sheet of Array.from(document.styleSheets)) {
+        try {
+          const rules = sheet.cssRules;
+          if (!rules) continue;
+          const baseUrl = sheet.href || window.location.href;
+          collectFontFaceRules(rules, baseUrl, fontFaceRules);
+        } catch {
+          // Ignore cross-origin stylesheets
+        }
+      }
+
+      const systemFallbackSans =
+        '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+      const fallbackSans = `"Google Sans", ${systemFallbackSans}`;
+      const computedBodyFont = window.getComputedStyle(document.body).fontFamily?.trim() || "";
+      const hasGoogleSans = computedBodyFont.toLowerCase().includes("google sans");
+      const hasGenericSans = /\bsans-serif\b/i.test(computedBodyFont);
+      const siteFontFamily =
+        computedBodyFont.length > 0
+          ? hasGoogleSans
+            ? hasGenericSans
+              ? computedBodyFont
+              : `${computedBodyFont}, ${systemFallbackSans}`
+            : hasGenericSans
+              ? `"Google Sans", ${computedBodyFont}`
+              : `${computedBodyFont}, ${fallbackSans}`
+          : fallbackSans;
+
+      if (iframeDoc.head) {
+        if (
+          fontFaceRules.length === 0 &&
+          !iframeDoc.head.querySelector('link[href*="family=Google+Sans"]')
+        ) {
+          const linkEl = iframeDoc.createElement("link");
+          linkEl.rel = "stylesheet";
+          linkEl.href =
+            "https://fonts.googleapis.com/css2?family=Google+Sans:ital,GRAD,wght@0,0..200,400..700;1,0..200,400..700&display=swap";
+          iframeDoc.head.appendChild(linkEl);
+        }
+
+        const styleEl = iframeDoc.createElement("style");
+        styleEl.id = "unified-site-print-font";
+        styleEl.textContent = `
+${fontFaceRules.join("\n")}
+:root {
+  color-scheme: light;
+  --font-app-sans: ${siteFontFamily};
+  --font-sans: ${siteFontFamily};
+  --font-sans-stack: ${siteFontFamily};
+  --font-mono: ${siteFontFamily};
+  --font-mono-stack: ${siteFontFamily};
+  --p-font-sans: ${siteFontFamily};
+  --p-font-mono: ${siteFontFamily};
+}
+html, body {
+  background: #ffffff !important;
+  color: #111827;
+  font-family: var(--p-font-sans) !important;
+  font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+body, body * {
+  font-family: var(--p-font-sans);
+  font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+.pd-header-address-line, .pd-header-address-line *,
+.pd-header-meta-line, .pd-header-meta-line *,
+.pd-header-contact-line, .pd-header-contact-line *,
+.pd-header-compact-address, .pd-header-compact-address *,
+.pd-header-compact-meta, .pd-header-compact-meta *,
+.school-address, .school-address *,
+.school-meta, .school-meta * {
+  font-weight: 520 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+.pd-meta-row, .pd-meta-row * {
+  font-weight: 580 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+.pd-meta-row strong, .pd-meta-row b {
+  font-weight: 640 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+th, th * {
+  font-weight: 600 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+h3, h3 *,
+h4, h4 *,
+h5, h5 *,
+h6, h6 *,
+.pd-doc-subtitle, .pd-doc-subtitle *,
+.report-subtitle, .report-subtitle *,
+.pd-form-section-banner, .pd-form-section-banner *,
+.pd-section-title, .pd-section-title *,
+[data-subheading="true"], [data-subheading="true"] * {
+  font-weight: 660 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+h1, h1 *,
+h2, h2 *,
+.pd-header-school-name, .pd-header-school-name *,
+.pd-doc-title, .pd-doc-title *,
+.school-name, .school-name *,
+.report-title, .report-title *,
+[data-heading="true"], [data-heading="true"] * {
+  font-weight: 700 !important;
+  font-variation-settings: "GRAD" 200 !important;
+}
+th [data-regular="true"], th [data-regular="true"] *,
+[data-regular="true"], [data-regular="true"] * {
+  font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+        `;
+        iframeDoc.head.appendChild(styleEl);
+      }
+    } catch {
+      // Proceed cleanly even if parent style inspection fails
+    }
+
     const waitFor = (promise: Promise<unknown>, ms: number) =>
       Promise.race([promise.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, ms))]);
 
@@ -146,6 +335,25 @@ export function printHtml(html: string) {
         const doc = iframe.contentDocument;
         if (!win || !doc) return;
 
+        if (doc.fonts?.load) {
+          const computedBody = win.getComputedStyle(doc.body).fontFamily;
+          const activePrimary = computedBody.split(",")[0]?.trim();
+          const families = Array.from(
+            new Set([activePrimary, '"Google Sans"'].filter((f): f is string => Boolean(f)))
+          );
+          await waitFor(
+            Promise.all(
+              families.flatMap((family) => [
+                doc.fonts.load(`400 12px ${family}`),
+                doc.fonts.load(`500 12px ${family}`),
+                doc.fonts.load(`600 12px ${family}`),
+                doc.fonts.load(`700 12px ${family}`),
+                doc.fonts.load(`italic 400 12px ${family}`),
+              ])
+            ),
+            2000
+          );
+        }
         await waitFor(doc.fonts?.ready ?? Promise.resolve(), 2000);
 
         const images = Array.from(doc.images || []);
@@ -204,4 +412,21 @@ export function timesOverlap(
     b2 = timeToMinutes(e2);
   return a1 < b2 && a2 < b1;
 }
+
+/**
+ * Validates and normalizes institution logo URLs so only safe local paths or HTTP(S) URLs render.
+ */
+export function sanitizeLogoUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith("/") && !trimmed.startsWith("//")) ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://")
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
 
