@@ -37,12 +37,39 @@ export interface SignatureBlockDef {
   showSealCircle?: boolean;
 }
 
+export type PrintTheme = "classic" | "minimal" | "ornate";
+
+export type MinimalVariant =
+  | "document"
+  | "flow"
+  | "compact"
+  | "landscape"
+  | "card"
+  | "pos";
+
+export interface MinimalGeometricOptions {
+  variant?: MinimalVariant;
+  local?: boolean;
+}
+
+export type OrnateVariant =
+  | "certificate"
+  | "document"
+  | "flow"
+  | "compact"
+  | "landscape"
+  | "card"
+  | "pos";
+
 export interface HeaderOptions {
   showGovLine?: boolean;
   estd?: string;
   code?: string;
   rightSlotHtml?: string;
   hideRule?: boolean;
+  ornate?: boolean;
+  showCrest?: boolean;
+  school?: SchoolInfo | null;
 }
 
 export interface CompactHeaderOptions {
@@ -50,6 +77,15 @@ export interface CompactHeaderOptions {
   showGovLine?: boolean;
   centered?: boolean;
   noBorder?: boolean;
+  ornate?: boolean;
+  showCrest?: boolean;
+  school?: SchoolInfo | null;
+}
+
+export interface WatermarkOptions {
+  ornate?: boolean;
+  variant?: "full" | "subtle" | "compact";
+  includeLogo?: boolean;
 }
 
 export interface MetaRowOptions {
@@ -57,6 +93,7 @@ export interface MetaRowOptions {
   date?: string;
   leftExtra?: string;
   rightExtra?: string;
+  ornate?: boolean;
 }
 
 export interface FooterOptions {
@@ -67,6 +104,7 @@ export interface FooterOptions {
   hideDocNo?: boolean;
   hidePageText?: boolean;
   hideWebsite?: boolean;
+  ornate?: boolean;
 }
 
 export interface WrapPrintHtmlOptions {
@@ -74,14 +112,74 @@ export interface WrapPrintHtmlOptions {
   body: string;
   orientation?: "portrait" | "landscape" | "a5l" | "pos";
   extraCss?: string;
+  theme?: PrintTheme;
+  minimalVariant?: MinimalVariant;
+  ornateVariant?: OrnateVariant;
+  school?: SchoolInfo | null;
+  ornateCrest?: boolean;
+  ornateSeal?: boolean;
+  sealLabel?: string;
+  sealSubLabel?: string;
+  includeWatermarkLogo?: boolean;
 }
 
 export interface DocTitleOptions {
   hideAccent?: boolean;
+  ornate?: boolean;
+  ornateVariant?: "certificate" | "document";
 }
 
 export interface SignatureBlocksOptions {
   justify?: "space-between" | "flex-end" | "center" | "flex-start";
+  ornate?: boolean;
+  goldSeal?: boolean;
+  sealLabel?: string;
+  sealSubLabel?: string;
+  centerSeal?: boolean;
+}
+
+export interface CutDividerOptions {
+  ornate?: boolean;
+}
+
+export interface GuillocheWatermarkOptions {
+  variant?: "full" | "subtle" | "compact";
+  includeLogo?: boolean;
+}
+
+export interface GoldCrestOptions {
+  sizeMm?: number;
+  showArch?: boolean;
+}
+
+export interface GoldSealOptions {
+  label?: string;
+  subLabel?: string;
+  sizeMm?: number;
+  showArch?: boolean;
+}
+
+export interface OrnateChromeOptions {
+  variant?: OrnateVariant;
+  crest?: boolean;
+  seal?: boolean;
+  sealLabel?: string;
+  sealSubLabel?: string;
+  school?: SchoolInfo | null;
+  includeWatermarkLogo?: boolean;
+  local?: boolean;
+}
+
+export interface OrnateFrameOptions {
+  variant?: OrnateVariant;
+  school?: SchoolInfo | null;
+  crest?: boolean;
+  seal?: boolean;
+  sealLabel?: string;
+  sealSubLabel?: string;
+  includeWatermarkLogo?: boolean;
+  isLandscape?: boolean;
+  className?: string;
 }
 
 /**
@@ -1299,6 +1397,1515 @@ th [data-regular="true"], th [data-regular="true"] *,
 `;
 
 /**
+ * Opt-in Ornate Heritage Certificate & Document CSS.
+ * Injected into wrapInPrintHtml ONLY when options.theme === "ornate".
+ * Kept separate from PRINT_DOCS_CSS to guarantee 100% R2 Daily Attendance byte-invariance.
+ */
+export const PRINT_ORNATE_CSS = `
+/* ==========================================================================
+   Opt-In Ornate Heritage Certificate & Document Theme (.pd-page--ornate)
+   ========================================================================== */
+
+.pd-page--ornate,
+.pd-ornate-shell,
+.pd-ornate-frame,
+.pd-ornate-compact,
+.pd-ornate-card,
+.pd-ornate-pos {
+  --p-paper: #FAF6EC;
+  --p-ink: #172536;
+  --p-ink-2: #3A4656;
+  --p-ink-3: #576070;
+  --p-rule: #8A651D;
+  --p-hair: rgba(138, 101, 29, 0.36);
+  --p-fill: rgba(197, 155, 66, 0.11);
+  --p-fill-2: rgba(197, 155, 66, 0.18);
+  --p-accent: #8C6818;
+  --p-border: #B8923A;
+  --p-ornate-ivory: #FDFBF5;
+  --p-ornate-ivory-mid: #FAF6EC;
+  --p-ornate-ivory-edge: #F3EAD3;
+  --p-ornate-gold: #C59B42;
+  --p-ornate-gold-light: #E2C374;
+  --p-ornate-bronze: #8A651D;
+  --p-ornate-bronze-dark: #6E4F12;
+  --p-ornate-ink: #172536;
+  --p-ornate-ink-2: #3A4656;
+  color: var(--p-ornate-ink);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-page--ornate,
+.pd-ornate-frame {
+  position: relative;
+  background-color: #FAF6EC !important;
+  background-image: radial-gradient(ellipse at center, #FDFBF5 0%, #FAF6EC 64%, #F3EAD3 100%) !important;
+}
+
+.pd-page.pd-page--ornate {
+  padding: 7.5mm 10.5mm;
+}
+
+.pd-page.pd-page--ornate.pd-ornate--compact {
+  padding: 5.5mm 6.5mm;
+}
+
+.pd-page.pd-page--ornate.pd-ornate--card {
+  padding: 5mm 6.5mm;
+}
+
+.pd-page.pd-page--ornate.pd-ornate--pos {
+  padding: 3.5mm;
+  width: 76mm;
+  max-width: 76mm;
+  margin: 0 auto;
+  box-sizing: border-box;
+  background-color: #FFFDF8 !important;
+  background-image: none !important;
+}
+
+.pd-page.pd-page--ornate.pd-page--ornate-flow,
+.pd-page.pd-page--ornate:has(> .pd-ornate-flow) {
+  padding: 0 10.5mm;
+}
+
+.pd-page.pd-page--ornate.pd-page--ornate-flow.pd-ornate--compact,
+.pd-page.pd-page--ornate.pd-ornate--compact:has(> .pd-ornate-flow) {
+  padding: 0 6.5mm;
+}
+
+.pd-page.pd-page--ornate.pd-page--ornate-flow.pd-ornate--card,
+.pd-page.pd-page--ornate.pd-ornate--card:has(> .pd-ornate-flow) {
+  padding: 0 6.5mm !important;
+}
+
+.pd-page.pd-page--ornate.pd-page--ornate-flow.pd-ornate--pos,
+.pd-page.pd-page--ornate.pd-ornate--pos:has(> .pd-ornate-flow) {
+  padding: 0 3.5mm;
+}
+
+.pd-page.pd-page--ornate-host {
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  box-shadow: none !important;
+}
+
+.pd-ornate-shell {
+  position: relative;
+}
+
+.pd-ornate-shell.pd-ornate--pos {
+  width: 76mm;
+  max-width: 76mm;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.pd-ornate-shell > .pd-page {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 9mm 9.5mm !important;
+}
+
+.pd-ornate-shell.pd-ornate--compact > .pd-page {
+  padding: 5.5mm 6mm !important;
+}
+
+.pd-ornate-shell.pd-ornate--card > .pd-page {
+  padding: 4.5mm 6mm !important;
+}
+
+.pd-ornate-shell.pd-ornate--pos > .pd-page {
+  padding: 3.5mm 3.5mm !important;
+}
+
+.pd-ornate-shell.pd-ornate--has-crest > .pd-page {
+  padding-top: 16.5mm !important;
+}
+
+.pd-ornate-shell.pd-ornate--has-seal > .pd-page {
+  padding-bottom: 16.5mm !important;
+}
+
+.pd-ornate-shell > .pd-page.pd-page--ornate-flow,
+.pd-ornate-shell > .pd-page:has(> .pd-ornate-flow) {
+  padding: 0 9.5mm !important;
+}
+
+.pd-ornate-shell.pd-ornate--certificate > .pd-page.pd-page--ornate-flow,
+.pd-ornate-shell.pd-ornate--certificate > .pd-page:has(> .pd-ornate-flow) {
+  padding: 0 10mm !important;
+}
+
+.pd-ornate-shell > .pd-desk-page {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.pd-ornate-chrome {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background-color: #FAF6EC !important;
+  background-image: radial-gradient(ellipse at center, #FDFBF5 0%, #FAF6EC 64%, #F3EAD3 100%) !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-ornate-chrome--pos {
+  background-color: #FFFDF8 !important;
+  background-image: none !important;
+}
+
+.pd-ornate-chrome--local {
+  position: absolute !important;
+  inset: 0 !important;
+}
+
+.pd-ornate-guilloche {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.pd-ornate-guilloche-svg {
+  width: 148mm;
+  height: 148mm;
+  max-width: 88%;
+  max-height: 88%;
+  display: block;
+}
+
+.pd-ornate-chrome--compact .pd-ornate-guilloche-svg,
+.pd-ornate-chrome--card .pd-ornate-guilloche-svg {
+  width: 90mm;
+  height: 90mm;
+}
+
+.pd-ornate-chrome--pos .pd-ornate-guilloche-svg {
+  width: 48mm;
+  height: 48mm;
+}
+
+.pd-ornate-guilloche-logo {
+  position: absolute;
+  width: 34mm;
+  height: 34mm;
+  object-fit: contain;
+  opacity: 0.45;
+  filter: sepia(60%) contrast(95%);
+}
+
+.pd-ornate-border-outer {
+  position: absolute;
+  inset: 0;
+  border: 0.8pt solid #7A5814;
+  z-index: 1;
+}
+
+.pd-ornate-lattice {
+  position: absolute;
+  z-index: 1;
+  background-color: #FAF6EC;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke-linecap='square'%3E%3Cpath d='M0,0 L20,20 M-10,10 L10,30 M10,-10 L30,10 M20,0 L0,20 M10,-10 L-10,10 M30,10 L10,30' stroke='%237E5B14' stroke-width='2.1'/%3E%3Cpath d='M0,0 L20,20 M-10,10 L10,30 M10,-10 L30,10 M20,0 L0,20 M10,-10 L-10,10 M30,10 L10,30' stroke='%23C89E44' stroke-width='1.3'/%3E%3Cpath d='M0,0 L20,20 M-10,10 L10,30 M10,-10 L30,10 M20,0 L0,20 M10,-10 L-10,10 M30,10 L10,30' stroke='%23EDD58E' stroke-width='0.55'/%3E%3C/g%3E%3Ccircle cx='10' cy='10' r='0.95' fill='%238A651D'/%3E%3Ccircle cx='0' cy='0' r='0.95' fill='%238A651D'/%3E%3Ccircle cx='20' cy='0' r='0.95' fill='%238A651D'/%3E%3Ccircle cx='0' cy='20' r='0.95' fill='%238A651D'/%3E%3Ccircle cx='20' cy='20' r='0.95' fill='%238A651D'/%3E%3C/svg%3E");
+  background-size: 2.8mm 2.8mm;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-ornate-lattice--top {
+  top: 1.1mm;
+  left: 1.1mm;
+  right: 1.1mm;
+  height: 2.8mm;
+  border-top: 0.45pt solid #8A651D;
+  border-bottom: 0.45pt solid #8A651D;
+  background-repeat: repeat-x;
+}
+
+.pd-ornate-lattice--bottom {
+  bottom: 1.1mm;
+  left: 1.1mm;
+  right: 1.1mm;
+  height: 2.8mm;
+  border-top: 0.45pt solid #8A651D;
+  border-bottom: 0.45pt solid #8A651D;
+  background-repeat: repeat-x;
+}
+
+.pd-ornate-lattice--left {
+  top: 1.1mm;
+  bottom: 1.1mm;
+  left: 1.1mm;
+  width: 2.8mm;
+  border-left: 0.45pt solid #8A651D;
+  border-right: 0.45pt solid #8A651D;
+  background-repeat: repeat-y;
+}
+
+.pd-ornate-lattice--right {
+  top: 1.1mm;
+  bottom: 1.1mm;
+  right: 1.1mm;
+  width: 2.8mm;
+  border-left: 0.45pt solid #8A651D;
+  border-right: 0.45pt solid #8A651D;
+  background-repeat: repeat-y;
+}
+
+.pd-ornate-border-inner {
+  position: absolute;
+  inset: 4.7mm;
+  border: 0.55pt solid #9E7928;
+  z-index: 1;
+}
+
+.pd-ornate-border-hair {
+  position: absolute;
+  inset: 5.4mm;
+  border: 0.35pt solid #C8A44D;
+  z-index: 1;
+}
+
+.pd-ornate-chrome--compact .pd-ornate-lattice,
+.pd-ornate-chrome--card .pd-ornate-lattice {
+  background-size: 1.9mm 1.9mm;
+}
+.pd-ornate-chrome--compact .pd-ornate-lattice--top,
+.pd-ornate-chrome--compact .pd-ornate-lattice--bottom,
+.pd-ornate-chrome--card .pd-ornate-lattice--top,
+.pd-ornate-chrome--card .pd-ornate-lattice--bottom {
+  top: 0.7mm;
+  bottom: auto;
+  left: 0.7mm;
+  right: 0.7mm;
+  height: 1.9mm;
+}
+.pd-ornate-chrome--compact .pd-ornate-lattice--bottom,
+.pd-ornate-chrome--card .pd-ornate-lattice--bottom {
+  top: auto;
+  bottom: 0.7mm;
+}
+.pd-ornate-chrome--compact .pd-ornate-lattice--left,
+.pd-ornate-chrome--compact .pd-ornate-lattice--right,
+.pd-ornate-chrome--card .pd-ornate-lattice--left,
+.pd-ornate-chrome--card .pd-ornate-lattice--right {
+  top: 0.7mm;
+  bottom: 0.7mm;
+  left: 0.7mm;
+  right: auto;
+  width: 1.9mm;
+}
+.pd-ornate-chrome--compact .pd-ornate-lattice--right,
+.pd-ornate-chrome--card .pd-ornate-lattice--right {
+  left: auto;
+  right: 0.7mm;
+}
+.pd-ornate-chrome--compact .pd-ornate-border-inner,
+.pd-ornate-chrome--card .pd-ornate-border-inner {
+  inset: 3.1mm;
+}
+.pd-ornate-chrome--compact .pd-ornate-border-hair,
+.pd-ornate-chrome--card .pd-ornate-border-hair {
+  inset: 3.6mm;
+}
+
+.pd-ornate-chrome--pos .pd-ornate-lattice {
+  display: none;
+}
+.pd-ornate-chrome--pos .pd-ornate-border-outer {
+  border: 0.9pt solid #6E4F12;
+}
+.pd-ornate-chrome--pos .pd-ornate-border-inner {
+  inset: 1.2mm;
+  border: 0.45pt solid #9E7928;
+}
+.pd-ornate-chrome--pos .pd-ornate-border-hair {
+  display: none;
+}
+
+.pd-ornate-corner {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  line-height: 0;
+}
+
+.pd-ornate-corner--tl { top: 0.3mm; left: 0.3mm; }
+.pd-ornate-corner--tr { top: 0.3mm; right: 0.3mm; }
+.pd-ornate-corner--bl { bottom: 0.3mm; left: 0.3mm; }
+.pd-ornate-corner--br { bottom: 0.3mm; right: 0.3mm; }
+
+.pd-ornate-chrome--pos .pd-ornate-corner--tl { top: 0.2mm; left: 0.2mm; }
+.pd-ornate-chrome--pos .pd-ornate-corner--tr { top: 0.2mm; right: 0.2mm; }
+.pd-ornate-chrome--pos .pd-ornate-corner--bl { bottom: 0.2mm; left: 0.2mm; }
+.pd-ornate-chrome--pos .pd-ornate-corner--br { bottom: 0.2mm; right: 0.2mm; }
+
+.pd-ornate-top-arch {
+  position: absolute;
+  top: 0.3mm;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.pd-ornate-bottom-arch {
+  position: absolute;
+  bottom: 0.3mm;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.pd-ornate-crest {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.pd-ornate-crest-logo {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 38%;
+  height: 38%;
+  max-width: 6.2mm;
+  max-height: 6.2mm;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  object-fit: contain;
+  background: #FDFBF5;
+  padding: 0.3mm;
+  border: 0.4pt solid #8A651D;
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
+}
+
+.pd-ornate-crest--arch .pd-ornate-crest-logo {
+  top: 59%;
+  width: 15%;
+  height: 36%;
+  max-width: 6.2mm;
+  max-height: 6.2mm;
+}
+
+.pd-seal-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  line-height: 0;
+}
+
+.pd-sig-center-seal {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 1mm;
+  flex-shrink: 0;
+}
+
+.pd-ornate-flow {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  table-layout: fixed;
+  position: relative;
+  z-index: 1;
+}
+
+.pd-ornate-flow-head {
+  display: table-header-group;
+  background: transparent !important;
+}
+
+.pd-ornate-flow-body {
+  display: table-row-group;
+  background: transparent !important;
+}
+
+.pd-ornate-flow-foot {
+  display: table-footer-group;
+  background: transparent !important;
+}
+
+.pd-ornate-flow-row {
+  display: table-row;
+  background: transparent !important;
+}
+
+.pd-ornate-flow-cell {
+  display: table-cell;
+  vertical-align: top;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+.pd-ornate-flow-spacer {
+  display: table-cell;
+  height: 10mm;
+  line-height: 10mm;
+  font-size: 1pt;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: transparent;
+  overflow: hidden;
+}
+
+.pd-ornate--has-crest .pd-ornate-flow-head .pd-ornate-flow-spacer {
+  height: 15.5mm;
+  line-height: 15.5mm;
+}
+
+.pd-ornate--has-seal .pd-ornate-flow-foot .pd-ornate-flow-spacer {
+  height: 14.5mm;
+  line-height: 14.5mm;
+}
+
+.pd-ornate--compact .pd-ornate-flow-spacer {
+  height: 6mm;
+  line-height: 6mm;
+}
+
+.pd-ornate--pos .pd-ornate-flow-spacer {
+  height: 3.5mm;
+  line-height: 3.5mm;
+}
+
+.pd-ornate-frame {
+  box-sizing: border-box;
+}
+
+.pd-ornate-frame-body {
+  position: relative;
+  z-index: 1;
+}
+
+.pd-ornate--certificate {
+  padding: 0 10mm;
+}
+
+.pd-page--ornate.pd-ornate--certificate {
+  min-height: 278mm;
+}
+
+.pd-page--ornate.pd-ornate--certificate.pd-ornate--is-landscape {
+  width: 297mm;
+  max-width: 297mm;
+  min-height: 192mm;
+}
+
+.pd-ornate--document,
+.pd-ornate--flow {
+  padding: 0 9.5mm;
+}
+
+.pd-page--ornate.pd-ornate--landscape,
+.pd-page--ornate.pd-ornate--is-landscape {
+  width: 297mm;
+  max-width: 297mm;
+}
+
+.pd-ornate--compact {
+  padding: 0 6mm;
+}
+
+.pd-ornate-frame.pd-ornate--compact {
+  padding: 5.5mm 6mm;
+}
+
+.pd-ornate-frame.pd-ornate--certificate {
+  padding: 15mm 10mm 16mm;
+  min-height: 275mm;
+}
+
+.pd-ornate-frame.pd-ornate--certificate.pd-ornate--is-landscape {
+  min-height: 188mm;
+}
+
+.pd-ornate-frame.pd-ornate--document,
+.pd-ornate-frame.pd-ornate--flow {
+  padding: 8.5mm 9.5mm;
+}
+
+.pd-ornate-frame.pd-ornate--pos {
+  width: 74mm;
+  padding: 3.5mm 3mm;
+  background-color: #FFFDF8 !important;
+  background-image: none !important;
+}
+
+.pd-id-card.pd-ornate--card {
+  width: 85.6mm;
+  height: 53.98mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  background-color: #FAF6EC !important;
+  background-image: radial-gradient(ellipse at center, #FDFBF5 0%, #FAF6EC 68%, #F3EAD3 100%) !important;
+  border: 0.75pt solid #8A651D;
+  box-shadow: inset 0 0 0 0.7mm #FAF6EC, inset 0 0 0 1.05mm #C59B42;
+}
+
+.pd-id-card.pd-ornate--card .pd-id-stripe {
+  background: linear-gradient(90deg, #7A5814 0%, #D9B45A 50%, #7A5814 100%) !important;
+}
+
+.pd-desk-slip.pd-ornate--card {
+  height: 64mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  background-color: #FAF6EC !important;
+  background-image: radial-gradient(ellipse at center, #FDFBF5 0%, #FAF6EC 68%, #F3EAD3 100%) !important;
+  border: 0.75pt solid #8A651D;
+  box-shadow: inset 0 0 0 0.7mm #FAF6EC, inset 0 0 0 1.05mm #C59B42;
+}
+
+.pd-page--ornate .pd-header-school-name,
+.pd-page--ornate .pd-header-compact-info h2,
+.pd-ornate-shell .pd-header-school-name,
+.pd-ornate-shell .pd-header-compact-info h2,
+.pd-ornate-frame .pd-header-school-name,
+.pd-ornate-frame .pd-header-compact-info h2 {
+  color: var(--p-ornate-ink);
+}
+
+.pd-page--ornate .pd-doc-title,
+.pd-ornate-shell .pd-doc-title,
+.pd-ornate-frame .pd-doc-title {
+  color: var(--p-ornate-bronze-dark);
+}
+
+.pd-title-wrap--ornate .pd-doc-title {
+  color: #70500D;
+  letter-spacing: 0.05em;
+}
+
+.pd-title-wrap--certificate .pd-doc-title {
+  font-size: 14.5pt;
+  letter-spacing: 0.07em;
+  color: #6E4F12;
+}
+
+.pd-double-rule--ornate {
+  border-top: 1pt solid #8A651D;
+  box-shadow: 0 1.5pt 0 #FAF6EC, 0 2pt 0 #C59B42;
+  margin-bottom: 4mm;
+}
+
+.pd-header-compact--ornate {
+  border-bottom-color: #9E7928;
+}
+
+.pd-meta-row--ornate {
+  color: var(--p-ornate-ink-2);
+}
+
+.pd-page--ornate .pd-double-rule,
+.pd-page--ornate .pd-header-compact,
+.pd-ornate-shell .pd-double-rule,
+.pd-ornate-shell .pd-header-compact,
+.pd-ornate-frame .pd-double-rule,
+.pd-ornate-frame .pd-header-compact {
+  border-color: #9E7928;
+}
+
+.pd-page--ornate .pd-table,
+.pd-page--ornate .pd-table-dense,
+.pd-ornate-shell .pd-table,
+.pd-ornate-shell .pd-table-dense,
+.pd-ornate-frame .pd-table,
+.pd-ornate-frame .pd-table-dense {
+  background: rgba(253, 251, 245, 0.86) !important;
+  border-color: #8A651D;
+}
+
+.pd-page--ornate .pd-table th,
+.pd-page--ornate .pd-table-dense th,
+.pd-ornate-shell .pd-table th,
+.pd-ornate-shell .pd-table-dense th,
+.pd-ornate-frame .pd-table th,
+.pd-ornate-frame .pd-table-dense th {
+  background-color: rgba(197, 155, 66, 0.16) !important;
+  border-color: rgba(138, 101, 29, 0.36);
+  border-bottom-color: #8A651D;
+  color: #172536 !important;
+}
+
+.pd-page--ornate .pd-table td,
+.pd-page--ornate .pd-table-dense td,
+.pd-ornate-shell .pd-table td,
+.pd-ornate-shell .pd-table-dense td,
+.pd-ornate-frame .pd-table td,
+.pd-ornate-frame .pd-table-dense td {
+  border-color: rgba(138, 101, 29, 0.28);
+}
+
+.pd-page--ornate .pd-table tr.pd-total-row td,
+.pd-ornate-shell .pd-table tr.pd-total-row td,
+.pd-ornate-frame .pd-table tr.pd-total-row td {
+  background-color: rgba(197, 155, 66, 0.14) !important;
+  border-top-color: #8A651D;
+}
+
+.pd-page--ornate .pd-form-section-banner,
+.pd-ornate-shell .pd-form-section-banner,
+.pd-ornate-frame .pd-form-section-banner {
+  background-color: rgba(197, 155, 66, 0.14) !important;
+  border-left-color: #8C6818;
+  color: #172536 !important;
+}
+
+.pd-page--ornate .pd-words-box,
+.pd-ornate-shell .pd-words-box,
+.pd-ornate-frame .pd-words-box {
+  border-left-color: #8A651D;
+}
+
+.pd-page--ornate .pd-sig-line,
+.pd-ornate-shell .pd-sig-line,
+.pd-ornate-frame .pd-sig-line {
+  border-top-color: #8A651D;
+}
+
+.pd-page--ornate .pd-footer,
+.pd-ornate-shell .pd-footer,
+.pd-ornate-frame .pd-footer,
+.pd-footer--ornate {
+  border-top-color: rgba(138, 101, 29, 0.42);
+  color: #4A5464;
+}
+
+.pd-page--ornate .pd-cut-line,
+.pd-cut-divider--ornate .pd-cut-line {
+  border-top-color: #9E7928;
+}
+
+.pd-page--ornate .pd-cut-badge,
+.pd-cut-divider--ornate .pd-cut-badge {
+  background: #FAF6EC;
+  color: #6E4F12;
+}
+
+.pd-page--ornate .pd-qr-svg,
+.pd-ornate-shell .pd-qr-svg,
+.pd-ornate-frame .pd-qr-svg {
+  background: #ffffff;
+  border: 0.5pt solid #B8923A;
+  padding: 0.5mm;
+}
+
+.pd-page--ornate .pd-cert-frame,
+.pd-ornate-shell .pd-cert-frame,
+.pd-ornate-frame .pd-cert-frame {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  min-height: 156mm;
+}
+
+.pd-page--ornate .pd-cert-inner-frame,
+.pd-ornate-shell .pd-cert-inner-frame,
+.pd-ornate-frame .pd-cert-inner-frame {
+  background: transparent !important;
+  border: none !important;
+  padding: 2mm 6mm !important;
+  min-height: 152mm;
+}
+
+.pd-ornate--landscape .pd-cert-frame,
+.pd-ornate--is-landscape .pd-cert-frame {
+  min-height: 112mm;
+}
+
+.pd-ornate--landscape .pd-cert-inner-frame,
+.pd-ornate--is-landscape .pd-cert-inner-frame {
+  min-height: 108mm;
+}
+
+.pd-page--ornate .pd-notice-frame,
+.pd-ornate-shell .pd-notice-frame,
+.pd-ornate-frame .pd-notice-frame {
+  background: transparent !important;
+  border-top-color: #8A651D;
+}
+
+.pd-page--ornate .pd-receipt-compact,
+.pd-ornate-shell .pd-receipt-compact,
+.pd-ornate-frame .pd-receipt-compact {
+  background: rgba(253, 251, 245, 0.72) !important;
+  border-color: rgba(158, 121, 40, 0.55);
+}
+
+.pd-page--ornate .pd-admit-card,
+.pd-ornate-shell .pd-admit-card,
+.pd-ornate-frame .pd-admit-card {
+  background: transparent !important;
+}
+
+@media print {
+  .pd-page.pd-page--ornate {
+    padding: 7.5mm 10.5mm !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-ornate--compact {
+    padding: 5.5mm 6.5mm !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-ornate--card {
+    padding: 5mm 6.5mm !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-page--ornate-flow,
+  .pd-page.pd-page--ornate:has(> .pd-ornate-flow) {
+    padding: 0 10.5mm !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-page--ornate-flow.pd-ornate--compact,
+  .pd-page.pd-page--ornate.pd-ornate--compact:has(> .pd-ornate-flow) {
+    padding: 0 6.5mm !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-page--ornate-flow.pd-ornate--card,
+  .pd-page.pd-page--ornate.pd-ornate--card:has(> .pd-ornate-flow) {
+    padding: 0 6.5mm !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-ornate--pos {
+    padding: 3.5mm !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-page--ornate-flow.pd-ornate--pos,
+  .pd-page.pd-page--ornate.pd-ornate--pos:has(> .pd-ornate-flow) {
+    padding: 0 3.5mm !important;
+  }
+
+  .pd-page.pd-page--ornate.pd-ornate--pos,
+  .pd-ornate-shell.pd-ornate--pos,
+  .pd-ornate-frame.pd-ornate--pos {
+    width: 76mm !important;
+    max-width: 76mm !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+  }
+
+  .pd-ornate-chrome {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .pd-ornate-chrome--local,
+  .pd-ornate-chrome--pos {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+
+/* ==========================================================================
+   Luxury Certificate Typography (Certificates Only: Cinzel + Playfair + Cormorant)
+   ========================================================================== */
+.pd-ornate--certificate {
+  --p-cert-display: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  --p-cert-name: "Playfair Display", "Cinzel", Georgia, serif;
+  --p-cert-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+}
+
+.pd-ornate--certificate .pd-title-wrap--certificate .pd-doc-title,
+.pd-ornate--certificate .pd-cert-luxury-title {
+  font-family: var(--p-cert-display) !important;
+  font-size: 19pt !important;
+  font-weight: 700 !important;
+  font-variation-settings: normal !important;
+  letter-spacing: 0.09em !important;
+  color: #6B4A0E !important;
+  text-shadow: 0 0.35pt 0 rgba(255, 250, 232, 0.85), 0.25pt 0.45pt 0 rgba(70, 46, 6, 0.22);
+  line-height: 1.22 !important;
+}
+
+.pd-ornate--certificate .pd-title-wrap--certificate .pd-doc-subtitle,
+.pd-ornate--certificate .pd-cert-luxury-subtitle {
+  font-family: var(--p-cert-serif) !important;
+  font-size: 11.5pt !important;
+  font-weight: 600 !important;
+  font-style: italic !important;
+  font-variation-settings: normal !important;
+  letter-spacing: 0.04em !important;
+  color: #4A391C !important;
+  margin-top: 1.2mm;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-caps {
+  font-family: var(--p-cert-display) !important;
+  font-size: 9pt !important;
+  font-weight: 600 !important;
+  font-variation-settings: normal !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  color: #5C4724 !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-name {
+  font-family: var(--p-cert-name) !important;
+  font-size: 23pt !important;
+  font-weight: 700 !important;
+  font-variation-settings: normal !important;
+  letter-spacing: 0.03em !important;
+  color: #5E3F0A !important;
+  text-shadow: 0 0.3pt 0 rgba(255, 248, 224, 0.8), 0.2pt 0.4pt 0 rgba(64, 42, 6, 0.18);
+  line-height: 1.2 !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-body,
+.pd-ornate--certificate .pd-cert-luxury-body p,
+.pd-ornate--certificate .pd-cert-luxury-body span:not(.pd-cert-luxury-inline-name),
+.pd-ornate--certificate .pd-cert-luxury-body em {
+  font-family: var(--p-cert-serif) !important;
+  font-size: 12.8pt !important;
+  font-weight: 500 !important;
+  font-variation-settings: normal !important;
+  line-height: 1.78 !important;
+  color: #1B2736 !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-inline-name,
+.pd-ornate--certificate .pd-cert-luxury-body .pd-cert-luxury-inline-name {
+  font-family: var(--p-cert-name) !important;
+  font-size: 14pt !important;
+  font-weight: 700 !important;
+  font-variation-settings: normal !important;
+  color: #5E3F0A !important;
+  letter-spacing: 0.02em !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-body strong {
+  font-family: var(--p-cert-serif) !important;
+  font-weight: 700 !important;
+  font-variation-settings: normal !important;
+  color: #172536 !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-body em {
+  font-style: italic !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-table td {
+  font-family: var(--p-cert-serif) !important;
+  font-size: 11pt !important;
+  font-weight: 500 !important;
+  font-variation-settings: normal !important;
+  line-height: 1.38 !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-table--compact td {
+  font-size: 9.8pt !important;
+  line-height: 1.28 !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-table td.pd-cert-luxury-key {
+  font-weight: 600 !important;
+  color: #4A391C !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-table td.pd-cert-luxury-val-strong {
+  font-weight: 700 !important;
+  color: #172536 !important;
+}
+
+.pd-ornate--certificate .pd-cert-luxury-sig,
+.pd-ornate--certificate .pd-sig-title {
+  font-family: var(--p-cert-display) !important;
+  font-size: 8.8pt !important;
+  font-weight: 600 !important;
+  font-variation-settings: normal !important;
+  letter-spacing: 0.05em !important;
+  color: #172536 !important;
+}
+
+.pd-ornate--certificate .pd-sig-sub {
+  font-family: var(--p-cert-serif) !important;
+  font-size: 9pt !important;
+  font-style: italic !important;
+  font-weight: 500 !important;
+  font-variation-settings: normal !important;
+  color: #4A391C !important;
+}
+`;
+
+/**
+ * Minimal Clean Institutional Theme CSS (.pd-page--minimal)
+ * Pure white paper (#ffffff), ZERO page border, whisper-light gray centered geometric
+ * pattern, subtle site-theme Deep Slate Indigo (#3B49DF) micro-accents.
+ */
+export const PRINT_MINIMAL_CSS = `
+/* ==========================================================================
+   Minimal Clean Institutional Print Theme (.pd-page--minimal)
+   White paper, zero outer border, centered subtle light-gray geometric pattern,
+   harmonized with site Deep Slate Indigo (#3B49DF) & Crisp Charcoal (#111827).
+   ========================================================================== */
+
+.pd-page--minimal,
+.pd-minimal-shell,
+.pd-minimal-surface {
+  --p-paper: #ffffff;
+  --p-ink: #111827;
+  --p-ink-2: #334155;
+  --p-ink-3: #64748B;
+  --p-rule: #1E293B;
+  --p-hair: #E2E8F0;
+  --p-fill: #F8FAFC;
+  --p-fill-2: #F1F5F9;
+  --p-accent: #3B49DF;
+  --p-danger: #B91C1C;
+  --p-border: #E2E8F0;
+  background: #ffffff !important;
+  color: var(--p-ink);
+  position: relative;
+  border: none;
+}
+
+.pd-minimal-shell > .pd-page,
+.pd-minimal-shell > .pd-desk-page {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}
+
+.pd-minimal-bg {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-minimal-bg--local {
+  position: absolute !important;
+  inset: 0 !important;
+}
+
+.pd-minimal-geo-svg {
+  width: 132mm;
+  height: 132mm;
+  max-width: 82%;
+  max-height: 82%;
+  display: block;
+}
+
+.pd-minimal-bg--compact .pd-minimal-geo-svg,
+.pd-minimal-bg--card .pd-minimal-geo-svg {
+  width: 74mm;
+  height: 74mm;
+}
+
+.pd-minimal-bg--pos .pd-minimal-geo-svg {
+  width: 44mm;
+  height: 44mm;
+}
+
+.pd-page--minimal .pd-doc-content,
+.pd-minimal-shell .pd-doc-content,
+.pd-minimal-surface .pd-doc-content {
+  position: relative;
+  z-index: 1;
+}
+
+.pd-page--minimal .pd-table,
+.pd-page--minimal .pd-table-dense,
+.pd-minimal-shell .pd-table,
+.pd-minimal-shell .pd-table-dense,
+.pd-minimal-surface .pd-table {
+  background: transparent !important;
+  border: 0.5pt solid var(--p-hair);
+  border-top: 1.25pt solid var(--p-accent);
+}
+
+.pd-page--minimal .pd-table th,
+.pd-page--minimal .pd-table-dense th,
+.pd-minimal-shell .pd-table th,
+.pd-minimal-shell .pd-table-dense th,
+.pd-minimal-surface .pd-table th {
+  background-color: rgba(248, 250, 252, 0.88) !important;
+  border-color: var(--p-hair);
+  border-bottom: 0.75pt solid var(--p-rule);
+  color: var(--p-ink) !important;
+}
+
+.pd-page--minimal .pd-table thead tr:first-child th,
+.pd-page--minimal .pd-table-dense thead tr:first-child th,
+.pd-minimal-shell .pd-table thead tr:first-child th,
+.pd-minimal-shell .pd-table-dense thead tr:first-child th,
+.pd-minimal-surface .pd-table thead tr:first-child th {
+  border-top: 1.25pt solid var(--p-accent) !important;
+}
+
+.pd-page--minimal .pd-table td,
+.pd-page--minimal .pd-table-dense td,
+.pd-minimal-shell .pd-table td,
+.pd-minimal-shell .pd-table-dense td,
+.pd-minimal-surface .pd-table td {
+  border-color: var(--p-hair);
+  background: transparent;
+}
+
+.pd-page--minimal .pd-table tr.pd-total-row td,
+.pd-minimal-shell .pd-table tr.pd-total-row td,
+.pd-minimal-surface .pd-table tr.pd-total-row td {
+  background-color: rgba(248, 250, 252, 0.9) !important;
+  border-top: 0.85pt solid var(--p-rule);
+}
+
+.pd-minimal-strip {
+  display: grid;
+  gap: 2mm 5mm;
+  padding: 2.2mm 0;
+  margin-bottom: 3.5mm;
+  border-top: 0.5pt solid var(--p-hair);
+  border-bottom: 0.5pt solid var(--p-hair);
+  background: transparent;
+}
+
+.pd-page--minimal .pd-words-box,
+.pd-minimal-shell .pd-words-box,
+.pd-minimal-surface .pd-words-box {
+  border-left: 1.5pt solid var(--p-accent);
+  background: transparent;
+}
+
+.pd-page--minimal .pd-form-section-banner,
+.pd-minimal-shell .pd-form-section-banner {
+  background-color: transparent !important;
+  border-left: 2pt solid var(--p-accent);
+  border-bottom: 0.5pt solid var(--p-hair);
+  padding: 1.2mm 2.5mm;
+}
+
+.pd-page--minimal .pd-status-stamp,
+.pd-minimal-shell .pd-status-stamp,
+.pd-minimal-surface .pd-status-stamp {
+  border-width: 0.75pt;
+  background-color: transparent !important;
+}
+
+.pd-page--minimal .pd-notice-frame,
+.pd-minimal-shell .pd-notice-frame {
+  border: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+.pd-page--minimal .pd-receipt-compact,
+.pd-minimal-shell .pd-receipt-compact,
+.pd-minimal-surface .pd-receipt-compact {
+  border: none;
+  border-top: 0.5pt solid var(--p-hair);
+  border-bottom: 0.5pt solid var(--p-hair);
+  background: transparent;
+  padding: 2mm 1mm;
+  position: relative;
+  overflow: hidden;
+}
+
+.pd-page--minimal .pd-admit-card,
+.pd-minimal-shell .pd-admit-card {
+  background: transparent;
+  border: none;
+  padding: 1.5mm 1mm;
+  position: relative;
+  overflow: hidden;
+}
+
+.pd-id-card.pd-minimal-card {
+  width: 85.6mm;
+  height: 53.98mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #ffffff !important;
+  border: 0.5pt solid #CBD5E1;
+  position: relative;
+}
+
+.pd-id-card.pd-minimal-card .pd-id-stripe {
+  background-color: var(--p-accent) !important;
+  height: 1.4mm;
+}
+
+.pd-desk-slip.pd-minimal-card {
+  height: 64mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #ffffff !important;
+  border: 0.6pt solid #CBD5E1;
+  border-top: 1.6pt solid var(--p-accent);
+  position: relative;
+}
+
+@media print {
+  .pd-minimal-bg {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .pd-minimal-bg--local {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+`;
+
+export const CERTIFICATE_LUXURY_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap";
+
+/**
+ * Renders a whisper-light cool-gray centered architectural geometric pattern SVG
+ * for minimal white-paper print materials (non-certificates).
+ */
+export function renderMinimalGeometricPatternSvg(
+  options: MinimalGeometricOptions = {}
+): string {
+  const variant = options.variant || "document";
+  const opacity =
+    variant === "pos"
+      ? "0.12"
+      : variant === "compact" || variant === "card"
+      ? "0.14"
+      : "0.16";
+  const localCls = options.local ? " pd-minimal-bg--local" : "";
+
+  const polygonPoints = (sides: number, radius: number, offsetDeg = 0): string =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = ((offsetDeg + (360 / sides) * i) * Math.PI) / 180;
+      return `${(180 + radius * Math.cos(a)).toFixed(1)},${(180 + radius * Math.sin(a)).toFixed(1)}`;
+    }).join(" ");
+
+  const outerOct = polygonPoints(8, 152, 22.5);
+  const sqA = polygonPoints(4, 152, 0);
+  const sqB = polygonPoints(4, 152, 45);
+  const midHexA = polygonPoints(6, 118, 0);
+  const midHexB = polygonPoints(6, 118, 30);
+  const innerSqA = polygonPoints(4, 86, 22.5);
+  const innerSqB = polygonPoints(4, 86, 67.5);
+  const coreDiamond = polygonPoints(4, 46, 0);
+  const coreDiamondRot = polygonPoints(4, 46, 45);
+
+  const spokes = Array.from({ length: 8 }, (_, i) => {
+    const a = ((i * 45) * Math.PI) / 180;
+    const x1 = (180 + 46 * Math.cos(a)).toFixed(1);
+    const y1 = (180 + 46 * Math.sin(a)).toFixed(1);
+    const x2 = (180 + 152 * Math.cos(a)).toFixed(1);
+    const y2 = (180 + 152 * Math.sin(a)).toFixed(1);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94A3B8" stroke-width="0.6" stroke-dasharray="2.5 3.5"/>`;
+  }).join("");
+
+  return `<div class="pd-minimal-bg pd-minimal-bg--${variant}${localCls}" aria-hidden="true" style="opacity:${opacity};"><svg class="pd-minimal-geo-svg" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg"><circle cx="180" cy="180" r="168" fill="none" stroke="#94A3B8" stroke-width="0.85"/><circle cx="180" cy="180" r="160" fill="none" stroke="#94A3B8" stroke-width="0.55" stroke-dasharray="2 4"/><polygon points="${outerOct}" fill="none" stroke="#94A3B8" stroke-width="0.8"/><polygon points="${sqA}" fill="none" stroke="#94A3B8" stroke-width="0.85"/><polygon points="${sqB}" fill="none" stroke="#94A3B8" stroke-width="0.85"/><polygon points="${midHexA}" fill="none" stroke="#94A3B8" stroke-width="0.7"/><polygon points="${midHexB}" fill="none" stroke="#94A3B8" stroke-width="0.7"/><circle cx="180" cy="180" r="102" fill="none" stroke="#94A3B8" stroke-width="0.6"/><polygon points="${innerSqA}" fill="none" stroke="#94A3B8" stroke-width="0.75"/><polygon points="${innerSqB}" fill="none" stroke="#94A3B8" stroke-width="0.75"/>${spokes}<polygon points="${coreDiamond}" fill="none" stroke="#94A3B8" stroke-width="0.8"/><polygon points="${coreDiamondRot}" fill="none" stroke="#94A3B8" stroke-width="0.8"/><circle cx="180" cy="180" r="24" fill="none" stroke="#94A3B8" stroke-width="0.7"/><circle cx="180" cy="180" r="6" fill="none" stroke="#94A3B8" stroke-width="0.75"/></svg></div>`;
+}
+
+let ornateSvgSeq = 0;
+function nextOrnateSvgId(prefix: string): string {
+  ornateSvgSeq = (ornateSvgSeq + 1) % 1_000_000;
+  return `${prefix}-${ornateSvgSeq}`;
+}
+
+function getSafeOrnateLogoUrl(school?: SchoolInfo | null): string | null {
+  const rawSafeLogo = sanitizeLogoUrl(school?.logo_url);
+  if (rawSafeLogo && !rawSafeLogo.startsWith("/\\")) {
+    return rawSafeLogo;
+  }
+  const trimmed = (school?.logo_url ?? "").trim();
+  if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+function buildRotatedEllipsePath(cx: number, cy: number, rx: number, ry: number, deg: number): string {
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const k = 0.5522847498;
+  const rot = (x: number, y: number): string =>
+    `${(cx + x * cos - y * sin).toFixed(1)},${(cy + x * sin + y * cos).toFixed(1)}`;
+  return (
+    `M${rot(rx, 0)}` +
+    ` C${rot(rx, k * ry)} ${rot(k * rx, ry)} ${rot(0, ry)}` +
+    ` C${rot(-k * rx, ry)} ${rot(-rx, k * ry)} ${rot(-rx, 0)}` +
+    ` C${rot(-rx, -k * ry)} ${rot(-k * rx, -ry)} ${rot(0, -ry)}` +
+    ` C${rot(k * rx, -ry)} ${rot(rx, -k * ry)} ${rot(rx, 0)} Z`
+  );
+}
+
+/**
+ * Renders a parametric multi-lobed guilloché spirograph rosette watermark SVG.
+ * Pure SVG with optional safe institutional logo overlay.
+ */
+export function renderGuillocheWatermarkSvg(
+  school?: SchoolInfo | null,
+  options: GuillocheWatermarkOptions = {}
+): string {
+  const variant = options.variant || "full";
+  const opacity = variant === "full" ? "0.09" : variant === "subtle" ? "0.065" : "0.045";
+
+  const outerEllipses = Array.from({ length: 24 }, (_, i) =>
+    `<path d="${buildRotatedEllipsePath(200, 200, 184, 62, i * 15)}" stroke="#A67C2E" stroke-width="0.65" fill="none"/>`
+  ).join("");
+
+  const midEllipses = Array.from({ length: 18 }, (_, i) =>
+    `<path d="${buildRotatedEllipsePath(200, 200, 134, 46, i * 20)}" stroke="#8A651D" stroke-width="0.55" fill="none"/>`
+  ).join("");
+
+  const innerEllipses = Array.from({ length: 12 }, (_, i) =>
+    `<path d="${buildRotatedEllipsePath(200, 200, 84, 30, i * 30)}" stroke="#A67C2E" stroke-width="0.5" fill="none"/>`
+  ).join("");
+
+  const logoUrl = options.includeLogo ? getSafeOrnateLogoUrl(school) : null;
+  const logoHtml = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" alt="" class="pd-ornate-guilloche-logo" />`
+    : "";
+
+  return `<div class="pd-ornate-guilloche" aria-hidden="true" style="opacity:${opacity};"><svg class="pd-ornate-guilloche-svg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">${outerEllipses}${midEllipses}${innerEllipses}<circle cx="200" cy="200" r="188" fill="none" stroke="#8A651D" stroke-width="0.7" stroke-dasharray="2 3"/><circle cx="200" cy="200" r="146" fill="none" stroke="#A67C2E" stroke-width="0.6"/><circle cx="200" cy="200" r="96" fill="none" stroke="#8A651D" stroke-width="0.5" stroke-dasharray="1.5 2.5"/><circle cx="200" cy="200" r="44" fill="none" stroke="#A67C2E" stroke-width="0.55"/></svg>${logoHtml}</div>`;
+}
+
+/**
+ * Renders a symmetrical botanical acanthus corner flourish SVG with opaque ivory backing
+ * so corner scrollwork cleanly caps the diamond-lattice intersections.
+ */
+export function renderOrnateCornerSvg(
+  position: "tl" | "tr" | "bl" | "br",
+  sizeMm = 14
+): string {
+  const gradId = nextOrnateSvgId("pd-corner-g");
+  const transformAttr =
+    position === "tr"
+      ? ` transform="translate(100 0) scale(-1 1)"`
+      : position === "bl"
+      ? ` transform="translate(0 100) scale(1 -1)"`
+      : position === "br"
+      ? ` transform="translate(100 100) scale(-1 -1)"`
+      : "";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" style="width:${sizeMm}mm;height:${sizeMm}mm;display:block;" aria-hidden="true"><defs><linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6E4F12"/><stop offset="45%" stop-color="#C59B42"/><stop offset="78%" stop-color="#E6CA7A"/><stop offset="100%" stop-color="#8A651D"/></linearGradient></defs><g${transformAttr}><path d="M1,1 L96,1 L96,32 C66,32 48,40 40,48 C32,56 32,70 32,96 L1,96 Z" fill="#FAF6EC"/><path d="M1,96 L1,1 L96,1" fill="none" stroke="#7A5814" stroke-width="2.2"/><path d="M96,32 C66,32 48,40 40,48 C32,56 32,70 32,96" fill="none" stroke="#9E7928" stroke-width="1.5"/><path d="M96,37 C68,37 52,44 44,52 C37,59 37,72 37,96" fill="none" stroke="#C8A44D" stroke-width="1"/><path d="M12,12 C28,12 42,20 48,34 C34,28 24,30 18,38 C24,26 20,18 12,12 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="0.9"/><path d="M12,12 C12,28 20,42 34,48 C28,34 30,24 38,18 C26,24 18,20 12,12 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="0.9"/><path d="M16,16 C32,22 46,36 52,52 C42,46 36,44 30,46 C36,40 34,32 16,16 Z" fill="#E6CA7A" stroke="#7A5814" stroke-width="0.8"/><path d="M44,12 C60,10 74,14 84,22 C74,21 64,23 56,28 C64,19 56,15 44,12 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="0.8"/><path d="M12,44 C10,60 14,74 22,84 C21,74 23,64 28,56 C19,64 15,56 12,44 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="0.8"/><circle cx="14" cy="14" r="4.2" fill="#E6CA7A" stroke="#7A5814" stroke-width="1"/><circle cx="14" cy="14" r="1.6" fill="#7A5814"/><path d="M52,20 C60,16 68,20 66,26 C64,22 58,21 52,20 Z" fill="#C59B42" stroke="#6E4F12" stroke-width="0.6"/><path d="M20,52 C16,60 20,68 26,66 C22,64 21,58 20,52 Z" fill="#C59B42" stroke="#6E4F12" stroke-width="0.6"/></g></svg>`;
+}
+
+/**
+ * Renders an ornate metallic gold heraldic crest SVG (crown + shield + laurel wreath + ribbon).
+ * Integrates sanitized school logo inside the shield medallion if present.
+ */
+export function renderGoldCrestSvg(
+  school?: SchoolInfo | null,
+  options: GoldCrestOptions = {}
+): string {
+  const showArch = Boolean(options.showArch);
+  const sizeMm = options.sizeMm ?? (showArch ? 16 : 13);
+  const widthMm = showArch ? +(sizeMm * 2.6).toFixed(2) : +(sizeMm * 1.45).toFixed(2);
+  const gradId = nextOrnateSvgId("pd-crest-g");
+  const gradDarkId = nextOrnateSvgId("pd-crest-d");
+  const logoUrl = getSafeOrnateLogoUrl(school);
+
+  const archMarkup = showArch
+    ? `<path d="M4,88 C36,88 52,16 110,16 C168,16 184,88 216,88 L216,96 L4,96 Z" fill="#FAF6EC"/><path d="M4,82 C36,82 52,12 110,12 C168,12 184,82 216,82" fill="none" stroke="#8A651D" stroke-width="1.4"/><path d="M12,86 C40,86 56,19 110,19 C164,19 180,86 208,86" fill="none" stroke="#C8A44D" stroke-width="0.9"/>`
+    : "";
+
+  const viewBox = showArch ? "0 0 220 96" : "42 8 136 86";
+
+  const crestArtwork = `<g transform="translate(0,4)">
+    <path d="M84,26 L90,15 L100,22 L110,11 L120,22 L130,15 L136,26 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="1.1" stroke-linejoin="round"/>
+    <rect x="83" y="25" width="54" height="5" rx="2" fill="url(#${gradDarkId})" stroke="#6E4F12" stroke-width="0.9"/>
+    <circle cx="90" cy="14" r="2" fill="#F3DC92" stroke="#6E4F12" stroke-width="0.7"/>
+    <circle cx="110" cy="10" r="2.4" fill="#F3DC92" stroke="#6E4F12" stroke-width="0.7"/>
+    <circle cx="130" cy="14" r="2" fill="#F3DC92" stroke="#6E4F12" stroke-width="0.7"/>
+    <path d="M86,32 L134,32 L134,52 C134,68 122,78 110,83 C98,78 86,68 86,52 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="1.3"/>
+    <path d="M91,36 L129,36 L129,51 C129,63 120,72 110,77 C100,72 91,63 91,51 Z" fill="#FDFBF5" stroke="#9E7928" stroke-width="0.9"/>
+    <line x1="110" y1="36" x2="110" y2="76" stroke="#C8A44D" stroke-width="0.8"/>
+    <line x1="92" y1="53" x2="128" y2="53" stroke="#C8A44D" stroke-width="0.8"/>
+    <path d="M82,36 C68,40 62,56 72,72 C77,79 88,83 96,84 C84,76 78,62 82,36 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="0.9"/>
+    <path d="M138,36 C152,40 158,56 148,72 C143,79 132,83 124,84 C136,76 142,62 138,36 Z" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="0.9"/>
+    <path d="M75,45 C65,45 60,52 67,58 M72,56 C62,58 60,65 69,69" fill="none" stroke="#8A651D" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M145,45 C155,45 160,52 153,58 M148,56 C158,58 160,65 151,69" fill="none" stroke="#8A651D" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M78,80 Q110,91 142,80 L146,86 Q110,96 74,86 Z" fill="url(#${gradDarkId})" stroke="#6E4F12" stroke-width="0.9"/>
+  </g>`;
+
+  const logoSizeMm = +(sizeMm * (showArch ? 0.36 : 0.38)).toFixed(2);
+  const logoHtml = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" alt="" class="pd-ornate-crest-logo" style="width:${logoSizeMm}mm;height:${logoSizeMm}mm;" />`
+    : "";
+
+  return `<div class="pd-ornate-crest${showArch ? " pd-ornate-crest--arch" : ""}" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" style="width:${widthMm}mm;height:${sizeMm}mm;display:block;"><defs><linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8A651D"/><stop offset="35%" stop-color="#E6CA7A"/><stop offset="65%" stop-color="#C59B42"/><stop offset="100%" stop-color="#6E4F12"/></linearGradient><linearGradient id="${gradDarkId}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#DFB759"/><stop offset="100%" stop-color="#875F14"/></linearGradient></defs>${archMarkup}${crestArtwork}</svg>${logoHtml}</div>`;
+}
+
+/**
+ * Renders a 36-tooth serrated/notched embossed circular metallic gold foil seal SVG.
+ * Labels use data-subheading="true" so printHtml preserves bold 660 weight.
+ */
+export function renderGoldSealSvg(options: GoldSealOptions = {}): string {
+  const label = (options.label ?? "").trim().toUpperCase() || "OFFICIAL SEAL";
+  const subLabel = (options.subLabel ?? "").trim().toUpperCase() || "AUTHENTIC";
+  const showArch = Boolean(options.showArch);
+  const sizeMm = options.sizeMm ?? (showArch ? 20 : 17);
+  const gradId = nextOrnateSvgId("pd-seal-g");
+  const innerGradId = nextOrnateSvgId("pd-seal-ig");
+  const topArcId = nextOrnateSvgId("pd-seal-top");
+  const botArcId = nextOrnateSvgId("pd-seal-bot");
+
+  const teeth = 36;
+  const outerR = 56;
+  const innerR = 50.5;
+  const pts: string[] = [];
+  for (let i = 0; i < teeth * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI) / teeth - Math.PI / 2;
+    const x = +(60 + r * Math.cos(angle)).toFixed(2);
+    const y = +(60 + r * Math.sin(angle)).toFixed(2);
+    pts.push(`${i === 0 ? "M" : "L"}${x},${y}`);
+  }
+  const starPath = `${pts.join(" ")} Z`;
+
+  const sealSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" style="width:${sizeMm}mm;height:${sizeMm}mm;display:block;" aria-hidden="true">
+    <defs>
+      <radialGradient id="${gradId}" cx="38%" cy="34%" r="68%">
+        <stop offset="0%" stop-color="#F7E49E"/>
+        <stop offset="42%" stop-color="#D8AF50"/>
+        <stop offset="78%" stop-color="#B18426"/>
+        <stop offset="100%" stop-color="#785510"/>
+      </radialGradient>
+      <linearGradient id="${innerGradId}" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#B98B2B"/>
+        <stop offset="50%" stop-color="#F2DA8B"/>
+        <stop offset="100%" stop-color="#875F14"/>
+      </linearGradient>
+      <path id="${topArcId}" d="M 24,60 A 36,36 0 1,1 96,60"/>
+      <path id="${botArcId}" d="M 21,62 A 39,39 0 0,0 99,62"/>
+    </defs>
+    <circle cx="60" cy="61.5" r="53" fill="rgba(90,62,12,0.22)"/>
+    <path d="${starPath}" fill="url(#${gradId})" stroke="#6E4F12" stroke-width="1"/>
+    <circle cx="60" cy="60" r="46" fill="none" stroke="#6E4F12" stroke-width="1"/>
+    <circle cx="60" cy="60" r="44.5" fill="none" stroke="#F7E49E" stroke-width="0.7"/>
+    <circle cx="60" cy="60" r="42" fill="none" stroke="#785510" stroke-width="0.9" stroke-dasharray="1.3 2.2"/>
+    <circle cx="60" cy="60" r="29" fill="url(#${innerGradId})" stroke="#6E4F12" stroke-width="1"/>
+    <circle cx="60" cy="60" r="26.5" fill="none" stroke="#F7E49E" stroke-width="0.6"/>
+    <path d="M46,66 L48,54 L54,59 L60,49 L66,59 L72,54 L74,66 Z" fill="#F7E49E" stroke="#6E4F12" stroke-width="1" stroke-linejoin="round"/>
+    <rect x="45.5" y="66" width="29" height="3.5" rx="1" fill="#E6CA7A" stroke="#6E4F12" stroke-width="0.9"/>
+    <text font-size="6.4" fill="#4A3308" letter-spacing="0.8" font-weight="660" data-subheading="true"><textPath href="#${topArcId}" startOffset="50%" text-anchor="middle">${escapeHtml(label)}</textPath></text>
+    <text font-size="6.2" fill="#4A3308" letter-spacing="0.9" font-weight="660" data-subheading="true"><textPath href="#${botArcId}" startOffset="50%" text-anchor="middle">${escapeHtml(subLabel)}</textPath></text>
+  </svg>`;
+
+  if (!showArch) {
+    return `<div class="pd-seal-gold">${sealSvg}</div>`;
+  }
+
+  const archWidthMm = +(sizeMm * 1.9).toFixed(2);
+  const archHeightMm = +(sizeMm * 1.05).toFixed(2);
+  return `<div class="pd-seal-gold pd-seal-gold--arch" style="position:relative;width:${archWidthMm}mm;height:${archHeightMm}mm;display:flex;align-items:center;justify-content:center;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 88" style="position:absolute;inset:0;width:100%;height:100%;display:block;" aria-hidden="true"><path d="M2,88 L2,78 C28,78 36,16 80,16 C124,16 132,78 158,78 L158,88 Z" fill="#FAF6EC"/><path d="M2,74 C28,74 36,12 80,12 C124,12 132,74 158,74" fill="none" stroke="#8A651D" stroke-width="1.3"/><path d="M8,79 C32,79 40,18 80,18 C120,18 128,79 152,79" fill="none" stroke="#C8A44D" stroke-width="0.8"/></svg><div style="position:relative;z-index:1;margin-top:0.5mm;">${sealSvg}</div></div>`;
+}
+
+/**
+ * Renders the layered ornate background/border chrome (warm ivory surface,
+ * guilloché rosette watermark, tiled diamond-lattice border, 4 corner flourishes,
+ * and optional top crest / bottom embossed gold seal arches).
+ */
+export function renderOrnateChrome(options: OrnateChromeOptions = {}): string {
+  const variant = options.variant || "document";
+  const guillocheVariant =
+    variant === "certificate"
+      ? "full"
+      : variant === "compact" || variant === "card" || variant === "pos"
+      ? "compact"
+      : "subtle";
+  const cornerSizeMm =
+    variant === "certificate"
+      ? 14
+      : variant === "compact" || variant === "card"
+      ? 7.5
+      : variant === "pos"
+      ? 4.8
+      : 11;
+
+  const guillocheHtml = renderGuillocheWatermarkSvg(options.school, {
+    variant: guillocheVariant,
+    includeLogo: options.includeWatermarkLogo,
+  });
+
+  const topArchHtml = options.crest
+    ? `<div class="pd-ornate-top-arch">${renderGoldCrestSvg(options.school, { showArch: true, sizeMm: variant === "compact" ? 11 : 15.5 })}</div>`
+    : "";
+  const bottomArchHtml = options.seal
+    ? `<div class="pd-ornate-bottom-arch">${renderGoldSealSvg({ label: options.sealLabel, subLabel: options.sealSubLabel, showArch: true, sizeMm: variant === "compact" ? 13 : 19.5 })}</div>`
+    : "";
+
+  const localCls = options.local ? " pd-ornate-chrome--local" : "";
+
+  return `<div class="pd-ornate-chrome pd-ornate-chrome--${variant}${localCls}" aria-hidden="true">${guillocheHtml}<div class="pd-ornate-border-outer"></div><div class="pd-ornate-lattice pd-ornate-lattice--top"></div><div class="pd-ornate-lattice pd-ornate-lattice--bottom"></div><div class="pd-ornate-lattice pd-ornate-lattice--left"></div><div class="pd-ornate-lattice pd-ornate-lattice--right"></div><div class="pd-ornate-border-inner"></div><div class="pd-ornate-border-hair"></div><div class="pd-ornate-corner pd-ornate-corner--tl">${renderOrnateCornerSvg("tl", cornerSizeMm)}</div><div class="pd-ornate-corner pd-ornate-corner--tr">${renderOrnateCornerSvg("tr", cornerSizeMm)}</div><div class="pd-ornate-corner pd-ornate-corner--bl">${renderOrnateCornerSvg("bl", cornerSizeMm)}</div><div class="pd-ornate-corner pd-ornate-corner--br">${renderOrnateCornerSvg("br", cornerSizeMm)}</div>${topArchHtml}${bottomArchHtml}</div>`;
+}
+
+/**
+ * Wraps inner HTML in a self-contained ornate frame (safe for live React preview dialogs,
+ * single certificates, cards, and POS slips without fixed viewport positioning).
+ */
+export function renderOrnateFrame(innerHtml: string, options: OrnateFrameOptions = {}): string {
+  const variant = options.variant || "document";
+  const crest = options.crest ?? variant === "certificate";
+  const seal = options.seal ?? variant === "certificate";
+  const chromeHtml = renderOrnateChrome({
+    variant,
+    crest,
+    seal,
+    sealLabel: options.sealLabel,
+    sealSubLabel: options.sealSubLabel,
+    school: options.school,
+    includeWatermarkLogo: options.includeWatermarkLogo,
+    local: true,
+  });
+  const landscapeCls = options.isLandscape ? " pd-ornate--is-landscape" : "";
+  const extraCls = options.className ? ` ${escapeHtml(options.className)}` : "";
+  return `<div class="pd-ornate-frame pd-ornate--${variant}${landscapeCls}${extraCls}">${chromeHtml}<div class="pd-ornate-frame-body">${innerHtml}</div></div>`;
+}
+
+/**
  * Formats the standardized institutional contact & establishment line:
  * `Mobile: <phone> · Email: <email> · Established: <established_year>`
  */
@@ -1327,6 +2934,24 @@ export function renderFullHeader(school: SchoolInfo | null, options: HeaderOptio
   const address = (school?.address || "").trim();
   const contactLine = formatInstitutionContactLine(school, options.estd);
 
+  if (options.ornate) {
+    const crestHtml = options.showCrest
+      ? `<div style="margin-bottom:1.5mm;">${renderGoldCrestSvg(options.school ?? school, { sizeMm: 13.5, showArch: false })}</div>`
+      : "";
+    return `
+    <div class="pd-header-full pd-header-full--ornate">
+      ${crestHtml}
+      <div class="pd-header-center">
+        <h1 class="pd-header-school-name">${escapeHtml(name)}</h1>
+        ${address ? `<div class="pd-header-address-line">${escapeHtml(address)}</div>` : ""}
+        ${contactLine ? `<div class="pd-header-contact-line">${escapeHtml(contactLine)}</div>` : ""}
+      </div>
+      ${options.rightSlotHtml ? `<div style="position: absolute; right: 0; top: 0;">${options.rightSlotHtml}</div>` : ""}
+    </div>
+    ${options.hideRule ? "" : `<div class="pd-double-rule pd-double-rule--ornate"></div>`}
+  `;
+  }
+
   return `
     <div class="pd-header-full">
       <div class="pd-header-center">
@@ -1349,6 +2974,23 @@ export function renderCompactHeader(school: SchoolInfo | null, options: CompactH
   const contactLine = formatInstitutionContactLine(school);
   const borderStyle = options.noBorder ? "border-bottom: none; padding-bottom: 0; margin-bottom: 2.5mm;" : "";
 
+  if (options.ornate) {
+    const crestHtml = options.showCrest
+      ? `<div style="margin-bottom:1mm;">${renderGoldCrestSvg(options.school ?? school, { sizeMm: 10.5, showArch: false })}</div>`
+      : "";
+    return `
+    <div class="pd-header-compact pd-header-centered pd-header-compact--ornate" style="position: relative; text-align: center; ${borderStyle}">
+      ${crestHtml}
+      <div class="pd-header-compact-info" style="text-align: center; width: 100%;">
+        <h2>${escapeHtml(name)}</h2>
+        ${address ? `<p class="pd-header-compact-address">${escapeHtml(address)}</p>` : ""}
+        ${contactLine ? `<p class="pd-header-compact-meta">${escapeHtml(contactLine)}</p>` : ""}
+      </div>
+      ${options.rightSlotHtml ? `<div style="position: absolute; right: 0; top: 0;">${options.rightSlotHtml}</div>` : ""}
+    </div>
+  `;
+  }
+
   return `
     <div class="pd-header-compact pd-header-centered" style="position: relative; text-align: center; ${borderStyle}">
       <div class="pd-header-compact-info" style="text-align: center; width: 100%;">
@@ -1364,7 +3006,14 @@ export function renderCompactHeader(school: SchoolInfo | null, options: CompactH
 /**
  * Renders a subtle institutional background watermark (logo or official academic crest)
  */
-export function renderWatermark(school: SchoolInfo | null): string {
+export function renderWatermark(school: SchoolInfo | null, options?: WatermarkOptions): string {
+  if (options?.ornate) {
+    return renderGuillocheWatermarkSvg(school, {
+      variant: options.variant,
+      includeLogo: options.includeLogo,
+    });
+  }
+
   const rawSafeLogo = sanitizeLogoUrl(school?.logo_url);
   const logoUrl = rawSafeLogo && !rawSafeLogo.startsWith("/\\") ? rawSafeLogo : null;
   if (logoUrl) {
@@ -1397,8 +3046,9 @@ export function renderWatermark(school: SchoolInfo | null): string {
  * Renders the Meta Row: Serial No (left) and Date (right)
  */
 export function renderMetaRow(options: MetaRowOptions): string {
+  const ornateCls = options.ornate ? " pd-meta-row--ornate" : "";
   return `
-    <div class="pd-meta-row">
+    <div class="pd-meta-row${ornateCls}">
       <div>
         ${options.serialNo ? `<span>Serial No:</span> <strong>${escapeHtml(options.serialNo)}</strong>` : ""}
         ${options.leftExtra || ""}
@@ -1415,7 +3065,16 @@ export function renderMetaRow(options: MetaRowOptions): string {
  * Renders the Centered Document Title
  */
 export function renderDocTitle(title: string, subtitle?: string, _options: DocTitleOptions = {}): string {
-  void _options;
+  if (_options.ornate) {
+    const certCls = _options.ornateVariant === "certificate" ? " pd-title-wrap--certificate" : "";
+    return `
+    <div class="pd-title-wrap pd-title-wrap--ornate${certCls}">
+      <h2 class="pd-doc-title">${escapeHtml(title)}</h2>
+      ${subtitle ? `<p class="pd-doc-subtitle">${escapeHtml(subtitle)}</p>` : ""}
+    </div>
+  `;
+  }
+
   return `
     <div class="pd-title-wrap">
       <h2 class="pd-doc-title">${escapeHtml(title)}</h2>
@@ -1433,6 +3092,37 @@ export function renderSignatureBlocks(blocks: SignatureBlockDef[], options: Sign
   const justifyStyle = options.justify
     ? `justify-content: ${options.justify};`
     : (blocks.length === 1 ? `justify-content: flex-end;` : "");
+
+  const useGoldSeal = Boolean(options.goldSeal || options.ornate);
+
+  if (useGoldSeal || options.centerSeal) {
+    const midIdx = Math.floor(blocks.length / 2);
+    const parts: string[] = [];
+    blocks.forEach((b, idx) => {
+      if (options.centerSeal && blocks.length >= 2 && idx === midIdx) {
+        parts.push(
+          `<div class="pd-sig-center-seal">${renderGoldSealSvg({ label: options.sealLabel, subLabel: options.sealSubLabel, sizeMm: 18 })}</div>`
+        );
+      }
+      const sealMarkup = b.showSealCircle
+        ? renderGoldSealSvg({ label: options.sealLabel, subLabel: options.sealSubLabel, sizeMm: 16 })
+        : "";
+      parts.push(`
+    <div class="pd-sig-block">
+      <div class="pd-sig-space">
+        ${sealMarkup}
+      </div>
+      <div class="pd-sig-line">
+        <div class="pd-sig-title">${escapeHtml(b.title)}</div>
+        ${b.name ? `<div class="pd-sig-sub">${escapeHtml(b.name)}</div>` : ""}
+        ${b.designation ? `<div class="pd-sig-sub">${escapeHtml(b.designation)}</div>` : ""}
+      </div>
+    </div>
+  `);
+    });
+    const sigOrnateCls = options.ornate || options.goldSeal ? " pd-signatures--ornate" : "";
+    return `<div class="pd-signatures${sigOrnateCls}"${justifyStyle ? ` style="${justifyStyle}"` : ""}>${parts.join("")}</div>`;
+  }
 
   const blocksHtml = blocks.map((b) => `
     <div class="pd-sig-block">
@@ -1456,10 +3146,10 @@ export function renderSignatureBlocks(blocks: SignatureBlockDef[], options: Sign
 export function renderDocFooter(options: FooterOptions = {}): string {
   const leftText = options.hideDocNo
     ? ""
-    : (options.docNo ? `Ref: ${escapeHtml(options.docNo)}` : "Official Institutional Record");
+    : (options.docNo ? `Ref: ${escapeHtml(options.docNo)}` : "");
   const centerText = options.hideWebsite
     ? ""
-    : escapeHtml(options.website || "System-Verified Official Document");
+    : escapeHtml(options.website || "");
   const rightText = options.hidePageText
     ? ""
     : escapeHtml(
@@ -1470,8 +3160,10 @@ export function renderDocFooter(options: FooterOptions = {}): string {
 
   if (!leftText && !centerText && !rightText) return "";
 
+  const ornateCls = options.ornate ? " pd-footer--ornate" : "";
+
   return `
-    <div class="pd-footer">
+    <div class="pd-footer${ornateCls}">
       <div class="pd-mono" style="text-align: left;">${leftText}</div>
       <div style="text-align: center;">${centerText}</div>
       <div class="pd-num" style="text-align: right;">${rightText}</div>
@@ -1482,9 +3174,10 @@ export function renderDocFooter(options: FooterOptions = {}): string {
 /**
  * Renders Cut Perforation Divider (e.g. for student/office copy)
  */
-export function renderCutDivider(label = "Cut Here / Separate Copy"): string {
+export function renderCutDivider(label = "Cut Here / Separate Copy", options: CutDividerOptions = {}): string {
+  const ornateCls = options.ornate ? " pd-cut-divider--ornate" : "";
   return `
-    <div class="pd-cut-divider">
+    <div class="pd-cut-divider${ornateCls}">
       <div class="pd-cut-line"></div>
       <div class="pd-cut-badge">
         ✂ ${escapeHtml(label)}
@@ -1563,11 +3256,256 @@ export async function generateQrDataUri(text: string, options?: QRCode.QRCodeToD
   });
 }
 
+function findHtmlTagEnd(html: string, startIdx: number): number {
+  let quote: string | null = null;
+  for (let i = startIdx; i < html.length; i++) {
+    const ch = html[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ">") {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function buildOrnateFlowTableHtml(innerHtml: string): string {
+  return `<table class="pd-ornate-flow">\n      <thead class="pd-ornate-flow-head" aria-hidden="true"><tr class="pd-ornate-flow-row"><td class="pd-ornate-flow-spacer">&nbsp;</td></tr></thead>\n      <tbody class="pd-ornate-flow-body">\n        <tr class="pd-ornate-flow-row"><td class="pd-ornate-flow-cell">\n        ${innerHtml}\n        </td></tr>\n      </tbody>\n      <tfoot class="pd-ornate-flow-foot" aria-hidden="true"><tr class="pd-ornate-flow-row"><td class="pd-ornate-flow-spacer">&nbsp;</td></tr></tfoot>\n    </table>`;
+}
+
+function wrapOuterPdPagesWithFlow(html: string): string {
+  let out = "";
+  let cursor = 0;
+  const len = html.length;
+
+  while (cursor < len) {
+    const nextDivOffset = html.slice(cursor).search(/<div(?=\s|>)/i);
+    if (nextDivOffset === -1) {
+      out += html.slice(cursor);
+      break;
+    }
+
+    const tagStart = cursor + nextDivOffset;
+    out += html.slice(cursor, tagStart);
+
+    const tagEnd = findHtmlTagEnd(html, tagStart + 4);
+    if (tagEnd === -1) {
+      out += html.slice(tagStart);
+      break;
+    }
+
+    const openTag = html.slice(tagStart, tagEnd + 1);
+    const classMatch = openTag.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    const classValue = classMatch ? (classMatch[1] ?? classMatch[2] ?? "") : "";
+    const isPdPage = /\bpd-page\b/i.test(classValue) && !/\bpd-desk-page\b/i.test(classValue);
+
+    if (!isPdPage) {
+      out += openTag;
+      cursor = tagEnd + 1;
+      continue;
+    }
+
+    let depth = 1;
+    let scan = tagEnd + 1;
+    let closeStart = -1;
+    let closeEnd = -1;
+
+    while (scan < len) {
+      if (html.startsWith("<!--", scan)) {
+        const commentEnd = html.indexOf("-->", scan + 4);
+        scan = commentEnd === -1 ? len : commentEnd + 3;
+        continue;
+      }
+      const nextMatch = html.slice(scan).match(/<(\/?)div(?=\s|>)/i);
+      if (!nextMatch || nextMatch.index === undefined) break;
+
+      const matchStart = scan + nextMatch.index;
+      if (nextMatch[1] === "/") {
+        const cEnd = html.indexOf(">", matchStart + 5);
+        if (cEnd === -1) break;
+        depth--;
+        if (depth === 0) {
+          closeStart = matchStart;
+          closeEnd = cEnd + 1;
+          break;
+        }
+        scan = cEnd + 1;
+      } else {
+        const oEnd = findHtmlTagEnd(html, matchStart + 4);
+        if (oEnd === -1) break;
+        depth++;
+        scan = oEnd + 1;
+      }
+    }
+
+    if (closeStart === -1 || closeEnd === -1) {
+      out += openTag;
+      cursor = tagEnd + 1;
+      continue;
+    }
+
+    const innerHtml = html.slice(tagEnd + 1, closeStart);
+    if (/\bpd-ornate-flow\b/i.test(innerHtml)) {
+      out += html.slice(tagStart, closeEnd);
+      cursor = closeEnd;
+      continue;
+    }
+
+    const updatedOpenTag = /\bpd-page--ornate-flow\b/i.test(classValue)
+      ? openTag
+      : openTag.replace(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i, (_m, dq, sq) =>
+          dq !== undefined ? `class="${dq} pd-page--ornate-flow"` : `class='${sq} pd-page--ornate-flow'`
+        );
+
+    out += `${updatedOpenTag}${buildOrnateFlowTableHtml(innerHtml)}</div>`;
+    cursor = closeEnd;
+  }
+
+  return out;
+}
+
 /**
  * Wraps content in a complete, self-contained printable HTML document
  */
 export function wrapInPrintHtml(options: WrapPrintHtmlOptions): string {
   const orientation = options.orientation || "portrait";
+
+  if (options.theme === "ornate") {
+    const variant: OrnateVariant =
+      options.ornateVariant ||
+      (orientation === "landscape"
+        ? "landscape"
+        : orientation === "a5l"
+        ? "compact"
+        : orientation === "pos"
+        ? "pos"
+        : "document");
+
+    const ornatePageRule =
+      orientation === "landscape"
+        ? `@page { size: A4 landscape; margin: 6mm 7mm; }`
+        : orientation === "a5l"
+        ? `@page { size: 210mm 148.5mm; margin: 5mm 6mm; }`
+        : orientation === "pos" || variant === "pos"
+        ? `@page { size: 80mm auto; margin: 2mm; }`
+        : variant === "compact"
+        ? `@page { size: A4 portrait; margin: 5mm 6mm; }`
+        : `@page { size: A4 portrait; margin: 6mm 7mm; }`;
+
+    const ornateCrest = options.ornateCrest ?? variant === "certificate";
+    const ornateSeal = options.ornateSeal ?? variant === "certificate";
+    const landscapeCls = orientation === "landscape" ? " pd-ornate--is-landscape" : "";
+    const crestCls = ornateCrest ? " pd-ornate--has-crest" : "";
+    const sealCls = ornateSeal ? " pd-ornate--has-seal" : "";
+
+    const hasOuterPage = /<div[^>]+class=["'][^"']*\bpd-(page|desk-page)\b/i.test(options.body);
+    const hasDeskPage = /<div[^>]+class=["'][^"']*\bpd-desk-page\b/i.test(options.body);
+    const hasOrnateFrame = /<[a-z][^>]*\bclass=["'][^"']*\bpd-ornate-(frame|shell|chrome)\b/i.test(options.body);
+
+    let bodyMarkup: string;
+    if (hasOrnateFrame) {
+      bodyMarkup = hasOuterPage
+        ? options.body
+        : `<div class="pd-page pd-page--ornate-host">\n    ${options.body}\n  </div>`;
+    } else {
+      const chromeHtml = renderOrnateChrome({
+        variant,
+        crest: ornateCrest,
+        seal: ornateSeal,
+        sealLabel: options.sealLabel,
+        sealSubLabel: options.sealSubLabel,
+        school: options.school,
+        includeWatermarkLogo: options.includeWatermarkLogo,
+        local: false,
+      });
+
+      if (hasOuterPage) {
+        const shouldFlowWrap =
+          !hasDeskPage &&
+          (variant === "flow" || variant === "document" || variant === "landscape");
+        const outerBody = shouldFlowWrap ? wrapOuterPdPagesWithFlow(options.body) : options.body;
+        bodyMarkup = `<div class="pd-ornate-shell pd-ornate--${variant}${landscapeCls}${crestCls}${sealCls}">\n    ${chromeHtml}\n    ${outerBody}\n  </div>`;
+      } else {
+        bodyMarkup = `<div class="pd-page pd-page--ornate pd-page--ornate-flow pd-ornate--${variant}${landscapeCls}${crestCls}${sealCls}">\n    ${chromeHtml}\n    ${buildOrnateFlowTableHtml(options.body)}\n  </div>`;
+      }
+    }
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(options.title)}</title>
+  <link rel="stylesheet" href="${CERTIFICATE_LUXURY_FONTS_URL}">
+  <style>
+    ${PRINT_DOCS_CSS}
+    ${PRINT_ORNATE_CSS}
+    ${ornatePageRule}
+    ${options.extraCss || ""}
+  </style>
+</head>
+<body>
+  ${bodyMarkup}
+</body>
+</html>`;
+  }
+
+  if (options.theme === "minimal") {
+    const variant: MinimalVariant =
+      options.minimalVariant ||
+      (orientation === "landscape"
+        ? "landscape"
+        : orientation === "a5l"
+        ? "compact"
+        : orientation === "pos"
+        ? "pos"
+        : "document");
+
+    const minimalPageRule =
+      orientation === "landscape"
+        ? `@page { size: A4 landscape; margin: 10mm 12mm; }`
+        : orientation === "a5l"
+        ? `@page { size: 210mm 148.5mm; margin: 8mm 10mm; }`
+        : orientation === "pos" || variant === "pos"
+        ? `@page { size: 80mm auto; margin: 2mm; }`
+        : variant === "compact"
+        ? `@page { size: A4 portrait; margin: 8mm 10mm; }`
+        : `@page { size: A4 portrait; margin: 12mm 14mm 13mm; }`;
+
+    const hasLocalPattern = /\bpd-minimal-bg--local\b/i.test(options.body);
+    const patternHtml = hasLocalPattern
+      ? ""
+      : renderMinimalGeometricPatternSvg({
+          variant,
+          local: variant === "pos",
+        });
+
+    const hasOuterPage = /<div[^>]+class=["'][^"']*\bpd-(page|desk-page)\b/i.test(options.body);
+    const bodyMarkup = hasOuterPage
+      ? `<div class="pd-minimal-shell pd-minimal--${variant}">\n    ${patternHtml}\n    ${options.body}\n  </div>`
+      : `<div class="pd-page pd-page--minimal pd-minimal--${variant}">\n    ${patternHtml}\n    <div class="pd-doc-content">${options.body}</div>\n  </div>`;
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(options.title)}</title>
+  <style>
+    ${PRINT_DOCS_CSS}
+    ${PRINT_MINIMAL_CSS}
+    ${minimalPageRule}
+    ${options.extraCss || ""}
+  </style>
+</head>
+<body>
+  ${bodyMarkup}
+</body>
+</html>`;
+  }
+
   const pageRule =
     orientation === "landscape"
       ? `@page { size: A4 landscape; margin: 10mm 12mm 10mm 12mm; }`

@@ -200,13 +200,13 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
         const sigsHtml = renderSignatureBlocks([
             { title: "Teacher's Signature" },
             { title: "Academic In-Charge" },
-            { title: "Principal / Headmaster", showSealCircle: true }
+            { title: "Principal / Headmaster" }
         ]);
 
         const footerHtml = renderDocFooter({
             hideDocNo: true,
             hidePageText: true,
-            website: "Official Institutional Faculty Weekly Routine • Valid Without Physical Signature"
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyContent = `
@@ -220,7 +220,10 @@ export default function TeacherRoutinePage({ params }: { params: Promise<{ teach
         const html = wrapInPrintHtml({
             title: `Routine_${teacher.name.replace(/\s+/g, "_")}`,
             body: bodyContent,
-            orientation: "landscape"
+            orientation: "landscape",
+            theme: "minimal",
+            minimalVariant: "landscape",
+            school: schoolInfo,
         });
 
         printHtml(html);

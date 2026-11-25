@@ -13,7 +13,6 @@ import {
   type SchoolInfo as PrintSchoolInfo,
   wrapInPrintHtml,
   renderCompactHeader,
-  renderWatermark,
   renderDocTitle,
   renderSignatureBlocks,
   renderDocFooter,
@@ -69,16 +68,15 @@ export default function StudentDemographicsReportPage() {
 
     const body = `
       <div style="position: relative;">
-        ${renderWatermark(printSchool)}
         <div class="pd-doc-content">
           ${renderCompactHeader(printSchool)}
-          ${renderDocTitle("STUDENT ENROLLMENT & DEMOGRAPHICS REPORT", `Academic Session: ${yearStr} • Total Enrolled Students: ${totalStudents}`)}
+          ${renderDocTitle("STUDENT ENROLLMENT REPORT", `Session ${yearStr} • Total Students: ${totalStudents}`)}
 
           <table class="pd-table" style="margin-top: 4mm; margin-bottom: 6mm;">
             <thead>
               <tr>
                 <th class="pd-text-center" style="width: 14mm;">Sl.</th>
-                <th>Grade / Class Level</th>
+                <th>Class</th>
                 <th class="pd-text-center pd-num" style="width: 46mm; white-space: nowrap;">Enrolled Students</th>
               </tr>
             </thead>
@@ -98,13 +96,12 @@ export default function StudentDemographicsReportPage() {
             {
               title: "Head Teacher / Principal",
               name: printSchool?.principal_name || undefined,
-              showSealCircle: true,
             },
           ])}
 
           ${renderDocFooter({
             docNo: `EnrollmentReport-${yearStr}`,
-            website: printSchool?.website || "Official Institutional Academic Demographic Record",
+            website: printSchool?.website || undefined,
           })}
         </div>
       </div>
@@ -114,6 +111,9 @@ export default function StudentDemographicsReportPage() {
       title: `Student_Enrollment_Report_${yearStr}`,
       body,
       orientation: "portrait",
+      theme: "minimal",
+      minimalVariant: "flow",
+      school: printSchool,
     });
 
     printHtml(html);

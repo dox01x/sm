@@ -921,7 +921,7 @@ export function StudentProfileSheet({
 
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("Student Academic Performance Report", `Academic Year: ${academicYear} • Student ID: ${student.student_id || student.roll}`);
+        const titleHtml = renderDocTitle("Student Academic Performance Report", `Session ${academicYear} • ID: ${student.student_id || student.roll}`);
 
         const metaTableHtml = `
             <table class="pd-table" style="margin-bottom: 4mm;">
@@ -964,12 +964,12 @@ export function StudentProfileSheet({
         const sigsHtml = renderSignatureBlocks([
             { title: "Class Teacher" },
             { title: "Exam Controller" },
-            { title: "Principal / Headmaster", showSealCircle: true },
+            { title: "Principal / Headmaster" },
         ]);
 
         const footerHtml = renderDocFooter({
             docNo: `AcademicReport-${student.roll}-${academicYear}`,
-            website: "Official Student Academic Performance Record • Verified Against Institutional Database",
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyContent = `
@@ -987,6 +987,9 @@ export function StudentProfileSheet({
             title: `Academic_Report_${student.name}_${student.roll}`,
             body: bodyContent,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
         });
 
         printHtml(html);

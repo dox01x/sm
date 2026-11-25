@@ -195,8 +195,8 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
   const headerHtml = renderFullHeader(schoolInfo);
   const metaHtml = renderMetaRow({ serialNo, date: dateStr });
   const titleHtml = renderDocTitle(
-    "OFFICIAL CLASS ROUTINE & WEEKLY TIMETABLE",
-    `Class: ${student.classes?.name || ""} (${student.sections?.name || "All Sections"}) • Academic Session: ${yearStr}`
+    "CLASS ROUTINE",
+    `Class: ${student.classes?.name || ""} (${student.sections?.name || "All Sections"}) • Session ${yearStr}`
   );
 
   const studentInfoHtml = `
@@ -237,8 +237,8 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
       const periodCards = d.periods
         .map(
           (p, pIdx) => `
-          <div style="border: 0.5pt solid var(--p-hair); border-radius: 3px; padding: 1.5mm 2.5mm; margin-bottom: 1.5mm; background: var(--p-paper);">
-            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5mm;">
+          <div style="padding: 1.3mm 0; ${pIdx < d.periods.length - 1 ? "border-bottom: 0.35pt solid var(--p-hair);" : ""} background: transparent;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4mm;">
               <span style="font-size: 9pt; color: var(--p-ink);">${pIdx + 1}. ${escapeHtml(p.subjects?.name || "Subject")}</span>
               <span class="pd-num" style="font-size: 8pt; color: var(--p-accent);">${escapeHtml(p.start_time)} - ${escapeHtml(p.end_time)}</span>
             </div>
@@ -278,22 +278,14 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
     </table>
   `;
 
-  const instructionsHtml = `
-    <div style="border: 0.5pt solid var(--p-hair); border-radius: 3px; padding: 2.5mm 3.5mm; margin-bottom: 5mm; background: var(--p-fill); font-size: 8.5pt;">
-      <strong style="color: var(--p-ink);">Routine Guidelines:</strong>
-      <span style="color: var(--p-ink-2);"> Students must arrive at the school premises at least 15 minutes before the first period commences with the required subject textbooks and exercise books. Routine is subject to administrative revision by the Academic Committee.</span>
-    </div>
-  `;
-
   const sigsHtml = renderSignatureBlocks([
     { title: "Class Teacher" },
     { title: "Academic Coordinator" },
-    { title: "Head Teacher / Principal", showSealCircle: true },
+    { title: "Head Teacher / Principal" },
   ]);
 
   const footerHtml = renderDocFooter({
     docNo: serialNo,
-    website: "Official Student Class Timetable • Verified Against Institutional Roster",
   });
 
   const bodyContent = `
@@ -302,7 +294,6 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
     ${titleHtml}
     ${studentInfoHtml}
     ${routineTableHtml}
-    ${instructionsHtml}
     ${sigsHtml}
     ${footerHtml}
   `;
@@ -311,6 +302,9 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
     title: `Class_Routine_${student.classes?.name}_${student.roll}_${student.name}`,
     body: bodyContent,
     orientation: "portrait",
+    theme: "minimal",
+    minimalVariant: "flow",
+    school: (schoolInfo || null) as unknown as PrintSchoolInfo | null,
   });
 
   printHtml(html);
@@ -350,8 +344,8 @@ export function printPortalExamRoutine(
   const headerHtml = renderFullHeader(schoolInfo);
   const metaHtml = renderMetaRow({ serialNo, date: dateStr });
   const titleHtml = renderDocTitle(
-    "OFFICIAL EXAMINATION ROUTINE & HALL SCHEDULE",
-    `Exam: ${examTitle} • Class: ${student.classes?.name || ""} (${student.sections?.name || "All"}) • Session: ${yearStr}`
+    "EXAMINATION ROUTINE",
+    `${examTitle} • Class: ${student.classes?.name || ""} (${student.sections?.name || "All"}) • Session ${yearStr}`
   );
 
   const studentInfoHtml = `
@@ -420,13 +414,11 @@ export function printPortalExamRoutine(
   `;
 
   const instructionsHtml = `
-    <div style="border: 0.5pt solid var(--p-hair); border-radius: 3px; padding: 3mm 4mm; margin-bottom: 5mm; background: var(--p-fill); font-size: 8.5pt;">
-      <strong class="pd-section-title" style="color: var(--p-ink); display: block; margin-bottom: 1.5mm; font-size: 9pt;">Important Instructions for Candidates & Guardians:</strong>
-      <ol style="margin: 0; padding-left: 18px; color: var(--p-ink-2); line-height: 1.5;">
-        <li>Candidates must arrive at the examination hall at least 15 minutes before the scheduled start time.</li>
-        <li>Student ID Card / Admit Card must be displayed clearly on the candidate's desk.</li>
-        <li>Candidates must bring their own pens, pencils, geometry boxes, and necessary stationery; borrowing inside the exam hall is strictly prohibited.</li>
-        <li>Mobile phones, programmable calculators, smart watches, or unauthorized papers are strictly prohibited inside the hall.</li>
+    <div style="border-top: 0.5pt solid var(--p-hair); padding-top: 2.5mm; margin-bottom: 5mm; font-size: 8.5pt; color: var(--p-ink-2);">
+      <strong class="pd-section-title" style="color: var(--p-ink); display: block; margin-bottom: 1mm; font-size: 8.8pt;">Instructions:</strong>
+      <ol style="margin: 0; padding-left: 16px; line-height: 1.45;">
+        <li>Arrive at the examination hall at least 15 minutes before the scheduled start time.</li>
+        <li>Bring Student ID Card / Admit Card and required stationery; electronic devices are strictly prohibited.</li>
       </ol>
     </div>
   `;
@@ -434,12 +426,11 @@ export function printPortalExamRoutine(
   const sigsHtml = renderSignatureBlocks([
     { title: "Exam Controller" },
     { title: "Class Teacher" },
-    { title: "Head Teacher / Principal", showSealCircle: true },
+    { title: "Head Teacher / Principal" },
   ]);
 
   const footerHtml = renderDocFooter({
     docNo: serialNo,
-    website: "Official Institutional Examination Schedule • Subject to Exam Controller Regulations",
   });
 
   const bodyContent = `
@@ -457,6 +448,9 @@ export function printPortalExamRoutine(
     title: `Exam_Routine_${student.classes?.name}_${student.roll}_${student.name}`,
     body: bodyContent,
     orientation: "portrait",
+    theme: "minimal",
+    minimalVariant: "flow",
+    school: (schoolInfo || null) as unknown as PrintSchoolInfo | null,
   });
 
   printHtml(html);

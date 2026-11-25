@@ -29,8 +29,6 @@ import {
   Search,
   Pencil,
   Trash2,
-  Phone,
-  Mail,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -192,7 +190,7 @@ export default function StaffPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       <PageHeader
         icon={Briefcase}
         title="Administrative Staff"
@@ -245,7 +243,7 @@ export default function StaffPage() {
           }
         />
       ) : (
-        <Card className="rounded-lg border border-border overflow-hidden">
+        <Card className="rounded-lg border border-border overflow-hidden min-w-0">
           <CardHeader className="py-3 px-4 border-b border-border/60">
             <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
               <Briefcase
@@ -257,71 +255,41 @@ export default function StaffPage() {
             </CardTitle>
           </CardHeader>
 
-          <CardContent className="p-0">
-            {/* Mobile Stacked Card Layout (< 768px) */}
-            <div className="md:hidden divide-y divide-border">
+          <CardContent className="p-0 min-w-0">
+            {/* Mobile Item Cards (< 768px) — matches Student mobile row pattern */}
+            <div className="md:hidden divide-y divide-border min-w-0">
               {filteredStaff.map((s) => (
-                <div key={s.id} className="p-4 space-y-3 bg-card">
-                  <button
-                    type="button"
-                    onClick={() => {
+                <div
+                  key={s.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setSelectedStaffId(s.id);
+                    setProfileDialogOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
                       setSelectedStaffId(s.id);
                       setProfileDialogOpen(true);
-                    }}
-                    className="w-full text-left flex items-start gap-3 cursor-pointer"
-                  >
-                    <div className="size-10 rounded-[var(--r-md)] bg-[var(--primary-tint)] text-primary border border-primary/20 flex items-center justify-center font-semibold text-sm shrink-0">
-                      {(s.name || "S").charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-sm text-foreground truncate">
-                        {s.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate mt-0.5">
-                        {s.designation || "Administrative Staff"}
-                      </p>
-                    </div>
-                  </button>
-
-                  {(s.phone || s.email) && (
-                    <div className="grid grid-cols-1 gap-1.5 text-xs text-muted-foreground pl-[52px]">
-                      {s.phone && (
-                        <div className="flex items-center gap-2 tabular-nums">
-                          <Phone className="size-3.5 shrink-0 text-text-muted" />
-                          <span className="truncate">{s.phone}</span>
-                        </div>
-                      )}
-                      {s.email && (
-                        <div className="flex items-center gap-2">
-                          <Mail className="size-3.5 shrink-0 text-text-muted" />
-                          <span className="truncate">{s.email}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-[44px] w-full text-xs gap-1.5"
-                      onClick={() => openEditStaff(s)}
-                      aria-label={`Edit ${s.name}`}
-                    >
-                      <Pencil className="size-3.5" strokeWidth={1.75} />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-[44px] w-full text-xs gap-1.5 text-destructive border-[var(--danger-border)] hover:bg-[var(--danger-bg)] hover:text-destructive"
-                      onClick={() => requestDeleteStaff(s)}
-                      aria-label={`Delete ${s.name}`}
-                    >
-                      <Trash2 className="size-3.5" strokeWidth={1.75} />
-                      Delete
-                    </Button>
+                    }
+                  }}
+                  className="group flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors duration-150"
+                >
+                  <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
+                    {(s.name || "S").charAt(0).toUpperCase()}
                   </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-base text-foreground group-hover:text-primary transition-colors truncate">
+                      {s.name}
+                    </p>
+                    <p className="text-sm text-muted-foreground truncate">
+                      {[s.phone, s.email].filter(Boolean).join(" · ") || "Administrative Staff"}
+                    </p>
+                  </div>
+                  <span className="text-xs text-muted-foreground shrink-0 max-w-[110px] truncate">
+                    {s.designation || "Staff"}
+                  </span>
                 </div>
               ))}
             </div>
@@ -422,13 +390,13 @@ export default function StaffPage() {
 
       {/* Staff Dialog */}
       <Dialog open={staffDialogOpen} onOpenChange={setStaffDialogOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+        <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-lg sm:text-xl font-bold">
               {staffForm.id ? "Edit" : "Add"} Staff
             </DialogTitle>
           </DialogHeader>
-          <div className="grid gap-4 py-2">
+          <div className="grid gap-4 py-2 min-w-0">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>Name *</Label>

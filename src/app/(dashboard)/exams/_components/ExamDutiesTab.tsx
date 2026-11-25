@@ -835,7 +835,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const footerHtml = renderDocFooter({
             docNo: `DUTY-ROSTER-${selectedDate || "SESSION"}`,
             timestamp: new Date().toLocaleString(),
-            website: schoolInfo?.website
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyHtml = `
@@ -866,6 +866,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const fullHtml = wrapInPrintHtml({
             title: `Hall Guard Duty - ${formattedDateStr}`,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
             body: bodyHtml,
             extraCss: `
                 .pd-doc-title {
@@ -966,12 +969,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
             { title: "Exam Controller" },
-            { title: "Principal / Headmaster", name: schoolInfo?.principal_name || undefined, showSealCircle: true }
+            { title: "Principal / Headmaster", name: schoolInfo?.principal_name || undefined }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `DUTY-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
             timestamp: new Date().toLocaleString(),
-            website: schoolInfo?.website
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyHtml = `
@@ -1020,6 +1023,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const fullHtml = wrapInPrintHtml({
             title: `${reportTitle} - ${selectedExamName}`,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
             body: bodyHtml,
             extraCss: `
                 .pd-doc-title {
@@ -1094,12 +1100,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const sigHtml = renderSignatureBlocks([
             { title: "Teacher's Signature" },
             { title: "Exam Controller" },
-            { title: "Head of Institute", name: schoolInfo?.principal_name || undefined, showSealCircle: true }
+            { title: "Head of Institute", name: schoolInfo?.principal_name || undefined }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `SLIP-${t.name.toUpperCase().replace(/\s+/g, '-')}`,
             timestamp: new Date().toLocaleString(),
-            website: schoolInfo?.website
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyHtml = `
@@ -1146,6 +1152,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const fullHtml = wrapInPrintHtml({
             title: `Teacher Duty Schedule - ${t.name}`,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
             body: bodyHtml,
             extraCss: `
                 .pd-doc-title {

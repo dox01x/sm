@@ -47,6 +47,7 @@ export default function UsersPage() {
     const { role } = useUserRole();
     const [users, setUsers] = useState<UserData[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [showCreateDialog, setShowCreateDialog] = useState(false);
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -71,17 +72,21 @@ export default function UsersPage() {
 
     const fetchUsers = useCallback(async () => {
         setLoading(true);
+        setLoadError(null);
         try {
             const res = await fetch("/api/users");
-            if (res.ok) {
-                const data = await res.json();
+            const data = await res.json().catch(() => null);
+            if (res.ok && Array.isArray(data)) {
                 setUsers(data);
             } else {
-                const err = await res.json();
-                toast.error(err.error || "Failed to load users");
+                const msg = data?.error || "Failed to load users";
+                setLoadError(msg);
+                toast.error(msg);
             }
         } catch {
-            toast.error("Failed to load users");
+            const msg = "Failed to load users";
+            setLoadError(msg);
+            toast.error(msg);
         } finally {
             setLoading(false);
         }
@@ -123,14 +128,14 @@ export default function UsersPage() {
                     assignments: createRole === "class_teacher" ? createAssignments : [],
                 }),
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => null);
             if (res.ok) {
-                toast.success(`User ${data.email} created successfully`);
+                toast.success(`User ${data?.email || createEmail.trim()} created successfully`);
                 setShowCreateDialog(false);
                 resetCreateForm();
                 void fetchUsers();
             } else {
-                toast.error(data.error || "Failed to create user");
+                toast.error(data?.error || "Failed to create user");
             }
         } catch {
             toast.error("Failed to create user");
@@ -154,13 +159,13 @@ export default function UsersPage() {
                     assignments: editRole === "class_teacher" ? editAssignments : [],
                 }),
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => null);
             if (res.ok) {
                 toast.success("User updated successfully");
                 setShowEditDialog(false);
                 void fetchUsers();
             } else {
-                toast.error(data.error || "Failed to update user");
+                toast.error(data?.error || "Failed to update user");
             }
         } catch {
             toast.error("Failed to update user");
@@ -178,14 +183,14 @@ export default function UsersPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ user_id: deleteUser.id }),
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => null);
             if (res.ok) {
                 toast.success("User deleted");
                 setShowDeleteDialog(false);
                 setDeleteUser(null);
                 void fetchUsers();
             } else {
-                toast.error(data.error || "Failed to delete user");
+                toast.error(data?.error || "Failed to delete user");
             }
         } catch {
             toast.error("Failed to delete user");
@@ -248,6 +253,14 @@ export default function UsersPage() {
             {loading ? (
                 <div className="bg-card rounded-[var(--r-lg)] border border-border flex items-center justify-center py-20">
                     <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+            ) : loadError ? (
+                <div className="bg-card rounded-[var(--r-lg)] border border-border flex flex-col items-center justify-center py-20 gap-3 px-4 text-center">
+                    <AlertTriangle size={36} strokeWidth={1.5} className="text-destructive" />
+                    <p className="text-sm font-medium text-foreground">{loadError}</p>
+                    <Button variant="outline" size="sm" onClick={() => void fetchUsers()}>
+                        Retry
+                    </Button>
                 </div>
             ) : users.length === 0 ? (
                 <div className="bg-card rounded-[var(--r-lg)] border border-border flex flex-col items-center justify-center py-20 gap-3">

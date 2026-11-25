@@ -319,6 +319,67 @@ th [data-regular="true"], th [data-regular="true"] *,
   font-weight: 450 !important;
   font-variation-settings: "GRAD" 0 !important;
 }
+.pd-ornate--certificate .pd-title-wrap--certificate .pd-doc-title,
+.pd-ornate--certificate .pd-cert-luxury-title {
+  font-family: "Cinzel", "Cormorant Garamond", Georgia, serif !important;
+  font-weight: 700 !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-title-wrap--certificate .pd-doc-subtitle,
+.pd-ornate--certificate .pd-cert-luxury-subtitle {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif !important;
+  font-weight: 600 !important;
+  font-style: italic !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-caps {
+  font-family: "Cinzel", "Cormorant Garamond", Georgia, serif !important;
+  font-weight: 600 !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-body,
+.pd-ornate--certificate .pd-cert-luxury-body p,
+.pd-ornate--certificate .pd-cert-luxury-body span:not(.pd-cert-luxury-inline-name),
+.pd-ornate--certificate .pd-cert-luxury-body em {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif !important;
+  font-weight: 500 !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-name,
+.pd-ornate--certificate .pd-cert-luxury-inline-name,
+.pd-ornate--certificate .pd-cert-luxury-body .pd-cert-luxury-inline-name {
+  font-family: "Playfair Display", "Cinzel", Georgia, serif !important;
+  font-weight: 700 !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-body strong {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif !important;
+  font-weight: 700 !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-table td {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif !important;
+  font-weight: 500 !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-table td.pd-cert-luxury-key {
+  font-weight: 600 !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-table td.pd-cert-luxury-val-strong {
+  font-weight: 700 !important;
+}
+.pd-ornate--certificate .pd-cert-luxury-sig,
+.pd-ornate--certificate .pd-sig-title {
+  font-family: "Cinzel", "Cormorant Garamond", Georgia, serif !important;
+  font-weight: 600 !important;
+  font-variation-settings: normal !important;
+}
+.pd-ornate--certificate .pd-sig-sub {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif !important;
+  font-weight: 500 !important;
+  font-style: italic !important;
+  font-variation-settings: normal !important;
+}
         `;
         iframeDoc.head.appendChild(styleEl);
       }
@@ -338,8 +399,17 @@ th [data-regular="true"], th [data-regular="true"] *,
         if (doc.fonts?.load) {
           const computedBody = win.getComputedStyle(doc.body).fontFamily;
           const activePrimary = computedBody.split(",")[0]?.trim();
+          const hasCertificateLuxury = Boolean(doc.querySelector(".pd-ornate--certificate"));
           const families = Array.from(
-            new Set([activePrimary, '"Google Sans"'].filter((f): f is string => Boolean(f)))
+            new Set(
+              [
+                activePrimary,
+                '"Google Sans"',
+                ...(hasCertificateLuxury
+                  ? ['"Cinzel"', '"Cormorant Garamond"', '"Playfair Display"']
+                  : []),
+              ].filter((f): f is string => Boolean(f))
+            )
           );
           await waitFor(
             Promise.all(
@@ -351,7 +421,7 @@ th [data-regular="true"], th [data-regular="true"] *,
                 doc.fonts.load(`italic 400 12px ${family}`),
               ])
             ),
-            2000
+            hasCertificateLuxury ? 2500 : 2000
           );
         }
         await waitFor(doc.fonts?.ready ?? Promise.resolve(), 2000);

@@ -9,8 +9,8 @@ import {
   formatInstitutionContactLine,
   formatPaymentMethodLabel,
   renderDocFooter,
+  renderMinimalGeometricPatternSvg,
   renderQrSvg,
-  renderWatermark,
 } from '@/lib/print-document-builder';
 
 interface PrintReceiptProps {
@@ -94,15 +94,21 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
   );
 
   const renderPosThermalReceipt = () => (
-    <div className="mx-auto w-full max-w-[304px] bg-[var(--p-paper)] text-[var(--p-ink)] border border-[var(--p-border)] shadow-xs p-3.5 font-sans text-xs leading-snug select-text tabular-nums">
-      <div className="text-center border-b border-dashed border-[var(--p-ink-2)] pb-2.5 mb-2.5">
+    <div className="relative pd-minimal-surface bg-[var(--p-paper)] mx-auto w-full max-w-[304px] p-4 text-[var(--p-ink)] shadow-xs font-sans text-xs leading-snug select-text tabular-nums overflow-hidden">
+      <div
+        dangerouslySetInnerHTML={{
+          __html: renderMinimalGeometricPatternSvg({ variant: 'pos', local: true }),
+        }}
+      />
+      <div className="pd-doc-content">
+      <div className="text-center border-b border-dashed border-[var(--p-rule)] pb-2.5 mb-2.5">
         <h2 className="text-base font-bold text-[var(--p-ink)] leading-tight">
           {school.name || 'Academic Institution'}
         </h2>
         {school.address && <p className="text-[10px] text-[var(--p-ink-3)] mt-0.5">{school.address}</p>}
         {contactLine && <p className="text-[10px] text-[var(--p-ink-3)] mt-0.5">{contactLine}</p>}
         <div data-heading="true" className="mt-1.5 text-[11px] uppercase tracking-wider text-[var(--p-ink)]">
-          Fee Money Receipt ({statusText})
+          Fee Receipt ({statusText})
         </div>
       </div>
 
@@ -206,13 +212,13 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
         </div>
       )}
 
-      <div className="mt-3 pt-2.5 border-t border-dashed border-[var(--p-ink-2)] flex flex-col items-center">
+      <div className="mt-3 pt-2.5 border-t border-dashed border-[var(--p-hair)] flex flex-col items-center">
         <div
           dangerouslySetInnerHTML={{
-            __html: renderQrSvg(data.receipt_number, 'Scan to Verify', { sizeMm: 16 }),
+            __html: renderQrSvg(data.receipt_number, 'Verify', { sizeMm: 16 }),
           }}
         />
-        <p className="text-[9.5px] text-[var(--p-ink-3)] mt-1.5">System-Generated Official Receipt • Thank You</p>
+      </div>
       </div>
     </div>
   );
@@ -222,11 +228,18 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
       <div
         className={
           isCompactDual
-            ? 'pd-receipt-compact bg-[var(--p-paper)] text-[var(--p-ink)] leading-normal select-text'
-            : 'relative pd-page p-4 bg-[var(--p-paper)] border border-[var(--p-border)] text-[var(--p-ink)] leading-normal select-text'
+            ? 'relative pd-minimal-surface bg-[var(--p-paper)] pd-receipt-compact text-[var(--p-ink)] leading-normal select-text overflow-hidden'
+            : 'relative pd-minimal-surface bg-[var(--p-paper)] pd-page p-6 text-[var(--p-ink)] leading-normal select-text overflow-hidden'
         }
       >
-        <div dangerouslySetInnerHTML={{ __html: renderWatermark(school) }} />
+        <div
+          dangerouslySetInnerHTML={{
+            __html: renderMinimalGeometricPatternSvg({
+              variant: isCompactDual ? 'compact' : 'document',
+              local: true,
+            }),
+          }}
+        />
 
         <div className="pd-doc-content">
           {/* Standardized Institutional Header (Centered) */}
@@ -241,7 +254,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
               )}
             </div>
             {label && (
-              <div className="absolute right-0 top-0 pd-sans text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 border border-[var(--p-hair)] bg-[var(--p-fill)] rounded-xs">
+              <div className="absolute right-0 top-0 pd-sans text-[10px] font-bold uppercase tracking-wider pb-0.5 border-b border-[var(--p-accent)] text-[var(--p-ink-2)]">
                 {label}
               </div>
             )}
@@ -266,8 +279,8 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
             </div>
           </div>
 
-          {/* Student & Academic Metadata Grid */}
-          <div className="pd-info-grid pd-info-grid-3 mb-3 bg-[var(--p-fill)] border border-[var(--p-hair)] p-2.5 rounded-xs">
+          {/* Student & Academic Metadata Strip */}
+          <div className="pd-info-grid pd-info-grid-3 pd-minimal-strip mb-3">
             <div className="pd-info-item">
               <span className="pd-info-label">Student Name</span>
               <span className="pd-info-value">{data.student.name}</span>
@@ -390,13 +403,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                   </div>
                 </div>
                 <div className="pd-sig-block">
-                  <div className="pd-sig-space flex items-end justify-center pb-1">
-                    <div className="pd-seal-circle">
-                      Official
-                      <br />
-                      Seal
-                    </div>
-                  </div>
+                  <div className="pd-sig-space" />
                   <div className="pd-sig-line">
                     <div className="pd-sig-title">Head Teacher / Principal</div>
                     {school.principal_name && <div className="pd-sig-sub">{school.principal_name}</div>}
@@ -410,8 +417,8 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
             <div
               dangerouslySetInnerHTML={{
                 __html: renderDocFooter({
-                  docNo: `Receipt: ${data.receipt_number}`,
-                  website: school.website || 'Official Institutional Fee Receipt',
+                  docNo: data.receipt_number,
+                  website: school.website || undefined,
                 }),
               }}
             />
@@ -424,21 +431,21 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
   return (
     <div className={`receipt-root [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#CBD5E1] [--p-border:#CBD5E1] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}>
       {format === 'pos' ? (
-        <div className="p-3 bg-[var(--p-fill)] rounded-md">{renderPosThermalReceipt()}</div>
+        <div className="p-3 bg-[var(--surface-sunken)] rounded-md">{renderPosThermalReceipt()}</div>
       ) : format === 'dual' ? (
-        <div className="flex flex-col gap-3.5 bg-[var(--p-paper)] p-2">
+        <div className="flex flex-col gap-3.5 p-2 bg-[var(--p-paper)]">
           <div>{renderSingleReceipt('STUDENT COPY', true)}</div>
           <div className="pd-cut-divider my-0">
             <div className="pd-cut-line" />
             <div className="pd-cut-badge">
               <Scissors size={12} className="text-[var(--p-ink-3)]" />
-              <span>Cut Along Perforation Line</span>
+              <span>Cut Along Line</span>
             </div>
           </div>
           <div>{renderSingleReceipt('OFFICE COPY', true)}</div>
         </div>
       ) : (
-        <div className="p-3 bg-[var(--p-paper)] max-w-3xl mx-auto">{renderSingleReceipt(copyLabel, false)}</div>
+        <div className="p-3 max-w-3xl mx-auto">{renderSingleReceipt(copyLabel, false)}</div>
       )}
     </div>
   );

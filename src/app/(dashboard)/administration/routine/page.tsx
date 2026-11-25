@@ -471,20 +471,23 @@ export default function RoutinePage() {
             ${renderSignatureBlocks([
                 { title: "Class Teacher" },
                 { title: "Academic In-Charge" },
-                { title: "Principal / Headmaster", showSealCircle: true }
+                { title: "Principal / Headmaster" }
             ])}
 
             ${renderDocFooter({
                 hideDocNo: true,
                 hidePageText: true,
-                website: "Official Institutional Weekly Class Schedule • Valid Without Physical Signature"
+                website: schoolInfo?.website || undefined,
             })}
         `;
 
         const html = wrapInPrintHtml({
             title: `Class_Routine_${viewMode === "class" ? `${selectedClassName}_${selectedSectionName}` : getName(teachers, selectedTeacher)}`,
             body: bodyContent,
-            orientation: "landscape"
+            orientation: "landscape",
+            theme: "minimal",
+            minimalVariant: "landscape",
+            school: schoolInfo,
         });
 
         printHtml(html);

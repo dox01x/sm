@@ -1103,12 +1103,12 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
             { title: "Exam Controller / In-Charge" },
-            { title: "Principal / Headmaster", showSealCircle: true }
+            { title: "Principal / Headmaster" }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `EVAL-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
             timestamp: new Date().toLocaleString(),
-            website: schoolInfo?.website
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyHtml = `
@@ -1165,6 +1165,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const fullHtml = wrapInPrintHtml({
             title: `Remuneration Bill - ${examName}`,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
             body: bodyHtml,
             extraCss: `
                 @media print {
@@ -1221,12 +1224,12 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const sigHtml = renderSignatureBlocks([
             { title: "Examiner / Receiver Sign" },
             { title: "Exam Controller / In-Charge" },
-            { title: "Principal / Headmaster", showSealCircle: true }
+            { title: "Principal / Headmaster" }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `VOUCHER-${teacherData.teacherName.toUpperCase().replace(/\s+/g, '-')}`,
             timestamp: new Date().toLocaleString(),
-            website: schoolInfo?.website
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyHtml = `
@@ -1282,6 +1285,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const fullHtml = wrapInPrintHtml({
             title: `Paper Checking Voucher - ${teacherData.teacherName}`,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
             body: bodyHtml,
         });
         printHtml(fullHtml);
@@ -1344,12 +1350,12 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const sigHtml = renderSignatureBlocks([
             { title: "Distribution Custodian" },
             { title: "Exam Controller" },
-            { title: "Head Teacher / Center Secretary", name: schoolInfo?.principal_name || undefined, showSealCircle: true }
+            { title: "Head Teacher / Center Secretary", name: schoolInfo?.principal_name || undefined }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `DISTRIB-${selectedExam.substring(0, 8).toUpperCase()}`,
             timestamp: new Date().toLocaleString(),
-            website: schoolInfo?.website
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyHtml = `
@@ -1386,6 +1392,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const fullHtml = wrapInPrintHtml({
             title: `${filterTitle} - ${examName}`,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
             body: bodyHtml,
             extraCss: `
                 .pd-doc-subtitle {

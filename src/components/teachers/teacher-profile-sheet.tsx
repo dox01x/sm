@@ -849,7 +849,7 @@ export function TeacherProfileSheet({
             .join("");
 
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("Teacher Student Performance Report", `Evaluation Scope: ${examLabel} • Academic Year: ${academicYear}`);
+        const titleHtml = renderDocTitle("Teacher Student Performance Report", `${examLabel} • Session ${academicYear}`);
 
         const metaTableHtml = `
             <table class="pd-table" style="margin-bottom: 4mm;">
@@ -913,12 +913,12 @@ export function TeacherProfileSheet({
         const sigsHtml = renderSignatureBlocks([
             { title: "Subject Teacher" },
             { title: "Exam Controller" },
-            { title: "Head of Institution / Principal", showSealCircle: true },
+            { title: "Head of Institution / Principal" },
         ]);
 
         const footerHtml = renderDocFooter({
             docNo: `FacultyPerf-${teacher.id.slice(0, 8)}-${academicYear}`,
-            website: "Official Faculty Academic Performance Audit • Valid Without Physical Signature",
+            website: schoolInfo?.website || undefined,
         });
 
         const bodyContent = `
@@ -935,6 +935,9 @@ export function TeacherProfileSheet({
             title: `Performance_Report_${teacher.name}`,
             body: bodyContent,
             orientation: "portrait",
+            theme: "minimal",
+            minimalVariant: "flow",
+            school: schoolInfo,
         });
 
         printHtml(html);
@@ -949,7 +952,7 @@ export function TeacherProfileSheet({
                         Faculty profile, weekly routine, student performance, leave, and payroll history.
                     </DrawerDescription>
                 </DrawerHeader>
-                <DrawerBody className="space-y-6">
+                <DrawerBody className="space-y-6 min-w-0 overflow-x-hidden">
                     {loading && !teacher ? (
                         <div className="flex flex-col items-center justify-center py-20 text-sm text-text-muted gap-2.5">
                             <Loader2 className="animate-spin h-5 w-5 text-primary" />
@@ -959,8 +962,8 @@ export function TeacherProfileSheet({
                         <>
                             {/* Header Summary Card */}
                             <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 sm:p-5">
-                                <div className="flex items-start justify-between gap-4 flex-wrap">
-                                    <div className="flex items-center gap-3.5 min-w-0">
+                                <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
+                                    <div className="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
                                         <div className="size-12 sm:size-14 rounded-xl flex items-center justify-center text-lg sm:text-xl font-semibold bg-[var(--primary-tint)] text-primary border border-primary/20 shrink-0">
                                             {teacher?.name?.charAt(0)?.toUpperCase() || "T"}
                                         </div>
@@ -974,7 +977,7 @@ export function TeacherProfileSheet({
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2 flex-wrap">
+                                    <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                                         <Button
                                             size="sm"
                                             variant="outline"
@@ -1011,7 +1014,7 @@ export function TeacherProfileSheet({
                                 </div>
                             </div>
 
-                            <Tabs defaultValue="overview" className="space-y-4">
+                            <Tabs defaultValue="overview" className="space-y-4 min-w-0 w-full">
                                 <TabsList className="w-full justify-start overflow-x-auto no-scrollbar">
                                     <TabsTrigger value="overview">Overview</TabsTrigger>
                                     <TabsTrigger value="routine">Class Routine</TabsTrigger>
@@ -1021,59 +1024,59 @@ export function TeacherProfileSheet({
                                     <TabsTrigger value="actions">Actions</TabsTrigger>
                                 </TabsList>
 
-                                <TabsContent value="overview" className="space-y-4">
-                                    <Card>
+                                <TabsContent value="overview" className="space-y-4 min-w-0">
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Contact &amp; Responsibilities</CardTitle></CardHeader>
-                                        <CardContent className="grid sm:grid-cols-2 gap-4 text-sm">
-                                            <div>
+                                        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                            <div className="min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Phone</p>
-                                                <p className="font-medium text-foreground tabular-nums">{teacher?.phone || "—"}</p>
+                                                <p className="font-medium text-foreground tabular-nums break-words">{teacher?.phone || "—"}</p>
                                             </div>
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Email</p>
                                                 <p className="font-medium text-foreground break-all">{teacher?.email || "—"}</p>
                                             </div>
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Designation</p>
-                                                <p className="font-medium text-foreground">{teacher?.designation || "—"}</p>
+                                                <p className="font-medium text-foreground break-words">{teacher?.designation || "—"}</p>
                                             </div>
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Subject Specialty</p>
-                                                <p className="font-medium text-foreground">{teacher?.subject_specialty || "—"}</p>
+                                                <p className="font-medium text-foreground break-words">{teacher?.subject_specialty || "—"}</p>
                                             </div>
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Proxy Classes Taken</p>
                                                 <p className="font-medium text-foreground tabular-nums">{teacher?.proxy_count || 0}</p>
                                             </div>
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Routine Entries</p>
                                                 <p className="font-medium text-foreground tabular-nums">{routineRows.length}</p>
                                             </div>
-                                            <div className="sm:col-span-2 pt-3 border-t border-border">
+                                            <div className="sm:col-span-2 pt-3 border-t border-border min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1 flex items-center gap-1">
                                                     <MapPin size={12} className="text-primary" /> Full Address
                                                 </p>
-                                                <p className="font-medium text-foreground leading-relaxed">{teacher?.address || "No address provided"}</p>
+                                                <p className="font-medium text-foreground leading-relaxed break-words">{teacher?.address || "No address provided"}</p>
                                             </div>
                                         </CardContent>
                                     </Card>
                                 </TabsContent>
 
-                                <TabsContent value="routine" className="space-y-4">
-                                    <Card>
+                                <TabsContent value="routine" className="space-y-4 min-w-0">
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Weekly Timetable</CardTitle></CardHeader>
-                                        <CardContent className="grid sm:grid-cols-2 gap-3.5">
+                                        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                             {days.map((day) => (
-                                                <div key={day} className="rounded-xl border border-border bg-surface-sunken/60 p-3.5">
+                                                <div key={day} className="rounded-xl border border-border bg-surface-sunken/60 p-3.5 min-w-0">
                                                     <p className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2.5">{day}</p>
                                                     {timetable[day]?.length ? timetable[day].map((r) => (
-                                                        <div key={r.id} className="rounded-lg border border-border/80 bg-card p-3 mb-2 last:mb-0 text-sm flex flex-col gap-1">
+                                                        <div key={r.id} className="rounded-lg border border-border/80 bg-card p-3 mb-2 last:mb-0 text-sm flex flex-col gap-1 min-w-0">
                                                             <p className="font-semibold text-foreground tabular-nums text-[13px]">{r.start_time} – {r.end_time}</p>
-                                                            <div className="flex justify-between items-center gap-2 text-xs">
-                                                                <span className="text-text-muted font-medium truncate">{r.classes?.name} / {r.sections?.name}</span>
-                                                                <Badge variant="neutral" className="text-[11px] shrink-0">{r.subjects?.name}</Badge>
+                                                            <div className="flex flex-wrap justify-between items-center gap-2 text-xs min-w-0">
+                                                                <span className="text-text-muted font-medium min-w-0 truncate">{r.classes?.name} / {r.sections?.name}</span>
+                                                                <Badge variant="neutral" className="text-[11px] max-w-full truncate">{r.subjects?.name}</Badge>
                                                             </div>
-                                                            {r.rooms?.name && <p className="text-[11px] uppercase text-text-muted mt-0.5">Room {r.rooms.name}</p>}
+                                                            {r.rooms?.name && <p className="text-[11px] uppercase text-text-muted mt-0.5 truncate">Room {r.rooms.name}</p>}
                                                         </div>
                                                     )) : <p className="text-xs text-text-muted py-1">No classes scheduled.</p>}
                                                 </div>
@@ -1082,8 +1085,8 @@ export function TeacherProfileSheet({
                                     </Card>
                                 </TabsContent>
 
-                                <TabsContent value="attendance" className="space-y-4">
-                                    <Card>
+                                <TabsContent value="attendance" className="space-y-4 min-w-0">
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Leave Records</CardTitle></CardHeader>
                                         <CardContent className="space-y-2.5">
                                             {leaveRows.length === 0 ? (
@@ -1094,7 +1097,7 @@ export function TeacherProfileSheet({
                                                 />
                                             ) : (
                                                 leaveRows.map((l) => (
-                                                    <div key={l.id} className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0">
+                                                    <div key={l.id} className="flex items-center justify-between gap-3 flex-wrap border-b border-border pb-3 last:border-0 last:pb-0">
                                                         <div className="flex flex-col gap-0.5 min-w-0">
                                                             <p className="text-sm font-semibold text-foreground tabular-nums">{l.start_date} to {l.end_date}</p>
                                                             <p className="text-xs text-text-muted truncate">{l.reason || "—"}</p>
@@ -1117,7 +1120,7 @@ export function TeacherProfileSheet({
                                             )}
                                         </CardContent>
                                     </Card>
-                                    <Card>
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Proxy Class Log</CardTitle></CardHeader>
                                         <CardContent className="space-y-2.5">
                                             {proxyRows.length === 0 ? (
@@ -1128,7 +1131,7 @@ export function TeacherProfileSheet({
                                                 />
                                             ) : (
                                                 proxyRows.map((p) => (
-                                                    <div key={p.id} className="flex items-center justify-between border-b border-border pb-3 text-sm last:border-0 last:pb-0">
+                                                    <div key={p.id} className="flex items-center justify-between gap-2 flex-wrap border-b border-border pb-3 text-sm last:border-0 last:pb-0">
                                                         <span className="font-semibold text-foreground tabular-nums">{p.assignment_date}</span>
                                                         <Badge variant="neutral" className="font-mono text-[11px]">
                                                             Routine: {p.routine_id ? p.routine_id.slice(0, 8) : "—"}
@@ -1141,14 +1144,14 @@ export function TeacherProfileSheet({
                                 </TabsContent>
 
                                 {/* Student Performance Tab */}
-                                <TabsContent value="performance" className="space-y-4">
+                                <TabsContent value="performance" className="space-y-4 min-w-0">
                                     {/* Exam Filter & Print Action */}
                                     <div className="flex items-center justify-between gap-3 flex-wrap">
-                                        <div className="flex items-center gap-2.5 flex-wrap">
-                                            <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
+                                            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                                                 <Label className="text-xs font-medium text-text-muted whitespace-nowrap">Filter by Exam:</Label>
                                                 <Select value={selectedExamId} onValueChange={setSelectedExamId}>
-                                                    <SelectTrigger className="w-[190px] h-9">
+                                                    <SelectTrigger className="w-full sm:w-[190px] h-9">
                                                         <SelectValue placeholder="Choose Exam" />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -1226,7 +1229,7 @@ export function TeacherProfileSheet({
                                             </StatCardGroup>
 
                                             {/* Per-Subject Breakdown */}
-                                            <Card>
+                                            <Card className="min-w-0 overflow-hidden">
                                                 <CardHeader>
                                                     <CardTitle className="text-sm flex items-center gap-2">
                                                         <BarChart3 size={16} strokeWidth={1.6} className="text-text-muted" />
@@ -1235,11 +1238,11 @@ export function TeacherProfileSheet({
                                                 </CardHeader>
                                                 <CardContent className="space-y-3.5">
                                                     {subjectPerformance.map((perf, idx) => (
-                                                        <div key={idx} className="rounded-xl border border-border bg-surface-sunken/50 p-4">
-                                                            <div className="flex items-center justify-between gap-2 mb-3">
+                                                        <div key={idx} className="rounded-xl border border-border bg-surface-sunken/50 p-4 min-w-0">
+                                                            <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
                                                                 <div className="min-w-0">
                                                                     <p className="font-semibold text-foreground truncate">{perf.subjectName}</p>
-                                                                    <p className="text-xs text-text-muted font-medium">{perf.className} / {perf.sectionName}</p>
+                                                                    <p className="text-xs text-text-muted font-medium truncate">{perf.className} / {perf.sectionName}</p>
                                                                 </div>
                                                                 <Badge variant="neutral" className="text-xs shrink-0">
                                                                     {perf.totalStudents} students
@@ -1254,7 +1257,7 @@ export function TeacherProfileSheet({
                                                                 />
                                                             </div>
 
-                                                            <div className="grid grid-cols-4 gap-3 text-center text-sm">
+                                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
                                                                 <div>
                                                                     <p className="text-xs text-text-muted font-medium">Passed</p>
                                                                     <p className="font-semibold text-[var(--success-text)] tabular-nums">{perf.passedCount}</p>
@@ -1280,29 +1283,29 @@ export function TeacherProfileSheet({
                                     )}
                                 </TabsContent>
 
-                                <TabsContent value="payroll" className="space-y-4">
-                                    <Card>
+                                <TabsContent value="payroll" className="space-y-4 min-w-0">
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Current Salary Structure</CardTitle></CardHeader>
-                                        <CardContent className="grid sm:grid-cols-2 gap-3.5">
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
                                                 <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Basic Salary</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-foreground tabular-nums">{formatTaka(salaryNumbers.basic)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
                                                 <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Estimated Net</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-primary tabular-nums">{formatTaka(salaryNumbers.net)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
                                                 <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Allowances</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-[var(--success-text)] tabular-nums">{formatTaka(salaryNumbers.allowances)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4">
+                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
                                                 <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Deductions</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] tabular-nums">{formatTaka(salaryNumbers.deductions)}</p>
                                             </div>
                                         </CardContent>
                                     </Card>
-                                    <Card>
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Recent Payments</CardTitle></CardHeader>
                                         <CardContent className="space-y-3">
                                             {salaryPayments.length === 0 ? (
@@ -1313,13 +1316,13 @@ export function TeacherProfileSheet({
                                                 />
                                             ) : (
                                                 salaryPayments.map((s) => (
-                                                    <div key={s.id} className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0 text-sm">
+                                                    <div key={s.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0 text-sm">
                                                         <div className="flex flex-col gap-0.5 min-w-0">
-                                                            <p className="font-semibold text-foreground">{getMonthName(s.month) || s.month} {s.year}</p>
+                                                            <p className="font-semibold text-foreground truncate">{getMonthName(s.month) || s.month} {s.year}</p>
                                                             <p className="text-xs font-mono text-text-muted truncate">{s.slip_number}</p>
                                                         </div>
-                                                        <div className="flex items-center gap-3 shrink-0">
-                                                            <div className="text-right flex flex-col gap-0.5">
+                                                        <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap w-full sm:w-auto">
+                                                            <div className="text-left sm:text-right flex flex-col gap-0.5">
                                                                 <p className="font-semibold text-foreground tabular-nums">{formatTaka(s.net_salary || 0)}</p>
                                                                 <p className="text-[11px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
                                                             </div>
@@ -1343,16 +1346,16 @@ export function TeacherProfileSheet({
                                     </Card>
                                 </TabsContent>
 
-                                <TabsContent value="actions" className="space-y-4">
-                                    <Card>
+                                <TabsContent value="actions" className="space-y-4 min-w-0">
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Update Profile</CardTitle></CardHeader>
                                         <CardContent className="space-y-4">
-                                            <div className="grid sm:grid-cols-2 gap-4">
-                                                <div className="space-y-1.5"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
-                                                <div className="space-y-1.5"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
-                                                <div className="space-y-1.5"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
-                                                <div className="space-y-1.5"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
-                                                <div className="space-y-1.5 sm:col-span-2"><Label>Subject Specialty</Label><Input value={actionForm.subject_specialty} onChange={(e) => setActionForm((p) => ({ ...p, subject_specialty: e.target.value }))} /></div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div className="space-y-1.5 min-w-0"><Label>Name</Label><Input value={actionForm.name} onChange={(e) => setActionForm((p) => ({ ...p, name: e.target.value }))} /></div>
+                                                <div className="space-y-1.5 min-w-0"><Label>Phone</Label><Input value={actionForm.phone} onChange={(e) => setActionForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+                                                <div className="space-y-1.5 min-w-0"><Label>Email</Label><Input value={actionForm.email} onChange={(e) => setActionForm((p) => ({ ...p, email: e.target.value }))} /></div>
+                                                <div className="space-y-1.5 min-w-0"><Label>Designation</Label><Input value={actionForm.designation} onChange={(e) => setActionForm((p) => ({ ...p, designation: e.target.value }))} /></div>
+                                                <div className="space-y-1.5 sm:col-span-2 min-w-0"><Label>Subject Specialty</Label><Input value={actionForm.subject_specialty} onChange={(e) => setActionForm((p) => ({ ...p, subject_specialty: e.target.value }))} /></div>
                                             </div>
 
                                             {/* Structured Address Picker */}
@@ -1368,9 +1371,9 @@ export function TeacherProfileSheet({
                                             </div>
                                         </CardContent>
                                     </Card>
-                                    <Card>
+                                    <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">System Access</CardTitle></CardHeader>
-                                        <CardContent className="flex gap-2">
+                                        <CardContent className="flex flex-wrap gap-2">
                                             <Button variant="outline" asChild>
                                                 <Link href="/settings/users">
                                                     <Shield className="h-4 w-4 mr-2" strokeWidth={1.6} />Manage Access Controls
@@ -1378,9 +1381,9 @@ export function TeacherProfileSheet({
                                             </Button>
                                         </CardContent>
                                     </Card>
-                                    <Card className="border-[var(--danger-border)] bg-[var(--danger-bg)]/50">
+                                    <Card className="border-[var(--danger-border)] bg-card min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm text-[var(--danger-text)]">Danger Zone</CardTitle></CardHeader>
-                                        <CardContent className="flex gap-2">
+                                        <CardContent className="flex flex-wrap gap-2">
                                             <Button variant="destructive" onClick={() => teacher && onRequestDelete?.(teacher)}>
                                                 <Trash2 className="h-4 w-4 mr-2" strokeWidth={1.6} />Delete Teacher
                                             </Button>

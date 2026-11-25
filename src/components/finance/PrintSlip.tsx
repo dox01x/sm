@@ -7,8 +7,8 @@ import {
   formatInstitutionContactLine,
   formatPaymentMethodLabel,
   renderDocFooter,
+  renderMinimalGeometricPatternSvg,
   renderQrSvg,
-  renderWatermark,
 } from '@/lib/print-document-builder';
 
 interface PrintSlipProps {
@@ -29,8 +29,12 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
 
   return (
     <div className={`salary-slip-root [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#CBD5E1] [--p-border:#CBD5E1] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}>
-      <div className="relative pd-page p-4 bg-[var(--p-paper)] border border-[var(--p-border)] max-w-3xl mx-auto text-[var(--p-ink)] leading-normal select-text">
-        <div dangerouslySetInnerHTML={{ __html: renderWatermark(school) }} />
+      <div className="relative pd-minimal-surface bg-[var(--p-paper)] pd-page max-w-3xl mx-auto p-6 text-[var(--p-ink)] leading-normal select-text overflow-hidden">
+        <div
+          dangerouslySetInnerHTML={{
+            __html: renderMinimalGeometricPatternSvg({ variant: 'document', local: true }),
+          }}
+        />
 
         <div className="pd-doc-content">
           {/* Standardized Institutional Letterhead */}
@@ -52,33 +56,33 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         {/* Title */}
         <div className="pd-title-wrap">
           <h2 className="pd-doc-title">Salary Payslip</h2>
-          <p className="pd-doc-subtitle">Staff Remuneration & Payroll Settlement Voucher</p>
+          <p className="pd-doc-subtitle">{data.month_name} {data.year}</p>
         </div>
 
-        {/* Metadata Row: Slip No & Pay Period */}
+        {/* Metadata Row: Slip No & Date */}
         <div className="pd-meta-row">
           <div>
             <span>Slip No:</span>{' '}
             <strong className="pd-mono">{data.slip_number}</strong>
           </div>
           <div>
-            <span>Pay Period:</span>{' '}
-            <strong>{data.month_name} {data.year}</strong>
+            <span>Date:</span>{' '}
+            <strong>{formattedDate}</strong>
           </div>
         </div>
 
-        {/* Employee Metadata Grid */}
-        <div className="pd-info-grid pd-info-grid-3 mb-3 bg-[var(--p-fill)] border border-[var(--p-hair)] p-2.5 rounded-xs">
+        {/* Employee Metadata Strip */}
+        <div className="pd-info-grid pd-info-grid-3 pd-minimal-strip mb-3">
           <div className="pd-info-item">
             <span className="pd-info-label">Employee Name</span>
             <span className="pd-info-value">{data.staff.name}</span>
           </div>
           <div className="pd-info-item">
-            <span className="pd-info-label">Designation / Role</span>
+            <span className="pd-info-label">Designation</span>
             <span className="pd-info-value">{data.staff.designation || 'Staff'}</span>
           </div>
           <div className="pd-info-item">
-            <span className="pd-info-label">Contact Phone</span>
+            <span className="pd-info-label">Phone</span>
             <span className="pd-info-value pd-num">{data.staff.phone || 'N/A'}</span>
           </div>
           <div className="pd-info-item">
@@ -91,11 +95,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
           </div>
           <div className="pd-info-item">
             <span className="pd-info-label">Status</span>
-            <span className="pd-info-value">
-              <span className="pd-status-stamp pd-status-stamp--paid text-[9px] px-1.5 py-0">
-                PAID &amp; SETTLED
-              </span>
-            </span>
+            <span className="pd-info-value text-[#166534]">PAID</span>
           </div>
         </div>
 
@@ -104,7 +104,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         <table className="pd-table mb-0">
           <thead>
             <tr>
-              <th>Salary Breakdown &amp; Description</th>
+              <th>Description</th>
               <th className="pd-text-right w-36">Amount (BDT)</th>
             </tr>
           </thead>
@@ -117,7 +117,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
               <>
                 <tr className="pd-total-row">
                   <td colSpan={2} className="text-[10px] uppercase font-bold tracking-wider text-[var(--p-ink-2)]">
-                    Allowances &amp; Benefits
+                    Allowances
                   </td>
                 </tr>
                 {data.allowances.map((a, i) => (
@@ -161,7 +161,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
               </div>
             )}
             <div className="pd-summary-row pd-amount-paid">
-              <span>Net Take-Home Pay</span>
+              <span>Net Pay</span>
               <span className="pd-num font-extrabold">{formatTaka(data.net_salary)}</span>
             </div>
           </div>
@@ -169,7 +169,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
 
         {/* Amount in Words */}
         <div className="pd-words-box mb-3">
-          <div className="pd-words-label">Net Amount in Words</div>
+          <div className="pd-words-label">Amount in Words</div>
           <div className="pd-words-text pd-sans">{amountInWords(data.net_salary)}</div>
         </div>
 
@@ -192,9 +192,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
                 </div>
               </div>
               <div className="pd-sig-block">
-                <div className="pd-sig-space flex items-end justify-center pb-1">
-                  <div className="pd-seal-circle">Official<br />Seal</div>
-                </div>
+                <div className="pd-sig-space" />
                 <div className="pd-sig-line">
                   <div className="pd-sig-title">Head Teacher / Principal</div>
                   {school.principal_name && (
@@ -209,8 +207,8 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         <div
           dangerouslySetInnerHTML={{
             __html: renderDocFooter({
-              docNo: `Payslip: ${data.slip_number}`,
-              website: school.website || 'Official Payroll Disbursal Voucher',
+              docNo: data.slip_number,
+              website: school.website || undefined,
             }),
           }}
         />

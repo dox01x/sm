@@ -467,7 +467,7 @@ export default function ExamSchedulePage() {
                 return `<li style="font-size: 8.5pt; color: var(--p-ink-2); margin-bottom: 1mm;"><span style="color: var(--p-ink);">${idx + 1}.</span> <span style="${style}">${escapeHtml(inst.text)}</span></li>`;
             }).join("");
             instructionsHtml = `
-                <div style="margin-top: 4mm; border: 0.5pt solid var(--p-hair); background: #fafafa; padding: 2.5mm 4mm; border-radius: 2px;">
+                <div style="margin-top: 4mm; border-top: 0.5pt solid var(--p-hair); padding-top: 2.5mm; background: transparent;">
                     <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink); margin-bottom: 1.5mm;">
                         Candidate Instructions
                     </div>
@@ -500,19 +500,22 @@ export default function ExamSchedulePage() {
             ${renderSignatureBlocks([
                 { title: "Exam Controller" },
                 { title: "Academic In-Charge" },
-                { title: "Principal / Headmaster", showSealCircle: true }
+                { title: "Principal / Headmaster" }
             ])}
 
             ${renderDocFooter({
                 docNo: `ExamSchedule-${examName?.replace(/\s+/g, "_") || "General"}`,
-                website: "Official Institutional Examination Schedule • Valid Without Physical Signature"
+                website: schoolInfo?.website || undefined,
             })}
         `;
 
         const html = wrapInPrintHtml({
             title: `Exam_Schedule_${examName?.replace(/\s+/g, "_")}`,
             body: bodyContent,
-            orientation: "landscape"
+            orientation: "landscape",
+            theme: "minimal",
+            minimalVariant: "landscape",
+            school: schoolInfo,
         });
 
         printHtml(html);

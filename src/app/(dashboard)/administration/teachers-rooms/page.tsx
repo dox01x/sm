@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, Plus, Search, Pencil, Trash2, Phone, Mail } from "lucide-react";
+import { Users, Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { AddressPicker } from "@/components/common/address-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -194,7 +194,7 @@ export default function TeachersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       <PageHeader
         icon={Users}
         title="Faculty & Teachers"
@@ -244,7 +244,7 @@ export default function TeachersPage() {
           </CardContent>
         </Card>
       ) : (
-        <Card className="rounded-lg border border-border overflow-hidden">
+        <Card className="rounded-lg border border-border overflow-hidden min-w-0">
           <CardHeader className="py-3 px-4 border-b border-border/60">
             <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
               <Users
@@ -256,73 +256,42 @@ export default function TeachersPage() {
             </CardTitle>
           </CardHeader>
 
-          <CardContent className="p-0">
-            {/* Mobile Stacked Card Layout (< 768px) */}
-            <div className="md:hidden divide-y divide-border">
+          <CardContent className="p-0 min-w-0">
+            {/* Mobile Item Cards (< 768px) — matches Student mobile row pattern */}
+            <div className="md:hidden divide-y divide-border min-w-0">
               {filteredTeachers.map((t) => (
-                <div key={t.id} className="p-4 space-y-3 bg-card">
-                  <button
-                    type="button"
-                    onClick={() => {
+                <div
+                  key={t.id}
+                  role="button"
+                  tabIndex={0}
+                  onMouseEnter={() => prefetchTeacherProfile(t.id)}
+                  onClick={() => {
+                    setSelectedTeacherId(t.id);
+                    setProfileDialogOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
                       setSelectedTeacherId(t.id);
                       setProfileDialogOpen(true);
-                    }}
-                    className="w-full text-left flex items-start gap-3 cursor-pointer"
-                  >
-                    <div className="size-10 rounded-[var(--r-md)] bg-[var(--primary-tint)] text-primary border border-primary/20 flex items-center justify-center font-semibold text-sm shrink-0">
-                      {(t.name || "T").charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-sm text-foreground truncate">
-                        {t.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate mt-0.5">
-                        {[t.designation, t.subject_specialty]
-                          .filter(Boolean)
-                          .join(" · ") || "Faculty Member"}
-                      </p>
-                    </div>
-                  </button>
-
-                  {(t.phone || t.email) && (
-                    <div className="grid grid-cols-1 gap-1.5 text-xs text-muted-foreground pl-[52px]">
-                      {t.phone && (
-                        <div className="flex items-center gap-2 tabular-nums">
-                          <Phone className="size-3.5 shrink-0 text-text-muted" />
-                          <span className="truncate">{t.phone}</span>
-                        </div>
-                      )}
-                      {t.email && (
-                        <div className="flex items-center gap-2">
-                          <Mail className="size-3.5 shrink-0 text-text-muted" />
-                          <span className="truncate">{t.email}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-[44px] w-full text-xs gap-1.5"
-                      onClick={() => openEditTeacher(t)}
-                      aria-label={`Edit ${t.name}`}
-                    >
-                      <Pencil className="size-3.5" strokeWidth={1.75} />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-[44px] w-full text-xs gap-1.5 text-destructive border-[var(--danger-border)] hover:bg-[var(--danger-bg)] hover:text-destructive"
-                      onClick={() => requestDeleteTeacher(t)}
-                      aria-label={`Delete ${t.name}`}
-                    >
-                      <Trash2 className="size-3.5" strokeWidth={1.75} />
-                      Delete
-                    </Button>
+                    }
+                  }}
+                  className="group flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors duration-150"
+                >
+                  <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
+                    {(t.name || "T").charAt(0).toUpperCase()}
                   </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-base text-foreground group-hover:text-primary transition-colors truncate">
+                      {t.name}
+                    </p>
+                    <p className="text-sm text-muted-foreground truncate">
+                      {[t.designation || "Teacher", t.phone].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <span className="text-xs text-muted-foreground shrink-0 max-w-[110px] truncate">
+                    {t.subject_specialty || "Faculty"}
+                  </span>
                 </div>
               ))}
             </div>
@@ -434,13 +403,13 @@ export default function TeachersPage() {
 
       {/* Teacher Dialog */}
       <Dialog open={teacherDialogOpen} onOpenChange={setTeacherDialogOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+        <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-lg sm:text-xl font-bold">
               {teacherForm.id ? "Edit" : "Add"} Teacher
             </DialogTitle>
           </DialogHeader>
-          <div className="grid gap-4 py-2">
+          <div className="grid gap-4 py-2 min-w-0">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>Name *</Label>

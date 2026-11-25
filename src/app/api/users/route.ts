@@ -53,6 +53,23 @@ async function requireSuperAdmin(): Promise<{ error: string; status: number } | 
   return { user, supabase };
 }
 
+/** Helper: initialize Supabase admin client with a clear 503 if server credentials are missing */
+function getAdminClient():
+  | { admin: ReturnType<typeof createAdminClient> }
+  | { response: NextResponse } {
+  try {
+    return { admin: createAdminClient() };
+  } catch (err) {
+    console.error("[Users API] Admin client initialization failed:", err);
+    return {
+      response: NextResponse.json(
+        { error: "User management is unavailable: server admin credentials are not configured." },
+        { status: 503 }
+      ),
+    };
+  }
+}
+
 /**
  * GET /api/users — list all users with profiles
  */
@@ -60,7 +77,9 @@ export async function GET() {
   const check = await requireSuperAdmin();
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
 
-  const admin = createAdminClient();
+  const adminResult = getAdminClient();
+  if ("response" in adminResult) return adminResult.response;
+  const { admin } = adminResult;
 
   // Paginate auth users so >1,000 accounts are never silently truncated
   const users: User[] = [];
@@ -169,7 +188,9 @@ export async function POST(request: Request) {
   }
 
   const { email, password, role, full_name, assignments } = parsed.data;
-  const admin = createAdminClient();
+  const adminResult = getAdminClient();
+  if ("response" in adminResult) return adminResult.response;
+  const { admin } = adminResult;
 
   // Create auth user
   const { data: newUser, error: createError } = await admin.auth.admin.createUser({
@@ -268,7 +289,9 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Cannot change your own role" }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  const adminResult = getAdminClient();
+  if ("response" in adminResult) return adminResult.response;
+  const { admin } = adminResult;
 
   // Update profile
   const updates: { role?: string; full_name?: string } = {};
@@ -348,7 +371,9 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Cannot delete your own account" }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  const adminResult = getAdminClient();
+  if ("response" in adminResult) return adminResult.response;
+  const { admin } = adminResult;
 
   // Delete auth user (cascade will handle profiles and assignments)
   const { error } = await admin.auth.admin.deleteUser(user_id);
