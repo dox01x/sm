@@ -32,6 +32,13 @@ export const metadata: Metadata = {
   },
   description:
     "Institutional management and ERP platform for academic examinations, marks tabulation, student records, staff payroll, attendance, and fee finance.",
+  icons: {
+    icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico" },
+    ],
+    apple: "/icons/icon.svg",
+  },
   robots: { index: false, follow: false },
   openGraph: {
     title: "School Management",

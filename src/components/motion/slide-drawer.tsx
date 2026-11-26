@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { DURATIONS, EASE_SOFT } from "./tokens";
 
@@ -94,7 +94,7 @@ export function SlideDrawer({
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50">
-          <motion.div
+          <m.div
             key="slide-drawer-backdrop"
             aria-hidden="true"
             initial={prefersReducedMotion ? false : { opacity: 0 }}
@@ -107,7 +107,7 @@ export function SlideDrawer({
               backdropClassName
             )}
           />
-          <motion.aside
+          <m.aside
             key="slide-drawer-panel"
             role="dialog"
             aria-modal="true"
@@ -123,7 +123,7 @@ export function SlideDrawer({
             )}
           >
             {children}
-          </motion.aside>
+          </m.aside>
         </div>
       )}
     </AnimatePresence>

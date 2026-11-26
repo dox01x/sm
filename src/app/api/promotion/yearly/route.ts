@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { formatZodError, yearlyPromotionSchema } from "@/lib/schemas/api";
 
 export const dynamic = "force-dynamic";
@@ -29,12 +29,12 @@ export async function POST(request: Request) {
             const msg = error.message || "";
             if (msg.includes("already completed")) {
                 return NextResponse.json(
-                    { success: false, error: msg },
+                    { success: false, error: "Yearly promotion has already been completed for this academic year." },
                     { status: 409 }
                 );
             }
             return NextResponse.json(
-                { success: false, error: msg || "Promotion failed" },
+                { success: false, error: sanitizeApiError(error, "Promotion failed") },
                 { status: 500 }
             );
         }
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
         });
     } catch (err: unknown) {
         return NextResponse.json(
-            { success: false, error: err instanceof Error ? err.message : "Promotion failed" },
+            { success: false, error: sanitizeApiError(err, "Promotion failed") },
             { status: 500 }
         );
     }

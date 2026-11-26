@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reconcileSinglePayment } from "@/lib/payment/reconciliation";
+import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
+
+const SAFE_ORDER_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
 async function extractCallbackParams(request: Request): Promise<{
   orderId: string | null;
@@ -40,31 +43,54 @@ async function extractCallbackParams(request: Request): Promise<{
 }
 
 async function handleCallback(request: Request) {
-  const url = new URL(request.url);
-  const { orderId, valId, statusParam } = await extractCallbackParams(request);
+  const ip = extractClientIp(request.headers);
+  const rateLimit = await checkDistributedRateLimit({
+    key: `payment_callback:ip:${ip}`,
+    maxAttempts: 30,
+    windowSeconds: 60,
+  });
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "Too many callback requests. Please try again shortly." },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfter || 60) } }
+    );
+  }
 
-  if (orderId) {
+  const url = new URL(request.url);
+  const { orderId, valId } = await extractCallbackParams(request);
+
+  if (orderId && SAFE_ORDER_ID_RE.test(orderId)) {
     // Use admin client after gateway callback so RLS does not block server-to-server
     // reconciliation when the payer returns without a staff Supabase session.
     const supabase = createAdminClient();
+    let verifiedStatus = "pending";
 
     try {
       // Execute authoritative server-to-server reconciliation against the payment gateway
-      await reconcileSinglePayment(supabase, orderId, null, valId);
+      const reconciled = await reconcileSinglePayment(supabase, orderId, null, valId);
+      if (reconciled?.status) {
+        verifiedStatus = reconciled.status.toLowerCase();
+      }
     } catch (e: unknown) {
       console.warn("Callback reconciliation attempt warning:", e);
+      verifiedStatus = "verification_required";
     }
 
-    let redirectPath = `/finance/payments?order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(statusParam)}`;
+    let redirectPath = `/finance/payments?order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(verifiedStatus)}`;
     try {
       const { data: order } = await supabase
         .from("payment_orders")
-        .select("note")
+        .select("note, status")
         .eq("order_id", orderId)
         .maybeSingle();
 
+      if (order?.status && verifiedStatus === "pending") {
+        verifiedStatus = String(order.status).toLowerCase();
+        redirectPath = `/finance/payments?order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(verifiedStatus)}`;
+      }
+
       if ((order?.note || "").toLowerCase().includes("portal")) {
-        redirectPath = `/portal?payment=complete&order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(statusParam)}`;
+        redirectPath = `/portal?payment=complete&order_id=${encodeURIComponent(orderId)}&status=${encodeURIComponent(verifiedStatus)}`;
       }
     } catch {
       // fallback to default redirectPath

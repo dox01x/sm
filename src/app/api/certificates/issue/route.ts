@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { formatZodError } from "@/lib/schemas/api";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,18 @@ export async function POST(request: Request) {
   try {
     const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher"]);
     if (auth instanceof NextResponse) return auth;
+
+    const rateLimit = await checkDistributedRateLimit({
+      key: `cert_issue:user:${auth.user.id}`,
+      maxAttempts: 30,
+      windowSeconds: 60,
+    });
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many certificate requests. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(rateLimit.retryAfter || 60) } }
+      );
+    }
 
     let rawBody: unknown;
     try {

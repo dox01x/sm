@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PenLine, AlertCircle, Upload, RefreshCw, Info, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import { toast } from "sonner";
 
 import MarksSelectors from "./_components/marks-selectors";
@@ -1182,10 +1183,10 @@ export default function MarksPage() {
                             </span>
                         )}
                         {!saving && !autoSaving && hasUnsaved && (
-                            <span className="text-amber-500 font-medium text-xs">(Unsaved)</span>
+                            <span className="text-[var(--warning-text)] font-medium text-xs">(Unsaved)</span>
                         )}
                         {!saving && !autoSaving && !hasUnsaved && hasSavedOnce && loaded && students.length > 0 && (
-                            <span className="text-emerald-500 font-medium text-xs">(Saved)</span>
+                            <span className="text-[var(--success-text)] font-medium text-xs">(Saved)</span>
                         )}
                         {lastSyncTime && (
                             <span className="text-muted-foreground text-xs font-medium">
@@ -1372,6 +1373,14 @@ export default function MarksPage() {
                     </Card>
                 )
             )}
+
+            <SaveChangesBar
+                show={loaded && students.length > 0 && hasUnsaved}
+                saving={saving || autoSaving}
+                label="Unsaved marks"
+                saveLabel="Save Marks"
+                onSave={() => void handleSave(false)}
+            />
         </div>
     );
 }

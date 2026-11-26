@@ -24,6 +24,7 @@ import { deduplicateGradingRules } from "@/lib/class-normalization";
 import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import {
   getCachedClasses,
   getCachedExams,
@@ -31,6 +32,18 @@ import {
   getCachedExamConfigs,
   invalidateMasterCache,
 } from "@/lib/cache/master-data-cache";
+
+const EXAM_TAB_IDS = [
+  "dashboard",
+  "exams",
+  "subjectConfig",
+  "grading",
+  "rooms",
+  "seatPlan",
+  "examDuties",
+  "paperChecking",
+] as const;
+type ExamTabId = (typeof EXAM_TAB_IDS)[number];
 
 function TabPanelSkeleton() {
   return (
@@ -83,7 +96,7 @@ const PaperCheckingTab = dynamic(
 );
 
 export default function ExamsPage() {
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useUrlTab(EXAM_TAB_IDS, "dashboard");
   const [exams, setExams] = useState<Exam[]>([]);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -92,12 +105,14 @@ export default function ExamsPage() {
 
   const supabase = useMemo(() => createClient(), []);
 
-  const fetchAll = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     try {
-      invalidateMasterCache("exams");
-      invalidateMasterCache("gradingRules");
-      invalidateMasterCache("classes");
-      invalidateMasterCache("examConfigs");
+      if (forceRefresh) {
+        invalidateMasterCache("exams");
+        invalidateMasterCache("gradingRules");
+        invalidateMasterCache("classes");
+        invalidateMasterCache("examConfigs");
+      }
       const [examData, gradeData, classData, configData] = await Promise.all([
         getCachedExams(),
         getCachedGradingRules(),
@@ -121,9 +136,11 @@ export default function ExamsPage() {
     }
   }, []);
 
+  const refreshAll = useCallback(() => loadData(true), [loadData]);
+
   useEffect(() => {
-    void fetchAll();
-  }, [fetchAll]);
+    void loadData(false);
+  }, [loadData]);
 
   const examTabs: Tab[] = useMemo(
     () => [
@@ -178,7 +195,7 @@ export default function ExamsPage() {
       <VercelTabs
         tabs={examTabs}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={(t) => setActiveTab(t as ExamTabId)}
         className="mb-6"
       />
 
@@ -187,7 +204,7 @@ export default function ExamsPage() {
           <ExamDashboardTab
             exams={exams}
             loading={loading}
-            onSelectTab={(t) => setActiveTab(t)}
+            onSelectTab={(t) => setActiveTab(t as ExamTabId)}
           />
         )}
 
@@ -196,7 +213,7 @@ export default function ExamsPage() {
             exams={exams}
             loading={loading}
             supabase={supabase}
-            onRefresh={fetchAll}
+            onRefresh={refreshAll}
           />
         )}
 
@@ -206,7 +223,7 @@ export default function ExamsPage() {
             classes={classes}
             examConfigs={examConfigs}
             supabase={supabase}
-            onRefresh={fetchAll}
+            onRefresh={refreshAll}
           />
         )}
 
@@ -215,7 +232,7 @@ export default function ExamsPage() {
             gradingRules={gradingRules}
             loading={loading}
             supabase={supabase}
-            onRefresh={fetchAll}
+            onRefresh={refreshAll}
           />
         )}
 

@@ -1,24 +1,29 @@
 "use client";
 
 import * as React from "react";
-import { MotionConfig } from "framer-motion";
+import { LazyMotion, MotionConfig } from "framer-motion";
 import { DURATIONS, EASE_SOFT } from "./tokens";
 
 export interface MotionProviderProps {
   children: React.ReactNode;
 }
 
+const loadMotionFeatures = () =>
+  import("framer-motion").then((res) => res.domMax);
+
 /**
  * Global Framer Motion configuration wrapper enforcing user reduced-motion
- * preferences and calm default easing across the application.
+ * preferences, lazy-loaded domMax features, and calm default easing.
  */
 export function MotionProvider({ children }: MotionProviderProps) {
   return (
-    <MotionConfig
-      reducedMotion="user"
-      transition={{ ease: EASE_SOFT, duration: DURATIONS.panel }}
-    >
-      {children}
-    </MotionConfig>
+    <LazyMotion features={loadMotionFeatures}>
+      <MotionConfig
+        reducedMotion="user"
+        transition={{ ease: EASE_SOFT, duration: DURATIONS.panel }}
+      >
+        {children}
+      </MotionConfig>
+    </LazyMotion>
   );
 }

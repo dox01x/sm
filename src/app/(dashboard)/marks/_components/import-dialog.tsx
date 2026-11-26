@@ -7,12 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Upload, Download as DownloadSimple, RefreshCw as ArrowsClockwise } from "lucide-react";
 import { toast } from "sonner";
 import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogClose,
-} from "@/components/ui/dialog";
+    Credenza,
+    CredenzaClose,
+    CredenzaContent,
+    CredenzaHeader,
+    CredenzaTitle,
+} from "@/components/ui/credenza";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /** Mark entry shape for import matching */
@@ -133,11 +133,11 @@ const ImportDialog = React.memo(function ImportDialog({
     }, [students, useDetailed, currentSubjectName]);
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="bg-card border-border sm:max-w-[500px]">
-                <DialogHeader>
-                    <DialogTitle>Import Marks</DialogTitle>
-                </DialogHeader>
+        <Credenza open={open} onOpenChange={onOpenChange}>
+            <CredenzaContent className="bg-card border-border sm:max-w-[500px]">
+                <CredenzaHeader>
+                    <CredenzaTitle>Import Marks</CredenzaTitle>
+                </CredenzaHeader>
                 <Tabs defaultValue="csv" className="w-full space-y-4">
                     <TabsList className="w-full justify-start border-b border-border">
                         <TabsTrigger value="csv" className="gap-2">
@@ -207,7 +207,7 @@ const ImportDialog = React.memo(function ImportDialog({
                                                 max={10}
                                                 value={syncIntervalSec}
                                                 onChange={(e) => onSyncIntervalChange(parseInt(e.target.value))}
-                                                className="w-20 h-1 bg-muted rounded-full appearance-none cursor-pointer accent-emerald-500"
+                                                className="w-20 h-1 bg-muted rounded-full appearance-none cursor-pointer accent-[var(--success)]"
                                             />
                                             <span className="text-[10px] text-muted-foreground">
                                                 {syncIntervalSec}s
@@ -215,11 +215,11 @@ const ImportDialog = React.memo(function ImportDialog({
                                         </div>
                                     )}
                                 </div>
-                                <Button variant={autoSyncEnabled ? "secondary" : "outline"} size="sm" className={`h-7 px-2 text-xs rounded-md ${ autoSyncEnabled ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 border-emerald-200" : "" }`} onClick={onToggleAutoSync} >
+                                <Button variant={autoSyncEnabled ? "secondary" : "outline"} size="sm" className={`h-7 px-2 text-xs rounded-md ${ autoSyncEnabled ? "bg-[var(--success-bg)] text-[var(--success-text)] hover:opacity-90 border-[var(--success-border)]" : "" }`} onClick={onToggleAutoSync} >
                                     <ArrowsClockwise
                                         className={`h-3 w-3 mr-1 ${
                                             autoSyncEnabled
-                                                ? "animate-spin text-emerald-600"
+                                                ? "animate-spin text-[var(--success-text)]"
                                                 : "text-muted-foreground"
                                         }`}
                                     />
@@ -230,13 +230,13 @@ const ImportDialog = React.memo(function ImportDialog({
 
                         <div className="flex items-center justify-between pt-2 border-t border-dashed border-border mt-auto">
                             <div className="text-xs text-muted-foreground flex gap-1 items-center">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
                                 need: roll, name, {useDetailed ? "theory, mcq…" : "marks"}
                             </div>
                             <div className="flex gap-2">
-                                <DialogClose asChild>
+                                <CredenzaClose asChild>
                                     <Button variant="ghost" size="sm" className="rounded-md">Cancel</Button>
-                                </DialogClose>
+                                </CredenzaClose>
                                 <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading} className="rounded-md ">
                                     {sheetsLoading ? "…" : "Import Now"}
                                 </Button>
@@ -244,8 +244,8 @@ const ImportDialog = React.memo(function ImportDialog({
                         </div>
                     </TabsContent>
                 </Tabs>
-            </DialogContent>
-        </Dialog>
+            </CredenzaContent>
+        </Credenza>
     );
 });
 

@@ -27,21 +27,7 @@ const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
 });
 import { toast } from "sonner";
 import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, Home, Bus, Building2, Clock, School, FileText, Award, CreditCard, GraduationCap } from "lucide-react";
-import { printHtml } from "@/lib/print-utils";
-import {
-    type SchoolInfo,
-    renderCompactHeader,
-    renderDocTitle,
-    renderSignatureBlocks,
-    renderDocFooter,
-    wrapInPrintHtml,
-    generateAdmitCardHtml,
-    generateStudentIdCardHtml,
-    generateTestimonialHtml,
-    generateTransferCertificateHtml,
-    generateAdmissionFormHtml,
-    generateHonorCertificateHtml,
-} from "@/lib/print-document-builder";
+import type { SchoolInfo } from "@/lib/print-document-builder";
 import {
     DropdownMenu,
 } from "@/components/ui/dropdown-menu";
@@ -813,7 +799,7 @@ export function StudentProfileSheet({
 
     // Elevated Print Academic Performance Report Generator (Dynamic based on selected mode)
     // Elevated Print Academic Performance Report Generator (Dynamic based on selected mode)
-    const handlePrintReport = (mode?: ExamCategory | "all") => {
+    const handlePrintReport = async (mode?: ExamCategory | "all") => {
         if (!student) return;
         const printMode = mode || selectedCategoryTab;
 
@@ -919,6 +905,20 @@ export function StudentProfileSheet({
         const activeTrend = printMode === "all" ? subjectTrend : categorizedSubjectTrends[printMode];
         const subjectHTML = renderSubjectTrendHTML(activeTrend);
 
+        const [
+            {
+                renderCompactHeader,
+                renderDocTitle,
+                renderSignatureBlocks,
+                renderDocFooter,
+                wrapInPrintHtml,
+            },
+            { printHtml },
+        ] = await Promise.all([
+            import("@/lib/print-document-builder"),
+            import("@/lib/print-utils"),
+        ]);
+
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const headerHtml = renderCompactHeader(schoolInfo);
         const titleHtml = renderDocTitle("Student Academic Performance Report", `Session ${academicYear} • ID: ${student.student_id || student.roll}`);
@@ -995,9 +995,13 @@ export function StudentProfileSheet({
         printHtml(html);
     };
 
-    const handlePrintIdCard = () => {
+    const handlePrintIdCard = async () => {
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
+        const [{ generateStudentIdCardHtml }, { printHtml }] = await Promise.all([
+            import("@/lib/print-document-builder"),
+            import("@/lib/print-utils"),
+        ]);
         const html = generateStudentIdCardHtml({
             id: student.id,
             name: student.name,
@@ -1018,14 +1022,18 @@ export function StudentProfileSheet({
     const handlePrintTestimonial = async () => {
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
-        const serialNumber = await issueCertificateSerial({
-            certificateType: "TESTIMONIAL",
-            studentId: student.id,
-            studentName: student.name,
-            studentRoll: student.roll,
-            className: currentClass?.name ?? null,
-            academicYear,
-        });
+        const [serialNumber, { generateTestimonialHtml }, { printHtml }] = await Promise.all([
+            issueCertificateSerial({
+                certificateType: "TESTIMONIAL",
+                studentId: student.id,
+                studentName: student.name,
+                studentRoll: student.roll,
+                className: currentClass?.name ?? null,
+                academicYear,
+            }),
+            import("@/lib/print-document-builder"),
+            import("@/lib/print-utils"),
+        ]);
         const html = generateTestimonialHtml({
             studentName: student.name,
             fatherName: student.father_name || undefined,
@@ -1045,15 +1053,19 @@ export function StudentProfileSheet({
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const duesCleared = financialStats.pendingDue <= 0;
-        const serialNumber = await issueCertificateSerial({
-            certificateType: "TC",
-            studentId: student.id,
-            studentName: student.name,
-            studentRoll: student.roll,
-            className: currentClass?.name ?? null,
-            academicYear,
-            metadata: { duesCleared },
-        });
+        const [serialNumber, { generateTransferCertificateHtml }, { printHtml }] = await Promise.all([
+            issueCertificateSerial({
+                certificateType: "TC",
+                studentId: student.id,
+                studentName: student.name,
+                studentRoll: student.roll,
+                className: currentClass?.name ?? null,
+                academicYear,
+                metadata: { duesCleared },
+            }),
+            import("@/lib/print-document-builder"),
+            import("@/lib/print-utils"),
+        ]);
         const html = generateTransferCertificateHtml({
             studentName: student.name,
             fatherName: student.father_name || undefined,
@@ -1069,8 +1081,12 @@ export function StudentProfileSheet({
         printHtml(html);
     };
 
-    const handlePrintAdmissionForm = () => {
+    const handlePrintAdmissionForm = async () => {
         if (!student) return;
+        const [{ generateAdmissionFormHtml }, { printHtml }] = await Promise.all([
+            import("@/lib/print-document-builder"),
+            import("@/lib/print-utils"),
+        ]);
         const html = generateAdmissionFormHtml({
             formNo: student.student_id ? `ADM-${student.student_id}` : undefined,
             seekingClass: currentClass?.name || undefined,
@@ -1092,15 +1108,19 @@ export function StudentProfileSheet({
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const achievement = `Outstanding Academic Excellence & Exemplary Discipline (GPA: ${currentGpa})`;
-        const serialNumber = await issueCertificateSerial({
-            certificateType: "MERIT",
-            studentId: student.id,
-            studentName: student.name,
-            studentRoll: student.roll,
-            className: currentClass?.name ?? null,
-            academicYear,
-            metadata: { achievement },
-        });
+        const [serialNumber, { generateHonorCertificateHtml }, { printHtml }] = await Promise.all([
+            issueCertificateSerial({
+                certificateType: "MERIT",
+                studentId: student.id,
+                studentName: student.name,
+                studentRoll: student.roll,
+                className: currentClass?.name ?? null,
+                academicYear,
+                metadata: { achievement },
+            }),
+            import("@/lib/print-document-builder"),
+            import("@/lib/print-utils"),
+        ]);
         const html = generateHonorCertificateHtml({
             studentName: student.name,
             className: currentClass?.name || "—",
@@ -1153,6 +1173,10 @@ export function StudentProfileSheet({
             });
         }
 
+        const [{ generateAdmitCardHtml }, { printHtml }] = await Promise.all([
+            import("@/lib/print-document-builder"),
+            import("@/lib/print-utils"),
+        ]);
         const html = generateAdmitCardHtml(
             {
                 examName: latestExam?.name || "Upcoming Examination",

@@ -25,13 +25,13 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Credenza,
+  CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
+  CredenzaHeader,
+  CredenzaTitle,
+} from "@/components/ui/credenza";
 import {
   Select,
   SelectContent,
@@ -44,7 +44,6 @@ import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { createClient } from "@/lib/supabase/client";
 import { getCachedExams, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import type { Exam, SchoolInfo } from "@/lib/database.types";
-import { printHtml } from "@/lib/print-utils";
 import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
 import { issueCertificateSerial } from "@/lib/certificates";
 import { formatDate } from "@/lib/utils";
@@ -280,6 +279,7 @@ export default function StudentDetailPage({
         },
         printSchool
       );
+      const { printHtml } = await import("@/lib/print-utils");
       printHtml(html);
       setAdmitModalOpen(false);
     } catch {
@@ -308,6 +308,7 @@ export default function StudentDetailPage({
       },
       printSchool
     );
+    const { printHtml } = await import("@/lib/print-utils");
     printHtml(html);
   };
 
@@ -340,6 +341,7 @@ export default function StudentDetailPage({
       printSchool,
       serialNumber ? { serialNumber } : undefined
     );
+    const { printHtml } = await import("@/lib/print-utils");
     printHtml(html);
   };
 
@@ -373,6 +375,7 @@ export default function StudentDetailPage({
       printSchool,
       serialNumber ? { serialNumber } : undefined
     );
+    const { printHtml } = await import("@/lib/print-utils");
     printHtml(html);
   };
 
@@ -395,6 +398,7 @@ export default function StudentDetailPage({
       },
       printSchool
     );
+    const { printHtml } = await import("@/lib/print-utils");
     printHtml(html);
   };
 
@@ -423,6 +427,7 @@ export default function StudentDetailPage({
       printSchool,
       serialNumber ? { serialNumber } : undefined
     );
+    const { printHtml } = await import("@/lib/print-utils");
     printHtml(html);
   };
 
@@ -703,15 +708,15 @@ export default function StudentDetailPage({
         </TabsContent>
       </Tabs>
 
-      {/* Admit Card Exam Selector Dialog */}
-      <Dialog open={admitModalOpen} onOpenChange={setAdmitModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Select Examination for Admit Card</DialogTitle>
-            <DialogDescription>
+      {/* Admit Card Exam Selector Dialog (Bottom Sheet on mobile) */}
+      <Credenza open={admitModalOpen} onOpenChange={setAdmitModalOpen}>
+        <CredenzaContent className="sm:max-w-md">
+          <CredenzaHeader>
+            <CredenzaTitle>Select Examination for Admit Card</CredenzaTitle>
+            <CredenzaDescription>
               Choose the examination term to load its official schedule, room numbers, and timings.
-            </DialogDescription>
-          </DialogHeader>
+            </CredenzaDescription>
+          </CredenzaHeader>
           <div className="space-y-2 py-2">
             <Label htmlFor="admit-exam-select">Examination</Label>
             <Select value={selectedAdmitExamId} onValueChange={setSelectedAdmitExamId}>
@@ -727,7 +732,7 @@ export default function StudentDetailPage({
               </SelectContent>
             </Select>
           </div>
-          <DialogFooter className="gap-2">
+          <CredenzaFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => setAdmitModalOpen(false)}>
               Cancel
             </Button>
@@ -740,9 +745,9 @@ export default function StudentDetailPage({
               <Printer className="h-4 w-4" />
               {printingAdmit ? "Preparing..." : "Print Admit Card"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </div>
   );
 }

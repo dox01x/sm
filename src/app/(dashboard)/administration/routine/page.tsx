@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { getDhakaDayIndex } from "@/lib/date-utils";
 import { escapeHtml } from "@/lib/utils";
 import {
     CLASS_COLUMNS,
@@ -20,7 +21,13 @@ import type { RoutineSettings } from "@/types/routine";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+    Credenza,
+    CredenzaContent,
+    CredenzaHeader,
+    CredenzaTitle,
+} from "@/components/ui/credenza";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +107,12 @@ export default function RoutinePage() {
     const [selectedSection, setSelectedSection] = useState("");
     const [selectedTeacher, setSelectedTeacher] = useState("");
     const [viewMode, setViewMode] = useState<ViewMode>("class");
+    const [selectedMobileDay, setSelectedMobileDay] = useState<number>(() => {
+        const sunBased = getDhakaDayIndex(); // 0=Sun..6=Sat
+        if (sunBased === 6) return 0; // Saturday
+        if (sunBased === 5) return 0; // Friday off -> Saturday
+        return sunBased + 1; // Sun->1..Thu->5
+    });
     const [loading, setLoading] = useState(true);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -522,13 +535,13 @@ export default function RoutinePage() {
 
             {/* Conflict Alerts */}
             {globalConflicts.length > 0 && (
-                <div className="rounded-lg border border-red-200 dark:border-red-500/30 bg-destructive/10 dark:bg-destructive/100/10 p-3 no-print mb-3">
+                <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 no-print mb-3">
                     <div className="flex items-start gap-2">
-                        <Warning size={16} strokeWidth={1.5} className=" text-red-500 shrink-0 mt-0.5" />
+                        <Warning size={16} strokeWidth={1.5} className="text-[var(--danger-text)] shrink-0 mt-0.5" />
                         <div>
-                            <p className="text-sm font-medium text-red-800 dark:text-red-300">{globalConflicts.length} Conflict{globalConflicts.length > 1 ? "s" : ""} Detected</p>
+                            <p className="text-sm font-medium text-[var(--danger-text)]">{globalConflicts.length} Conflict{globalConflicts.length > 1 ? "s" : ""} Detected</p>
                             {globalConflicts.slice(0, 3).map((c, i) => (
-                                <p key={i} className="text-xs text-red-700 dark:text-red-400/80 mt-0.5"><span className="font-medium">{c.teacherName}</span> — {c.day}: {c.details}</p>
+                                <p key={i} className="text-xs text-[var(--danger-text)]/90 mt-0.5"><span className="font-medium">{c.teacherName}</span> — {c.day}: {c.details}</p>
                             ))}
                         </div>
                     </div>
@@ -537,13 +550,13 @@ export default function RoutinePage() {
 
             {/* Warning Alerts */}
             {globalWarnings.length > 0 && (
-                <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50/50 dark:bg-amber-500/5 p-3 no-print mb-3">
+                <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 no-print mb-3">
                     <div className="flex items-start gap-2">
-                        <Warning size={16} strokeWidth={1.5} className=" text-amber-600 shrink-0 mt-0.5" />
+                        <Warning size={16} strokeWidth={1.5} className="text-[var(--warning-text)] shrink-0 mt-0.5" />
                         <div>
-                            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{globalWarnings.length} Warning{globalWarnings.length > 1 ? "s" : ""} Detected</p>
+                            <p className="text-sm font-medium text-[var(--warning-text)]">{globalWarnings.length} Warning{globalWarnings.length > 1 ? "s" : ""} Detected</p>
                             {globalWarnings.slice(0, 3).map((w, i) => (
-                                <p key={i} className="text-xs text-amber-700 dark:text-amber-400/80 mt-0.5"><span className="font-medium">{w.teacherName}</span> — {w.day}: {w.details}</p>
+                                <p key={i} className="text-xs text-[var(--warning-text)]/90 mt-0.5"><span className="font-medium">{w.teacherName}</span> — {w.day}: {w.details}</p>
                             ))}
                         </div>
                     </div>
@@ -552,14 +565,24 @@ export default function RoutinePage() {
 
             {/* View Toggle & Filters */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 flex-wrap no-print">
-                <div className="flex items-center rounded-lg border bg-muted/50 p-0.5">
-                    <button onClick={() => setViewMode("class")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${viewMode === "class" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}>
-                        <GridFour className="h-3.5 w-3.5" /> Class View
-                    </button>
-                    <button onClick={() => setViewMode("teacher")} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${viewMode === "teacher" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}>
-                        <Users size={12} strokeWidth={1.5} className=".5 .5" /> Teacher View
-                    </button>
-                </div>
+                <SegmentedControl<ViewMode>
+                    ariaLabel="Routine view mode"
+                    size="sm"
+                    value={viewMode}
+                    onValueChange={setViewMode}
+                    options={[
+                        {
+                            value: "class",
+                            label: "Class View",
+                            icon: <GridFour className="h-3.5 w-3.5" />,
+                        },
+                        {
+                            value: "teacher",
+                            label: "Teacher View",
+                            icon: <Users className="h-3.5 w-3.5" />,
+                        },
+                    ]}
+                />
                 {viewMode === "class" ? (
                     <>
                         <Select value={selectedClass} onValueChange={setSelectedClass}><SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Select Class" /></SelectTrigger><SelectContent>{classes.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}</SelectContent></Select>
@@ -597,7 +620,141 @@ export default function RoutinePage() {
             {/* TABLE GRID */}
             {hasSelection ? (
                 <>
-                <div className="routine-table-wrapper">
+                {/* Mobile Day Switcher + Vertical Period Timeline */}
+                <div className="md:hidden no-print space-y-3">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                        {workingDays.map((dayName, dayIdx) => {
+                            const active = Math.min(selectedMobileDay, workingDays.length - 1) === dayIdx;
+                            const dayCount = periodSlots.reduce((acc, s) => acc + findRoutinesForSlot(dayIdx, s).length, 0);
+                            return (
+                                <button
+                                    key={dayName}
+                                    type="button"
+                                    onClick={() => setSelectedMobileDay(dayIdx)}
+                                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                                        active
+                                            ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                                            : "bg-card text-text-secondary border-border hover:text-foreground"
+                                    }`}
+                                >
+                                    <span>{dayName.slice(0, 3)}</span>
+                                    {dayCount > 0 && (
+                                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono tabular-nums ${active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                                            {dayCount}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    <div className="space-y-2.5">
+                        {(() => {
+                            const activeDay = Math.min(selectedMobileDay, Math.max(0, workingDays.length - 1));
+                            return periodSlots.map((slot) => {
+                                const entries = findRoutinesForSlot(activeDay, slot);
+                                const anyConflict = entries.some((e) => hasConflict(e));
+                                const anyWarning = !anyConflict && entries.some((e) => hasWarning(e));
+
+                                return (
+                                    <div
+                                        key={slot.period}
+                                        className={`rounded-xl border p-3.5 space-y-2.5 bg-card ${
+                                            anyConflict
+                                                ? "border-[var(--danger-border)] bg-[var(--danger-bg)]/40"
+                                                : anyWarning
+                                                  ? "border-[var(--warning-border)] bg-[var(--warning-bg)]/40"
+                                                  : "border-border"
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                                                    Period {slot.period}
+                                                </Badge>
+                                                <span className="text-xs font-mono text-text-muted tabular-nums">
+                                                    {formatTime12(slot.start)} – {formatTime12(slot.end)}
+                                                </span>
+                                            </div>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="xs"
+                                                onClick={() => openCellDialog(activeDay, slot)}
+                                                className="h-8 px-2 text-xs text-primary"
+                                            >
+                                                <Plus className="size-3.5 mr-1" />
+                                                Add
+                                            </Button>
+                                        </div>
+
+                                        {entries.length === 0 ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => openCellDialog(activeDay, slot)}
+                                                className="w-full min-h-[44px] rounded-lg border border-dashed border-border text-xs text-text-muted hover:text-foreground hover:border-border-strong transition-colors cursor-pointer"
+                                            >
+                                                Tap to assign period
+                                            </button>
+                                        ) : (
+                                            <div className="space-y-2">
+                                                {entries.map((entry) => {
+                                                    const teacher = getTeacher(entry.teacher_id);
+                                                    const conflict = hasConflict(entry);
+                                                    const warning = !conflict && hasWarning(entry);
+                                                    return (
+                                                        <div
+                                                            key={entry.id}
+                                                            className="flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-background px-3 py-2.5"
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openCellDialog(activeDay, slot, entry.id)}
+                                                                className="flex-1 text-left min-w-0 cursor-pointer"
+                                                            >
+                                                                <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
+                                                                    {viewMode === "class"
+                                                                        ? getName(allSubjects, entry.subject_id)
+                                                                        : `${getName(classes, entry.class_id)} (${getName(allSections, entry.section_id)})`}
+                                                                    {conflict && <Warning className="size-3.5 text-[var(--danger-text)] shrink-0" />}
+                                                                    {warning && <Warning className="size-3.5 text-[var(--warning-text)] shrink-0" />}
+                                                                </p>
+                                                                <p className="text-xs text-text-muted truncate mt-0.5">
+                                                                    {viewMode === "class"
+                                                                        ? teacher?.name || "Unassigned"
+                                                                        : getName(allSubjects, entry.subject_id)}
+                                                                </p>
+                                                            </button>
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon-xs"
+                                                                aria-label="Delete period"
+                                                                onClick={() =>
+                                                                    setDeleteRoutineConfirm({
+                                                                        open: true,
+                                                                        id: entry.id,
+                                                                        loading: false,
+                                                                    })
+                                                                }
+                                                                className="size-9 text-text-muted hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] shrink-0"
+                                                            >
+                                                                <Trash className="size-4" />
+                                                            </Button>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            });
+                        })()}
+                    </div>
+                </div>
+
+                {/* Desktop Weekly Table Grid */}
+                <div className="hidden md:block print:block routine-table-wrapper">
                     <table className="routine-table">
                         <thead>
                             <tr>
@@ -694,13 +851,13 @@ export default function RoutinePage() {
                             const conflict = globalConflicts.some((c) => c.teacherName === t.name);
                             return (
                                 <button key={t.id} onClick={() => { setViewMode("teacher"); setSelectedTeacher(t.id); }}
-                                    className={`text-left rounded-lg p-3 transition-colors ${conflict ? "bg-destructive/10 dark:bg-destructive/100/10 border border-red-200 hover:bg-red-100" : "bg-accent/50 hover:bg-accent"}`}>
+                                    className={`text-left rounded-lg p-3 transition-colors ${conflict ? "bg-[var(--danger-bg)] border border-[var(--danger-border)] hover:opacity-90" : "bg-accent/50 hover:bg-accent"}`}>
                                     <div className="flex items-center justify-between">
                                         <span className="text-sm font-medium truncate">{t.name}</span>
                                         <Badge variant="secondary" className="text-[10px] ml-2 shrink-0">{count}</Badge>
                                     </div>
                                     <div className="text-[11px] text-muted-foreground mt-0.5">{t.designation || t.subject_specialty || "Teacher"}</div>
-                                    {conflict && (<div className="flex items-center gap-1 mt-1"><Warning size={12} strokeWidth={1.5} className=" text-red-500" /><span className="text-[10px] text-destructive font-medium">Has conflicts</span></div>)}
+                                    {conflict && (<div className="flex items-center gap-1 mt-1"><Warning size={12} strokeWidth={1.5} className="text-[var(--danger-text)]" /><span className="text-[10px] text-[var(--danger-text)] font-medium">Has conflicts</span></div>)}
                                 </button>
                             );
                         })}
@@ -708,17 +865,17 @@ export default function RoutinePage() {
                 </div>
             )}
 
-            {/* Add/PencilSimple Dialog */}
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>{formData.id ? "Edit" : "Add"} — {DAY_NAMES[formData.day_of_week]}, {formatTime12(formData.start_time)} - {formatTime12(formData.end_time)}</DialogTitle>
-                    </DialogHeader>
+            {/* Add/Edit Period Modal (Bottom Sheet on mobile) */}
+            <Credenza open={dialogOpen} onOpenChange={setDialogOpen}>
+                <CredenzaContent className="sm:max-w-md">
+                    <CredenzaHeader>
+                        <CredenzaTitle>{formData.id ? "Edit" : "Add"} — {DAY_NAMES[formData.day_of_week]}, {formatTime12(formData.start_time)} - {formatTime12(formData.end_time)}</CredenzaTitle>
+                    </CredenzaHeader>
                     <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-4 py-2">
                         {conflictWarnings.length > 0 && (
-                            <div className="rounded-lg border border-red-200 dark:border-red-500/30 bg-destructive/10 dark:bg-destructive/100/10 p-3">
-                                <div className="flex items-center gap-1.5 mb-1"><Warning size={16} strokeWidth={1.5} className=" text-red-500" /><span className="text-sm font-medium text-red-700 dark:text-red-400">Conflict Warning</span></div>
-                                {conflictWarnings.map((w, i) => (<p key={i} className="text-xs text-destructive dark:text-red-400/80 mt-0.5">{w}</p>))}
+                            <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3">
+                                <div className="flex items-center gap-1.5 mb-1"><Warning size={16} strokeWidth={1.5} className="text-[var(--danger-text)]" /><span className="text-sm font-medium text-[var(--danger-text)]">Conflict Warning</span></div>
+                                {conflictWarnings.map((w, i) => (<p key={i} className="text-xs text-[var(--danger-text)] mt-0.5">{w}</p>))}
                             </div>
                         )}
 
@@ -758,8 +915,8 @@ export default function RoutinePage() {
                         </div>
                         <Button type="submit" disabled={submitting} className="mt-2">{submitting ? "Saving..." : formData.id ? "Update" : "Add Period"}</Button>
                     </form>
-                </DialogContent>
-            </Dialog>
+                </CredenzaContent>
+            </Credenza>
 
             {/* Styles */}
             <style jsx global>{`

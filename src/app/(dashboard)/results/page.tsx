@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/print-docs.css";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -1054,7 +1055,7 @@ export default function ResultsPage() {
                         <div className="flex items-center justify-between">
                             <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam / Term</Label>
                             {selectedExamObj && (
-                                <span className={`text-[10px] font-medium ${selectedExamObj.is_published ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}>
+                                <span className={`text-[10px] font-medium ${selectedExamObj.is_published ? "text-[var(--success-text)]" : "text-muted-foreground"}`}>
                                     {selectedExamObj.is_published ? "Published" : "Draft"}
                                 </span>
                             )}

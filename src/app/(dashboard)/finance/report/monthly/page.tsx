@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { printHtml } from '@/lib/print-utils';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,19 @@ export default function MonthlyReportPage() {
       <PageHeader
         icon={BarChart2}
         title="Monthly Financial Report"
+        actions={
+          <div className="inline-flex items-center rounded-lg border border-border bg-surface-sunken p-1 gap-0.5 text-xs font-medium">
+            <span className="rounded-md bg-card px-3 py-1.5 text-foreground shadow-xs border border-border/70">
+              Monthly
+            </span>
+            <Link
+              href="/finance/report/yearly"
+              className="rounded-md px-3 py-1.5 text-text-secondary hover:text-foreground transition-colors"
+            >
+              Yearly
+            </Link>
+          </div>
+        }
       />
 
       {/* Funnels */}

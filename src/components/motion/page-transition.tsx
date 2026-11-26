@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import { DURATIONS, EASE_SOFT } from "./tokens";
 
 export interface PageTransitionProps {
@@ -19,7 +19,7 @@ export function PageTransition({ children, className }: PageTransitionProps) {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       key={pathname}
       initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -31,6 +31,6 @@ export function PageTransition({ children, className }: PageTransitionProps) {
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

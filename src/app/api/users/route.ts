@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isDevAuthDisabled, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import {
   createUserSchema,
   deleteUserSchema,
@@ -175,6 +176,18 @@ export async function POST(request: Request) {
   const check = await requireSuperAdmin();
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
 
+  const rl = await checkDistributedRateLimit({
+    key: `users_write:user:${check.user.id}`,
+    maxAttempts: 30,
+    windowSeconds: 60,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many user management requests. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+    );
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();
@@ -270,6 +283,18 @@ export async function PATCH(request: Request) {
   const check = await requireSuperAdmin();
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
 
+  const rl = await checkDistributedRateLimit({
+    key: `users_write:user:${check.user.id}`,
+    maxAttempts: 30,
+    windowSeconds: 60,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many user management requests. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+    );
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();
@@ -351,6 +376,18 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const check = await requireSuperAdmin();
   if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
+
+  const rl = await checkDistributedRateLimit({
+    key: `users_write:user:${check.user.id}`,
+    maxAttempts: 30,
+    windowSeconds: 60,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many user management requests. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+    );
+  }
 
   let rawBody: unknown;
   try {

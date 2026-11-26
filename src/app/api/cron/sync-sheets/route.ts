@@ -3,6 +3,7 @@ import { timingSafeEqual, createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { SHEET_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
 import { isDevAuthDisabled, sanitizeApiError } from "@/lib/api-auth";
 import { getValidatedEnv } from "@/lib/env";
 import type { Database } from "@/lib/database.types";
@@ -151,14 +152,17 @@ async function syncSingleSheetConfig(
             return {
                 config_id: config.id,
                 success: false,
-                error: `Database upsert error: ${error.message}`,
+                error: sanitizeApiError(error, "Database upsert failed"),
             };
         }
 
         return { config_id: config.id, success: true, count: toUpsert.length };
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal error";
-        return { config_id: config.id, success: false, error: message };
+        return {
+            config_id: config.id,
+            success: false,
+            error: sanitizeApiError(err, "Sheet sync failed"),
+        };
     }
 }
 
@@ -214,7 +218,7 @@ export async function GET(req: NextRequest) {
         // Fetch all student sheet configurations
         const { data: rawConfigs, error: configError } = await supabase
             .from("sheet_configs")
-            .select("*")
+            .select(SHEET_CONFIG_COLUMNS)
             .eq("type", "students");
 
         if (configError) {
@@ -260,9 +264,11 @@ export async function GET(req: NextRequest) {
                         totalUpserted += item.count;
                     }
                 } else {
-                    const message =
-                        outcome.reason instanceof Error ? outcome.reason.message : "Internal error";
-                    syncResults.push({ config_id: config.id, success: false, error: message });
+                    syncResults.push({
+                        config_id: config.id,
+                        success: false,
+                        error: sanitizeApiError(outcome.reason, "Sheet sync failed"),
+                    });
                 }
             });
         }

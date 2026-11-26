@@ -43,6 +43,14 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Credenza,
+  CredenzaContent,
+  CredenzaHeader,
+  CredenzaTitle,
+  CredenzaDescription,
+  CredenzaFooter,
+} from "@/components/ui/credenza";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
@@ -709,19 +717,19 @@ export default function PaymentsPage() {
       </Dialog>
 
       {/* Voiding / Refund Confirmation Dialog */}
-      <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
-        <DialogContent className="max-w-md p-6 border-border">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-destructive">
+      <Credenza open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
+        <CredenzaContent className="max-w-md border-border">
+          <CredenzaHeader>
+            <CredenzaTitle className="text-lg font-bold text-destructive">
               Void Payment Confirmation
-            </DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground">
+            </CredenzaTitle>
+            <CredenzaDescription className="text-sm text-muted-foreground">
               Receipt No: {paymentToVoid?.receipt_number} (
               {formatTaka(paymentToVoid?.amount_paid)})
-            </DialogDescription>
-          </DialogHeader>
+            </CredenzaDescription>
+          </CredenzaHeader>
 
-          <div className="space-y-4 my-2">
+          <div className="space-y-4 my-2 px-4 sm:px-0">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">
                 Reason for Voiding *
@@ -738,7 +746,7 @@ export default function PaymentsPage() {
             </p>
           </div>
 
-          <DialogFooter className="flex gap-2">
+          <CredenzaFooter className="flex gap-2">
             <Button
               variant="outline"
               onClick={() => setVoidDialogOpen(false)}
@@ -755,9 +763,9 @@ export default function PaymentsPage() {
               ) : null}
               Confirm Void
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </div>
   );
 }

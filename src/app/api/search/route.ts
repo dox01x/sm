@@ -3,6 +3,7 @@ import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-aut
 import { canAccessRoute, type UserRole } from "@/lib/rbac";
 import { APP_ROLES } from "@/lib/schemas/api";
 import type { GlobalSearchHit } from "@/lib/global-search-types";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,18 @@ export async function GET(request: NextRequest) {
         if (auth instanceof NextResponse) return auth;
         const { supabase, user } = auth;
         const role = auth.role as UserRole;
+
+        const rateLimit = await checkDistributedRateLimit({
+            key: `search:user:${user.id}`,
+            maxAttempts: 60,
+            windowSeconds: 60,
+        });
+        if (!rateLimit.allowed) {
+            return NextResponse.json(
+                { error: "Too many search requests. Please wait a moment." },
+                { status: 429, headers: { "Retry-After": String(rateLimit.retryAfter || 60) } }
+            );
+        }
 
         const cleaned = cleanQuery(rawQ);
         if (!cleaned) {

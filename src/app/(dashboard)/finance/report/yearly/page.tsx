@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,6 +85,19 @@ export default function YearlyReportPage() {
         <PageHeader
           icon={Printer}
           title="Yearly Financial Report"
+          actions={
+            <div className="inline-flex items-center rounded-lg border border-border bg-surface-sunken p-1 gap-0.5 text-xs font-medium">
+              <Link
+                href="/finance/report/monthly"
+                className="rounded-md px-3 py-1.5 text-text-secondary hover:text-foreground transition-colors"
+              >
+                Monthly
+              </Link>
+              <span className="rounded-md bg-card px-3 py-1.5 text-foreground shadow-xs border border-border/70">
+                Yearly
+              </span>
+            </div>
+          }
         />
       </div>
 

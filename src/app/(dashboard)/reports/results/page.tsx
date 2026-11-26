@@ -5,6 +5,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useDebounce } from "@/lib/hooks/use-debounce";
+import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import {
   filterDisplayClasses,
@@ -252,7 +253,10 @@ export default function ResultsReportsPage() {
   const [longitudinalGrowth, setLongitudinalGrowth] = useState<LongitudinalGrowthAnalytics | null>(null);
   const [computingLongitudinal, setComputingLongitudinal] = useState<boolean>(false);
 
-  const [activeTab, setActiveTab] = useState<string>("subjects");
+  const [activeTab, setActiveTab] = useUrlTab(
+    ["subjects", "students", "distribution", "radar", "benchmark", "component", "merit", "longitudinal"] as const,
+    "subjects"
+  );
   const [subjectSearchQuery, setSubjectSearchQuery] = useState("");
   const [studentSearchQuery, setStudentSearchQuery] = useState("");
   const debouncedSubjectSearch = useDebounce(subjectSearchQuery, 300);
@@ -306,9 +310,9 @@ export default function ResultsReportsPage() {
               .select("class_id")
               .order("id", { ascending: true })
               .range(from, to) as unknown as PromiseLike<{
-              data: { class_id: string }[] | null;
-              error: PostgrestError | null;
-            }>
+                data: { class_id: string }[] | null;
+                error: PostgrestError | null;
+              }>
           ),
         ]);
         if (cancelled) return;
@@ -1235,8 +1239,8 @@ export default function ResultsReportsPage() {
       typeFilter === "near_fail"
         ? "Near-Fail Remedial Coaching Roster"
         : typeFilter === "marginal_pass"
-        ? "Marginal-Pass Student Monitoring Roster"
-        : "Remedial & Borderline Intervention Roster";
+          ? "Marginal-Pass Student Monitoring Roster"
+          : "Remedial & Borderline Intervention Roster";
 
     const fullTitle = subjectFilterName ? `${typeTitle}: ${subjectFilterName}` : typeTitle;
     const { generateRemedialRosterReportHtml } = await import("@/lib/results-report-template");
@@ -1329,8 +1333,8 @@ export default function ResultsReportsPage() {
         analyzedAcademicYear && analyzedAcademicYear !== "All Sessions"
           ? analyzedAcademicYear
           : selectedAcademicYear === "all"
-          ? null
-          : selectedAcademicYear;
+            ? null
+            : selectedAcademicYear;
 
       let compMarks = await fetchMarksForCohort(targetCompExamIds, studentIds, yearFilterToUse);
       if (compMarks.length === 0 && yearFilterToUse) {
@@ -1601,7 +1605,7 @@ export default function ResultsReportsPage() {
       />
 
       {/* Cohort Selector Card */}
-              <div className="bg-card rounded-lg border border-border p-4 sm:p-5">
+      <div className="bg-card rounded-lg border border-border p-4 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="space-y-1.5">
             <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
@@ -1744,7 +1748,7 @@ export default function ResultsReportsPage() {
 
       {/* Initial Prompt State */}
       {!analyzed && !analyzing && (
-              <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+        <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
           <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
             <BarChart2 className="w-6 h-6" />
           </div>
@@ -1871,7 +1875,7 @@ export default function ResultsReportsPage() {
           </div>
 
           {/* Main Analytical Views Tabs */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-6">
             <div className="w-full overflow-x-auto no-scrollbar">
               <TabsList className="w-max justify-start">
                 <TabsTrigger value="subjects" className="gap-2">
@@ -1925,13 +1929,13 @@ export default function ResultsReportsPage() {
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                           <Input placeholder="Search subject..." value={subjectSearchQuery} onChange={(e) => setSubjectSearchQuery(e.target.value)}
- className="pl-8 h-8 text-xs bg-background"
- />
+                            className="pl-8 h-8 text-xs bg-background"
+                          />
                         </div>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => handlePrintSubjectRankings("portrait")}
- className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
- >
+                        className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
+                      >
                         <Printer className="w-3.5 h-3.5 text-primary" />
                         Print A4
                       </Button>
@@ -1968,19 +1972,17 @@ export default function ResultsReportsPage() {
                             return (
                               <TableRow
                                 key={stat.subjectId}
-                                className={`hover:bg-muted/20 transition-colors ${
-                                  isRank1 ? "bg-rose-50/20 dark:bg-rose-950/10" : ""
-                                }`}
+                                className={`hover:bg-muted/20 transition-colors ${isRank1 ? "bg-rose-50/20 dark:bg-rose-950/10" : ""
+                                  }`}
                               >
                                 <TableCell className="text-center font-bold">
                                   <span
-                                    className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-bold ${
-                                      isRank1
-                                        ? "bg-rose-600 text-white"
-                                        : stat.failedCount > 0
+                                    className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-bold ${isRank1
+                                      ? "bg-rose-600 text-white"
+                                      : stat.failedCount > 0
                                         ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200"
                                         : "bg-muted text-muted-foreground"
-                                    }`}
+                                      }`}
                                   >
                                     #{idx + 1}
                                   </span>
@@ -2040,11 +2042,11 @@ export default function ResultsReportsPage() {
                                 </TableCell>
 
                                 <TableCell className="text-center">
-                                  <Badge variant="outline" className={`font-mono font-bold text-[11px] ${ stat.failureRate >= 25
-                                        ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300"
-                                        : stat.failureRate >= 10
-                                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300"
-                                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300"
+                                  <Badge variant="outline" className={`font-mono font-bold text-[11px] ${stat.failureRate >= 25
+                                    ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300"
+                                    : stat.failureRate >= 10
+                                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300"
+                                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300"
                                     }`}
                                   >
                                     {stat.failureRate}%
@@ -2058,8 +2060,8 @@ export default function ResultsReportsPage() {
                                 <TableCell className="text-center">
                                   {stat.failedCount > 0 ? (
                                     <Button variant="outline" size="sm" onClick={() => setInspectingSubject(stat)}
- className="h-7 text-xs px-2.5 rounded-lg border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
- >
+                                      className="h-7 text-xs px-2.5 rounded-lg border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                    >
                                       Failed Students ({stat.failedCount})
                                     </Button>
                                   ) : (
@@ -2095,22 +2097,20 @@ export default function ResultsReportsPage() {
                         <button
                           type="button"
                           onClick={() => setStudentFilter("all")}
-                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${
-                            studentFilter === "all"
-                              ? "bg-background text-foreground shadow-xs border border-border font-bold"
-                              : "text-muted-foreground hover:text-foreground hover:bg-background/40"
-                          }`}
+                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${studentFilter === "all"
+                            ? "bg-background text-foreground shadow-xs border border-border font-bold"
+                            : "text-muted-foreground hover:text-foreground hover:bg-background/40"
+                            }`}
                         >
                           All ({studentFailureList.length})
                         </button>
                         <button
                           type="button"
                           onClick={() => setStudentFilter("failed")}
-                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${
-                            studentFilter === "failed"
-                              ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 shadow-xs font-bold"
-                              : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                          }`}
+                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${studentFilter === "failed"
+                            ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 shadow-xs font-bold"
+                            : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            }`}
                         >
                           <UserX className="w-3 h-3" />
                           Failed ({classOverview.failedAnyCount})
@@ -2118,11 +2118,10 @@ export default function ResultsReportsPage() {
                         <button
                           type="button"
                           onClick={() => setStudentFilter("passed")}
-                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${
-                            studentFilter === "passed"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-xs font-bold"
-                              : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                          }`}
+                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${studentFilter === "passed"
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-xs font-bold"
+                            : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                            }`}
                         >
                           <UserCheck className="w-3 h-3" />
                           Passed ({classOverview.passedAllCount})
@@ -2133,8 +2132,8 @@ export default function ResultsReportsPage() {
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                           <Input placeholder="Search roll, name, subject..." value={studentSearchQuery} onChange={(e) => setStudentSearchQuery(e.target.value)}
- className="pl-8 h-8 text-xs bg-background"
- />
+                            className="pl-8 h-8 text-xs bg-background"
+                          />
                         </div>
                       </div>
 
@@ -2212,9 +2211,8 @@ export default function ResultsReportsPage() {
                           paginatedStudents.map((st) => (
                             <TableRow
                               key={st.studentId}
-                              className={`hover:bg-muted/20 transition-colors ${
-                                st.failedCount > 0 ? "bg-rose-50/15 dark:bg-rose-950/10" : ""
-                              }`}
+                              className={`hover:bg-muted/20 transition-colors ${st.failedCount > 0 ? "bg-rose-50/15 dark:bg-rose-950/10" : ""
+                                }`}
                             >
                               <TableCell className="font-mono text-center font-bold text-xs">
                                 {st.roll}
@@ -2422,8 +2420,8 @@ export default function ResultsReportsPage() {
               </DialogTitle>
               {inspectingSubject && (
                 <Button variant="outline" size="sm" onClick={() => handlePrintSubjectInspection(inspectingSubject)}
- className="h-7 text-xs gap-1.5 px-2.5 rounded-lg border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
- >
+                  className="h-7 text-xs gap-1.5 px-2.5 rounded-lg border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                >
                   <Printer className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                   Print A4 List
                 </Button>
@@ -2510,8 +2508,8 @@ export default function ResultsReportsPage() {
               Click any student&apos;s name to open their individual profile.
             </span>
             <Button variant="outline" size="sm" onClick={() => setInspectingSubject(null)}
- className="text-xs"
- >
+              className="text-xs"
+            >
               Close
             </Button>
           </div>

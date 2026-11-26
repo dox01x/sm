@@ -7,6 +7,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { RoleProvider } from "@/lib/hooks/use-user-role";
 import { PageTransition } from "@/components/motion";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
 import type { UserRole } from "@/lib/rbac";
 
 // Dev-only escape hatch — must NEVER disable auth in production builds.
@@ -24,13 +25,6 @@ const DEFAULT_SCHOOL_INFO: ShellSchoolInfo = {
   logo_url: null,
   current_academic_year: null,
 };
-
-interface AssignmentQueryRow {
-  class_id: string;
-  section_id: string;
-  classes?: { name: string } | null;
-  sections?: { name: string } | null;
-}
 
 const loadSchoolBranding = cache(async (): Promise<ShellSchoolInfo> => {
   try {
@@ -50,47 +44,6 @@ const loadSchoolBranding = cache(async (): Promise<ShellSchoolInfo> => {
   } catch {
     return DEFAULT_SCHOOL_INFO;
   }
-});
-
-const loadUserContext = cache(async (userId: string) => {
-  const supabase = await createServerSupabaseClient();
-  const [profileRes, assignmentRes] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("role, full_name")
-      .eq("id", userId)
-      .maybeSingle(),
-    supabase
-      .from("class_teacher_assignments")
-      .select("class_id, section_id, classes ( name ), sections ( name )")
-      .eq("user_id", userId),
-  ]);
-
-  let role: UserRole | null = null;
-  let fullName: string | null = null;
-  let assignments: {
-    class_id: string;
-    section_id: string;
-    class_name?: string;
-    section_name?: string;
-  }[] = [];
-
-  if (profileRes.data) {
-    role = (profileRes.data.role as UserRole) || null;
-    fullName = profileRes.data.full_name || null;
-  }
-
-  if (assignmentRes.data) {
-    const rawData = assignmentRes.data as unknown as AssignmentQueryRow[];
-    assignments = rawData.map((a) => ({
-      class_id: a.class_id,
-      section_id: a.section_id,
-      class_name: a.classes?.name,
-      section_name: a.sections?.name,
-    }));
-  }
-
-  return { role, fullName, assignments };
 });
 
 export default async function DashboardLayout({
@@ -118,29 +71,27 @@ export default async function DashboardLayout({
 
   if (!AUTH_DISABLED && hasSupabaseConfig) {
     try {
-      const supabase = await createServerSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      // Uses request-scoped React.cache() context shared with nested Server layouts & pages.
+      const userCtx = await getAuthenticatedUserContext();
 
-      if (!user) {
+      if (!userCtx.user && !userCtx.isAuthBypassed) {
         redirect("/login");
       }
 
-      userId = user.id;
-      email = user.email ?? null;
+      userId = userCtx.userId || null;
+      email = userCtx.user?.email ?? null;
+      role = userCtx.profile ? userCtx.role : null;
+      fullName = userCtx.profile?.full_name || null;
+      assignments = userCtx.teacherAssignments;
 
-      const [context, noticesRes, branding] = await Promise.all([
-        loadUserContext(user.id),
+      const supabase = await createServerSupabaseClient();
+      const [noticesRes, branding] = await Promise.all([
         supabase
           .from("notices")
           .select("id", { count: "exact", head: true })
           .eq("is_published", true),
         loadSchoolBranding(),
       ]);
-      role = context.role;
-      fullName = context.fullName;
-      assignments = context.assignments;
       noticeCount = noticesRes.count ?? 0;
       schoolInfo = branding;
     } catch (error: unknown) {

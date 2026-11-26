@@ -277,7 +277,7 @@ function OverdueTuitionContent() {
                             </Badge>
                           </div>
                         </div>
-                        <Badge variant="outline" className={`shrink-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-destructive/15 text-destructive border-destructive/30' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'}`}>
+                        <Badge variant="outline" className={`shrink-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]' : 'bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]'}`}>
                           {item.days_overdue}d overdue
                         </Badge>
                       </div>
@@ -353,7 +353,7 @@ function OverdueTuitionContent() {
                           <TableCell className="text-right font-mono font-bold text-muted-foreground text-sm tabular-nums">{formatTaka(item.amount_paid)}</TableCell>
                           <TableCell className="text-right font-mono font-semibold text-destructive text-sm tabular-nums">{formatTaka(item.outstanding)}</TableCell>
                           <TableCell className="text-right">
-                            <Badge variant="outline" className={`uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-destructive/15 text-destructive border-destructive/30' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'}`}>
+                            <Badge variant="outline" className={`uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]' : 'bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]'}`}>
                               {item.days_overdue}d
                             </Badge>
                           </TableCell>

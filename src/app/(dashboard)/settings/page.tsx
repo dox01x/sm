@@ -37,6 +37,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import { toast } from "sonner";
 import {
     Settings,
@@ -150,6 +151,10 @@ export default function SettingsPage() {
     const [includeOralInBill, setIncludeOralInBill] = useState<boolean>(true);
     const [oralSubjectNames, setOralSubjectNames] = useState<string[]>(["Noorani Oral", "Quran Oral"]);
     const [allUniqueSubjectNames, setAllUniqueSubjectNames] = useState<string[]>([]);
+    const [activeTab, setActiveTab] = useUrlTab(
+        ["school", "academic", "duty", "evaluation", "security"] as const,
+        "school"
+    );
     const [oralSearchQuery, setOralSearchQuery] = useState<string>("");
 
     const supabase = useMemo(() => createClient(), []);
@@ -744,7 +749,7 @@ export default function SettingsPage() {
             )}
 
             {/* Main Tabs Navigation */}
-            <Tabs defaultValue="school" className="space-y-6">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-6">
                 <div className="w-full overflow-x-auto no-scrollbar">
                     <TabsList className="w-max md:w-full justify-start">
                         <TabsTrigger value="school" className="gap-2">

@@ -217,10 +217,11 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 id={inputId}
                 type="number"
                 inputMode="decimal"
+                enterKeyHint="next"
                 data-row={rowIndex}
                 data-col={colIndex}
                 className={`
-                    w-full h-8 px-2 text-center text-[13px] font-mono
+                    w-full h-9 sm:h-8 px-2 text-center text-base sm:text-[13px] font-mono
                     rounded-md border transition-colors duration-150 text-foreground font-medium
                     outline-none
                     ${isFocused

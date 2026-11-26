@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { requireRole, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
+import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
 import { SSLCommerzGateway } from "@/lib/payment/gateways/sslcommerz";
 import {
@@ -41,6 +42,19 @@ export async function POST(request: Request) {
   let authContext: (AuthContext & { role: string }) | null = null;
 
   try {
+    const ip = extractClientIp(request.headers);
+    const rateLimit = await checkDistributedRateLimit({
+      key: `payment_create:ip:${ip}`,
+      maxAttempts: 30,
+      windowSeconds: 60,
+    });
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many payment attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(rateLimit.retryAfter || 60) } }
+      );
+    }
+
     const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     authContext = auth;
@@ -154,7 +168,7 @@ export async function POST(request: Request) {
     // Check existing settled tuition payments for this student & year
     const { data: rawExistingPayments } = await supabase
       .from("tuition_payments")
-      .select("*")
+      .select("id, receipt_number, payment_date, fee_details, amount_paid, discount, fine, status, note, void_reason")
       .eq("student_id", student_id)
       .eq("year", parsedYear);
 

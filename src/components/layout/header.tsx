@@ -47,22 +47,6 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
   "/classes": { title: "Classes & Sections", category: "Academic" },
   "/subjects": { title: "Subjects", category: "Academic" },
   "/exams": { title: "Examinations", category: "Examination" },
-  "/exam-configuration/components": {
-    title: "Exam Components",
-    category: "Examination",
-  },
-  "/exam-configuration/grading": {
-    title: "Grading System",
-    category: "Examination",
-  },
-  "/exam-configuration/rules": {
-    title: "Evaluation Rules",
-    category: "Examination",
-  },
-  "/exam-configuration/subjects": {
-    title: "Exam Subjects",
-    category: "Examination",
-  },
   "/marks": { title: "Marks Tabulation", category: "Examination" },
   "/results": { title: "Results & Tabulation", category: "Examination" },
   "/results/publish": {
@@ -70,12 +54,7 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     category: "Examination",
   },
   "/attendance": { title: "Daily Attendance", category: "Administration" },
-  "/attendance/report": {
-    title: "Attendance Report",
-    category: "Administration",
-  },
   "/promotion": { title: "Yearly Promotion", category: "Administration" },
-  "/archive": { title: "Academic Archive", category: "Administration" },
   "/reports": { title: "Reports & Analytics", category: "Reports & Analytics" },
   "/reports/results": {
     title: "Examination Result & Failure Analytics",
@@ -106,10 +85,6 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     title: "Routine Settings",
     category: "Academic",
   },
-  "/administration/routine/teacher": {
-    title: "Teacher Routine",
-    category: "Academic",
-  },
   "/administration/exam-schedule": {
     title: "Exam Schedule",
     category: "Examination",
@@ -119,7 +94,6 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     category: "Administration",
   },
   "/settings": { title: "System Settings", category: "System" },
-  "/settings/school": { title: "Institution Profile", category: "System" },
   "/settings/users": { title: "User Management", category: "System" },
   "/settings/permissions": {
     title: "Role-Based Permissions Matrix",
@@ -134,31 +108,12 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
   "/finance/tuition/collect": { title: "Collect Fees", category: "Finance" },
   "/finance/payments": { title: "Payments & Ledger", category: "Finance" },
   "/finance/tuition/overdue": { title: "Overdue Tuition", category: "Finance" },
-  "/finance/salary": { title: "Payroll Management", category: "Finance" },
-  "/finance/salary/config": {
-    title: "Teacher Salary Config",
-    category: "Finance",
-  },
-  "/finance/salary/pay": {
-    title: "Teacher Salary Payment",
-    category: "Finance",
-  },
-  "/finance/staff-salary": { title: "Staff Payroll", category: "Finance" },
-  "/finance/staff-salary/config": {
-    title: "Staff Salary Config",
-    category: "Finance",
-  },
-  "/finance/staff-salary/pay": {
-    title: "Staff Salary Payment",
-    category: "Finance",
-  },
-  "/finance/expense": { title: "Expense Records", category: "Finance" },
-  "/finance/income": { title: "Income Records", category: "Finance" },
+  "/finance/payroll": { title: "Payroll Management", category: "Finance" },
+  "/finance/ledger": { title: "Income & Expense Ledger", category: "Finance" },
   "/finance/daily-closing": {
     title: "Daily Cash Closing",
     category: "Finance",
   },
-  "/finance/report": { title: "Financial Reports", category: "Finance" },
   "/finance/report/monthly": {
     title: "Monthly Financial Report",
     category: "Finance",
@@ -235,6 +190,9 @@ export function ThemeToggleButton({ className }: { className?: string }) {
   );
 }
 
+const READ_NOTICES_STORAGE_KEY = "erp_read_notice_ids";
+const MAX_STORED_READ_NOTICES = 50;
+
 function NotificationPopover({
   initialNoticeCount,
 }: {
@@ -245,21 +203,56 @@ function NotificationPopover({
   const [noticeCount, setNoticeCount] = useState<number>(
     initialNoticeCount ?? 0
   );
+  const [recentNoticeIds, setRecentNoticeIds] = useState<string[] | null>(null);
   const [noticesList, setNoticesList] = useState<NoticeData[]>([]);
   const [noticesLoaded, setNoticesLoaded] = useState(false);
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const [filterTab, setFilterTab] = useState<"all" | "unread">("all");
 
-  const hasNotices = noticeCount > 0 || noticesList.length > 0;
   const canViewNoticeBoard = isNavItemVisible(role, "/administration/notice");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(READ_NOTICES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setReadIds(
+            parsed.filter((id): id is string => typeof id === "string").slice(-MAX_STORED_READ_NOTICES)
+          );
+        }
+      }
+    } catch {
+      // Ignore storage read errors in restricted browsing contexts.
+    }
+  }, []);
+
+  const persistReadIds = useCallback((nextIds: string[]) => {
+    const trimmed = Array.from(new Set(nextIds)).slice(-MAX_STORED_READ_NOTICES);
+    setReadIds(trimmed);
+    try {
+      window.localStorage.setItem(READ_NOTICES_STORAGE_KEY, JSON.stringify(trimmed));
+    } catch {
+      // Ignore storage write errors in restricted browsing contexts.
+    }
+  }, []);
 
   useEffect(() => {
     if (initialNoticeCount !== undefined) return;
     let cancelled = false;
     void (async () => {
-      const { count } = await supabase
+      const { data, count } = await supabase
         .from("notices")
-        .select("id", { count: "exact", head: true })
-        .eq("is_published", true);
-      if (!cancelled) setNoticeCount(count ?? 0);
+        .select("id", { count: "exact" })
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (!cancelled) {
+        setNoticeCount(count ?? 0);
+        if (Array.isArray(data)) {
+          setRecentNoticeIds(data.map((row) => String(row.id)));
+        }
+      }
     })();
     return () => {
       cancelled = true;
@@ -274,9 +267,10 @@ function NotificationPopover({
           .select("id, title, content, created_at, priority")
           .eq("is_published", true)
           .order("created_at", { ascending: false })
-          .limit(5);
+          .limit(8);
         const rows = (data as NoticeData[] | null) ?? [];
         setNoticesList(rows);
+        setRecentNoticeIds(rows.map((r) => r.id));
         if (rows.length > 0 && noticeCount === 0) {
           setNoticeCount(rows.length);
         }
@@ -286,6 +280,43 @@ function NotificationPopover({
     [supabase, noticesLoaded, noticeCount]
   );
 
+  const readSet = useMemo(() => new Set(readIds), [readIds]);
+
+  const unreadCount = useMemo(() => {
+    if (noticesLoaded) {
+      return noticesList.filter((n) => !readSet.has(n.id)).length;
+    }
+    if (recentNoticeIds) {
+      return recentNoticeIds.filter((id) => !readSet.has(id)).length;
+    }
+    return noticeCount;
+  }, [noticesLoaded, noticesList, recentNoticeIds, readSet, noticeCount]);
+
+  const visibleNotices = useMemo(() => {
+    if (filterTab === "unread") {
+      return noticesList.filter((n) => !readSet.has(n.id));
+    }
+    return noticesList;
+  }, [noticesList, filterTab, readSet]);
+
+  const handleMarkOneRead = useCallback(
+    (id: string) => {
+      if (!readSet.has(id)) {
+        persistReadIds([...readIds, id]);
+      }
+    },
+    [readSet, readIds, persistReadIds]
+  );
+
+  const handleMarkAllRead = useCallback(() => {
+    const idsToMark = noticesLoaded
+      ? noticesList.map((n) => n.id)
+      : recentNoticeIds ?? [];
+    if (idsToMark.length > 0) {
+      persistReadIds([...readIds, ...idsToMark]);
+    }
+  }, [noticesLoaded, noticesList, recentNoticeIds, readIds, persistReadIds]);
+
   return (
     <Popover onOpenChange={handlePopoverOpen}>
       <PopoverTrigger asChild>
@@ -293,90 +324,180 @@ function NotificationPopover({
           type="button"
           className="relative size-9.5 flex items-center justify-center rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
           aria-label={
-            hasNotices ? "Notifications, has active notices" : "Notifications"
+            unreadCount > 0
+              ? `Notifications, ${unreadCount} unread`
+              : "Notifications"
           }
         >
           <Bell size={17} strokeWidth={1.75} aria-hidden="true" />
-          {hasNotices && (
+          {unreadCount > 0 && (
             <span
-              className="absolute top-2 right-2 size-2 bg-primary rounded-full ring-2 ring-card"
+              className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] font-bold leading-none tabular-nums ring-2 ring-card"
               aria-hidden="true"
-            />
+            >
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
           )}
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[calc(100vw-24px)] max-w-80 sm:w-80 p-0 overflow-hidden mr-2 sm:mr-0 rounded-xl border-border shadow-[var(--shadow-menu)]"
+        className="w-[calc(100vw-24px)] max-w-80 sm:w-[340px] p-0 overflow-hidden mr-2 sm:mr-0 rounded-xl border-border shadow-[var(--shadow-menu)]"
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface-sunken/70">
-          <div className="flex items-center gap-2">
-            <span
-              data-heading="true"
-              className="font-bold text-[13.5px] text-foreground"
-            >
-              Notices &amp; Alerts
-            </span>
-            <Badge
-              variant="secondary"
-              className="text-[11px] px-1.5 py-0 h-[19px] tabular-nums"
-            >
-              {noticesList.length || noticeCount}
-            </Badge>
+        <div className="px-4 py-3 border-b border-border bg-surface-sunken/70 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                data-heading="true"
+                className="font-bold text-[13.5px] text-foreground"
+              >
+                Notifications
+              </span>
+              {unreadCount > 0 && (
+                <Badge
+                  variant="secondary"
+                  className="text-[11px] px-1.5 py-0 h-[19px] tabular-nums"
+                >
+                  {unreadCount} new
+                </Badge>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              {unreadCount > 0 && noticesList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllRead}
+                  className="text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                  Mark all read
+                </button>
+              )}
+              {canViewNoticeBoard && (
+                <Link
+                  href="/administration/notice"
+                  className="text-[12px] font-medium text-primary hover:underline py-0.5"
+                >
+                  View all
+                </Link>
+              )}
+            </div>
           </div>
-          {canViewNoticeBoard && (
-            <Link
-              href="/administration/notice"
-              className="text-[12px] font-medium text-primary hover:underline py-0.5"
+
+          <div
+            role="tablist"
+            aria-label="Filter notifications"
+            className="inline-flex items-center gap-1 rounded-lg bg-muted/80 p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filterTab === "all"}
+              onClick={() => setFilterTab("all")}
+              className={cn(
+                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                filterTab === "all"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
             >
-              View all
-            </Link>
-          )}
+              All ({noticesLoaded ? noticesList.length : noticeCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filterTab === "unread"}
+              onClick={() => setFilterTab("unread")}
+              className={cn(
+                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                filterTab === "unread"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Unread ({unreadCount})
+            </button>
+          </div>
         </div>
-        <div className="max-h-[300px] overflow-y-auto thin-scrollbar bg-card">
-          {noticesList.length === 0 ? (
+        <div className="max-h-[320px] overflow-y-auto thin-scrollbar bg-card">
+          {!noticesLoaded ? (
             <div className="p-8 text-center text-sm text-text-muted">
-              {noticesLoaded ? "No active notices" : "Checking notices..."}
+              Checking notices...
+            </div>
+          ) : visibleNotices.length === 0 ? (
+            <div className="p-8 text-center space-y-1">
+              <p className="text-sm font-medium text-foreground">
+                {filterTab === "unread" && noticesList.length > 0
+                  ? "You're all caught up"
+                  : "No active notices"}
+              </p>
+              <p className="text-xs text-text-muted">
+                {filterTab === "unread" && noticesList.length > 0
+                  ? "Switch to All to review recent notices."
+                  : "Published notices will appear here."}
+              </p>
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {noticesList.map((n, index) => (
-                <div
-                  key={n.id}
-                  style={{ animationDelay: `${index * 35}ms` }}
-                  className="px-4 py-3 hover:bg-surface-hover transition-colors animate-fade"
-                >
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "size-1.5 rounded-full shrink-0",
-                          n.priority === "high" || n.priority === "urgent"
-                            ? "bg-[var(--danger)]"
-                            : "bg-primary"
+              {visibleNotices.map((n, index) => {
+                const isUnread = !readSet.has(n.id);
+                const isUrgent =
+                  n.priority === "high" || n.priority === "urgent";
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => handleMarkOneRead(n.id)}
+                    style={{ animationDelay: `${index * 35}ms` }}
+                    className={cn(
+                      "w-full text-left px-4 py-3 hover:bg-surface-hover transition-colors animate-fade cursor-pointer",
+                      isUnread && "bg-primary/[0.04]"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-1.5 rounded-full shrink-0 transition-opacity",
+                            isUrgent
+                              ? "bg-[var(--danger)]"
+                              : "bg-primary",
+                            !isUnread && "opacity-30"
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            "text-[13px] leading-snug line-clamp-1",
+                            isUnread
+                              ? "font-semibold text-foreground"
+                              : "font-medium text-muted-foreground"
+                          )}
+                        >
+                          {n.title}
+                        </span>
+                        {isUrgent && (
+                          <span className="shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]">
+                            {n.priority}
+                          </span>
                         )}
-                      />
-                      <span className="text-[13px] font-medium leading-snug text-foreground line-clamp-1">
-                        {n.title}
+                      </div>
+                      <span className="text-[11px] font-mono text-text-muted whitespace-nowrap shrink-0 tabular-nums">
+                        {new Date(n.created_at).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          timeZone: "Asia/Dhaka",
+                        })}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-text-muted whitespace-nowrap shrink-0 tabular-nums">
-                      {new Date(n.created_at).toLocaleDateString("en-GB", {
-                        day: "2-digit",
-                        month: "short",
-                        timeZone: "Asia/Dhaka",
-                      })}
-                    </span>
-                  </div>
-                  {n.content && (
-                    <p className="text-xs text-text-muted line-clamp-2 leading-relaxed pl-3.5">
-                      {n.content}
-                    </p>
-                  )}
-                </div>
-              ))}
+                    {n.content && (
+                      <p className="text-xs text-text-muted line-clamp-2 leading-relaxed pl-3.5">
+                        {n.content}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

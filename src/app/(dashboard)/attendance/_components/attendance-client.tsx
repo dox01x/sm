@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Class, Section } from "@/lib/database.types";
 import { getDhakaYearMonth } from "@/lib/date-utils";
+import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertCircle, BarChart3 as ChartBar, Download as DownloadSimple, PenLine as PencilSimpleLine, CalendarCheck, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -97,7 +98,7 @@ export function AttendanceClient({
     const [selectedSection, setSelectedSection] = useState(defaultSection);
     const [year, setYear] = useState(initialDate.year);
     const [month, setMonth] = useState(initialDate.month);
-    const [activeTab, setActiveTab] = useState("report");
+    const [activeTab, setActiveTab] = useUrlTab(["report", "import", "manual"] as const, "report");
 
     // Key to force refresh report tab when import/manual save completes
     const [reportRefreshKey, setReportRefreshKey] = useState(0);
@@ -124,8 +125,8 @@ export function AttendanceClient({
                 const hasPopulatedClass = classes.some((c) => (classCounts[c.id] ?? 0) > 0);
                 const preferredClass =
                     savedClassId &&
-                    classes.some((c) => c.id === savedClassId) &&
-                    (!hasPopulatedClass || (classCounts[savedClassId] ?? 0) > 0)
+                        classes.some((c) => c.id === savedClassId) &&
+                        (!hasPopulatedClass || (classCounts[savedClassId] ?? 0) > 0)
                         ? savedClassId
                         : getDefaultClassId(classes, classCounts, initialClassId);
 
@@ -138,15 +139,15 @@ export function AttendanceClient({
                 );
                 const preferredSection =
                     savedSectionId &&
-                    classSections.some((s) => s.id === savedSectionId) &&
-                    (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
+                        classSections.some((s) => s.id === savedSectionId) &&
+                        (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
                         ? savedSectionId
                         : getDefaultSectionId(
-                              allSections,
-                              preferredClass,
-                              sectionCounts,
-                              initialSectionId,
-                          );
+                            allSections,
+                            preferredClass,
+                            sectionCounts,
+                            initialSectionId,
+                        );
 
                 setSelectedClass((prev) => (prev === preferredClass ? prev : preferredClass));
                 setSelectedSection((prev) => (prev === preferredSection ? prev : preferredSection));
@@ -208,8 +209,8 @@ export function AttendanceClient({
             }
             nextSection =
                 savedSectionId &&
-                classSections.some((s) => s.id === savedSectionId) &&
-                (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
+                    classSections.some((s) => s.id === savedSectionId) &&
+                    (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
                     ? savedSectionId
                     : getDefaultSectionId(allSections, classId, sectionCounts, initialSectionId);
         }
@@ -280,7 +281,7 @@ export function AttendanceClient({
                     </div>
 
                     {/* Tabs */}
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+                    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-6">
                         <div className="w-full overflow-x-auto no-scrollbar">
                             <TabsList className="w-max md:w-full justify-start">
                                 <TabsTrigger value="report" className="gap-2">

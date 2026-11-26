@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
+import { requireAuth, sanitizeApiError } from "@/lib/api-auth";
 import {
   calculateDateRangeBounds,
   getStudentMetrics,
@@ -159,7 +159,9 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(error, "Failed to load dashboard statistics") },
+      { status: 500 }
+    );
   }
 }

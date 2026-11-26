@@ -1,5 +1,6 @@
 'use client';
 
+import '@/styles/print-docs.css';
 import { TuitionReceiptData } from '@/types/finance';
 import { formatTaka, amountInWords } from '@/lib/finance-utils';
 import { Scissors } from 'lucide-react';

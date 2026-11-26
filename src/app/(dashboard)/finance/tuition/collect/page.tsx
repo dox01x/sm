@@ -10,7 +10,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+  Credenza,
+  CredenzaContent,
+  CredenzaHeader,
+  CredenzaTitle,
+  CredenzaDescription,
+  CredenzaFooter,
+} from "@/components/ui/credenza";
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { 
@@ -935,7 +942,7 @@ export default function CollectTuitionPage() {
                           const remaining = roundCurrency(net - Number(p.amount_paid));
 
                           return (
-                            <div key={p.id || p.receipt_number} className={`p-3 rounded-lg border text-xs ${isVoid ? 'bg-muted/40 border-dashed border-red-300 dark:border-red-950 opacity-60' : 'bg-muted/50 border-border'}`}>
+                            <div key={p.id || p.receipt_number} className={`p-3 rounded-lg border text-xs ${isVoid ? 'bg-muted/40 border-dashed border-[var(--danger-border)] opacity-60' : 'bg-muted/50 border-border'}`}>
                               <div className="flex justify-between items-start">
                                 <div>
                                   <div className="flex items-center gap-1.5">
@@ -947,7 +954,7 @@ export default function CollectTuitionPage() {
                                 <div className="text-right">
                                   <p className={`font-mono font-bold text-sm ${isVoid ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{formatTaka(p.amount_paid)}</p>
                                   {!isVoid && remaining > 0 && (
-                                    <p className="text-[10px] text-red-500 font-bold">Due: {formatTaka(remaining)}</p>
+                                    <p className="text-[10px] text-[var(--danger-text)] font-bold">Due: {formatTaka(remaining)}</p>
                                   )}
                                 </div>
                               </div>
@@ -967,7 +974,7 @@ export default function CollectTuitionPage() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => handleOpenVoidDialog(p)}
-                                    className="h-6 px-2 text-[10px] text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md "
+                                    className="h-6 px-2 text-[10px] text-[var(--danger-text)] hover:bg-[var(--danger-bg)] rounded-md "
                                   >
                                     <Ban size={11} className="mr-1" /> Void Payment
                                   </Button>
@@ -1048,7 +1055,7 @@ export default function CollectTuitionPage() {
                 {/* Year */}
                 <div className="flex items-center gap-3 px-1">
                   <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest whitespace-nowrap">Academic Year</Label>
-                  <Input type="number" className="h-9 text-sm font-bold bg-muted border-0 shadow-none w-28 focus-visible:ring-1 focus-visible:ring-ring/30" value={paymentYear} onChange={e => setPaymentYear(e.target.value)} />
+                  <Input type="number" inputMode="numeric" className="h-9 text-base sm:text-sm font-bold bg-muted border-0 shadow-none w-28 focus-visible:ring-1 focus-visible:ring-ring/30" value={paymentYear} onChange={e => setPaymentYear(e.target.value)} />
                 </div>
 
                 {/* Fee Items */}
@@ -1088,10 +1095,11 @@ export default function CollectTuitionPage() {
                           </div>
                           <Input
                             type="number"
+                            inputMode="decimal"
                             value={fee.amount}
                             onChange={e => handleAmountChange(idx, e.target.value)}
                             disabled={!fee.selected || locked}
-                            className="w-24 h-8 bg-background border border-border text-right text-sm px-2 font-mono font-bold focus-visible:ring-1 focus-visible:ring-ring/30 disabled:opacity-100 shadow-xs text-foreground"
+                            className="w-24 h-8 bg-background border border-border text-right text-base sm:text-sm px-2 font-mono font-bold focus-visible:ring-1 focus-visible:ring-ring/30 disabled:opacity-100 shadow-xs text-foreground"
                           />
                         </label>
 
@@ -1145,16 +1153,17 @@ export default function CollectTuitionPage() {
                   {/* Arrears */}
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
                     <span className="flex flex-col">
-                      <span className="font-bold text-red-600 dark:text-red-400 tracking-tight">Arrears / Due</span>
+                      <span className="font-bold text-[var(--danger-text)] tracking-tight">Arrears / Due</span>
                       {totalArrears > 0 && (
-                        <span className="text-[10px] font-bold text-red-500 uppercase tracking-widest">Available: {formatTaka(totalArrears)}</span>
+                        <span className="text-[10px] font-bold text-[var(--danger-text)] uppercase tracking-widest">Available: {formatTaka(totalArrears)}</span>
                       )}
                     </span>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       dir="rtl"
-                      className="w-28 h-10 text-orange-700 dark:text-orange-400 font-mono font-bold"
+                      className="w-28 h-10 text-base sm:text-sm text-[var(--warning-text)] font-mono font-bold"
                       value={arrearsToPayStr}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1171,8 +1180,9 @@ export default function CollectTuitionPage() {
                     <span className="text-muted-foreground font-bold tracking-tight">Authorized Discount</span>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       dir="rtl"
-                      className="w-28 h-10 text-red-500 font-mono font-bold"
+                      className="w-28 h-10 text-base sm:text-sm text-[var(--danger-text)] font-mono font-bold"
                       value={discount}
                       onChange={(e) => setDiscount(e.target.value)}
                       placeholder="0"
@@ -1184,8 +1194,9 @@ export default function CollectTuitionPage() {
                     <span className="text-muted-foreground font-bold tracking-tight">Late Fine <span className="text-[10px] uppercase font-bold text-muted-foreground/60 tracking-widest ml-1">(optional)</span></span>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       dir="rtl"
-                      className="w-28 h-10 text-foreground font-mono font-bold"
+                      className="w-28 h-10 text-base sm:text-sm text-foreground font-mono font-bold"
                       value={lateFineStr}
                       onChange={(e) => setLateFineStr(e.target.value)}
                       placeholder="0"
@@ -1201,6 +1212,7 @@ export default function CollectTuitionPage() {
                     <span className="font-bold text-foreground tracking-tight">Amount Being Paid</span>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       dir="rtl"
                       className="w-28 h-10 font-mono font-semibold text-lg text-foreground"
                       value={amountPaidStr}
@@ -1210,9 +1222,9 @@ export default function CollectTuitionPage() {
                   </div>
 
                   {remainingDue > 0 && (
-                    <div className="flex justify-between items-center pt-3 border-t border-dashed border-red-200 dark:border-red-900">
-                      <span className="text-sm font-semibold text-red-600 dark:text-red-400 tracking-tight">Remaining Due</span>
-                      <span className="text-xl font-semibold text-red-600 dark:text-red-400 font-mono tracking-tighter">{formatTaka(remainingDue)}</span>
+                    <div className="flex justify-between items-center pt-3 border-t border-dashed border-[var(--danger-border)]">
+                      <span className="text-sm font-semibold text-[var(--danger-text)] tracking-tight">Remaining Due</span>
+                      <span className="text-xl font-semibold text-[var(--danger-text)] font-mono tracking-tighter">{formatTaka(remainingDue)}</span>
                     </div>
                   )}
                 </div>
@@ -1248,19 +1260,19 @@ export default function CollectTuitionPage() {
       </div>
 
       {/* ─── VOID PAYMENT DIALOG ─── */}
-      <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
-        <DialogContent className="sm:max-w-[440px] border-border">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
+      <Credenza open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
+        <CredenzaContent className="sm:max-w-[440px] border-border">
+          <CredenzaHeader>
+            <CredenzaTitle className="flex items-center gap-2 text-destructive">
               <ShieldAlert size={20} /> Void Tuition Payment
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground mt-1">
+            </CredenzaTitle>
+            <CredenzaDescription className="text-xs text-muted-foreground mt-1">
               Voiding this payment will mark the receipt as void, adjust the student&apos;s dues, and reverse the associated income ledger entry.
-            </DialogDescription>
-          </DialogHeader>
+            </CredenzaDescription>
+          </CredenzaHeader>
 
           {paymentToVoid && (
-            <div className="space-y-3 py-2">
+            <div className="space-y-3 py-2 px-4 sm:px-0">
               <div className="p-3 bg-muted/50 rounded-md border border-border/60 text-xs space-y-1">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground font-semibold">Receipt:</span>
@@ -1288,7 +1300,7 @@ export default function CollectTuitionPage() {
             </div>
           )}
 
-          <DialogFooter className="flex gap-2 sm:justify-end">
+          <CredenzaFooter className="flex gap-2 sm:justify-end">
             <Button
               variant="outline"
               onClick={() => setVoidDialogOpen(false)}
@@ -1306,9 +1318,9 @@ export default function CollectTuitionPage() {
               {voiding ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Ban size={16} className="mr-2" />}
               Confirm Void
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
     </div>
   );
 }

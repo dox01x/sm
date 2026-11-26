@@ -80,7 +80,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   const isTeacher = employeeType === 'teacher';
   const entityLabel = isTeacher ? 'Teacher' : 'Staff Member';
   const apiEndpoint = isTeacher ? '/api/finance/salary/pay' : '/api/finance/staff-salary/pay';
-  const configRoute = isTeacher ? '/finance/salary/config' : '/finance/staff-salary/config';
+  const configRoute = isTeacher ? '/finance/payroll?type=teacher&view=config' : '/finance/payroll?type=staff&view=config';
   const configTable = isTeacher ? 'staff_salary_config' : 'staff_salary_configs';
 
   const [staffList, setStaffList] = useState<PayrollEmployee[]>([]);

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import { DURATIONS, EASE_SOFT } from "./tokens";
 
 export interface FadeInViewProps {
@@ -27,7 +27,7 @@ export function FadeInView({
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       initial={prefersReducedMotion ? false : { opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once, amount: "some" }}
@@ -39,6 +39,6 @@ export function FadeInView({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

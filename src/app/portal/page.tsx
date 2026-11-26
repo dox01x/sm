@@ -9,7 +9,6 @@ import {
   Bell,
   BookOpen,
   Calendar,
-  CalendarCheck,
   Clock,
   CreditCard,
   RefreshCw,
@@ -19,6 +18,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { VercelTabs } from "@/components/ui/vercel-tabs";
 import { getDhakaDayIndex } from "@/lib/date-utils";
+import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import {
   printPortalAdmitCard,
   printPortalClassRoutine,
@@ -43,6 +43,17 @@ import {
   PortalExamRoutineTab,
 } from "./_components/portal-routines-tab";
 import { PortalSummaryStrip } from "./_components/portal-summary-strip";
+import { PortalBottomNav } from "./_components/portal-bottom-nav";
+
+const PORTAL_TAB_IDS = [
+  "dues",
+  "results",
+  "performance",
+  "attendance",
+  "class_routine",
+  "exam_routine",
+  "notices",
+] as const;
 
 function StudentPortalDashboardContent() {
   const router = useRouter();
@@ -50,7 +61,7 @@ function StudentPortalDashboardContent() {
 
   const [data, setData] = useState<StudentPortalData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<PortalTabId>("dues");
+  const [activeTab, setActiveTab] = useUrlTab<PortalTabId>(PORTAL_TAB_IDS, "dues");
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -288,48 +299,13 @@ function StudentPortalDashboardContent() {
         </AnimatePresence>
       </main>
 
-      {/* Mobile Fixed Bottom Nav (64px + Safe Area, >= 48px Tap Targets) */}
-      <nav
-        aria-label="Portal Mobile Navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 bg-card/95 backdrop-blur-xs border-t border-border pb-[env(safe-area-inset-bottom)] sm:hidden"
-      >
-        <div className="flex items-center justify-around h-16 px-1">
-          {[
-            { id: "dues" as const, label: "Fees", icon: CreditCard },
-            { id: "results" as const, label: "Results", icon: Award },
-            { id: "class_routine" as const, label: "Routine", icon: Clock },
-            { id: "attendance" as const, label: "Attend", icon: CalendarCheck },
-            { id: "notices" as const, label: "Notices", icon: Bell },
-          ].map((item) => {
-            const Icon = item.icon;
-            const isActiveTab = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`relative flex flex-col items-center justify-center flex-1 h-full min-h-[48px] py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                  isActiveTab
-                    ? "text-primary font-semibold"
-                    : "text-text-secondary"
-                }`}
-              >
-                {isActiveTab && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[2.5px] bg-primary"
-                  />
-                )}
-                <Icon
-                  className="size-5 mb-1"
-                  strokeWidth={isActiveTab ? 2 : 1.65}
-                />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <PortalBottomNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenProfile={() => setProfileOpen(true)}
+        hasDues={dues.totalOutstanding > 0}
+        noticeCount={notices.length}
+      />
 
       <PortalProfileDrawer
         open={profileOpen}

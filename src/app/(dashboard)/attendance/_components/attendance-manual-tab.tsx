@@ -13,6 +13,8 @@ import type { Student } from "@/lib/database.types";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import {
     Select,
     SelectContent,
@@ -633,44 +635,30 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                     </div>
 
                     {/* Mode Switcher: Daily Roll Call | Monthly Grid */}
-                    <div
-                        role="group"
-                        aria-label="Attendance entry mode"
-                        className="inline-flex items-center rounded-md border border-border bg-muted/60 p-0.5"
-                    >
-                        <button
-                            type="button"
-                            onClick={() => handleModeChange("daily")}
-                            aria-pressed={entryMode === "daily"}
-                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                                entryMode === "daily"
-                                    ? "bg-card text-foreground shadow-xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                            }`}
-                        >
-                            <ListChecks className="h-3.5 w-3.5" />
-                            Daily Roll Call
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleModeChange("monthly")}
-                            aria-pressed={entryMode === "monthly"}
-                            className={`inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                                entryMode === "monthly"
-                                    ? "bg-card text-foreground shadow-xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                            }`}
-                        >
-                            <CalendarDays className="h-3.5 w-3.5" />
-                            Monthly Grid
-                        </button>
-                    </div>
+                    <SegmentedControl<EntryMode>
+                        ariaLabel="Attendance entry mode"
+                        size="sm"
+                        value={entryMode}
+                        onValueChange={handleModeChange}
+                        options={[
+                            {
+                                value: "daily",
+                                label: "Daily Roll Call",
+                                icon: <ListChecks className="h-3.5 w-3.5" />,
+                            },
+                            {
+                                value: "monthly",
+                                label: "Monthly Grid",
+                                icon: <CalendarDays className="h-3.5 w-3.5" />,
+                            },
+                        ]}
+                    />
                 </div>
 
                 <div className="flex items-center gap-2">
                     {hasChanges && (
-                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-widest flex items-center gap-1.5 mr-2">
-                            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                        <span className="text-[10px] text-[var(--warning-text)] font-bold uppercase tracking-widest flex items-center gap-1.5 mr-2">
+                            <span className="h-2 w-2 rounded-full bg-[var(--warning)] animate-pulse" />
                             Unsaved changes
                         </span>
                     )}
@@ -785,7 +773,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
                 {entryMode === "daily" ? (
                     <div className="ml-auto flex items-center gap-2 text-[11px] font-semibold">
-                        <span className="text-emerald-700 dark:text-emerald-400">
+                        <span className="text-[var(--success-text)]">
                             Present: {dailyStats.present}
                         </span>
                         <span className="text-destructive">
@@ -862,7 +850,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                 {student.name}
                                             </p>
                                             {isChanged && (
-                                                <p className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                                <p className="text-[10px] font-semibold text-[var(--warning-text)]">
                                                     Modified
                                                 </p>
                                             )}
@@ -1029,6 +1017,15 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                     </div>
                 </div>
             )}
+
+            <SaveChangesBar
+                show={hasChanges}
+                saving={saving}
+                label="Unsaved attendance changes"
+                onSave={() => void saveChanges()}
+                onReset={handleReset}
+                saveLabel="Save All"
+            />
         </div>
     );
 }

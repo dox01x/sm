@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { m, useReducedMotion, type Variants } from "framer-motion";
 import { DURATIONS, EASE_SOFT, STAGGER_DELAY } from "./tokens";
 
 export interface StaggerContainerProps {
@@ -39,14 +39,14 @@ export function StaggerContainer({
   );
 
   return (
-    <motion.div
+    <m.div
       variants={variants}
       initial={prefersReducedMotion ? false : "hidden"}
       animate="visible"
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -78,9 +78,9 @@ export function StaggerItem({ children, className }: StaggerItemProps) {
   );
 
   return (
-    <motion.div variants={variants} className={className}>
+    <m.div variants={variants} className={className}>
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -101,7 +101,7 @@ export function ScrollReveal({
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: "some" }}
@@ -117,6 +117,6 @@ export function ScrollReveal({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

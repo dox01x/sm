@@ -10,6 +10,7 @@ import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { EXAM_COLUMNS } from "@/lib/supabase/select-columns";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { TableSkeleton } from "@/components/feedback/table-skeleton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -30,7 +31,7 @@ export default function PublishResultsPage() {
     try {
       setLoading(true);
       const supabase = createClient();
-      const { data } = await supabase.from("exams").select("*").order("created_at", { ascending: false });
+      const { data } = await supabase.from("exams").select(EXAM_COLUMNS).order("created_at", { ascending: false });
       setExams((data as unknown as Exam[]) || []);
     } finally {
       setLoading(false);

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
+import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
 import { printHtml } from "@/lib/print-utils";
 import {
   type SchoolInfo as PrintSchoolInfo,
@@ -38,7 +39,7 @@ export default function StudentDemographicsReportPage() {
         const supabase = createClient();
         const [{ data: cData }, { count }] = await Promise.all([
           supabase.from("classes").select("id, name, numeric_value, students(count)").order("numeric_value", { ascending: true }),
-          supabase.from("students").select("*", { count: "exact", head: true }),
+          supabase.from("students").select("id", { count: "exact", head: true }),
         ]);
 
         setClasses((cData as unknown as ClassEnrollmentRow[]) || []);
@@ -52,7 +53,7 @@ export default function StudentDemographicsReportPage() {
 
   const handlePrintReport = async () => {
     const supabase = createClient();
-    const { data: school } = await supabase.from("school_info").select("*").limit(1).maybeSingle();
+    const { data: school } = await supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle();
     const printSchool = (school || null) as unknown as PrintSchoolInfo | null;
     const yearStr = printSchool?.current_academic_year || String(new Date().getFullYear());
 

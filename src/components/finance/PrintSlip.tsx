@@ -1,5 +1,6 @@
 'use client';
 
+import '@/styles/print-docs.css';
 import { SalarySlipData } from '@/types/finance';
 import { formatTaka, amountInWords } from '@/lib/finance-utils';
 import {

@@ -2607,6 +2607,15 @@ export type Database = {
                 Args: { p_serial: string };
                 Returns: Record<string, unknown>;
             };
+            get_active_portal_classes: {
+                Args: Record<PropertyKey, never>;
+                Returns: {
+                    id: string;
+                    name: string;
+                    numeric_value: number | null;
+                    student_count: number;
+                }[];
+            };
             get_finance_summary_stats: {
                 Args: { p_year?: number | null };
                 Returns: Record<string, unknown>;

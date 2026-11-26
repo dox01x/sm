@@ -189,19 +189,19 @@ export function FinanceDashboardView({ data }: Props) {
       primary: false,
     },
     {
-      href: "/finance/salary/pay",
+      href: "/finance/payroll",
       icon: Users,
-      label: "Staff Payroll",
+      label: "Payroll",
       primary: false,
     },
     {
-      href: "/finance/expense",
+      href: "/finance/ledger?type=expense",
       icon: TrendingDown,
       label: "Expense Tracker",
       primary: false,
     },
     {
-      href: "/finance/income",
+      href: "/finance/ledger?type=income",
       icon: TrendingUp,
       label: "Other Income",
       primary: false,
@@ -246,7 +246,7 @@ export function FinanceDashboardView({ data }: Props) {
               variant="outline"
               size="sm"
             >
-              <Link href="/finance/expense">
+              <Link href="/finance/ledger?type=expense">
                 <TrendingDown className="mr-1.5 h-4 w-4 text-[var(--danger)]" />
                 Add Expense
               </Link>
@@ -941,7 +941,7 @@ export function FinanceDashboardView({ data }: Props) {
                 icons={[TrendingDown, Receipt]}
                 title="No expense records yet"
                 description="Add institutional expense vouchers to track outflows."
-                action={{ label: "Open Expense Tracker", href: "/finance/expense" }}
+                action={{ label: "Open Expense Tracker", href: "/finance/ledger?type=expense" }}
               />
             ) : (
               <Table stickyHeader maxHeight="420px" containerClassName="shadow-none">
@@ -982,7 +982,7 @@ export function FinanceDashboardView({ data }: Props) {
             <div className="pt-2 flex items-center justify-between text-xs">
               <span className="text-text-muted">Showing latest expense vouchers</span>
               <Link
-                href="/finance/expense"
+                href="/finance/ledger?type=expense"
                 className="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1"
               >
                 Open Expense Tracker <ArrowRight size={12} />
