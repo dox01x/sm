@@ -108,6 +108,16 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
   if (input.vehicle_no !== undefined) dbPayload.vehicle_no = input.vehicle_no || "";
   if (input.dormitory_info !== undefined) dbPayload.dormitory_info = input.dormitory_info || "";
 
+  let previousPhone: string | null | undefined;
+  if (input.phone !== undefined) {
+    const { data: existingPhoneRow } = await supabase
+      .from("students")
+      .select("phone")
+      .eq("id", id)
+      .maybeSingle();
+    previousPhone = existingPhoneRow?.phone ?? "";
+  }
+
   const { data, error } = await supabase
     .from("students")
     .update(dbPayload)
@@ -116,6 +126,52 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
     .single();
 
   if (error) throw error;
+
+  // Revoke existing portal sessions if guardian phone changed (migration-safe).
+  if (
+    input.phone !== undefined &&
+    previousPhone !== undefined &&
+    (previousPhone || "").trim() !== (dbPayload.phone || "").trim()
+  ) {
+    try {
+      const { data: verRow, error: verReadErr } = await (supabase as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            eq: (col: string, val: string) => {
+              maybeSingle: () => Promise<{
+                data: { portal_token_version?: number | null } | null;
+                error: { code?: string; message?: string } | null;
+              }>;
+            };
+          };
+          update: (vals: Record<string, unknown>) => {
+            eq: (col: string, val: string) => Promise<{ error: unknown }>;
+          };
+        };
+      })
+        .from("students")
+        .select("portal_token_version")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (!verReadErr && verRow && verRow.portal_token_version !== undefined) {
+        const nextVersion = (Number(verRow.portal_token_version) || 1) + 1;
+        await (supabase as unknown as {
+          from: (t: string) => {
+            update: (vals: Record<string, unknown>) => {
+              eq: (col: string, val: string) => Promise<{ error: unknown }>;
+            };
+          };
+        })
+          .from("students")
+          .update({ portal_token_version: nextVersion })
+          .eq("id", id);
+      }
+    } catch {
+      // Ignore cleanly on pre-migration databases without portal_token_version
+    }
+  }
+
   return data;
 }
 

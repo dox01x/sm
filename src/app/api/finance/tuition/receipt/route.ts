@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAuth, sanitizeApiError } from '@/lib/api-auth';
+import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { getMonthName } from '@/lib/finance-utils';
 import { formatZodError, tuitionReceiptSchema } from '@/lib/schemas/api';
 import { ApiResponse, TuitionReceiptData } from '@/types/finance';
@@ -15,9 +15,9 @@ interface StudentRelation {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(['super_admin', 'admin', 'accountant']);
     if (auth instanceof NextResponse) return auth;
-    const { user, supabase } = auth;
+    const { supabase } = auth;
 
     let rawBody: unknown;
     try {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
     const paymentId = parsed.data.payment_id;
 
-    // 1. Fetch tuition payment (students table has no user_id column)
+    // 1. Fetch tuition payment
     const { data: payment, error } = await supabase
       .from('tuition_payments')
       .select(`
@@ -51,26 +51,6 @@ export async function POST(request: Request) {
     }
     if (!payment) {
       return NextResponse.json({ success: false, error: 'Payment not found' }, { status: 404 });
-    }
-
-    // 2. Object-Level Authorization Check (BOLA / IDOR Prevention)
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    const role = profile?.role;
-    const isStaff = role === 'super_admin' || role === 'admin' || role === 'accountant';
-
-    if (!isStaff) {
-      const isOwner = payment.student_id === user.id;
-      if (!isOwner) {
-        return NextResponse.json(
-          { success: false, error: 'Forbidden — you do not have permission to view this receipt' },
-          { status: 403 }
-        );
-      }
     }
 
     // 3. Fetch school info from DB (with safe fallback)

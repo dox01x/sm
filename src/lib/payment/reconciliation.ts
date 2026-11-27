@@ -10,6 +10,7 @@ import {
   generateReceiptNumber,
   getBangladeshLocalDateString,
 } from "../finance-utils";
+import { writeFinanceAuditLog } from "../finance-audit";
 import { PaymentError } from "./errors";
 import type { PaymentOrder, PaymentStatus, PaymentVerificationResult } from "./types";
 
@@ -254,18 +255,22 @@ export async function reconcileSinglePayment(
         .eq("id", typedClaimed[0].id);
     }
 
-    // Audit log
-    await supabase.from("finance_audit_logs").insert({
-      action: "RECONCILE_PAYMENT_SUCCESS",
-      target_table: "payment_orders",
-      target_id: order.id,
-      details: {
-        order_id: orderId,
-        gateway: order.gateway,
-        trx_id: queryRes.gateway_transaction_id,
-        amount: order.amount_paid,
+    // Audit log (written via admin client so staff-initiated reconciliation never drops logs)
+    await writeFinanceAuditLog(
+      supabase,
+      {
+        action: "RECONCILE_PAYMENT_SUCCESS",
+        target_table: "payment_orders",
+        target_id: order.id,
+        details: {
+          order_id: orderId,
+          gateway: order.gateway,
+          trx_id: queryRes.gateway_transaction_id,
+          amount: order.amount_paid,
+        },
       },
-    });
+      "payment/reconciliation"
+    );
 
     return {
       success: true,

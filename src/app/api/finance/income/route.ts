@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { ApiResponse, IncomeEntry } from '@/types/finance';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
+import { writeFinanceAuditLog } from '@/lib/finance-audit';
 import { roundCurrency } from '@/lib/finance-utils';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
 import { formatZodError, incomeCreateSchema } from '@/lib/schemas/api';
@@ -118,20 +119,19 @@ export async function POST(request: Request) {
       data = res1.data as unknown as IncomeEntry;
     }
 
-    // Audit log
-    try {
-      await supabase.from('finance_audit_logs').insert({
-        actor_id:
-          user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+    // Audit log (written via admin client so RLS never drops server-verified audit events)
+    await writeFinanceAuditLog(
+      supabase,
+      {
+        actor_id: user?.id ?? null,
         actor_name: user?.email || 'Staff',
         action: 'CREATE_MANUAL_INCOME',
         target_table: 'income_entries',
         target_id: data.id,
         details: { category, amount: parsedAmount, description, received_from },
-      });
-    } catch (err: unknown) {
-      console.warn('[finance/income] audit log warning:', err);
-    }
+      },
+      'finance/income'
+    );
 
     return NextResponse.json({ success: true, data } as ApiResponse<IncomeEntry>);
   } catch (error: unknown) {
@@ -182,19 +182,18 @@ export async function DELETE(request: Request) {
     if (delErr) throw delErr;
 
     // Audit Log
-    try {
-      await supabase.from('finance_audit_logs').insert({
-        actor_id:
-          user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+    await writeFinanceAuditLog(
+      supabase,
+      {
+        actor_id: user?.id ?? null,
         actor_name: user?.email || 'Staff',
         action: 'DELETE_MANUAL_INCOME',
         target_table: 'income_entries',
         target_id: id,
-        details: { category: raw.category, amount: raw.amount, description: raw.description } as never,
-      });
-    } catch (err: unknown) {
-      console.warn('[finance/income] delete audit warning:', err);
-    }
+        details: { category: raw.category, amount: raw.amount, description: raw.description },
+      },
+      'finance/income'
+    );
 
     return NextResponse.json({ success: true, message: 'Income entry deleted successfully' });
   } catch (error: unknown) {

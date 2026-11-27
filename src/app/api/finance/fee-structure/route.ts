@@ -4,6 +4,7 @@ import { FEE_STRUCTURE_COLUMNS } from "@/lib/supabase/select-columns";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { ApiResponse, FeeStructure } from "@/types/finance";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { writeFinanceAuditLog } from "@/lib/finance-audit";
 import { roundCurrency } from "@/lib/finance-utils";
 import {
     feeStructureCreateSchema,
@@ -107,18 +108,18 @@ export async function POST(request: Request) {
 
         if (error) throw error;
 
-        try {
-            await supabase.from("finance_audit_logs").insert({
+        await writeFinanceAuditLog(
+            supabase,
+            {
                 actor_id: user.id,
                 actor_name: user.email || "Staff",
                 action: "CREATE_FEE_STRUCTURE",
                 target_table: "fee_structure",
                 target_id: data.id,
                 details: { class_name, fee_type: normalizedFeeType, amount: parsedAmount, academic_year },
-            });
-        } catch (err: unknown) {
-            console.warn("[fee-structure] audit log warning:", err);
-        }
+            },
+            "fee-structure"
+        );
 
         return NextResponse.json({ success: true, data } as ApiResponse<FeeStructure>);
     } catch (error: unknown) {
@@ -182,8 +183,9 @@ export async function PUT(request: Request) {
 
         if (error) throw error;
 
-        try {
-            await supabase.from("finance_audit_logs").insert({
+        await writeFinanceAuditLog(
+            supabase,
+            {
                 actor_id: user.id,
                 actor_name: user.email || "Staff",
                 action: "UPDATE_FEE_STRUCTURE",
@@ -195,10 +197,9 @@ export async function PUT(request: Request) {
                     class_name: oldData?.class_name,
                     fee_type: oldData?.fee_type,
                 },
-            });
-        } catch (err: unknown) {
-            console.warn("[fee-structure] update audit warning:", err);
-        }
+            },
+            "fee-structure"
+        );
 
         return NextResponse.json({ success: true, data } as ApiResponse<FeeStructure>);
     } catch (error: unknown) {
@@ -242,8 +243,9 @@ export async function DELETE(request: Request) {
         const { error } = await supabase.from("fee_structure").delete().eq("id", id);
         if (error) throw error;
 
-        try {
-            await supabase.from("finance_audit_logs").insert({
+        await writeFinanceAuditLog(
+            supabase,
+            {
                 actor_id: user.id,
                 actor_name: user.email || "Staff",
                 action: "DELETE_FEE_STRUCTURE",
@@ -254,10 +256,9 @@ export async function DELETE(request: Request) {
                     fee_type: oldData?.fee_type,
                     amount: oldData?.amount,
                 },
-            });
-        } catch (err: unknown) {
-            console.warn("[fee-structure] delete audit warning:", err);
-        }
+            },
+            "fee-structure"
+        );
 
         return NextResponse.json({
             success: true,

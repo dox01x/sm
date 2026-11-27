@@ -338,15 +338,6 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         if (!selectedClass || !selectedSection) return;
         setSaving(true);
         try {
-            const {
-                data: { session },
-            } = await supabase.auth.getSession();
-            let accessToken = session?.access_token || "";
-            if (!accessToken) {
-                const { data: refreshed } = await supabase.auth.refreshSession();
-                accessToken = refreshed.session?.access_token || "";
-            }
-
             const records: {
                 student_id: string;
                 class_id: string;
@@ -390,7 +381,6 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 credentials: "include",
                 headers: {
                     "Content-Type": "application/json",
-                    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                 },
                 body: JSON.stringify({ records, deleted, sendAbsenceSms }),
             });

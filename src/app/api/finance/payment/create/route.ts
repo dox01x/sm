@@ -4,7 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireRole, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { PORTAL_SESSION_COOKIE, verifyPortalSessionToken } from "@/lib/portal-session";
+import {
+  PORTAL_SESSION_COOKIE,
+  clearPortalSessionCookie,
+  isPortalSessionVersionValid,
+  verifyPortalSessionPayload,
+} from "@/lib/portal-session";
 import type { Database } from "@/lib/database.types";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
@@ -69,21 +74,29 @@ export async function POST(request: Request) {
     const cookieHeader = request.headers.get("cookie") || "";
     const portalCookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${PORTAL_SESSION_COOKIE}=([^;]+)`));
     const portalToken = portalCookieMatch ? decodeURIComponent(portalCookieMatch[1]) : null;
-    const verifiedPortalStudent = verifyPortalSessionToken(portalToken);
+    const verifiedPortalSession = verifyPortalSessionPayload(portalToken);
 
     const staffAuth = await requireRole(["super_admin", "admin", "accountant"]);
     if (staffAuth instanceof NextResponse) {
-      if (!verifiedPortalStudent) {
+      if (!verifiedPortalSession) {
         return staffAuth;
       }
       isPortalSession = true;
-      portalStudentId = verifiedPortalStudent;
+      portalStudentId = verifiedPortalSession.studentId;
       try {
         supabase = createAdminClient();
       } catch {
         supabase = await createServerSupabaseClient();
       }
-      user = { id: verifiedPortalStudent };
+      if (!(await isPortalSessionVersionValid(supabase, verifiedPortalSession))) {
+        const revokedRes = NextResponse.json(
+          { success: false, error: "Portal session revoked. Please sign in again." },
+          { status: 401 }
+        );
+        clearPortalSessionCookie(revokedRes);
+        return revokedRes;
+      }
+      user = { id: verifiedPortalSession.studentId };
     } else {
       authContext = staffAuth;
       user = staffAuth.user;

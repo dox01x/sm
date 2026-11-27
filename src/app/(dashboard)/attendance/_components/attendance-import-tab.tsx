@@ -110,20 +110,11 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
             setSyncStatus("syncing");
         }
         try {
-            const {
-                data: { session },
-            } = await supabase.auth.getSession();
-            let accessToken = session?.access_token || "";
-            if (!accessToken) {
-                const { data: refreshed } = await supabase.auth.refreshSession();
-                accessToken = refreshed.session?.access_token || "";
-            }
             const res = await fetch("/api/attendance/import", {
                 method: "POST",
                 credentials: "include",
                 headers: {
                     "Content-Type": "application/json",
-                    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                 },
                 body: JSON.stringify({
                     class_id: selectedClass,

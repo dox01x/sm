@@ -10,22 +10,25 @@ interface PaymentRevenueRow {
   void_reason?: string | null;
 }
 
-export async function getSchoolSummaryMetrics() {
+export async function getSchoolSummaryMetrics(options?: { includeFinance?: boolean }) {
+  const includeFinance = options?.includeFinance ?? true;
   const supabase = await createServerSupabaseClient();
 
-  try {
-    const { data: rpcRows, error: rpcErr } = await supabase.rpc("get_finance_overview_summary");
-    const row = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
-    if (!rpcErr && row) {
-      return {
-        totalStudents: Number(row.total_students) || 0,
-        totalClasses: Number(row.total_classes) || 0,
-        totalExams: Number(row.total_exams) || 0,
-        totalRevenue: roundCurrency(Number(row.total_tuition) || 0),
-      };
+  if (includeFinance) {
+    try {
+      const { data: rpcRows, error: rpcErr } = await supabase.rpc("get_finance_overview_summary");
+      const row = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      if (!rpcErr && row) {
+        return {
+          totalStudents: Number(row.total_students) || 0,
+          totalClasses: Number(row.total_classes) || 0,
+          totalExams: Number(row.total_exams) || 0,
+          totalRevenue: roundCurrency(Number(row.total_tuition) || 0),
+        };
+      }
+    } catch {
+      // Fall back to paginated queries when RPC is unavailable (e.g., pre-migration DB)
     }
-  } catch {
-    // Fall back to paginated queries when RPC is unavailable (e.g., pre-migration DB)
   }
 
   const [
@@ -37,21 +40,25 @@ export async function getSchoolSummaryMetrics() {
     supabase.from("students").select("*", { count: "exact", head: true }),
     supabase.from("classes").select("*", { count: "exact", head: true }),
     supabase.from("exams").select("*", { count: "exact", head: true }),
-    fetchAllPages<PaymentRevenueRow>((from, to) =>
-      supabase
-        .from("tuition_payments")
-        .select("amount_paid, status, note, void_reason")
-        .range(from, to) as unknown as PromiseLike<{
-          data: PaymentRevenueRow[] | null;
-          error: PostgrestError | null;
-        }>
-    ),
+    includeFinance
+      ? fetchAllPages<PaymentRevenueRow>((from, to) =>
+          supabase
+            .from("tuition_payments")
+            .select("amount_paid, status, note, void_reason")
+            .range(from, to) as unknown as PromiseLike<{
+              data: PaymentRevenueRow[] | null;
+              error: PostgrestError | null;
+            }>
+        )
+      : Promise.resolve({ data: [] as PaymentRevenueRow[], error: null }),
   ]);
 
-  const activePayments = (paymentsRes.data || []).filter((p) => !isPaymentVoid(p));
-  const totalRevenue = roundCurrency(
-    activePayments.reduce((acc, p) => acc + (Number(p.amount_paid) || 0), 0)
-  );
+  const activePayments = includeFinance
+    ? (paymentsRes.data || []).filter((p) => !isPaymentVoid(p))
+    : [];
+  const totalRevenue = includeFinance
+    ? roundCurrency(activePayments.reduce((acc, p) => acc + (Number(p.amount_paid) || 0), 0))
+    : null;
 
   return {
     totalStudents: totalStudents || 0,

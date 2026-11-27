@@ -5,6 +5,7 @@ import type { Student } from "@/lib/database.types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Upload, Download as DownloadSimple, RefreshCw as ArrowsClockwise } from "lucide-react";
+import { csvEscape } from "@/lib/csv";
 import { toast } from "sonner";
 import {
     Credenza,
@@ -119,7 +120,6 @@ const ImportDialog = React.memo(function ImportDialog({
     /** Download full class roster CSV template */
     const downloadSampleCSV = useCallback(() => {
         const header = useDetailed ? "roll,student_id,name,theory,mcq,practical" : "roll,student_id,name,marks";
-        const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
         const rows = students.map((s) =>
             useDetailed
                 ? `${csvEscape(String(s.roll || ""))},${csvEscape(String(s.student_id || ""))},${csvEscape(s.name || "")},,,`

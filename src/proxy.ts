@@ -115,8 +115,29 @@ export async function proxy(request: NextRequest) {
     }
 
     // Authenticated user on login or forgot-password page -> redirect to dashboard
+    // ONLY when they have a valid role with dashboard access AND are not being shown
+    // an explicit access/role/session reason banner (prevents ERR_TOO_MANY_REDIRECTS loops).
     if (user && (pathname === "/login" || pathname === "/forgot-password")) {
-      return redirectWithCookies(request, supabaseResponse, "/dashboard");
+      const reason = request.nextUrl.searchParams.get("reason");
+      const isReasonBanner =
+        pathname === "/login" &&
+        (reason === "no_role" || reason === "access_denied" || reason === "session_expired");
+
+      if (!isReasonBanner) {
+        try {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", user.id)
+            .maybeSingle();
+          const loginRole = profile?.role as UserRole | undefined;
+          if (loginRole && canAccessRoute(loginRole, "/dashboard")) {
+            return redirectWithCookies(request, supabaseResponse, "/dashboard");
+          }
+        } catch (err) {
+          console.error("Proxy login redirect role lookup failed:", err);
+        }
+      }
     }
 
     // Role-based route guard for ALL protected routes (including /dashboard).

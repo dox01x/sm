@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
 import { formatZodError } from "@/lib/schemas/api";
@@ -22,11 +22,20 @@ const lowAttendanceSchema = z.object({
     .max(250),
 });
 
+interface LowAttStudentRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  class_id: string;
+  section_id: string | null;
+  classes: { name?: string | null } | Array<{ name?: string | null }> | null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
     if (auth instanceof NextResponse) return auth;
-    const { supabase, user } = auth;
+    const { supabase, user, role } = auth;
 
     const rl = await checkDistributedRateLimit({
       key: `low_att_notify:user:${user.id}`,
@@ -54,10 +63,10 @@ export async function POST(req: NextRequest) {
 
     const { className, monthLabel, students } = parsed.data;
     const studentIds = Array.from(new Set(students.map((s) => s.studentId)));
-    const rateById = new Map(students.map((s) => [s.studentId, s.rate]));
+    const rateById = new Map(students.map((s) => [s.studentId, Math.round(s.rate)]));
 
-    const [{ data: stuRows, error: sErr }, { data: schoolInfo }] = await Promise.all([
-      supabase.from("students").select("id, name, phone").in("id", studentIds),
+    const [{ data: stuRowsRaw, error: sErr }, { data: schoolInfo }] = await Promise.all([
+      supabase.from("students").select("id, name, phone, class_id, section_id, classes(name)").in("id", studentIds),
       supabase.from("school_info").select("name").limit(1).maybeSingle(),
     ]);
 
@@ -66,6 +75,29 @@ export async function POST(req: NextRequest) {
         { success: false, error: sanitizeApiError(sErr, "Failed to load student contacts") },
         { status: 500 }
       );
+    }
+
+    const stuRows = (stuRowsRaw || []) as unknown as LowAttStudentRow[];
+
+    // Enforce fail-closed class/section ownership for class_teacher
+    if (role === "class_teacher") {
+      const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+      if (assignErr) {
+        return NextResponse.json(
+          { success: false, error: sanitizeApiError(assignErr, "Failed to verify class permissions") },
+          { status: 500 }
+        );
+      }
+      const assignedPairs = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+      const outOfScope = stuRows.some(
+        (s) => !s.section_id || !assignedPairs.has(`${s.class_id}:${s.section_id}`)
+      );
+      if (outOfScope || stuRows.length !== studentIds.length) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: You can only notify students in your assigned class and section" },
+          { status: 403 }
+        );
+      }
     }
 
     const schoolName = schoolInfo?.name || "School";
@@ -99,39 +131,46 @@ export async function POST(req: NextRequest) {
 
     let sentCount = 0;
     let skippedCount = 0;
+    const smsLogRows: Array<Record<string, unknown>> = [];
 
-    for (const s of stuRows || []) {
+    for (const s of stuRows) {
       const phone = (s.phone || "").trim();
       if (!phone || cooldownSet.has(s.id)) {
         skippedCount++;
         continue;
       }
+      const clsRel = Array.isArray(s.classes) ? s.classes[0] : s.classes;
+      const verifiedClassName = clsRel?.name?.trim() || className;
       const rate = rateById.get(s.id) ?? 0;
-      const msg = `${schoolName}: Attendance Alert for ${s.name} (${className}). Attendance in ${monthLabel} is ${rate}% (below 75%). Please ensure regular class attendance.`;
+      const msg = `${schoolName}: Attendance Alert for ${s.name} (${verifiedClassName}). Attendance in ${monthLabel} is ${rate}% (below 75%). Please ensure regular class attendance.`;
       const res = await sendSms(phone, msg);
       if (res.success) {
         sentCount++;
         cooldownSet.add(s.id);
-        try {
-          await (supabase as unknown as {
-            from: (t: string) => { insert: (r: unknown) => Promise<unknown> };
-          })
-            .from("sms_logs")
-            .insert({
-              student_id: s.id,
-              phone,
-              sms_type: smsTag,
-              message: msg,
-              status: "sent",
-              gateway: res.gateway || null,
-              actor_id: user.id,
-              sent_date: todayBD,
-            });
-        } catch {
-          // ignore if sms_logs not migrated yet
-        }
+        smsLogRows.push({
+          student_id: s.id,
+          phone,
+          sms_type: smsTag,
+          message: msg,
+          status: "sent",
+          gateway: res.gateway || null,
+          actor_id: user.id,
+          sent_date: todayBD,
+        });
       } else {
         skippedCount++;
+      }
+    }
+
+    if (smsLogRows.length > 0) {
+      try {
+        await (supabase as unknown as {
+          from: (t: string) => { insert: (r: unknown) => Promise<unknown> };
+        })
+          .from("sms_logs")
+          .insert(smsLogRows);
+      } catch {
+        // ignore if sms_logs not migrated yet
       }
     }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
 import { runInBackground } from "@/lib/cloudflare-runtime";
@@ -101,6 +102,18 @@ export async function POST(req: NextRequest) {
     if (auth instanceof NextResponse) return auth;
     const { supabase, user, role } = auth;
 
+    const rl = await checkDistributedRateLimit({
+        key: `attendance_import:user:${user.id}`,
+        maxAttempts: 20,
+        windowSeconds: 300,
+    });
+    if (!rl.allowed) {
+        return NextResponse.json(
+            { success: false, error: "Too many import requests. Please wait a moment and try again." },
+            { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+        );
+    }
+
     let rawBody: unknown;
     try {
         rawBody = await req.json();
@@ -135,6 +148,22 @@ export async function POST(req: NextRequest) {
         if (!isAssigned) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized: You can only import attendance for your assigned class and section" },
+                { status: 403 }
+            );
+        }
+
+        // Prevent class_teacher from probing arbitrary external Google Sheets via server API key
+        const { data: registeredSheet } = await supabase
+            .from("sheet_configs")
+            .select("id")
+            .eq("sheet_id", sheet_id.trim())
+            .eq("class_id", class_id)
+            .eq("section_id", section_id)
+            .maybeSingle();
+
+        if (!registeredSheet) {
+            return NextResponse.json(
+                { success: false, error: "Forbidden: This Google Sheet is not configured for your assigned class and section" },
                 { status: 403 }
             );
         }
@@ -323,20 +352,70 @@ export async function POST(req: NextRequest) {
                     const studentMap = new Map<string, { name: string; phone: string | null }>(
                         (rawStudentsList as { id: string; name: string; phone: string | null }[]).map((s) => [s.id, { name: s.name, phone: s.phone }])
                     );
+
+                    // Respect daily sms_logs cooldown so repeated re-imports don't spam parents
+                    const cooldownSet = new Set<string>();
+                    try {
+                        const { data: existingLogs } = await (supabase as unknown as {
+                            from: (t: string) => {
+                                select: (c: string) => {
+                                    eq: (c: string, v: string) => {
+                                        eq: (c: string, v: string) => {
+                                            in: (c: string, v: string[]) => Promise<{ data: Array<{ student_id: string }> | null }>;
+                                        };
+                                    };
+                                };
+                            };
+                        })
+                            .from("sms_logs")
+                            .select("student_id")
+                            .eq("sms_type", "absence_alert")
+                            .eq("sent_date", todayBD)
+                            .in("student_id", uniqueAbsentStudentIds);
+                        for (const row of existingLogs || []) {
+                            if (row.student_id) cooldownSet.add(row.student_id);
+                        }
+                    } catch {
+                        // sms_logs table may not exist pre-migration
+                    }
+
                     const sentKeys = new Set<string>();
+                    const smsLogRows: Array<Record<string, unknown>> = [];
                     for (const r of absentRecords) {
                         const key = `${r.student_id}__${r.att_date}`;
-                        if (sentKeys.has(key)) continue;
+                        if (sentKeys.has(key) || cooldownSet.has(r.student_id)) continue;
                         sentKeys.add(key);
 
                         const s = studentMap.get(r.student_id);
                         if (s?.phone && s.phone.trim().length >= 8) {
-                            await sendAbsenceAlertSms({
+                            const smsRes = await sendAbsenceAlertSms({
                                 phone: s.phone,
                                 studentName: s.name,
                                 date: r.att_date,
                                 schoolName
                             });
+                            if (smsRes.success) {
+                                cooldownSet.add(r.student_id);
+                                smsLogRows.push({
+                                    student_id: r.student_id,
+                                    phone: s.phone.trim(),
+                                    sms_type: "absence_alert",
+                                    message: `${schoolName}: ${s.name} was marked absent on ${r.att_date}.`,
+                                    status: "sent",
+                                    gateway: smsRes.gateway || null,
+                                    actor_id: user.id,
+                                    sent_date: todayBD,
+                                });
+                            }
+                        }
+                    }
+                    if (smsLogRows.length > 0) {
+                        try {
+                            await (supabase as unknown as {
+                                from: (t: string) => { insert: (rows: unknown) => Promise<unknown> };
+                            }).from("sms_logs").insert(smsLogRows);
+                        } catch {
+                            // ignore if sms_logs table unavailable
                         }
                     }
                 }

@@ -9,7 +9,8 @@ export async function GET() {
     const auth = await requireRole(["super_admin", "admin", "exam_controller", "accountant"]);
     if (auth instanceof NextResponse) return auth;
 
-    const metrics = await getSchoolSummaryMetrics();
+    const includeFinance = ["super_admin", "admin", "accountant"].includes(auth.role);
+    const metrics = await getSchoolSummaryMetrics({ includeFinance });
     return NextResponse.json({ data: metrics });
   } catch (err: unknown) {
     return NextResponse.json(

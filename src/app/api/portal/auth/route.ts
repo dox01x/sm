@@ -10,6 +10,7 @@ import {
   PORTAL_SESSION_COOKIE,
   PORTAL_SESSION_MAX_AGE,
   createPortalSessionToken,
+  resolveStudentPortalTokenVersion,
 } from "@/lib/portal-session";
 import { formatZodError, portalAuthSchema } from "@/lib/schemas/api";
 import type { Database } from "@/lib/database.types";
@@ -133,7 +134,8 @@ export async function POST(request: NextRequest) {
     });
 
     // Signed HttpOnly session cookie — identity is derived server-side from it.
-    const tokenVersion = Number(matchingStudent.portal_token_version ?? 1);
+    const resolvedVersion = await resolveStudentPortalTokenVersion(supabase, matchingStudent.id);
+    const tokenVersion = resolvedVersion ?? Number(matchingStudent.portal_token_version ?? 1);
     response.cookies.set(
       PORTAL_SESSION_COOKIE,
       createPortalSessionToken(matchingStudent.id, Number.isFinite(tokenVersion) ? tokenVersion : 1),

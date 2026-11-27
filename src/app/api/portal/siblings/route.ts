@@ -9,7 +9,10 @@ import { normalizePhoneNumber } from "@/lib/portal-utils";
 import {
   PORTAL_SESSION_COOKIE,
   PORTAL_SESSION_MAX_AGE,
+  clearPortalSessionCookie,
   createPortalSessionToken,
+  isPortalSessionVersionValid,
+  resolveStudentPortalTokenVersion,
   verifyPortalSessionPayload,
 } from "@/lib/portal-session";
 import { formatZodError } from "@/lib/schemas/api";
@@ -49,6 +52,12 @@ export async function GET(request: NextRequest) {
     }
 
     const supabase = await getPortalSupabase();
+    if (!(await isPortalSessionVersionValid(supabase, session))) {
+      const res = NextResponse.json({ error: "Portal session revoked. Please sign in again." }, { status: 401 });
+      clearPortalSessionCookie(res);
+      return res;
+    }
+
     const { data: currentStudent, error: currErr } = await supabase
       .from("students")
       .select("id, name, roll, student_id, phone, classes(name), sections(name)")
@@ -149,6 +158,12 @@ export async function POST(request: NextRequest) {
     const targetId = parsed.data.student_id;
     const supabase = await getPortalSupabase();
 
+    if (!(await isPortalSessionVersionValid(supabase, session))) {
+      const res = NextResponse.json({ error: "Portal session revoked. Please sign in again." }, { status: 401 });
+      clearPortalSessionCookie(res);
+      return res;
+    }
+
     const [{ data: curr, error: currErr }, { data: target, error: targetErr }] =
       await Promise.all([
         supabase.from("students").select("id, phone").eq("id", session.studentId).maybeSingle(),
@@ -176,6 +191,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const targetTokenVersion = (await resolveStudentPortalTokenVersion(supabase, target.id)) ?? 1;
+
     const response = NextResponse.json({
       success: true,
       student_id: target.id,
@@ -184,7 +201,7 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set(
       PORTAL_SESSION_COOKIE,
-      createPortalSessionToken(target.id, session.tokenVersion || 1),
+      createPortalSessionToken(target.id, targetTokenVersion),
       {
         path: "/",
         httpOnly: true,

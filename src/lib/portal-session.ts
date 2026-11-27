@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import type { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
 
 /**
  * Signed, HttpOnly portal session tokens.
@@ -101,4 +103,73 @@ export function clearPortalSessionCookie(response: NextResponse): void {
     secure: process.env.NODE_ENV === "production",
     maxAge: 0,
   });
+}
+
+function isMissingPortalVersionColumnError(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  const code = err.code ?? "";
+  const msg = (err.message ?? "").toLowerCase();
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    (msg.includes("portal_token_version") && msg.includes("does not exist")) ||
+    (msg.includes("portal_token_version") && msg.includes("schema cache"))
+  );
+}
+
+/**
+ * Migration-safe lookup of `students.portal_token_version`.
+ * Returns the integer version when the column exists, or `null` if the migration
+ * adding `portal_token_version` has not been applied yet (so portal routes never
+ * crash with HTTP 500 on pre-migration databases).
+ */
+export async function resolveStudentPortalTokenVersion(
+  supabase: SupabaseClient<Database>,
+  studentId: string
+): Promise<number | null> {
+  try {
+    const { data, error } = await (supabase as unknown as {
+      from: (t: string) => {
+        select: (c: string) => {
+          eq: (col: string, val: string) => {
+            maybeSingle: () => Promise<{
+              data: { portal_token_version?: number | null } | null;
+              error: { code?: string; message?: string } | null;
+            }>;
+          };
+        };
+      };
+    })
+      .from("students")
+      .select("portal_token_version")
+      .eq("id", studentId)
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingPortalVersionColumnError(error)) {
+        return null;
+      }
+      return null;
+    }
+
+    const raw = data?.portal_token_version;
+    if (raw === undefined || raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Checks whether a decoded portal session's `tokenVersion` still matches the student's
+ * current `portal_token_version` in Postgres (fails open only when the column does not exist yet).
+ */
+export async function isPortalSessionVersionValid(
+  supabase: SupabaseClient<Database>,
+  session: { studentId: string; tokenVersion: number }
+): Promise<boolean> {
+  const dbVersion = await resolveStudentPortalTokenVersion(supabase, session.studentId);
+  if (dbVersion === null) return true;
+  return session.tokenVersion === dbVersion;
 }

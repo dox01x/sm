@@ -15,6 +15,8 @@ import {
 } from "@/lib/supabase/select-columns";
 import {
   PORTAL_SESSION_COOKIE,
+  clearPortalSessionCookie,
+  isPortalSessionVersionValid,
   verifyPortalSessionPayload,
 } from "@/lib/portal-session";
 import { matchesClassName } from "@/lib/class-normalization";
@@ -137,6 +139,15 @@ export async function GET(request: NextRequest) {
       supabase = createAdminClient();
     } catch {
       supabase = await createServerSupabaseClient();
+    }
+
+    if (!(await isPortalSessionVersionValid(supabase, session))) {
+      const revokedRes = NextResponse.json(
+        { error: "Student session has been revoked. Please sign in again." },
+        { status: 401 }
+      );
+      clearPortalSessionCookie(revokedRes);
+      return revokedRes;
     }
 
     // 1. Fetch Student Details (explicit columns; no select("*"))
@@ -473,8 +484,14 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 7. Exam Schedules for Student's Class (already fetched in Stage 2)
-    const examSchedules = examSchedulesRes.data || [];
+    // 7. Exam Schedules for Student's Class — only expose schedules for published exams (hide drafts)
+    const examSchedules = (examSchedulesRes.data || []).filter((sched) => {
+      const examRel = (sched as unknown as {
+        exams?: { is_published?: boolean | null } | Array<{ is_published?: boolean | null }> | null;
+      }).exams;
+      const examObj = Array.isArray(examRel) ? examRel[0] : examRel;
+      return examObj ? examObj.is_published === true : false;
+    });
 
     // 10. Compute Performance Analytics
     const gpaProgression = results.map((r) => ({

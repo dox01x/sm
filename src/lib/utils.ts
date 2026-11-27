@@ -149,6 +149,7 @@ export function printHtml(html: string) {
   const sanitizedHtml = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
+  iframe.setAttribute("sandbox", "allow-modals allow-same-origin");
   iframe.style.position = "fixed";
   iframe.style.top = "-10000px";
   iframe.style.left = "-10000px";
