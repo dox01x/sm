@@ -271,8 +271,20 @@ export function ResetPasswordShell({
                 </Link>
               </Button>
 
-              <Button asChild variant="outline" className="w-full h-10">
-                <Link href="/login?reset=success">Return to Sign In</Link>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-10"
+                onClick={async () => {
+                  try {
+                    await supabase.auth.signOut();
+                  } catch {
+                    // Proceed to login even if signOut fails
+                  }
+                  router.push("/login?reset=success");
+                }}
+              >
+                Sign Out &amp; Return to Sign In
               </Button>
             </div>
           </m.div>

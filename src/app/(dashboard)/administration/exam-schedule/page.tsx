@@ -98,6 +98,8 @@ export default function ExamSchedulePage() {
         | { kind: "remove-date"; date: string }
         | { kind: "duplicate-subject"; subjectName: string; dupDate: string }
         | { kind: "delete-routine" }
+        | { kind: "delete-entry"; id: string }
+        | { kind: "delete-shift"; id: string; name: string }
         | null
     >(null);
 
@@ -157,6 +159,7 @@ export default function ExamSchedulePage() {
     }, [classes, supabase]);
 
     const loadedExamRef = useRef<string>("");
+    const lastSyncedConfigRef = useRef<string>("");
     const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // Load schedules when exam changes
@@ -202,13 +205,16 @@ export default function ExamSchedulePage() {
                     setInstructions(loadedInstructions);
                     setSelectedShiftId(initialShiftId);
 
+                    const initialConfigJson = JSON.stringify({
+                        shifts: loadedShifts,
+                        dates: loadedDates,
+                        instructions: loadedInstructions,
+                        selectedShiftId: initialShiftId,
+                    });
+                    lastSyncedConfigRef.current = initialConfigJson;
+
                     try {
-                        localStorage.setItem(`exam_config_${selectedExam}`, JSON.stringify({
-                            shifts: loadedShifts,
-                            dates: loadedDates,
-                            instructions: loadedInstructions,
-                            selectedShiftId: initialShiftId,
-                        }));
+                        localStorage.setItem(`exam_config_${selectedExam}`, initialConfigJson);
                     } catch (storageErr) {
                         console.warn("[ExamSchedulePage] localStorage cache write failed:", storageErr);
                     }
@@ -222,24 +228,32 @@ export default function ExamSchedulePage() {
 
             // Fallback to localStorage if API failed
             if (!isCancelled) {
+                let fallbackConfig = {
+                    shifts: [] as Shift[],
+                    dates: [] as string[],
+                    instructions: [] as Instruction[],
+                    selectedShiftId: "",
+                };
                 try {
                     const saved = localStorage.getItem(`exam_config_${selectedExam}`);
                     if (saved) {
                         const config = JSON.parse(saved);
                         const loadedShifts = config.shifts || [];
-                        setShifts(loadedShifts);
-                        setExamDates(config.dates || []);
-                        setInstructions(config.instructions || []);
-                        setSelectedShiftId(config.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : ""));
-                    } else {
-                        setShifts([]);
-                        setExamDates([]);
-                        setInstructions([]);
-                        setSelectedShiftId("");
+                        fallbackConfig = {
+                            shifts: loadedShifts,
+                            dates: config.dates || [],
+                            instructions: config.instructions || [],
+                            selectedShiftId: config.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : ""),
+                        };
                     }
                 } catch {
-                    setShifts([]); setExamDates([]); setInstructions([]); setSelectedShiftId("");
+                    // Use empty default config
                 }
+                setShifts(fallbackConfig.shifts);
+                setExamDates(fallbackConfig.dates);
+                setInstructions(fallbackConfig.instructions);
+                setSelectedShiftId(fallbackConfig.selectedShiftId);
+                lastSyncedConfigRef.current = JSON.stringify(fallbackConfig);
                 loadedExamRef.current = selectedExam;
             }
         })();
@@ -249,15 +263,17 @@ export default function ExamSchedulePage() {
         };
     }, [selectedExam]);
 
-    // Save config to database and localStorage whenever shifts, dates, instructions, or active shift changes
+    // Save config to database and localStorage ONLY when user actually modifies config
     useEffect(() => {
         if (!selectedExam || loadedExamRef.current !== selectedExam) return;
 
         const config = { shifts, dates: examDates, instructions, selectedShiftId };
+        const serialized = JSON.stringify(config);
+        if (serialized === lastSyncedConfigRef.current) return;
 
         // Save immediately to localStorage
         try {
-            localStorage.setItem(`exam_config_${selectedExam}`, JSON.stringify(config));
+            localStorage.setItem(`exam_config_${selectedExam}`, serialized);
         } catch (storageErr) {
             console.warn("[ExamSchedulePage] localStorage sync failed:", storageErr);
         }
@@ -267,6 +283,7 @@ export default function ExamSchedulePage() {
             clearTimeout(saveTimeoutRef.current);
         }
         saveTimeoutRef.current = setTimeout(() => {
+            lastSyncedConfigRef.current = serialized;
             fetch("/api/administration/exam-schedule/config", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -427,12 +444,21 @@ export default function ExamSchedulePage() {
         finally { setSubmitting(false); }
     };
 
-    const handleDeleteEntry = async (id: string) => {
+    const performDeleteEntry = async (id: string) => {
         try {
-            await fetch(`/api/administration/exam-schedule?id=${id}`, { method: "DELETE" });
-            toast.success("Deleted");
+            const res = await fetch(`/api/administration/exam-schedule?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+            const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+            if (!res.ok || json.success === false) {
+                toast.error(json.error || "Failed to delete scheduled subject");
+                return;
+            }
+            toast.success("Scheduled subject deleted");
             loadSchedules();
-        } catch { toast.error("Failed to delete"); }
+        } catch { toast.error("Failed to delete scheduled subject"); }
+    };
+
+    const handleDeleteEntry = (id: string) => {
+        setConfirmAction({ kind: "delete-entry", id });
     };
 
     // Instructions
@@ -1071,7 +1097,18 @@ export default function ExamSchedulePage() {
                                 {shiftForm.id ? "Update Shift" : "Create Shift"}
                             </Button>
                             {shiftForm.id && (
-                                <Button type="button" variant="outline" className="text-destructive hover:text-red-700 hover:bg-destructive/10" onClick={() => { deleteShift(shiftForm.id); setShiftDialogOpen(false); }}>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    aria-label="Delete shift"
+                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                                    onClick={() => {
+                                        const id = shiftForm.id;
+                                        const name = shiftForm.name || "this shift";
+                                        setShiftDialogOpen(false);
+                                        setConfirmAction({ kind: "delete-shift", id, name });
+                                    }}
+                                >
                                     <Trash size={16} strokeWidth={1.5} />
                                 </Button>
                             )}
@@ -1280,22 +1317,44 @@ export default function ExamSchedulePage() {
                         ? "Date has scheduled exams"
                         : confirmAction?.kind === "duplicate-subject"
                           ? "Subject already scheduled"
-                          : "Delete entire exam routine"
+                          : confirmAction?.kind === "delete-entry"
+                            ? "Delete scheduled subject?"
+                            : confirmAction?.kind === "delete-shift"
+                              ? `Delete shift "${confirmAction.name}"?`
+                              : "Delete entire exam routine"
                 }
                 description={
                     confirmAction?.kind === "remove-date"
                         ? "This date has scheduled exams. Removing it will permanently delete those schedules."
                         : confirmAction?.kind === "duplicate-subject"
                           ? `"${confirmAction.subjectName}" is already scheduled on ${confirmAction.dupDate} for this class. Assign it again on a different date?`
-                          : "This will remove all scheduled subjects across all shifts and dates for this exam. Seat plans and duties that depend on them will also be removed. This action cannot be undone."
+                          : confirmAction?.kind === "delete-entry"
+                            ? "This will remove this subject from the exam schedule slot. You can reassign it later."
+                            : confirmAction?.kind === "delete-shift"
+                              ? "This shift configuration will be removed from the exam routine. Existing scheduled subjects remain intact."
+                              : "This will remove all scheduled subjects across all shifts and dates for this exam. Seat plans and duties that depend on them will also be removed. This action cannot be undone."
                 }
-                confirmLabel={confirmAction?.kind === "delete-routine" ? "Delete everything" : "Continue"}
-                variant={confirmAction?.kind === "delete-routine" ? "destructive" : "default"}
+                confirmLabel={
+                    confirmAction?.kind === "delete-routine"
+                        ? "Delete everything"
+                        : confirmAction?.kind === "delete-entry" || confirmAction?.kind === "delete-shift"
+                          ? "Delete"
+                          : "Continue"
+                }
+                variant={
+                    confirmAction?.kind === "delete-routine" ||
+                    confirmAction?.kind === "delete-entry" ||
+                    confirmAction?.kind === "delete-shift"
+                        ? "destructive"
+                        : "default"
+                }
                 onConfirm={() => {
                     const action = confirmAction;
                     setConfirmAction(null);
                     if (action?.kind === "remove-date") void removeDateWithSchedules(action.date);
                     else if (action?.kind === "duplicate-subject") void handleSave(true);
+                    else if (action?.kind === "delete-entry") void performDeleteEntry(action.id);
+                    else if (action?.kind === "delete-shift") deleteShift(action.id);
                     else if (action?.kind === "delete-routine") void performDeleteRoutine();
                 }}
             />

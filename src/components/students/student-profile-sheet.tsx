@@ -517,9 +517,16 @@ export function StudentProfileSheet({
                 let change: number | null = null;
                 if (examIdx > 0) {
                     const prevExam = orderedExams[examIdx - 1];
+                    const currExamObj = exams.find((e) => e.id === exam.id);
+                    const prevExamObj = exams.find((e) => e.id === prevExam.id);
                     const prevMark = subjectMarks.find((m) => m.subjectId === subjectId && m.examId === prevExam.id);
                     const prevFullMark = prevMark?.fullMark ?? 100;
-                    if (prevMark && prevFullMark === fullMark) {
+                    // Only compute raw mark deltas between exams of the same category & scale
+                    if (
+                        prevMark &&
+                        prevFullMark === fullMark &&
+                        getExamCategory(currExamObj) === getExamCategory(prevExamObj)
+                    ) {
                         change = Number((total - prevMark.total).toFixed(2));
                     }
                 }
@@ -1364,10 +1371,18 @@ export function StudentProfileSheet({
                                             </div>
                                         )}
 
-                                        {categorizedComparisons.mct.length === 0 &&
-                                            categorizedComparisons.semesterAndStandalone.length === 0 && (
-                                                <p className="text-sm text-muted-foreground">Insufficient exam records for comparative analysis (at least 2 exams needed).</p>
-                                            )}
+                                        {((selectedCategoryTab === "all" &&
+                                            categorizedComparisons.mct.length === 0 &&
+                                            categorizedComparisons.semesterAndStandalone.length === 0) ||
+                                            (selectedCategoryTab === "mct" && categorizedComparisons.mct.length === 0) ||
+                                            (selectedCategoryTab === "semesterAndStandalone" &&
+                                                categorizedComparisons.semesterAndStandalone.length === 0)) && (
+                                            <p className="text-sm text-muted-foreground">
+                                                {allExamResults.length >= 2
+                                                    ? "At least 2 exams in the same category (e.g., 2 MCT exams or 2 Semester exams) are needed for comparable progress deltas."
+                                                    : "Insufficient exam records for comparative analysis (at least 2 exams needed)."}
+                                            </p>
+                                        )}
                                     </CardContent>
                                 </Card>
 

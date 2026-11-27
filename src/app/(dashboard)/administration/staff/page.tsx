@@ -178,9 +178,7 @@ export default function StaffPage() {
       title: `Delete ${s.name}?`,
       description:
         "Are you sure you want to delete this staff member? This action cannot be undone.",
-      onConfirm: () => {
-        void handleDeleteStaff(s.id);
-      },
+      onConfirm: () => handleDeleteStaff(s.id),
     });
   };
 
@@ -522,7 +520,17 @@ export default function StaffPage() {
         description={confirmState.description}
         confirmLabel="Delete"
         variant="destructive"
-        onConfirm={confirmState.onConfirm}
+        loading={submitting}
+        onConfirm={async () => {
+          if (submitting) return;
+          setSubmitting(true);
+          try {
+            await confirmState.onConfirm();
+          } finally {
+            setSubmitting(false);
+            setConfirmState((prev) => ({ ...prev, open: false }));
+          }
+        }}
       />
     </div>
   );

@@ -33,16 +33,24 @@ export default function PublishResultsPage() {
     try {
       setLoading(true);
       const supabase = createClient();
-      const [examRes, resultsRes] = await Promise.all([
-        supabase.from("exams").select(EXAM_COLUMNS).order("created_at", { ascending: false }),
-        supabase.from("results").select("exam_id"),
-      ]);
-      setExams((examRes.data as unknown as Exam[]) || []);
-      const counts: Record<string, number> = {};
-      (resultsRes.data || []).forEach((r: { exam_id: string }) => {
-        if (r.exam_id) counts[r.exam_id] = (counts[r.exam_id] || 0) + 1;
-      });
-      setResultCounts(counts);
+      const examRes = await supabase
+        .from("exams")
+        .select(EXAM_COLUMNS)
+        .order("created_at", { ascending: false });
+      const loadedExams = (examRes.data as unknown as Exam[]) || [];
+      setExams(loadedExams);
+
+      // Query exact per-exam result counts (head-only, immune to PostgREST 1,000-row cap)
+      const countEntries = await Promise.all(
+        loadedExams.map(async (exam) => {
+          const { count } = await supabase
+            .from("results")
+            .select("id", { count: "exact", head: true })
+            .eq("exam_id", exam.id);
+          return [exam.id, count ?? 0] as const;
+        })
+      );
+      setResultCounts(Object.fromEntries(countEntries));
     } finally {
       setLoading(false);
     }

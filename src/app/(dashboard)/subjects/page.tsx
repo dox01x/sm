@@ -378,10 +378,10 @@ export default function SubjectsPage() {
 
                         <DialogFooter>
                             <DialogClose asChild>
-                                <Button type="button" variant="outline">Cancel</Button>
+                                <Button type="button" variant="outline" disabled={saving}>Cancel</Button>
                             </DialogClose>
-                            <Button type="submit">
-                                {editingSubject ? "Update Subject" : "Create Subject"}
+                            <Button type="submit" disabled={saving}>
+                                {saving ? "Saving..." : editingSubject ? "Update Subject" : "Create Subject"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -517,7 +517,16 @@ export default function SubjectsPage() {
             description={confirmState.description}
             confirmLabel="Delete"
             variant="destructive"
-            onConfirm={confirmState.onConfirm}
+            loading={saving}
+            onConfirm={async () => {
+                if (saving) return;
+                setSaving(true);
+                try {
+                    await confirmState.onConfirm();
+                } finally {
+                    setSaving(false);
+                }
+            }}
         />
     </>);
 }

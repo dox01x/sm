@@ -577,9 +577,8 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="bank" className="text-xs">Bank Transfer</SelectItem>
+                      <SelectItem value="bank" className="text-xs">Bank Transfer / Cheque</SelectItem>
                       <SelectItem value="cash" className="text-xs">Cash</SelectItem>
-                      <SelectItem value="cheque" className="text-xs">Cheque</SelectItem>
                       <SelectItem value="mobile_banking" className="text-xs">Mobile Banking (bKash/Nagad)</SelectItem>
                     </SelectContent>
                   </Select>

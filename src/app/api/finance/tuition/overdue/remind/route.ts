@@ -168,6 +168,7 @@ export async function POST(req: NextRequest) {
         let skippedCooldown = 0;
         let skippedNoPhone = 0;
         let failedCount = 0;
+        const smsLogRows: Array<Record<string, unknown>> = [];
 
         for (const item of items.list) {
             const student = studentMap.get(item.studentId);
@@ -191,26 +192,30 @@ export async function POST(req: NextRequest) {
 
             if (res.success) {
                 sentCount++;
-                try {
-                    await (supabase as unknown as {
-                        from: (t: string) => { insert: (row: unknown) => Promise<unknown> };
-                    })
-                        .from("sms_logs")
-                        .insert({
-                            student_id: item.studentId,
-                            phone: student.phone,
-                            sms_type: "overdue",
-                            message: `Overdue reminder BDT ${item.outstanding} (${item.monthName})`,
-                            status: "sent",
-                            gateway: res.gateway || null,
-                            actor_id: user.id,
-                            sent_date: todayBD,
-                        });
-                } catch {
-                    // ignore if sms_logs table unavailable
-                }
+                smsLogRows.push({
+                    student_id: item.studentId,
+                    phone: student.phone,
+                    sms_type: "overdue",
+                    message: `Overdue reminder BDT ${item.outstanding} (${item.monthName})`,
+                    status: "sent",
+                    gateway: res.gateway || null,
+                    actor_id: user.id,
+                    sent_date: todayBD,
+                });
             } else {
                 failedCount++;
+            }
+        }
+
+        if (smsLogRows.length > 0) {
+            try {
+                await (supabase as unknown as {
+                    from: (t: string) => { insert: (rows: unknown) => Promise<unknown> };
+                })
+                    .from("sms_logs")
+                    .insert(smsLogRows);
+            } catch {
+                // ignore if sms_logs table unavailable
             }
         }
 

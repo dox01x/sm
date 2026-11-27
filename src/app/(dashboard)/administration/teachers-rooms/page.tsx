@@ -181,9 +181,7 @@ export default function TeachersPage() {
       title: `Delete ${t.name}?`,
       description:
         "Are you sure you want to delete this teacher? This action cannot be undone.",
-      onConfirm: () => {
-        void handleDeleteTeacher(t.id);
-      },
+      onConfirm: () => handleDeleteTeacher(t.id),
     });
   };
 
@@ -548,7 +546,17 @@ export default function TeachersPage() {
         description={confirmState.description}
         confirmLabel="Delete"
         variant="destructive"
-        onConfirm={confirmState.onConfirm}
+        loading={submitting}
+        onConfirm={async () => {
+          if (submitting) return;
+          setSubmitting(true);
+          try {
+            await confirmState.onConfirm();
+          } finally {
+            setSubmitting(false);
+            setConfirmState((prev) => ({ ...prev, open: false }));
+          }
+        }}
       />
     </div>
   );

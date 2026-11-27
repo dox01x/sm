@@ -250,6 +250,7 @@ export async function POST(req: NextRequest) {
                     // sms_logs table may not exist in older/mock DBs
                 }
 
+                const smsLogRows: Array<Record<string, unknown>> = [];
                 for (const r of absentRecords) {
                     if (alreadySentSet.has(r.student_id)) continue;
                     const s = absentStudentMap.get(r.student_id);
@@ -261,24 +262,27 @@ export async function POST(req: NextRequest) {
                             date: r.att_date,
                             schoolName,
                         });
-                        try {
-                            await (supabase as unknown as {
-                                from: (t: string) => { insert: (row: unknown) => Promise<unknown> };
-                            })
-                                .from("sms_logs")
-                                .insert({
-                                    student_id: r.student_id,
-                                    phone: s.phone,
-                                    sms_type: "absence",
-                                    message: `Absence alert for ${s.name} on ${r.att_date}`,
-                                    status: smsRes.success ? "sent" : "failed",
-                                    gateway: smsRes.gateway || null,
-                                    actor_id: user.id,
-                                    sent_date: todayBD,
-                                });
-                        } catch {
-                            // Ignore logging error if sms_logs absent
-                        }
+                        smsLogRows.push({
+                            student_id: r.student_id,
+                            phone: s.phone,
+                            sms_type: "absence",
+                            message: `Absence alert for ${s.name} on ${r.att_date}`,
+                            status: smsRes.success ? "sent" : "failed",
+                            gateway: smsRes.gateway || null,
+                            actor_id: user.id,
+                            sent_date: todayBD,
+                        });
+                    }
+                }
+                if (smsLogRows.length > 0) {
+                    try {
+                        await (supabase as unknown as {
+                            from: (t: string) => { insert: (rows: unknown) => Promise<unknown> };
+                        })
+                            .from("sms_logs")
+                            .insert(smsLogRows);
+                    } catch {
+                        // Ignore logging error if sms_logs absent
                     }
                 }
             } catch (err) {

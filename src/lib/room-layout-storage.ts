@@ -114,23 +114,27 @@ export function isMissingLayoutColumnError(error: unknown): boolean {
   );
 }
 
+let dbLayoutColumnsSupported: boolean | null = null;
+
 /**
  * Fetches rooms ordered by `order_index`, reading `columns_count` and `door_position`
  * from DB when present and merging `localStorage` fallback preferences.
+ * Uses `select("*")` on the small `rooms` lookup table so pre-migration databases
+ * without `columns_count`/`door_position` never emit PostgREST HTTP 400 errors.
  */
 export async function fetchRoomsWithLayout(
   supabase: BrowserSupabase
 ): Promise<RoomWithLayout[]> {
   const cached = readCachedRoomLayouts();
 
-  const fullRes = await supabase
+  const res = await supabase
     .from("rooms")
-    .select(
-      "id, name, capacity, tables_count, seats_per_table, columns_count, door_position, order_index"
-    )
+    .select("*")
     .order("order_index", { ascending: true });
 
-  let rows: Array<{
+  if (res.error) throw res.error;
+
+  const rows = (res.data || []) as Array<{
     id: string;
     name: string;
     capacity: number;
@@ -139,19 +143,12 @@ export async function fetchRoomsWithLayout(
     columns_count?: number | null;
     door_position?: string | null;
     order_index: number | null;
-  }> = [];
+  }>;
 
-  if (!fullRes.error) {
-    rows = fullRes.data || [];
-  } else if (isMissingLayoutColumnError(fullRes.error)) {
-    const fallbackRes = await supabase
-      .from("rooms")
-      .select("id, name, capacity, tables_count, seats_per_table, order_index")
-      .order("order_index", { ascending: true });
-    if (fallbackRes.error) throw fallbackRes.error;
-    rows = fallbackRes.data || [];
-  } else {
-    throw fullRes.error;
+  if (rows.length > 0) {
+    dbLayoutColumnsSupported =
+      Object.prototype.hasOwnProperty.call(rows[0], "columns_count") &&
+      Object.prototype.hasOwnProperty.call(rows[0], "door_position");
   }
 
   return rows.map((row) => {
@@ -223,6 +220,21 @@ export async function saveRoomLayout(
     door_position: cleanDoor,
   });
 
+  if (dbLayoutColumnsSupported === false) {
+    if (cleanTables !== undefined) {
+      const seats = Math.max(1, Math.floor(layout.seats_per_table || 2));
+      const { error: fallbackErr } = await supabase
+        .from("rooms")
+        .update({
+          tables_count: cleanTables,
+          capacity: cleanTables * seats,
+        })
+        .eq("id", roomId);
+      if (fallbackErr) throw fallbackErr;
+    }
+    return { persistedToDb: false };
+  }
+
   const dbPayload: Record<string, unknown> = {
     columns_count: cleanCols,
   };
@@ -241,10 +253,12 @@ export async function saveRoomLayout(
     .eq("id", roomId);
 
   if (!error) {
+    dbLayoutColumnsSupported = true;
     return { persistedToDb: true };
   }
 
   if (isMissingLayoutColumnError(error)) {
+    dbLayoutColumnsSupported = false;
     if (cleanTables !== undefined) {
       const seats = Math.max(1, Math.floor(layout.seats_per_table || 2));
       const { error: fallbackErr } = await supabase

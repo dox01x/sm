@@ -25,7 +25,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { createClient } from '@/lib/supabase/client';
 import { useUserRole } from '@/lib/hooks/use-user-role';
 import { PageHeader } from '@/components/layout/page-header';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -91,7 +90,6 @@ const EXPENSE_CATEGORIES: LedgerCategoryOption[] = [
 export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactionWorkspaceProps) {
   const isIncome = transactionType === 'income';
   const apiEndpoint = isIncome ? '/api/finance/income' : '/api/finance/expense';
-  const tableName = isIncome ? 'income_entries' : 'expense_entries';
   const categories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const defaultCategory = isIncome ? 'donation' : 'other';
   const partyLabel = isIncome ? 'Received From' : 'Vendor / Payee';
@@ -221,14 +219,18 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     if (!deleteConfirm.id) return;
     setDeleteConfirm((prev) => ({ ...prev, loading: true }));
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from(tableName).delete().eq('id', deleteConfirm.id);
-      if (error) throw error;
+      const res = await fetch(`${apiEndpoint}?id=${encodeURIComponent(deleteConfirm.id)}`, {
+        method: 'DELETE',
+      });
+      const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `Failed to delete ${isIncome ? 'income' : 'expense'} entry`);
+      }
       toast.success(`${isIncome ? 'Income' : 'Expense'} entry deleted`);
       setDeleteConfirm({ open: false, id: null, loading: false });
       fetchData();
-    } catch {
-      toast.error(`Failed to delete ${isIncome ? 'income' : 'expense'} entry`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : `Failed to delete ${isIncome ? 'income' : 'expense'} entry`);
       setDeleteConfirm((prev) => ({ ...prev, loading: false }));
     }
   };
@@ -448,10 +450,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                       </SelectTrigger>
                       <SelectContent className="border-border rounded-lg">
                         <SelectItem value="cash">Cash</SelectItem>
-                        <SelectItem value="bank">Bank Transfer</SelectItem>
-                        <SelectItem value="cheque">Cheque</SelectItem>
-                        <SelectItem value="bkash">bKash</SelectItem>
-                        <SelectItem value="nagad">Nagad</SelectItem>
+                        <SelectItem value="bank">Bank Transfer / Cheque</SelectItem>
+                        <SelectItem value="mobile_banking">Mobile Banking (bKash / Nagad)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

@@ -1,11 +1,13 @@
-import { timingSafeEqual } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeApiError } from "@/lib/api-auth";
 import { getDhakaYearMonth } from "@/lib/date-utils";
 import { getBangladeshLocalDateString, getMonthName, isPaymentVoid } from "@/lib/finance-utils";
 import { matchesClassName } from "@/lib/class-normalization";
 import { isMonthlyFee } from "@/lib/finance/due-calculator";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { sendSms } from "@/lib/sms-gateway";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +25,9 @@ function verifyCronAuth(req: NextRequest): { ok: true } | { ok: false; status: n
     return { ok: false, status: 401, error: "Missing Bearer authorization token" };
   }
 
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+  const a = createHash("sha256").update(provided, "utf8").digest();
+  const b = createHash("sha256").update(expected, "utf8").digest();
+  if (!timingSafeEqual(a, b)) {
     return { ok: false, status: 401, error: "Unauthorized" };
   }
 
@@ -69,30 +71,78 @@ async function runDailyAutomations(req: NextRequest) {
     const { year, month } = getDhakaYearMonth();
     const monthLabel = getMonthName(month);
 
+    type CronStudentRow = {
+      id: string;
+      name: string;
+      roll: string;
+      phone: string | null;
+      classes: { name?: string } | Array<{ name?: string }> | null;
+    };
+    type CronPaymentRow = {
+      student_id: string | null;
+      month: number | null;
+      fee_type: string | null;
+      amount_paid: number | null;
+      status: string | null;
+    };
+    type CronAttRow = {
+      student_id: string | null;
+      status: string | null;
+    };
+
     const [
       { data: schoolInfo },
-      { data: students },
-      { data: feeStructs },
-      { data: yearPayments },
-      { data: recentAtt },
+      studentsRes,
+      { data: feeStructs, error: feeErr },
+      paymentsRes,
+      attRes,
     ] = await Promise.all([
       supabase.from("school_info").select("name, current_academic_year").limit(1).maybeSingle(),
-      supabase.from("students").select("id, name, roll, phone, classes(name)"),
+      fetchAllPages<CronStudentRow>((from, to) =>
+        supabase
+          .from("students")
+          .select("id, name, roll, phone, classes(name)")
+          .range(from, to) as unknown as PromiseLike<{
+            data: CronStudentRow[] | null;
+            error: PostgrestError | null;
+          }>
+      ),
       supabase
         .from("fee_structure")
         .select("class_name, fee_type, amount")
         .eq("academic_year", String(year))
         .eq("is_active", true),
-      supabase
-        .from("tuition_payments")
-        .select("student_id, month, fee_type, amount_paid, status")
-        .eq("year", year),
-      supabase
-        .from("attendance_records")
-        .select("student_id, status")
-        .gte("date", thirtyDaysAgoBD)
-        .lte("date", todayBD),
+      fetchAllPages<CronPaymentRow>((from, to) =>
+        supabase
+          .from("tuition_payments")
+          .select("student_id, month, fee_type, amount_paid, status")
+          .eq("year", year)
+          .range(from, to) as unknown as PromiseLike<{
+            data: CronPaymentRow[] | null;
+            error: PostgrestError | null;
+          }>
+      ),
+      fetchAllPages<CronAttRow>((from, to) =>
+        supabase
+          .from("attendance_records")
+          .select("student_id, status")
+          .gte("att_date", thirtyDaysAgoBD)
+          .lte("att_date", todayBD)
+          .range(from, to) as unknown as PromiseLike<{
+            data: CronAttRow[] | null;
+            error: PostgrestError | null;
+          }>
+      ),
     ]);
+
+    const firstQueryErr = studentsRes.error || feeErr || paymentsRes.error || attRes.error;
+    if (firstQueryErr) {
+      throw firstQueryErr;
+    }
+
+    const students = studentsRes.data || [];
+    const yearPayments = paymentsRes.data || [];
+    const recentAtt = attRes.data || [];
 
     const schoolName = schoolInfo?.name || "School";
     const dynamicClient = supabase as unknown as DynamicSmsLogs;
@@ -159,6 +209,7 @@ async function runDailyAutomations(req: NextRequest) {
     }
 
     let overdueSmsSent = 0;
+    const overdueLogRows: Array<Record<string, unknown>> = [];
     if (!dryRun) {
       for (const target of overdueTargets) {
         if (overdueSmsSent >= 50) break;
@@ -168,37 +219,41 @@ async function runDailyAutomations(req: NextRequest) {
         if (res.success) {
           overdueSmsSent++;
           overdueCooldown.add(target.id);
-          try {
-            await dynamicClient.from("sms_logs").insert({
-              student_id: target.id,
-              phone: target.phone,
-              sms_type: "cron_overdue_reminder",
-              message: msg,
-              status: "sent",
-              gateway: res.gateway || null,
-              sent_date: todayBD,
-            });
-          } catch {
-            // ignore if sms_logs table unavailable
-          }
+          overdueLogRows.push({
+            student_id: target.id,
+            phone: target.phone,
+            sms_type: "cron_overdue_reminder",
+            message: msg,
+            status: "sent",
+            gateway: res.gateway || null,
+            sent_date: todayBD,
+          });
+        }
+      }
+      if (overdueLogRows.length > 0) {
+        try {
+          await dynamicClient.from("sms_logs").insert(overdueLogRows);
+        } catch {
+          // ignore if sms_logs table unavailable
         }
       }
     }
 
     // 2. Low Attendance (<75% over trailing 30 days, min 5 marked days)
     const attCounts = new Map<string, { present: number; total: number }>();
-    for (const row of recentAtt || []) {
+    for (const row of recentAtt) {
       if (!row.student_id) continue;
       const cur = attCounts.get(row.student_id) || { present: 0, total: 0 };
       cur.total += 1;
-      if (row.status === "present" || row.status === "late") {
+      const normStatus = (row.status || "").trim().toUpperCase();
+      if (normStatus === "P" || normStatus === "PRESENT" || normStatus === "L" || normStatus === "LATE") {
         cur.present += 1;
       }
       attCounts.set(row.student_id, cur);
     }
 
     const lowAttTargets: Array<{ id: string; name: string; phone: string; rate: number }> = [];
-    for (const st of students || []) {
+    for (const st of students) {
       const stats = attCounts.get(st.id);
       if (!stats || stats.total < 5) continue;
       const rate = Math.round((stats.present / stats.total) * 100);
@@ -208,6 +263,7 @@ async function runDailyAutomations(req: NextRequest) {
     }
 
     let lowAttendanceSmsSent = 0;
+    const lowAttLogRows: Array<Record<string, unknown>> = [];
     if (!dryRun) {
       for (const target of lowAttTargets) {
         if (lowAttendanceSmsSent >= 50) break;
@@ -217,19 +273,22 @@ async function runDailyAutomations(req: NextRequest) {
         if (res.success) {
           lowAttendanceSmsSent++;
           attCooldown.add(target.id);
-          try {
-            await dynamicClient.from("sms_logs").insert({
-              student_id: target.id,
-              phone: target.phone,
-              sms_type: "cron_low_attendance",
-              message: msg,
-              status: "sent",
-              gateway: res.gateway || null,
-              sent_date: todayBD,
-            });
-          } catch {
-            // ignore if sms_logs table unavailable
-          }
+          lowAttLogRows.push({
+            student_id: target.id,
+            phone: target.phone,
+            sms_type: "cron_low_attendance",
+            message: msg,
+            status: "sent",
+            gateway: res.gateway || null,
+            sent_date: todayBD,
+          });
+        }
+      }
+      if (lowAttLogRows.length > 0) {
+        try {
+          await dynamicClient.from("sms_logs").insert(lowAttLogRows);
+        } catch {
+          // ignore if sms_logs table unavailable
         }
       }
     }

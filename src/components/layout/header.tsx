@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useTheme } from "next-themes";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import {
   DropdownMenu,
@@ -542,13 +543,28 @@ function UserDropdown() {
   const displayName = fullName || email?.split("@")[0] || "Account";
   const roleLabel = role ? ROLE_LABELS_EN[role] : "User";
   const canOpenSettings = isNavItemVisible(role, "/settings");
+  const queryClient = useQueryClient();
+  const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = useCallback(async () => {
-    await supabase.auth.signOut();
-    toast.success("Signed out successfully");
-    router.push("/login");
-    router.refresh();
-  }, [supabase, router]);
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        toast.error("Failed to sign out. Please try again.");
+        setSigningOut(false);
+        return;
+      }
+      queryClient.clear();
+      toast.success("Signed out successfully");
+      router.push("/login");
+      router.refresh();
+    } catch {
+      toast.error("Network error while signing out. Please try again.");
+      setSigningOut(false);
+    }
+  }, [signingOut, supabase, queryClient, router]);
 
   return (
     <DropdownMenu>

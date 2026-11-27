@@ -113,6 +113,7 @@ export async function POST(req: NextRequest) {
     let sentCount = 0;
     let skippedCount = 0;
     const seenTeachers = new Set<string>();
+    const smsLogRows: Array<Record<string, unknown>> = [];
 
     for (const a of assignments) {
       if (seenTeachers.has(a.teacherId)) continue;
@@ -143,25 +144,29 @@ export async function POST(req: NextRequest) {
       if (res.success) {
         sentCount++;
         alreadySentPhones.add(phone);
-        try {
-          await (supabase as unknown as {
-            from: (t: string) => { insert: (row: unknown) => Promise<unknown> };
-          })
-            .from("sms_logs")
-            .insert({
-              phone,
-              sms_type: dedupeTag,
-              message: msg,
-              status: "sent",
-              gateway: res.gateway || null,
-              actor_id: user.id,
-              sent_date: todayBD,
-            });
-        } catch {
-          // ignore if sms_logs not yet migrated
-        }
+        smsLogRows.push({
+          phone,
+          sms_type: dedupeTag,
+          message: msg,
+          status: "sent",
+          gateway: res.gateway || null,
+          actor_id: user.id,
+          sent_date: todayBD,
+        });
       } else {
         skippedCount++;
+      }
+    }
+
+    if (smsLogRows.length > 0) {
+      try {
+        await (supabase as unknown as {
+          from: (t: string) => { insert: (rows: unknown) => Promise<unknown> };
+        })
+          .from("sms_logs")
+          .insert(smsLogRows);
+      } catch {
+        // ignore if sms_logs not yet migrated
       }
     }
 
