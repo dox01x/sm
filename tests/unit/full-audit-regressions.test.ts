@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  normalizedPaymentMethodSchema,
+  incomeCreateSchema,
+  expenseCreateSchema,
+  salaryPaySchema,
+} from "../../src/lib/schemas/api";
+import {
+  calculateAttendanceRate,
+  computeStudentAttendanceSummary,
+  computeClassAttendanceBreakdown,
+} from "../../src/lib/attendance/attendance-calculator";
+import { computeStudentPaymentSummary } from "../../src/lib/finance/due-calculator";
+import {
+  createPortalSessionToken,
+  verifyPortalSessionPayload,
+} from "../../src/lib/portal-session";
+import { dateInWords } from "../../src/lib/print/currency-to-words";
+import { wrapInPrintHtml } from "../../src/lib/print/core";
+import { formatTime12 } from "../../src/lib/date-utils";
+
+console.log("\n==============================================================================");
+console.log("🧪 FULL PRODUCTION AUDIT REGRESSION TEST SUITE");
+console.log("==============================================================================\n");
+
+const rootDir = process.cwd();
+function readSrc(relPath: string): string {
+  return fs.readFileSync(path.join(rootDir, relPath), "utf8");
+}
+
+// 1. Payment method canonicalization (prevents Postgres CHECK 23514 failures)
+{
+  assert.equal(normalizedPaymentMethodSchema.parse(undefined), "cash");
+  assert.equal(normalizedPaymentMethodSchema.parse("cash"), "cash");
+  assert.equal(normalizedPaymentMethodSchema.parse("bank"), "bank");
+  assert.equal(normalizedPaymentMethodSchema.parse("cheque"), "bank");
+  assert.equal(normalizedPaymentMethodSchema.parse("Bank Transfer"), "bank");
+  assert.equal(normalizedPaymentMethodSchema.parse("bkash"), "mobile_banking");
+  assert.equal(normalizedPaymentMethodSchema.parse("Nagad"), "mobile_banking");
+  assert.equal(normalizedPaymentMethodSchema.parse("mobile_banking"), "mobile_banking");
+
+  const badRes = normalizedPaymentMethodSchema.safeParse("crypto_coin");
+  assert.equal(badRes.success, false, "Unknown payment_method must be rejected with Zod validation error");
+
+  const incParsed = incomeCreateSchema.parse({
+    category: "donation",
+    amount: 500,
+    description: "Test donation",
+    payment_method: "bkash",
+    income_date: "2026-05-01",
+  });
+  assert.equal(incParsed.payment_method, "mobile_banking");
+
+  const expParsed = expenseCreateSchema.parse({
+    category: "maintenance",
+    amount: 1200,
+    description: "Desk repair",
+    payment_method: "cheque",
+    expense_date: "2026-05-01",
+  });
+  assert.equal(expParsed.payment_method, "bank");
+
+  const salParsed = salaryPaySchema.parse({
+    staff_id: "11111111-1111-4111-8111-111111111111",
+    month: 5,
+    year: 2026,
+    payment_method: "cheque",
+  });
+  assert.equal(salParsed.payment_method, "bank");
+  console.log("  ✔ [PASS] Payment method Zod normalization enforces DB CHECK values (cash/bank/mobile_banking)");
+}
+
+// 2. Attendance calculator unit tests
+{
+  assert.equal(calculateAttendanceRate(0, 0), 0);
+  assert.equal(calculateAttendanceRate(3, 4, 0), 75);
+  assert.equal(calculateAttendanceRate(2, 3, 1), 66.7);
+
+  const summary = computeStudentAttendanceSummary([
+    { att_date: "2026-05-01", status: "P" },
+    { att_date: "2026-05-02", status: "p" },
+    { att_date: "2026-05-03", status: "A" },
+    { att_date: "2026-05-04", status: "L" },
+  ]);
+  assert.equal(summary.present, 2);
+  assert.equal(summary.absent, 1);
+  assert.equal(summary.late, 1);
+  assert.equal(summary.total, 4);
+  assert.equal(summary.rate, 50);
+
+  const breakdown = computeClassAttendanceBreakdown(
+    [
+      { att_date: "2026-05-01", status: "P", classes: { name: "Class 6" } },
+      { att_date: "2026-05-02", status: "A", classes: { name: "Class 6" } },
+      { att_date: "2026-05-03", status: "A", classes: { name: "Class 6" } },
+      // Only 2 records for Class 7 — should NOT trigger lowAttendanceClasses (min 3 rule)
+      { att_date: "2026-05-01", status: "A", classes: { name: "Class 7" } },
+      { att_date: "2026-05-02", status: "A", classes: { name: "Class 7" } },
+    ],
+    75
+  );
+  assert.equal(breakdown.lowAttendanceClasses.length, 1);
+  assert.equal(breakdown.lowAttendanceClasses[0].className, "Class 6");
+  console.log("  ✔ [PASS] Attendance calculator rate, tally, and low-attendance threshold tests passed");
+}
+
+// 3. Finance due calculator unit tests (full, partial, discount/fine, void exclusion)
+{
+  const dueSummary = computeStudentPaymentSummary(
+    [
+      // Month 1: fully paid via cash + discount (800 paid + 200 discount = 1000 rate)
+      {
+        year: 2026,
+        month: 1,
+        amount_paid: 800,
+        discount: 200,
+        fine: 0,
+        status: "completed",
+        fee_details: [{ type: "tuition", month: 1, year: 2026, amount: 1000 }],
+      },
+      // Month 2: partial payment (400 paid out of 1000)
+      {
+        year: 2026,
+        month: 2,
+        amount_paid: 400,
+        discount: 0,
+        fine: 0,
+        status: "completed",
+        fee_details: [{ type: "tuition", month: 2, year: 2026, amount: 1000 }],
+      },
+      // Month 3: VOIDED — must be ignored
+      {
+        year: 2026,
+        month: 3,
+        amount_paid: 1000,
+        status: "void",
+        fee_details: [{ type: "tuition", month: 3, year: 2026, amount: 1000 }],
+      },
+    ],
+    1000,
+    2026
+  );
+
+  assert.deepEqual(dueSummary.paidMonths, [1]);
+  assert.equal(dueSummary.partiallyPaidMonths[2]?.paid, 400);
+  assert.equal(dueSummary.partiallyPaidMonths[2]?.remaining, 600);
+  assert.equal(dueSummary.paidMonths.includes(3), false, "Voided payment must not mark month as paid");
+  console.log("  ✔ [PASS] Due calculator handles discounts, partial payments, and void exclusion accurately");
+}
+
+// 4. Portal session tokenVersion round-trip & tamper rejection
+{
+  const tokenV3 = createPortalSessionToken("student-abc-123", 3);
+  const decoded = verifyPortalSessionPayload(tokenV3);
+  assert.ok(decoded, "Valid token must decode");
+  assert.equal(decoded.studentId, "student-abc-123");
+  assert.equal(decoded.tokenVersion, 3);
+
+  const tampered = tokenV3.slice(0, -4) + "AAAA";
+  assert.equal(verifyPortalSessionPayload(tampered), null, "Tampered portal token must be rejected");
+  console.log("  ✔ [PASS] Portal session tokenVersion signing, verification, and tamper detection verified");
+}
+
+// 5. Print & Date utility regressions
+{
+  assert.equal(dateInWords("2012-03-05"), "Fifth of March, Two Thousand Twelve");
+  // Must NOT pre-escape HTML (callers apply escapeHtml)
+  assert.equal(dateInWords("A & B"), "A & B");
+  assert.equal(formatTime12("09:05"), "9:05 AM");
+  assert.equal(formatTime12("13:30"), "1:30 PM");
+
+  const certHtml = wrapInPrintHtml({
+    title: "Testimonial",
+    body: "<div>Cert</div>",
+    theme: "ornate",
+    ornateVariant: "certificate",
+  });
+  assert.ok(
+    certHtml.includes("@bottom-right { content: none; }"),
+    "Single-page ornate certificates must suppress @bottom-right page counters"
+  );
+  console.log("  ✔ [PASS] Print & date utility regressions passed");
+}
+
+// 6. Security & Architecture source invariants from full audit
+{
+  const proxyTs = readSrc("src/proxy.ts");
+  assert.ok(
+    proxyTs.includes('reason === "no_role"') && proxyTs.includes("canAccessRoute(loginRole"),
+    "proxy.ts must guard /login against ERR_TOO_MANY_REDIRECTS for roleless users"
+  );
+
+  const cronTs = readSrc("src/app/api/cron/daily-automations/route.ts");
+  assert.ok(
+    cronTs.includes('.gte("att_date"') && !cronTs.includes('.gte("date"'),
+    "daily-automations cron must query att_date column on attendance_records"
+  );
+  assert.ok(
+    cronTs.includes('normStatus === "P"'),
+    "daily-automations cron must recognize canonical 'P' attendance status"
+  );
+
+  const utilsTs = readSrc("src/lib/utils.ts");
+  assert.ok(
+    utilsTs.includes('iframe.setAttribute("sandbox", "allow-modals allow-same-origin")'),
+    "printHtml iframe must be sandboxed without allow-scripts"
+  );
+
+  const importDialogTsx = readSrc("src/app/(dashboard)/marks/_components/import-dialog.tsx");
+  assert.ok(
+    importDialogTsx.includes('import { csvEscape } from "@/lib/csv"'),
+    "marks import-dialog must use formula-safe csvEscape from @/lib/csv"
+  );
+
+  const roomStorageTs = readSrc("src/lib/room-layout-storage.ts");
+  assert.ok(
+    !roomStorageTs.includes('"id, name, capacity, tables_count, seats_per_table, columns_count'),
+    "room-layout-storage must not issue doomed columns_count select on pre-migration DBs"
+  );
+
+  console.log("  ✔ [PASS] Security & functional source invariants verified");
+}
+
+console.log("\n✔ ALL FULL PRODUCTION AUDIT REGRESSION TESTS PASSED!\n");

@@ -7,8 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
-import { getDhakaDayIndex } from "@/lib/date-utils";
-import { escapeHtml } from "@/lib/utils";
+import { formatTime12, getDhakaDayIndex } from "@/lib/date-utils";
+import { escapeHtml, timeToMinutes, timesOverlap } from "@/lib/utils";
 import {
     CLASS_COLUMNS,
     CLASS_ROUTINE_COLUMNS,
@@ -39,26 +39,6 @@ import { toast } from "sonner";
 const DAY_NAMES = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 
 type ViewMode = "class" | "teacher";
-
-function timeToMinutes(t: string): number {
-    const [h, m] = t.split(":").map(Number);
-    return h * 60 + m;
-}
-
-function timesOverlap(s1: string, e1: string, s2: string, e2: string): boolean {
-    const a1 = timeToMinutes(s1), b1 = timeToMinutes(e1);
-    const a2 = timeToMinutes(s2), b2 = timeToMinutes(e2);
-    return a1 < b2 && a2 < b1;
-}
-
-function formatTime12(t: string): string {
-    try {
-        const [h, m] = t.split(":").map(Number);
-        const ampm = h >= 12 ? "PM" : "AM";
-        const h12 = h % 12 || 12;
-        return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
-    } catch { return t; }
-}
 
 function generatePeriodSlots(settings: RoutineSettings | null) {
     const periodsPerDay = settings?.periods_per_day ?? 7;

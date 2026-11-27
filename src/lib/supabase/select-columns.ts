@@ -24,9 +24,6 @@ export const TEACHER_COLUMNS =
 export const STAFF_COLUMNS =
     "id,name,phone,email,designation,created_at";
 export const ROOM_COLUMNS = "id,name,capacity,room_type,tables_count,seats_per_table,order_index,created_at";
-export const EXAM_SEAT_PLAN_COLUMNS = "id,exam_id,class_id,section_id,room_id,allocated_students,created_at";
-export const EXAM_DUTY_COLUMNS = "id,exam_id,room_id,teacher_id,exam_date,start_time,end_time,created_at";
-export const EXAM_PAPER_DISTRIBUTION_COLUMNS = "id,exam_id,class_id,section_id,subject_id,teacher_id,recheck_teacher_id,total_copies,date_given,date_returned,date_received_from_hall,date_recheck_given,date_recheck_returned,status,recheck_status,notes,created_at";
 export const CLASS_ROUTINE_COLUMNS =
     "id,class_id,section_id,subject_id,teacher_id,room_id,day_of_week,start_time,end_time,created_at";
 export const EXAM_SCHEDULE_COLUMNS =
@@ -47,14 +44,8 @@ export const PROMOTION_LOG_COLUMNS =
 
 export const FEE_STRUCTURE_COLUMNS =
     "id,class_name,fee_type,amount,description,academic_year,is_active,created_at";
-export const TUITION_PAYMENT_COLUMNS =
-    "id,receipt_number,student_id,class_name,section,fee_type,fee_details,month,year,amount_due,amount_paid,discount,fine,payment_method,collected_by,payment_date,note,is_printed";
 export const SALARY_PAYMENT_COLUMNS =
     "id,slip_number,staff_id,staff_type,month,year,basic_salary,allowances,deductions,gross_salary,net_salary,payment_method,paid_by,payment_date,note,is_printed";
-export const INCOME_ENTRY_COLUMNS =
-    "id,category,amount,description,received_from,payment_method,received_by,income_date,academic_year,month,year,created_at";
-export const EXPENSE_ENTRY_COLUMNS =
-    "id,category,amount,description,vendor,payment_method,paid_by,expense_date,receipt_url,month,year,created_at";
 export const STAFF_SALARY_CONFIG_COLUMNS =
     "id,staff_id,basic_salary,allowances,deductions,effective_from,is_active,created_at";
 

@@ -86,27 +86,6 @@ export function resolveColumnsForRows(
 }
 
 /**
- * Enumerates distinct row-count options achievable for `tablesCount` tables within `1..maxCols` columns.
- */
-export function getRoomRowOptions(
-    tablesCount: number,
-    maxCols = 12
-): Array<{ rows: number; cols: number }> {
-    const tables = Math.max(1, Math.floor(tablesCount || 1));
-    const upperCol = Math.min(maxCols, tables);
-    const byRows = new Map<number, number>();
-    for (let cols = 1; cols <= upperCol; cols++) {
-        const rows = resolveRoomRows(tables, cols);
-        if (!byRows.has(rows)) {
-            byRows.set(rows, cols);
-        }
-    }
-    return Array.from(byRows.entries())
-        .map(([rows, cols]) => ({ rows, cols }))
-        .sort((a, b) => a.rows - b.rows);
-}
-
-/**
  * Automatically allocates students to rooms based on capacity (sequential per section).
  * Attempts to keep students from the same section in the same or adjacent rooms.
  */

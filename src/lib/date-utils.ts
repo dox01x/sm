@@ -106,3 +106,18 @@ export function getDhakaYearMonth(date: Date = new Date()): {
     day: Number.parseInt(day, 10),
   };
 }
+
+/**
+ * Formats a 24-hour "HH:MM" time string into 12-hour "H:MM AM/PM".
+ */
+export function formatTime12(timeStr: string): string {
+  try {
+    const [h, m] = timeStr.split(":").map(Number);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return timeStr;
+    const ampm = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 || 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+  } catch {
+    return timeStr;
+  }
+}
