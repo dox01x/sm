@@ -424,7 +424,6 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     }, [
         selectedClass,
         selectedSection,
-        supabase,
         activeOverrides,
         originalGrid,
         year,

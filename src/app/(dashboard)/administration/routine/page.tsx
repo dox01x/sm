@@ -8,7 +8,7 @@ import { printHtml } from "@/lib/print-utils";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { formatTime12, getDhakaDayIndex } from "@/lib/date-utils";
-import { escapeHtml, timeToMinutes, timesOverlap } from "@/lib/utils";
+import { escapeHtml, timesOverlap } from "@/lib/utils";
 import {
     CLASS_COLUMNS,
     CLASS_ROUTINE_COLUMNS,
