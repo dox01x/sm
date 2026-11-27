@@ -277,13 +277,14 @@ export default function NoticeBoardPage() {
                     <DialogHeader>
                         <DialogTitle className="font-bold text-base">{formData.id ? "Edit" : "Create"} Notice</DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-3.5 py-2">
+                    <form noValidate onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-3.5 py-2">
                         <div className="grid gap-1.5">
                             <Label htmlFor="notice-title">Title *</Label>
                             <Input
                                 id="notice-title"
                                 required
                                 aria-invalid={Boolean(formErrors.title)}
+                                aria-describedby={formErrors.title ? "notice-title-error" : undefined}
                                 value={formData.title}
                                 onChange={(e) => {
                                     setFormData((p) => ({ ...p, title: e.target.value }));
@@ -294,7 +295,7 @@ export default function NoticeBoardPage() {
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}}
                             />
                             {formErrors.title && (
-                                <p role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.title}</p>
+                                <p id="notice-title-error" role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.title}</p>
                             )}
                         </div>
                         <div className="grid gap-1.5">
@@ -303,6 +304,7 @@ export default function NoticeBoardPage() {
                                 id="notice-content"
                                 required
                                 aria-invalid={Boolean(formErrors.content)}
+                                aria-describedby={formErrors.content ? "notice-content-error" : undefined}
                                 value={formData.content}
                                 onChange={(e) => {
                                     setFormData((p) => ({ ...p, content: e.target.value }));
@@ -314,7 +316,7 @@ export default function NoticeBoardPage() {
                                 className={`min-h-[100px] resize-none ${formErrors.content ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : ""}`}
                             />
                             {formErrors.content && (
-                                <p role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.content}</p>
+                                <p id="notice-content-error" role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.content}</p>
                             )}
                         </div>
                         <div className="grid grid-cols-2 gap-3">
