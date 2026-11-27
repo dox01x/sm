@@ -49,7 +49,7 @@ export function SaveChangesBar({
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
           transition={prefersReducedMotion ? { duration: 0.1 } : SPRING_GENTLE}
           className={cn(
-            "fixed left-1/2 -translate-x-1/2 bottom-[76px] lg:bottom-6 z-40 w-[calc(100%-2rem)] sm:w-auto max-w-md",
+            "fixed left-1/2 -translate-x-1/2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 z-40 w-[calc(100%-2rem)] sm:w-auto max-w-md",
             className
           )}
         >

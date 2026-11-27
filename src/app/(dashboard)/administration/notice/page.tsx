@@ -72,21 +72,30 @@ export default function NoticeBoardPage() {
 
     useEffect(() => { loadNotices(); }, [loadNotices]);
 
+    const [formErrors, setFormErrors] = useState<{ title?: string; content?: string }>({});
+
     const openAddDialog = () => {
+        setFormErrors({});
         setFormData({ id: "", title: "", content: "", audience: "all", priority: "normal" });
         setDialogOpen(true);
     };
 
     const openEditDialog = (n: Notice) => {
+        setFormErrors({});
         setFormData({ id: n.id, title: n.title, content: n.content, audience: n.audience, priority: n.priority });
         setDialogOpen(true);
     };
 
     const handleSave = async () => {
-        if (!formData.title.trim() || !formData.content.trim()) {
+        const nextErrors: { title?: string; content?: string } = {};
+        if (!formData.title.trim()) nextErrors.title = "Please enter a notice title.";
+        if (!formData.content.trim()) nextErrors.content = "Please write the notice content.";
+        if (nextErrors.title || nextErrors.content) {
+            setFormErrors(nextErrors);
             toast.error("Title and content are required");
             return;
         }
+        setFormErrors({});
 
         setSubmitting(true);
         try {
@@ -271,11 +280,42 @@ export default function NoticeBoardPage() {
                     <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-3.5 py-2">
                         <div className="grid gap-1.5">
                             <Label htmlFor="notice-title">Title *</Label>
-                            <Input id="notice-title" value={formData.title} onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))} placeholder="Notice title" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}} />
+                            <Input
+                                id="notice-title"
+                                required
+                                aria-invalid={Boolean(formErrors.title)}
+                                value={formData.title}
+                                onChange={(e) => {
+                                    setFormData((p) => ({ ...p, title: e.target.value }));
+                                    if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: undefined }));
+                                }}
+                                placeholder="Notice title"
+                                className={formErrors.title ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}}
+                            />
+                            {formErrors.title && (
+                                <p role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.title}</p>
+                            )}
                         </div>
                         <div className="grid gap-1.5">
                             <Label htmlFor="notice-content">Content *</Label>
-                            <Textarea id="notice-content" value={formData.content} onChange={(e) => setFormData((p) => ({ ...p, content: e.target.value }))} placeholder="Write the notice content..." rows={5} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}} className="min-h-[100px] resize-none" />
+                            <Textarea
+                                id="notice-content"
+                                required
+                                aria-invalid={Boolean(formErrors.content)}
+                                value={formData.content}
+                                onChange={(e) => {
+                                    setFormData((p) => ({ ...p, content: e.target.value }));
+                                    if (formErrors.content) setFormErrors((prev) => ({ ...prev, content: undefined }));
+                                }}
+                                placeholder="Write the notice content..."
+                                rows={5}
+                                onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}}
+                                className={`min-h-[100px] resize-none ${formErrors.content ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : ""}`}
+                            />
+                            {formErrors.content && (
+                                <p role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.content}</p>
+                            )}
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="grid gap-1.5">

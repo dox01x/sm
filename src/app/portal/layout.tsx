@@ -11,7 +11,7 @@ export default function PortalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <div className="min-h-dvh bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
       {children}
     </div>
   );

@@ -926,7 +926,13 @@ export default function RoutinePage() {
                                                                 <div key={entry.id} className={`multi-entry ${idx > 0 ? "multi-entry-border" : ""}`}>
                                                                     {conflict && <Warning size={10} strokeWidth={1.5} className="text-red-500 absolute top-0 right-0 no-print" />}
                                                                     {warning && <Warning size={10} strokeWidth={1.5} className="text-amber-500 absolute top-0 right-0 no-print" />}
-                                                                    <div className="multi-entry-content" onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(dayIndex, slot, entry.id); }}>
+                                                                    <div
+                                                                        role="button"
+                                                                        tabIndex={0}
+                                                                        className="multi-entry-content"
+                                                                        onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(dayIndex, slot, entry.id); }}
+                                                                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openCellDialog(dayIndex, slot, entry.id); } }}
+                                                                    >
                                                                         {viewMode === "class" ? (
                                                                             <>
                                                                                 <div className="subject-name">{getName(allSubjects, entry.subject_id)}</div>
@@ -940,16 +946,18 @@ export default function RoutinePage() {
                                                                             </>
                                                                         )}
                                                                     </div>
-                                                                    <button onClick={(e: MouseEvent) => { e.stopPropagation(); setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false }); }} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
+                                                                    <button type="button" onClick={(e: MouseEvent) => { e.stopPropagation(); setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false }); }} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
                                                                         <Trash size={12} strokeWidth={1.5} />
                                                                     </button>
                                                                 </div>
                                                             );
                                                         })}
                                                         <button
+                                                            type="button"
                                                             onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(dayIndex, slot); }}
                                                             className="add-more-btn no-print"
                                                             title="Add another subject"
+                                                            aria-label="Add another subject"
                                                         >
                                                             <Plus size={12} strokeWidth={2} />
                                                         </button>
@@ -984,7 +992,7 @@ export default function RoutinePage() {
                             const count = allRoutines.filter((r) => r.teacher_id === t.id).length;
                             const conflict = globalConflicts.some((c) => c.teacherName === t.name);
                             return (
-                                <button key={t.id} onClick={() => { setViewMode("teacher"); setSelectedTeacher(t.id); }}
+                                <button type="button" key={t.id} onClick={() => { setViewMode("teacher"); setSelectedTeacher(t.id); }}
                                     className={`text-left rounded-lg p-3 transition-colors ${conflict ? "bg-[var(--danger-bg)] border border-[var(--danger-border)] hover:opacity-90" : "bg-accent/50 hover:bg-accent"}`}>
                                     <div className="flex items-center justify-between">
                                         <span className="text-sm font-medium truncate">{t.name}</span>

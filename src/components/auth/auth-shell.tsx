@@ -97,7 +97,7 @@ export function AuthSplitLayout({
   return (
     <main
       id="main-content"
-      className="flex min-h-screen w-full flex-col overflow-x-hidden bg-background text-foreground lg:grid lg:grid-cols-[1.08fr_0.92fr]"
+      className="flex min-h-dvh w-full flex-col overflow-x-hidden bg-background text-foreground lg:grid lg:grid-cols-[1.08fr_0.92fr]"
     >
       {/* Compact mobile institution bar (avoids mounting 432-line animated vector canvas on phones) */}
       <div className="lg:hidden border-b border-border bg-sidebar px-5 py-3.5">
@@ -107,7 +107,7 @@ export function AuthSplitLayout({
         />
       </div>
 
-      <div className="hidden lg:block lg:min-h-screen">
+      <div className="hidden lg:block lg:min-h-dvh">
         {isDesktop && (
           <AcademicVectorCanvas
             variant="full"
@@ -119,7 +119,7 @@ export function AuthSplitLayout({
         )}
       </div>
 
-      <section className="flex flex-1 lg:min-h-screen w-full flex-col justify-between bg-background px-5 py-4 sm:px-8 sm:py-6 lg:px-10 xl:px-14">
+      <section className="flex flex-1 lg:min-h-dvh w-full flex-col justify-between bg-background px-5 py-4 sm:px-8 sm:py-6 lg:px-10 xl:px-14">
         <div className="mx-auto flex w-full max-w-[400px] items-center justify-between gap-2 pt-1">
           <Link
             href="/"

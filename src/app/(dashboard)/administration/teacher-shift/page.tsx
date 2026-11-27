@@ -472,10 +472,24 @@ export default function TeacherShiftPage() {
                                                     <TableCell>
                                                         {l.status === "pending" && (
                                                             <div className="flex items-center gap-1">
-                                                                <Button size="icon-xs" variant="ghost" className="text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700" onClick={() => handleLeaveAction(l.id, "approved")}>
-                                                                    <CheckCircle className="h-4 w-4 text-emerald-600" strokeWidth={1.5} />
+                                                                <Button
+                                                                    size="icon-xs"
+                                                                    variant="ghost"
+                                                                    aria-label={`Approve leave request for ${getTeacherName(l.teacher_id)}`}
+                                                                    title="Approve leave"
+                                                                    className="text-[var(--success-text)] hover:bg-[var(--success-bg)] hover:text-[var(--success-text)]"
+                                                                    onClick={() => handleLeaveAction(l.id, "approved")}
+                                                                >
+                                                                    <CheckCircle className="h-4 w-4" strokeWidth={1.5} />
                                                                 </Button>
-                                                                <Button size="icon-xs" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleLeaveAction(l.id, "rejected")}>
+                                                                <Button
+                                                                    size="icon-xs"
+                                                                    variant="ghost"
+                                                                    aria-label={`Reject leave request for ${getTeacherName(l.teacher_id)}`}
+                                                                    title="Reject leave"
+                                                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                                    onClick={() => handleLeaveAction(l.id, "rejected")}
+                                                                >
                                                                     <XCircle className="h-4 w-4 transition-colors" strokeWidth={1.5} />
                                                                 </Button>
                                                             </div>

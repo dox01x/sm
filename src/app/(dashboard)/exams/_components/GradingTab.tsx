@@ -370,11 +370,23 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                                                 </TableCell>
                                                                 <TableCell className="text-right">
                                                                     <div className="flex justify-end gap-1">
-                                                                        <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground" onClick={() => openEdit(rule)}
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground"
+                                                                            onClick={() => openEdit(rule)}
+                                                                            title="Edit grading rule"
+                                                                            aria-label={`Edit grade ${rule.grade}`}
                                                                         >
                                                                             <Pencil size={13} />
                                                                         </Button>
-                                                                        <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => handleDelete(rule)}
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
+                                                                            onClick={() => handleDelete(rule)}
+                                                                            title="Delete grading rule"
+                                                                            aria-label={`Delete grade ${rule.grade}`}
                                                                         >
                                                                             <Trash size={13} />
                                                                         </Button>

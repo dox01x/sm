@@ -294,17 +294,23 @@ export function PortalDuesTab({
             </p>
           </div>
           <div className="divide-y divide-border">
-            {dues.nonMonthlyFees.map((fee) => (
+            {dues.nonMonthlyFees.map((fee) => {
+              const formattedType = fee.feeType
+                .replace(/_/g, " ")
+                .replace(/\bmct\b/gi, "MCT")
+                .replace(/\b\w/g, (c) => c.toUpperCase());
+              const displayTitle = fee.description?.trim() || `${formattedType} Fee`;
+              return (
               <div
                 key={fee.id}
                 className="p-3.5 sm:px-5 flex items-center justify-between gap-3 text-[13px]"
               >
                 <div>
                   <span className="font-semibold text-foreground block">
-                    {fee.description || fee.feeType.toUpperCase()}
+                    {displayTitle}
                   </span>
-                  <span className="text-[11.5px] text-text-muted capitalize">
-                    {fee.feeType.replace("_", " ")}
+                  <span className="text-[11.5px] text-text-muted">
+                    {formattedType}
                   </span>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
@@ -320,7 +326,8 @@ export function PortalDuesTab({
                   </Badge>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

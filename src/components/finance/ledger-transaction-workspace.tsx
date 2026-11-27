@@ -488,8 +488,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
             <div
               className={`p-2.5 rounded-lg border shrink-0 ${
                 isIncome
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                  ? 'bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]'
+                  : 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]'
               }`}
             >
               {isIncome ? <Wallet size={20} strokeWidth={2} /> : <Receipt size={20} strokeWidth={2} />}
@@ -505,25 +505,27 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
           </div>
         </Card>
 
-        <Card className="md:col-span-2 rounded-lg border-border bg-card p-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between">
+        <Card className="md:col-span-2 rounded-lg border-border bg-card p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 justify-between">
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground shrink-0">
             <Filter size={14} className="text-muted-foreground" />
             <span>Filter Period:</span>
           </div>
-          <div className="flex items-center gap-2 flex-1 sm:justify-end flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 flex-1 sm:justify-end">
             <Input
               type="date"
+              aria-label="Filter from date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="h-9 text-xs md:text-xs w-[156px] sm:w-[168px] px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              className="h-9 text-xs md:text-xs w-full sm:w-[168px] px-2.5 sm:px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
               placeholder="From date"
             />
-            <span className="text-muted-foreground text-xs font-medium px-0.5 shrink-0">to</span>
+            <span className="hidden sm:inline text-muted-foreground text-xs font-medium px-0.5 shrink-0">to</span>
             <Input
               type="date"
+              aria-label="Filter to date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="h-9 text-xs md:text-xs w-[156px] sm:w-[168px] px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              className="h-9 text-xs md:text-xs w-full sm:w-[168px] px-2.5 sm:px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
               placeholder="To date"
             />
             {(dateFrom || dateTo) && (
@@ -534,7 +536,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                   setDateFrom('');
                   setDateTo('');
                 }}
-                className="h-9 text-xs text-muted-foreground hover:text-foreground px-2.5 rounded-md"
+                className="col-span-2 sm:col-span-1 h-9 text-xs text-muted-foreground hover:text-foreground px-2.5 rounded-md"
               >
                 Reset
               </Button>
@@ -650,7 +652,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                         </TableCell>
                         <TableCell
                           className={`text-right font-mono font-bold text-xs tabular-nums ${
-                            isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                            isIncome ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
                           }`}
                         >
                           {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}

@@ -742,6 +742,7 @@ export function InteractiveAuthShell({
                   name="classId"
                   render={({ field }) => (
                     <Select
+                      name="classId"
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={fetchingClasses || portalBusy || classes.length === 0}

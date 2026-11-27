@@ -1116,10 +1116,13 @@ export default function SettingsPage() {
                         </CardHeader>
                         <CardContent className="pt-5 space-y-6">
                             {/* Mode Selection Cards */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                                <div
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5" role="radiogroup" aria-label="Evaluation system mode">
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={boardEvalMode === "normal"}
                                     onClick={() => setBoardEvalMode("normal")}
-                                    className={`p-4 rounded-lg border cursor-pointer transition-all ${boardEvalMode === "normal"
+                                    className={`text-left p-4 rounded-lg border cursor-pointer transition-all ${boardEvalMode === "normal"
                                         ? "border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm"
                                         : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
                                         }`}
@@ -1141,11 +1144,14 @@ export default function SettingsPage() {
                                     <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
                                         Every individual paper is graded separately. Students must pass each paper independently with minimum 33% marks. Each paper counts as a separate course unit in GPA.
                                     </p>
-                                </div>
+                                </button>
 
-                                <div
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={boardEvalMode === "board_standard"}
                                     onClick={() => setBoardEvalMode("board_standard")}
-                                    className={`p-4 rounded-lg border cursor-pointer transition-all ${boardEvalMode === "board_standard"
+                                    className={`text-left p-4 rounded-lg border cursor-pointer transition-all ${boardEvalMode === "board_standard"
                                         ? "border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm"
                                         : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
                                         }`}
@@ -1167,7 +1173,7 @@ export default function SettingsPage() {
                                     <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
                                         Paired 1st &amp; 2nd papers (Bangla, English, Arabic, Quran &amp; Hadith) are combined out of 200 with aggregate 66-mark pass rule, combined letter grade &amp; GP, and 1 credit unit in GPA divisor.
                                     </p>
-                                </div>
+                                </button>
                             </div>
 
                             {/* Detailed Board Configuration Options (When Board Standard is Active) */}
@@ -1217,15 +1223,17 @@ export default function SettingsPage() {
                                         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                             Examination Scope
                                         </Label>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                            <div
-                                                onClick={() => setBoardExamScope("all")}
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Examination scope">
+                                            <label
+                                                htmlFor="board-scope-all"
                                                 className={`p-3.5 rounded-lg border cursor-pointer transition-all flex items-start gap-3 ${boardExamScope === "all"
                                                     ? "border-primary bg-primary/5 ring-1 ring-primary/20"
                                                     : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
                                                     }`}
                                             >
                                                 <input
+                                                    id="board-scope-all"
+                                                    name="board-exam-scope"
                                                     type="radio"
                                                     checked={boardExamScope === "all"}
                                                     onChange={() => setBoardExamScope("all")}
@@ -1237,16 +1245,18 @@ export default function SettingsPage() {
                                                         Apply board standard logic across all examinations for the selected classes.
                                                     </p>
                                                 </div>
-                                            </div>
+                                            </label>
 
-                                            <div
-                                                onClick={() => setBoardExamScope("specific")}
+                                            <label
+                                                htmlFor="board-scope-specific"
                                                 className={`p-3.5 rounded-lg border cursor-pointer transition-all flex items-start gap-3 ${boardExamScope === "specific"
                                                     ? "border-primary bg-primary/5 ring-1 ring-primary/20"
                                                     : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
                                                     }`}
                                             >
                                                 <input
+                                                    id="board-scope-specific"
+                                                    name="board-exam-scope"
                                                     type="radio"
                                                     checked={boardExamScope === "specific"}
                                                     onChange={() => setBoardExamScope("specific")}
@@ -1258,7 +1268,7 @@ export default function SettingsPage() {
                                                         Select designated examinations (e.g., Pre-Test, Test, Annual) where board standards apply.
                                                     </p>
                                                 </div>
-                                            </div>
+                                            </label>
                                         </div>
 
                                         {/* Specific Exam Checkboxes */}

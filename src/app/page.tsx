@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { InstitutionalGateway } from "@/components/landing/institutional-gateway";
+
+export const metadata: Metadata = {
+  title: "Institutional Portal & ERP",
+};
 
 export const dynamic = "force-dynamic";
 

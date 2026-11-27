@@ -414,15 +414,14 @@ export function LongitudinalGrowthTab({
           {/* Marginal-Pass Progression Highlight Banner */}
           {marginalAnalytics && (
             <div
-              onClick={() => setViewMode("marginal")}
-              className={`rounded-lg border p-4 cursor-pointer transition-all shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              className={`rounded-lg border p-4 transition-all shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 viewMode === "marginal"
                   ? "border-amber-500 bg-amber-500/10 dark:bg-amber-950/30 ring-1 ring-amber-500/30"
-                  : "border-amber-500/30 bg-amber-500/5 hover:border-amber-500/50 hover:bg-amber-500/10"
+                  : "border-amber-500/30 bg-amber-500/5 hover:border-amber-500/50"
               }`}
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-md bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-md bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center shrink-0">
                   <Target className="w-4 h-4" />
                 </div>
                 <div>
@@ -430,19 +429,25 @@ export function LongitudinalGrowthTab({
                     <h4 className="text-sm font-semibold text-foreground">
                       Marginal-Pass Subject Trajectory ({marginalAnalytics.totalMarginalCases} Cases Identified in {growth.baselineExamName || "Baseline"})
                     </h4>
-                    <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-medium ">
+                    <Badge variant="outline" className="text-[10px] border-[var(--warning-border)] text-[var(--warning-text)] bg-[var(--warning-bg)] font-medium">
                       Subject Transition Analytics
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    <strong className="text-emerald-600">{marginalAnalytics.improvedCount}</strong> improved to solid pass,{" "}
-                    <strong className="text-amber-600">{marginalAnalytics.retainedCount}</strong> remained marginal, and{" "}
-                    <strong className="text-rose-600">{marginalAnalytics.regressedCount}</strong> deteriorated to fail in {growth.comparativeExamName || "Target"}.
+                    <strong className="text-[var(--success-text)]">{marginalAnalytics.improvedCount}</strong> improved to solid pass,{" "}
+                    <strong className="text-[var(--warning-text)]">{marginalAnalytics.retainedCount}</strong> remained marginal, and{" "}
+                    <strong className="text-[var(--danger-text)]">{marginalAnalytics.regressedCount}</strong> deteriorated to fail in {growth.comparativeExamName || "Target"}.
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Button variant={viewMode === "marginal" ? "default" : "outline"} size="sm" className={`h-8 text-xs gap-1.5 rounded-md ${ viewMode === "marginal" ? "bg-amber-600 hover:bg-amber-700 text-white" : "border-amber-500/40 text-foreground" }`} >
+                <Button
+                  type="button"
+                  onClick={() => setViewMode("marginal")}
+                  variant={viewMode === "marginal" ? "default" : "outline"}
+                  size="sm"
+                  className={`h-8 text-xs gap-1.5 rounded-md ${ viewMode === "marginal" ? "bg-amber-600 hover:bg-amber-700 text-white" : "border-[var(--warning-border)] text-foreground" }`}
+                >
                   <span>{viewMode === "marginal" ? "Viewing Marginal Tracker" : "Inspect Marginal Transitions"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
@@ -453,15 +458,14 @@ export function LongitudinalGrowthTab({
           {/* Chronic / Deteriorating Failures Highlight Banner */}
           {chronicAnalytics && chronicAnalytics.deterioratedCount > 0 && (
             <div
-              onClick={() => setViewMode("deteriorating")}
-              className={`rounded-lg border p-4 cursor-pointer transition-all shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              className={`rounded-lg border p-4 transition-all shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 viewMode === "deteriorating"
-                  ? "border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/30"
-                  : "border-rose-500/30 bg-rose-500/5 hover:border-rose-500/50 hover:bg-rose-500/10"
+                  ? "border-[var(--danger)] bg-[var(--danger-bg)] ring-1 ring-[var(--danger-border)]"
+                  : "border-[var(--danger-border)] bg-[var(--danger-bg)]/60 hover:border-[var(--danger)]"
               }`}
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-md bg-rose-500/20 text-rose-600 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-md bg-[var(--danger-bg)] text-[var(--danger-text)] flex items-center justify-center shrink-0">
                   <AlertCircle className="w-4 h-4" />
                 </div>
                 <div>
@@ -469,7 +473,7 @@ export function LongitudinalGrowthTab({
                     <h4 className="text-sm font-bold text-foreground">
                       Deteriorating Subject Failures ({chronicAnalytics.deterioratedCount} Cases with Decreased Score in {growth.comparativeExamName || "Target"})
                     </h4>
-                    <Badge variant="outline" className="text-[10px] border-rose-500/40 text-rose-600 bg-rose-500/10 font-bold">
+                    <Badge variant="outline" className="text-[10px] border-[var(--danger-border)] text-[var(--danger-text)] bg-[var(--danger-bg)] font-bold">
                       Urgent Remedial Focus
                     </Badge>
                   </div>
@@ -479,7 +483,13 @@ export function LongitudinalGrowthTab({
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Button variant={viewMode === "deteriorating" ? "default" : "outline"} size="sm" className={`h-8 text-xs gap-1.5 ${ viewMode === "deteriorating" ? "bg-rose-600 hover:bg-rose-700 text-white" : "border-rose-500/40 text-foreground" }`} >
+                <Button
+                  type="button"
+                  onClick={() => setViewMode("deteriorating")}
+                  variant={viewMode === "deteriorating" ? "default" : "outline"}
+                  size="sm"
+                  className={`h-8 text-xs gap-1.5 ${ viewMode === "deteriorating" ? "bg-[var(--danger-solid)] hover:bg-[var(--danger-solid-hover)] text-white" : "border-[var(--danger-border)] text-foreground" }`}
+                >
                   <span>{viewMode === "deteriorating" ? "Viewing Deteriorating Failures" : "Inspect Deteriorating Failures"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>

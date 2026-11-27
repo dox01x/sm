@@ -23,7 +23,7 @@ export interface SlideDrawerProps {
 const SIDE_POSITION_CLASSES: Record<SlideDrawerSide, string> = {
   left: "inset-y-0 left-0 h-full w-full max-w-sm border-r",
   right: "inset-y-0 right-0 h-full w-full max-w-sm border-l",
-  bottom: "inset-x-0 bottom-0 w-full max-h-[85vh] border-t rounded-t-xl",
+  bottom: "inset-x-0 bottom-0 w-full max-h-[85dvh] border-t rounded-t-xl pb-[env(safe-area-inset-bottom)]",
 };
 
 function getInitialOffset(side: SlideDrawerSide) {
@@ -117,7 +117,7 @@ export function SlideDrawer({
             exit={prefersReducedMotion ? { opacity: 0 } : offset}
             transition={panelTransition}
             className={cn(
-              "fixed z-10 bg-card text-card-foreground border-border shadow-xl outline-none overflow-y-auto",
+              "fixed z-10 bg-card text-card-foreground border-border shadow-[var(--shadow-modal)] outline-none overflow-y-auto",
               SIDE_POSITION_CLASSES[side],
               className
             )}

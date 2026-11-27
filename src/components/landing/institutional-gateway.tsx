@@ -69,7 +69,7 @@ export function InstitutionalGateway({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div className="min-h-dvh flex flex-col bg-background text-foreground">
       {/* Minimal Sticky Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-xs">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">

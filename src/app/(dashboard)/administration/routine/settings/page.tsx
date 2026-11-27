@@ -196,6 +196,8 @@ export default function RoutineSettingsPage() {
                                 const isActive = workingDays.includes(day);
                                 return (
                                     <button
+                                        type="button"
+                                        aria-pressed={isActive}
                                         key={day}
                                         onClick={() => toggleDay(day)}
                                         className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${

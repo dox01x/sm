@@ -161,7 +161,7 @@ function StudentPortalDashboardContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center space-y-3 bg-background text-foreground">
+      <div className="min-h-dvh flex flex-col items-center justify-center space-y-3 bg-background text-foreground">
         <div className="size-12 rounded-xl bg-[var(--primary-tint)] border border-primary/20 flex items-center justify-center text-primary">
           <RefreshCw className="size-5 animate-spin" />
         </div>
@@ -174,11 +174,11 @@ function StudentPortalDashboardContent() {
 
   if (!data || !data.student) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
+      <div className="min-h-dvh flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
         <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 space-y-4 shadow-[var(--shadow-card)]">
-          <h2 className="text-xl font-semibold text-foreground">
+          <h1 className="text-xl font-semibold text-foreground">
             Student Record Not Found
-          </h2>
+          </h1>
           <p className="text-sm text-text-secondary">
             No student account is associated with this session.
           </p>
@@ -210,7 +210,7 @@ function StudentPortalDashboardContent() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-background pb-24 sm:pb-16 font-sans text-foreground">
+    <div className="min-h-dvh bg-background pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-16 font-sans text-foreground">
       <PortalHeader
         schoolInfo={schoolInfo}
         student={student}

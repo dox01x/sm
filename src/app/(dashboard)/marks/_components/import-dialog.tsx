@@ -206,6 +206,8 @@ const ImportDialog = React.memo(function ImportDialog({
                                     {autoSyncEnabled && (
                                         <div className="flex items-center gap-2 mt-1">
                                             <input
+                                                id="marks-autosync-interval"
+                                                aria-label="Auto-sync interval in seconds"
                                                 type="range"
                                                 min={5}
                                                 max={10}

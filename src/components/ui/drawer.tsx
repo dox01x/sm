@@ -91,7 +91,7 @@ function DrawerContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="drawer-close"
-            className="absolute top-3.5 right-3.5 z-20 inline-flex size-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:text-foreground hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-20 inline-flex size-11 sm:size-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:text-foreground hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <XIcon className="size-4.5" strokeWidth={1.8} />
             <span className="sr-only">Close panel</span>
@@ -130,7 +130,7 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="drawer-footer"
       className={cn(
-        "shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 px-6 py-4 border-t border-border bg-surface-sunken/50",
+        "shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-border bg-surface-sunken/50",
         className
       )}
       {...props}
