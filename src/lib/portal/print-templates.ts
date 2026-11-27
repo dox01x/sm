@@ -373,10 +373,10 @@ export function printPortalExamRoutine(
     .map((s, idx) => {
       const d = s.exam_date ? new Date(s.exam_date) : null;
       const examDateStr = d
-        ? d.toLocaleDateString("en-US", {
+        ? d.toLocaleDateString("en-GB", {
             weekday: "short",
+            day: "2-digit",
             month: "short",
-            day: "numeric",
             year: "numeric",
           })
         : "TBA";

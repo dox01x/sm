@@ -1285,6 +1285,13 @@
   background-image: radial-gradient(ellipse at center, #FDFBF5 0%, #FAF6EC 64%, #F3EAD3 100%) !important;
 }
 
+.pd-ornate--ink-saver,
+.pd-ornate--ink-saver .pd-ornate-frame,
+.pd-ornate--ink-saver .pd-ornate-chrome {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+}
+
 .pd-page.pd-page--ornate {
   padding: 7.5mm 10.5mm;
 }

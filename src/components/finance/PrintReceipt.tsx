@@ -2,7 +2,7 @@
 
 import '@/styles/print-docs.css';
 import { TuitionReceiptData } from '@/types/finance';
-import { formatTaka, amountInWords } from '@/lib/finance-utils';
+import { formatCurrency, formatTaka, amountInWords } from '@/lib/finance-utils';
 import { Scissors } from 'lucide-react';
 import {
     type SchoolInfo,
@@ -168,7 +168,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                                             {subtitle && <div className="text-[10px] text-[var(--p-ink-3)]">{subtitle}</div>}
                                         </td>
                                         <td className="py-1 text-right font-sans tabular-nums font-semibold whitespace-nowrap align-top">
-                                            {formatTaka(item.amount)}
+                                            {formatCurrency(item.amount, false)}
                                         </td>
                                     </tr>
                                 );
@@ -344,7 +344,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                                                 {subtitle && <div className="text-[10px] font-normal text-[var(--p-ink-3)] mt-0.5">{subtitle}</div>}
                                             </td>
                                             <td className="pd-text-right pd-num tabular-nums font-semibold text-[var(--p-ink)] whitespace-nowrap">
-                                                {formatTaka(item.amount)}
+                                                {formatCurrency(item.amount, false)}
                                             </td>
                                         </tr>
                                     );

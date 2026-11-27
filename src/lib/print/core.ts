@@ -1492,7 +1492,8 @@ export const PRINT_ORNATE_CSS = `
 }
 
 .pd-ornate--ink-saver,
-.pd-ornate--ink-saver .pd-ornate-frame {
+.pd-ornate--ink-saver .pd-ornate-frame,
+.pd-ornate--ink-saver .pd-ornate-chrome {
   background-color: #FFFFFF !important;
   background-image: none !important;
 }
@@ -3480,16 +3481,17 @@ export function wrapInPrintHtml(options: WrapPrintHtmlOptions): string {
             ? "pos"
             : "document");
 
+    const suppressPageNumber = variant === "certificate" ? " @bottom-right { content: none; }" : "";
     const ornatePageRule =
       orientation === "landscape"
-        ? `@page { size: A4 landscape; margin: 6mm 7mm; }`
+        ? `@page { size: A4 landscape; margin: 6mm 7mm;${suppressPageNumber} }`
         : orientation === "a5l"
-          ? `@page { size: 210mm 148.5mm; margin: 5mm 6mm; }`
+          ? `@page { size: 210mm 148.5mm; margin: 5mm 6mm;${suppressPageNumber} }`
           : orientation === "pos" || variant === "pos"
-            ? `@page { size: 80mm auto; margin: 2mm; }`
+            ? `@page { size: 80mm auto; margin: 2mm; @bottom-right { content: none; } }`
             : variant === "compact"
-              ? `@page { size: A4 portrait; margin: 5mm 6mm; }`
-              : `@page { size: A4 portrait; margin: 6mm 7mm; }`;
+              ? `@page { size: A4 portrait; margin: 5mm 6mm;${suppressPageNumber} }`
+              : `@page { size: A4 portrait; margin: 6mm 7mm;${suppressPageNumber} }`;
 
     const ornateCrest = options.ornateCrest ?? variant === "certificate";
     const ornateSeal = options.ornateSeal ?? variant === "certificate";

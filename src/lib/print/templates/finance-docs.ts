@@ -209,8 +209,8 @@ export function generateTuitionReceiptHtml(
         </div>
 
         <table style="width: 100%; font-size: 8pt; border-collapse: collapse; margin-bottom: 2mm;">
-          <thead>
-            <tr style="border-bottom: 0.75pt solid var(--p-rule);">
+          <thead style="display: table-header-group;">
+            <tr style="border-bottom: 0.75pt solid var(--p-rule); break-inside: avoid; page-break-inside: avoid;">
               <th style="text-align: left; padding: 1mm 0; font-size: 7.5pt; text-transform: uppercase;">Particulars</th>
               <th style="text-align: right; padding: 1mm 0; font-size: 7.5pt; text-transform: uppercase;">Amount (BDT)</th>
             </tr>

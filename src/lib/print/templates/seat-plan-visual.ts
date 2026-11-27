@@ -580,7 +580,7 @@ export function generateVisualSeatAuditHtml(
       ]);
       const footerHtml = renderDocFooter({
         docNo: `AUDIT-${room.roomName.toUpperCase().replace(/\s+/g, "-")}-${examId.substring(0, 6).toUpperCase()}`,
-        timestamp: new Date().toLocaleString(),
+        timestamp: new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka" }),
         website: schoolInfo?.website || undefined,
       });
 
