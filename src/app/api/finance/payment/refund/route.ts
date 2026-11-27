@@ -149,16 +149,16 @@ export async function POST(request: Request) {
         );
       }
 
-      // 3. Fetch Previous Refunds to Check Cumulative Limit
+      // 3. Fetch Previous Refunds (both COMPLETED and in-flight PENDING) to Check Cumulative Limit
       const { data: rawPreviousRefunds } = await supabase
         .from("payment_refunds")
-        .select("amount")
+        .select("amount, status")
         .or(
           `tuition_payment_id.eq.${tuitionPayment?.id || "00000000-0000-0000-0000-000000000000"},payment_order_id.eq.${paymentOrder?.id || "00000000-0000-0000-0000-000000000000"}`
         )
-        .eq("status", "COMPLETED");
+        .in("status", ["COMPLETED", "PENDING"]);
 
-      const previousRefunds = (rawPreviousRefunds || []) as unknown as PreviousRefundRow[];
+      const previousRefunds = (rawPreviousRefunds || []) as unknown as Array<PreviousRefundRow & { status?: string }>;
       const totalPreviouslyRefunded = previousRefunds.reduce(
         (sum, r) => roundCurrency(sum + Number(r.amount || 0)),
         0
@@ -205,43 +205,90 @@ export async function POST(request: Request) {
         assertValidTransition(paymentOrder.status as PaymentStatus, targetStatus);
       }
 
-      // 5. Process Gateway Refund if Online
-      let gatewayRefundResult: PaymentRefundResult | null = null;
+      // 5. Cross-isolate DB Pre-Claim before any external money-moving gateway call
+      const refundId = `REF-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
       const gateway = paymentOrder?.gateway || "counter";
+      let preClaimedPendingId: string | null = null;
 
       if (gateway !== "counter" && paymentOrder?.gateway_payment_id) {
-        const gatewayInfo = PaymentGatewayManager.resolveGateway(gateway);
-        const refundPayload = {
-          amount: parsedAmount,
-          reason,
-          payment_order_id: paymentOrder.id,
-          tuition_payment_id: tuitionPayment?.id,
-        };
+        // Atomically claim the order into REFUND_PROCESSING or insert a PENDING refund lock
+        // so concurrent requests across separate Cloudflare Workers isolates cannot double-refund.
+        const { data: pendingRow, error: pendingErr } = await supabase
+          .from("payment_refunds")
+          .insert({
+            refund_id: refundId,
+            payment_order_id: paymentOrder.id,
+            tuition_payment_id: tuitionPayment?.id || null,
+            amount: parsedAmount,
+            reason,
+            gateway,
+            status: "PENDING",
+            refunded_by: user.id,
+            idempotency_key: idempotencyKey,
+          })
+          .select("id")
+          .single();
 
-        if (gatewayInfo.adapter instanceof SSLCommerzGateway) {
-          gatewayRefundResult = await gatewayInfo.adapter.refundPayment(
-            paymentOrder.gateway_transaction_id || paymentOrder.gateway_payment_id,
-            refundPayload
-          );
-        } else {
-          gatewayRefundResult = await gatewayInfo.adapter.refundPayment(
-            paymentOrder.gateway_payment_id,
-            paymentOrder.gateway_transaction_id || "",
-            refundPayload
-          );
-        }
-
-        if (!gatewayRefundResult.success) {
+        if (pendingErr || !pendingRow) {
           if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
           return NextResponse.json(
-            { success: false, error: gatewayRefundResult.message || "Gateway refund rejected" },
-            { status: 502 }
+            { success: false, error: "Could not acquire distributed refund lock" },
+            { status: 409 }
           );
+        }
+        preClaimedPendingId = (pendingRow as { id: string }).id;
+      }
+
+      // 6. Process Gateway Refund if Online
+      let gatewayRefundResult: PaymentRefundResult | null = null;
+
+      if (gateway !== "counter" && paymentOrder?.gateway_payment_id) {
+        try {
+          const gatewayInfo = PaymentGatewayManager.resolveGateway(gateway);
+          const refundPayload = {
+            amount: parsedAmount,
+            reason,
+            payment_order_id: paymentOrder.id,
+            tuition_payment_id: tuitionPayment?.id,
+          };
+
+          if (gatewayInfo.adapter instanceof SSLCommerzGateway) {
+            gatewayRefundResult = await gatewayInfo.adapter.refundPayment(
+              paymentOrder.gateway_transaction_id || paymentOrder.gateway_payment_id,
+              refundPayload
+            );
+          } else {
+            gatewayRefundResult = await gatewayInfo.adapter.refundPayment(
+              paymentOrder.gateway_payment_id,
+              paymentOrder.gateway_transaction_id || "",
+              refundPayload
+            );
+          }
+
+          if (!gatewayRefundResult.success) {
+            if (preClaimedPendingId) {
+              await supabase.from("payment_refunds").delete().eq("id", preClaimedPendingId);
+            }
+            if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+            return NextResponse.json(
+              { success: false, error: gatewayRefundResult.message || "Gateway refund rejected" },
+              { status: 502 }
+            );
+          }
+        } catch (gwErr) {
+          if (preClaimedPendingId) {
+            await supabase.from("payment_refunds").delete().eq("id", preClaimedPendingId);
+          }
+          throw gwErr;
         }
       }
 
-      // 6. Insert Refund Record with collision-free crypto.randomUUID() refund_id
-      const refundId = `REF-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+      // Remove pre-claim placeholder immediately before atomic RPC inserts the finalized COMPLETED record
+      if (preClaimedPendingId) {
+        await supabase.from("payment_refunds").delete().eq("id", preClaimedPendingId);
+      }
+
+      // 7. Insert Refund Record atomically
       const bdDate = getBangladeshLocalDateString();
 
       let insertedRefund: Record<string, unknown> | null = null;

@@ -13,7 +13,10 @@ import {
   ROUTINE_SETTINGS_COLUMNS,
   STUDENT_COLUMNS,
 } from "@/lib/supabase/select-columns";
-import { PORTAL_SESSION_COOKIE, verifyPortalSessionToken } from "@/lib/portal-session";
+import {
+  PORTAL_SESSION_COOKIE,
+  verifyPortalSessionPayload,
+} from "@/lib/portal-session";
 import { matchesClassName } from "@/lib/class-normalization";
 import {
   computeStudentPaymentSummary,
@@ -117,16 +120,17 @@ export async function GET(request: NextRequest) {
   try {
     // Identity is derived ONLY from the signed HttpOnly session cookie.
     // Client-supplied student ids (query params) are ignored to prevent IDOR.
-    const studentId = verifyPortalSessionToken(
+    const session = verifyPortalSessionPayload(
       request.cookies.get(PORTAL_SESSION_COOKIE)?.value
     );
 
-    if (!studentId) {
+    if (!session) {
       return NextResponse.json(
         { error: "Student session not found or expired." },
         { status: 401 }
       );
     }
+    const { studentId } = session;
 
     let supabase: SupabaseClient<Database>;
     try {
@@ -151,9 +155,19 @@ export async function GET(request: NextRequest) {
 
     const student = rawStudent as unknown as PortalStudent;
 
-    // 2. Fetch non-operational School Info (no internal rates/board config),
-    // live DB grading rules, and published exams in parallel.
-    const [schoolInfoRes, gradingRulesRes, publishedExamsRes] = await Promise.all([
+    // 2. Fetch all student- and class-independent data + student-scoped domain tables in ONE parallel stage.
+    const [
+      schoolInfoRes,
+      gradingRulesRes,
+      publishedExamsRes,
+      attendanceRes,
+      tuitionPaymentsRes,
+      feeStructuresRes,
+      crRes,
+      setRes,
+      examSchedulesRes,
+      noticesRes,
+    ] = await Promise.all([
       supabase
         .from("school_info")
         .select(
@@ -170,6 +184,47 @@ export async function GET(request: NextRequest) {
         .select(EXAM_COLUMNS)
         .eq("is_published", true)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("attendance_records")
+        .select(ATTENDANCE_COLUMNS)
+        .eq("student_id", studentId)
+        .order("att_date", { ascending: false })
+        .limit(180),
+      supabase
+        .from("tuition_payments")
+        .select(
+          "id, receipt_number, student_id, student_name, roll, class_name, section, fee_type, fee_details, month, year, amount_due, amount_paid, discount, fine, payment_method, payment_date, note, is_printed, status, void_reason"
+        )
+        .eq("student_id", studentId)
+        .order("payment_date", { ascending: false }),
+      supabase
+        .from("fee_structure")
+        .select(FEE_STRUCTURE_COLUMNS)
+        .eq("is_active", true),
+      supabase
+        .from("class_routines")
+        .select(
+          "id, class_id, section_id, subject_id, teacher_id, room_id, day_of_week, start_time, end_time, subjects(id, name), teachers(id, name, designation), rooms(id, name, room_type)"
+        )
+        .eq("class_id", student.class_id)
+        .order("day_of_week", { ascending: true })
+        .order("start_time", { ascending: true }),
+      supabase.from("routine_settings").select(ROUTINE_SETTINGS_COLUMNS).maybeSingle(),
+      supabase
+        .from("exam_schedules")
+        .select(
+          "id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, exams(id, name, exam_type, term, is_published), subjects(id, name, full_marks, pass_marks), rooms(id, name)"
+        )
+        .eq("class_id", student.class_id)
+        .order("exam_date", { ascending: true })
+        .order("start_time", { ascending: true }),
+      supabase
+        .from("notices")
+        .select(NOTICE_COLUMNS)
+        .eq("is_published", true)
+        .in("audience", ["all", "students", "parents"])
+        .order("created_at", { ascending: false })
+        .limit(20),
     ]);
 
     const schoolInfo = (schoolInfoRes.data as unknown as PortalSchoolInfo | null) ?? null;
@@ -177,7 +232,7 @@ export async function GET(request: NextRequest) {
     const publishedExams = (publishedExamsRes.data || []) as unknown as PortalExamRow[];
     const publishedExamIds = publishedExams.map((e) => e.id);
 
-    // 4 & 5. Fetch Marks and Summary Results for Published Exams
+    // 3. Fetch Marks and Summary Results for Published Exams in parallel
     let marks: PortalMarkRow[] = [];
     let results: PortalResultRow[] = [];
     if (publishedExamIds.length > 0) {
@@ -200,13 +255,8 @@ export async function GET(request: NextRequest) {
       results = (resultsRes.data || []) as unknown as PortalResultRow[];
     }
 
-    // 6. Fetch Attendance Records for this Student (up to 180 recent records)
-    const { data: rawAttendance } = await supabase
-      .from("attendance_records")
-      .select(ATTENDANCE_COLUMNS)
-      .eq("student_id", studentId)
-      .order("att_date", { ascending: false })
-      .limit(180);
+    // 4. Attendance aggregation (already fetched in Stage 2)
+    const rawAttendance = attendanceRes.data;
 
     const attendanceRecords = (rawAttendance || []) as unknown as PortalAttendanceRow[];
     const totalDays = attendanceRecords.length;
@@ -263,14 +313,8 @@ export async function GET(request: NextRequest) {
       }))
       .sort((a, b) => b.key.localeCompare(a.key));
 
-    // 7. Fetch Tuition Payments & Fee Structure & Compute Dues (exclude internal staff UUIDs)
-    const { data: rawTuitionPayments } = await supabase
-      .from("tuition_payments")
-      .select(
-        "id, receipt_number, student_id, student_name, roll, class_name, section, fee_type, fee_details, month, year, amount_due, amount_paid, discount, fine, payment_method, payment_date, note, is_printed, status, void_reason"
-      )
-      .eq("student_id", studentId)
-      .order("payment_date", { ascending: false });
+    // 5. Tuition Payments & Fee Structure (already fetched in Stage 2)
+    const rawTuitionPayments = tuitionPaymentsRes.data;
 
     const tuitionPayments = (rawTuitionPayments || []) as unknown as PortalTuitionPaymentRow[];
 
@@ -285,10 +329,7 @@ export async function GET(request: NextRequest) {
     const academicYearNum =
       parseInt(schoolInfo?.current_academic_year || bdYearStr, 10) || bdYearNum;
 
-    const { data: rawFeeStructures } = await supabase
-      .from("fee_structure")
-      .select(FEE_STRUCTURE_COLUMNS)
-      .eq("is_active", true);
+    const rawFeeStructures = feeStructuresRes.data;
 
     const allActiveFeeStructures = (rawFeeStructures || []) as unknown as (PortalFeeStructureRow & {
       class_name?: string | null;
@@ -423,19 +464,7 @@ export async function GET(request: NextRequest) {
       nonMonthlyFees,
     };
 
-    // 8. Fetch Class Routine & Settings (strip teacher personal phone)
-    const [crRes, setRes] = await Promise.all([
-      supabase
-        .from("class_routines")
-        .select(
-          "id, class_id, section_id, subject_id, teacher_id, room_id, day_of_week, start_time, end_time, subjects(id, name), teachers(id, name, designation), rooms(id, name, room_type)"
-        )
-        .eq("class_id", student.class_id)
-        .order("day_of_week", { ascending: true })
-        .order("start_time", { ascending: true }),
-      supabase.from("routine_settings").select(ROUTINE_SETTINGS_COLUMNS).maybeSingle(),
-    ]);
-
+    // 6. Class Routine & Settings (already fetched in Stage 2)
     let classRoutines = (crRes.data || []) as unknown as PortalRoutineRow[];
     if (student.section_id && classRoutines.length > 0) {
       const sectionSpecific = classRoutines.filter((r) => r.section_id === student.section_id);
@@ -444,17 +473,8 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 9. Fetch Exam Schedules for Student's Class (exclude internal duty fields)
-    const { data: examSchedulesData } = await supabase
-      .from("exam_schedules")
-      .select(
-        "id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, exams(id, name, exam_type, term, is_published), subjects(id, name, full_marks, pass_marks), rooms(id, name)"
-      )
-      .eq("class_id", student.class_id)
-      .order("exam_date", { ascending: true })
-      .order("start_time", { ascending: true });
-
-    const examSchedules = examSchedulesData || [];
+    // 7. Exam Schedules for Student's Class (already fetched in Stage 2)
+    const examSchedules = examSchedulesRes.data || [];
 
     // 10. Compute Performance Analytics
     const gpaProgression = results.map((r) => ({
@@ -507,14 +527,8 @@ export async function GET(request: NextRequest) {
           ) / 100
         : null;
 
-    // 11. Fetch Notices for Students / Parents
-    const { data: notices } = await supabase
-      .from("notices")
-      .select(NOTICE_COLUMNS)
-      .eq("is_published", true)
-      .in("audience", ["all", "students", "parents"])
-      .order("created_at", { ascending: false })
-      .limit(20);
+    // 8. Notices (already fetched in Stage 2)
+    const notices = noticesRes.data;
 
     return NextResponse.json({
       success: true,

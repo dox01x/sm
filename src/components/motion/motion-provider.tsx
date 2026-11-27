@@ -17,7 +17,7 @@ const loadMotionFeatures = () =>
  */
 export function MotionProvider({ children }: MotionProviderProps) {
   return (
-    <LazyMotion features={loadMotionFeatures}>
+    <LazyMotion features={loadMotionFeatures} strict>
       <MotionConfig
         reducedMotion="user"
         transition={{ ease: EASE_SOFT, duration: DURATIONS.panel }}

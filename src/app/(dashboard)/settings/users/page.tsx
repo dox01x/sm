@@ -368,10 +368,10 @@ export default function UsersPage() {
                             Add a new user to the system. They can sign in with these credentials.
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={handleCreateUser} className="space-y-4 mt-2">
+                    <form onSubmit={handleCreateUser} autoComplete="off" className="space-y-4 mt-2">
                         <div className="space-y-2">
                             <Label htmlFor="create-name">Full Name</Label>
-                            <Input id="create-name" value={createFullName} onChange={(e) => setCreateFullName(e.target.value)}
+                            <Input id="create-name" name="new-user-name" autoComplete="off" value={createFullName} onChange={(e) => setCreateFullName(e.target.value)}
  placeholder="Muhammad Ali"
  className="h-10"
  />
@@ -380,7 +380,7 @@ export default function UsersPage() {
                             <Label htmlFor="create-email">
                                 <span className="flex items-center gap-1.5"><Mail size={14} /> Email</span>
                             </Label>
-                            <Input id="create-email" type="email" required value={createEmail} onChange={(e) => setCreateEmail(e.target.value)}
+                            <Input id="create-email" name="new-user-email" type="email" autoComplete="off" required value={createEmail} onChange={(e) => setCreateEmail(e.target.value)}
  placeholder="user@school.edu"
  className="h-10"
  />
@@ -389,7 +389,7 @@ export default function UsersPage() {
                             <Label htmlFor="create-password">
                                 <span className="flex items-center gap-1.5"><KeyRound size={14} /> Password</span>
                             </Label>
-                            <Input id="create-password" type="password" required minLength={8} value={createPassword} onChange={(e) => setCreatePassword(e.target.value)}
+                            <Input id="create-password" name="new-user-password" type="password" autoComplete="new-password" required minLength={8} value={createPassword} onChange={(e) => setCreatePassword(e.target.value)}
  placeholder="Min 8 characters"
  className="h-10"
  />

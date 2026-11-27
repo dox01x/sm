@@ -219,6 +219,7 @@ export const attendanceBatchSchema = z
       .max(5000)
       .optional()
       .default([]),
+    sendAbsenceSms: z.boolean().optional().default(true),
   })
   .refine((data) => data.records.length > 0 || data.deleted.length > 0, {
     message: "records or deleted array must be non-empty",
@@ -242,6 +243,7 @@ export const yearlyPromotionSchema = z.object({
     ])
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null)),
+  holdback_student_ids: z.array(z.uuid("Invalid student ID in holdback list")).max(2000).optional().default([]),
 });
 
 // ---------------------------------------------------------------------------
@@ -541,6 +543,13 @@ export const overdueRemindSchema = z.object({
   studentId: z.uuid("Valid studentId is required"),
   outstanding: z.coerce.number().finite().min(0),
   monthName: z.string().trim().min(1, "monthName is required").max(60),
+});
+
+export const overdueBulkRemindSchema = z.object({
+  reminders: z
+    .array(overdueRemindSchema)
+    .min(1, "At least one reminder is required")
+    .max(200, "Maximum 200 reminders per batch"),
 });
 
 export const tuitionReceiptSchema = z.object({

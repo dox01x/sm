@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, m, useReducedMotion } from "framer-motion";
 import { Slot } from "radix-ui";
 import {
   ChevronRight,
@@ -349,7 +349,7 @@ function FadingLabel({
   return (
     <AnimatePresence initial={false}>
       {show && (
-        <motion.span
+        <m.span
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -360,7 +360,7 @@ function FadingLabel({
           className={className}
         >
           {children}
-        </motion.span>
+        </m.span>
       )}
     </AnimatePresence>
   );
@@ -487,14 +487,14 @@ function ActivePill({ navId }: { navId: string }) {
     );
   }
   return (
-    <motion.span
+    <m.span
       aria-hidden="true"
       layoutId={`${navId}-active-pill`}
       transition={SPRING_GENTLE}
       className={activePillClasses}
     >
       <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-primary" />
-    </motion.span>
+    </m.span>
   );
 }
 
@@ -582,6 +582,7 @@ export const SidebarItem = React.forwardRef<
         data-slot="sidebar-item"
         data-active={active ? "true" : undefined}
         aria-current={active ? "page" : undefined}
+        aria-label={collapsed && tooltipLabel ? tooltipLabel : undefined}
         href={href}
         target={external ? "_blank" : undefined}
         rel={external ? "noopener noreferrer" : undefined}
@@ -597,6 +598,7 @@ export const SidebarItem = React.forwardRef<
         data-slot="sidebar-item"
         data-active={active ? "true" : undefined}
         aria-current={active ? "page" : undefined}
+        aria-label={collapsed && tooltipLabel ? tooltipLabel : undefined}
         disabled={disabled}
         className={composedClassName}
         {...props}
@@ -748,7 +750,7 @@ export const SidebarNested = React.forwardRef<
             {label}
           </span>
           <span className="relative z-10 flex shrink-0 items-center">
-            <motion.span
+            <m.span
               aria-hidden="true"
               animate={{ rotate: open ? 90 : 0 }}
               transition={{
@@ -758,12 +760,12 @@ export const SidebarNested = React.forwardRef<
               className="flex items-center justify-center text-text-muted"
             >
               <ChevronRight className="size-3.5" strokeWidth={1.75} />
-            </motion.span>
+            </m.span>
           </span>
         </button>
         <AnimatePresence initial={false}>
           {open && (
-            <motion.div
+            <m.div
               id={contentId}
               data-slot="sidebar-nested-content"
               initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
@@ -784,7 +786,7 @@ export const SidebarNested = React.forwardRef<
               <div className="relative ml-[17px] flex flex-col gap-0.5 py-0.5 pl-2.5 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-border">
                 {children}
               </div>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

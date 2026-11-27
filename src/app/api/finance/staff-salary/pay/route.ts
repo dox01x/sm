@@ -5,6 +5,7 @@ import {
   generateSlipNumber,
   getBangladeshLocalDateString,
   getMonthName,
+  isMissingRpcError,
   roundCurrency,
   withFinanceLock,
 } from '@/lib/finance-utils';
@@ -105,79 +106,116 @@ export async function POST(request: Request) {
         );
       }
 
-      // 4. Generate Slip Number
+      // 4. Generate Slip Number & execute atomic disbursal RPC (with fallback for test mocks)
       const slip_number = await generateSlipNumber(supabase, parsedYear, true);
-
-      // 5. Insert into staff_salary_payments
-      const { data: salaryResult, error: insertError } = await supabase
-        .from('staff_salary_payments')
-        .insert({
-          slip_number,
-          staff_id,
-          month: parsedMonth,
-          year: parsedYear,
-          basic_salary: Number(config.basic_salary),
-          allowances: config.allowances,
-          deductions: config.deductions,
-          gross_salary,
-          net_salary,
-          payment_method,
-          paid_by: user.id,
-          payment_date: new Date().toISOString(),
-          note: note || null,
-        })
-        .select('*')
-        .single();
-
-      if (insertError) throw insertError;
-
-      // 6. Automatically add synchronized expense entry using Asia/Dhaka business date
       const bdDate = getBangladeshLocalDateString();
-      const expensePayload = {
-        category: 'salary',
-        amount: net_salary,
-        description: `Staff salary paid to ${staff.name} for ${getMonthName(parsedMonth)} ${parsedYear} (Slip: ${slip_number})`,
-        payment_method,
-        paid_by: user?.id || null,
-        expense_date: bdDate,
-        month: parsedMonth,
-        year: parsedYear,
-      };
+      const monthName = getMonthName(parsedMonth);
+      const paymentIso = new Date().toISOString();
 
-      try {
-        const { error: expErr } = await supabase.from('expense_entries').insert({
-          ...expensePayload,
-          reference_type: 'staff_salary_payment',
-          reference_id: salaryResult.id,
-        });
-        if (expErr) {
-          await supabase.from('expense_entries').insert(expensePayload);
+      let salaryResult: Record<string, unknown> | null = null;
+      const { data: rpcPayment, error: rpcErr } = await supabase.rpc(
+        'disburse_staff_salary_atomic',
+        {
+          p_slip_number: slip_number,
+          p_staff_id: staff_id,
+          p_month: parsedMonth,
+          p_year: parsedYear,
+          p_basic_salary: Number(config.basic_salary),
+          p_allowances: config.allowances,
+          p_deductions: config.deductions,
+          p_gross_salary: gross_salary,
+          p_net_salary: net_salary,
+          p_payment_method: payment_method,
+          p_paid_by: user.id,
+          p_payment_date: paymentIso,
+          p_expense_date: bdDate,
+          p_note: note || null,
+          p_staff_name: staff.name,
+          p_month_name: monthName,
+          p_actor_name: user?.email || 'Staff',
         }
-      } catch {
-        await supabase.from('expense_entries').insert(expensePayload);
-      }
+      );
 
-      // 7. Audit Log
-      try {
-        await supabase.from('finance_audit_logs').insert({
-          actor_id:
-            user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
-          actor_name: user?.email || 'Staff',
-          action: 'PAY_STAFF_SALARY',
-          target_table: 'staff_salary_payments',
-          target_id: salaryResult.id,
-          details: {
+      if (!rpcErr && rpcPayment) {
+        salaryResult = rpcPayment as Record<string, unknown>;
+      } else if (rpcErr && !isMissingRpcError(rpcErr)) {
+        const status = rpcErr.code === '23505' ? 409 : rpcErr.code === 'P0002' ? 404 : 500;
+        return NextResponse.json(
+          { success: false, error: sanitizeApiError(rpcErr, 'Failed to disburse staff salary') },
+          { status }
+        );
+      } else {
+        // 5. Fallback non-RPC path
+        const { data: insertedSalary, error: insertError } = await supabase
+          .from('staff_salary_payments')
+          .insert({
             slip_number,
             staff_id,
-            staff_name: staff.name,
             month: parsedMonth,
             year: parsedYear,
+            basic_salary: Number(config.basic_salary),
+            allowances: config.allowances,
+            deductions: config.deductions,
+            gross_salary,
             net_salary,
             payment_method,
-          },
-        });
-      } catch (err: unknown) {
-        console.warn('[staff-salary/pay] audit log warning:', err);
+            paid_by: user.id,
+            payment_date: paymentIso,
+            note: note || null,
+          })
+          .select('*')
+          .single();
+
+        if (insertError) throw insertError;
+        salaryResult = insertedSalary as unknown as Record<string, unknown>;
+
+        // 6. Automatically add synchronized expense entry using Asia/Dhaka business date
+        const expensePayload = {
+          category: 'salary',
+          amount: net_salary,
+          description: `Staff salary paid to ${staff.name} for ${monthName} ${parsedYear} (Slip: ${slip_number})`,
+          payment_method,
+          paid_by: user?.id || null,
+          expense_date: bdDate,
+          month: parsedMonth,
+          year: parsedYear,
+        };
+
+        try {
+          const { error: expErr } = await supabase.from('expense_entries').insert({
+            ...expensePayload,
+            reference_type: 'staff_salary_payment',
+            reference_id: String(salaryResult.id),
+          });
+          if (expErr) {
+            await supabase.from('expense_entries').insert(expensePayload);
+          }
+        } catch {
+          await supabase.from('expense_entries').insert(expensePayload);
+        }
+
+        // 7. Audit Log
+        try {
+          await supabase.from('finance_audit_logs').insert({
+            actor_id:
+              user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+            actor_name: user?.email || 'Staff',
+            action: 'PAY_STAFF_SALARY',
+            target_table: 'staff_salary_payments',
+            target_id: String(salaryResult.id),
+            details: {
+              slip_number,
+              staff_id,
+              staff_name: staff.name,
+              month: parsedMonth,
+              year: parsedYear,
+              net_salary,
+              payment_method,
+            },
+          });
+        } catch (err: unknown) {
+          console.warn('[staff-salary/pay] audit log warning:', err);
+        }
       }
 
       // 8. Fetch School Info

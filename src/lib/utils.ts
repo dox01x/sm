@@ -146,7 +146,9 @@ export function resolveCssFontUrls(cssText: string, baseUrl: string): string {
 export function printHtml(html: string) {
   if (typeof window === "undefined") return;
   if (typeof document !== "undefined") document.body.style.pointerEvents = "";
+  const sanitizedHtml = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
   const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
   iframe.style.position = "fixed";
   iframe.style.top = "-10000px";
   iframe.style.left = "-10000px";
@@ -158,7 +160,7 @@ export function printHtml(html: string) {
   const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
   if (iframeDoc) {
     iframeDoc.open();
-    iframeDoc.write(html);
+    iframeDoc.write(sanitizedHtml);
     iframeDoc.close();
 
     try {
@@ -317,6 +319,17 @@ h2, h2 *,
 th [data-regular="true"], th [data-regular="true"] *,
 [data-regular="true"], [data-regular="true"] * {
   font-weight: 450 !important;
+  font-variation-settings: "GRAD" 0 !important;
+}
+.pd-total-row td, .pd-total-row td *,
+.pd-summary-value, .pd-summary-value *,
+.pd-stat-num, .pd-stat-num *,
+.pd-amount, .pd-amount *,
+.pd-sig-title, .pd-sig-title *,
+.pd-badge, .pd-badge *,
+.pd-info-value strong,
+[data-emphasis="true"], [data-emphasis="true"] * {
+  font-weight: 600 !important;
   font-variation-settings: "GRAD" 0 !important;
 }
 .pd-ornate--certificate .pd-title-wrap--certificate .pd-doc-title,

@@ -136,8 +136,10 @@ export default function NoticeBoardPage() {
                 ? noticeDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" })
                 : new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
 
-            const refNo = `${new Date().getFullYear()}/NOT-${n.id.substring(0, 6).toUpperCase()}`;
-            const audienceText = n.audience.charAt(0).toUpperCase() + n.audience.slice(1);
+            const refNo = `NOT-${new Date().getFullYear()}-${n.id.substring(0, 6).toUpperCase()}`;
+            const audienceText = n.audience === "all"
+                ? "All Students, Parents & Staff"
+                : `All ${n.audience.charAt(0).toUpperCase() + n.audience.slice(1)}`;
 
             const fullHtml = generateOfficialNoticeHtml(school, {
                 title: n.title,
@@ -145,7 +147,7 @@ export default function NoticeBoardPage() {
                 memoNo: refNo,
                 referenceId: n.id,
                 priority: n.priority !== "normal" ? `${n.priority.toUpperCase()} PRIORITY` : null,
-                targetAudience: `All ${audienceText}`,
+                targetAudience: audienceText,
                 publishedDate: dateStr,
             });
             printHtml(fullHtml);
@@ -291,9 +293,14 @@ export default function NoticeBoardPage() {
                                 </Select>
                             </div>
                         </div>
-                        <Button type="submit" disabled={submitting} size="sm" className="mt-3">
-                            {submitting ? "Saving..." : formData.id ? "Update Notice" : "Create Notice"}
-                        </Button>
+                        <div className="flex justify-end gap-2 mt-3 pt-2 border-t border-border/50">
+                            <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={submitting} size="sm">
+                                {submitting ? "Saving..." : formData.id ? "Update Notice" : "Create Notice"}
+                            </Button>
+                        </div>
                     </form>
                 </DialogContent>
             </Dialog>

@@ -2,25 +2,47 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { GraduationCap, Home, LogOut } from "lucide-react";
+import { GraduationCap, Home, LogOut, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ThemeToggleButton } from "@/components/layout/header";
 import type { PortalSchoolInfo, PortalStudent } from "@/lib/portal/types";
+
+export interface PortalSiblingSummary {
+  id: string;
+  name: string;
+  roll: string;
+  student_id: string | null;
+  class_name: string;
+  section_name: string;
+}
 
 interface PortalHeaderProps {
   schoolInfo?: PortalSchoolInfo;
   student: PortalStudent;
+  siblings?: PortalSiblingSummary[];
+  switchingSibling?: boolean;
+  onSwitchSibling?: (studentId: string) => void;
   onOpenProfile: () => void;
   onLogout: () => void;
 }
 
 /**
  * Sticky portal masthead with home link, Light/Dark theme toggle,
- * student profile trigger, and session sign-out.
+ * linked sibling switcher, student profile trigger, and session sign-out.
  */
 export function PortalHeader({
   schoolInfo,
   student,
+  siblings = [],
+  switchingSibling = false,
+  onSwitchSibling,
   onOpenProfile,
   onLogout,
 }: PortalHeaderProps) {
@@ -70,6 +92,36 @@ export function PortalHeader({
           </Button>
 
           <ThemeToggleButton />
+
+          {siblings.length > 1 && onSwitchSibling && (
+            <Select
+              value={student.id}
+              onValueChange={(val) => {
+                if (val && val !== student.id) {
+                  onSwitchSibling(val);
+                }
+              }}
+              disabled={switchingSibling}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label="Switch linked child"
+                className="h-10 max-w-[165px] sm:max-w-[205px] text-xs font-medium bg-background border-border-strong/75"
+              >
+                <div className="flex items-center gap-1.5 truncate">
+                  <Users className="size-3.5 text-primary shrink-0" strokeWidth={1.8} />
+                  <SelectValue placeholder="Switch student" />
+                </div>
+              </SelectTrigger>
+              <SelectContent align="end">
+                {siblings.map((sib) => (
+                  <SelectItem key={sib.id} value={sib.id} className="text-xs">
+                    {sib.name} ({sib.class_name || "Class"} · R-{sib.roll})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
           <button
             type="button"

@@ -81,6 +81,9 @@ export default async function DashboardLayout({
       userId = userCtx.userId || null;
       email = userCtx.user?.email ?? null;
       role = userCtx.profile ? userCtx.role : null;
+      if (userCtx.user && !role) {
+        redirect("/login?reason=no_role");
+      }
       fullName = userCtx.profile?.full_name || null;
       assignments = userCtx.teacherAssignments;
 

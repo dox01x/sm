@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { InstitutionalGateway } from "@/components/landing/institutional-gateway";
@@ -17,11 +18,17 @@ export default async function HomePage() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   ) {
     try {
-      const supabase = await createServerSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      isStaffSignedIn = Boolean(user);
+      const cookieStore = await cookies();
+      const hasSupabaseSessionCookie = cookieStore
+        .getAll()
+        .some((c) => c.name.startsWith("sb-"));
+      if (hasSupabaseSessionCookie) {
+        const supabase = await createServerSupabaseClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        isStaffSignedIn = Boolean(user);
+      }
     } catch {
       isStaffSignedIn = false;
     }

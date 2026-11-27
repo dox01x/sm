@@ -44,7 +44,8 @@ export async function reconcileSinglePayment(
   supabase: SupabaseClient,
   orderId: string,
   prefetchedOrder?: PaymentOrder | null,
-  gatewayPaymentIdOverride?: string | null
+  gatewayPaymentIdOverride?: string | null,
+  options?: { fromUntrustedCallback?: boolean }
 ): Promise<{ success: boolean; status: string; message: string }> {
   // 1. Use pre-fetched order if provided, otherwise fetch from database
   let order: PaymentOrder | null = prefetchedOrder ?? null;
@@ -65,10 +66,43 @@ export async function reconcileSinglePayment(
     return { success: true, status: order.status, message: "Order is already in final settled state" };
   }
 
+  const normalizedGateway = (order.gateway || "").toLowerCase().trim();
+  if (!normalizedGateway || normalizedGateway === "counter") {
+    return {
+      success: false,
+      status: order.status,
+      message: "Offline counter orders cannot be reconciled through an online gateway",
+    };
+  }
+  if (
+    (normalizedGateway === "mock_sandbox" || normalizedGateway === "mock") &&
+    !PaymentGatewayManager.isMockAllowed()
+  ) {
+    return {
+      success: false,
+      status: order.status,
+      message: "Mock sandbox gateway is disabled in production",
+    };
+  }
+
   // 2. Query gateway status
   const gatewayInfo = PaymentGatewayManager.resolveGateway(order.gateway);
+  if (gatewayInfo.type === "counter") {
+    return {
+      success: false,
+      status: order.status,
+      message: "Offline counter orders cannot be reconciled through an online gateway",
+    };
+  }
+
+  // When an authoritative gateway_payment_id is already stored on the order (e.g. bKash),
+  // never let an untrusted callback override it to force a bogus query failure.
+  const effectiveOverride =
+    options?.fromUntrustedCallback && order.gateway_payment_id
+      ? order.gateway_payment_id
+      : gatewayPaymentIdOverride;
   const paymentId =
-    gatewayPaymentIdOverride || order.gateway_payment_id || order.gateway_transaction_id;
+    order.gateway_payment_id || effectiveOverride || order.gateway_transaction_id;
 
   if (!paymentId) {
     return { success: false, status: order.status, message: "No gateway identifier on record" };
@@ -82,41 +116,41 @@ export async function reconcileSinglePayment(
   }
 
   if (queryRes.status === "SUCCESS" && queryRes.verified) {
-    // Defense-in-depth: if the gateway returned an authoritative order_id, it must match.
-    if (queryRes.order_id && queryRes.order_id.trim() !== order.order_id) {
+    // Defense-in-depth: authoritative gateway responses must explicitly bind order_id and amount_paid.
+    if (!queryRes.order_id || queryRes.order_id.trim() !== order.order_id) {
       await supabase
         .from("payment_orders")
         .update({
           status: "VERIFICATION_REQUIRED",
-          failure_reason: "Gateway order ID mismatch — manual review required",
+          failure_reason: "Gateway order ID missing or mismatch — manual review required",
           updated_at: new Date().toISOString(),
         })
         .eq("order_id", orderId)
         .eq("status", order.status);
       throw new PaymentError(
         "INVALID_SIGNATURE",
-        `Gateway order ID ${queryRes.order_id} does not match expected order ${order.order_id}`
+        `Gateway order ID ${queryRes.order_id || "missing"} does not match expected order ${order.order_id}`
       );
     }
 
-    // Defense-in-depth: the gateway-confirmed amount must match the order amount.
+    // Defense-in-depth: the gateway-confirmed amount must be present and match the order amount.
     if (
-      queryRes.amount_paid != null &&
-      order.amount_paid != null &&
+      queryRes.amount_paid == null ||
+      order.amount_paid == null ||
       roundCurrency(Number(queryRes.amount_paid)) !== roundCurrency(Number(order.amount_paid))
     ) {
       await supabase
         .from("payment_orders")
         .update({
           status: "VERIFICATION_REQUIRED",
-          failure_reason: "Gateway amount mismatch — manual review required",
+          failure_reason: "Gateway amount missing or mismatch — manual review required",
           updated_at: new Date().toISOString(),
         })
         .eq("order_id", orderId)
         .eq("status", order.status);
       throw new PaymentError(
         "AMOUNT_MISMATCH",
-        `Gateway amount ${queryRes.amount_paid} does not match order amount ${order.amount_paid}`
+        `Gateway amount ${queryRes.amount_paid ?? "missing"} does not match order amount ${order.amount_paid}`
       );
     }
 
@@ -241,21 +275,31 @@ export async function reconcileSinglePayment(
   }
 
   if (queryRes.status === "FAILED") {
+    // Never allow an untrusted browser callback or mismatched override to lock a live order into terminal FAILED.
+    const nextFailureStatus = options?.fromUntrustedCallback
+      ? "VERIFICATION_REQUIRED"
+      : queryRes.order_id && queryRes.order_id.trim() === order.order_id
+        ? "FAILED"
+        : "VERIFICATION_REQUIRED";
+
     // Guarded update so a concurrently settled order is never overwritten.
     await supabase
       .from("payment_orders")
       .update({
-        status: "FAILED",
-        failure_reason: queryRes.message || "Payment declined at gateway",
+        status: nextFailureStatus,
+        failure_reason: queryRes.message || "Payment declined or requires verification at gateway",
         updated_at: new Date().toISOString(),
       })
       .eq("order_id", orderId)
       .eq("status", order.status);
 
     return {
-      success: true,
-      status: "FAILED",
-      message: "Order marked as failed based on gateway status",
+      success: nextFailureStatus === "FAILED",
+      status: nextFailureStatus,
+      message:
+        nextFailureStatus === "FAILED"
+          ? "Order marked as failed based on verified gateway status"
+          : "Callback failure flagged for authoritative verification",
     };
   }
 

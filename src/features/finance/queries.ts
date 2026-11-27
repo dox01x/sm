@@ -11,6 +11,12 @@ import {
 import type { Database } from "@/lib/database.types";
 import type { FinanceSummary } from "@/types/finance";
 
+const FINANCE_TREND_LABEL_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Dhaka",
+});
+
 // ── Dashboard / summary queries (shared by the RSC page and the API route) ──
 
 type DbClient = SupabaseClient<Database>;
@@ -371,11 +377,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   for (let i = daysBack - 1; i >= 0; i--) {
     const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
     const dStr = getBangladeshLocalDateString(d);
-    const label = d.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      timeZone: "Asia/Dhaka",
-    });
+    const label = FINANCE_TREND_LABEL_FMT.format(d);
     trendMap.set(dStr, {
       date: dStr,
       label,
@@ -489,9 +491,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
       percentage:
         totalMonthMethodAmount > 0
           ? Math.round((data.value / totalMonthMethodAmount) * 100)
-          : name === "Cash Desk"
-            ? 100
-            : 0,
+          : 0,
       color: colorMap[name] || "var(--chart-7)",
     }));
 

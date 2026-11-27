@@ -96,6 +96,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     const scopeKey = `${selectedClass}:${selectedSection}:${year}:${month}`;
 
     const [saving, setSaving] = useState(false);
+    const [sendAbsenceSms, setSendAbsenceSms] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedActionDay, setSelectedActionDay] = useState<number>(() =>
         Math.min(getDhakaYearMonth().day, daysInMonth)
@@ -295,12 +296,27 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         [applyEdits]
     );
 
-    // Mark all present / all absent for a day
+    // Mark all present / all absent / only unmarked present for a day
     const markAllForDay = useCallback(
         (day: number, status: "P" | "A") => {
             applyEdits(students.map((s) => ({ studentId: s.id, day, status })));
         },
         [students, applyEdits]
+    );
+
+    const markUnmarkedPresent = useCallback(
+        (day: number) => {
+            const updates = students
+                .filter((s) => !(grid.get(s.id)?.get(day)))
+                .map((s) => ({ studentId: s.id, day, status: "P" as const }));
+            if (updates.length === 0) {
+                toast.info("All students on this day already have attendance marked.");
+                return;
+            }
+            applyEdits(updates);
+            toast.success(`Marked ${updates.length} unmarked student(s) Present.`);
+        },
+        [students, grid, applyEdits]
     );
 
     // Clear all attendance for a day (set as off-day / holiday)
@@ -376,7 +392,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                     "Content-Type": "application/json",
                     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                 },
-                body: JSON.stringify({ records, deleted }),
+                body: JSON.stringify({ records, deleted, sendAbsenceSms }),
             });
             const json = (await res.json().catch(() => ({}))) as {
                 success?: boolean;
@@ -428,6 +444,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         queryClient,
         rosterQueryKey,
         students,
+        sendAbsenceSms,
         onSaveComplete,
     ]);
 
@@ -471,6 +488,14 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         }
 
         const handleKeyDown = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                if (!saving && hasChanges) {
+                    void saveChanges();
+                }
+                return;
+            }
+
             if (e.ctrlKey || e.metaKey || e.altKey) return;
 
             const target = e.target as HTMLElement | null;
@@ -520,10 +545,22 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             const activeStudent = filtered[activeIndex >= 0 ? activeIndex : 0];
             if (!activeStudent) return;
 
+            const advanceToNextRow = () => {
+                const currentIdx = activeIndex >= 0 ? activeIndex : 0;
+                const nextStudent = filtered[currentIdx + 1];
+                if (nextStudent) {
+                    setActiveStudentId(nextStudent.id);
+                    const el = rowRefs.current[nextStudent.id];
+                    el?.focus({ preventScroll: false });
+                    el?.scrollIntoView({ block: "nearest" });
+                }
+            };
+
             if (e.key === "p" || e.key === "P") {
                 e.preventDefault();
                 setActiveStudentId(activeStudent.id);
                 setCellStatus(activeStudent.id, effectiveActionDay, "P");
+                advanceToNextRow();
                 return;
             }
 
@@ -531,6 +568,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 e.preventDefault();
                 setActiveStudentId(activeStudent.id);
                 setCellStatus(activeStudent.id, effectiveActionDay, "A");
+                advanceToNextRow();
                 return;
             }
 
@@ -551,6 +589,9 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         setCellStatus,
         rosterQuery.isLoading,
         rosterQuery.isError,
+        saving,
+        hasChanges,
+        saveChanges,
     ]);
 
     if (!selectedClass || !selectedSection) {
@@ -751,6 +792,24 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 >
                     Mark All Present
                 </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs px-2.5 bg-card text-primary border-primary/30 hover:bg-primary/10"
+                    onClick={() => markUnmarkedPresent(effectiveActionDay)}
+                >
+                    Mark Unmarked Present
+                </Button>
+                <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground px-2 py-1 rounded bg-card border border-border cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        checked={sendAbsenceSms}
+                        onChange={(e) => setSendAbsenceSms(e.target.checked)}
+                        className="rounded border-border accent-primary"
+                    />
+                    Absence SMS Alerts
+                </label>
                 <Button
                     type="button"
                     variant="outline"

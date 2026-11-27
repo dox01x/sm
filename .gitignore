@@ -56,3 +56,6 @@ tsc-errors.txt
 # nested scratch or clone directories
 school-management/
 sm/
+
+# local audit progress tracker
+AUDIT_PROGRESS.md

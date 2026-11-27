@@ -16,6 +16,15 @@ import Link from "next/link";
 
 const ALL_DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
+function formatSlotTime12(totalMinutes: number): string {
+    const minsWrapped = ((totalMinutes % 1440) + 1440) % 1440;
+    const h24 = Math.floor(minsWrapped / 60);
+    const m = minsWrapped % 60;
+    const period = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 || 12;
+    return `${h12}:${m.toString().padStart(2, "0")} ${period}`;
+}
+
 export default function RoutineSettingsPage() {
     const [, setSettings] = useState<RoutineSettings | null>(null);
     const [loading, setLoading] = useState(true);
@@ -129,8 +138,8 @@ export default function RoutineSettingsPage() {
             const endMin = startMin + currentDuration;
             slots.push({
                 period: p,
-                start: `${Math.floor(startMin / 60).toString().padStart(2, "0")}:${(startMin % 60).toString().padStart(2, "0")}`,
-                end: `${Math.floor(endMin / 60).toString().padStart(2, "0")}:${(endMin % 60).toString().padStart(2, "0")}`,
+                start: formatSlotTime12(startMin),
+                end: formatSlotTime12(endMin),
             });
             currentMinutes = endMin;
 
@@ -138,8 +147,8 @@ export default function RoutineSettingsPage() {
             if (p === breakAfterPeriod && breakDuration > 0 && p < periodsPerDay) {
                 slots.push({
                     period: 0,
-                    start: `${Math.floor(currentMinutes / 60).toString().padStart(2, "0")}:${(currentMinutes % 60).toString().padStart(2, "0")}`,
-                    end: `${Math.floor((currentMinutes + breakDuration) / 60).toString().padStart(2, "0")}:${((currentMinutes + breakDuration) % 60).toString().padStart(2, "0")}`,
+                    start: formatSlotTime12(currentMinutes),
+                    end: formatSlotTime12(currentMinutes + breakDuration),
                     isBreak: true,
                 });
                 currentMinutes += breakDuration;
@@ -160,17 +169,18 @@ export default function RoutineSettingsPage() {
     return (
         <div className="space-y-6">
             <PageHeader
+                icon={Gear}
                 title="Routine Settings"
                 actions={
-                    <Link href="/administration/routine">
-                        <Button variant="outline" size="sm">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href="/administration/routine">
                             <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Routine
-                        </Button>
-                    </Link>
+                        </Link>
+                    </Button>
                 }
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                 {/* Working Days */}
                 <Card>
                     <CardHeader>

@@ -820,6 +820,8 @@ export type Database = {
                     room_type: string;
                     tables_count: number | null;
                     seats_per_table: number | null;
+                    columns_count?: number | null;
+                    door_position?: string | null;
                     order_index: number | null;
                     created_at: string;
                 };
@@ -830,6 +832,8 @@ export type Database = {
                     room_type?: string;
                     tables_count?: number | null;
                     seats_per_table?: number | null;
+                    columns_count?: number | null;
+                    door_position?: string | null;
                     order_index?: number | null;
                     created_at?: string;
                 };
@@ -840,6 +844,8 @@ export type Database = {
                     room_type?: string;
                     tables_count?: number | null;
                     seats_per_table?: number | null;
+                    columns_count?: number | null;
+                    door_position?: string | null;
                     order_index?: number | null;
                     created_at?: string;
                 };
@@ -2592,7 +2598,7 @@ export type Database = {
                 Returns: Record<string, unknown>;
             };
             perform_yearly_promotion: {
-                Args: { p_target_year?: string };
+                Args: { p_target_year?: string; p_holdback_student_ids?: string[] };
                 Returns: Record<string, unknown>;
             };
             undo_yearly_promotion: {
@@ -2685,6 +2691,94 @@ export type Database = {
                     p_proxies: unknown;
                 };
                 Returns: Record<string, unknown>;
+            };
+            disburse_teacher_salary_atomic: {
+                Args: {
+                    p_slip_number: string;
+                    p_staff_id: string;
+                    p_month: number;
+                    p_year: number;
+                    p_basic_salary: number;
+                    p_allowances: unknown;
+                    p_deductions: unknown;
+                    p_gross_salary: number;
+                    p_net_salary: number;
+                    p_payment_method: string;
+                    p_paid_by: string | null;
+                    p_payment_date: string;
+                    p_expense_date: string;
+                    p_note: string | null;
+                    p_staff_name: string;
+                    p_month_name: string;
+                    p_actor_name: string;
+                };
+                Returns: Record<string, unknown>;
+            };
+            disburse_staff_salary_atomic: {
+                Args: {
+                    p_slip_number: string;
+                    p_staff_id: string;
+                    p_month: number;
+                    p_year: number;
+                    p_basic_salary: number;
+                    p_allowances: unknown;
+                    p_deductions: unknown;
+                    p_gross_salary: number;
+                    p_net_salary: number;
+                    p_payment_method: string;
+                    p_paid_by: string | null;
+                    p_payment_date: string;
+                    p_expense_date: string;
+                    p_note: string | null;
+                    p_staff_name: string;
+                    p_month_name: string;
+                    p_actor_name: string;
+                };
+                Returns: Record<string, unknown>;
+            };
+            get_scoped_class_counts: {
+                Args: Record<PropertyKey, never>;
+                Returns: {
+                    class_id: string;
+                    section_id: string;
+                    student_count: number;
+                }[];
+            };
+            get_student_present_counts: {
+                Args: {
+                    p_student_ids: string[];
+                    p_start_date?: string | null;
+                    p_end_date?: string | null;
+                };
+                Returns: {
+                    student_id: string;
+                    present_count: number;
+                }[];
+            };
+            get_exam_dashboard_stats: {
+                Args: { p_exam_id: string };
+                Returns: Record<string, unknown>;
+            };
+            get_monthly_finance_breakdown: {
+                Args: { p_year: number; p_month: number };
+                Returns: Record<string, unknown>;
+            };
+            get_yearly_finance_breakdown: {
+                Args: { p_year: number };
+                Returns: Record<string, unknown>;
+            };
+            get_finance_overview_summary: {
+                Args: Record<PropertyKey, never>;
+                Returns: {
+                    total_revenue: number;
+                    total_tuition: number;
+                    total_other_income: number;
+                    total_expense: number;
+                    net_balance: number;
+                    total_students: number;
+                    total_classes: number;
+                    total_exams: number;
+                }[];
             };
         };
         Enums: {

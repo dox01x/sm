@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
+import { getBangladeshLocalDateString } from "@/lib/finance-utils";
+import { runInBackground } from "@/lib/cloudflare-runtime";
 import { fetchGoogleSheetValues } from "@/lib/google-sheets";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { attendanceImportSchema, formatZodError } from "@/lib/schemas/api";
@@ -302,10 +304,11 @@ export async function POST(req: NextRequest) {
         insertedOrUpdated += chunk.length;
     }
 
-    // Asynchronously send absence SMS alerts in background (with deduplication)
-    const absentRecords = records.filter(r => r.status === "A");
+    // Asynchronously send absence SMS alerts ONLY for today's date via ctx.waitUntil()
+    const todayBD = getBangladeshLocalDateString();
+    const absentRecords = records.filter((r) => r.status === "A" && r.att_date === todayBD);
     if (absentRecords.length > 0) {
-        void (async () => {
+        runInBackground((async () => {
             try {
                 const { data: schoolInfo } = await supabase.from("school_info").select("name").limit(1).maybeSingle();
                 const schoolName = schoolInfo?.name || "School";
@@ -340,7 +343,7 @@ export async function POST(req: NextRequest) {
             } catch (err) {
                 console.error("[Import Absence SMS Send Error]", err);
             }
-        })();
+        })());
     }
 
     return NextResponse.json({

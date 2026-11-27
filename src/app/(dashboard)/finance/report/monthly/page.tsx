@@ -53,7 +53,6 @@ export default function MonthlyReportPage() {
   };
 
   useEffect(() => {
-    loadReport();
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
       const { data } = await supabase
@@ -64,8 +63,12 @@ export default function MonthlyReportPage() {
       if (data) setSchoolInfo(data);
     };
     fetchSchoolInfo();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    void loadReport();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month, year]);
 
   const handlePrint = () => {
     if (!report) return;

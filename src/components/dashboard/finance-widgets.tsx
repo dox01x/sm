@@ -156,7 +156,7 @@ export function FinanceWidgets({
                   No collection records for this period
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={240} minWidth={0}>
                   <AreaChart
                     data={collectionTrend}
                     margin={{ top: 8, right: 8, left: -16, bottom: 0 }}

@@ -29,12 +29,16 @@ import {
   Search,
   Pencil,
   Trash2,
+  Printer,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AddressPicker } from "@/components/common/address-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import dynamic from "next/dynamic";
+import { printHtml } from "@/lib/print-utils";
+import { generateBulkStaffIdCardsHtml } from "@/lib/print-document-builder";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 
 const StaffProfileSheet = dynamic(
   () =>
@@ -194,6 +198,44 @@ export default function StaffPage() {
       <PageHeader
         icon={Briefcase}
         title="Administrative Staff"
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={filteredStaff.length === 0}
+              onClick={() => {
+                void (async () => {
+                  const school = await getCachedSchoolInfo();
+                  const html = generateBulkStaffIdCardsHtml(
+                    filteredStaff.map((s) => ({
+                      id: s.id,
+                      name: s.name,
+                      roleType: "staff",
+                      designation: s.designation || "Administrative Staff",
+                      phone: s.phone || undefined,
+                      email: s.email || undefined,
+                      address: s.address || undefined,
+                    })),
+                    school
+                  );
+                  if (html) printHtml(html);
+                })();
+              }}
+            >
+              <Printer size={15} strokeWidth={1.75} className="mr-1.5" /> Print ID Cards
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setStaffForm(EMPTY_STAFF_FORM);
+                setStaffDialogOpen(true);
+              }}
+            >
+              <Plus size={15} strokeWidth={1.75} className="mr-1" /> Add Staff
+            </Button>
+          </div>
+        }
       />
 
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
@@ -207,20 +249,11 @@ export default function StaffPage() {
             type="search"
             aria-label="Search staff"
             placeholder="Search staff..."
-            className="pl-9 h-11 sm:h-10 text-sm"
+            className="pl-9 h-10 text-sm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <Button
-          className="w-full sm:w-auto min-h-[44px]"
-          onClick={() => {
-            setStaffForm(EMPTY_STAFF_FORM);
-            setStaffDialogOpen(true);
-          }}
-        >
-          <Plus size={16} strokeWidth={1.75} className="mr-1" /> Add Staff
-        </Button>
       </div>
 
       {filteredStaff.length === 0 ? (
@@ -454,13 +487,21 @@ export default function StaffPage() {
               label="Staff Address"
             />
 
-            <Button
-              onClick={handleSaveStaff}
-              disabled={submitting}
-              className="mt-2"
-            >
-              {submitting ? "Saving..." : staffForm.id ? "Update" : "Save"}
-            </Button>
+            <div className="flex justify-end gap-2 mt-2 pt-2 border-t border-border/50">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStaffDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSaveStaff}
+                disabled={submitting}
+              >
+                {submitting ? "Saving..." : staffForm.id ? "Update" : "Save"}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

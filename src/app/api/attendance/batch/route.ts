@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
+import { getBangladeshLocalDateString } from "@/lib/finance-utils";
+import { runInBackground } from "@/lib/cloudflare-runtime";
 import { attendanceBatchSchema, formatZodError } from "@/lib/schemas/api";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +29,9 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    const { records, deleted } = parsed.data;
+    const { records, deleted, sendAbsenceSms } = parsed.data as typeof parsed.data & {
+        sendAbsenceSms?: boolean;
+    };
 
     // Verify all referenced students exist and match their declared (class_id, section_id)
     const allStudentIds = Array.from(
@@ -184,10 +188,15 @@ export async function POST(req: NextRequest) {
         }
     }
 
-    // Asynchronously fetch and send absence SMS alerts in background using individual record dates
-    const absentRecords = records.filter((r) => r.status === "A");
+    // Asynchronously send absence SMS alerts ONLY for today's date (Asia/Dhaka) when enabled,
+    // wrapped in runInBackground() so Cloudflare Workers waits for SMS dispatch via ctx.waitUntil().
+    const todayBD = getBangladeshLocalDateString();
+    const shouldSendSms = sendAbsenceSms !== false;
+    const absentRecords = shouldSendSms
+        ? records.filter((r) => r.status === "A" && r.att_date === todayBD)
+        : [];
     if (absentRecords.length > 0) {
-        void (async () => {
+        runInBackground((async () => {
             try {
                 const { data: schoolInfo } = await supabase
                     .from("school_info")
@@ -197,7 +206,7 @@ export async function POST(req: NextRequest) {
                 const schoolName = schoolInfo?.name || "School";
 
                 const absentStudentIds = Array.from(new Set(absentRecords.map((r) => r.student_id)));
-                const studentMap = new Map<string, { name: string; phone: string | null }>();
+                const absentStudentMap = new Map<string, { name: string; phone: string | null }>();
 
                 for (let i = 0; i < absentStudentIds.length; i += DELETE_BATCH_SIZE) {
                     const batchIds = absentStudentIds.slice(i, i + DELETE_BATCH_SIZE);
@@ -211,25 +220,71 @@ export async function POST(req: NextRequest) {
                         name: string;
                         phone: string | null;
                     }>) {
-                        studentMap.set(s.id, { name: s.name, phone: s.phone });
+                        absentStudentMap.set(s.id, { name: s.name, phone: s.phone });
                     }
                 }
 
+                // Skip students who already received an absence SMS today
+                const alreadySentSet = new Set<string>();
+                try {
+                    const { data: sentToday } = await (supabase as unknown as {
+                        from: (t: string) => {
+                            select: (c: string) => {
+                                eq: (c: string, v: string) => {
+                                    eq: (c: string, v: string) => {
+                                        in: (c: string, v: string[]) => Promise<{ data: Array<{ student_id: string }> | null }>;
+                                    };
+                                };
+                            };
+                        };
+                    })
+                        .from("sms_logs")
+                        .select("student_id")
+                        .eq("sms_type", "absence")
+                        .eq("sent_date", todayBD)
+                        .in("student_id", absentStudentIds);
+                    for (const row of sentToday || []) {
+                        if (row.student_id) alreadySentSet.add(row.student_id);
+                    }
+                } catch {
+                    // sms_logs table may not exist in older/mock DBs
+                }
+
                 for (const r of absentRecords) {
-                    const s = studentMap.get(r.student_id);
+                    if (alreadySentSet.has(r.student_id)) continue;
+                    const s = absentStudentMap.get(r.student_id);
                     if (s?.phone && s.phone.trim().length >= 8) {
-                        await sendAbsenceAlertSms({
+                        alreadySentSet.add(r.student_id);
+                        const smsRes = await sendAbsenceAlertSms({
                             phone: s.phone,
                             studentName: s.name,
                             date: r.att_date,
                             schoolName,
                         });
+                        try {
+                            await (supabase as unknown as {
+                                from: (t: string) => { insert: (row: unknown) => Promise<unknown> };
+                            })
+                                .from("sms_logs")
+                                .insert({
+                                    student_id: r.student_id,
+                                    phone: s.phone,
+                                    sms_type: "absence",
+                                    message: `Absence alert for ${s.name} on ${r.att_date}`,
+                                    status: smsRes.success ? "sent" : "failed",
+                                    gateway: smsRes.gateway || null,
+                                    actor_id: user.id,
+                                    sent_date: todayBD,
+                                });
+                        } catch {
+                            // Ignore logging error if sms_logs absent
+                        }
                     }
                 }
             } catch (err) {
                 console.error("[Absence SMS Send Error]", err);
             }
-        })();
+        })());
     }
 
     return NextResponse.json({ success: true, data: { upserted: total, deleted: deleted.length } });

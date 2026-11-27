@@ -71,7 +71,7 @@ export default function StudentDemographicsReportPage() {
       <div style="position: relative;">
         <div class="pd-doc-content">
           ${renderCompactHeader(printSchool)}
-          ${renderDocTitle("STUDENT ENROLLMENT REPORT", `Session ${yearStr} • Total Students: ${totalStudents}`)}
+          ${renderDocTitle("STUDENT ENROLLMENT REPORT", `Session ${yearStr}`)}
 
           <table class="pd-table" style="margin-top: 4mm; margin-bottom: 6mm;">
             <thead>
@@ -93,17 +93,17 @@ export default function StudentDemographicsReportPage() {
           </table>
 
           ${renderSignatureBlocks([
-            { title: "Academic In-Charge" },
-            {
-              title: "Head Teacher / Principal",
-              name: printSchool?.principal_name || undefined,
-            },
-          ])}
+      { title: "Academic In-Charge" },
+      {
+        title: "Head Teacher / Principal",
+        name: printSchool?.principal_name || undefined,
+      },
+    ])}
 
           ${renderDocFooter({
-            docNo: `EnrollmentReport-${yearStr}`,
-            website: printSchool?.website || undefined,
-          })}
+      docNo: `EnrollmentReport-${yearStr}`,
+      website: printSchool?.website || undefined,
+    })}
         </div>
       </div>
     `;

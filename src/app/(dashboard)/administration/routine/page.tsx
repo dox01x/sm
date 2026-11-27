@@ -1,7 +1,8 @@
 // Class Routine Dashboard — table grid, click-to-edit, print with school info
 "use client";
 
-import { useEffect, useState, useMemo, useCallback, type MouseEvent } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef, type MouseEvent } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
@@ -31,7 +32,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { CalendarCheck, Trash2 as Trash, AlertCircle as WarningCircle, Printer, Users, LayoutGrid as GridFour, AlertTriangle as Warning, Plus } from "lucide-react";
+import { CalendarCheck, Trash2 as Trash, AlertCircle as WarningCircle, Printer, Users, LayoutGrid as GridFour, AlertTriangle as Warning, Plus, Copy, Settings } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 
@@ -141,6 +142,7 @@ export default function RoutinePage() {
 
     const periodSlots = useMemo(() => generatePeriodSlots(settings), [settings]);
     const workingDays = useMemo(() => settings?.working_days || DAY_NAMES, [settings]);
+    const deepLinkSectionRef = useRef<string | null>(null);
 
     // Load initial data
     useEffect(() => {
@@ -154,13 +156,46 @@ export default function RoutinePage() {
                 supabase.from("sections").select(SECTION_COLUMNS),
                 supabase.from("subjects").select(SUBJECT_COLUMNS),
             ]);
-            setClasses(cRes.data || []);
-            setTeachers(tRes.data || []);
+            const loadedClasses = cRes.data || [];
+            const loadedTeachers = tRes.data || [];
+            setClasses(loadedClasses);
+            setTeachers(loadedTeachers);
             setRooms(rRes.data || []);
             if (settingsRes.success && settingsRes.data) setSettings(settingsRes.data);
             if (cachedSchool) setSchoolInfo(cachedSchool);
             setAllSections(secRes.data || []);
             setAllSubjects(subRes.data || []);
+
+            if (typeof window !== "undefined") {
+                const sp = new URLSearchParams(window.location.search);
+                const paramClassId = sp.get("classId");
+                const paramSectionId = sp.get("sectionId");
+                const paramTeacherId = sp.get("teacherId");
+                const paramMode = sp.get("mode");
+                if (paramMode === "teacher") {
+                    setViewMode("teacher");
+                }
+                if (paramSectionId) {
+                    deepLinkSectionRef.current = paramSectionId;
+                }
+                const targetClassId =
+                    paramClassId && loadedClasses.some((c) => c.id === paramClassId)
+                        ? paramClassId
+                        : (loadedClasses[0]?.id ?? "");
+                if (targetClassId) {
+                    setSelectedClass((prev) => prev || targetClassId);
+                }
+                const targetTeacherId =
+                    paramTeacherId && loadedTeachers.some((t) => t.id === paramTeacherId)
+                        ? paramTeacherId
+                        : (loadedTeachers[0]?.id ?? "");
+                if (targetTeacherId) {
+                    setSelectedTeacher((prev) => prev || targetTeacherId);
+                }
+            } else {
+                if (loadedClasses[0]?.id) setSelectedClass((prev) => prev || loadedClasses[0].id);
+                if (loadedTeachers[0]?.id) setSelectedTeacher((prev) => prev || loadedTeachers[0].id);
+            }
             setLoading(false);
         })();
     }, [supabase]);
@@ -176,8 +211,16 @@ export default function RoutinePage() {
         if (!selectedClass) { setSections([]); setSelectedSection(""); return; }
         (async () => {
             const { data } = await supabase.from("sections").select(SECTION_COLUMNS).eq("class_id", selectedClass).order("name");
-            setSections(data || []);
-            setSelectedSection("");
+            const loadedSecs = data || [];
+            setSections(loadedSecs);
+            const paramSecId = deepLinkSectionRef.current;
+            if (paramSecId && loadedSecs.some((s) => s.id === paramSecId)) {
+                deepLinkSectionRef.current = null;
+                setSelectedSection(paramSecId);
+            } else {
+                deepLinkSectionRef.current = null;
+                setSelectedSection(loadedSecs[0]?.id || "");
+            }
         })();
     }, [selectedClass, supabase]);
 
@@ -246,6 +289,56 @@ export default function RoutinePage() {
         const timer = setTimeout(check, 300);
         return () => clearTimeout(timer);
     }, [formData.teacher_id, formData.day_of_week, formData.start_time, formData.end_time, formData.id, viewMode, selectedClass, dialogClassId]);
+
+    const handleCopyDaySchedule = () => {
+        const nextCopy = async () => {
+            if (viewMode !== "class" || !selectedClass || !selectedSection) return;
+            const srcDay = Number(copyFromDay);
+            const dstDay = Number(copyToDay);
+            if (srcDay === dstDay) {
+                toast.error("Source and target days must be different");
+                return;
+            }
+            const sourceSlots = routines.filter((r) => r.day_of_week === srcDay);
+            if (sourceSlots.length === 0) {
+                toast.info(`No periods scheduled on ${DAY_NAMES[srcDay] || "that day"} to copy.`);
+                return;
+            }
+            const existingTarget = routines.filter((r) => r.day_of_week === dstDay);
+            const inserts = sourceSlots
+                .filter((s) => !existingTarget.some((e) => timesOverlap(e.start_time, e.end_time, s.start_time, s.end_time)))
+                .map((s) => ({
+                    class_id: selectedClass,
+                    section_id: selectedSection,
+                    subject_id: s.subject_id,
+                    teacher_id: s.teacher_id,
+                    room_id: s.room_id || null,
+                    day_of_week: dstDay,
+                    start_time: s.start_time,
+                    end_time: s.end_time,
+                }));
+
+            if (inserts.length === 0) {
+                toast.info(`${DAY_NAMES[dstDay]} already has overlapping slots for all periods.`);
+                return;
+            }
+
+            setCopyingDay(true);
+            try {
+                const { error } = await supabase.from("class_routines").insert(inserts);
+                if (error) throw error;
+                toast.success(`Copied ${inserts.length} period(s) from ${DAY_NAMES[srcDay]} to ${DAY_NAMES[dstDay]}`);
+                await loadRoutines();
+                const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
+                setAllRoutines(data || []);
+            } catch {
+                toast.error("Failed to copy day schedule");
+            } finally {
+                setCopyingDay(false);
+            }
+        };
+        void nextCopy();
+    };
 
     const getName = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name || "";
     const getTeacher = (id: string) => teachers.find((x) => x.id === id);
@@ -319,6 +412,10 @@ export default function RoutinePage() {
         } catch { toast.error("Failed to save"); }
         finally { setSubmitting(false); }
     };
+
+    const [copyFromDay, setCopyFromDay] = useState("0");
+    const [copyToDay, setCopyToDay] = useState("1");
+    const [copyingDay, setCopyingDay] = useState(false);
 
     const confirmDeleteRoutine = async () => {
         if (!deleteRoutineConfirm.id) return;
@@ -484,12 +581,14 @@ export default function RoutinePage() {
             ${renderSignatureBlocks([
                 { title: "Class Teacher" },
                 { title: "Academic In-Charge" },
-                { title: "Principal / Headmaster" }
+                {
+                    title: "Head Teacher / Principal",
+                    name: schoolInfo?.principal_name || undefined,
+                }
             ])}
 
             ${renderDocFooter({
-                hideDocNo: true,
-                hidePageText: true,
+                docNo: `Class Routine — ${viewMode === "class" ? `${selectedClassName} (${selectedSectionName})` : getName(teachers, selectedTeacher)}`,
                 website: schoolInfo?.website || undefined,
             })}
         `;
@@ -525,11 +624,18 @@ export default function RoutinePage() {
                 title="Class Routine"
                 className="no-print"
                 actions={
-                    hasSelection ? (
-                        <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-                            <Printer size={16} strokeWidth={1.5} /> Print
+                    <div className="flex items-center gap-2">
+                        <Button asChild variant="outline" size="sm" className="gap-1.5">
+                            <Link href="/administration/routine/settings">
+                                <Settings size={15} strokeWidth={1.5} /> Settings
+                            </Link>
                         </Button>
-                    ) : undefined
+                        {hasSelection && (
+                            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
+                                <Printer size={16} strokeWidth={1.5} /> Print
+                            </Button>
+                        )}
+                    </div>
                 }
             />
 
@@ -587,6 +693,34 @@ export default function RoutinePage() {
                     <>
                         <Select value={selectedClass} onValueChange={setSelectedClass}><SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Select Class" /></SelectTrigger><SelectContent>{classes.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}</SelectContent></Select>
                         <Select value={selectedSection} onValueChange={setSelectedSection}><SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Select Section" /></SelectTrigger><SelectContent>{sections.map((s) => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent></Select>
+                        {selectedClass && selectedSection && (
+                            <div className="flex items-center gap-1.5 flex-wrap border border-border rounded-lg px-2 py-1 bg-card">
+                                <span className="text-xs text-muted-foreground font-medium">Copy Day:</span>
+                                <Select value={copyFromDay} onValueChange={setCopyFromDay}>
+                                    <SelectTrigger className="h-7 w-[105px] text-xs"><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        {workingDays.map((d, idx) => (<SelectItem key={idx} value={String(idx)}>{d}</SelectItem>))}
+                                    </SelectContent>
+                                </Select>
+                                <span className="text-xs text-muted-foreground">to</span>
+                                <Select value={copyToDay} onValueChange={setCopyToDay}>
+                                    <SelectTrigger className="h-7 w-[105px] text-xs"><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        {workingDays.map((d, idx) => (<SelectItem key={idx} value={String(idx)}>{d}</SelectItem>))}
+                                    </SelectContent>
+                                </Select>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    disabled={copyingDay}
+                                    onClick={() => handleCopyDaySchedule()}
+                                    className="h-7 px-2 text-xs gap-1"
+                                >
+                                    <Copy className="size-3" /> {copyingDay ? "Copying..." : "Copy"}
+                                </Button>
+                            </div>
+                        )}
                     </>
                 ) : (
                     <Select value={selectedTeacher} onValueChange={setSelectedTeacher}><SelectTrigger className="w-full sm:w-[220px]"><SelectValue placeholder="Select Teacher" /></SelectTrigger><SelectContent>{teachers.map((t) => (<SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>))}</SelectContent></Select>
@@ -950,36 +1084,36 @@ export default function RoutinePage() {
                 .routine-table tbody tr:last-child td { border-bottom: none; }
                 .dark .routine-table th, .dark .routine-table td { border-color: var(--border); }
 
-                /* Header row — Institutional Primary Accent */
+                /* Header row — Neutral Institutional Slate */
                 .day-header {
-                    background: var(--primary);
-                    color: var(--primary-foreground);
+                    background: var(--muted);
+                    color: var(--foreground);
                     font-weight: 600;
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.06em;
                     width: 100px;
                     min-width: 100px;
-                    border-color: var(--primary-hover) !important;
+                    border-color: var(--border) !important;
                 }
                 .period-header {
-                    background: var(--primary);
-                    color: var(--primary-foreground);
+                    background: var(--muted);
+                    color: var(--foreground);
                     font-size: 11px;
                     padding: 8px 6px;
                     min-width: 110px;
-                    border-color: var(--primary-hover) !important;
+                    border-color: var(--border) !important;
                 }
 
                 /* Day column cells */
                 .day-cell {
-                    background: var(--muted);
-                    font-weight: 450;
+                    background: var(--surface-sunken);
+                    font-weight: 500;
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.04em;
                     white-space: nowrap;
-                    color: var(--primary);
+                    color: var(--foreground);
                 }
                 .dark .day-cell { background: var(--surface-sunken); color: var(--foreground); }
 

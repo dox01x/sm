@@ -8,8 +8,32 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Save, AlertTriangle, Plus, Trash2, Printer, Tag, FileText, ChevronDown, GraduationCap, Clock } from "lucide-react";
-import { RoomCapacity } from "@/lib/exam-seat-utils";
+import { Save, AlertTriangle, Plus, Trash2, Printer, Tag, FileText, ChevronDown, GraduationCap, Clock, Sparkles, Eye, Box, LayoutGrid, RotateCcw } from "lucide-react";
+import {
+    autoAllocateAntiCheating,
+    assignStudentsToBenches,
+    resolveColumnsForRows,
+    resolveRoomColumns,
+    resolveRoomRows,
+    type DoorPosition,
+    type RoomCapacity,
+    type RoomStudentCandidate,
+    type SeatingStrategy,
+} from "@/lib/exam-seat-utils";
+import {
+    fetchRoomsWithLayout,
+    saveRoomLayout,
+    writeCachedRoomLayout,
+} from "@/lib/room-layout-storage";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+    generateVisualSeatAuditHtml,
+    renderRoomIsometricSvg,
+    renderRoomTopDownSvg,
+    type SeatAuditViewMode,
+    type VisualClassLegendItem,
+    type VisualRoomAuditData,
+} from "@/lib/print/templates/seat-plan-visual";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,7 +73,7 @@ interface ExamScheduleEntry {
 type SchoolInfo = PrintSchoolInfo;
 
 export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }) {
-    const [selectedExam, setSelectedExam] = useState<string>("");
+    const [selectedExam, setSelectedExam] = useState<string>(() => exams[0]?.id || "");
     const [selectedShift, setSelectedShift] = useState<string>("");
 
     const [rooms, setRooms] = useState<RoomCapacity[]>([]);
@@ -60,8 +84,23 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     const [schedules, setSchedules] = useState<ExamScheduleEntry[]>([]);
     
     const [allocations, setAllocations] = useState<SeatAllocationLocal[]>([]);
+    const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+
+    // Visual 2D/3D Seat Audit & Anti-Cheating Options
+    const [seatingStrategy, setSeatingStrategy] = useState<SeatingStrategy>("interleave");
+    const [visualViewMode, setVisualViewMode] = useState<SeatAuditViewMode>("isometric3d");
+    const [includeSignatureRoster, setIncludeSignatureRoster] = useState<boolean>(false);
+    const [isVisualPreviewOpen, setIsVisualPreviewOpen] = useState<boolean>(false);
+    const [previewRoomId, setPreviewRoomId] = useState<string>("");
+    const [savingRoomLayoutId, setSavingRoomLayoutId] = useState<string | null>(null);
+    const [layoutDraft, setLayoutDraft] = useState<{
+        roomId: string;
+        rows: string;
+        cols: string;
+        tables: string;
+    }>({ roomId: "", rows: "", cols: "", tables: "" });
 
     // States for Desk Slip Filter Dialog
     const [isPrintDeskStickersDialogOpen, setIsPrintDeskStickersDialogOpen] = useState(false);
@@ -157,6 +196,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 }];
             }
         });
+        setHasUnsavedChanges(true);
 
         toast.success("Seat allocation added/updated");
         setIsManualDialogOpen(false);
@@ -180,12 +220,14 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             };
             return next;
         });
+        setHasUnsavedChanges(true);
     };
 
     const handleRemoveAllocation = (roomId: string, classId: string, sectionId: string) => {
         setAllocations(prev => prev.filter(
             a => !(a.room_id === roomId && a.class_id === classId && a.section_id === sectionId)
         ));
+        setHasUnsavedChanges(true);
         toast.success("Allocation removed");
     };
 
@@ -194,8 +236,8 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
     const fetchBaseData = useCallback(async () => {
         setLoading(true);
         try {
-            const [roomsRes, classesRes, sectionsRes, studentsRes, cachedSchool] = await Promise.all([
-                supabase.from("rooms").select("id, name, capacity, tables_count, seats_per_table, order_index").order("order_index", { ascending: true }),
+            const [parsedRooms, classesRes, sectionsRes, studentsRes, cachedSchool] = await Promise.all([
+                fetchRoomsWithLayout(supabase),
                 supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true }),
                 supabase.from("sections").select("id, class_id, name"),
                 fetchAllPages((from, to) =>
@@ -208,7 +250,6 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 getCachedSchoolInfo(),
             ]);
 
-            if (roomsRes.error) throw roomsRes.error;
             if (classesRes.error) throw classesRes.error;
             if (sectionsRes.error) throw sectionsRes.error;
             if (studentsRes.error) throw studentsRes.error;
@@ -216,17 +257,6 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             if (cachedSchool) {
                 setSchoolInfo(cachedSchool as unknown as SchoolInfo);
             }
-
-            const parsedRooms: RoomCapacity[] = (roomsRes.data || []).map((r) => ({
-                id: r.id,
-                name: r.name,
-                tables_count: r.tables_count ?? 0,
-                seats_per_table: r.seats_per_table ?? 2,
-                order_index: r.order_index ?? 0,
-                capacity: (r.tables_count ?? 0) * (r.seats_per_table ?? 2) > 0 
-                    ? (r.tables_count ?? 0) * (r.seats_per_table ?? 2) 
-                    : (r.capacity ?? 0)
-            }));
 
             let fetchedSections = sectionsRes.data || [];
             const classesWithNoSections = (classesRes.data || []).filter(
@@ -338,6 +368,20 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         return Array.from(new Set(shifts)).sort();
     }, [schedules]);
 
+    // Auto-select first exam if available and none selected
+    useEffect(() => {
+        if (!selectedExam && exams.length > 0) {
+            setSelectedExam(exams[0].id);
+        }
+    }, [exams, selectedExam]);
+
+    // Auto-select first shift when shifts load
+    useEffect(() => {
+        if (availableShifts.length > 0 && (!selectedShift || !availableShifts.includes(selectedShift))) {
+            setSelectedShift(availableShifts[0]);
+        }
+    }, [availableShifts, selectedShift]);
+
     const activeSchedules = useMemo(() => {
         if (!selectedShift) return [];
         const [start, end] = selectedShift.split("||");
@@ -368,6 +412,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 section_id: d.section_id,
                 allocated_students: d.allocated_students
             })));
+            setHasUnsavedChanges(false);
         } catch {
             toast.error("Failed to load existing seat allocations");
         }
@@ -469,7 +514,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }));
     };
 
-    const handleSave = async () => {
+    const handleSave = useCallback(async () => {
         if (!selectedExam || !selectedShift) return;
         setSaving(true);
         const [start_time, end_time] = selectedShift.split("||");
@@ -497,6 +542,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 if (error) throw error;
             }
             
+            setHasUnsavedChanges(false);
             toast.success("Seat plan saved successfully");
             fetchAllocations();
         } catch {
@@ -504,6 +550,74 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         } finally {
             setSaving(false);
         }
+    }, [selectedExam, selectedShift, allocations, supabase, fetchAllocations]);
+
+    // Ctrl+S shortcut & unsaved changes browser unload guard
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                if (selectedShift && !saving && allocations.length > 0) {
+                    void handleSave();
+                }
+            }
+        };
+        const onBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (hasUnsavedChanges) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => {
+            window.removeEventListener("keydown", onKeyDown);
+            window.removeEventListener("beforeunload", onBeforeUnload);
+        };
+    }, [handleSave, selectedShift, saving, allocations.length, hasUnsavedChanges]);
+
+    const handleAutoAllocate = () => {
+        if (!selectedExam || !selectedShift) {
+            toast.warning("Please select an exam and shift first.");
+            return;
+        }
+        const activeRooms = rooms.filter((r) => r.capacity > 0);
+        if (activeRooms.length === 0) {
+            toast.error("No rooms with positive seating capacity are configured.");
+            return;
+        }
+        const demands = classDemands
+            .map((d) => ({
+                class_id: d.class_id,
+                section_id: d.section_id,
+                student_count: customDemands[`${d.class_id}||${d.section_id}`] ?? d.db_count,
+            }))
+            .filter((d) => d.student_count > 0);
+
+        if (demands.length === 0) {
+            toast.warning("No student demands found for this shift.");
+            return;
+        }
+
+        const generated = autoAllocateAntiCheating(demands, activeRooms, seatingStrategy);
+        setAllocations(generated);
+        setHasUnsavedChanges(true);
+        const totalPlaced = generated.reduce((sum, a) => sum + a.allocated_students, 0);
+        const totalRequested = demands.reduce((sum, d) => sum + d.student_count, 0);
+        if (totalPlaced < totalRequested) {
+            toast.warning(`Allocated ${totalPlaced} of ${totalRequested} students (${totalRequested - totalPlaced} exceed total room capacity).`);
+        } else {
+            toast.success(
+                `Auto-allocated ${totalPlaced} students across rooms (${seatingStrategy === "interleave" ? "Anti-Cheating Interleaved" : "Sequential"}). Remember to save!`
+            );
+        }
+    };
+
+    const handleClearAllocations = () => {
+        if (allocations.length === 0) return;
+        setAllocations([]);
+        setHasUnsavedChanges(true);
+        toast.info("Cleared shift allocations (save to apply)");
     };
 
     const roomUtilization = useMemo(() => {
@@ -881,9 +995,9 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         <div class="pd-desk-slip-exam" style="font-size: 10pt; font-weight: 700; text-transform: none; letter-spacing: 0.3px; color: var(--p-accent); margin-top: 1.5mm;">${escapeHtml(examHeading)}</div>
                     </div>
                     <div style="margin-top: 3.5mm; line-height: 1.4; display: flex; flex-direction: column; justify-content: space-around; flex: 1;">
-                        <div style="font-size: 13pt; font-weight: 700; color: var(--p-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                            <span class="pd-desk-slip-label" style="font-size: 11pt; font-weight: 660; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-2); margin-right: 6px;">NAME:</span>
-                            <span class="pd-desk-slip-value" style="font-weight: 700; font-size: 13pt; color: var(--p-ink);">${escapeHtml(slip.studentName || "—")}</span>
+                        <div style="font-size: 12.5pt; font-weight: 700; color: var(--p-ink); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                            <span class="pd-desk-slip-label" style="font-size: 10.5pt; font-weight: 660; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-2); margin-right: 6px;">NAME:</span>
+                            <span class="pd-desk-slip-value" style="font-weight: 700; font-size: 12.5pt; color: var(--p-ink);">${escapeHtml(slip.studentName || "—")}</span>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; width: 100%; margin-top: 2.5mm;">
                             <div style="justify-self: start; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
@@ -1059,9 +1173,8 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 ${titleHtml}
 
                 <div class="pd-meta-row" style="margin-bottom: 12px;">
-                    <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-                    <div><strong>SHIFT / TIMING:</strong> ${escapeHtml(shiftText)}</div>
                     <div><strong>TOTAL ROOMS:</strong> ${roomsMap.size}</div>
+                    <div><strong>TOTAL CAPACITY:</strong> ${totalCapacity}</div>
                     <div><strong>TOTAL CANDIDATES:</strong> ${totalAllocated}</div>
                 </div>
 
@@ -1115,34 +1228,12 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         printHtml(fullHtml);
     };
 
-    // Print Handler 4: Student Seat Audit Sheet (for Invigilators / Verification)
-    const handlePrintStudentSeatAuditSheet = () => {
-        if (allocations.length === 0) {
-            toast.warning("No seat allocations found to print Audit Sheet.");
-            return;
-        }
-
-        const currentExam = exams.find(e => e.id === selectedExam);
-        const examName = currentExam ? currentExam.name : "EXAMINATION";
-        const shiftText = getShiftLabel(selectedShift);
-
-        interface RoomAuditData {
-            roomName: string;
-            capacity: number;
-            students: {
-                benchNo: number;
-                position: string;
-                className: string;
-                sectionName: string;
-                roll: string;
-                name: string;
-            }[];
-        }
-
-        const roomAuditMap = new Map<string, RoomAuditData>();
+    // Build Visual 2D/3D Room Audit Data (used by both live Preview Dialog & Print Sheet)
+    const visualRoomsAuditData = useMemo<VisualRoomAuditData[]>(() => {
+        if (allocations.length === 0) return [];
 
         const roomAllocMap = new Map<string, { classId: string; sectionId: string; count: number }[]>();
-        allocations.forEach(alloc => {
+        allocations.forEach((alloc) => {
             if (alloc.allocated_students <= 0) return;
             const list = roomAllocMap.get(alloc.room_id) || [];
             list.push({ classId: alloc.class_id, sectionId: alloc.section_id, count: alloc.allocated_students });
@@ -1152,17 +1243,19 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         const sectionOffsets = new Map<string, number>();
         const orderedRooms = [...rooms].filter((r) => roomAllocMap.has(r.id));
 
-        orderedRooms.forEach((room) => {
+        return orderedRooms.map((room) => {
             const allocsInRoom = roomAllocMap.get(room.id) || [];
+            const candidates: RoomStudentCandidate[] = [];
+            const legendMap = new Map<string, VisualClassLegendItem>();
+            let colorIdx = 0;
 
-            const roomStudents: { className: string; sectionName: string; roll: string; name: string }[] = [];
-            allocsInRoom.forEach(alloc => {
-                const cls = classes.find(c => c.id === alloc.classId);
-                const sec = sections.find(s => s.id === alloc.sectionId);
+            allocsInRoom.forEach((alloc) => {
+                const cls = classes.find((c) => c.id === alloc.classId);
+                const sec = sections.find((s) => s.id === alloc.sectionId);
                 if (!cls || !sec) return;
 
                 const secStudents = students
-                    .filter(s => s.class_id === alloc.classId && s.section_id === alloc.sectionId)
+                    .filter((s) => s.class_id === alloc.classId && s.section_id === alloc.sectionId)
                     .sort((a, b) => {
                         const rA = parseInt(a.roll || "0", 10);
                         const rB = parseInt(b.roll || "0", 10);
@@ -1172,122 +1265,177 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
 
                 const secKey = `${alloc.classId}::${alloc.sectionId}`;
                 const startOffset = sectionOffsets.get(secKey) || 0;
+                const rollsPlaced: string[] = [];
+
                 for (let i = 0; i < alloc.count; i++) {
                     const studIdx = startOffset + i;
                     const stud = secStudents[studIdx];
-                    roomStudents.push({
+                    const rollStr = stud?.roll || (studIdx + 1).toString();
+                    rollsPlaced.push(rollStr);
+                    candidates.push({
+                        classId: alloc.classId,
+                        sectionId: alloc.sectionId,
                         className: cls.name,
                         sectionName: sec.name,
-                        roll: stud?.roll || (studIdx + 1).toString(),
-                        name: stud?.name || "—"
+                        roll: rollStr,
+                        name: stud?.name || "—",
                     });
                 }
                 sectionOffsets.set(secKey, startOffset + alloc.count);
+
+                const rollRange =
+                    rollsPlaced.length === 0
+                        ? "—"
+                        : rollsPlaced.length === 1
+                          ? rollsPlaced[0]
+                          : `${rollsPlaced[0]}–${rollsPlaced[rollsPlaced.length - 1]}`;
+
+                if (!legendMap.has(secKey)) {
+                    legendMap.set(secKey, {
+                        classKey: secKey,
+                        className: cls.name,
+                        sectionName: sec.name,
+                        count: alloc.count,
+                        rollRange,
+                        colorIndex: colorIdx++,
+                    });
+                } else {
+                    const existing = legendMap.get(secKey)!;
+                    existing.count += alloc.count;
+                }
             });
 
-            const totalBenches = room.tables_count > 0 ? room.tables_count : Math.ceil(roomStudents.length / 2);
-            const seatsPerBench = room.seats_per_table > 0 ? room.seats_per_table : 2;
+            const benches = assignStudentsToBenches(room, candidates, seatingStrategy);
+            const totalBenches =
+                room.tables_count > 0
+                    ? room.tables_count
+                    : Math.max(1, Math.ceil(candidates.length / Math.max(1, room.seats_per_table || 2)));
 
-            const list: RoomAuditData["students"] = [];
-            let studentIdx = 0;
-            for (let b = 1; b <= totalBenches; b++) {
-                for (let s = 1; s <= seatsPerBench; s++) {
-                    if (studentIdx >= roomStudents.length) break;
-                    const stud = roomStudents[studentIdx];
-                    const posText = seatsPerBench === 2 ? (s === 1 ? "Left" : "Right") : `Seat ${s}`;
-                    list.push({
-                        benchNo: b,
-                        position: posText,
-                        className: stud.className,
-                        sectionName: stud.sectionName,
-                        roll: stud.roll,
-                        name: stud.name
-                    });
-                    studentIdx++;
-                }
-            }
-
-            roomAuditMap.set(room.id, {
+            return {
+                roomId: room.id,
                 roomName: room.name,
                 capacity: room.capacity,
-                students: list
-            });
+                tablesCount: totalBenches,
+                seatsPerTable: Math.max(1, room.seats_per_table || 2),
+                columnsCount: room.columns_count,
+                rowsCount: room.rows_count,
+                doorPosition: room.door_position,
+                benches,
+                legend: Array.from(legendMap.values()),
+                totalSeated: candidates.length,
+            };
         });
+    }, [allocations, rooms, classes, sections, students, seatingStrategy]);
 
-        const pagesHtml = Array.from(roomAuditMap.values()).map((audit, idx, arr) => {
-            const rowsHtml = audit.students.map(s => `
-                <tr>
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">Bench #${s.benchNo} (${s.position})</td>
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
-                    <td>${escapeHtml(s.name)}</td>
-                    <td style="text-align: center;">${escapeHtml(s.className)} (${escapeHtml(s.sectionName.replace(/^Section\s+/i, ''))})</td>
-                    <td style="width: 110px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
-                    <td style="width: 90px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
-                </tr>
-            `).join('');
+    // Ensure previewRoomId tracks an existing allocated room
+    useEffect(() => {
+        if (visualRoomsAuditData.length > 0 && (!previewRoomId || !visualRoomsAuditData.some((r) => r.roomId === previewRoomId))) {
+            setPreviewRoomId(visualRoomsAuditData[0].roomId);
+        }
+    }, [visualRoomsAuditData, previewRoomId]);
 
-            const headerHtml = renderCompactHeader(schoolInfo);
-            const titleHtml = renderDocTitle("STUDENT SEAT AUDIT & VERIFICATION SHEET", `Room: ${audit.roomName} • ${examName} • ${shiftText}`);
-            const sigHtml = renderSignatureBlocks([
-                { title: "Room Invigilator" },
-                { title: "Hall Controller / Center Secretary" }
-            ]);
-            const footerHtml = renderDocFooter({
-                docNo: `AUDIT-${audit.roomName.toUpperCase().replace(/\s+/g, '-')}`,
-                timestamp: new Date().toLocaleString(),
-                website: schoolInfo?.website || undefined,
+    // Keep numeric draft inputs synced when switching active preview room
+    const activePreviewRoom = useMemo(
+        () => visualRoomsAuditData.find((r) => r.roomId === previewRoomId) || visualRoomsAuditData[0] || null,
+        [visualRoomsAuditData, previewRoomId]
+    );
+
+    useEffect(() => {
+        if (!activePreviewRoom) return;
+        const totalTables = Math.max(1, activePreviewRoom.benches.length);
+        const cols = resolveRoomColumns({
+            tables_count: totalTables,
+            columns_count: activePreviewRoom.columnsCount,
+        });
+        const minRows = resolveRoomRows(totalTables, cols);
+        const rows =
+            activePreviewRoom.rowsCount && activePreviewRoom.rowsCount >= minRows
+                ? activePreviewRoom.rowsCount
+                : minRows;
+        setLayoutDraft((prev) =>
+            prev.roomId === activePreviewRoom.roomId
+                ? prev
+                : {
+                    roomId: activePreviewRoom.roomId,
+                    rows: String(rows),
+                    cols: String(cols),
+                    tables: String(totalTables),
+                }
+        );
+    }, [activePreviewRoom]);
+
+    const handlePreviewRoomLayoutChange = (
+        roomId: string,
+        patch: {
+            columns_count?: number;
+            rows_count?: number;
+            tables_count?: number;
+            capacity?: number;
+            door_position?: DoorPosition;
+        }
+    ) => {
+        setRooms((prev) =>
+            prev.map((r) => (r.id === roomId ? { ...r, ...patch } : r))
+        );
+        writeCachedRoomLayout(roomId, {
+            columns_count: patch.columns_count,
+            rows_count: patch.rows_count,
+            door_position: patch.door_position,
+        });
+    };
+
+    const handleSavePreviewRoomLayout = async (room: VisualRoomAuditData) => {
+        const totalTables = Math.max(1, room.benches.length);
+        const cols = resolveRoomColumns({
+            tables_count: totalTables,
+            columns_count: room.columnsCount,
+        });
+        const minRows = resolveRoomRows(totalTables, cols);
+        const rows =
+            room.rowsCount && room.rowsCount >= minRows
+                ? Math.floor(room.rowsCount)
+                : minRows;
+        setSavingRoomLayoutId(room.roomId);
+        try {
+            await saveRoomLayout(supabase, room.roomId, {
+                columns_count: cols,
+                rows_count: rows,
+                tables_count: totalTables,
+                seats_per_table: room.seatsPerTable,
+                door_position: room.doorPosition || "front_left",
             });
+            toast.success(
+                `Saved ${room.roomName} layout (${rows} Rows × ${cols} Cols, ${totalTables} Tables)`
+            );
+        } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : "Failed to save room layout");
+        } finally {
+            setSavingRoomLayoutId(null);
+        }
+    };
 
-            return `
-                <div class="pd-page" style="page-break-after: ${idx < arr.length - 1 ? 'always' : 'auto'};">
-                    ${headerHtml}
-                    ${titleHtml}
+    // Print Handler 4: Visual 2D / 3D Student Seat Audit & Verification Sheet
+    const handlePrintStudentSeatAuditSheet = (
+        overrideMode?: SeatAuditViewMode,
+        overrideRoster?: boolean
+    ) => {
+        if (visualRoomsAuditData.length === 0) {
+            toast.warning("No seat allocations found to print Audit Sheet.");
+            return;
+        }
 
-                    <div class="pd-meta-row" style="margin-bottom: 10px;">
-                        <div><strong>HALL / ROOM:</strong> ${escapeHtml(audit.roomName)}</div>
-                        <div><strong>SHIFT / TIME:</strong> ${escapeHtml(shiftText)}</div>
-                        <div><strong>TOTAL CANDIDATES:</strong> ${audit.students.length} / ${audit.capacity}</div>
-                    </div>
+        const currentExam = exams.find((e) => e.id === selectedExam);
+        const examName = currentExam ? currentExam.name : "EXAMINATION";
+        const shiftText = getShiftLabel(selectedShift);
 
-                    <div style="text-align: center; margin-bottom: 12px;">
-                        <span style="display: inline-block; padding: 2px 12px; border-bottom: 0.5pt solid var(--p-hair); font-size: 8pt; text-transform: uppercase; letter-spacing: 0.8px; color: var(--p-ink-2); background: transparent;">
-                            ▲ Teacher's Desk / Front Direction ▲
-                        </span>
-                    </div>
-
-                    <table class="pd-table" style="margin-bottom: 16px;">
-                        <thead>
-                            <tr>
-                                <th style="width: 18%; text-align: center;">Bench & Position</th>
-                                <th style="width: 10%; text-align: center;">Roll</th>
-                                <th style="width: 30%;">Candidate Name</th>
-                                <th style="width: 18%; text-align: center;">Class & Section</th>
-                                <th style="width: 12%; text-align: center;">Candidate Sign</th>
-                                <th style="width: 12%; text-align: center;">Invigilator Sign</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${rowsHtml}
-                        </tbody>
-                    </table>
-
-                    <div style="margin-top: 30px;">
-                        ${sigHtml}
-                    </div>
-                    <div style="margin-top: 14px;">
-                        ${footerHtml}
-                    </div>
-                </div>
-            `;
-        }).join('');
-
-        const fullHtml = wrapInPrintHtml({
-            title: `Seat Audit Sheets - ${examName}`,
-            orientation: "portrait",
-            theme: "minimal",
-            minimalVariant: "flow",
-            school: schoolInfo,
-            body: pagesHtml
+        const fullHtml = generateVisualSeatAuditHtml(visualRoomsAuditData, schoolInfo, {
+            examName,
+            examId: selectedExam,
+            shiftLabel: shiftText,
+            academicYear: schoolInfo?.current_academic_year || String(new Date().getFullYear()),
+            viewMode: overrideMode ?? visualViewMode,
+            seatingStrategy,
+            includeSignatureRoster: overrideRoster ?? includeSignatureRoster,
         });
         printHtml(fullHtml);
     };
@@ -1357,35 +1505,106 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                     <div className="text-[10px] text-muted-foreground">Print notice board summary</div>
                                 </div>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={handlePrintStudentSeatAuditSheet} className="rounded-lg cursor-pointer py-2.5">
+                            <DropdownMenuItem onClick={() => setIsVisualPreviewOpen(true)} className="rounded-lg cursor-pointer py-2.5">
+                                <Eye className="mr-2.5 h-4 w-4 text-primary" />
+                                <div>
+                                    <div className="font-semibold text-xs">Visual 2D/3D Floor Plan Preview</div>
+                                    <div className="text-[10px] text-muted-foreground">Inspect 3D Isometric or 2D bench map before print</div>
+                                </div>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handlePrintStudentSeatAuditSheet()} className="rounded-lg cursor-pointer py-2.5">
                                 <Printer className="mr-2.5 h-4 w-4 text-[var(--success)]" />
                                 <div>
-                                    <div className="font-semibold text-xs text-[var(--success-text)]">Student Seat Audit Sheet</div>
-                                    <div className="text-[10px] text-muted-foreground">Print invigilator seat verification list</div>
+                                    <div className="font-semibold text-xs text-[var(--success-text)]">Student Seat Audit Sheet (3D/2D)</div>
+                                    <div className="text-[10px] text-muted-foreground">Print visual bench diagram &amp; verification sheet</div>
                                 </div>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
 
+                    <Button variant="outline" onClick={() => setIsVisualPreviewOpen(true)}
+                        disabled={!selectedShift || allocations.length === 0}
+                        className="w-full sm:w-auto h-10 rounded-xl border-border text-foreground bg-background hover:bg-muted shadow-xs transition-all duration-200"
+                    >
+                        <Eye className="mr-2 h-4 w-4 text-primary" /> Visual Map
+                    </Button>
+
+                    <Button variant="outline" onClick={handleAutoAllocate}
+                        disabled={!selectedShift || loading || rooms.length === 0}
+                        className="w-full sm:w-auto h-10 rounded-xl border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 shadow-xs transition-all duration-200"
+                    >
+                        <Sparkles className="mr-2 h-4 w-4" /> Auto-Allocate
+                    </Button>
+
                     <Button variant="outline" onClick={() => setIsManualDialogOpen(true)} 
                         disabled={!selectedShift || loading}
                         className="w-full sm:w-auto h-10 rounded-xl border-border text-foreground bg-background hover:bg-muted shadow-xs transition-all duration-200"
                     >
-                        <Plus className="mr-2 h-4 w-4" /> Add Allocation
+                        <Plus className="mr-2 h-4 w-4" /> Add
                     </Button>
+
+                    {allocations.length > 0 && (
+                        <Button variant="ghost" size="icon" onClick={handleClearAllocations} title="Clear shift allocations" aria-label="Clear shift allocations" className="h-10 w-10 rounded-xl text-muted-foreground hover:text-destructive">
+                            <RotateCcw className="h-4 w-4" />
+                        </Button>
+                    )}
                     
                     <Button onClick={handleSave} disabled={!selectedShift || saving || allocations.length === 0} className="w-full sm:w-auto h-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs transition-all duration-200" >
-                        <Save className="mr-2 h-4 w-4" /> Save Seat Plan
+                        <Save className="mr-2 h-4 w-4" /> {hasUnsavedChanges ? "Save Changes*" : "Save Seat Plan"}
                     </Button>
                 </div>
             </div>
+
+            {selectedShift && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-border bg-muted/25 text-xs">
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">Seating Strategy:</span>
+                        <div className="inline-flex rounded-lg border border-border bg-background p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => setSeatingStrategy("interleave")}
+                                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${seatingStrategy === "interleave" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                                Anti-Cheating Interleaved
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setSeatingStrategy("sequential")}
+                                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${seatingStrategy === "sequential" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                                Sequential by Class
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">Audit Sheet View:</span>
+                        <div className="inline-flex rounded-lg border border-border bg-background p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => setVisualViewMode("isometric3d")}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${visualViewMode === "isometric3d" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                                <Box className="h-3.5 w-3.5" /> 3D Isometric
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setVisualViewMode("topdown2d")}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${visualViewMode === "topdown2d" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                                <LayoutGrid className="h-3.5 w-3.5" /> 2D Architectural
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {selectedExam && availableShifts.length === 0 && schedules.length === 0 && (
                 <div className="flex items-start gap-2 p-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] text-sm mb-4">
                     <AlertTriangle className="h-4 w-4 text-[var(--warning)] mt-0.5 shrink-0" />
                     <span className="text-[var(--warning-text)]">
                         No exam schedule found for this exam. Please create an exam schedule with shifts first from 
-                        <strong> Administration → Exam Schedule</strong>.
+                        <strong> Examination → Exam Schedule</strong>.
                     </span>
                 </div>
             )}
@@ -1675,6 +1894,263 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                             </Button>
                         </div>
                     </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Visual 2D/3D Floor Plan & Seat Audit Preview Dialog */}
+            <Dialog open={isVisualPreviewOpen} onOpenChange={setIsVisualPreviewOpen}>
+                <DialogContent className="sm:max-w-5xl max-h-[92vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center justify-between gap-3 flex-wrap pr-6">
+                            <span className="flex items-center gap-2 text-base font-bold">
+                                <Box className="h-5 w-5 text-primary" /> Visual Seat Audit &amp; Floor Plan Preview
+                            </span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisualViewMode("isometric3d")}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium cursor-pointer ${visualViewMode === "isometric3d" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                                    >
+                                        <Box className="h-3.5 w-3.5" /> 3D Isometric
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisualViewMode("topdown2d")}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium cursor-pointer ${visualViewMode === "topdown2d" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                                    >
+                                        <LayoutGrid className="h-3.5 w-3.5" /> 2D Top-Down
+                                    </button>
+                                </div>
+                                <Button
+                                    size="sm"
+                                    onClick={() => handlePrintStudentSeatAuditSheet()}
+                                    disabled={visualRoomsAuditData.length === 0}
+                                    className="h-8 gap-1.5"
+                                >
+                                    <Printer className="h-3.5 w-3.5" /> Print All Rooms ({visualRoomsAuditData.length})
+                                </Button>
+                            </div>
+                        </DialogTitle>
+                    </DialogHeader>
+
+                    {visualRoomsAuditData.length === 0 ? (
+                        <div className="py-12 text-center text-sm text-muted-foreground">
+                            No seat allocations yet. Click &quot;Auto-Allocate&quot; or &quot;Add&quot; to assign students to rooms.
+                        </div>
+                    ) : (
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3 bg-muted/30 p-3 rounded-lg border border-border">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {visualRoomsAuditData.map((r) => (
+                                        <button
+                                            key={r.roomId}
+                                            type="button"
+                                            onClick={() => setPreviewRoomId(r.roomId)}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${previewRoomId === r.roomId ? "bg-primary text-primary-foreground" : "bg-background border border-border text-foreground hover:bg-muted"}`}
+                                        >
+                                            {r.roomName} ({r.totalSeated}/{r.capacity})
+                                        </button>
+                                    ))}
+                                </div>
+
+                                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer select-none">
+                                    <Checkbox
+                                        checked={includeSignatureRoster}
+                                        onCheckedChange={(v) => setIncludeSignatureRoster(Boolean(v))}
+                                    />
+                                    <span>Include Page-2 Signature Roster</span>
+                                </label>
+                            </div>
+
+                            {(() => {
+                                const activeRoom = activePreviewRoom;
+                                if (!activeRoom) return null;
+                                const totalTables = Math.max(1, activeRoom.benches.length);
+                                const activeCols = resolveRoomColumns({
+                                    tables_count: totalTables,
+                                    columns_count: activeRoom.columnsCount,
+                                });
+                                const minRows = resolveRoomRows(totalTables, activeCols);
+                                const activeRows =
+                                    activeRoom.rowsCount && activeRoom.rowsCount >= minRows
+                                        ? Math.floor(activeRoom.rowsCount)
+                                        : minRows;
+                                const isSavingThisRoom = savingRoomLayoutId === activeRoom.roomId;
+                                const isDraftCurrent = layoutDraft.roomId === activeRoom.roomId;
+                                const rowsValue = isDraftCurrent ? layoutDraft.rows : String(activeRows);
+                                const colsValue = isDraftCurrent ? layoutDraft.cols : String(activeCols);
+                                const tablesValue = isDraftCurrent ? layoutDraft.tables : String(totalTables);
+                                const capacityWarning = totalTables * activeRoom.seatsPerTable < activeRoom.totalSeated;
+
+                                const svgHtml =
+                                    visualViewMode === "isometric3d"
+                                        ? renderRoomIsometricSvg(activeRoom)
+                                        : renderRoomTopDownSvg(activeRoom);
+
+                                return (
+                                    <div className="space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3">
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                <div className="flex items-center gap-1.5">
+                                                    <Label htmlFor="layout-rows-input" className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                                                        Rows:
+                                                    </Label>
+                                                    <Input
+                                                        id="layout-rows-input"
+                                                        type="number"
+                                                        min={1}
+                                                        max={50}
+                                                        value={rowsValue}
+                                                        onChange={(e) => {
+                                                            const raw = e.target.value;
+                                                            const parsed = parseInt(raw, 10);
+                                                            if (!Number.isFinite(parsed) || parsed < 1) {
+                                                                setLayoutDraft({
+                                                                    roomId: activeRoom.roomId,
+                                                                    rows: raw,
+                                                                    cols: colsValue,
+                                                                    tables: tablesValue,
+                                                                });
+                                                                return;
+                                                            }
+                                                            const clampedRows = Math.min(50, parsed);
+                                                            let nextCols = activeCols;
+                                                            if (clampedRows * nextCols < totalTables) {
+                                                                nextCols = resolveColumnsForRows(totalTables, clampedRows, 12);
+                                                            }
+                                                            setLayoutDraft({
+                                                                roomId: activeRoom.roomId,
+                                                                rows: String(clampedRows),
+                                                                cols: String(nextCols),
+                                                                tables: String(totalTables),
+                                                            });
+                                                            handlePreviewRoomLayoutChange(activeRoom.roomId, {
+                                                                rows_count: clampedRows,
+                                                                columns_count: nextCols,
+                                                            });
+                                                        }}
+                                                        className="h-8 w-20 text-xs font-semibold text-center tabular-nums"
+                                                    />
+                                                </div>
+
+                                                <div className="flex items-center gap-1.5">
+                                                    <Label htmlFor="layout-cols-input" className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                                                        Columns:
+                                                    </Label>
+                                                    <Input
+                                                        id="layout-cols-input"
+                                                        type="number"
+                                                        min={1}
+                                                        max={12}
+                                                        value={colsValue}
+                                                        onChange={(e) => {
+                                                            const raw = e.target.value;
+                                                            const parsed = parseInt(raw, 10);
+                                                            if (!Number.isFinite(parsed) || parsed < 1) {
+                                                                setLayoutDraft({
+                                                                    roomId: activeRoom.roomId,
+                                                                    rows: rowsValue,
+                                                                    cols: raw,
+                                                                    tables: tablesValue,
+                                                                });
+                                                                return;
+                                                            }
+                                                            const clampedCols = Math.min(12, parsed);
+                                                            const nextRows = resolveRoomRows(totalTables, clampedCols);
+                                                            setLayoutDraft({
+                                                                roomId: activeRoom.roomId,
+                                                                rows: String(nextRows),
+                                                                cols: String(clampedCols),
+                                                                tables: String(totalTables),
+                                                            });
+                                                            handlePreviewRoomLayoutChange(activeRoom.roomId, {
+                                                                columns_count: clampedCols,
+                                                                rows_count: nextRows,
+                                                            });
+                                                        }}
+                                                        className="h-8 w-20 text-xs font-semibold text-center tabular-nums"
+                                                    />
+                                                </div>
+
+                                                <div className="flex items-center gap-1.5">
+                                                    <Label htmlFor="layout-tables-input" className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                                                        Tables:
+                                                    </Label>
+                                                    <Input
+                                                        id="layout-tables-input"
+                                                        type="number"
+                                                        min={1}
+                                                        max={200}
+                                                        value={tablesValue}
+                                                        onChange={(e) => {
+                                                            const raw = e.target.value;
+                                                            const parsed = parseInt(raw, 10);
+                                                            if (!Number.isFinite(parsed) || parsed < 1) {
+                                                                setLayoutDraft({
+                                                                    roomId: activeRoom.roomId,
+                                                                    rows: rowsValue,
+                                                                    cols: colsValue,
+                                                                    tables: raw,
+                                                                });
+                                                                return;
+                                                            }
+                                                            const clampedTables = Math.min(200, parsed);
+                                                            const nextRows = resolveRoomRows(clampedTables, activeCols);
+                                                            setLayoutDraft({
+                                                                roomId: activeRoom.roomId,
+                                                                rows: String(nextRows),
+                                                                cols: String(activeCols),
+                                                                tables: String(clampedTables),
+                                                            });
+                                                            handlePreviewRoomLayoutChange(activeRoom.roomId, {
+                                                                tables_count: clampedTables,
+                                                                capacity: clampedTables * activeRoom.seatsPerTable,
+                                                                rows_count: nextRows,
+                                                            });
+                                                        }}
+                                                        className="h-8 w-20 text-xs font-semibold text-center tabular-nums"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-2">
+                                                {capacityWarning && (
+                                                    <Badge variant="outline" className="text-[11px] font-medium border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]">
+                                                        Capacity &lt; seated
+                                                    </Badge>
+                                                )}
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={isSavingThisRoom}
+                                                    onClick={() => void handleSavePreviewRoomLayout(activeRoom)}
+                                                    className="h-8 px-2.5 text-xs gap-1.5"
+                                                >
+                                                    <Save className="h-3.5 w-3.5" />
+                                                    {isSavingThisRoom ? "Saving..." : "Save Layout"}
+                                                </Button>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                                            {activeRoom.legend.map((item) => (
+                                                <Badge key={item.classKey} variant="outline" className="gap-1.5 px-2.5 py-1">
+                                                    <span className="font-semibold">{item.className} ({item.sectionName})</span>
+                                                    <span className="text-muted-foreground">• {item.count} • Rolls {item.rollRange}</span>
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                        <div
+                                            className="rounded-xl border border-border bg-white p-3 overflow-x-auto"
+                                            dangerouslySetInnerHTML={{ __html: svgHtml }}
+                                        />
+                                    </div>
+                                );
+                            })()}
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
         </div>

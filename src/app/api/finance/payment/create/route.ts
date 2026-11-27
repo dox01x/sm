@@ -1,6 +1,11 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireRole, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { PORTAL_SESSION_COOKIE, verifyPortalSessionToken } from "@/lib/portal-session";
+import type { Database } from "@/lib/database.types";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
 import { SSLCommerzGateway } from "@/lib/payment/gateways/sslcommerz";
@@ -55,10 +60,35 @@ export async function POST(request: Request) {
       );
     }
 
-    const auth = await requireRole(["super_admin", "admin", "accountant"]);
-    if (auth instanceof NextResponse) return auth;
-    authContext = auth;
-    const { user, supabase } = auth;
+    // Support either Finance staff OR a verified Student/Guardian Portal session paying for their own account
+    let user: { id: string; email?: string };
+    let supabase: SupabaseClient<Database>;
+    let isPortalSession = false;
+    let portalStudentId: string | null = null;
+
+    const cookieHeader = request.headers.get("cookie") || "";
+    const portalCookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${PORTAL_SESSION_COOKIE}=([^;]+)`));
+    const portalToken = portalCookieMatch ? decodeURIComponent(portalCookieMatch[1]) : null;
+    const verifiedPortalStudent = verifyPortalSessionToken(portalToken);
+
+    const staffAuth = await requireRole(["super_admin", "admin", "accountant"]);
+    if (staffAuth instanceof NextResponse) {
+      if (!verifiedPortalStudent) {
+        return staffAuth;
+      }
+      isPortalSession = true;
+      portalStudentId = verifiedPortalStudent;
+      try {
+        supabase = createAdminClient();
+      } catch {
+        supabase = await createServerSupabaseClient();
+      }
+      user = { id: verifiedPortalStudent };
+    } else {
+      authContext = staffAuth;
+      user = staffAuth.user;
+      supabase = staffAuth.supabase;
+    }
 
     idempotencyKey = request.headers.get("Idempotency-Key") || null;
 
@@ -92,8 +122,24 @@ export async function POST(request: Request) {
       note,
     } = parsed.data;
 
+    // Portal payers can only initiate online gateway payments for their own authenticated student_id (no counter/discounts)
+    if (isPortalSession) {
+      if (student_id !== portalStudentId) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: cannot initiate payment for another student" },
+          { status: 403 }
+        );
+      }
+      if (gateway === "counter") {
+        return NextResponse.json(
+          { success: false, error: "Portal payments must use an online payment gateway" },
+          { status: 400 }
+        );
+      }
+    }
+
     const parsedYear = year ?? new Date().getFullYear();
-    const parsedDiscount = roundCurrency(discount);
+    const parsedDiscount = isPortalSession ? 0 : roundCurrency(discount);
     const parsedFine = roundCurrency(fine);
 
     // 1. Check & Acquire Idempotency Lock
@@ -348,9 +394,9 @@ export async function POST(request: Request) {
         payment_method,
         gateway,
         idempotency_key: idempotencyKey,
-        payer_id: user.id,
-        collected_by: user.id,
-        note: note || null,
+        payer_id: isPortalSession ? null : user.id,
+        collected_by: isPortalSession ? null : user.id,
+        note: isPortalSession ? `[Portal] ${note || ""}`.trim() : (note || null),
         expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       })
       .select()
@@ -376,7 +422,10 @@ export async function POST(request: Request) {
 
     if (gateway !== "counter") {
       const gatewayInfo = PaymentGatewayManager.resolveGateway(gateway);
-      const origin = new URL(request.url).origin;
+      const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+      const origin = configuredAppUrl && /^https?:\/\//i.test(configuredAppUrl)
+        ? configuredAppUrl.replace(/\/+$/, "")
+        : new URL(request.url).origin;
       const callbackBase = `${origin}/api/finance/payment/callback`;
       const orderWithStudent: PaymentOrder = {
         ...insertedOrder,

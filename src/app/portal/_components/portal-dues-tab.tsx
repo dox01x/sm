@@ -1,30 +1,113 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, CreditCard, Printer, Receipt } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, CreditCard, Loader2, Printer, Receipt } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PartitionBar } from "@/components/ui/stat-card-group";
 import { formatTaka } from "@/lib/finance-utils";
+import { generateIdempotencyKey } from "@/lib/payment/idempotency";
 import type { PortalDuesSummary, PortalPayment } from "@/lib/portal/types";
 
 interface PortalDuesTabProps {
+  studentId: string;
   dues: PortalDuesSummary;
   payments: PortalPayment[];
   onPrintReceipt: (payment: PortalPayment, format: "standard" | "dual") => void;
+  onPaymentComplete?: () => void;
 }
 
 /**
  * Student & Guardian fee ledger featuring a PartitionBar settlement overview,
- * 12-month schedule grid, institutional fees, and printable payment receipts.
+ * 12-month schedule grid, institutional fees, online gateway pay, and printable payment receipts.
  */
 export function PortalDuesTab({
+  studentId,
   dues,
   payments,
   onPrintReceipt,
+  onPaymentComplete,
 }: PortalDuesTabProps) {
+  const [paying, setPaying] = useState(false);
+  const [gateway, setGateway] = useState<"sslcommerz" | "bkash">("sslcommerz");
   const paidAmount = Math.max(0, dues.totalPaid);
   const outstandingAmount = Math.max(0, dues.totalOutstanding);
+
+  const handlePayOnline = async () => {
+    if (paying || outstandingAmount <= 0) return;
+    const yearNum = Number(dues.academicYear) || new Date().getFullYear();
+
+    const monthlyItems = dues.months
+      .filter((m) => (m.status === "overdue" || m.status === "due" || m.status === "partial") && m.remaining > 0)
+      .map((m) => ({
+        type: "tuition",
+        amount: m.remaining,
+        month: m.month,
+        year: yearNum,
+      }));
+
+    const nonMonthlyItems =
+      monthlyItems.length > 0
+        ? []
+        : dues.nonMonthlyFees
+            .filter((f) => !f.isPaid && f.amount > 0)
+            .map((f) => ({
+              type: f.feeType,
+              amount: f.amount,
+              year: yearNum,
+              description: f.description || undefined,
+            }));
+
+    const feeDetails = monthlyItems.length > 0 ? monthlyItems : nonMonthlyItems;
+    if (feeDetails.length === 0) {
+      toast.error("No payable fee items found for online checkout.");
+      return;
+    }
+
+    setPaying(true);
+    try {
+      const res = await fetch("/api/finance/payment/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": generateIdempotencyKey("portal_pay"),
+        },
+        body: JSON.stringify({
+          student_id: studentId,
+          fee_details: feeDetails,
+          year: yearNum,
+          gateway,
+          payment_method: gateway,
+          client_redirect_url: `${window.location.origin}/portal`,
+        }),
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        redirect_url?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !json.success) {
+        toast.error(json.error || "Online payment gateway is currently unavailable.");
+        return;
+      }
+
+      if (json.redirect_url) {
+        window.location.href = json.redirect_url;
+        return;
+      }
+
+      toast.success("Payment initiated successfully!");
+      onPaymentComplete?.();
+    } catch {
+      toast.error("Failed to connect to online payment gateway.");
+    } finally {
+      setPaying(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -45,9 +128,28 @@ export function PortalDuesTab({
               </p>
             </div>
           </div>
-          <Badge variant="destructive" dot className="self-start sm:self-auto font-mono uppercase">
-            Payment Due
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            <select
+              aria-label="Select payment gateway"
+              value={gateway}
+              onChange={(e) => setGateway(e.target.value as "sslcommerz" | "bkash")}
+              disabled={paying}
+              className="h-9 rounded-lg border border-[var(--danger-border)] bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none"
+            >
+              <option value="sslcommerz">SSLCommerz / Card</option>
+              <option value="bkash">bKash</option>
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void handlePayOnline()}
+              disabled={paying}
+              className="h-9 px-3.5 text-xs font-semibold gap-1.5"
+            >
+              {paying ? <Loader2 className="size-3.5 animate-spin" /> : <CreditCard className="size-3.5" />}
+              {paying ? "Redirecting..." : "Pay Online"}
+            </Button>
+          </div>
         </div>
       ) : (
         <div

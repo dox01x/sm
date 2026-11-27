@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/page-header";
-import { UserCog, Plus, Trash2, CheckCircle, XCircle, Calendar, Clock } from "lucide-react";
+import { UserCog, Plus, Trash2, CheckCircle, XCircle, Calendar, Clock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -70,6 +70,7 @@ export default function TeacherShiftPage() {
     });
 
     const [classesToCover, setClassesToCover] = useState<ClassToCoverItem[]>([]);
+    const [allRoutines, setAllRoutines] = useState<{ teacher_id: string | null; day_of_week: number; start_time: string; end_time: string }[]>([]);
     const [proxyAssignments, setProxyAssignments] = useState<Record<string, string>>({}); // "date_routineId" -> proxyTeacherId
     const [deleteShiftConfirm, setDeleteShiftConfirm] = useState<{ open: boolean; id: string | null; loading: boolean }>({
         open: false,
@@ -136,11 +137,68 @@ export default function TeacherShiftPage() {
 
     useEffect(() => {
         (async () => {
-            const { data } = await supabase.from("teachers").select(TEACHER_COLUMNS).order("name");
-            setTeachers(data || []);
+            const [teachersRes, routinesRes] = await Promise.all([
+                supabase.from("teachers").select(TEACHER_COLUMNS).order("name"),
+                supabase.from("class_routines").select("teacher_id, day_of_week, start_time, end_time"),
+            ]);
+            setTeachers(teachersRes.data || []);
+            setAllRoutines(routinesRes.data || []);
             setLoading(false);
         })();
     }, [supabase]);
+
+    const getSuggestedSubstitutes = useCallback(
+        (dayOfWeek: number, startTime: string, endTime: string, subjectName: string) => {
+            const busyTeachers = new Set<string>();
+            allRoutines.forEach((r) => {
+                if (!r.teacher_id || r.day_of_week !== dayOfWeek) return;
+                if (r.start_time < endTime && startTime < r.end_time) {
+                    busyTeachers.add(r.teacher_id);
+                }
+            });
+            const subjLower = subjectName.toLowerCase();
+            return teachers
+                .filter((t) => t.id !== leaveForm.teacher_id)
+                .map((t) => ({
+                    teacher: t,
+                    isFree: !busyTeachers.has(t.id),
+                    subjectMatch: Boolean(
+                        t.subject_specialty && subjLower && t.subject_specialty.toLowerCase().includes(subjLower)
+                    ),
+                    proxyCount: Number(t.proxy_count || 0),
+                }))
+                .sort((a, b) => {
+                    if (a.isFree !== b.isFree) return a.isFree ? -1 : 1;
+                    if (a.subjectMatch !== b.subjectMatch) return a.subjectMatch ? -1 : 1;
+                    return a.proxyCount - b.proxyCount;
+                });
+        },
+        [allRoutines, teachers, leaveForm.teacher_id]
+    );
+
+    const handleAutoSuggestProxies = () => {
+        const next: Record<string, string> = { ...proxyAssignments };
+        let assignedCount = 0;
+        classesToCover.forEach((c) => {
+            const key = `${c.date}_${c.routine.id}`;
+            const subjectName = getNamedRelation(c.routine.subjects, "");
+            const ranked = getSuggestedSubstitutes(
+                c.routine.day_of_week,
+                c.routine.start_time,
+                c.routine.end_time,
+                subjectName
+            );
+            const best = ranked.find((r) => r.isFree) || ranked[0];
+            if (best) {
+                next[key] = best.teacher.id;
+                assignedCount++;
+            }
+        });
+        setProxyAssignments(next);
+        if (assignedCount > 0) {
+            toast.success(`Suggested substitutes for ${assignedCount} class slot(s) based on availability & load.`);
+        }
+    };
 
     const loadShifts = useCallback(async () => {
         const res = await fetch("/api/administration/teacher-shift");
@@ -280,7 +338,7 @@ export default function TeacherShiftPage() {
         <div className="space-y-6">
             <PageHeader
                 icon={UserCog}
-                title="Teacher Shift Management"
+                title="Teacher Shifts & Duty"
             />
 
             <Tabs defaultValue="shifts" className="space-y-6">
@@ -515,11 +573,28 @@ export default function TeacherShiftPage() {
 
                         {classesToCover.length > 0 && (
                             <div className="grid gap-2 border-t border-border pt-3 mt-2 max-h-[250px] overflow-y-auto pr-2">
-                                <Label className="text-sm font-semibold text-foreground mb-1">Proxy Assignments</Label>
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                    <Label className="text-sm font-semibold text-foreground">Proxy Assignments</Label>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={handleAutoSuggestProxies}
+                                        className="gap-1 text-xs h-7"
+                                    >
+                                        <Sparkles className="h-3 w-3 text-primary" /> Suggest Substitutes
+                                    </Button>
+                                </div>
                                 {classesToCover.map((c, i) => {
                                     const key = `${c.date}_${c.routine.id}`;
                                     const classItem = getNamedRelation(c.routine.classes, "Class");
                                     const subjectItem = getNamedRelation(c.routine.subjects, "Subject");
+                                    const rankedSubs = getSuggestedSubstitutes(
+                                        c.routine.day_of_week,
+                                        c.routine.start_time,
+                                        c.routine.end_time,
+                                        subjectItem
+                                    );
                                     return (
                                         <div key={i} className="flex flex-col gap-2 p-3 rounded-lg bg-muted/50 border-0">
                                             <div className="flex justify-between items-center text-xs text-muted-foreground font-medium">
@@ -530,8 +605,10 @@ export default function TeacherShiftPage() {
                                                 <SelectTrigger className="h-9 text-xs border border-border bg-card shadow-xs font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="unassigned" disabled>Select Proxy Teacher</SelectItem>
-                                                    {teachers.filter(t => t.id !== leaveForm.teacher_id).map((t) => (
-                                                        <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                                                    {rankedSubs.map(({ teacher: t, isFree, subjectMatch, proxyCount }) => (
+                                                        <SelectItem key={t.id} value={t.id}>
+                                                            {t.name}{isFree ? " (Free)" : " (Busy)"}{subjectMatch ? " ★" : ""}{proxyCount > 0 ? ` [${proxyCount}x]` : ""}
+                                                        </SelectItem>
                                                     ))}
                                                 </SelectContent>
                                             </Select>

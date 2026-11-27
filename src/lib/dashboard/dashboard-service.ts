@@ -6,7 +6,7 @@ import {
   getBangladeshDayBoundsUtc,
   getBangladeshLocalDateString,
 } from "@/lib/finance-utils";
-import { getDhakaDateString } from "@/lib/date-utils";
+import { getDhakaDateString, getDhakaDayIndex } from "@/lib/date-utils";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import {
   filterDisplayClasses,
@@ -23,6 +23,10 @@ import {
   type FeeDetailItem,
   type PaymentRecord,
 } from "@/lib/finance/due-calculator";
+
+const SHORT_DATE_FMT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const DATE_TIME_FMT = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+const ACTIVITY_DATE_FMT = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" });
 
 type NameRelation =
   | { name?: string | null; numeric_value?: number | null }
@@ -622,7 +626,7 @@ export async function getAttendanceMetrics(
   const isActualToday = filters.range === "today" || todayStr === actualTodayDateStr;
   const attendanceDateLabel = isActualToday
     ? "Today"
-    : new Date(`${todayStr}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    : SHORT_DATE_FMT.format(new Date(`${todayStr}T00:00:00`));
 
   const assignedSet = buildAssignedSectionSet(roleContext);
   if (assignedSet && assignedSet.size === 0) {
@@ -640,12 +644,17 @@ export async function getAttendanceMetrics(
     };
   }
 
-  // 1. Fetch today's records
-  const buildTodayQuery = () => {
+  // Single scan covering bounds.current (which usually includes todayStr = endDateStr).
+  const queryStartStr = todayStr < bounds.current.startDateStr ? todayStr : bounds.current.startDateStr;
+  const queryEndStr = todayStr > bounds.current.endDateStr ? todayStr : bounds.current.endDateStr;
+
+  const buildCombinedQuery = () => {
     let query = supabase
       .from("attendance_records")
-      .select("id, status, class_id, section_id, student_id, classes(name), sections(name)")
-      .eq("att_date", todayStr);
+      .select("id, att_date, status, class_id, section_id, student_id, classes(name), sections(name)")
+      .gte("att_date", queryStartStr)
+      .lte("att_date", queryEndStr)
+      .order("att_date", { ascending: true });
 
     if (roleContext.role === "class_teacher") {
       const classIds = Array.from(new Set((roleContext.assignedClasses ?? []).map((a) => a.class_id)));
@@ -662,18 +671,23 @@ export async function getAttendanceMetrics(
     return query;
   };
 
-  const { data: todayRecords, error: todayErr } = await fetchAllPages<AttendanceTodayRow>((from, to) =>
-    buildTodayQuery().order("id", { ascending: true }).range(from, to)
+  const { data: rangeRecords, error: rangeErr } = await fetchAllPages<AttendanceTodayRow & AttendanceTrendRow>((from, to) =>
+    buildCombinedQuery().order("id", { ascending: true }).range(from, to)
   );
-  if (todayErr) {
-    console.error("[dashboard-service] getAttendanceMetrics today error:", todayErr);
+  if (rangeErr) {
+    console.error("[dashboard-service] getAttendanceMetrics error:", rangeErr);
   }
 
-  const scopedTodayRecords = assignedSet
-    ? (todayRecords || []).filter((r) => isRowInAssignedScope(assignedSet, r.class_id, r.section_id))
-    : todayRecords || [];
+  const scopedRangeRecords = assignedSet
+    ? (rangeRecords || []).filter((r) => isRowInAssignedScope(assignedSet, r.class_id, r.section_id))
+    : rangeRecords || [];
 
-  const rawToday: RawAttendanceItem[] = scopedTodayRecords.map((r) => ({
+  const todayRecords = scopedRangeRecords.filter((r) => r.att_date === todayStr);
+  const trendRecords = scopedRangeRecords.filter(
+    (r) => r.att_date && r.att_date >= bounds.current.startDateStr && r.att_date <= bounds.current.endDateStr
+  );
+
+  const toRawAttendanceItem = (r: AttendanceTodayRow & AttendanceTrendRow): RawAttendanceItem => ({
     id: r.id,
     student_id: r.student_id,
     att_date: r.att_date || todayStr,
@@ -682,7 +696,9 @@ export async function getAttendanceMetrics(
     section_id: r.section_id,
     classes: { name: extractRelationName(r.classes) },
     sections: { name: extractRelationName(r.sections) },
-  }));
+  });
+
+  const rawToday: RawAttendanceItem[] = todayRecords.map(toRawAttendanceItem);
 
   const todayTotal = rawToday.length;
   const todayPresent = rawToday.filter((r) => (r.status || "").toUpperCase() === "P").length;
@@ -690,46 +706,15 @@ export async function getAttendanceMetrics(
   const todayRate = calculateAttendanceRate(todayPresent, todayTotal, 1);
 
   // Class-wise attendance & anomaly detection (< 75% threshold)
-  const { classStats: rawClassAttendance, lowAttendanceClasses } = computeClassAttendanceBreakdown(rawToday, 75);
+  const classAttSource: RawAttendanceItem[] =
+    rawToday.length > 0 ? rawToday : trendRecords.map(toRawAttendanceItem);
+  const { classStats: rawClassAttendance, lowAttendanceClasses } = computeClassAttendanceBreakdown(classAttSource, 75);
   const classAttendance = sortClassesByGrade(
     rawClassAttendance.map((c) => ({ ...c, name: c.className }))
   ).map(({ name: _name, ...rest }) => rest);
 
-  // 2. Multi-day attendance trend over bounds.current
-  const buildTrendQuery = () => {
-    let query = supabase
-      .from("attendance_records")
-      .select("id, att_date, status, class_id, section_id")
-      .gte("att_date", bounds.current.startDateStr)
-      .lte("att_date", bounds.current.endDateStr)
-      .order("att_date", { ascending: true });
-
-    if (roleContext.role === "class_teacher") {
-      const classIds = Array.from(new Set((roleContext.assignedClasses ?? []).map((a) => a.class_id)));
-      query = query.in("class_id", classIds);
-      if (filters.classId) query = query.eq("class_id", filters.classId);
-      if (filters.sectionId) query = query.eq("section_id", filters.sectionId);
-    } else if (filters.classId) {
-      query = query.eq("class_id", filters.classId);
-      if (filters.sectionId) query = query.eq("section_id", filters.sectionId);
-    }
-
-    return query;
-  };
-
-  const { data: trendRecords, error: trendErr } = await fetchAllPages<AttendanceTrendRow>((from, to) =>
-    buildTrendQuery().order("id", { ascending: true }).range(from, to)
-  );
-  if (trendErr) {
-    console.error("[dashboard-service] getAttendanceMetrics trend error:", trendErr);
-  }
-
-  const scopedTrendRecords = assignedSet
-    ? (trendRecords || []).filter((r) => isRowInAssignedScope(assignedSet, r.class_id, r.section_id))
-    : trendRecords || [];
-
   const dayMap = new Map<string, { date: string; present: number; absent: number; total: number }>();
-  for (const r of scopedTrendRecords) {
+  for (const r of trendRecords) {
     const dStr = r.att_date;
     const existing = dayMap.get(dStr) || { date: dStr, present: 0, absent: 0, total: 0 };
     existing.total++;
@@ -742,7 +727,7 @@ export async function getAttendanceMetrics(
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((d) => ({
       date: d.date,
-      formattedDate: new Date(`${d.date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      formattedDate: SHORT_DATE_FMT.format(new Date(`${d.date}T00:00:00`)),
       present: d.present,
       absent: d.absent,
       rate: d.total > 0 ? Math.round((d.present / d.total) * 100) : 0,
@@ -761,17 +746,6 @@ export async function getAttendanceMetrics(
     attendanceTrend,
   };
 }
-
-type ExamSubjectConfigRow = {
-  id: string;
-  exam_id: string;
-  subject_id: string;
-  exams: NameRelation;
-  subjects:
-    | { name?: string | null; class_id?: string | null; classes?: NameRelation }
-    | { name?: string | null; class_id?: string | null; classes?: NameRelation }[]
-    | null;
-};
 
 /**
  * Authoritative Financial Metrics Calculation
@@ -1156,7 +1130,7 @@ export async function getFinanceMetrics(
         status: p.status || "completed",
         date: paymentDate,
         formattedDate: paymentDate
-          ? new Date(paymentDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+          ? DATE_TIME_FMT.format(new Date(paymentDate))
           : "-",
       };
     });
@@ -1218,14 +1192,10 @@ export async function getAcademicMetrics(
         .range(from, to)
     ),
 
-    // 4. Configured subjects (paginated)
-    fetchAllPages<ExamSubjectConfigRow>((from, to) =>
-      supabase
-        .from("exam_subject_config")
-        .select("id, exam_id, subject_id, exams(name), subjects(name, class_id, classes(name))")
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
+    // 4. Configured subjects count (head-only count avoids fetching unused joined rows)
+    supabase
+      .from("exam_subject_config")
+      .select("id", { count: "exact", head: true }),
   ]);
 
   if (examsRes.error) console.error("[dashboard-service] getAcademicMetrics exams error:", examsRes.error);
@@ -1236,13 +1206,13 @@ export async function getAcademicMetrics(
   const exams = examsRes.data || [];
   const schedules: ExamScheduleRow[] = (schedulesRes.data || []) as ExamScheduleRow[];
   const results = resultsRes.data || [];
-  const examConfigs = pendingMarksRes.data || [];
+  const configuredSubjectsCount = pendingMarksRes.count ?? 0;
 
   const upcomingExams = schedules.map((s) => ({
     subject: extractRelationName(s.subjects) || "Subject",
     className: extractRelationName(s.classes) || "Class",
     date: s.exam_date,
-    formattedDate: new Date(`${s.exam_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    formattedDate: SHORT_DATE_FMT.format(new Date(`${s.exam_date}T00:00:00`)),
     time: s.start_time || null,
   }));
 
@@ -1294,7 +1264,7 @@ export async function getAcademicMetrics(
     upcomingExams,
     totalResultsPublished: results.length,
     gpaDistribution,
-    configuredSubjectsCount: examConfigs.length,
+    configuredSubjectsCount,
   };
 }
 
@@ -1356,6 +1326,7 @@ export async function getActivityFeed(
     description: string;
     timestamp: string;
     formattedTime: string;
+    href?: string;
     badgeVariant?: "success" | "warning" | "default" | "destructive";
   };
 
@@ -1408,6 +1379,7 @@ export async function getActivityFeed(
       description: `${s.name} enrolled in ${className}${s.roll ? ` (Roll: ${s.roll})` : ""}`,
       timestamp: s.created_at,
       formattedTime: formatActivityTime(s.created_at),
+      href: `/students?studentId=${s.id}`,
       badgeVariant: "default",
     });
   }
@@ -1435,7 +1407,7 @@ function formatActivityTime(iso: string): string {
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
   if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return ACTIVITY_DATE_FMT.format(date);
 }
 
 /** Inferred metric shapes shared by the dashboard view layer. */
@@ -1506,7 +1478,7 @@ export async function getAttentionAlerts(
       }
     }
 
-    if (attendanceMetrics?.today?.total === 0) {
+    if (attendanceMetrics?.today?.total === 0 && getDhakaDayIndex() !== 5) {
       alerts.push({
         id: "alert-missing-att-today",
         priority: "info",

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { LayoutGroup, m, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import {
   Banknote,
@@ -106,7 +106,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                       className="pointer-events-none absolute inset-x-1.5 inset-y-1.5 rounded-[var(--r-md)] bg-[var(--primary-tint)]"
                     />
                   ) : (
-                    <motion.span
+                    <m.span
                       layoutId="mobile-bottom-nav-indicator"
                       transition={SPRING_GENTLE}
                       aria-hidden="true"

@@ -22,13 +22,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { Users, Plus, Search, Pencil, Trash2, Printer } from "lucide-react";
 import { AddressPicker } from "@/components/common/address-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
 import { prefetchTeacherProfile } from "@/components/teachers/teacher-profile-sheet";
+import { printHtml } from "@/lib/print-utils";
+import { generateBulkStaffIdCardsHtml } from "@/lib/print-document-builder";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 
 const TeacherProfileSheet = dynamic(
   () =>
@@ -198,6 +201,45 @@ export default function TeachersPage() {
       <PageHeader
         icon={Users}
         title="Faculty & Teachers"
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={filteredTeachers.length === 0}
+              onClick={() => {
+                void (async () => {
+                  const school = await getCachedSchoolInfo();
+                  const html = generateBulkStaffIdCardsHtml(
+                    filteredTeachers.map((t) => ({
+                      id: t.id,
+                      name: t.name,
+                      roleType: "teacher",
+                      designation: t.designation || "Assistant Teacher",
+                      subjectSpecialty: t.subject_specialty || undefined,
+                      phone: t.phone || undefined,
+                      email: t.email || undefined,
+                      address: t.address || undefined,
+                    })),
+                    school
+                  );
+                  if (html) printHtml(html);
+                })();
+              }}
+            >
+              <Printer size={15} strokeWidth={1.75} className="mr-1.5" /> Print ID Cards
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setTeacherForm(EMPTY_TEACHER_FORM);
+                setTeacherDialogOpen(true);
+              }}
+            >
+              <Plus size={15} strokeWidth={1.75} className="mr-1" /> Add Teacher
+            </Button>
+          </div>
+        }
       />
 
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
@@ -211,20 +253,11 @@ export default function TeachersPage() {
             type="search"
             aria-label="Search teachers"
             placeholder="Search teachers..."
-            className="pl-9 h-11 sm:h-10 text-sm"
+            className="pl-9 h-10 text-sm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <Button
-          className="w-full sm:w-auto min-h-[44px]"
-          onClick={() => {
-            setTeacherForm(EMPTY_TEACHER_FORM);
-            setTeacherDialogOpen(true);
-          }}
-        >
-          <Plus size={16} strokeWidth={1.75} className="mr-1" /> Add Teacher
-        </Button>
       </div>
 
       {filteredTeachers.length === 0 ? (
@@ -480,13 +513,21 @@ export default function TeachersPage() {
               label="Teacher Address"
             />
 
-            <Button
-              onClick={handleSaveTeacher}
-              disabled={submitting}
-              className="mt-2"
-            >
-              {submitting ? "Saving..." : teacherForm.id ? "Update" : "Save"}
-            </Button>
+            <div className="flex justify-end gap-2 mt-2 pt-2 border-t border-border/50">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setTeacherDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSaveTeacher}
+                disabled={submitting}
+              >
+                {submitting ? "Saving..." : teacherForm.id ? "Update" : "Save"}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

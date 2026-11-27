@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/print-docs.css";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { csvRow } from "@/lib/csv";
@@ -70,18 +70,34 @@ export default function ResultsPage() {
     const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
     const [examSubjectConfigs, setExamSubjectConfigs] = useState<ExamSubjectConfig[]>([]);
     const [processing, setProcessing] = useState(false);
+    const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
     const [generated, setGenerated] = useState(false);
     const [reportStudent, setReportStudent] = useState<StudentRankedResult | null>(null);
     const [currentClassSubjects, setCurrentClassSubjects] = useState<Subject[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedAcademicYear, setSelectedAcademicYear] = useState(new Date().getFullYear().toString());
     const [resolvedAcademicYear, setResolvedAcademicYear] = useState("");
+    const [sectionsLoadedForClass, setSectionsLoadedForClass] = useState("");
+    const deepLinkRef = useRef<{ examId: string | null; classId: string | null; sectionId: string | null }>({
+        examId: null,
+        classId: null,
+        sectionId: null,
+    });
+    const lastAutoComputeKeyRef = useRef("");
 
     const supabase = useMemo(() => createClient(), []);
 
     useEffect(() => {
         let cancelled = false;
         (async () => {
+            if (typeof window !== "undefined") {
+                const sp = new URLSearchParams(window.location.search);
+                deepLinkRef.current = {
+                    examId: sp.get("examId"),
+                    classId: sp.get("classId"),
+                    sectionId: sp.get("sectionId"),
+                };
+            }
             const [cData, eData, gData, sData, cfgData, studentCountRes] = await Promise.all([
                 getCachedClasses(),
                 getCachedExams(),
@@ -106,7 +122,8 @@ export default function ResultsPage() {
                     classCountMap.set(row.class_id, (classCountMap.get(row.class_id) ?? 0) + 1);
                 }
             }
-            setClasses(filterDisplayClasses(cData, classCountMap));
+            const filteredClasses = filterDisplayClasses(cData, classCountMap);
+            setClasses(filteredClasses);
             setExams(eData);
             setGradingRules(
                 deduplicateGradingRules(
@@ -120,6 +137,25 @@ export default function ResultsPage() {
                 }
             }
             setExamSubjectConfigs(cfgData);
+
+            const targetClassId =
+                deepLinkRef.current.classId && filteredClasses.some((c) => c.id === deepLinkRef.current.classId)
+                    ? deepLinkRef.current.classId
+                    : (filteredClasses[0]?.id ?? "");
+            deepLinkRef.current.classId = null;
+            if (targetClassId) {
+                setSelectedClass((prev) => prev || targetClassId);
+            }
+
+            const targetExamId =
+                deepLinkRef.current.examId &&
+                (deepLinkRef.current.examId === FINAL_RESULT_ID || eData.some((e) => e.id === deepLinkRef.current.examId))
+                    ? deepLinkRef.current.examId
+                    : (eData[0]?.id ?? "");
+            deepLinkRef.current.examId = null;
+            if (targetExamId) {
+                setSelectedExam((prev) => prev || targetExamId);
+            }
         })();
         return () => {
             cancelled = true;
@@ -127,13 +163,25 @@ export default function ResultsPage() {
     }, [supabase]);
 
     useEffect(() => {
-        if (!selectedClass) { setSections([]); setSelectedSection(""); return; }
+        if (!selectedClass) {
+            setSections([]);
+            setSelectedSection("");
+            setSectionsLoadedForClass("");
+            return;
+        }
         let cancelled = false;
         (async () => {
             const sData = await getCachedSections(selectedClass);
             if (cancelled) return;
             setSections(sData);
-            setSelectedSection("");
+            const paramSecId = deepLinkRef.current.sectionId;
+            deepLinkRef.current.sectionId = null;
+            if (paramSecId && (paramSecId === "all" || sData.some((s) => s.id === paramSecId))) {
+                setSelectedSection(paramSecId);
+            } else {
+                setSelectedSection("all");
+            }
+            setSectionsLoadedForClass(selectedClass);
         })();
         return () => {
             cancelled = true;
@@ -389,8 +437,9 @@ export default function ResultsPage() {
         [exams, generateSemesterResult, selectedAcademicYear, schoolInfo, supabase]
     );
 
-    const handleGenerate = async () => {
+    const handleGenerate = async (silent = false) => {
         if (!selectedClass || !selectedExam) return;
+        lastAutoComputeKeyRef.current = `${selectedClass}|${selectedSection}|${selectedExam}|${selectedAcademicYear}`;
         setProcessing(true);
 
         try {
@@ -402,7 +451,9 @@ export default function ResultsPage() {
             if (subjectsErr) throw subjectsErr;
             const subjects = (subjectsData || []) as Subject[];
             if (!isFinal && !subjects.length) {
-                toast.error("No subjects found for this class");
+                if (!silent) toast.error("No subjects found for this class");
+                setResults([]);
+                setGenerated(false);
                 setProcessing(false);
                 return;
             }
@@ -492,14 +543,16 @@ export default function ResultsPage() {
                         if (!isNaN(na) && !isNaN(nb)) return na - nb;
                         return (a.roll || "").localeCompare(b.roll || "");
                     });
-                    if (studentsToUse.length > 0) {
+                    if (studentsToUse.length > 0 && !silent) {
                         toast.info("Using historical students from records for selected academic year");
                     }
                 }
             }
 
             if (!studentsToUse.length) {
-                toast.error("No students found");
+                if (!silent) toast.error("No students found");
+                setResults([]);
+                setGenerated(false);
                 setProcessing(false);
                 return;
             }
@@ -584,11 +637,13 @@ export default function ResultsPage() {
                 if (selectedAcademicYear === "all") {
                     const foundYears = await fetchMarkAcademicYears(null);
                     if (foundYears.length === 0) {
-                        toast.error(
-                            isFinal
-                                ? "No semester marks recorded for these students across any academic year."
-                                : "No marks recorded for these students in this exam across any academic year."
-                        );
+                        if (!silent) {
+                            toast.error(
+                                isFinal
+                                    ? "No semester marks recorded for these students across any academic year."
+                                    : "No marks recorded for these students in this exam across any academic year."
+                            );
+                        }
                         setResults([]);
                         setGenerated(false);
                         setProcessing(false);
@@ -602,11 +657,13 @@ export default function ResultsPage() {
                     if (foundYears.length === 0) {
                         const fallbackYears = await fetchMarkAcademicYears(null);
                         if (fallbackYears.length === 0) {
-                            toast.error(
-                                isFinal
-                                    ? `No semester marks recorded for these students in academic year ${activeAcademicYear}.`
-                                    : `No marks recorded for these students in academic year ${activeAcademicYear} in this exam.`
-                            );
+                            if (!silent) {
+                                toast.error(
+                                    isFinal
+                                        ? `No semester marks recorded for these students in academic year ${activeAcademicYear}.`
+                                        : `No marks recorded for these students in academic year ${activeAcademicYear} in this exam.`
+                                );
+                            }
                             setResults([]);
                             setGenerated(false);
                             setProcessing(false);
@@ -616,9 +673,11 @@ export default function ResultsPage() {
                             b.localeCompare(a)
                         );
                         const fallbackYear = distinctFallback[0];
-                        toast.info(
-                            `No marks found for ${selectedAcademicYear}; loaded marks from session ${fallbackYear}.`
-                        );
+                        if (!silent) {
+                            toast.info(
+                                `No marks found for ${selectedAcademicYear}; loaded marks from session ${fallbackYear}.`
+                            );
+                        }
                         yearFilterForCompute = fallbackYear;
                         activeAcademicYear = fallbackYear;
                     }
@@ -708,10 +767,116 @@ export default function ResultsPage() {
 
             setResults(studentResults.sort((a, b) => parseInt(a.student.roll) - parseInt(b.student.roll)));
             setGenerated(true);
-            toast.success(`Results computed successfully for ${studentResults.length} students`);
+            if (!silent) {
+                toast.success(`Results computed successfully for ${studentResults.length} students`);
+            }
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to compute results");
         } finally {
+            setProcessing(false);
+        }
+    };
+
+    const handleGenerateRef = useRef(handleGenerate);
+    handleGenerateRef.current = handleGenerate;
+
+    useEffect(() => {
+        if (!selectedClass || !selectedExam) return;
+        if (sectionsLoadedForClass !== selectedClass) return;
+        if (classes.length === 0 || exams.length === 0) return;
+        const key = `${selectedClass}|${selectedSection}|${selectedExam}|${selectedAcademicYear}`;
+        if (lastAutoComputeKeyRef.current === key) return;
+        lastAutoComputeKeyRef.current = key;
+        void handleGenerateRef.current(true);
+    }, [selectedClass, selectedSection, selectedExam, selectedAcademicYear, sectionsLoadedForClass, classes.length, exams.length]);
+
+    const handleBatchComputeAllClasses = async () => {
+        if (!selectedExam || classes.length === 0) return;
+        setProcessing(true);
+        setBatchProgress({ current: 0, total: classes.length });
+        let computedClasses = 0;
+        let computedStudents = 0;
+        const activeAcademicYear =
+            selectedAcademicYear && selectedAcademicYear !== "all"
+                ? selectedAcademicYear
+                : schoolInfo?.current_academic_year || String(new Date().getFullYear());
+
+        try {
+            for (let idx = 0; idx < classes.length; idx++) {
+                const cls = classes[idx];
+                setBatchProgress({ current: idx + 1, total: classes.length });
+
+                const [{ data: clsSubjects }, { data: clsStudents }] = await Promise.all([
+                    supabase.from("subjects").select(SUBJECT_COLUMNS).eq("class_id", cls.id).order("name"),
+                    fetchAllPages<Student>((from, to) =>
+                        supabase
+                            .from("students")
+                            .select(STUDENT_COLUMNS)
+                            .eq("class_id", cls.id)
+                            .order("id", { ascending: true })
+                            .range(from, to) as unknown as PromiseLike<{
+                            data: Student[] | null;
+                            error: PostgrestError | null;
+                        }>
+                    ),
+                ]);
+
+                const subjectsList = (clsSubjects || []) as Subject[];
+                const studentsList = (clsStudents || []) as Student[];
+                if (studentsList.length === 0 || (!isFinal && subjectsList.length === 0)) continue;
+
+                const yearFilter = selectedAcademicYear === "all" ? null : selectedAcademicYear;
+
+                if (isFinal) {
+                    const ranked = sortAndRankStudentResults(
+                        await generateFinalResult(studentsList, subjectsList, yearFilter, activeAcademicYear),
+                        true
+                    );
+                    if (ranked.length > 0) {
+                        await supabase.from("final_results").upsert(
+                            ranked.map((r) => ({
+                                student_id: r.student.id,
+                                class_id: cls.id,
+                                academic_year: activeAcademicYear,
+                                total_marks: r.totalMarks,
+                                total_full_marks: r.totalFullMarks,
+                                percentage: r.percentage,
+                                gpa: r.gpa,
+                                grade: r.grade,
+                                position: r.position ?? null,
+                            })),
+                            { onConflict: "student_id,class_id,academic_year" }
+                        );
+                        computedClasses++;
+                        computedStudents += ranked.length;
+                    }
+                } else {
+                    const computed = await generateSemesterResult(selectedExam, studentsList, subjectsList, yearFilter);
+                    if (computed.length > 0) {
+                        await supabase.from("results").upsert(
+                            computed.map((r) => ({
+                                student_id: r.student.id,
+                                exam_id: selectedExam,
+                                academic_year: activeAcademicYear,
+                                total_marks: r.totalMarks,
+                                total_full_marks: r.totalFullMarks,
+                                percentage: r.percentage,
+                                gpa: r.gpa,
+                                grade: r.grade,
+                            })),
+                            { onConflict: "student_id,exam_id,academic_year" }
+                        );
+                        computedClasses++;
+                        computedStudents += computed.length;
+                    }
+                }
+            }
+
+            toast.success(`Batch computed ${computedStudents} student result(s) across ${computedClasses} class(es).`);
+        } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : "Batch computation failed");
+        } finally {
+            setBatchProgress(null);
             setProcessing(false);
         }
     };
@@ -998,7 +1163,7 @@ export default function ResultsPage() {
         <div className="space-y-6">
             <PageHeader
                 icon={ChartBar}
-                title="Results & Tabulation"
+                title="Results & Marksheets"
                 actions={
                     <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 gap-1.5 text-xs rounded-[var(--r-md)]">
                         <Link href="/results/publish">
@@ -1093,12 +1258,25 @@ export default function ResultsPage() {
 
                 <div className="mt-4 pt-4 border-t border-border/60 flex items-center justify-between flex-wrap gap-3">
                     <p className="text-xs text-muted-foreground">
-                        Select class and examination term to compute tabulation sheet and GPA.
+                        {batchProgress
+                            ? `Computing class ${batchProgress.current} of ${batchProgress.total}...`
+                            : "Select class and examination term to compute tabulation sheet and GPA."}
                     </p>
-                    <Button onClick={handleGenerate} disabled={!selectedClass || !selectedExam || processing} className="gap-2 w-full sm:w-auto" >
-                        <Sparkles size={16} strokeWidth={2} />
-                        {processing ? "Computing Results..." : "Compute Results"}
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                        <Button
+                            variant="outline"
+                            onClick={() => void handleBatchComputeAllClasses()}
+                            disabled={!selectedExam || classes.length === 0 || processing}
+                            className="gap-2 w-full sm:w-auto"
+                        >
+                            <Sparkles size={15} strokeWidth={1.75} />
+                            {batchProgress ? `Batch (${batchProgress.current}/${batchProgress.total})` : "Compute All Classes"}
+                        </Button>
+                        <Button onClick={() => void handleGenerate(false)} disabled={!selectedClass || !selectedExam || processing} className="gap-2 w-full sm:w-auto" >
+                            <Sparkles size={16} strokeWidth={2} />
+                            {processing && !batchProgress ? "Computing Results..." : "Compute Results"}
+                        </Button>
+                    </div>
                 </div>
             </div>
 

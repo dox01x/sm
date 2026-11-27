@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { printHtml } from '@/lib/print-utils';
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,13 +26,14 @@ import {
   Receipt, Printer, AlertCircle as WarningCircle, RotateCcw as ClockCounterClockwise, 
   Ban, ShieldAlert 
 } from "lucide-react";
-import { formatTaka, getMonthName, roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
+import { formatTaka, formatFeeLabel, getMonthName, roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
 import { matchesClassName } from '@/lib/class-normalization';
 import PrintReceipt from '@/components/finance/PrintReceipt';
 import { generateTuitionReceiptHtml, ReceiptFormat } from '@/lib/finance-receipt-template';
 import { generateIdempotencyKey } from '@/lib/payment/idempotency';
 import {
+  calculateStudentCumulativeOverdue,
   computeStudentPaymentSummary,
   isMonthlyFee,
   isPerExamFee,
@@ -185,6 +187,8 @@ export default function CollectTuitionPage() {
   const [receiptFormat, setReceiptFormat] = useState<ReceiptFormat>('standard');
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
   const [initDone, setInitDone] = useState(false);
+  const [usingDefaultFees, setUsingDefaultFees] = useState(false);
+  const [studentFilter, setStudentFilter] = useState('');
   const didAutoLoadRef = useRef(false);
 
   // Voiding Dialog State
@@ -196,6 +200,7 @@ export default function CollectTuitionPage() {
   const resetBilling = useCallback(() => {
     setStudent(null);
     setFees([]);
+    setUsingDefaultFees(false);
     setDiscount('0');
     setAmountPaidStr('');
     setArrearsToPayStr('');
@@ -314,7 +319,7 @@ export default function CollectTuitionPage() {
       if (className) {
         const { data: allStructs } = await supabase
           .from('fee_structure')
-          .select('class_name, fee_type, amount')
+          .select('class_name, fee_type, amount, description')
           .eq('academic_year', currentYear.toString())
           .eq('is_active', true);
 
@@ -327,13 +332,15 @@ export default function CollectTuitionPage() {
             : (allStructs || []).filter((s) => matchesClassName(s.class_name, className));
 
         if (structs.length > 0) {
+          setUsingDefaultFees(false);
           setFees(structs.map((s) => ({
             type: s.fee_type,
             amount: Number(s.amount),
-            label: s.fee_type.charAt(0).toUpperCase() + s.fee_type.slice(1).replace('_', ' ') + ' Fee',
+            label: formatFeeLabel(s.fee_type, s.description),
             selected: s.fee_type === 'tuition'
           })));
         } else {
+          setUsingDefaultFees(true);
           setFees([
             { type: 'tuition', amount: 1000, label: 'Tuition Fee', selected: true },
             { type: 'exam', amount: 500, label: 'Exam Fee', selected: false },
@@ -341,6 +348,7 @@ export default function CollectTuitionPage() {
           ]);
         }
       } else {
+        setUsingDefaultFees(true);
         setFees([
           { type: 'tuition', amount: 1000, label: 'Tuition Fee', selected: true },
           { type: 'exam', amount: 500, label: 'Exam Fee', selected: false },
@@ -450,6 +458,23 @@ export default function CollectTuitionPage() {
   const netPayable = roundCurrency(Math.max(0, totalDue + arrearsToPayNum + numFine - numDiscount));
   const actualPaid = amountPaidStr === '' ? netPayable : roundCurrency(Math.max(0, Number(amountPaidStr)));
   const remainingDue = roundCurrency(Math.max(0, netPayable - actualPaid));
+
+  const cumulativeUnpaidSummary = useMemo(() => {
+    if (!student) return null;
+    const yr = parseInt(paymentYear, 10);
+    const { year: dhakaYear, month: dhakaMonth } = getDhakaYearMonth();
+    if (yr > dhakaYear) return null;
+    const tuitionFeeRate = fees.find(f => isMonthlyFee(f.type))?.amount || 0;
+    const maxMonth = yr < dhakaYear ? 12 : dhakaMonth;
+    return calculateStudentCumulativeOverdue({
+      student: { id: student.id, name: student.name, roll: student.roll, phone: null },
+      className: getJoinedName(student.classes) || '',
+      maxMonth,
+      year: yr,
+      scheduledFee: tuitionFeeRate,
+      payments: pastPayments.map(toPaymentRecord),
+    });
+  }, [student, paymentYear, fees, pastPayments]);
 
   const toggleFee = (idx: number) => {
     const newFees = [...fees];
@@ -704,16 +729,24 @@ export default function CollectTuitionPage() {
 
   // ═══════════════════════ RECEIPT VIEW ═══════════════════════
   if (showReceipt && lastReceipt) {
+    const isVoidOrRefunded = lastReceipt.status === 'void' || lastReceipt.status === 'refunded';
     return (
       <div className="space-y-6 max-w-4xl mx-auto pb-12">
         {/* Top Control Bar */}
         <div className="bg-card border border-border rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-              <CheckCircle2 size={18} strokeWidth={2} />
+            <div className={`w-9 h-9 rounded-md flex items-center justify-center font-bold ${isVoidOrRefunded ? 'bg-[var(--danger-bg)] text-[var(--danger-text)]' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'}`}>
+              {isVoidOrRefunded ? <Ban size={18} strokeWidth={2} /> : <CheckCircle2 size={18} strokeWidth={2} />}
             </div>
             <div>
-              <h1 className="text-base font-bold text-foreground tracking-tight">Receipt #{lastReceipt.receipt_number}</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold text-foreground tracking-tight">Receipt #{lastReceipt.receipt_number}</h1>
+                {isVoidOrRefunded && (
+                  <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-bold uppercase">
+                    {lastReceipt.status}
+                  </Badge>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground font-mono">
                 {lastReceipt.student?.name} • Class: {lastReceipt.student?.class_name} • Amount: {formatTaka(lastReceipt.amount_paid)}
               </p>
@@ -763,6 +796,16 @@ export default function CollectTuitionPage() {
             </Button>
             <Button className=" h-10 bg-primary text-primary-foreground hover:bg-primary/90 shadow-none px-5" onClick={handlePrint} >
               <Printer size={16} strokeWidth={2} className="mr-2" /> Print Receipt
+            </Button>
+            <Button
+              variant="secondary"
+              className="h-10 shadow-none px-4"
+              onClick={() => {
+                handlePrint();
+                handleNewCollection();
+              }}
+            >
+              <Printer size={15} strokeWidth={2} className="mr-2" /> Print &amp; Collect Next
             </Button>
           </div>
         </div>
@@ -816,18 +859,53 @@ export default function CollectTuitionPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex-[1.2] min-w-[140px]">
-            <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Student</p>
-            <Select value={selectedStudentId} onValueChange={handleStudentDropdownChange} disabled={studentsList.length === 0}>
-              <SelectTrigger size="sm" aria-label="Select Student" className="w-full text-sm">
-                <SelectValue placeholder="Select Student" />
-              </SelectTrigger>
-              <SelectContent>
-                {studentsList.map(st => (
-                  <SelectItem key={st.id} value={st.id}>{st.name} (Roll: {st.roll})</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex-[1.5] min-w-[180px]">
+            <div className="flex items-center justify-between mb-1.5 px-0.5">
+              <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold">Student</p>
+              {studentsList.length > 0 && (
+                <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                  {studentsList.filter(st => {
+                    const q = studentFilter.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      st.name.toLowerCase().includes(q) ||
+                      (st.roll || '').toLowerCase().includes(q) ||
+                      (st.student_id || '').toLowerCase().includes(q)
+                    );
+                  }).length}/{studentsList.length}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-1.5">
+              <Input
+                value={studentFilter}
+                onChange={e => setStudentFilter(e.target.value)}
+                placeholder="Quick filter..."
+                disabled={studentsList.length === 0}
+                aria-label="Filter student dropdown"
+                className="h-8 w-28 sm:w-32 text-xs"
+              />
+              <Select value={selectedStudentId} onValueChange={handleStudentDropdownChange} disabled={studentsList.length === 0}>
+                <SelectTrigger size="sm" aria-label="Select Student" className="flex-1 text-sm">
+                  <SelectValue placeholder="Select Student" />
+                </SelectTrigger>
+                <SelectContent>
+                  {studentsList
+                    .filter(st => {
+                      const q = studentFilter.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        st.name.toLowerCase().includes(q) ||
+                        (st.roll || '').toLowerCase().includes(q) ||
+                        (st.student_id || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map(st => (
+                      <SelectItem key={st.id} value={st.id}>{st.name} (Roll: {st.roll})</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="hidden lg:flex h-[38px] items-center px-1 font-semibold text-muted-foreground/60 text-xs">OR</div>
@@ -890,14 +968,28 @@ export default function CollectTuitionPage() {
                     <WarningCircle size={14} strokeWidth={1.5} className="text-orange-500" /> Payment Summary ({paymentYear})
                   </h4>
 
-                  <div className={`rounded-lg p-3.5 flex justify-between items-center ${totalArrears > 0 ? 'bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40' : 'bg-muted'}`}>
-                    <span className={`text-sm font-bold tracking-tight ${totalArrears > 0 ? 'text-red-700 dark:text-red-400' : 'text-foreground'}`}>
-                      {totalArrears > 0 ? 'Outstanding Arrears' : 'Clear (No Arrears)'}
-                    </span>
-                    <span className={`text-xl font-bold font-mono tracking-tighter ${totalArrears > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
-                      {formatTaka(totalArrears)}
-                    </span>
-                  </div>
+                  {(() => {
+                    const summaryOutstanding = cumulativeUnpaidSummary
+                      ? cumulativeUnpaidSummary.outstanding
+                      : totalArrears;
+                    const unpaidMonthsCount = cumulativeUnpaidSummary?.unpaid_months?.length ?? 0;
+                    const hasOutstanding = summaryOutstanding > 0;
+                    const labelText = totalArrears > 0
+                      ? 'Outstanding Arrears'
+                      : unpaidMonthsCount > 0
+                        ? `Unpaid Dues (${unpaidMonthsCount} mo)`
+                        : 'Clear (No Arrears)';
+                    return (
+                      <div className={`rounded-lg p-3.5 flex justify-between items-center ${hasOutstanding ? 'bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40' : 'bg-muted'}`}>
+                        <span className={`text-sm font-bold tracking-tight ${hasOutstanding ? 'text-red-700 dark:text-red-400' : 'text-foreground'}`}>
+                          {labelText}
+                        </span>
+                        <span className={`text-xl font-bold font-mono tracking-tighter ${hasOutstanding ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
+                          {formatTaka(summaryOutstanding)}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {paidMonths.length > 0 && (
                     <div>
@@ -999,6 +1091,16 @@ export default function CollectTuitionPage() {
               <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground tracking-tight">
                 <Receipt size={20} strokeWidth={1.5} className="text-muted-foreground" /> Billing Details
               </CardTitle>
+              {student && usingDefaultFees && (
+                <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 flex-wrap">
+                  <span>
+                    No active Fee Structure found for {getJoinedName(student.classes) || 'this class'} ({currentYear}). Showing fallback amounts.
+                  </span>
+                  <Link href="/finance/fee-structure" className="font-semibold underline underline-offset-2 hover:opacity-80 shrink-0">
+                    Configure Fee Structure
+                  </Link>
+                </div>
+              )}
             </CardHeader>
             <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-8">
 

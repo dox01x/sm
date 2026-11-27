@@ -12,6 +12,22 @@ interface PaymentRevenueRow {
 
 export async function getSchoolSummaryMetrics() {
   const supabase = await createServerSupabaseClient();
+
+  try {
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc("get_finance_overview_summary");
+    const row = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+    if (!rpcErr && row) {
+      return {
+        totalStudents: Number(row.total_students) || 0,
+        totalClasses: Number(row.total_classes) || 0,
+        totalExams: Number(row.total_exams) || 0,
+        totalRevenue: roundCurrency(Number(row.total_tuition) || 0),
+      };
+    }
+  } catch {
+    // Fall back to paginated queries when RPC is unavailable (e.g., pre-migration DB)
+  }
+
   const [
     { count: totalStudents },
     { count: totalClasses },

@@ -11,7 +11,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { SCHOOL_INFO_COLUMNS, STAFF_COLUMNS, STAFF_SALARY_CONFIG_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2, Printer, User, Wallet, CheckCircle2, Coins } from "lucide-react";
+import { Loader2, Printer, User, Wallet, CheckCircle2, Coins, Download } from "lucide-react";
+import { Badge } from '@/components/ui/badge';
+import { csvRow } from '@/lib/csv';
+import { generateIdempotencyKey } from '@/lib/payment/idempotency';
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
 import { PageHeader } from '@/components/layout/page-header';
@@ -82,9 +85,12 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   const apiEndpoint = isTeacher ? '/api/finance/salary/pay' : '/api/finance/staff-salary/pay';
   const configRoute = isTeacher ? '/finance/payroll?type=teacher&view=config' : '/finance/payroll?type=staff&view=config';
   const configTable = isTeacher ? 'staff_salary_config' : 'staff_salary_configs';
+  const paymentTable = isTeacher ? 'salary_payments' : 'staff_salary_payments';
 
   const [staffList, setStaffList] = useState<PayrollEmployee[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [batchPaying, setBatchPaying] = useState(false);
+  const [paidMap, setPaidMap] = useState<Record<string, { netSalary: number; method: string }>>({});
   const [salaryConfig, setSalaryConfig] = useState<SalaryConfigRecord | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [lastSlip, setLastSlip] = useState<SalarySlipData | null>(null);
@@ -193,6 +199,153 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   const net = gross - deductions;
 
   const selectedStaff = staffList.find(s => s.id === form.staff_id);
+  const selectedPaidInfo = form.staff_id ? paidMap[form.staff_id] : undefined;
+
+  const refreshPaidStatus = useMemo(
+    () => async (m: number, y: number) => {
+      const { data } = await supabase
+        .from(paymentTable)
+        .select('staff_id, net_salary, payment_method')
+        .eq('month', m)
+        .eq('year', y);
+      const next: Record<string, { netSalary: number; method: string }> = {};
+      for (const row of (data || []) as Array<{ staff_id: string; net_salary: number | null; payment_method: string | null }>) {
+        next[row.staff_id] = {
+          netSalary: Number(row.net_salary) || 0,
+          method: row.payment_method || 'bank',
+        };
+      }
+      setPaidMap(next);
+      return next;
+    },
+    [supabase, paymentTable]
+  );
+
+  useEffect(() => {
+    const m = parseInt(form.month, 10);
+    const y = parseInt(form.year, 10);
+    if (!Number.isFinite(m) || !Number.isFinite(y)) return;
+    void refreshPaidStatus(m, y);
+  }, [form.month, form.year, refreshPaidStatus]);
+
+  const handleBatchPayUnpaid = async () => {
+    if (batchPaying || staffList.length === 0) return;
+    const m = parseInt(form.month, 10);
+    const y = parseInt(form.year, 10);
+    setBatchPaying(true);
+    try {
+      const currentPaid = await refreshPaidStatus(m, y);
+      const { data: configs } = await supabase
+        .from(configTable)
+        .select('staff_id, basic_salary, allowances, deductions')
+        .eq('is_active', true);
+
+      const configuredIds = new Set(
+        ((configs || []) as Array<{ staff_id: string }>).map(c => c.staff_id)
+      );
+      const targets = staffList.filter(s => !currentPaid[s.id] && configuredIds.has(s.id));
+      if (targets.length === 0) {
+        toast.info(`All configured ${entityLabel.toLowerCase()}s are already paid for ${getMonthName(m)} ${y}`);
+        return;
+      }
+
+      const { data: userData } = await supabase.auth.getUser();
+      let paidCount = 0;
+      let failedCount = 0;
+
+      for (const emp of targets) {
+        try {
+          const res = await fetch(apiEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': generateIdempotencyKey('payroll_batch'),
+            },
+            body: JSON.stringify({
+              staff_id: emp.id,
+              month: m,
+              year: y,
+              payment_method: form.payment_method,
+              paid_by: userData?.user?.id,
+              note: `Batch payroll (${getMonthName(m)} ${y})`,
+            }),
+          });
+          const json = (await res.json()) as PaySalaryApiResponse;
+          if (res.ok && json.success) {
+            paidCount++;
+          } else {
+            failedCount++;
+          }
+        } catch {
+          failedCount++;
+        }
+      }
+
+      await refreshPaidStatus(m, y);
+      if (failedCount === 0) {
+        toast.success(`Batch paid ${paidCount} ${entityLabel.toLowerCase()}(s) for ${getMonthName(m)} ${y}`);
+      } else {
+        toast.warning(`Paid ${paidCount}, failed ${failedCount} for ${getMonthName(m)} ${y}`);
+      }
+    } finally {
+      setBatchPaying(false);
+    }
+  };
+
+  const handleExportBankCsv = async () => {
+    const m = parseInt(form.month, 10);
+    const y = parseInt(form.year, 10);
+    const { data: configs } = await supabase
+      .from(configTable)
+      .select('staff_id, basic_salary, allowances, deductions')
+      .eq('is_active', true);
+
+    const netByStaff = new Map<string, number>();
+    for (const c of (configs || []) as Array<{ staff_id: string; basic_salary: number; allowances: unknown; deductions: unknown }>) {
+      const cfgGross = (Number(c.basic_salary) || 0) + sumNumericRecord(toNumericRecord(c.allowances));
+      const cfgDed = sumNumericRecord(toNumericRecord(c.deductions));
+      netByStaff.set(c.staff_id, Math.max(0, cfgGross - cfgDed));
+    }
+
+    const lines = [
+      csvRow([
+        'Employee Name',
+        'Role / Designation',
+        'Phone',
+        'Month',
+        'Year',
+        'Net Salary (BDT)',
+        'Status',
+        'Payment Method',
+      ]),
+    ];
+
+    for (const s of staffList) {
+      const paidInfo = paidMap[s.id];
+      const netAmount = paidInfo ? paidInfo.netSalary : (netByStaff.get(s.id) ?? 0);
+      lines.push(
+        csvRow([
+          s.name,
+          s.designation || s.role || entityLabel,
+          s.phone || '',
+          getMonthName(m),
+          String(y),
+          String(netAmount),
+          paidInfo ? 'Paid' : netByStaff.has(s.id) ? 'Unpaid' : 'Not Configured',
+          paidInfo?.method || form.payment_method,
+        ])
+      );
+    }
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `payroll_${employeeType}_${y}_${String(m).padStart(2, '0')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Bank payroll CSV exported');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,6 +400,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         setLastSalaryId(data.data.id || null);
         setLastSlip(slipData);
         setForm(prev => ({ ...prev, note: '' }));
+        void refreshPaidStatus(parseInt(form.month, 10), parseInt(form.year, 10));
       } else {
         toast.error(data.error || "Failed to pay salary");
       }
@@ -319,14 +473,27 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         title={isTeacher ? "Teacher Salary Payment" : "Staff Salary Payment"}
         icon={Coins}
         actions={
-          <Link href={configRoute}>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
+              type="button"
               variant="outline"
-              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-4 text-xs"
+              onClick={() => void handleExportBankCsv()}
+              disabled={staffList.length === 0}
+              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-3 text-xs gap-1.5"
             >
-              Configure Salaries
+              <Download size={14} strokeWidth={1.75} />
+              Export Bank CSV
             </Button>
-          </Link>
+            <Button
+              type="button"
+              onClick={() => void handleBatchPayUnpaid()}
+              disabled={batchPaying || staffList.length === 0}
+              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md shadow-none px-3 text-xs gap-1.5"
+            >
+              {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
+              {batchPaying ? 'Processing Batch...' : 'Batch Pay Unpaid'}
+            </Button>
+          </div>
         }
       />
 
@@ -355,11 +522,18 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                     <SelectContent>
                       {staffList.map((s) => (
                         <SelectItem key={s.id} value={s.id} className="text-xs">
-                          {s.name} {s.designation || s.role ? `(${s.designation || s.role})` : ''}
+                          {s.name} {s.designation || s.role ? `(${s.designation || s.role})` : ''} {paidMap[s.id] ? '✓ Paid' : ''}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  {selectedPaidInfo && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                        ✓ Paid ({formatTaka(selectedPaidInfo.netSalary)})
+                      </Badge>
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -529,11 +703,11 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                       {selectedStaff?.name} does not have an active salary structure.
                     </p>
                   </div>
-                  <Link href={configRoute}>
-                    <Button variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs gap-1.5 mt-1">
+                  <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs gap-1.5 mt-1">
+                    <Link href={configRoute}>
                       Configure Salary
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </div>
               ) : (
                 <div className="py-12 text-center text-muted-foreground">

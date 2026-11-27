@@ -86,14 +86,16 @@ export function AcademicWidgets({
     validRole && isNavItemVisible(validRole, "/results")
   );
 
-  const getActivityHref = (type: ActivityItem["type"]): string | null => {
+  const getActivityHref = (item: ActivityItem): string | null => {
     const candidate =
-      type === "notice"
+      item.href ||
+      (item.type === "notice"
         ? "/administration/notice"
-        : type === "payment"
+        : item.type === "payment"
           ? "/finance/payments"
-          : "/students";
-    return validRole && isNavItemVisible(validRole, candidate)
+          : "/students");
+    const basePath = candidate.split("?")[0];
+    return validRole && isNavItemVisible(validRole, basePath)
       ? candidate
       : null;
   };
@@ -140,7 +142,7 @@ export function AcademicWidgets({
               ) : (
                 <div className="divide-y divide-border">
                   {activity.slice(0, 5).map((item) => {
-                    const href = getActivityHref(item.type);
+                    const href = getActivityHref(item);
                     const ItemIcon =
                       item.type === "notice"
                         ? Bell
@@ -296,7 +298,7 @@ export function AcademicWidgets({
           <Skeleton className="h-48 w-full rounded-lg" />
         ) : (
           <div className="h-48 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={192} minWidth={0}>
               <BarChart
                 data={gpaDistribution}
                 margin={{ top: 8, right: 8, left: -20, bottom: 0 }}

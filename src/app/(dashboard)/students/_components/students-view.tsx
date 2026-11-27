@@ -51,12 +51,16 @@ import {
     CreditCard,
     FileSpreadsheet,
     AlertCircle,
+    Download,
+    X,
 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { csvRow } from "@/lib/csv";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { prefetchStudentProfile } from "@/components/students/student-profile-sheet";
+import { prefetchStudentProfile } from "@/lib/students/prefetch-profile";
 import { AddressPicker } from "@/components/common/address-picker";
 import { Home, Bus, School, Clock, Building2 } from "lucide-react";
 import {
@@ -164,22 +168,38 @@ export function StudentsView({
         [router, selectedClassId, selectedSectionId, page, searchQuery]
     );
 
-    // ── Profile sheet (deep-link aware) ────────────────────────────────────
+    // ── Profile sheet & Deep Links ─────────────────────────────────────────
     const [profileStudentId, setProfileStudentId] = useState<string | null>(
         initialProfileStudentId
     );
     const [profileDialogOpen, setProfileDialogOpen] = useState(
         Boolean(initialProfileStudentId)
     );
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+    const rollManualEditRef = useRef(false);
+    const [admitExamDialogOpen, setAdmitExamDialogOpen] = useState(false);
+    const [admitExamsLoading, setAdmitExamsLoading] = useState(false);
+    const [admitExamOptions, setAdmitExamOptions] = useState<Array<{ id: string; name: string; scheduleCount: number }>>([]);
+    const [selectedAdmitExamId, setSelectedAdmitExamId] = useState<string>("");
 
     useEffect(() => {
-        const sp = new URLSearchParams(window.location.search);
-        if (sp.has("studentId")) {
-            setProfileDialogOpen(true);
-            sp.delete("studentId");
-            router.replace(`/students${sp.toString() ? `?${sp}` : ""}`, { scroll: false });
-        }
-    }, [initialProfileStudentId, router]);
+        setSelectedIds(new Set());
+    }, [students]);
+
+    const getNextSuggestedRoll = useCallback(
+        (sectionId: string): string => {
+            const scope =
+                sectionId && sectionId !== "all"
+                    ? students.filter((s) => s.section_id === sectionId)
+                    : students;
+            const nums = scope
+                .map((s) => Number.parseInt(s.roll, 10))
+                .filter((n) => Number.isFinite(n) && n > 0);
+            const nextNum = nums.length > 0 ? Math.max(...nums) + 1 : 1;
+            return String(nextNum).padStart(2, "0");
+        },
+        [students]
+    );
 
     // ── Add / Edit dialog ──────────────────────────────────────────────────
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -202,12 +222,36 @@ export function StudentsView({
     }, [formState]);
 
     const openCreateDialog = useCallback(() => {
-        setForm({ ...EMPTY_FORM });
+        rollManualEditRef.current = false;
+        const suggestedRoll = getNextSuggestedRoll(defaultWriteSectionId);
+        setForm({ ...EMPTY_FORM, roll: suggestedRoll });
         setEditingStudent(null);
         setFormSectionId(defaultWriteSectionId);
         setDialogOpen(true);
         setTimeout(() => rollInputRef.current?.focus(), 100);
-    }, [defaultWriteSectionId]);
+    }, [defaultWriteSectionId, getNextSuggestedRoll]);
+
+    useEffect(() => {
+        const sp = new URLSearchParams(window.location.search);
+        let changed = false;
+        if (sp.has("studentId")) {
+            setProfileDialogOpen(true);
+            sp.delete("studentId");
+            changed = true;
+        }
+        if (sp.get("action") === "new") {
+            sp.delete("action");
+            changed = true;
+            if (defaultWriteSectionId) {
+                openCreateDialog();
+            } else {
+                toast.info("Create a Section for this class before adding a student");
+            }
+        }
+        if (changed) {
+            router.replace(`/students${sp.toString() ? `?${sp}` : ""}`, { scroll: false });
+        }
+    }, [initialProfileStudentId, router, defaultWriteSectionId, openCreateDialog]);
 
     const openEditDialog = useCallback((student: Student) => {
         setEditingStudent(student);
@@ -265,13 +309,18 @@ export function StudentsView({
 
     useEffect(() => {
         if (!transferTargetClass) return;
-        setTransferTargetSection(transferTargetSections[0]?.id ?? "");
+        setTransferTargetSection((prev) =>
+            transferTargetSections.some((s) => s.id === prev)
+                ? prev
+                : (transferTargetSections[0]?.id ?? "")
+        );
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [transferTargetClass]);
 
     const openTransferDialog = useCallback((student: Student) => {
         setTransferStudentRow(student);
         setTransferTargetClass(student.class_id);
+        setTransferTargetSection(student.section_id || "");
         setTransferRoll(student.roll);
         setTransferDialogOpen(true);
     }, []);
@@ -520,10 +569,38 @@ export function StudentsView({
         ]);
         const currentClass = classes.find((c) => c.id === selectedClassId);
         const currentSection = sections.find((s) => s.id === selectedSectionId);
+        const sectionLookup = new Map<string, string>();
+        for (const sec of [...allSections, ...sections]) {
+            if (sec.id && sec.name) sectionLookup.set(sec.id, sec.name);
+        }
+
+        let resolvedSectionName = currentSection?.name;
+        if (!resolvedSectionName) {
+            const distinctSectionIds = Array.from(
+                new Set(sortedStudents.map((s) => s.section_id).filter((id): id is string => Boolean(id)))
+            );
+            if (distinctSectionIds.length === 1) {
+                resolvedSectionName = sectionLookup.get(distinctSectionIds[0]);
+            } else if (distinctSectionIds.length > 1) {
+                const distinctNames = Array.from(
+                    new Set(
+                        distinctSectionIds
+                            .map((id) => sectionLookup.get(id))
+                            .filter((name): name is string => Boolean(name))
+                    )
+                ).sort((a, b) => a.localeCompare(b));
+                resolvedSectionName = distinctNames.length > 0 ? distinctNames.join(", ") : "All Sections";
+            } else if (sections.length === 1) {
+                resolvedSectionName = sections[0].name;
+            }
+        }
+        if (!resolvedSectionName) {
+            resolvedSectionName = "All Sections";
+        }
 
         const html = generateStudentRosterHtml({
             className: currentClass?.name || "All Classes",
-            sectionName: currentSection?.name || undefined,
+            sectionName: resolvedSectionName,
             academicYear: school?.current_academic_year || String(new Date().getFullYear()),
             students: sortedStudents,
             school: school,
@@ -531,8 +608,9 @@ export function StudentsView({
         printHtml(html);
     };
 
-    const handlePrintBulkIdCards = async () => {
-        if (!students || students.length === 0) {
+    const handlePrintBulkIdCards = async (targetStudents?: Student[]) => {
+        const list = targetStudents && targetStudents.length > 0 ? targetStudents : sortedStudents;
+        if (!list || list.length === 0) {
             toast.error("No students to print in current view");
             return;
         }
@@ -544,7 +622,7 @@ export function StudentsView({
         const currentSection = sections.find((s) => s.id === selectedSectionId);
         const academicYear = school?.current_academic_year || String(new Date().getFullYear());
 
-        const cardsData = sortedStudents.map((s) => {
+        const cardsData = list.map((s) => {
             const stuClass = classes.find((c) => c.id === s.class_id) || currentClass;
             const stuSection =
                 allSections.find((sec) => sec.id === s.section_id) ||
@@ -554,7 +632,7 @@ export function StudentsView({
                 id: s.id,
                 name: s.name,
                 roll: s.roll,
-                studentId: s.student_id || s.roll,
+                studentId: s.student_id || undefined,
                 className: stuClass?.name || "—",
                 sectionName: stuSection?.name || "—",
                 bloodGroup: s.blood_group || undefined,
@@ -570,6 +648,84 @@ export function StudentsView({
         printHtml(html);
     };
 
+    const handleExportCsv = (targetStudents?: Student[]) => {
+        const list = targetStudents && targetStudents.length > 0 ? targetStudents : sortedStudents;
+        if (!list || list.length === 0) {
+            toast.error("No students to export");
+            return;
+        }
+        const currentClass = classes.find((c) => c.id === selectedClassId);
+        const currentSection = sections.find((s) => s.id === selectedSectionId);
+        const lines = [
+            csvRow([
+                "Roll",
+                "Student ID",
+                "Name",
+                "Class",
+                "Section",
+                "Gender",
+                "Father Name",
+                "Mother Name",
+                "DOB",
+                "Phone",
+                "Blood Group",
+                "Group",
+                "Residence",
+                "Address",
+            ]),
+        ];
+        for (const s of list) {
+            const stuClass = classes.find((c) => c.id === s.class_id) || currentClass;
+            const stuSection =
+                allSections.find((sec) => sec.id === s.section_id) ||
+                sections.find((sec) => sec.id === s.section_id) ||
+                currentSection;
+            lines.push(
+                csvRow([
+                    s.roll,
+                    s.student_id || "",
+                    s.name,
+                    stuClass?.name || "",
+                    stuSection?.name || "",
+                    s.gender || "",
+                    s.father_name || "",
+                    s.mother_name || "",
+                    s.date_of_birth || "",
+                    s.phone || "",
+                    s.blood_group || "",
+                    s.group_name && s.group_name !== "None" ? s.group_name : "General",
+                    s.residence_type || "",
+                    s.address || "",
+                ])
+            );
+        }
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `students_${(currentClass?.name || "roster").replace(/\s+/g, "_")}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success(`Exported ${list.length} student record(s) to CSV`);
+    };
+
+    const toggleSelectStudent = (id: string) => {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const toggleSelectAll = () => {
+        if (selectedIds.size === sortedStudents.length && sortedStudents.length > 0) {
+            setSelectedIds(new Set());
+        } else {
+            setSelectedIds(new Set(sortedStudents.map((s) => s.id)));
+        }
+    };
+
     const handlePrintBlankAdmissionForm = async () => {
         const [school, { generateAdmissionFormHtml }] = await Promise.all([
             getCachedSchoolInfo(),
@@ -583,22 +739,67 @@ export function StudentsView({
         printHtml(html);
     };
 
-    const handlePrintBulkAdmitCards = async () => {
+    const openBulkAdmitDialog = async () => {
+        if (!students || students.length === 0) {
+            toast.error("No students to print in current view");
+            return;
+        }
+        setAdmitExamDialogOpen(true);
+        setAdmitExamsLoading(true);
+        try {
+            const supabase = createClient();
+            const classIds = Array.from(new Set(sortedStudents.map((s) => s.class_id).filter(Boolean)));
+            const [{ data: examsData }, { data: schedData }] = await Promise.all([
+                supabase
+                    .from("exams")
+                    .select("id, name, created_at")
+                    .order("created_at", { ascending: false }),
+                classIds.length > 0
+                    ? supabase
+                        .from("exam_schedules")
+                        .select("exam_id")
+                        .in("class_id", classIds)
+                    : Promise.resolve({ data: [] as Array<{ exam_id: string }> }),
+            ]);
+            const countMap = new Map<string, number>();
+            for (const row of schedData || []) {
+                if (row.exam_id) countMap.set(row.exam_id, (countMap.get(row.exam_id) || 0) + 1);
+            }
+            const opts = (examsData || []).map((ex) => ({
+                id: ex.id,
+                name: ex.name,
+                scheduleCount: countMap.get(ex.id) || 0,
+            }));
+            setAdmitExamOptions(opts);
+            const preferred = opts.find((o) => o.scheduleCount > 0) || opts[0];
+            setSelectedAdmitExamId(preferred?.id || "");
+        } catch (err) {
+            console.error("[StudentsView] Failed to load exams for admit cards:", err);
+            toast.error("Failed to load exam list");
+        } finally {
+            setAdmitExamsLoading(false);
+        }
+    };
+
+    const handlePrintBulkAdmitCards = async (chosenExam?: { id: string; name: string }) => {
         if (!students || students.length === 0) {
             toast.error("No students to print in current view");
             return;
         }
         const supabase = createClient();
-        const [school, { data: latestExam }, { generateBulkAdmitCardsHtml }] = await Promise.all([
+        const [school, { data: fallbackExam }, { generateBulkAdmitCardsHtml }] = await Promise.all([
             getCachedSchoolInfo(),
-            supabase
-                .from("exams")
-                .select("id, name")
-                .order("created_at", { ascending: false })
-                .limit(1)
-                .maybeSingle(),
+            chosenExam
+                ? Promise.resolve({ data: chosenExam })
+                : supabase
+                    .from("exams")
+                    .select("id, name")
+                    .order("created_at", { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
             import("@/lib/print-document-builder"),
         ]);
+        const targetExam = chosenExam || fallbackExam;
 
         const currentClass = classes.find((c) => c.id === selectedClassId);
         const currentSection = sections.find((s) => s.id === selectedSectionId);
@@ -607,11 +808,11 @@ export function StudentsView({
         );
 
         const scheduleByClass = new Map<string, Array<{ date: string; day: string; subject: string; time: string; room?: string }>>();
-        if (latestExam && classIds.length > 0) {
+        if (targetExam && classIds.length > 0) {
             const { data: schedRows } = await supabase
                 .from("exam_schedules")
                 .select("class_id, exam_date, start_time, end_time, subjects(name), rooms(name)")
-                .eq("exam_id", latestExam.id)
+                .eq("exam_id", targetExam.id)
                 .in("class_id", classIds)
                 .order("exam_date")
                 .order("start_time");
@@ -654,14 +855,14 @@ export function StudentsView({
                 sections.find((sec) => sec.id === s.section_id) ||
                 currentSection;
             return {
-                examName: latestExam?.name || "Upcoming Examination",
+                examName: targetExam?.name || "Upcoming Examination",
                 academicYear,
                 studentName: s.name,
                 fatherName: s.father_name || undefined,
                 className: stuClass?.name || "—",
                 sectionName: stuSec?.name || undefined,
                 roll: s.roll,
-                studentId: s.student_id || s.roll,
+                studentId: s.student_id || undefined,
                 studentPhotoUrl: s.photo_url || undefined,
                 schedule: scheduleByClass.get(s.class_id) || [],
             };
@@ -699,13 +900,13 @@ export function StudentsView({
                                     },
                                     {
                                         label: "Bulk ID Cards (8-up A4)",
-                                        onClick: handlePrintBulkIdCards,
+                                        onClick: () => void handlePrintBulkIdCards(),
                                         Icon: <CreditCard className="h-4 w-4" />,
                                         disabled: !students.length,
                                     },
                                     {
                                         label: "Bulk Admit Cards (2-up A4)",
-                                        onClick: handlePrintBulkAdmitCards,
+                                        onClick: () => void openBulkAdmitDialog(),
                                         Icon: <GraduationCap className="h-4 w-4" />,
                                         disabled: !students.length,
                                     },
@@ -719,6 +920,14 @@ export function StudentsView({
                                 <Printer className="h-4 w-4" strokeWidth={1.75} />
                                 <span>Print Documents</span>
                             </DropdownMenu>
+                            <Button
+                                variant="outline"
+                                onClick={() => handleExportCsv()}
+                                disabled={!students.length}
+                                className="gap-2"
+                            >
+                                <Download className="h-4 w-4" strokeWidth={1.75} /> Export CSV
+                            </Button>
                             <Button
                                 variant="outline"
                                 onClick={() => {
@@ -848,10 +1057,28 @@ export function StudentsView({
                             <input type="hidden" name="section_id" value={formSectionId} />
                             <input type="hidden" name="id" value={editingStudent?.id ?? ""} />
                             <div className="space-y-4 py-2">
-                                {sections.length > 0 && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <Label>Section *</Label>
-                                        <Select value={formSectionId} onValueChange={setFormSectionId}>
+                                        <Label>Class</Label>
+                                        <div className="h-9 px-3 rounded-md border border-input bg-muted/40 flex items-center text-sm font-medium text-foreground">
+                                            {classes.find((c) => c.id === selectedClassId)?.name || "Selected Class"}
+                                        </div>
+                                    </div>
+                                    {sections.length > 0 && (
+                                        <div className="space-y-1.5">
+                                            <Label>Section *</Label>
+                                            <Select
+                                                value={formSectionId}
+                                                onValueChange={(v) => {
+                                                    setFormSectionId(v);
+                                                    if (!editingStudent && !rollManualEditRef.current) {
+                                                        setForm((prev) => ({
+                                                            ...prev,
+                                                            roll: getNextSuggestedRoll(v),
+                                                        }));
+                                                    }
+                                                }}
+                                            >
                                             <SelectTrigger className="h-10">
                                                 <SelectValue placeholder="Select section" />
                                             </SelectTrigger>
@@ -864,12 +1091,13 @@ export function StudentsView({
                                             </SelectContent>
                                         </Select>
                                     </div>
-                                )}
+                                    )}
+                                </div>
                                 {/* Basic Info: Roll, ID & Full Name */}
                                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-12">
                                     <div className="space-y-1.5 sm:col-span-3">
                                         <Label htmlFor="student-roll">Roll Number *</Label>
-                                        <Input ref={rollInputRef} id="student-roll" name="roll" placeholder="e.g., 01" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })}
+                                        <Input ref={rollInputRef} id="student-roll" name="roll" placeholder="e.g., 01" value={form.roll} onChange={(e) => { rollManualEditRef.current = true; setForm({ ...form, roll: e.target.value }); }}
  required
  />
                                         {fieldError("roll") && (
@@ -1222,6 +1450,58 @@ export function StudentsView({
                     </div>
                 )}
 
+                {/* Bulk Selection Action Bar */}
+                {selectedIds.size > 0 && (
+                    <div className="rounded-lg border border-primary/30 bg-[var(--primary-tint)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-foreground">
+                            <span className="inline-flex h-6 px-2 items-center justify-center rounded-md bg-primary text-primary-foreground font-mono text-xs tabular-nums">
+                                {selectedIds.size}
+                            </span>
+                            <span>student(s) selected</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="default"
+                                className="h-8 text-xs gap-1.5"
+                                onClick={() =>
+                                    void handlePrintBulkIdCards(
+                                        sortedStudents.filter((s) => selectedIds.has(s.id))
+                                    )
+                                }
+                            >
+                                <CreditCard className="h-3.5 w-3.5" />
+                                Print Selected ID Cards
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 text-xs gap-1.5 bg-background"
+                                onClick={() =>
+                                    handleExportCsv(
+                                        sortedStudents.filter((s) => selectedIds.has(s.id))
+                                    )
+                                }
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                Export Selected CSV
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 text-xs gap-1"
+                                onClick={() => setSelectedIds(new Set())}
+                            >
+                                <X className="h-3.5 w-3.5" />
+                                Clear
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
                 {/* Student Records List (Mobile Item Cards & Desktop Table) */}
                 {students.length > 0 && (
                     <div className={`rounded-lg overflow-hidden border border-border bg-card transition-opacity ${isNavigating ? "opacity-60 pointer-events-none" : ""}`}>
@@ -1234,6 +1514,16 @@ export function StudentsView({
                                     onMouseEnter={() => prefetchStudentProfile(student.id)}
                                     onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                 >
+                                    <div
+                                        className="shrink-0 flex items-center"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        <Checkbox
+                                            checked={selectedIds.has(student.id)}
+                                            onCheckedChange={() => toggleSelectStudent(student.id)}
+                                            aria-label={`Select ${student.name}`}
+                                        />
+                                    </div>
                                     <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
                                         {student.name.charAt(0).toUpperCase()}
                                     </div>
@@ -1263,6 +1553,16 @@ export function StudentsView({
                             <Table containerClassName="border-0 rounded-none bg-transparent">
                                 <TableHeader>
                                     <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
+                                        <TableHead className="w-10 text-center">
+                                            <Checkbox
+                                                checked={
+                                                    sortedStudents.length > 0 &&
+                                                    selectedIds.size === sortedStudents.length
+                                                }
+                                                onCheckedChange={toggleSelectAll}
+                                                aria-label="Select all students"
+                                            />
+                                        </TableHead>
                                         <TableHead className="w-20 text-center ">Roll</TableHead>
                                         <TableHead>Student Name</TableHead>
                                         <TableHead>Student ID</TableHead>
@@ -1279,6 +1579,16 @@ export function StudentsView({
                                             onMouseEnter={() => prefetchStudentProfile(student.id)}
                                             onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                         >
+                                            <TableCell
+                                                className="text-center"
+                                                onClick={(e) => e.stopPropagation()}
+                                            >
+                                                <Checkbox
+                                                    checked={selectedIds.has(student.id)}
+                                                    onCheckedChange={() => toggleSelectStudent(student.id)}
+                                                    aria-label={`Select ${student.name}`}
+                                                />
+                                            </TableCell>
                                             <TableCell className="relative text-center font-mono text-sm font-semibold text-muted-foreground group-hover:text-primary transition-colors before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary before:opacity-0 group-hover:before:opacity-100 before:transition-opacity">
                                                 {student.roll}
                                             </TableCell>
@@ -1378,6 +1688,61 @@ export function StudentsView({
                     </div>
                 )}
             </div>
+
+            <Dialog open={admitExamDialogOpen} onOpenChange={setAdmitExamDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Print Bulk Admit Cards</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4 py-2">
+                        <div className="space-y-1.5">
+                            <Label>Select Examination</Label>
+                            {admitExamsLoading ? (
+                                <div className="h-9 px-3 rounded-md border border-border bg-muted/40 flex items-center text-xs text-muted-foreground">
+                                    Loading examinations...
+                                </div>
+                            ) : admitExamOptions.length === 0 ? (
+                                <div className="p-3 rounded-md border border-border bg-muted/40 text-xs text-muted-foreground">
+                                    No examinations found. Admit cards will print with a blank schedule.
+                                </div>
+                            ) : (
+                                <Select value={selectedAdmitExamId} onValueChange={setSelectedAdmitExamId}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Choose examination" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {admitExamOptions.map((ex) => (
+                                            <SelectItem key={ex.id} value={ex.id}>
+                                                {ex.name} ({ex.scheduleCount > 0 ? `${ex.scheduleCount} slots` : "No schedule"})
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                                Prints 2-up A4 admit cards for the {sortedStudents.length} student(s) currently listed.
+                            </p>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setAdmitExamDialogOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={admitExamsLoading}
+                            onClick={() => {
+                                const chosen = admitExamOptions.find((e) => e.id === selectedAdmitExamId);
+                                setAdmitExamDialogOpen(false);
+                                void handlePrintBulkAdmitCards(chosen ? { id: chosen.id, name: chosen.name } : undefined);
+                            }}
+                            className="gap-1.5"
+                        >
+                            <Printer className="h-4 w-4" /> Print Admit Cards
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <ConfirmDialog
                 open={confirmState.open}

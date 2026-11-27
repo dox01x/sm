@@ -116,11 +116,14 @@ const ImportDialog = React.memo(function ImportDialog({
         [students, useDetailed, onImport, onOpenChange]
     );
 
-    /** DownloadSimple a sample CSV template */
+    /** Download full class roster CSV template */
     const downloadSampleCSV = useCallback(() => {
-        const header = useDetailed ? "roll,name,theory,mcq,practical" : "roll,name,marks";
-        const rows = students.slice(0, 3).map((s) =>
-            useDetailed ? `${s.roll},${s.name},,,` : `${s.roll},${s.name},`
+        const header = useDetailed ? "roll,student_id,name,theory,mcq,practical" : "roll,student_id,name,marks";
+        const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+        const rows = students.map((s) =>
+            useDetailed
+                ? `${csvEscape(String(s.roll || ""))},${csvEscape(String(s.student_id || ""))},${csvEscape(s.name || "")},,,`
+                : `${csvEscape(String(s.roll || ""))},${csvEscape(String(s.student_id || ""))},${csvEscape(s.name || "")},`
         );
         const csv = [header, ...rows].join("\n");
         const blob = new Blob([csv], { type: "text/csv" });
@@ -130,6 +133,7 @@ const ImportDialog = React.memo(function ImportDialog({
         a.download = `marks_template_${currentSubjectName || "subject"}.csv`;
         a.click();
         URL.revokeObjectURL(url);
+        toast.success(`Downloaded template with ${students.length} student row(s)`);
     }, [students, useDetailed, currentSubjectName]);
 
     return (

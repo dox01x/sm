@@ -43,6 +43,7 @@ function dedupeFetch<K extends keyof CacheStore>(
     key: K,
     fetcher: () => Promise<NonNullable<CacheStore[K]>["data"]>
 ): Promise<NonNullable<CacheStore[K]>["data"]> {
+    getBroadcastChannel();
     const existing = inFlight[key];
     if (existing) {
         return existing as Promise<NonNullable<CacheStore[K]>["data"]>;
@@ -134,9 +135,9 @@ export async function getCachedSchoolInfo(): Promise<SchoolInfo | null> {
     return dedupeFetch("schoolInfo", async () => {
         const supabase = createClient();
         const { data, error } = await supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle();
-        if (!error && data) {
-            memoryCache.schoolInfo = { data, timestamp: Date.now() };
-            return data;
+        if (!error) {
+            memoryCache.schoolInfo = { data: data ?? null, timestamp: Date.now() };
+            return data ?? null;
         }
         // Fallback query if new columns (eiin, school_code, website, government_text) are not migrated yet
         const { data: legacyData, error: legacyError } = await supabase
@@ -144,8 +145,8 @@ export async function getCachedSchoolInfo(): Promise<SchoolInfo | null> {
             .select("id,name,address,phone,email,logo_url,principal_name,established_year,current_academic_year,last_promotion_year,detailed_marks,gender_split_class_id,paper_checking_rate,exam_duty_rate,guest_invigilators,include_oral_in_bill,oral_subject_names,board_evaluation_mode,board_evaluation_classes,board_evaluation_exam_scope,board_evaluation_exam_ids,board_subject_pairs")
             .limit(1)
             .maybeSingle();
-        if (!legacyError && legacyData) {
-            const normalized = legacyData as unknown as SchoolInfo;
+        if (!legacyError) {
+            const normalized = (legacyData as unknown as SchoolInfo) ?? null;
             memoryCache.schoolInfo = { data: normalized, timestamp: Date.now() };
             return normalized;
         }

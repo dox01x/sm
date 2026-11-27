@@ -4,6 +4,7 @@
  */
 
 import { amountInWords as baseAmountInWords } from "@/lib/finance-utils";
+import { escapeHtml } from "@/lib/utils";
 
 export const amountInWords = baseAmountInWords;
 export const formatCurrencyToWords = baseAmountInWords;
@@ -16,7 +17,7 @@ export function dateInWords(dateStr?: string | null): string {
   if (!dateStr) return "—";
   try {
     const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
+    if (isNaN(d.getTime())) return escapeHtml(dateStr);
     const day = d.getDate();
     const year = d.getFullYear();
     const months = [
@@ -52,6 +53,6 @@ export function dateInWords(dateStr?: string | null): string {
     const yearWord = numberToWords(year);
     return `${dayWord} of ${month}, ${yearWord}`;
   } catch {
-    return dateStr;
+    return escapeHtml(dateStr);
   }
 }

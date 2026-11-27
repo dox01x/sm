@@ -447,6 +447,9 @@ function renderHeader(meta: PrintReportMeta, title: string): string {
   if (meta.academicYear) {
     metaPieces.push(`<div><strong>ACADEMIC YEAR:</strong> ${escapeHtml(meta.academicYear)}</div>`);
   }
+  if (meta.filterLabel) {
+    metaPieces.push(`<div><strong>SCOPE / FILTER:</strong> ${escapeHtml(meta.filterLabel)}</div>`);
+  }
 
   return `
     <div class="header-block">
@@ -1425,8 +1428,8 @@ export function generateMarginalPassReportHtml(
           <td style="text-align: left; font-size: 8.5pt;">${escapeHtml(t.name)}</td>
           ${!isSpecificSection ? `<td style="text-align: center; font-size: 8.5pt;">${escapeHtml(t.sectionName)}</td>` : ""}
           <td style="text-align: left; font-size: 8.5pt;">${escapeHtml(t.subjectName)}${t.isOptional ? " (Opt)" : ""}</td>
-          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.baselineMarks} (${t.baselineGrade})</td>
-          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.comparativeMarks} (${t.comparativeGrade})</td>
+          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.baselineMarks} (${escapeHtml(t.baselineGrade)})</td>
+          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.comparativeMarks} (${escapeHtml(t.comparativeGrade)})</td>
           <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${marksDeltaStr}</td>
           <td style="text-align: center; font-size: 8.5pt;">${statusLabel}</td>
         </tr>
@@ -1520,8 +1523,8 @@ export function generateDeterioratingFailuresReportHtml(
           <td style="text-align: left; font-size: 8.5pt;">${escapeHtml(t.name)}</td>
           ${!isSpecificSection ? `<td style="text-align: center; font-size: 8.5pt;">${escapeHtml(t.sectionName)}</td>` : ""}
           <td style="text-align: left; font-size: 8.5pt;">${escapeHtml(t.subjectName)}${t.isOptional ? " (Opt)" : ""}</td>
-          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.baselineMarks} (${t.baselineGrade})</td>
-          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.comparativeMarks} (${t.comparativeGrade})</td>
+          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.baselineMarks} (${escapeHtml(t.baselineGrade)})</td>
+          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${t.comparativeMarks} (${escapeHtml(t.comparativeGrade)})</td>
           <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; font-size: 8.5pt;">${marksDeltaStr}</td>
           <td style="text-align: center; font-size: 8.5pt;">${statusLabel}</td>
         </tr>

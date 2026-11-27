@@ -264,6 +264,21 @@ export async function POST(request: Request) {
     }
   }
 
+  try {
+    await (admin as unknown as { from: (t: string) => { insert: (row: unknown) => Promise<unknown> } })
+      .from("security_audit_logs")
+      .insert({
+        actor_id: check.user.id,
+        actor_role: "super_admin",
+        action: "CREATE_USER",
+        target_table: "profiles",
+        target_id: newUser.user.id,
+        metadata: { email, role, full_name },
+      });
+  } catch (auditErr) {
+    console.warn("[Users POST] security audit log warning:", auditErr);
+  }
+
   return NextResponse.json(
     {
       id: newUser.user.id,
@@ -318,6 +333,17 @@ export async function PATCH(request: Request) {
   if ("response" in adminResult) return adminResult.response;
   const { admin } = adminResult;
 
+  // Snapshot previous role so we can revoke active sessions on role change/downgrade
+  let previousRole: string | null = null;
+  if (role !== undefined) {
+    const { data: prevProfile } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", user_id)
+      .maybeSingle();
+    previousRole = prevProfile?.role ?? null;
+  }
+
   // Update profile
   const updates: { role?: string; full_name?: string } = {};
   if (role !== undefined) updates.role = role;
@@ -330,6 +356,20 @@ export async function PATCH(request: Request) {
         { error: sanitizeApiError(error, "Failed to update user profile") },
         { status: 500 }
       );
+    }
+  }
+
+  // Revoke active refresh/access sessions if the user's role changed
+  if (role !== undefined && previousRole && previousRole !== role) {
+    try {
+      const authAdmin = admin.auth.admin as unknown as {
+        signOut?: (uid: string, scope?: string) => Promise<unknown>;
+      };
+      if (typeof authAdmin.signOut === "function") {
+        await authAdmin.signOut(user_id);
+      }
+    } catch (signOutErr) {
+      console.warn("[Users PATCH] session signOut warning:", signOutErr);
     }
   }
 
@@ -364,6 +404,21 @@ export async function PATCH(request: Request) {
         );
       }
     }
+  }
+
+  try {
+    await (admin as unknown as { from: (t: string) => { insert: (row: unknown) => Promise<unknown> } })
+      .from("security_audit_logs")
+      .insert({
+        actor_id: check.user.id,
+        actor_role: "super_admin",
+        action: "UPDATE_USER",
+        target_table: "profiles",
+        target_id: user_id,
+        metadata: { previous_role: previousRole, new_role: role ?? null, full_name: full_name ?? null },
+      });
+  } catch (auditErr) {
+    console.warn("[Users PATCH] security audit log warning:", auditErr);
   }
 
   return NextResponse.json({ success: true });
@@ -419,6 +474,20 @@ export async function DELETE(request: Request) {
       { error: sanitizeApiError(error, "Failed to delete user") },
       { status: 500 }
     );
+  }
+
+  try {
+    await (admin as unknown as { from: (t: string) => { insert: (row: unknown) => Promise<unknown> } })
+      .from("security_audit_logs")
+      .insert({
+        actor_id: check.user.id,
+        actor_role: "super_admin",
+        action: "DELETE_USER",
+        target_table: "profiles",
+        target_id: user_id,
+      });
+  } catch (auditErr) {
+    console.warn("[Users DELETE] security audit log warning:", auditErr);
   }
 
   return NextResponse.json({ success: true });

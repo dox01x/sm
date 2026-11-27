@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useRef } from "react";
 import { normalizeBengaliDigits } from "@/lib/utils";
+import { toast } from "sonner";
 
 interface MarkInputCellProps {
     /** Unique identifier: `mark-input-{rowIndex}-{colIndex}` */
@@ -18,6 +19,8 @@ interface MarkInputCellProps {
     initialValue: string;
     /** Callback when a committed value changes (on blur) */
     onValueCommit: (value: string) => void;
+    /** Optional callback for multi-row / multi-column Excel/Sheets paste */
+    onGridPaste?: (startRow: number, startCol: number, matrix: string[][]) => void;
     /** Optional: enable auto-save mode (flashes on save) */
     autoSaveEnabled?: boolean;
 }
@@ -43,6 +46,7 @@ const MarkInputCell = React.memo(function MarkInputCell({
     maxMarks,
     initialValue,
     onValueCommit,
+    onGridPaste,
 }: MarkInputCellProps) {
     const [prevInitial, setPrevInitial] = useState(initialValue);
     const [localValue, setLocalValue] = useState(initialValue);
@@ -183,11 +187,14 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 return; // blocked by keydown, but safety net
             }
 
-            // Auto-clamp to max
+            // Auto-clamp to max with clear feedback toast
             if (num > maxMarks) {
                 raw = maxMarks.toString();
                 setLocalValue(raw);
                 setHasError(false);
+                toast.warning(`Maximum mark is ${maxMarks}. Input clamped to ${maxMarks}.`, {
+                    id: "marks-max-clamp",
+                });
                 return;
             }
 
@@ -210,12 +217,32 @@ const MarkInputCell = React.memo(function MarkInputCell({
         commitValue();
     }, [commitValue]);
 
+    const handlePaste = useCallback(
+        (e: React.ClipboardEvent<HTMLInputElement>) => {
+            const text = e.clipboardData?.getData("text") || "";
+            if (!onGridPaste || (!text.includes("\n") && !text.includes("\t"))) {
+                return;
+            }
+            e.preventDefault();
+            const rows = text
+                .replace(/\r\n/g, "\n")
+                .split("\n")
+                .filter((line, idx, arr) => idx < arr.length - 1 || line.trim() !== "")
+                .map((line) => line.split("\t").map((cell) => normalizeBengaliDigits(cell.trim())));
+            if (rows.length > 0) {
+                onGridPaste(rowIndex, colIndex, rows);
+            }
+        },
+        [onGridPaste, rowIndex, colIndex]
+    );
+
     return (
         <div className="relative">
             <input
                 ref={inputRef}
                 id={inputId}
                 type="number"
+                step="any"
                 inputMode="decimal"
                 enterKeyHint="next"
                 data-row={rowIndex}
@@ -235,6 +262,7 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 value={localValue}
                 onChange={handleChange}
                 onKeyDown={handleKeyDown}
+                onPaste={handlePaste}
                 onFocus={handleFocus}
                 onBlur={handleBlur}
                 min={0}

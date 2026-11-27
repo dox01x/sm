@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useId, useRef, useState } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { LayoutGroup, m, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { SPRING_GENTLE } from "@/components/motion/tokens";
 
@@ -188,7 +188,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                           className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-surface-hover pointer-events-none"
                         />
                       ) : (
-                        <motion.span
+                        <m.span
                           layoutId={`vercel-tabs-hover-${instanceId}`}
                           aria-hidden="true"
                           transition={SPRING_GENTLE}
@@ -204,7 +204,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                             className="absolute inset-0 rounded-md bg-card border border-border/80 shadow-xs pointer-events-none"
                           />
                         ) : (
-                          <motion.span
+                          <m.span
                             layoutId={`vercel-tabs-pill-${instanceId}`}
                             aria-hidden="true"
                             transition={SPRING_GENTLE}
@@ -217,7 +217,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                           className="absolute inset-x-0 bottom-0 h-[2px] bg-primary rounded-full pointer-events-none z-10"
                         />
                       ) : (
-                        <motion.span
+                        <m.span
                           layoutId={`vercel-tabs-active-${instanceId}`}
                           aria-hidden="true"
                           transition={SPRING_GENTLE}

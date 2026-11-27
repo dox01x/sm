@@ -4,12 +4,13 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePromotionReminder } from "@/lib/hooks/usePromotionReminder";
 import { useUserRole } from "@/lib/hooks/use-user-role";
+import { ROLE_LABELS_EN } from "@/lib/rbac";
+import { CANONICAL_PERMISSION_MATRIX } from "@/lib/rbac/permissions-map";
 import { createClient } from "@/lib/supabase/client";
 import {
-    GRADING_RULE_COLUMNS,
     SCHOOL_INFO_COLUMNS,
 } from "@/lib/supabase/select-columns";
-import type { Class, GradingRule, Exam, SchoolInfo } from "@/lib/database.types";
+import type { Class, Exam, SchoolInfo } from "@/lib/database.types";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { safeAssetUrlSchema, safeHttpUrlSchema } from "@/lib/schemas/api";
 import { DEFAULT_BOARD_SUBJECT_PAIRS, type SubjectPairConfig } from "@/lib/academic-calculator";
@@ -44,7 +45,6 @@ import {
     Building2,
     Save,
     AlertCircle,
-    CheckCircle2,
     SlidersHorizontal,
     Bell,
     Users,
@@ -54,15 +54,9 @@ import {
     Search,
     BookOpen,
     Coins,
-    FileCheck,
     Shield,
     ArrowRight,
     ExternalLink,
-    CalendarCheck,
-    ArrowUpCircle,
-    CalendarDays,
-    Wallet,
-    UserCog,
     Sparkles,
     Zap,
     Image as ImageIcon,
@@ -87,7 +81,6 @@ export default function SettingsPage() {
 
     // Core state
     const [classes, setClasses] = useState<Class[]>([]);
-    const [_gradingRules, setGradingRules] = useState<GradingRule[]>([]);
     const [dbConnected, setDbConnected] = useState<boolean | null>(null);
 
     // School Profile State
@@ -152,10 +145,20 @@ export default function SettingsPage() {
     const [oralSubjectNames, setOralSubjectNames] = useState<string[]>(["Noorani Oral", "Quran Oral"]);
     const [allUniqueSubjectNames, setAllUniqueSubjectNames] = useState<string[]>([]);
     const [activeTab, setActiveTab] = useUrlTab(
-        ["school", "academic", "duty", "evaluation", "security"] as const,
+        ["school", "academic", "exam_rates", "security"] as const,
         "school"
     );
     const [oralSearchQuery, setOralSearchQuery] = useState<string>("");
+
+    // Map legacy ?tab=duty and ?tab=evaluation links into consolidated Exam Rates & Duties tab
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const raw = new URLSearchParams(window.location.search).get("tab");
+        if (raw === "duty" || raw === "evaluation") {
+            setActiveTab("exam_rates");
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const supabase = useMemo(() => createClient(), []);
 
@@ -272,13 +275,7 @@ export default function SettingsPage() {
                     loadedClasses = (fallbackClasses || []).map((c) => ({ ...c, paper_checking_rate: 0, paper_recheck_rate: 0 }));
                 }
 
-                const gRes = await supabase
-                    .from("grading_rules")
-                    .select(GRADING_RULE_COLUMNS)
-                    .order("min_marks", { ascending: false });
-
                 setClasses(loadedClasses);
-                setGradingRules(gRes.data || []);
 
                 // Fetch exams for scope configuration
                 try {
@@ -303,8 +300,14 @@ export default function SettingsPage() {
                 setClassRates(initialRates);
                 setClassRecheckRates(initialRecheckRates);
 
-                // Load oral bill preferences
-                if (typeof window !== "undefined") {
+                // Load oral bill preferences (DB takes priority over localStorage)
+                if (schoolData?.include_oral_in_bill !== undefined && schoolData?.include_oral_in_bill !== null) {
+                    const dbOralBill = Boolean(schoolData.include_oral_in_bill);
+                    setIncludeOralInBill(dbOralBill);
+                    if (typeof window !== "undefined") {
+                        localStorage.setItem("include_oral_in_paper_bill", JSON.stringify(dbOralBill));
+                    }
+                } else if (typeof window !== "undefined") {
                     const savedOralBill = localStorage.getItem("include_oral_in_paper_bill");
                     if (savedOralBill !== null) {
                         try {
@@ -312,10 +315,15 @@ export default function SettingsPage() {
                         } catch (err) {
                             console.warn("[SettingsPage] Failed to parse include_oral_in_paper_bill:", err);
                         }
-                    } else if (schoolData?.include_oral_in_bill !== undefined && schoolData?.include_oral_in_bill !== null) {
-                        setIncludeOralInBill(Boolean(schoolData.include_oral_in_bill));
                     }
+                }
 
+                if (schoolData?.oral_subject_names && Array.isArray(schoolData.oral_subject_names) && schoolData.oral_subject_names.length > 0) {
+                    setOralSubjectNames(schoolData.oral_subject_names);
+                    if (typeof window !== "undefined") {
+                        localStorage.setItem("oral_subject_names", JSON.stringify(schoolData.oral_subject_names));
+                    }
+                } else if (typeof window !== "undefined") {
                     const savedOralSubs = localStorage.getItem("oral_subject_names");
                     if (savedOralSubs) {
                         try {
@@ -326,8 +334,6 @@ export default function SettingsPage() {
                         } catch (err) {
                             console.warn("[SettingsPage] Failed to parse oral_subject_names:", err);
                         }
-                    } else if (schoolData?.oral_subject_names && Array.isArray(schoolData.oral_subject_names) && schoolData.oral_subject_names.length > 0) {
-                        setOralSubjectNames(schoolData.oral_subject_names);
                     }
                 }
 
@@ -568,8 +574,22 @@ export default function SettingsPage() {
         toast.info("Oral subjects list cleared");
     };
 
-    // Guest Invigilator Handlers
-    const handleAddGuestInvigilator = () => {
+    // Guest Invigilator Handlers (auto-persisted to database)
+    const persistGuestInvigilators = async (updatedList: GuestInvigilatorConfig[]) => {
+        if (!schoolInfo.id) return;
+        const { error } = await supabase
+            .from("school_info")
+            .update({ guest_invigilators: updatedList })
+            .eq("id", schoolInfo.id);
+        if (error) {
+            console.error("Failed to auto-save guest invigilators:", error);
+            toast.error("Failed to save guest invigilator change");
+        } else {
+            invalidateMasterCache("schoolInfo");
+        }
+    };
+
+    const handleAddGuestInvigilator = async () => {
         if (!newGuestName.trim()) {
             toast.error("Please enter guest teacher name");
             return;
@@ -581,16 +601,20 @@ export default function SettingsPage() {
             phone: newGuestPhone.trim(),
             default_duties: Math.max(1, parseInt(newGuestDuties) || 1),
         };
-        setGuestInvigilators((prev) => [...prev, newGuest]);
+        const updatedList = [...guestInvigilators, newGuest];
+        setGuestInvigilators(updatedList);
         setNewGuestName("");
         setNewGuestDesignation("Guest Invigilator");
         setNewGuestPhone("");
         setNewGuestDuties("1");
-        toast.success("Guest invigilator added to list");
+        await persistGuestInvigilators(updatedList);
+        toast.success("Guest invigilator added & saved");
     };
 
-    const handleRemoveGuestInvigilator = (id: string) => {
-        setGuestInvigilators((prev) => prev.filter((g) => g.id !== id));
+    const handleRemoveGuestInvigilator = async (id: string) => {
+        const updatedList = guestInvigilators.filter((g) => g.id !== id);
+        setGuestInvigilators(updatedList);
+        await persistGuestInvigilators(updatedList);
         toast.info("Guest invigilator removed");
     };
 
@@ -690,11 +714,6 @@ export default function SettingsPage() {
                 title="System Settings"
                 actions={
                     <div className="flex items-center gap-2">
-                        {dbConnected === true && (
-                            <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--badge-success-bg)] border border-[var(--badge-success-border)] text-[var(--badge-success-text)]">
-                                Database Connected
-                            </span>
-                        )}
                         {dbConnected === false && (
                             <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--badge-error-bg)] border border-[var(--badge-error-border)] text-[var(--badge-error-text)] gap-1">
                                 <AlertCircle className="h-3.5 w-3.5" />
@@ -758,19 +777,15 @@ export default function SettingsPage() {
                         </TabsTrigger>
                         <TabsTrigger value="academic" className="gap-2">
                             <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
-                            Academic & Rules
+                            Academic &amp; Rules
                         </TabsTrigger>
-                        <TabsTrigger value="duty" className="gap-2">
+                        <TabsTrigger value="exam_rates" className="gap-2">
                             <Coins className="h-4 w-4" strokeWidth={1.5} />
-                            Exam Duties & Rates
-                        </TabsTrigger>
-                        <TabsTrigger value="evaluation" className="gap-2">
-                            <FileCheck className="h-4 w-4" strokeWidth={1.5} />
-                            Script Evaluation & Oral
+                            Exam Rates &amp; Duties
                         </TabsTrigger>
                         <TabsTrigger value="security" className="gap-2">
                             <Shield className="h-4 w-4" strokeWidth={1.5} />
-                            Access & Security
+                            Access &amp; Security
                         </TabsTrigger>
                     </TabsList>
                 </div>
@@ -779,97 +794,15 @@ export default function SettingsPage() {
                     TAB 1: SCHOOL PROFILE
                    ═══════════════════════════════════════════════════════ */}
                 <TabsContent value="school" className="space-y-6 animate-in fade-in-50 duration-200">
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        {/* Live School Identity Preview Card */}
-                        <div className="lg:col-span-1 space-y-4">
-                            <Card className="border border-border/70 bg-card rounded-lg overflow-hidden">
-                                <CardHeader className="pb-3 border-b border-border/40">
-                                    <CardTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
-                                        <Building2 className="h-4 w-4 text-primary" />
-                                        Identity Preview
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent className="pt-5 space-y-4">
-                                    {/* Logo & School Header */}
-                                    <div className="flex flex-col items-center text-center p-4 rounded-lg bg-card border border-border/50">
-                                        <div className="h-20 w-20 rounded-lg bg-muted border-2 border-border/80 flex items-center justify-center overflow-hidden mb-3 shadow-xs">
-                                            {schoolInfo.logo_url && !logoImgError ? (
-                                                /* eslint-disable-next-line @next/next/no-img-element */
-                                                <img
-                                                    src={schoolInfo.logo_url}
-                                                    alt="School Logo"
-                                                    className="h-full w-full object-contain p-1"
-                                                    onError={() => setLogoImgError(true)}
-                                                />
-                                            ) : (
-                                                <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
-                                            )}
-                                        </div>
-                                        <h3 className="font-bold text-base text-foreground leading-tight">
-                                            {schoolInfo.name || "School Name Not Configured"}
-                                        </h3>
-                                        <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                                            {schoolInfo.address || "No address specified"}
-                                        </p>
-                                        <div className="flex flex-wrap gap-1.5 justify-center mt-3">
-                                            {schoolInfo.established_year && (
-                                                <Badge variant="secondary" className="text-[10px] font-semibold">
-                                                    Est. {schoolInfo.established_year}
-                                                </Badge>
-                                            )}
-                                            <Badge variant="outline" className="text-[10px] font-mono font-bold bg-primary/5 text-primary border-primary/20">
-                                                Session: {schoolInfo.current_academic_year || currentYearStr}
-                                            </Badge>
-                                        </div>
-                                    </div>
-
-                                    {/* Meta Details */}
-                                    <div className="space-y-2.5 text-xs text-muted-foreground p-3.5 rounded-lg bg-muted/40 border border-border/40">
-                                        {schoolInfo.government_text && (
-                                            <div className="flex justify-between items-center gap-2">
-                                                <span className="font-medium shrink-0">Gov Header:</span>
-                                                <span className="font-semibold text-foreground truncate text-right">{schoolInfo.government_text}</span>
-                                            </div>
-                                        )}
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-medium">Principal / Head:</span>
-                                            <span className="font-bold text-foreground">{schoolInfo.principal_name || "—"}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-medium">EIIN / Code:</span>
-                                            <span className="font-mono text-foreground font-semibold">
-                                                {[schoolInfo.eiin && `EIIN ${schoolInfo.eiin}`, schoolInfo.school_code && `Code ${schoolInfo.school_code}`].filter(Boolean).join(" • ") || "—"}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-medium">Contact Phone:</span>
-                                            <span className="font-mono text-foreground font-semibold">{schoolInfo.phone || "—"}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-medium">Official Email:</span>
-                                            <span className="font-mono text-foreground font-semibold truncate max-w-[160px]">{schoolInfo.email || "—"}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-medium">Website:</span>
-                                            <span className="font-mono text-foreground font-semibold truncate max-w-[160px]">{schoolInfo.website || "—"}</span>
-                                        </div>
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        </div>
-
+                    <div className="max-w-4xl">
                         {/* School Information Edit Form */}
-                        <div className="lg:col-span-2 space-y-4">
+                        <div className="space-y-4">
                             <Card className="border border-border/70 bg-card rounded-lg">
-                                <CardHeader className="pb-4 border-b border-border/40 flex flex-row items-center justify-between">
+                                <CardHeader className="pb-4 border-b border-border/40">
                                     <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
                                         <Building2 className="h-5 w-5 text-primary" />
                                         School Information &amp; Credentials
                                     </CardTitle>
-                                    <Button size="sm" onClick={handleSaveSchoolInfo} disabled={savingSchoolInfo || dbConnected === false} className="gap-1.5" >
-                                        <Save className="h-4 w-4" />
-                                        {savingSchoolInfo ? "Saving..." : "Save Profile"}
-                                    </Button>
                                 </CardHeader>
                                 <CardContent className="pt-6 space-y-5">
                                     <div className="grid gap-4 md:grid-cols-2">
@@ -985,45 +918,29 @@ export default function SettingsPage() {
                                         <Label htmlFor="logo">
                                             School Logo Public URL
                                         </Label>
-                                        <Input id="logo" placeholder="https://example.com/images/school-logo.png" value={schoolInfo.logo_url} onChange={(e) => {
-                                            setLogoImgError(false);
-                                            setSchoolInfo({ ...schoolInfo, logo_url: e.target.value });
-                                        }}
-                                        />
+                                        <div className="flex items-center gap-3">
+                                            <div className="h-11 w-11 rounded-md bg-muted/40 border border-border flex items-center justify-center overflow-hidden shrink-0">
+                                                {schoolInfo.logo_url && !logoImgError ? (
+                                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                                    <img
+                                                        src={schoolInfo.logo_url}
+                                                        alt="School Logo"
+                                                        className="h-full w-full object-contain p-1"
+                                                        onError={() => setLogoImgError(true)}
+                                                    />
+                                                ) : (
+                                                    <ImageIcon className="h-5 w-5 text-muted-foreground/50" />
+                                                )}
+                                            </div>
+                                            <Input id="logo" placeholder="https://example.com/images/school-logo.png" value={schoolInfo.logo_url} onChange={(e) => {
+                                                setLogoImgError(false);
+                                                setSchoolInfo({ ...schoolInfo, logo_url: e.target.value });
+                                            }}
+                                            />
+                                        </div>
                                         <p className="text-[11px] text-muted-foreground">
                                             Direct image link (PNG or SVG recommended with transparent background).
                                         </p>
-                                    </div>
-
-                                    {/* Academic Session Summary Card */}
-                                    <div className="grid gap-3 sm:grid-cols-2 p-4 rounded-lg bg-muted/40 border border-border/50">
-                                        <div className="space-y-1">
-                                            <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                                                System Clock Year
-                                            </span>
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-sm font-bold font-mono text-foreground">{currentYearStr}</span>
-                                                <Badge variant="outline" className="text-[10px] text-muted-foreground font-semibold">
-                                                    Auto-detected
-                                                </Badge>
-                                            </div>
-                                            <p className="text-[11px] text-muted-foreground">Current calendar year on the server.</p>
-                                        </div>
-
-                                        <div className="space-y-1">
-                                            <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                                                Active Academic Session
-                                            </span>
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-sm font-bold font-mono text-primary">
-                                                    {schoolInfo.current_academic_year || "Not set"}
-                                                </span>
-                                                <Badge variant="secondary" className="text-[10px] font-semibold">
-                                                    Managed by Promotion
-                                                </Badge>
-                                            </div>
-                                            <p className="text-[11px] text-muted-foreground">Updates automatically when executing yearly promotion.</p>
-                                        </div>
                                     </div>
 
                                     <div className="pt-2">
@@ -1180,7 +1097,7 @@ export default function SettingsPage() {
                                     variant={boardEvalMode === "board_standard" ? "default" : "outline"}
                                     className={
                                         boardEvalMode === "board_standard"
-                                            ? "bg-emerald-600 hover:bg-emerald-600 text-white font-bold text-xs px-3 py-1"
+                                            ? "bg-primary text-primary-foreground font-bold text-xs px-3 py-1"
                                             : "text-muted-foreground font-bold text-xs px-3 py-1"
                                     }
                                 >
@@ -1229,13 +1146,13 @@ export default function SettingsPage() {
                                 <div
                                     onClick={() => setBoardEvalMode("board_standard")}
                                     className={`p-4 rounded-lg border cursor-pointer transition-all ${boardEvalMode === "board_standard"
-                                        ? "border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 ring-1 ring-emerald-600/30 shadow-sm"
+                                        ? "border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm"
                                         : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
                                         }`}
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <div className={`p-2 rounded-md ${boardEvalMode === "board_standard" ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>
+                                            <div className={`p-2 rounded-md ${boardEvalMode === "board_standard" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                                                 <GraduationCap className="h-4 w-4" />
                                             </div>
                                             <div>
@@ -1243,7 +1160,7 @@ export default function SettingsPage() {
                                                 <p className="text-[11px] text-muted-foreground">Official SSC &amp; Dakhil Regulations</p>
                                             </div>
                                         </div>
-                                        <Badge variant={boardEvalMode === "board_standard" ? "default" : "outline"} className={boardEvalMode === "board_standard" ? "bg-emerald-600 text-white text-[10px]" : "text-[10px]"}>
+                                        <Badge variant={boardEvalMode === "board_standard" ? "default" : "outline"} className="text-[10px]">
                                             {boardEvalMode === "board_standard" ? "Selected" : "Inactive"}
                                         </Badge>
                                     </div>
@@ -1429,100 +1346,18 @@ export default function SettingsPage() {
                             )}
                         </CardContent>
                     </Card>
-
-                    {/* Setup Center / Quick Navigation Hub */}
-                    <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-3 border-b border-border/40">
-                            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                                <Zap className="h-4 w-4 text-amber-500" />
-                                Operational Setup Hub
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-5">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                                <Link
-                                    href="/administration/routine/settings"
-                                    className="p-4 rounded-lg bg-muted/40 border border-border/50 hover:bg-muted hover:border-primary/30 transition-all group space-y-2 block"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                                            <CalendarDays className="h-4 w-4" />
-                                        </div>
-                                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                                    </div>
-                                    <p className="font-bold text-sm text-foreground">Class Routine Timetable</p>
-                                </Link>
-
-                                <Link
-                                    href="/attendance"
-                                    className="p-4 rounded-lg bg-muted/40 border border-border/50 hover:bg-muted hover:border-primary/30 transition-all group space-y-2 block"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                                            <CalendarCheck className="h-4 w-4" />
-                                        </div>
-                                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                                    </div>
-                                    <p className="font-bold text-sm text-foreground">Attendance System</p>
-                                </Link>
-
-                                <Link
-                                    href="/finance/fee-structure"
-                                    className="p-4 rounded-lg bg-muted/40 border border-border/50 hover:bg-muted hover:border-primary/30 transition-all group space-y-2 block"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="p-2 rounded-lg bg-primary/10 text-primary">
-                                            <Wallet className="h-4 w-4" />
-                                        </div>
-                                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                                    </div>
-                                    <p className="font-bold text-sm text-foreground">Fee Structure Setup</p>
-                                </Link>
-
-                                <Link
-                                    href="/promotion"
-                                    className="p-4 rounded-lg bg-muted/40 border border-border/50 hover:bg-muted hover:border-primary/30 transition-all group space-y-2 block"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                                            <ArrowUpCircle className="h-4 w-4" />
-                                        </div>
-                                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                                    </div>
-                                    <p className="font-bold text-sm text-foreground">Yearly Promotion Hub</p>
-                                </Link>
-
-                                <Link
-                                    href="/administration/teacher-shift"
-                                    className="p-4 rounded-lg bg-muted/40 border border-border/50 hover:bg-muted hover:border-primary/30 transition-all group space-y-2 block"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <div className="p-2 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                                            <UserCog className="h-4 w-4" />
-                                        </div>
-                                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                                    </div>
-                                    <p className="font-bold text-sm text-foreground">Teacher Shifts &amp; Duties</p>
-                                </Link>
-                            </div>
-                        </CardContent>
-                    </Card>
                 </TabsContent>
 
                 {/* ═══════════════════════════════════════════════════════
-                    TAB 3: EXAM DUTIES & RATES
+                    TAB 3: EXAM RATES & DUTIES
                    ═══════════════════════════════════════════════════════ */}
-                <TabsContent value="duty" className="space-y-6 animate-in fade-in-50 duration-200">
+                <TabsContent value="exam_rates" className="space-y-6 animate-in fade-in-50 duration-200">
                     <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-4 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <CardHeader className="pb-4 border-b border-border/40">
                             <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-                                <Coins className="h-5 w-5 text-amber-500" />
+                                <Coins className="h-5 w-5 text-primary" />
                                 Exam Invigilation Duty Remuneration Rate
                             </CardTitle>
-                            <Button onClick={handleSaveExamDutyRate} disabled={savingDutyRate} className=" h-10 px-5 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary/90" >
-                                <Save className="h-4 w-4" />
-                                {savingDutyRate ? "Saving..." : "Save Duty Rate & Guests"}
-                            </Button>
                         </CardHeader>
                         <CardContent className="pt-6 space-y-6">
                             {/* Standard Duty Rate Input */}
@@ -1532,7 +1367,7 @@ export default function SettingsPage() {
                                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">
                                         BDT
                                     </span>
-                                    <Input type="number" min="0" step="10" value={examDutyRate} onChange={(e) => setExamDutyRate(e.target.value)}
+                                    <Input type="number" min="0" step="1" value={examDutyRate} onChange={(e) => setExamDutyRate(e.target.value)}
                                         placeholder="500"
                                         className="pl-12 h-10 bg-card border-border text-sm font-mono font-bold text-right"
                                     />
@@ -1641,14 +1476,16 @@ export default function SettingsPage() {
                                     </Table>
                                 </div>
                             </div>
+
+                            <div className="pt-2">
+                                <Button onClick={handleSaveExamDutyRate} disabled={savingDutyRate} className="h-10 px-5 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary/90">
+                                    <Save className="h-4 w-4" />
+                                    {savingDutyRate ? "Saving..." : "Save Duty Rate & Guests"}
+                                </Button>
+                            </div>
                         </CardContent>
                     </Card>
-                </TabsContent>
 
-                {/* ═══════════════════════════════════════════════════════
-                    TAB 4: SCRIPT EVALUATION & ORAL
-                   ═══════════════════════════════════════════════════════ */}
-                <TabsContent value="evaluation" className="space-y-6 animate-in fade-in-50 duration-200">
                     {/* Oral Remuneration Settings Card */}
                     <Card className="border border-border/70 bg-card rounded-lg">
                         <CardHeader className="pb-4 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1656,7 +1493,7 @@ export default function SettingsPage() {
                                 <BookOpen className="h-5 w-5 text-primary" />
                                 Oral Subjects Remuneration Policy
                             </CardTitle>
-                            <Badge variant={includeOralInBill ? "default" : "outline"} className={includeOralInBill ? "bg-emerald-600 hover:bg-emerald-600 text-white font-bold text-xs px-3 py-1" : "text-muted-foreground font-bold text-xs px-3 py-1"} >
+                            <Badge variant={includeOralInBill ? "default" : "outline"} className="font-bold text-xs px-3 py-1">
                                 {includeOralInBill ? "Oral In Bills: Included (ON)" : "Oral In Bills: Excluded (OFF)"}
                             </Badge>
                         </CardHeader>
@@ -1664,14 +1501,9 @@ export default function SettingsPage() {
                             {/* Toggle Row */}
                             <div className="flex items-center justify-between rounded-lg bg-muted/40 border border-border/50 p-5 gap-4">
                                 <div className="space-y-1 flex-1">
-                                    <div className="flex items-center gap-2">
-                                        <Label className="text-sm font-bold text-foreground">
-                                            Include Oral Subjects in Checking &amp; Recheck Bill
-                                        </Label>
-                                        <Badge variant="outline" className="text-[10px] font-mono font-semibold">
-                                            {includeOralInBill ? "ENABLED" : "DISABLED"}
-                                        </Badge>
-                                    </div>
+                                    <Label className="text-sm font-bold text-foreground">
+                                        Include Oral Subjects in Checking &amp; Recheck Bill
+                                    </Label>
                                     <p className="text-xs text-muted-foreground">
                                         When enabled, oral subjects will be calculated in script checking remuneration vouchers. When disabled, oral subjects are excluded from script counts and payable totals.
                                     </p>
@@ -1696,7 +1528,7 @@ export default function SettingsPage() {
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Button type="button" variant="outline" size="sm" onClick={handleAutoDetectOralSubjects} className="h-8 px-3 text-xs gap-1.5 shadow-none border-border" >
-                                            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                                            <Sparkles className="h-3.5 w-3.5 text-primary" />
                                             Auto-Detect
                                         </Button>
                                         <Button type="button" variant="ghost" size="sm" onClick={handleClearOralSubjects} disabled={oralSubjectNames.length === 0} className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive shadow-none" >
@@ -1758,22 +1590,18 @@ export default function SettingsPage() {
 
                     {/* Class-Wise Paper Checking & Rechecking Rates */}
                     <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-4 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <CardHeader className="pb-4 border-b border-border/40">
                             <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
                                 <Coins className="h-5 w-5 text-primary" />
                                 Class-Wise Script Evaluation &amp; Rechecking Rates
                             </CardTitle>
-                            <Button size="sm" onClick={handleSaveClassRates} disabled={savingClassRates} className=" h-10 px-5 text-xs bg-primary text-primary-foreground shadow-none hover:bg-primary/90" >
-                                <Save className="h-4 w-4 mr-1.5" />
-                                {savingClassRates ? "Saving..." : "Save Class Rates"}
-                            </Button>
                         </CardHeader>
                         <CardContent className="pt-6 space-y-5">
                             {/* Batch Rate Applicator Toolbar */}
                             <div className="p-4 rounded-lg bg-muted/40 border border-border/60 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                                 <div className="space-y-0.5">
                                     <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                                        <Zap className="h-3.5 w-3.5 text-amber-500" />
+                                        <Zap className="h-3.5 w-3.5 text-primary" />
                                         Batch Rate Applicator
                                     </p>
                                     <p className="text-[11px] text-muted-foreground">Quickly set uniform rates across all classes at once.</p>
@@ -1785,8 +1613,8 @@ export default function SettingsPage() {
                                             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-bold">
                                                 BDT
                                             </span>
-                                            <Input type="number" min="0" step="0.5" placeholder="Main" value={batchMainRate} onChange={(e) => setBatchMainRate(e.target.value)}
-                                                className="pl-10 h-8 text-xs bg-card border-border font-mono font-bold"
+                                            <Input type="number" min="0" step="0.01" placeholder="Main" value={batchMainRate} onChange={(e) => setBatchMainRate(e.target.value)}
+                                                className="pl-11 h-8 text-xs bg-card border-border font-mono font-bold"
                                             />
                                         </div>
                                         <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchMainRate} className="h-8 px-2.5 text-xs border-border shadow-none" >
@@ -1799,8 +1627,8 @@ export default function SettingsPage() {
                                             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-primary font-bold">
                                                 BDT
                                             </span>
-                                            <Input type="number" min="0" step="0.5" placeholder="Recheck" value={batchRecheckRate} onChange={(e) => setBatchRecheckRate(e.target.value)}
-                                                className="pl-10 h-8 text-xs bg-card border-border font-mono font-bold text-primary"
+                                            <Input type="number" min="0" step="0.01" placeholder="Recheck" value={batchRecheckRate} onChange={(e) => setBatchRecheckRate(e.target.value)}
+                                                className="pl-11 h-8 text-xs bg-card border-border font-mono font-bold text-primary"
                                             />
                                         </div>
                                         <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchRecheckRate} className="h-8 px-2.5 text-xs border-border shadow-none" >
@@ -1824,9 +1652,6 @@ export default function SettingsPage() {
                                         >
                                             <div className="flex items-center justify-between border-b border-border/50 pb-2">
                                                 <Label className="text-xs font-bold text-foreground truncate">{cls.name}</Label>
-                                                <Badge variant="secondary" className="text-[10px] font-mono">
-                                                    Grade #{cls.numeric_value ?? "—"}
-                                                </Badge>
                                             </div>
                                             <div className="grid grid-cols-2 gap-2.5">
                                                 <div className="space-y-1">
@@ -1837,10 +1662,10 @@ export default function SettingsPage() {
                                                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[10px]">
                                                             BDT
                                                         </span>
-                                                        <Input type="number" min="0" step="0.5" value={classRates[cls.id] ?? "0"} onChange={(e) =>
+                                                        <Input type="number" min="0" step="0.01" value={classRates[cls.id] ?? "0"} onChange={(e) =>
                                                             setClassRates((prev) => ({ ...prev, [cls.id]: e.target.value }))
                                                         }
-                                                            className="pl-8 h-8 bg-muted/30 border-border text-xs font-mono font-bold text-right"
+                                                            className="pl-11 h-8 bg-muted/30 border-border text-xs font-mono font-bold text-right"
                                                         />
                                                     </div>
                                                 </div>
@@ -1852,10 +1677,10 @@ export default function SettingsPage() {
                                                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-primary/70 font-bold text-[10px]">
                                                             BDT
                                                         </span>
-                                                        <Input type="number" min="0" step="0.5" value={classRecheckRates[cls.id] ?? "0"} onChange={(e) =>
+                                                        <Input type="number" min="0" step="0.01" value={classRecheckRates[cls.id] ?? "0"} onChange={(e) =>
                                                             setClassRecheckRates((prev) => ({ ...prev, [cls.id]: e.target.value }))
                                                         }
-                                                            className="pl-10 h-8 bg-muted/30 border-border text-xs font-mono font-bold text-right text-primary"
+                                                            className="pl-11 h-8 bg-muted/30 border-border text-xs font-mono font-bold text-right text-primary"
                                                         />
                                                     </div>
                                                 </div>
@@ -1876,7 +1701,7 @@ export default function SettingsPage() {
                 </TabsContent>
 
                 {/* ═══════════════════════════════════════════════════════
-                    TAB 5: ACCESS & SECURITY
+                    TAB 4: ACCESS & SECURITY
                    ═══════════════════════════════════════════════════════ */}
                 <TabsContent value="security" className="space-y-6 animate-in fade-in-50 duration-200">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1884,7 +1709,7 @@ export default function SettingsPage() {
                         {role === "super_admin" && (
                             <Card className="border border-border/70 bg-card rounded-lg">
                                 <CardHeader className="pb-3 border-b border-border/40">
-                                    <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 w-fit mb-2">
+                                    <div className="p-2.5 rounded-lg bg-primary/10 text-primary w-fit mb-2">
                                         <Users className="h-5 w-5" />
                                     </div>
                                     <CardTitle className="text-base font-bold text-foreground">
@@ -1893,13 +1718,13 @@ export default function SettingsPage() {
                                 </CardHeader>
                                 <CardContent className="pt-5 space-y-4">
                                     <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-2 text-xs">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-muted-foreground font-medium">Supported Roles:</span>
-                                            <span className="font-semibold text-foreground">Super Admin, Admin, Controller, Teacher, Accountant</span>
+                                        <div className="flex justify-between items-center gap-4">
+                                            <span className="text-muted-foreground font-medium shrink-0">Supported Roles:</span>
+                                            <span className="font-semibold text-foreground text-right">{Object.values(ROLE_LABELS_EN).join(", ")}</span>
                                         </div>
                                         <div className="flex justify-between items-center">
                                             <span className="text-muted-foreground font-medium">Class Teacher Linking:</span>
-                                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">Class &amp; Section Assignment</span>
+                                            <span className="font-semibold text-foreground">Class &amp; Section Assignment</span>
                                         </div>
                                     </div>
                                     <Button asChild className="w-full h-10 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none">
@@ -1914,7 +1739,7 @@ export default function SettingsPage() {
                         {/* Permissions Matrix Card */}
                         <Card className="border border-border/70 bg-card rounded-lg">
                             <CardHeader className="pb-3 border-b border-border/40">
-                                <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 w-fit mb-2">
+                                <div className="p-2.5 rounded-lg bg-primary/10 text-primary w-fit mb-2">
                                     <Shield className="h-5 w-5" />
                                 </div>
                                 <CardTitle className="text-base font-bold text-foreground">
@@ -1925,11 +1750,11 @@ export default function SettingsPage() {
                                 <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-2 text-xs">
                                     <div className="flex justify-between items-center">
                                         <span className="text-muted-foreground font-medium">RBAC Status:</span>
-                                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">Strict Server &amp; Client Enforced</span>
+                                        <span className="font-semibold text-foreground">Strict Server &amp; Client Enforced</span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-muted-foreground font-medium">Access Control:</span>
-                                        <span className="font-semibold text-foreground">10 Module Access Policies</span>
+                                        <span className="font-semibold text-foreground">{CANONICAL_PERMISSION_MATRIX.length} Module Access Policies</span>
                                     </div>
                                 </div>
                                 <Button asChild variant="outline" className="w-full h-10 text-xs border-border gap-1.5 shadow-none">
@@ -1940,47 +1765,6 @@ export default function SettingsPage() {
                             </CardContent>
                         </Card>
                     </div>
-
-                    {/* System & Database Health */}
-                    <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-3 border-b border-border/40">
-                            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                                System Diagnostics &amp; Environment
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-5">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-1">
-                                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                                        Database Engine
-                                    </span>
-                                    <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                                        Supabase PostgreSQL
-                                    </p>
-                                </div>
-
-                                <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-1">
-                                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                                        Active Framework
-                                    </span>
-                                    <p className="text-xs font-bold font-mono text-foreground">
-                                        Next.js App Router (Turbopack)
-                                    </p>
-                                </div>
-
-                                <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-1">
-                                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                                        Security Enforcement
-                                    </span>
-                                    <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                                        Row Level Security (RLS) Active
-                                    </p>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
                 </TabsContent>
             </Tabs>
         </div>

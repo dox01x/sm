@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sanitizeApiError } from "@/lib/api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
 import { assertValidTransition } from "@/lib/payment/state-machine";
 import {
@@ -27,6 +28,19 @@ export async function POST(request: Request) {
   const supabase = createAdminClient();
 
   try {
+    const ip = extractClientIp(request.headers);
+    const rateLimit = await checkDistributedRateLimit({
+      key: `payment_webhook:ip:${ip}`,
+      maxAttempts: 60,
+      windowSeconds: 60,
+    });
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many webhook requests" },
+        { status: 429, headers: { "Retry-After": String(rateLimit.retryAfter || 60) } }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const gatewayParam = (searchParams.get("gateway") || "").toLowerCase().trim();
     const signatureHeader =
@@ -142,10 +156,10 @@ export async function POST(request: Request) {
       });
     }
 
-    // 3. Record Webhook Event (insert-first dedup: rely on PK conflict to detect replays)
-    const { error: eventUpsertErr } = await supabase
+    // 3. Record Webhook Event (insert-first dedup: rely on PK/unique conflict to detect replays)
+    const { error: eventInsertErr } = await supabase
       .from("payment_webhook_events")
-      .upsert({
+      .insert({
         gateway: gatewayParam,
         event_id: eventId,
         event_type: valResult.event_type || "PAYMENT_EVENT",
@@ -154,16 +168,21 @@ export async function POST(request: Request) {
         processed: false,
       });
 
-    if (eventUpsertErr) {
-      // Concurrent delivery of the same event lost the race — treat as duplicate.
-      console.warn(
-        "[Webhook] Event record conflict (likely concurrent replay):",
-        eventUpsertErr.message
+    if (eventInsertErr) {
+      if (eventInsertErr.code === "23505" || eventInsertErr.message?.toLowerCase().includes("duplicate")) {
+        console.warn(
+          "[Webhook] Event record conflict (concurrent replay):",
+          eventInsertErr.message
+        );
+        return NextResponse.json({
+          success: true,
+          message: "Event already processed (idempotent)",
+        });
+      }
+      return NextResponse.json(
+        { success: false, error: "Failed to persist webhook event" },
+        { status: 500 }
       );
-      return NextResponse.json({
-        success: true,
-        message: "Event already processed (idempotent)",
-      });
     }
 
     // 4. Fetch Payment Order using exclusively the authoritative gateway order_id

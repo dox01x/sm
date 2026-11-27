@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -449,7 +449,7 @@ export function InteractiveAuthShell({
           )}
         >
           {mode === "staff" && (
-            <motion.span
+            <m.span
               layoutId="auth-mode-pill"
               transition={
                 prefersReduced
@@ -482,7 +482,7 @@ export function InteractiveAuthShell({
           )}
         >
           {mode === "portal" && (
-            <motion.span
+            <m.span
               layoutId="auth-mode-pill"
               transition={
                 prefersReduced
@@ -503,7 +503,7 @@ export function InteractiveAuthShell({
 
       <AnimatePresence mode="wait" initial={false}>
         {mode === "staff" ? (
-          <motion.div
+          <m.div
             key="staff-panel"
             id="staff-auth-panel"
             role="tabpanel"
@@ -688,9 +688,9 @@ export function InteractiveAuthShell({
               )}
               <span>Continue with Google</span>
             </Button>
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="portal-panel"
             id="portal-auth-panel"
             role="tabpanel"
@@ -846,7 +846,7 @@ export function InteractiveAuthShell({
                 </Button>
               </div>
             </form>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </AuthSplitLayout>

@@ -367,3 +367,36 @@ export async function withFinanceLock<T>(key: string, fn: () => Promise<T>): Pro
     }
   }
 }
+
+const FEE_TYPE_LABELS: Record<string, string> = {
+  tuition: 'Tuition Fee',
+  session: 'Session Fee',
+  mct_exam: 'MCT Exam Fee',
+  semester_exam: 'Semester Exam Fee',
+  hostel: 'Hostel Fee',
+  transport: 'Transport Fee',
+  boarding: 'Boarding Fee',
+  exam: 'Exam Fee',
+  sports: 'Sports Fee',
+  admission: 'Admission Fee',
+  id_card: 'ID Card Fee',
+  library: 'Library Fee',
+  lab: 'Lab Fee',
+};
+
+/**
+ * Formats a fee type (and optional custom description for `other`) into a clean display label
+ * without duplicating the word "Fee".
+ */
+export function formatFeeLabel(feeType: string, description?: string | null): string {
+  const normalized = (feeType || '').toLowerCase().trim();
+  const custom = (description || '').trim();
+  if (normalized === 'other' && custom) {
+    return /\bfee$/i.test(custom) ? custom : `${custom} Fee`;
+  }
+  if (FEE_TYPE_LABELS[normalized]) {
+    return FEE_TYPE_LABELS[normalized];
+  }
+  const base = normalized.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim() || 'Other';
+  return /\bfee$/i.test(base) ? base : `${base} Fee`;
+}

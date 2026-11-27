@@ -12,6 +12,9 @@ import {
   ClipboardList,
   Megaphone,
   Briefcase,
+  Calculator,
+  AlertTriangle,
+  Grid2x2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GlobalSearchHit } from "@/lib/global-search-types";
@@ -86,7 +89,7 @@ const QUICK_ACTION_DEFS: QuickActionDef[] = [
     label: "Enroll New Student",
     icon: <GraduationCap className="h-4 w-4" />,
     description: "Admit a new student to academic roster",
-    href: "/students",
+    href: "/students?action=new",
   },
   {
     id: "quick-attendance",
@@ -108,6 +111,27 @@ const QUICK_ACTION_DEFS: QuickActionDef[] = [
     icon: <School className="h-4 w-4" />,
     description: "Enter subject marks and evaluate grades",
     href: "/marks",
+  },
+  {
+    id: "quick-closing",
+    label: "Daily Cash Closing",
+    icon: <Calculator className="h-4 w-4" />,
+    description: "Reconcile daily cash drawer and net collections",
+    href: "/finance/daily-closing",
+  },
+  {
+    id: "quick-overdue",
+    label: "Overdue Tuition Reminders",
+    icon: <AlertTriangle className="h-4 w-4" />,
+    description: "Inspect unpaid students and send SMS reminders",
+    href: "/finance/tuition/overdue",
+  },
+  {
+    id: "quick-seat-plan",
+    label: "Exam Seat Plan (2D/3D)",
+    icon: <Grid2x2 className="h-4 w-4" />,
+    description: "Open interactive 2D/3D seat allocator and print sheet",
+    href: "/exams?tab=seatPlan",
   },
 ];
 
