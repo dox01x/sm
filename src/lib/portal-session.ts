@@ -117,16 +117,15 @@ function isMissingPortalVersionColumnError(err: { code?: string; message?: strin
   );
 }
 
-/**
- * Migration-safe lookup of `students.portal_token_version`.
- * Returns the integer version when the column exists, or `null` if the migration
- * adding `portal_token_version` has not been applied yet (so portal routes never
- * crash with HTTP 500 on pre-migration databases).
- */
-export async function resolveStudentPortalTokenVersion(
+type PortalTokenVersionLookup =
+  | { status: "ok"; version: number }
+  | { status: "unmigrated_or_missing" }
+  | { status: "error" };
+
+async function lookupStudentPortalTokenVersion(
   supabase: SupabaseClient<Database>,
   studentId: string
-): Promise<number | null> {
+): Promise<PortalTokenVersionLookup> {
   try {
     const { data, error } = await (supabase as unknown as {
       from: (t: string) => {
@@ -147,29 +146,50 @@ export async function resolveStudentPortalTokenVersion(
 
     if (error) {
       if (isMissingPortalVersionColumnError(error)) {
-        return null;
+        return { status: "unmigrated_or_missing" };
       }
-      return null;
+      return { status: "error" };
     }
 
     const raw = data?.portal_token_version;
-    if (raw === undefined || raw === null) return null;
+    if (raw === undefined || raw === null) {
+      return { status: "unmigrated_or_missing" };
+    }
     const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+    return {
+      status: "ok",
+      version: Number.isFinite(parsed) && parsed >= 1 ? parsed : 1,
+    };
   } catch {
-    return null;
+    return { status: "error" };
   }
 }
 
 /**
+ * Migration-safe lookup of `students.portal_token_version`.
+ * Returns the integer version when the column exists, or `null` if the migration
+ * adding `portal_token_version` has not been applied yet (so portal routes never
+ * crash with HTTP 500 on pre-migration databases).
+ */
+export async function resolveStudentPortalTokenVersion(
+  supabase: SupabaseClient<Database>,
+  studentId: string
+): Promise<number | null> {
+  const result = await lookupStudentPortalTokenVersion(supabase, studentId);
+  return result.status === "ok" ? result.version : null;
+}
+
+/**
  * Checks whether a decoded portal session's `tokenVersion` still matches the student's
- * current `portal_token_version` in Postgres (fails open only when the column does not exist yet).
+ * current `portal_token_version` in Postgres. Fails open ONLY when the column does not
+ * exist yet on pre-migration databases; fails closed on DB/query errors or version mismatch.
  */
 export async function isPortalSessionVersionValid(
   supabase: SupabaseClient<Database>,
   session: { studentId: string; tokenVersion: number }
 ): Promise<boolean> {
-  const dbVersion = await resolveStudentPortalTokenVersion(supabase, session.studentId);
-  if (dbVersion === null) return true;
-  return session.tokenVersion === dbVersion;
+  const result = await lookupStudentPortalTokenVersion(supabase, session.studentId);
+  if (result.status === "error") return false;
+  if (result.status === "unmigrated_or_missing") return true;
+  return session.tokenVersion === result.version;
 }

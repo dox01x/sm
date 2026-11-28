@@ -1,4 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { normalizePhoneNumber } from "@/lib/portal-utils";
 import type { Database } from "@/lib/database.types";
 import type {
   SaveStudentInput,
@@ -127,14 +129,23 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
 
   if (error) throw error;
 
-  // Revoke existing portal sessions if guardian phone changed (migration-safe).
+  // Revoke existing portal sessions if normalized guardian phone changed (migration-safe).
+  const prevNormPhone = normalizePhoneNumber(previousPhone);
+  const nextNormPhone = normalizePhoneNumber(dbPayload.phone);
   if (
     input.phone !== undefined &&
     previousPhone !== undefined &&
-    (previousPhone || "").trim() !== (dbPayload.phone || "").trim()
+    prevNormPhone !== nextNormPhone
   ) {
     try {
-      const { data: verRow, error: verReadErr } = await (supabase as unknown as {
+      let versionClient: unknown = supabase;
+      try {
+        versionClient = createAdminClient();
+      } catch {
+        versionClient = supabase;
+      }
+
+      const typedVersionClient = versionClient as {
         from: (t: string) => {
           select: (c: string) => {
             eq: (col: string, val: string) => {
@@ -148,7 +159,9 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
             eq: (col: string, val: string) => Promise<{ error: unknown }>;
           };
         };
-      })
+      };
+
+      const { data: verRow, error: verReadErr } = await typedVersionClient
         .from("students")
         .select("portal_token_version")
         .eq("id", id)
@@ -156,13 +169,7 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
 
       if (!verReadErr && verRow && verRow.portal_token_version !== undefined) {
         const nextVersion = (Number(verRow.portal_token_version) || 1) + 1;
-        await (supabase as unknown as {
-          from: (t: string) => {
-            update: (vals: Record<string, unknown>) => {
-              eq: (col: string, val: string) => Promise<{ error: unknown }>;
-            };
-          };
-        })
+        await typedVersionClient
           .from("students")
           .update({ portal_token_version: nextVersion })
           .eq("id", id);
@@ -271,29 +278,33 @@ export async function importSheetStudents(input: {
 
     if (existingErr) throw new Error("Failed to load existing student groups");
 
+    const normRollKey = (r: string) => String(r || "").trim().replace(/^0+/, "") || "0";
     const existingGroups = new Map(
-      (existingStudents ?? []).map((s) => [s.roll, s.group_name]),
+      (existingStudents ?? []).map((s) => [normRollKey(s.roll), s.group_name]),
     );
 
-    const toUpsert: StudentInsert[] = rows.map((r) => ({
-      class_id: classId,
-      section_id: sectionId,
-      roll: r.roll,
-      name: r.name,
-      gender: "",
-      father_name: "",
-      mother_name: "",
-      date_of_birth: "",
-      phone: "",
-      address: "",
-      blood_group: "",
-      group_name: r.group_name ?? existingGroups.get(r.roll) ?? null,
-    }));
+    // Deduplicate sheet rows by roll and omit optional profile/guardian columns so
+    // Postgres ON CONFLICT DO UPDATE never wipes existing phone, parents, DOB, or address.
+    const dedupedByRoll = new Map<string, StudentInsert>();
+    for (const r of rows) {
+      const cleanRoll = String(r.roll || "").trim();
+      if (!cleanRoll) continue;
+      dedupedByRoll.set(normRollKey(cleanRoll), {
+        class_id: classId,
+        section_id: sectionId,
+        roll: cleanRoll,
+        name: r.name,
+        group_name: r.group_name ?? existingGroups.get(normRollKey(cleanRoll)) ?? null,
+      });
+    }
+    const toUpsert = Array.from(dedupedByRoll.values());
 
-    const { error } = await supabase
-      .from("students")
-      .upsert(toUpsert, { onConflict: "class_id,section_id,roll" });
-    if (error) throw new Error("Database upsert failed");
+    if (toUpsert.length > 0) {
+      const { error } = await supabase
+        .from("students")
+        .upsert(toUpsert, { onConflict: "class_id,section_id,roll" });
+      if (error) throw new Error("Database upsert failed");
+    }
   }
 
   if (persistConfig) {

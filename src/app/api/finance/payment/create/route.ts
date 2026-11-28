@@ -50,6 +50,7 @@ interface InitiationResponseData {
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
   let authContext: (AuthContext & { role: string }) | null = null;
+  let lockClient: SupabaseClient<Database> | null = null;
 
   try {
     const ip = extractClientIp(request.headers);
@@ -97,10 +98,12 @@ export async function POST(request: Request) {
         return revokedRes;
       }
       user = { id: verifiedPortalSession.studentId };
+      lockClient = supabase;
     } else {
       authContext = staffAuth;
       user = staffAuth.user;
       supabase = staffAuth.supabase;
+      lockClient = supabase;
     }
 
     idempotencyKey = request.headers.get("Idempotency-Key") || null;
@@ -512,8 +515,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json(responsePayload);
   } catch (error: unknown) {
-    if (idempotencyKey && authContext?.supabase) {
-      await releaseIdempotencyLock(authContext.supabase, idempotencyKey);
+    const releaseClient = lockClient ?? authContext?.supabase ?? null;
+    if (idempotencyKey && releaseClient) {
+      await releaseIdempotencyLock(releaseClient, idempotencyKey);
     }
     return NextResponse.json(
       { success: false, error: sanitizeApiError(error, "Internal server error") },

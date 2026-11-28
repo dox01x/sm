@@ -37,6 +37,8 @@ interface PortalStudent {
   id: string;
   class_id: string;
   section_id: string | null;
+  residence_type?: string | null;
+  uses_transport?: boolean | null;
   classes: { id: string; name: string } | null;
   sections: { id: string; name: string } | null;
   [key: string]: unknown;
@@ -298,9 +300,19 @@ export async function GET(request: NextRequest) {
     >();
     for (const rec of attendanceRecords) {
       if (!rec.att_date) continue;
-      const d = new Date(rec.att_date);
-      const mNum = d.getMonth() + 1;
-      const yNum = d.getFullYear();
+      const isoMatch = /^(\d{4})-(\d{2})/.exec(rec.att_date.trim());
+      let yNum: number;
+      let mNum: number;
+      if (isoMatch) {
+        yNum = Number(isoMatch[1]);
+        mNum = Number(isoMatch[2]);
+      } else {
+        const d = new Date(rec.att_date);
+        if (Number.isNaN(d.getTime())) continue;
+        yNum = d.getUTCFullYear();
+        mNum = d.getUTCMonth() + 1;
+      }
+      if (!yNum || mNum < 1 || mNum > 12) continue;
       const key = `${yNum}-${String(mNum).padStart(2, "0")}`;
       const entry = monthlyAttMap.get(key) || {
         monthName: getMonthName(mNum),
@@ -356,10 +368,24 @@ export async function GET(request: NextRequest) {
     const feeStructures = (
       yearMatchedFees.length > 0 ? yearMatchedFees : matchedFees
     ) as PortalFeeStructureRow[];
-    const tuitionFeeRow = feeStructures.find(
-      (f) => (f.fee_type || "").toLowerCase().trim() === "tuition"
+
+    const isResidentialStudent = student.residence_type === "residential";
+    const usesStudentTransport = Boolean(student.uses_transport);
+    const isApplicableStudentMonthlyFee = (rawFeeType?: string | null): boolean => {
+      const norm = (rawFeeType || "").toLowerCase().trim();
+      if (norm === "tuition" || norm === "tuition fee") return true;
+      if (norm === "hostel" || norm === "boarding") return isResidentialStudent;
+      if (norm === "transport") return usesStudentTransport;
+      return false;
+    };
+
+    const monthlyTuitionRate = roundCurrency(
+      feeStructures
+        .filter((f) => isApplicableStudentMonthlyFee(f.fee_type))
+        .reduce((sum, f) => sum + Number(f.amount || 0), 0)
     );
-    const monthlyTuitionRate = Number(tuitionFeeRow?.amount || 0);
+    const effectiveCurrentMonth =
+      academicYearNum < bdYearNum ? 12 : academicYearNum > bdYearNum ? 0 : currentMonthNum;
 
     const paymentSummary = computeStudentPaymentSummary(
       validPayments,
@@ -397,11 +423,11 @@ export async function GET(request: NextRequest) {
         paid = part.paid;
         remaining = part.remaining;
         status = "partial";
-      } else if (m < currentMonthNum) {
+      } else if (m < effectiveCurrentMonth) {
         paid = 0;
         remaining = monthlyTuitionRate;
         status = monthlyTuitionRate > 0 ? "overdue" : "paid";
-      } else if (m === currentMonthNum) {
+      } else if (m === effectiveCurrentMonth) {
         paid = 0;
         remaining = monthlyTuitionRate;
         status = monthlyTuitionRate > 0 ? "due" : "paid";
@@ -411,7 +437,7 @@ export async function GET(request: NextRequest) {
         status = "upcoming";
       }
 
-      if (m <= currentMonthNum) {
+      if (m <= effectiveCurrentMonth) {
         totalMonthlyScheduledDue = roundCurrency(totalMonthlyScheduledDue + monthlyTuitionRate);
       }
       totalMonthlyPaid = roundCurrency(totalMonthlyPaid + paid);
