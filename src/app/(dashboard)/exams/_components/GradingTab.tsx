@@ -60,12 +60,13 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
     });
     const [formError, setFormError] = useState<string>("");
     const [submitting, setSubmitting] = useState(false);
+    const [confirmLoading, setConfirmLoading] = useState(false);
 
     const [confirmState, setConfirmState] = useState<{
         open: boolean;
         title: string;
         description: string;
-        onConfirm: () => void;
+        onConfirm: () => Promise<void> | void;
     }>({ open: false, title: "", description: "", onConfirm: () => { } });
 
     const dedupedGradingRules = useMemo(() => {
@@ -182,15 +183,27 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
             title: `Delete Grade "${rule.grade}" (${rule.marks_category} Marks)?`,
             description: `This will remove the [${rule.min_marks} - ${rule.max_marks}] mark range rule from calculations.`,
             onConfirm: async () => {
+                setConfirmLoading(true);
                 try {
-                    const { error } = await supabase.from("grading_rules").delete().eq("id", rule.id);
+                    const targetGrade = rule.grade.trim().toUpperCase();
+                    const matchingIds = gradingRules
+                        .filter(
+                            (r) =>
+                                r.marks_category === rule.marks_category &&
+                                r.grade.trim().toUpperCase() === targetGrade
+                        )
+                        .map((r) => r.id);
+                    const idsToDelete = matchingIds.length > 0 ? matchingIds : [rule.id];
+                    const { error } = await supabase.from("grading_rules").delete().in("id", idsToDelete);
                     if (error) throw error;
                     toast.success("Grading rule deleted");
+                    setConfirmState((prev) => ({ ...prev, open: false }));
                     onRefresh();
                 } catch (err: unknown) {
                     toast.error(err instanceof Error ? err.message : "Failed to delete grading rule");
+                } finally {
+                    setConfirmLoading(false);
                 }
-                setConfirmState((prev) => ({ ...prev, open: false }));
             },
         });
     };
@@ -202,17 +215,30 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
             description:
                 "All custom grading rules will be replaced with standard 100, 75, 50, and 25-mark NCTB scale rules (A+: 80-100%, A: 70-79%, A-: 60-69%, B: 50-59%, C: 40-49%, D: 33-39%, F: <33%).",
             onConfirm: async () => {
+                setConfirmLoading(true);
                 try {
-                    const { error: deleteErr } = await supabase.from("grading_rules").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-                    if (deleteErr) throw deleteErr;
+                    // Snapshot existing rule IDs first, insert defaults BEFORE deleting old rows
+                    // so a network/RLS failure during insert never wipes out existing grading rules.
+                    const previousIds = gradingRules.map((r) => r.id);
                     const { error: insertErr } = await supabase.from("grading_rules").insert(ALL_DEFAULT_GRADING);
                     if (insertErr) throw insertErr;
+
+                    if (previousIds.length > 0) {
+                        const { error: deleteErr } = await supabase
+                            .from("grading_rules")
+                            .delete()
+                            .in("id", previousIds);
+                        if (deleteErr) throw deleteErr;
+                    }
+
                     toast.success("Grading rules reset to NCTB defaults successfully");
+                    setConfirmState((prev) => ({ ...prev, open: false }));
                     onRefresh();
                 } catch (err: unknown) {
                     toast.error(err instanceof Error ? err.message : "Failed to reset grading rules");
+                } finally {
+                    setConfirmLoading(false);
                 }
-                setConfirmState((prev) => ({ ...prev, open: false }));
             },
         });
     };
@@ -516,11 +542,14 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
             {/* Confirm Dialog */}
             <ConfirmDialog
                 open={confirmState.open}
-                onOpenChange={(open) => setConfirmState((prev) => ({ ...prev, open }))}
+                onOpenChange={(open) => {
+                    if (!confirmLoading) setConfirmState((prev) => ({ ...prev, open }));
+                }}
                 title={confirmState.title}
                 description={confirmState.description}
                 confirmLabel="Proceed"
                 variant="destructive"
+                loading={confirmLoading}
                 onConfirm={confirmState.onConfirm}
             />
         </div>

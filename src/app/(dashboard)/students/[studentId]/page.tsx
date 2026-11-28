@@ -46,12 +46,24 @@ import { getCachedExams, getCachedSchoolInfo } from "@/lib/cache/master-data-cac
 import type { Exam, SchoolInfo } from "@/lib/database.types";
 import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
 import { issueCertificateSerial } from "@/lib/certificates";
+import { matchesClassName } from "@/lib/class-normalization";
+import {
+  computeStudentPaymentSummary,
+  isMonthlyFee,
+  type PaymentRecord,
+} from "@/lib/finance/due-calculator";
+import {
+  formatCurrency,
+  getBangladeshLocalDateString,
+  isPaymentVoid,
+  roundCurrency,
+} from "@/lib/finance-utils";
+import { useUserRole } from "@/lib/hooks/use-user-role";
 import { formatDate } from "@/lib/utils";
-import { formatCurrency, isPaymentVoid } from "@/lib/finance-utils";
 import type { Student } from "@/types/student";
 import { toast } from "sonner";
 
-interface StudentPaymentRow {
+interface StudentPaymentRow extends PaymentRecord {
   id: string;
   receipt_number: string;
   amount_due: number;
@@ -74,6 +86,7 @@ interface StudentMarkRow {
 }
 
 interface FeeStructureRow {
+  class_name?: string;
   fee_type: string;
   amount: number;
 }
@@ -84,6 +97,7 @@ export default function StudentDetailPage({
   params: Promise<{ studentId: string }>;
 }) {
   const { studentId } = use(params);
+  const { role, loading: roleLoading, hasClassAccess } = useUserRole();
   const [student, setStudent] = useState<Student | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +150,7 @@ export default function StudentDetailPage({
           const [{ data: p }, { data: m }, feeRes] = await Promise.all([
             supabase
               .from("tuition_payments")
-              .select("id, receipt_number, amount_due, amount_paid, discount, fine, payment_date, fee_type, status, void_reason, note")
+              .select("id, receipt_number, year, month, fee_details, amount_due, amount_paid, discount, fine, payment_date, fee_type, status, void_reason, note")
               .eq("student_id", studentId)
               .order("payment_date", { ascending: false }),
             supabase
@@ -147,17 +161,25 @@ export default function StudentDetailPage({
             className
               ? supabase
                   .from("fee_structure")
-                  .select("fee_type, amount")
-                  .eq("class_name", className)
+                  .select("class_name, fee_type, amount")
                   .eq("academic_year", activeYear)
                   .eq("is_active", true)
               : Promise.resolve({ data: [] as FeeStructureRow[] }),
           ]);
 
           if (cancelled) return;
+          const allActiveFees = (feeRes.data || []) as FeeStructureRow[];
+          const exactClassFees = allActiveFees.filter(
+            (f) => (f.class_name || "").trim().toLowerCase() === className.trim().toLowerCase()
+          );
+          const matchedClassFees =
+            exactClassFees.length > 0
+              ? exactClassFees
+              : allActiveFees.filter((f) => matchesClassName(f.class_name, className));
+
           setPayments((p || []) as StudentPaymentRow[]);
           setMarks((m || []) as unknown as StudentMarkRow[]);
-          setFeeStructures((feeRes.data || []) as FeeStructureRow[]);
+          setFeeStructures(matchedClassFees);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -171,26 +193,87 @@ export default function StudentDetailPage({
 
   const pendingDue = useMemo(() => {
     const activePayments = payments.filter((p) => !isPaymentVoid(p));
-    const totalPaid = activePayments.reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
-    const totalDiscount = activePayments.reduce((sum, p) => sum + Number(p.discount || 0), 0);
-    const totalFine = activePayments.reduce((sum, p) => sum + Number(p.fine || 0), 0);
+    const bdToday = getBangladeshLocalDateString();
+    const [bdYearStr, bdMonthStr] = bdToday.split("-");
+    const bdYearNum = parseInt(bdYearStr, 10);
+    const currentMonthNum = parseInt(bdMonthStr, 10);
+    const academicYearNum =
+      parseInt(schoolInfo?.current_academic_year || bdYearStr, 10) || bdYearNum;
+    const effectiveCurrentMonth =
+      academicYearNum < bdYearNum ? 12 : academicYearNum > bdYearNum ? 0 : currentMonthNum;
 
-    let annualAssigned = 0;
-    feeStructures.forEach((fs) => {
-      const fType = (fs.fee_type || "").toLowerCase().trim();
-      const isMonthly = ["tuition", "tuition fee", "hostel", "transport", "boarding"].includes(fType);
-      annualAssigned += Number(fs.amount || 0) * (isMonthly ? 12 : 1);
-    });
+    const isResidential = student?.residence_type === "residential";
+    const usesTransport = Boolean(student?.uses_transport);
 
-    const netPayableYear = Math.max(0, annualAssigned + totalFine - totalDiscount);
-    return Math.max(0, netPayableYear - totalPaid);
-  }, [payments, feeStructures]);
+    const monthlyRate = roundCurrency(
+      feeStructures.reduce((sum, fs) => {
+        const fType = (fs.fee_type || "").toLowerCase().trim();
+        if (fType === "tuition" || fType === "tuition fee") {
+          return sum + Number(fs.amount || 0);
+        }
+        if ((fType === "hostel" || fType === "boarding") && isResidential) {
+          return sum + Number(fs.amount || 0);
+        }
+        if (fType === "transport" && usesTransport) {
+          return sum + Number(fs.amount || 0);
+        }
+        return sum;
+      }, 0)
+    );
 
-  if (loading) {
+    const summary = computeStudentPaymentSummary(activePayments, monthlyRate, academicYearNum);
+
+    let monthlyDueToDate = 0;
+    let monthlyPaidToDate = 0;
+    for (let m = 1; m <= effectiveCurrentMonth; m++) {
+      monthlyDueToDate = roundCurrency(monthlyDueToDate + monthlyRate);
+      if (summary.paidMonths.includes(m)) {
+        monthlyPaidToDate = roundCurrency(monthlyPaidToDate + monthlyRate);
+      } else if (summary.partiallyPaidMonths[m]) {
+        monthlyPaidToDate = roundCurrency(monthlyPaidToDate + summary.partiallyPaidMonths[m].paid);
+      }
+    }
+
+    const nonMonthlyDue = feeStructures
+      .filter((fs) => !isMonthlyFee(fs.fee_type))
+      .reduce((sum, fs) => {
+        const fType = (fs.fee_type || "").toLowerCase().trim();
+        const isPaid =
+          summary.paidYearlyFees.includes(fType) ||
+          summary.paidExamFees.some((k) => k.startsWith(fType));
+        return sum + (isPaid ? 0 : Number(fs.amount || 0));
+      }, 0);
+
+    return roundCurrency(
+      Math.max(0, monthlyDueToDate - monthlyPaidToDate + summary.totalArrears + nonMonthlyDue)
+    );
+  }, [payments, feeStructures, schoolInfo, student]);
+
+  if (loading || roleLoading) {
     return (
       <div className="space-y-6">
         <div className="h-8 w-48 bg-muted animate-pulse rounded-md" />
         <div className="h-48 bg-muted animate-pulse rounded-lg" />
+      </div>
+    );
+  }
+
+  if (
+    student &&
+    role === "class_teacher" &&
+    !hasClassAccess(student.class_id, student.section_id || undefined)
+  ) {
+    return (
+      <div className="text-center py-16 space-y-4">
+        <h2 className="text-xl font-bold">Access Restricted</h2>
+        <p className="text-sm text-muted-foreground">
+          You can only view student profiles in your assigned class and section.
+        </p>
+        <Button asChild variant="outline">
+          <Link href="/students">
+            <ArrowLeft className="w-4 h-4 mr-2" /> Back to Students
+          </Link>
+        </Button>
       </div>
     );
   }
