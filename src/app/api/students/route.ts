@@ -108,53 +108,13 @@ export async function GET(request: Request) {
 
     const studentSelect = `${STUDENT_COLUMNS}, classes(id, name), sections(id, name)`;
 
-    if (usePagination) {
-      const from = (page - 1) * limit;
-      const to = from + limit - 1;
-
-      let query = supabase
-        .from("students")
-        .select(studentSelect, { count: "exact" })
-        .order("roll", { ascending: true })
-        .range(from, to);
-
-      if (assignedClassIds) query = query.in("class_id", assignedClassIds);
-      if (assignedSectionIds) query = query.in("section_id", assignedSectionIds);
-      if (classId) query = query.eq("class_id", classId);
-      if (sectionId) query = query.eq("section_id", sectionId);
-
-      const { data, error, count } = await query;
-      if (error) {
-        return NextResponse.json(
-          { error: sanitizeApiError(error, "Failed to load students") },
-          { status: 500 }
-        );
-      }
-
-      const rawRows = (data || []) as unknown as StudentListRow[];
-      const scopedRows = assignedPairSet
-        ? rawRows.filter((r) => assignedPairSet.has(`${String(r.class_id ?? "")}:${String(r.section_id ?? "")}`))
-        : rawRows;
-      const sortedData = sortByRoll(scopedRows);
-      const total = assignedPairSet ? sortedData.length : (count ?? sortedData.length);
-
-      return NextResponse.json({
-        data: sortedData,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages: Math.max(1, Math.ceil(total / limit)),
-        },
-      });
-    }
-
-    // Full fetch with pagination helper to prevent silent 1,000-row truncation
+    // Fetch matching students with deterministic PK ordering to prevent silent 1,000-row
+    // truncation and ensure true numeric roll sorting (1, 2, 3 ... 10) across page boundaries.
     const { data, error } = await fetchAllPages<StudentListRow>((from, to) => {
       let query = supabase
         .from("students")
         .select(studentSelect)
-        .order("roll", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to);
 
       if (assignedClassIds) query = query.in("class_id", assignedClassIds);
@@ -180,6 +140,23 @@ export async function GET(request: Request) {
       ? rawRows.filter((r) => assignedPairSet.has(`${String(r.class_id ?? "")}:${String(r.section_id ?? "")}`))
       : rawRows;
     const sortedData = sortByRoll(scopedRows);
+
+    if (usePagination) {
+      const total = sortedData.length;
+      const from = (page - 1) * limit;
+      const pagedData = sortedData.slice(from, from + limit);
+
+      return NextResponse.json({
+        data: pagedData,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+        },
+      });
+    }
+
     return NextResponse.json({ data: sortedData });
   } catch (err: unknown) {
     return NextResponse.json(

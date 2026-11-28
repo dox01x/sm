@@ -6,7 +6,10 @@ import { sanitizeApiError } from "@/lib/api-auth";
 import { getDhakaYearMonth } from "@/lib/date-utils";
 import { getBangladeshLocalDateString, getMonthName, isPaymentVoid } from "@/lib/finance-utils";
 import { matchesClassName } from "@/lib/class-normalization";
-import { isMonthlyFee } from "@/lib/finance/due-calculator";
+import {
+  calculateStudentOverdue,
+  type PaymentRecord,
+} from "@/lib/finance/due-calculator";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { sendSms } from "@/lib/sms-gateway";
 
@@ -76,14 +79,12 @@ async function runDailyAutomations(req: NextRequest) {
       name: string;
       roll: string;
       phone: string | null;
+      residence_type?: string | null;
+      uses_transport?: boolean | null;
       classes: { name?: string } | Array<{ name?: string }> | null;
     };
-    type CronPaymentRow = {
+    type CronPaymentRow = PaymentRecord & {
       student_id: string | null;
-      month: number | null;
-      fee_type: string | null;
-      amount_paid: number | null;
-      status: string | null;
     };
     type CronAttRow = {
       student_id: string | null;
@@ -101,7 +102,8 @@ async function runDailyAutomations(req: NextRequest) {
       fetchAllPages<CronStudentRow>((from, to) =>
         supabase
           .from("students")
-          .select("id, name, roll, phone, classes(name)")
+          .select("id, name, roll, phone, residence_type, uses_transport, classes(name)")
+          .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
             data: CronStudentRow[] | null;
             error: PostgrestError | null;
@@ -115,8 +117,9 @@ async function runDailyAutomations(req: NextRequest) {
       fetchAllPages<CronPaymentRow>((from, to) =>
         supabase
           .from("tuition_payments")
-          .select("student_id, month, fee_type, amount_paid, status")
+          .select("id, student_id, year, month, fee_type, fee_details, amount_due, amount_paid, fine, discount, payment_date, status, note, void_reason")
           .eq("year", year)
+          .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
             data: CronPaymentRow[] | null;
             error: PostgrestError | null;
@@ -128,6 +131,7 @@ async function runDailyAutomations(req: NextRequest) {
           .select("student_id, status")
           .gte("att_date", thirtyDaysAgoBD)
           .lte("att_date", todayBD)
+          .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
             data: CronAttRow[] | null;
             error: PostgrestError | null;
@@ -169,43 +173,63 @@ async function runDailyAutomations(req: NextRequest) {
       // sms_logs table may not exist pre-migration
     }
 
-    // 1. Overdue Tuition Candidates (current month unpaid)
-    const paidForMonth = new Set<string>();
+    // 1. Overdue Tuition Candidates (current month unpaid or partially paid)
+    const paymentsByStudent = new Map<string, PaymentRecord[]>();
     for (const p of yearPayments || []) {
-      if (
-        p.student_id &&
-        p.month === month &&
-        Number(p.amount_paid || 0) > 0 &&
-        !isPaymentVoid(p)
-      ) {
-        paidForMonth.add(p.student_id);
-      }
+      if (!p.student_id || isPaymentVoid(p)) continue;
+      const list = paymentsByStudent.get(p.student_id) || [];
+      list.push(p);
+      paymentsByStudent.set(p.student_id, list);
     }
 
-    const monthlyRateByClass = new Map<string, number>();
-    for (const fs of feeStructs || []) {
-      if (isMonthlyFee(fs.fee_type)) {
-        const key = fs.class_name.trim().toLowerCase();
-        monthlyRateByClass.set(key, (monthlyRateByClass.get(key) || 0) + Number(fs.amount || 0));
+    const activeFeeRows = feeStructs || [];
+    const resolveStudentMonthlyFee = (st: CronStudentRow, clsName: string): number => {
+      if (!clsName) return 0;
+      const lowerCls = clsName.trim().toLowerCase();
+      const exactClassFees = activeFeeRows.filter(
+        (f) => f.class_name.trim().toLowerCase() === lowerCls
+      );
+      const classFees =
+        exactClassFees.length > 0
+          ? exactClassFees
+          : activeFeeRows.filter((f) => matchesClassName(f.class_name, clsName));
+
+      const isResidential = st.residence_type === "residential";
+      const usesTransport = Boolean(st.uses_transport);
+
+      let totalMonthly = 0;
+      for (const f of classFees) {
+        const fType = (f.fee_type || "").toLowerCase().trim();
+        if (fType === "tuition" || fType === "tuition fee") {
+          totalMonthly += Number(f.amount || 0);
+        } else if ((fType === "hostel" || fType === "boarding") && isResidential) {
+          totalMonthly += Number(f.amount || 0);
+        } else if (fType === "transport" && usesTransport) {
+          totalMonthly += Number(f.amount || 0);
+        }
       }
-    }
+      return totalMonthly;
+    };
 
     const overdueTargets: Array<{ id: string; name: string; phone: string; amount: number }> = [];
     for (const st of students || []) {
-      if (paidForMonth.has(st.id)) continue;
-      const clsName = ((st.classes as unknown as { name?: string } | null)?.name || "").trim();
-      let rate = monthlyRateByClass.get(clsName.toLowerCase()) ?? 0;
-      if (rate <= 0 && clsName) {
-        for (const [k, v] of monthlyRateByClass.entries()) {
-          if (matchesClassName(k, clsName)) {
-            rate = v;
-            break;
-          }
-        }
-      }
+      const clsObj = Array.isArray(st.classes) ? st.classes[0] : st.classes;
+      const clsName = (clsObj?.name || "").trim();
+      const rate = resolveStudentMonthlyFee(st, clsName);
       if (rate <= 0) continue;
+
+      const overdueInfo = calculateStudentOverdue({
+        student: { id: st.id, name: st.name, roll: st.roll, phone: st.phone },
+        className: clsName,
+        month,
+        year,
+        scheduledFee: rate,
+        payments: paymentsByStudent.get(st.id) || [],
+      });
+      if (!overdueInfo || overdueInfo.outstanding <= 0) continue;
+
       const phone = (st.phone || "").trim();
-      overdueTargets.push({ id: st.id, name: st.name, phone, amount: rate });
+      overdueTargets.push({ id: st.id, name: st.name, phone, amount: overdueInfo.outstanding });
     }
 
     let overdueSmsSent = 0;

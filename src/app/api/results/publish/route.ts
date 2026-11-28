@@ -111,6 +111,7 @@ export async function POST(request: Request) {
                 .from("results")
                 .select("student_id, gpa, grade, students(name, phone, class_id)")
                 .eq("exam_id", normalized.exam_id)
+                .order("id", { ascending: true })
                 .range(from, to) as unknown as PromiseLike<{
                   data: PublishResultSmsRow[] | null;
                   error: PostgrestError | null;
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
           for (const row of resultsPageRes.data || []) {
             if (alreadyNotified.has(row.student_id)) continue;
             const stu = Array.isArray(row.students) ? row.students[0] : row.students;
-            if (normalized.class_id && stu?.class_id && stu.class_id !== normalized.class_id) {
+            if (normalized.class_id && (!stu?.class_id || stu.class_id !== normalized.class_id)) {
               continue;
             }
             const phone = (stu?.phone || "").trim();

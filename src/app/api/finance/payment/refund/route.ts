@@ -17,6 +17,7 @@ import {
   withFinanceLock,
 } from "@/lib/finance-utils";
 import type { PaymentOrder, PaymentRefundResult, PaymentStatus } from "@/lib/payment/types";
+import { writeFinanceAuditLog } from "@/lib/finance-audit";
 import { formatZodError, paymentRefundSchema } from "@/lib/schemas/api";
 
 interface TuitionPaymentRow {
@@ -417,20 +418,24 @@ export async function POST(request: Request) {
         }
 
         // 8. Audit Log
-        await supabase.from("finance_audit_logs").insert({
-          actor_id: user.id,
-          actor_name: user.email || "Staff",
-          action: "PROCESS_PAYMENT_REFUND",
-          target_table: "payment_refunds",
-          target_id: String(insertedRefund.id),
-          details: {
-            refund_id: refundId,
-            amount: parsedAmount,
-            reason,
-            is_full_refund: isFullRefund,
-            gateway,
+        await writeFinanceAuditLog(
+          supabase,
+          {
+            actor_id: user.id,
+            actor_name: user.email || "Staff",
+            action: "PROCESS_PAYMENT_REFUND",
+            target_table: "payment_refunds",
+            target_id: String(insertedRefund.id),
+            details: {
+              refund_id: refundId,
+              amount: parsedAmount,
+              reason,
+              is_full_refund: isFullRefund,
+              gateway,
+            },
           },
-        });
+          "payment/refund"
+        );
       }
 
       const responsePayload = {

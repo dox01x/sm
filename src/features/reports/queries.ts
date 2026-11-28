@@ -45,6 +45,7 @@ export async function getSchoolSummaryMetrics(options?: { includeFinance?: boole
           supabase
             .from("tuition_payments")
             .select("amount_paid, status, note, void_reason")
+            .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
               data: PaymentRevenueRow[] | null;
               error: PostgrestError | null;

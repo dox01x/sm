@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { isMissingRpcError, withFinanceLock } from '@/lib/finance-utils';
+import { writeFinanceAuditLog } from '@/lib/finance-audit';
 import { formatZodError, tuitionVoidSchema } from '@/lib/schemas/api';
 import { ApiResponse } from '@/types/finance';
 
@@ -127,8 +128,9 @@ export async function POST(request: Request) {
       }
 
       // 5. Record Audit Log
-      try {
-        await supabase.from('finance_audit_logs').insert({
+      await writeFinanceAuditLog(
+        supabase,
+        {
           actor_id: actorId,
           actor_name: user?.email || 'Staff',
           action: 'VOID_TUITION_PAYMENT',
@@ -139,11 +141,10 @@ export async function POST(request: Request) {
             student_id: rawPayment.student_id,
             amount_paid: rawPayment.amount_paid,
             void_reason: cleanReason,
-          } as never,
-        });
-      } catch (err: unknown) {
-        console.warn('[tuition/void] audit log warning:', err);
-      }
+          },
+        },
+        'tuition/void'
+      );
 
       return NextResponse.json({
         success: true,

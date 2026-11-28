@@ -10,6 +10,7 @@ import {
   withFinanceLock,
 } from '@/lib/finance-utils';
 import { formatZodError, salaryPaySchema } from '@/lib/schemas/api';
+import { writeFinanceAuditLog } from '@/lib/finance-audit';
 import { sendSalaryConfirmationSms } from '@/lib/sms-gateway';
 
 export async function POST(request: Request) {
@@ -195,10 +196,10 @@ export async function POST(request: Request) {
         }
 
         // 7. Audit Log
-        try {
-          await supabase.from('finance_audit_logs').insert({
-            actor_id:
-              user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+        await writeFinanceAuditLog(
+          supabase,
+          {
+            actor_id: user?.id || null,
             actor_name: user?.email || 'Staff',
             action: 'PAY_STAFF_SALARY',
             target_table: 'staff_salary_payments',
@@ -212,10 +213,9 @@ export async function POST(request: Request) {
               net_salary,
               payment_method,
             },
-          });
-        } catch (err: unknown) {
-          console.warn('[staff-salary/pay] audit log warning:', err);
-        }
+          },
+          'staff-salary/pay'
+        );
       }
 
       // 8. Fetch School Info

@@ -19,6 +19,7 @@ import {
 } from '@/lib/payment/idempotency';
 import { formatZodError, tuitionCollectSchema } from '@/lib/schemas/api';
 import { matchesClassName } from '@/lib/class-normalization';
+import { writeFinanceAuditLog } from '@/lib/finance-audit';
 
 interface FeeDetailItem {
   type: string;
@@ -574,8 +575,9 @@ export async function POST(request: Request) {
         }
 
         // 11. Record Audit Log
-        try {
-          await supabase.from('finance_audit_logs').insert({
+        await writeFinanceAuditLog(
+          supabase,
+          {
             actor_id: user?.id || null,
             actor_name: user?.email || 'Staff',
             action: 'CREATE_TUITION_PAYMENT',
@@ -591,10 +593,9 @@ export async function POST(request: Request) {
               fine: parsedFine,
               payment_method,
             },
-          });
-        } catch (err: unknown) {
-          console.error('[tuition/collect] audit log warning:', err);
-        }
+          },
+          'tuition/collect'
+        );
       }
 
       // 12. SMS Confirmation (Fire-and-forget)

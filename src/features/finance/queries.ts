@@ -105,6 +105,7 @@ export async function getFinanceSummary(
             .from("tuition_payments")
             .select("amount_paid, status, note, void_reason, month, fee_details")
             .eq("year", year)
+            .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{ data: TuitionMonthRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
         ),
     fetchAllPages<AmountRow>((from, to) =>
@@ -112,6 +113,7 @@ export async function getFinanceSummary(
         .from("income_entries")
         .select("amount")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<AmountRow>((from, to) =>
@@ -119,6 +121,7 @@ export async function getFinanceSummary(
         .from("expense_entries")
         .select("amount")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<SalaryRow>((from, to) =>
@@ -126,6 +129,7 @@ export async function getFinanceSummary(
         .from("salary_payments")
         .select("net_salary")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<SalaryRow>((from, to) =>
@@ -133,6 +137,7 @@ export async function getFinanceSummary(
         .from("staff_salary_payments")
         .select("net_salary")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ).then(
       (res) => res.data ?? [],
@@ -153,6 +158,7 @@ export async function getFinanceSummary(
               supabase
                 .from("students")
                 .select("id, classes(name)")
+                .order("id", { ascending: true })
                 .range(from, to) as unknown as PromiseLike<{ data: StudentClassRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
             ).then((r) => r.data ?? []),
       ]);
@@ -322,6 +328,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
         .select("id, amount_paid, payment_method, payment_date, status, note, void_reason")
         .gte("payment_date", trendBounds.startUtc)
         .lt("payment_date", todayBounds.endUtc)
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: TrendTuitionRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<AmountRow>((from, to) =>
@@ -329,6 +336,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
         .from("expense_entries")
         .select("amount")
         .eq("expense_date", todayDateStr)
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<YearTuitionRow>((from, to) =>
@@ -336,6 +344,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
         .from("tuition_payments")
         .select("class_name, amount_paid, payment_method, status, note, void_reason, month, year, fee_details")
         .eq("year", year)
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: YearTuitionRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     supabase
@@ -346,6 +355,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
       supabase
         .from("students")
         .select("id, class_id, classes(name)")
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: StudentClassRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     supabase
