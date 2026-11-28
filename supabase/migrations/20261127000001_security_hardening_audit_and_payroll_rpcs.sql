@@ -63,12 +63,40 @@ ALTER TABLE public.sms_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "sms_logs_select" ON public.sms_logs;
 CREATE POLICY "sms_logs_select" ON public.sms_logs
   FOR SELECT TO authenticated
-  USING (public.profile_role() IN ('super_admin', 'admin', 'accountant', 'exam_controller', 'class_teacher'));
+  USING (
+    public.profile_role() IN ('super_admin', 'admin', 'accountant', 'exam_controller')
+    OR (
+      public.profile_role() = 'class_teacher'
+      AND sms_logs.student_id IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM public.students s
+        JOIN public.class_teacher_assignments cta
+          ON cta.class_id = s.class_id AND cta.section_id = s.section_id
+        WHERE s.id = sms_logs.student_id
+          AND cta.user_id = auth.uid()
+      )
+    )
+  );
 
 DROP POLICY IF EXISTS "sms_logs_insert" ON public.sms_logs;
 CREATE POLICY "sms_logs_insert" ON public.sms_logs
   FOR INSERT TO authenticated
-  WITH CHECK (public.profile_role() IN ('super_admin', 'admin', 'accountant', 'exam_controller', 'class_teacher'));
+  WITH CHECK (
+    public.profile_role() IN ('super_admin', 'admin', 'accountant', 'exam_controller')
+    OR (
+      public.profile_role() = 'class_teacher'
+      AND sms_logs.student_id IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM public.students s
+        JOIN public.class_teacher_assignments cta
+          ON cta.class_id = s.class_id AND cta.section_id = s.section_id
+        WHERE s.id = sms_logs.student_id
+          AND cta.user_id = auth.uid()
+      )
+    )
+  );
 
 -- ------------------------------------------------------------------------------
 -- 3. Residual RLS Hardening

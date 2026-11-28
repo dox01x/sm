@@ -14,8 +14,9 @@ CREATE INDEX IF NOT EXISTS idx_attendance_records_student_date
 CREATE INDEX IF NOT EXISTS idx_marks_exam_student
   ON public.marks (exam_id, student_id);
 
-CREATE INDEX IF NOT EXISTS idx_results_exam_class_gpa
-  ON public.results (exam_id, class_id, gpa DESC, total_marks DESC);
+DROP INDEX IF EXISTS public.idx_results_exam_class_gpa;
+CREATE INDEX IF NOT EXISTS idx_results_exam_gpa
+  ON public.results (exam_id, gpa DESC, total_marks DESC);
 
 CREATE INDEX IF NOT EXISTS idx_tuition_payments_date_status
   ON public.tuition_payments (payment_date DESC, status);
@@ -60,8 +61,13 @@ DECLARE
   v_expense numeric := 0;
   v_revenue numeric := 0;
 BEGIN
-  IF auth.role() NOT IN ('service_role', 'authenticated') THEN
+  IF COALESCE(auth.role(), '') NOT IN ('service_role', 'authenticated') THEN
     RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  IF COALESCE(auth.role(), '') <> 'service_role'
+     AND COALESCE(public.profile_role(), '') NOT IN ('super_admin', 'admin', 'accountant') THEN
+    RAISE EXCEPTION 'Forbidden: finance role required';
   END IF;
 
   SELECT COALESCE(SUM(amount_paid), 0)

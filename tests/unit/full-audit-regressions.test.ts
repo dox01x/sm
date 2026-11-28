@@ -15,8 +15,12 @@ import {
 import { computeStudentPaymentSummary } from "../../src/lib/finance/due-calculator";
 import {
   createPortalSessionToken,
+  isPortalSessionVersionValid,
   verifyPortalSessionPayload,
 } from "../../src/lib/portal-session";
+import { canAccessRoute } from "../../src/lib/rbac";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../../src/lib/database.types";
 import { dateInWords } from "../../src/lib/print/currency-to-words";
 import { wrapInPrintHtml } from "../../src/lib/print/core";
 import { formatTime12 } from "../../src/lib/date-utils";
@@ -222,5 +226,102 @@ function readSrc(relPath: string): string {
 
   console.log("  ✔ [PASS] Security & functional source invariants verified");
 }
+
+// 7. Follow-up deep audit regressions (sheet sync safety, RBAC, finance audit logs, SQL migrations, session fail-closed)
+export const ready = (async () => {
+  // RBAC: accountant must not access /reports/results (marks RLS restricted), while exam_controller can
+  assert.equal(canAccessRoute("accountant", "/reports/results"), false);
+  assert.equal(canAccessRoute("exam_controller", "/reports/results"), true);
+  assert.equal(canAccessRoute("accountant", "/reports"), true);
+
+  // Portal session version check: fail-closed on generic DB errors, fail-open ONLY on missing column (42703)
+  const makeMockDb = (resp: { data: unknown; error: { code?: string; message?: string } | null }) =>
+    ({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => resp,
+          }),
+        }),
+      }),
+    }) as unknown as SupabaseClient<Database>;
+
+  const session = { studentId: "stu-1", tokenVersion: 2 };
+  assert.equal(
+    await isPortalSessionVersionValid(
+      makeMockDb({ data: null, error: { code: "08006", message: "connection failure" } }),
+      session
+    ),
+    false,
+    "isPortalSessionVersionValid must fail closed on generic DB errors"
+  );
+  assert.equal(
+    await isPortalSessionVersionValid(
+      makeMockDb({ data: null, error: { code: "42703", message: "column portal_token_version does not exist" } }),
+      session
+    ),
+    true,
+    "isPortalSessionVersionValid must fail open when portal_token_version column is unmigrated"
+  );
+  assert.equal(
+    await isPortalSessionVersionValid(
+      makeMockDb({ data: { portal_token_version: 3 }, error: null }),
+      session
+    ),
+    false,
+    "isPortalSessionVersionValid must reject mismatched tokenVersion"
+  );
+  assert.equal(
+    await isPortalSessionVersionValid(
+      makeMockDb({ data: { portal_token_version: 2 }, error: null }),
+      session
+    ),
+    true,
+    "isPortalSessionVersionValid must accept matching tokenVersion"
+  );
+
+  // Sheet import must not overwrite existing student guardian fields with empty strings
+  const mutationsSrc = readSrc("src/features/students/mutations.ts");
+  const importFnSlice = mutationsSrc.slice(mutationsSrc.indexOf("export async function importSheetStudents"));
+  assert.ok(
+    !importFnSlice.includes('phone: ""') && !importFnSlice.includes('father_name: ""'),
+    "importSheetStudents must not wipe existing phone/father_name on conflict upsert"
+  );
+
+  // All 5 finance fallback routes must use writeFinanceAuditLog (admin client)
+  for (const rel of [
+    "src/app/api/finance/tuition/collect/route.ts",
+    "src/app/api/finance/tuition/void/route.ts",
+    "src/app/api/finance/payment/refund/route.ts",
+    "src/app/api/finance/salary/pay/route.ts",
+    "src/app/api/finance/staff-salary/pay/route.ts",
+  ]) {
+    const content = readSrc(rel);
+    assert.ok(
+      content.includes("writeFinanceAuditLog(") && !content.includes("from('finance_audit_logs')") && !content.includes('from("finance_audit_logs")'),
+      `${rel} must route audit logs through writeFinanceAuditLog`
+    );
+  }
+
+  // GradingTab reset must insert defaults before deleting old IDs and lock ConfirmDialog
+  const gradingTabSrc = readSrc("src/app/(dashboard)/exams/_components/GradingTab.tsx");
+  assert.ok(
+    gradingTabSrc.indexOf(".insert(ALL_DEFAULT_GRADING)") < gradingTabSrc.lastIndexOf(".delete()"),
+    "GradingTab handleReset must insert ALL_DEFAULT_GRADING before deleting previousIds"
+  );
+  assert.ok(
+    gradingTabSrc.includes("loading={confirmLoading}"),
+    "GradingTab ConfirmDialog must bind loading={confirmLoading}"
+  );
+
+  // Local SQL migration fixes verified
+  const mig2 = readSrc("supabase/migrations/20261127000002_performance_composite_indexes_and_rpcs.sql");
+  assert.ok(
+    !mig2.includes("(exam_id, class_id") && mig2.includes("public.profile_role()"),
+    "20261127000002 migration must not reference non-existent results.class_id and must check profile_role()"
+  );
+
+  console.log("  ✔ [PASS] Follow-up deep audit regressions (sheet sync, RBAC, audit logs, SQL migrations, session fail-closed) verified");
+})();
 
 console.log("\n✔ ALL FULL PRODUCTION AUDIT REGRESSION TESTS PASSED!\n");

@@ -130,8 +130,8 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
   if (error) throw error;
 
   // Revoke existing portal sessions if normalized guardian phone changed (migration-safe).
-  const prevNormPhone = normalizePhoneNumber(previousPhone);
-  const nextNormPhone = normalizePhoneNumber(dbPayload.phone);
+  const prevNormPhone = normalizePhoneNumber(previousPhone || "");
+  const nextNormPhone = normalizePhoneNumber(dbPayload.phone || "");
   if (
     input.phone !== undefined &&
     previousPhone !== undefined &&
