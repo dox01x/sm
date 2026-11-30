@@ -191,7 +191,7 @@
   font-variation-settings: "GRAD" 200;
   line-height: 1.15;
   color: var(--p-ink);
-  text-transform: none;
+  text-transform: uppercase;
   letter-spacing: -0.02em;
   margin: 0;
 }
@@ -271,7 +271,7 @@
   color: var(--p-ink);
   line-height: 1.15;
   margin: 0;
-  text-transform: none;
+  text-transform: uppercase;
   letter-spacing: -0.02em;
 }
 
@@ -299,6 +299,8 @@
 /* Meta Row (below title) */
 .pd-meta-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 1.5mm 4mm;
   align-items: center;
   justify-content: space-between;
   font-family: var(--p-font-sans);
@@ -1790,6 +1792,8 @@
 }
 
 /* Scoped Institutional Overrides inside Ornate Theme */
+.pd-header-full--ornate .pd-header-school-name,
+.pd-header-compact--ornate .pd-header-compact-info h2,
 .pd-page--ornate .pd-header-school-name,
 .pd-page--ornate .pd-header-compact-info h2,
 .pd-ornate-shell .pd-header-school-name,
@@ -1797,6 +1801,7 @@
 .pd-ornate-frame .pd-header-school-name,
 .pd-ornate-frame .pd-header-compact-info h2 {
   color: var(--p-ornate-ink);
+  text-transform: none;
 }
 
 .pd-page--ornate .pd-doc-title,

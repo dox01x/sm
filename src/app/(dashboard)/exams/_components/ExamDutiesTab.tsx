@@ -829,9 +829,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         ]
             .filter(Boolean)
             .join(" ");
-        const dateLine = [dayName, subtitleDateStr].filter(Boolean).join(", ");
-        const subtitleText = [dateLine, shiftSegment].filter(Boolean).join(" • ");
-        const titleHtml = renderDocTitle(rosterTitle, subtitleText);
+        const titleHtml = renderDocTitle(rosterTitle);
         const footerHtml = renderDocFooter({
             docNo: `DUTY-ROSTER-${selectedDate || "SESSION"}`,
             timestamp: new Date().toLocaleString(),
@@ -842,7 +840,13 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 ${headerHtml}
                 ${titleHtml}
 
-                <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
+                <div class="pd-meta-row">
+                    <div><strong>DATE:</strong> ${escapeHtml(subtitleDateStr || formattedDateStr || "—")}${dayName ? ` &nbsp;|&nbsp; <strong>DAY:</strong> ${escapeHtml(dayName)}` : ""}</div>
+                    ${shiftSegment ? `<div><strong>SHIFT:</strong> ${escapeHtml(shiftSegment)}</div>` : ""}
+                    <div><strong>TOTAL HALLS:</strong> ${printRows.length} Rooms</div>
+                </div>
+
+                <table class="pd-table" style="margin-bottom: 16px;">
                     <thead>
                         <tr>
                             <th style="width: 36px; text-align: center;">Sl.</th>
@@ -872,17 +876,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             body: bodyHtml,
             extraCss: `
                 .pd-doc-title {
-                    font-size: 14pt !important;
-                    font-weight: 700 !important;
                     text-transform: none !important;
-                    letter-spacing: 0.04em !important;
-                    line-height: 1.3 !important;
-                }
-                .pd-doc-subtitle {
-                    font-size: 9.5pt !important;
-                    font-weight: 660 !important;
-                    color: var(--p-ink-2) !important;
-                    margin-top: 1.2mm !important;
                 }
                 .pd-table {
                     font-size: 10pt !important;
@@ -965,7 +959,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const reportTitle = hasRate ? "EXAMINATION DUTY & REMUNERATION BILL" : "EXAMINATION DUTY SUMMARY";
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle(reportTitle, `${selectedExamName}${examDateRangeText ? ` • ${examDateRangeText}` : ""}`);
+        const titleHtml = renderDocTitle(reportTitle);
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
             { title: "Exam Controller" },
@@ -981,7 +975,14 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 ${headerHtml}
                 ${titleHtml}
 
-                <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px;">
+                <div class="pd-meta-row">
+                    <div><strong>EXAMINATION:</strong> ${escapeHtml(selectedExamName || "Examination")}</div>
+                    ${examDateRangeText ? `<div><strong>PERIOD:</strong> ${escapeHtml(examDateRangeText)}</div>` : ""}
+                    <div><strong>TOTAL TEACHERS:</strong> ${combinedEntries.length}</div>
+                    <div><strong>TOTAL DUTIES:</strong> ${totalDuties}${hasRate ? ` &nbsp;|&nbsp; <strong>PAYABLE:</strong> BDT ${grandTotalAmount.toLocaleString()}` : ""}</div>
+                </div>
+
+                <table class="pd-table" style="margin-bottom: 16px;">
                     <thead>
                         <tr>
                             <th style="width: 48px; text-align: center;">Sl.</th>
@@ -1028,18 +1029,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             school: schoolInfo,
             body: bodyHtml,
             extraCss: `
-                .pd-doc-title {
-                    font-size: 14pt !important;
-                    font-weight: 700 !important;
-                    letter-spacing: 0.04em !important;
-                    line-height: 1.3 !important;
-                }
-                .pd-doc-subtitle {
-                    font-size: 9.5pt !important;
-                    font-weight: 400 !important;
-                    color: var(--p-ink-2) !important;
-                    margin-top: 1.2mm !important;
-                }
                 .pd-table {
                     font-size: 10pt !important;
                 }
@@ -1096,7 +1085,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         }).join('');
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle("TEACHER DUTY SCHEDULE & VOUCHER", `${selectedExamName}${examDateRangeText ? ` • ${examDateRangeText}` : ""}`);
+        const titleHtml = renderDocTitle("TEACHER DUTY SCHEDULE & VOUCHER");
         const sigHtml = renderSignatureBlocks([
             { title: "Teacher's Signature" },
             { title: "Exam Controller" },
@@ -1112,15 +1101,11 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 ${headerHtml}
                 ${titleHtml}
 
-                <div class="pd-meta-row" style="margin-bottom: 10px;">
-                    <div>
-                        <div>Teacher: <strong style="color: var(--p-ink); font-size: 11pt;">${escapeHtml(t.name)}</strong></div>
-                        <div style="font-size: 9.5pt; color: var(--p-ink-2); margin-top: 2px;">Designation: <strong>${escapeHtml(t.designation || "—")}</strong> &nbsp;|&nbsp; Contact: <strong>${escapeHtml(t.phone || "—")}</strong></div>
-                    </div>
-                    <div style="text-align: right;">
-                        <div>Total Duties: <strong style="color: var(--p-ink); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 12pt;">${teacherDuties.length}</strong></div>
-                        ${hasRate ? `<div style="font-size: 9.5pt; color: var(--p-ink-2); margin-top: 2px;">Rate: BDT ${examDutyRate} &nbsp;|&nbsp; Total: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">BDT ${totalRemuneration.toLocaleString()}</strong></div>` : ''}
-                    </div>
+                <div class="pd-meta-row">
+                    <div><strong>TEACHER:</strong> ${escapeHtml(t.name)} &nbsp;|&nbsp; <strong>DESIGNATION:</strong> ${escapeHtml(t.designation || "—")}</div>
+                    <div><strong>EXAMINATION:</strong> ${escapeHtml(selectedExamName || "Examination")}</div>
+                    <div><strong>TOTAL DUTIES:</strong> ${teacherDuties.length}</div>
+                    ${hasRate ? `<div><strong>NET PAYABLE:</strong> BDT ${totalRemuneration.toLocaleString()}</div>` : (examDateRangeText ? `<div><strong>PERIOD:</strong> ${escapeHtml(examDateRangeText)}</div>` : "")}
                 </div>
 
                 <table class="pd-table" style="margin-bottom: 16px;">
@@ -1157,17 +1142,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             school: schoolInfo,
             body: bodyHtml,
             extraCss: `
-                .pd-doc-title {
-                    font-size: 14pt !important;
-                    font-weight: 700 !important;
-                    letter-spacing: 0.04em !important;
-                }
-                .pd-doc-subtitle {
-                    font-size: 9.5pt !important;
-                    font-weight: 400 !important;
-                    color: var(--p-ink-2) !important;
-                    margin-top: 1.2mm !important;
-                }
                 .pd-table {
                     font-size: 10pt !important;
                 }

@@ -723,15 +723,16 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 <div class="pd-page pd-door-card-page" style="page-break-after: ${idx < arr.length - 1 ? 'always' : 'auto'}; break-after: ${idx < arr.length - 1 ? 'page' : 'auto'}; min-height: 175mm; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         ${headerHtml}
-                        <div class="pd-meta-row" style="margin-top: 6px; margin-bottom: 12px; font-size: 15pt;">
-                            <div><strong style="color: var(--p-ink-2);">EXAMINATION:</strong> <span style="color: var(--p-ink);">${escapeHtml(examName)}</span></div>
-                            <div><strong style="color: var(--p-ink-2);">SHIFT / TIMING:</strong> <span style="color: var(--p-ink);">${escapeHtml(shiftText)}</span></div>
+                        ${renderDocTitle("EXAM HALL DOOR NOTICE")}
+                        <div class="pd-meta-row">
+                            <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
+                            <div><strong>SHIFT / TIMING:</strong> ${escapeHtml(shiftText)}</div>
+                            <div><strong>CAPACITY:</strong> ${room.capacity} Candidates</div>
+                            <div><strong>SEATED:</strong> ${totalInRoom} Candidates</div>
                         </div>
 
-                        <div style="text-align: center; margin: 12px 0 18px 0; border-top: 1.5pt solid var(--p-accent); border-bottom: 0.75pt solid var(--p-hair); padding: 14px 20px; background: transparent;">
-                            <div class="pd-section-title" style="font-size: 12pt; letter-spacing: 2.5px; text-transform: uppercase; color: var(--p-accent); margin-bottom: 4px;">EXAM HALL DOOR NOTICE</div>
-                            <div class="pd-door-room-number" data-heading="true" style="font-size: 46pt; font-weight: 700; line-height: 1.1; font-family: var(--p-font-sans); letter-spacing: 0.5px; color: var(--p-ink);">${escapeHtml(room.name)}</div>
-                            <div style="font-size: 11.5pt; color: var(--p-ink-2); margin-top: 6px;">Total Capacity: ${room.capacity} Candidates &nbsp;|&nbsp; Seated Candidates: <strong>${totalInRoom}</strong></div>
+                        <div style="text-align: center; margin: 10px 0 16px 0; border-top: 1.5pt solid var(--p-accent); border-bottom: 0.75pt solid var(--p-hair); padding: 12px 20px; background: transparent;">
+                            <div class="pd-door-room-number" data-heading="true" style="font-size: 44pt; font-weight: 700; line-height: 1.1; font-family: var(--p-font-sans); letter-spacing: 0.5px; color: var(--p-ink);">${escapeHtml(room.name)}</div>
                         </div>
 
                         <table class="pd-table" style="margin-bottom: 16px; width: 100%;">
@@ -771,28 +772,6 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             school: schoolInfo,
             body: cardsHtml,
             extraCss: `
-                .pd-door-card-page .pd-header-compact {
-                    text-align: center !important;
-                    padding-bottom: 2.5mm;
-                    margin-bottom: 3.5mm;
-                }
-                .pd-door-card-page .pd-meta-row,
-                .pd-door-card-page .pd-meta-row * {
-                    font-size: 15pt !important;
-                    font-weight: 700 !important;
-                    font-variation-settings: "GRAD" 150 !important;
-                    color: var(--p-ink) !important;
-                }
-                .pd-door-card-page .pd-meta-row strong {
-                    font-weight: 700 !important;
-                    font-variation-settings: "GRAD" 120 !important;
-                    color: var(--p-ink-2) !important;
-                }
-                .pd-door-card-page .pd-meta-row span {
-                    font-weight: 700 !important;
-                    font-variation-settings: "GRAD" 200 !important;
-                    color: var(--p-ink) !important;
-                }
                 .pd-door-card-page .pd-door-room-number {
                     font-weight: 700 !important;
                     font-variation-settings: "GRAD" 200 !important;
@@ -1042,7 +1021,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         }).join('');
 
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("MASTER EXAM SEAT PLAN SHEET", `${examName} • ${shiftText}`);
+        const titleHtml = renderDocTitle("MASTER EXAM SEAT PLAN SHEET");
         const sigHtml = renderSignatureBlocks([
             { title: "Exam Committee Member" },
             { title: "Exam Controller" },
@@ -1227,7 +1206,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             `).join('');
 
             const headerHtml = renderCompactHeader(schoolInfo);
-            const titleHtml = renderDocTitle("STUDENT SEAT AUDIT & VERIFICATION SHEET", `Room: ${audit.roomName} • ${examName} • ${shiftText}`);
+            const titleHtml = renderDocTitle("STUDENT SEAT AUDIT & VERIFICATION SHEET");
             const sigHtml = renderSignatureBlocks([
                 { title: "Room Invigilator" },
                 { title: "Hall Controller / Center Secretary" }
@@ -1245,8 +1224,9 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
 
                     <div class="pd-meta-row" style="margin-bottom: 10px;">
                         <div><strong>HALL / ROOM:</strong> ${escapeHtml(audit.roomName)}</div>
+                        <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
                         <div><strong>SHIFT / TIME:</strong> ${escapeHtml(shiftText)}</div>
-                        <div><strong>TOTAL CANDIDATES:</strong> ${audit.students.length} / ${audit.capacity}</div>
+                        <div><strong>CANDIDATES:</strong> ${audit.students.length} / ${audit.capacity}</div>
                     </div>
 
                     <div style="text-align: center; margin-bottom: 12px;">

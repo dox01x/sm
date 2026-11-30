@@ -476,14 +476,22 @@ export default function ExamSchedulePage() {
             `;
         }
 
-        const shiftSubtitle = `${getShiftDisplayName(selectedShift)} • Time: ${formatTime12(selectedShift.start_time)} to ${formatTime12(selectedShift.end_time)}`;
+        const shiftName = getShiftDisplayName(selectedShift);
+        const timeWindow = `${formatTime12(selectedShift.start_time)} - ${formatTime12(selectedShift.end_time)}`;
 
         const bodyContent = `
             ${renderCompactHeader(schoolInfo)}
 
-            ${renderDocTitle(examName || "Examination Schedule", shiftSubtitle)}
+            ${renderDocTitle("EXAMINATION SCHEDULE")}
 
-            <table class="pd-table" style="margin-top: 3mm; margin-bottom: 4mm;">
+            <div class="pd-meta-row">
+                <div><strong>EXAMINATION:</strong> ${escapeHtml(examName || "General Examination")}</div>
+                <div><strong>SHIFT:</strong> ${escapeHtml(shiftName)}</div>
+                <div><strong>TIME:</strong> ${escapeHtml(timeWindow)}</div>
+                <div><strong>TOTAL CLASSES:</strong> ${shiftClasses.length} Grades</div>
+            </div>
+
+            <table class="pd-table" style="margin-top: 2mm; margin-bottom: 4mm;">
                 <thead>
                     <tr>
                         <th class="pd-text-center" style="width: 26mm;">Class</th>

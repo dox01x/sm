@@ -849,25 +849,15 @@ export function TeacherProfileSheet({
             .join("");
 
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("Teacher Student Performance Report", `${examLabel} • Session ${academicYear}`);
+        const titleHtml = renderDocTitle("TEACHER STUDENT PERFORMANCE REPORT");
 
-        const metaTableHtml = `
-            <table class="pd-table" style="margin-bottom: 4mm;">
-                <tbody>
-                    <tr>
-                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Faculty Name</td>
-                        <td style="width: 30%; font-weight: 700;">${escapeHtml(teacher.name)}</td>
-                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Designation</td>
-                        <td style="width: 30%; font-weight: 600;">${escapeHtml(teacher.designation || "Teacher")}</td>
-                    </tr>
-                    <tr>
-                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Subject Specialty</td>
-                        <td style="font-weight: 600;">${escapeHtml(teacher.subject_specialty || "—")}</td>
-                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Contact Phone</td>
-                        <td style="font-weight: 600;">${escapeHtml(teacher.phone || "—")}</td>
-                    </tr>
-                </tbody>
-            </table>
+        const metaRowHtml = `
+            <div class="pd-meta-row">
+                <div><strong>FACULTY:</strong> ${escapeHtml(teacher.name)} &nbsp;|&nbsp; <strong>DESIGNATION:</strong> ${escapeHtml(teacher.designation || "Teacher")}</div>
+                <div><strong>EXAMINATION:</strong> ${escapeHtml(examLabel)}</div>
+                <div><strong>SESSION:</strong> ${escapeHtml(academicYear)}</div>
+                <div><strong>SUBJECTS:</strong> ${subjectPerformance.length}</div>
+            </div>
         `;
 
         const statTableHtml = `
@@ -924,7 +914,7 @@ export function TeacherProfileSheet({
         const bodyContent = `
             ${headerHtml}
             ${titleHtml}
-            ${metaTableHtml}
+            ${metaRowHtml}
             ${statTableHtml}
             ${performanceTableHtml}
             ${sigsHtml}

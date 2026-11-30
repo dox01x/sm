@@ -67,13 +67,26 @@ export default function StudentDemographicsReportPage() {
 
     const totalStudents = classes.reduce((sum, c) => sum + (c.students?.[0]?.count || 0), 0);
 
+    const dateStr = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
     const body = `
       <div style="position: relative;">
         <div class="pd-doc-content">
           ${renderCompactHeader(printSchool)}
-          ${renderDocTitle("STUDENT ENROLLMENT REPORT", `Session ${yearStr} • Total Students: ${totalStudents}`)}
+          ${renderDocTitle("STUDENT ENROLLMENT REPORT")}
 
-          <table class="pd-table" style="margin-top: 4mm; margin-bottom: 6mm;">
+          <div class="pd-meta-row">
+            <div><strong>ACADEMIC SESSION:</strong> ${escapeHtml(yearStr)}</div>
+            <div><strong>TOTAL CLASSES:</strong> ${classes.length} Grades</div>
+            <div><strong>TOTAL ENROLLED:</strong> ${totalStudents} Students</div>
+            <div><strong>DATE:</strong> ${escapeHtml(dateStr)}</div>
+          </div>
+
+          <table class="pd-table" style="margin-top: 2mm; margin-bottom: 6mm;">
             <thead>
               <tr>
                 <th class="pd-text-center" style="width: 14mm;">Sl.</th>

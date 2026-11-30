@@ -254,30 +254,27 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                 <p className="pd-header-compact-meta">{contactLine}</p>
               )}
             </div>
-            {label && (
-              <div className="absolute right-0 top-0 pd-sans text-[10px] font-bold uppercase tracking-wider pb-0.5 border-b border-[var(--p-accent)] text-[var(--p-ink-2)]">
-                {label}
-              </div>
-            )}
           </div>
 
-          {/* Title & Metadata Row */}
-          <div className={`flex flex-wrap justify-between items-center gap-2 ${isCompactDual ? 'mb-1.5 text-[11px]' : 'mb-3 text-xs'} pd-sans`}>
-            <div className="flex items-center gap-2">
-              <span data-heading="true" className={`${isCompactDual ? 'text-[10pt]' : 'text-[11.5pt]'} uppercase tracking-wide text-[var(--p-ink)]`}>
-                Money Receipt
-              </span>
-              <span className={`pd-status-stamp ${stampClass} ${isCompactDual ? 'text-[9px] px-1.5 py-0' : ''}`}>
-                {statusText}
-              </span>
+          {/* Centered Document Title */}
+          <div className={`pd-title-wrap ${isCompactDual ? '!mt-0.5 !mb-1.5' : '!mt-1 !mb-3'}`}>
+            <span data-heading="true" className={`${isCompactDual ? 'text-[10pt]' : 'text-[11.5pt]'} uppercase tracking-wide text-[var(--p-ink)]`}>
+              Money Receipt
+            </span>
+          </div>
+
+          {/* Unified Metadata Row */}
+          <div className={`pd-meta-row ${isCompactDual ? '!text-[8pt] !mb-2' : '!mb-3'}`}>
+            <div>
+              <strong>RECEIPT NO:</strong> {data.receipt_number}
+              {label ? <> &nbsp;|&nbsp; <strong>COPY:</strong> {label}</> : null}
             </div>
-            <div className="text-right text-[var(--p-ink-2)] tabular-nums">
-              <span>Receipt No:</span>{' '}
-              <span className="pd-mono font-bold text-[var(--p-ink)]">{data.receipt_number}</span>
-              <span className="mx-2 text-[var(--p-hair)]">•</span>
-              <span>Date:</span>{' '}
-              <span className="font-semibold text-[var(--p-ink)]">{formattedDate}</span>
+            <div><strong>DATE:</strong> {formattedDate}</div>
+            <div>
+              <strong>CLASS:</strong> {data.student.class_name}
+              {data.student.section ? <> &nbsp;|&nbsp; <strong>SECTION:</strong> {data.student.section}</> : null}
             </div>
+            <div><strong>STATUS:</strong> {statusText}</div>
           </div>
 
           {/* Student & Academic Metadata Strip */}
@@ -309,7 +306,11 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
             </div>
             <div className="pd-info-item">
               <span className="pd-info-label">Status</span>
-              <span className="pd-info-value font-bold tracking-wide">{statusText}</span>
+              <span className="pd-info-value">
+                <span className={`pd-status-stamp ${stampClass} text-[9px] px-1.5 py-0`}>
+                  {statusText}
+                </span>
+              </span>
             </div>
           </div>
 

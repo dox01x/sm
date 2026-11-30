@@ -1099,7 +1099,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle("EXAMINATION SCRIPT EVALUATION REMUNERATION BILL", `Examination: ${examName}`);
+        const titleHtml = renderDocTitle("EXAMINATION SCRIPT EVALUATION REMUNERATION BILL");
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
             { title: "Exam Controller / In-Charge" },
@@ -1115,9 +1115,15 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             ${headerHtml}
             ${titleHtml}
 
-            <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 9pt;">
-                <div><strong>In Words:</strong> ${escapeHtml(amountInWords(remunerationStats.totalAmount))}</div>
-                <div><strong>GRAND TOTAL PAYABLE:</strong> BDT ${remunerationStats.totalAmount.toLocaleString()}</div>
+            <div class="pd-meta-row">
+                <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
+                <div><strong>EXAMINERS:</strong> ${teacherRemunerationList.length} Teachers</div>
+                <div><strong>TOTAL SCRIPTS:</strong> ${remunerationStats.totalCopies}</div>
+                <div><strong>TOTAL PAYABLE:</strong> BDT ${remunerationStats.totalAmount.toLocaleString()}</div>
+            </div>
+
+            <div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 10px;">
+                <strong>In Words:</strong> ${escapeHtml(amountInWords(remunerationStats.totalAmount))}
             </div>
 
             <table class="pd-table" style="margin-bottom: 16px; width: 100%; table-layout: fixed;">
@@ -1220,7 +1226,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle("EXAMINER REMUNERATION VOUCHER", `Examination: ${examName}`);
+        const titleHtml = renderDocTitle("EXAMINER REMUNERATION VOUCHER");
         const sigHtml = renderSignatureBlocks([
             { title: "Examiner / Receiver Sign" },
             { title: "Exam Controller / In-Charge" },
@@ -1236,15 +1242,11 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 ${headerHtml}
                 ${titleHtml}
 
-                <div class="pd-meta-row" style="margin-bottom: 10px;">
-                    <div>
-                        <div>Examiner: <strong style="color: var(--p-ink); font-size: 11pt;">${escapeHtml(teacherData.teacherName)}</strong></div>
-                        <div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Examination: <strong>${escapeHtml(examName)}</strong></div>
-                    </div>
-                    <div style="text-align: right;">
-                        <div>Total Scripts Checked: <strong style="color: var(--p-ink); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 12pt;">${teacherData.totalCopies}</strong></div>
-                        <div style="font-size: 9pt; color: var(--p-ink-2); margin-top: 2px;">Net Payable: <strong style="color: var(--p-accent); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">BDT ${teacherData.totalAmount.toLocaleString()}</strong></div>
-                    </div>
+                <div class="pd-meta-row">
+                    <div><strong>EXAMINER:</strong> ${escapeHtml(teacherData.teacherName)}</div>
+                    <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
+                    <div><strong>TOTAL SCRIPTS:</strong> ${teacherData.totalCopies}</div>
+                    <div><strong>NET PAYABLE:</strong> BDT ${teacherData.totalAmount.toLocaleString()}</div>
                 </div>
 
                 <table class="pd-table" style="margin-bottom: 10px; width: 100%; table-layout: fixed;">
@@ -1346,7 +1348,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
 
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
-        const titleHtml = renderDocTitle(filterTitle.toUpperCase(), `Examination: ${examName}`);
+        const titleHtml = renderDocTitle(filterTitle.toUpperCase());
         const sigHtml = renderSignatureBlocks([
             { title: "Distribution Custodian" },
             { title: "Exam Controller" },
@@ -1362,7 +1364,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 ${headerHtml}
                 ${titleHtml}
 
-                <table class="pd-table" style="margin-top: 10px; margin-bottom: 16px; width: 100%; table-layout: fixed;">
+                <div class="pd-meta-row">
+                    <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
+                    <div><strong>STATUS FILTER:</strong> ${escapeHtml(statusToUse.toUpperCase())}</div>
+                    <div><strong>TOTAL RECORDS:</strong> ${rowsToPrint.length}</div>
+                    <div><strong>DATE:</strong> ${escapeHtml(formatDate(new Date().toISOString()))}</div>
+                </div>
+
+                <table class="pd-table" style="margin-bottom: 16px; width: 100%; table-layout: fixed;">
                     <thead>
                         <tr>
                             <th style="width: 5%; text-align: center;">Sl.</th>
@@ -1396,14 +1405,6 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             minimalVariant: "flow",
             school: schoolInfo,
             body: bodyHtml,
-            extraCss: `
-                .pd-doc-subtitle {
-                    font-size: 11pt !important;
-                    font-weight: 600 !important;
-                    color: var(--p-ink-2) !important;
-                    margin-top: 1.2mm !important;
-                }
-            `
         });
         printHtml(fullHtml);
     };

@@ -459,17 +459,25 @@ export default function RoutinePage() {
             })
             .join("");
 
-        const subTitleText =
+        const sessionYear = String(schoolInfo?.current_academic_year || new Date().getFullYear());
+        const scopeMetaHtml =
             viewMode === "class"
-                ? `Class: ${selectedClassName} • Section: ${selectedSectionName}`
-                : `Faculty Member: ${getName(teachers, selectedTeacher)}`;
+                ? `<div><strong>CLASS:</strong> ${escapeHtml(selectedClassName)} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(selectedSectionName)}</div>`
+                : `<div><strong>FACULTY MEMBER:</strong> ${escapeHtml(getName(teachers, selectedTeacher))}</div>`;
 
         const bodyContent = `
             ${renderCompactHeader(schoolInfo)}
 
-            ${renderDocTitle("Class Routine & Schedule", subTitleText)}
+            ${renderDocTitle("CLASS ROUTINE & SCHEDULE")}
 
-            <table class="pd-table" style="margin-top: 3mm; margin-bottom: 5mm;">
+            <div class="pd-meta-row">
+                ${scopeMetaHtml}
+                <div><strong>SESSION:</strong> ${escapeHtml(sessionYear)}</div>
+                <div><strong>WORKING DAYS:</strong> ${workingDays.length} Days</div>
+                <div><strong>PERIODS / DAY:</strong> ${periodSlots.length} Slots</div>
+            </div>
+
+            <table class="pd-table" style="margin-top: 2mm; margin-bottom: 5mm;">
                 <thead>
                     <tr>
                         <th class="pd-text-center" style="width: 28mm;">Day</th>

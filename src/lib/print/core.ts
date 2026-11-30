@@ -391,7 +391,7 @@ html, body {
   font-variation-settings: "GRAD" 200;
   line-height: 1.15;
   color: var(--p-ink);
-  text-transform: none;
+  text-transform: uppercase;
   letter-spacing: -0.02em;
   margin: 0;
 }
@@ -471,7 +471,7 @@ html, body {
   color: var(--p-ink);
   line-height: 1.15;
   margin: 0;
-  text-transform: none;
+  text-transform: uppercase;
   letter-spacing: -0.02em;
 }
 
@@ -499,6 +499,8 @@ html, body {
 /* Meta Row (below title) */
 .pd-meta-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 1.5mm 4mm;
   align-items: center;
   justify-content: space-between;
   font-family: var(--p-font-sans);
@@ -1991,6 +1993,8 @@ export const PRINT_ORNATE_CSS = `
   box-shadow: inset 0 0 0 0.7mm #FAF6EC, inset 0 0 0 1.05mm #C59B42;
 }
 
+.pd-header-full--ornate .pd-header-school-name,
+.pd-header-compact--ornate .pd-header-compact-info h2,
 .pd-page--ornate .pd-header-school-name,
 .pd-page--ornate .pd-header-compact-info h2,
 .pd-ornate-shell .pd-header-school-name,
@@ -1998,6 +2002,7 @@ export const PRINT_ORNATE_CSS = `
 .pd-ornate-frame .pd-header-school-name,
 .pd-ornate-frame .pd-header-compact-info h2 {
   color: var(--p-ornate-ink);
+  text-transform: none;
 }
 
 .pd-page--ornate .pd-doc-title,
@@ -3046,15 +3051,28 @@ export function renderWatermark(school: SchoolInfo | null, options?: WatermarkOp
  * Renders the Meta Row: Serial No (left) and Date (right)
  */
 export function renderMetaRow(options: MetaRowOptions): string {
-  const ornateCls = options.ornate ? " pd-meta-row--ornate" : "";
-  return `
-    <div class="pd-meta-row${ornateCls}">
+  if (options.ornate) {
+    return `
+    <div class="pd-meta-row pd-meta-row--ornate">
       <div>
         ${options.serialNo ? `<span>Serial No:</span> <strong>${escapeHtml(options.serialNo)}</strong>` : ""}
         ${options.leftExtra || ""}
       </div>
       <div>
         ${options.date ? `<span>Date:</span> <strong>${escapeHtml(options.date)}</strong>` : ""}
+        ${options.rightExtra || ""}
+      </div>
+    </div>
+  `;
+  }
+  return `
+    <div class="pd-meta-row">
+      <div>
+        ${options.serialNo ? `<strong>SERIAL NO:</strong> ${escapeHtml(options.serialNo)}` : ""}
+        ${options.leftExtra || ""}
+      </div>
+      <div>
+        ${options.date ? `<strong>DATE:</strong> ${escapeHtml(options.date)}` : ""}
         ${options.rightExtra || ""}
       </div>
     </div>

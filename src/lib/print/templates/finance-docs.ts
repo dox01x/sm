@@ -19,7 +19,6 @@ import {
   formatInstitutionContactLine,
   renderFullHeader,
   renderCompactHeader,
-  renderMetaRow,
   renderDocTitle,
   renderSignatureBlocks,
   renderDocFooter,
@@ -304,24 +303,17 @@ export function generateTuitionReceiptHtml(
       <div ${outerAttrs}>
         ${isCompactDual ? renderMinimalGeometricPatternSvg({ variant: "compact", local: true }) : ""}
         <div class="pd-doc-content">
-          ${copyLabel ? `
-            <div style="position: absolute; top: ${isCompactDual ? "0" : "0.5mm"}; right: 0; font-family: var(--p-font-sans); font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.08em; color: var(--p-ink-2); border-bottom: 0.5pt solid var(--p-accent); padding: 0.2mm 0;">
-              ${escapeHtml(copyLabel)}
-            </div>
-          ` : ""}
-
           ${renderCompactHeader(school)}
 
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: ${isCompactDual ? "1.5mm" : "2.5mm"}; font-family: var(--p-font-sans); font-size: ${isCompactDual ? "8pt" : "9.5pt"};">
-            <div style="display: flex; align-items: center; gap: 2mm;">
-              <span class="pd-section-title" style="font-size: ${isCompactDual ? "9.5pt" : "11.5pt"}; text-transform: uppercase; letter-spacing: 0.3px;">Money Receipt</span>
-              <span class="pd-status-stamp ${stampClass}" style="${isCompactDual ? "font-size: 6.5pt; padding: 0.25mm 1.6mm;" : ""}">${escapeHtml(statusText)}</span>
-            </div>
-            <div style="text-align: right;">
-              <span>Receipt No:</span> <strong class="pd-mono" style="font-size: ${isCompactDual ? "8.5pt" : "10pt"};">${escapeHtml(data.receipt_number)}</strong>
-              <span style="margin: 0 1.5mm; color: var(--p-hair);">&bull;</span>
-              <span>Date:</span> <strong class="pd-num">${escapeHtml(formattedDate)}</strong>
-            </div>
+          <div class="pd-title-wrap" style="margin-top: ${isCompactDual ? "0.4mm" : "1mm"}; margin-bottom: ${isCompactDual ? "1.6mm" : "3mm"};">
+            <h2 class="pd-doc-title pd-section-title" style="${isCompactDual ? "font-size: 10pt;" : ""}">MONEY RECEIPT</h2>
+          </div>
+
+          <div class="pd-meta-row" style="${isCompactDual ? "font-size: 8pt; margin-bottom: 1.8mm;" : ""}">
+            <div><strong>RECEIPT NO:</strong> ${escapeHtml(data.receipt_number)}${copyLabel ? ` &nbsp;|&nbsp; <strong>COPY:</strong> ${escapeHtml(copyLabel)}` : ""}</div>
+            <div><strong>DATE:</strong> ${escapeHtml(formattedDate)}</div>
+            <div><strong>CLASS:</strong> ${escapeHtml(data.student?.class_name || "—")}${data.student?.section ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.student.section)}` : ""}</div>
+            <div><strong>STATUS:</strong> ${escapeHtml(statusText)}</div>
           </div>
 
           <div class="pd-info-grid pd-info-grid-3 pd-minimal-strip" style="margin-bottom: ${isCompactDual ? "1.6mm" : "3.5mm"}; padding: ${isCompactDual ? "1.2mm 0" : "2mm 0"};">
@@ -347,7 +339,7 @@ export function generateTuitionReceiptHtml(
             </div>
             <div class="pd-info-item">
               <span class="pd-info-label">Status</span>
-              <span class="pd-info-value" style="letter-spacing: 0.4px;">${escapeHtml(statusText)}</span>
+              <span class="pd-info-value"><span class="pd-status-stamp ${stampClass}" style="font-size: 7pt; padding: 0.2mm 1.5mm;">${escapeHtml(statusText)}</span></span>
             </div>
           </div>
 
@@ -502,12 +494,14 @@ export function generateSalarySlipHtml(
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
 
-        ${renderDocTitle("SALARY PAYSLIP", `${data.month_name} ${data.year}`)}
+        ${renderDocTitle("SALARY PAYSLIP")}
 
-        ${renderMetaRow({
-          serialNo: data.slip_number,
-          date: formattedDate,
-        })}
+        <div class="pd-meta-row">
+          <div><strong>SLIP NO:</strong> ${escapeHtml(data.slip_number)}</div>
+          <div><strong>MONTH &amp; YEAR:</strong> ${escapeHtml(data.month_name)} ${data.year}</div>
+          <div><strong>DISBURSAL DATE:</strong> ${escapeHtml(formattedDate)}</div>
+          <div><strong>METHOD:</strong> ${escapeHtml(formatPaymentMethodLabel(data.payment_method || "bank"))}</div>
+        </div>
 
         <div class="pd-info-grid pd-info-grid-3 pd-minimal-strip">
           <div class="pd-info-item">
@@ -735,7 +729,14 @@ export function generateDailyClosingHtml(
       <div class="pd-doc-content">
         ${renderCompactHeader(school)}
 
-        ${renderDocTitle("DAILY CASH CLOSING STATEMENT", formattedDate)}
+        ${renderDocTitle("DAILY CASH CLOSING STATEMENT")}
+
+        <div class="pd-meta-row">
+          <div><strong>DATE:</strong> ${escapeHtml(formattedDate)}</div>
+          <div><strong>RECEIPTS:</strong> ${data.tuition_count}</div>
+          <div><strong>COLLECTIONS:</strong> BDT ${formatTaka(data.tuition_collected)}</div>
+          <div><strong>CASH IN HAND:</strong> BDT ${formatTaka(data.net_cash_in_hand)}</div>
+        </div>
 
         <div class="pd-info-grid pd-info-grid-3 pd-minimal-strip">
           <div class="pd-info-item">
@@ -903,7 +904,14 @@ export function generateMonthlyReportHtml(
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
 
-        ${renderDocTitle("MONTHLY FINANCIAL STATEMENT", `${getMonthName(data.month)} ${data.year}`)}
+        ${renderDocTitle("MONTHLY FINANCIAL STATEMENT")}
+
+        <div class="pd-meta-row">
+          <div><strong>MONTH &amp; YEAR:</strong> ${escapeHtml(getMonthName(data.month))} ${data.year}</div>
+          <div><strong>TOTAL INCOME:</strong> BDT ${formatTaka(totalIncome)}</div>
+          <div><strong>TOTAL EXPENSE:</strong> BDT ${formatTaka(totalExpense)}</div>
+          <div><strong>NET BALANCE:</strong> BDT ${formatTaka(data.net_balance)}</div>
+        </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm;">
           <div>
@@ -1029,7 +1037,14 @@ export function generateYearlyReportHtml(
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
 
-        ${renderDocTitle("ANNUAL FINANCIAL STATEMENT", `Fiscal Year ${data.year}`)}
+        ${renderDocTitle("ANNUAL FINANCIAL STATEMENT")}
+
+        <div class="pd-meta-row">
+          <div><strong>FISCAL YEAR:</strong> ${data.year}</div>
+          <div><strong>OPENING RESERVE:</strong> BDT ${formatTaka(data.start_balance)}</div>
+          <div><strong>TOTAL INCOME:</strong> BDT ${formatTaka(data.total_income)}</div>
+          <div><strong>NET BALANCE:</strong> BDT ${formatTaka(data.net_balance)}</div>
+        </div>
 
         <div class="pd-info-grid pd-info-grid-4 pd-minimal-strip">
           <div class="pd-info-item">
@@ -1154,13 +1169,6 @@ export function generateOverdueReportHtml(
   const totalOutstanding =
     meta.totalOutstanding ?? list.reduce((sum, r) => sum + Number(r.balanceDue || 0), 0);
 
-  const scopeParts = [
-    meta.className ? `Class: ${meta.className}` : "All Classes",
-    meta.sectionName ? `Section: ${meta.sectionName}` : "",
-    meta.monthLabel ? `Period: ${meta.monthLabel}` : "",
-    `Academic Session: ${yearStr}`,
-  ].filter(Boolean);
-
   const tableRowsHtml = list
     .map((r, idx) => {
       const monthsText = Array.isArray(r.unpaidMonths)
@@ -1189,10 +1197,14 @@ export function generateOverdueReportHtml(
     <div style="position: relative;">
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
-        ${renderDocTitle(
-          meta.title || "OVERDUE TUITION REGISTER",
-          scopeParts.join(" • ")
-        )}
+        ${renderDocTitle(meta.title || "OVERDUE TUITION REGISTER")}
+
+        <div class="pd-meta-row">
+          <div><strong>CLASS:</strong> ${escapeHtml(meta.className || "All Classes")}${meta.sectionName ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(meta.sectionName)}` : ""}</div>
+          ${meta.monthLabel ? `<div><strong>PERIOD:</strong> ${escapeHtml(meta.monthLabel)}</div>` : ""}
+          <div><strong>SESSION:</strong> ${escapeHtml(yearStr)}</div>
+          <div><strong>STUDENTS WITH DUES:</strong> ${totalStudents}</div>
+        </div>
 
         <div class="pd-info-grid pd-info-grid-3 pd-minimal-strip">
           <div class="pd-info-item">
@@ -1348,10 +1360,14 @@ export function generateFeeStructureHtml(
     <div style="position: relative;">
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
-        ${renderDocTitle(
-          options.title || "FEE STRUCTURE",
-          `Session ${yearStr}`
-        )}
+        ${renderDocTitle(options.title || "FEE STRUCTURE")}
+
+        <div class="pd-meta-row">
+          <div><strong>ACADEMIC SESSION:</strong> ${escapeHtml(yearStr)}</div>
+          <div><strong>CLASSES CONFIGURED:</strong> ${grouped.size}</div>
+          <div><strong>FEE HEADS:</strong> ${list.length}</div>
+          <div><strong>DATE:</strong> ${escapeHtml(dateStr)}</div>
+        </div>
 
         <table class="pd-table" style="font-size: 9pt;">
           <thead>

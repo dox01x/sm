@@ -329,11 +329,7 @@ export interface AdmitCardData {
 export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInfo | null): string {
   const rollStr = String(data.roll ?? "01").padStart(4, "0");
   const serialNo = data.serialNo || `ADM-${rollStr}`;
-  const headerHtml = renderCompactHeader(school, {
-    rightSlotHtml: `<div style="text-align: right; font-size: 7.5pt; font-family: var(--p-font-sans);">
-      <span>Serial:</span> <strong class="pd-mono" style="font-size: 8.5pt;">${escapeHtml(serialNo)}</strong>
-    </div>`,
-  });
+  const headerHtml = renderCompactHeader(school);
 
   const schedList = data.schedule || [];
   const isDenseSchedule = schedList.length > 6;
@@ -441,11 +437,15 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
       <div class="pd-doc-content">
       ${headerHtml}
 
-      <div style="text-align: center; margin-bottom: 1.8mm; padding-bottom: 1mm;">
-        <span class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 10.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Examination Admit Card</span>
-        <span style="font-family: var(--p-font-sans); font-size: 8.2pt; color: var(--p-ink-2); margin-left: 2.5mm;">
-          (${escapeHtml(data.examName)}${data.academicYear ? ` • ${escapeHtml(data.academicYear)}` : ""})
-        </span>
+      <div class="pd-title-wrap" style="margin-top: 0.5mm; margin-bottom: 1.8mm;">
+        <h2 class="pd-doc-title pd-section-title" style="font-size: 11pt;">EXAMINATION ADMIT CARD</h2>
+      </div>
+
+      <div class="pd-meta-row" style="font-size: 8.2pt; margin-bottom: 2mm;">
+        <div><strong>EXAM:</strong> ${escapeHtml(data.examName)}</div>
+        ${data.academicYear ? `<div><strong>SESSION:</strong> ${escapeHtml(data.academicYear)}</div>` : ""}
+        <div><strong>CLASS:</strong> ${escapeHtml(data.className)}${data.sectionName ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.sectionName)}` : ""}</div>
+        <div><strong>SERIAL NO:</strong> ${escapeHtml(serialNo)}</div>
       </div>
 
       <div style="display: flex; gap: 3mm; margin-bottom: 1.8mm;">
@@ -1097,38 +1097,37 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
       <div class="pd-doc-content">
       ${headerHtml}
 
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3mm;">
+      ${renderDocTitle("APPLICATION FOR ADMISSION")}
+
+      <div class="pd-meta-row">
+        <div><strong>FORM NO:</strong> ${escapeHtml(formNo)}</div>
+        <div><strong>SEEKING CLASS:</strong> ${escapeHtml(data?.seekingClass || "__________")}</div>
+        <div><strong>SESSION:</strong> ${new Date().getFullYear()}</div>
+        <div><strong>DATE:</strong> ${escapeHtml(dateStr)}</div>
+      </div>
+
+      <div style="display: flex; gap: 4mm; align-items: flex-start; margin-bottom: 1mm;">
         <div style="flex: 1;">
-          <h2 class="pd-doc-title" style="font-size: 12.5pt; text-align: left;">APPLICATION FOR ADMISSION</h2>
-          <div style="font-family: var(--p-font-sans); font-size: 8.5pt; color: var(--p-ink-2); margin-top: 1mm;">
-            Academic Session: <strong>${new Date().getFullYear()}</strong> • Please fill in English block letters.
-          </div>
-          <div style="display: flex; gap: 4mm; margin-top: 2.5mm; font-family: var(--p-font-sans); font-size: 8.5pt;">
-            <div><span>Form No:</span> <strong class="pd-mono">${escapeHtml(formNo)}</strong></div>
-            <div><span>Date:</span> <strong>${escapeHtml(dateStr)}</strong></div>
-            <div><span>Admission to Class:</span> <strong style="color: var(--p-accent);">${escapeHtml(data?.seekingClass || "__________")}</strong></div>
+          <div class="pd-form-section-banner">1. Candidate Information</div>
+          <div class="pd-form-row">
+            <div class="pd-form-field" style="flex: 2;">
+              <span class="pd-form-field-label">Full Name of Student</span>
+              <div class="pd-form-field-line">${escapeHtml(data?.studentName || "")}</div>
+            </div>
+            <div class="pd-form-field">
+              <span class="pd-form-field-label">Date of Birth (DD / MM / YYYY)</span>
+              <div class="pd-form-field-line pd-num">${escapeHtml(data?.dateOfBirth || "")}</div>
+            </div>
           </div>
         </div>
 
-        <div style="width: 30mm; height: 36mm; border: 0.5pt solid var(--p-hair); background: transparent; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 7.5pt; color: var(--p-ink-3); padding: 2mm; flex-shrink: 0;">
+        <div style="width: 28mm; height: 32mm; border: 0.5pt solid var(--p-hair); background: transparent; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 7.5pt; color: var(--p-ink-3); padding: 1.5mm; flex-shrink: 0;">
           ${(() => {
             const safePhoto = getSafeMediaUrl(data?.photoUrl);
             return safePhoto
               ? `<img src="${escapeHtml(safePhoto)}" alt="Photo" style="width:100%;height:100%;object-fit:cover;" />`
               : `Passport Photo`;
           })()}
-        </div>
-      </div>
-
-      <div class="pd-form-section-banner">1. Candidate Information</div>
-      <div class="pd-form-row">
-        <div class="pd-form-field" style="flex: 2;">
-          <span class="pd-form-field-label">Full Name of Student</span>
-          <div class="pd-form-field-line">${escapeHtml(data?.studentName || "")}</div>
-        </div>
-        <div class="pd-form-field">
-          <span class="pd-form-field-label">Date of Birth (DD / MM / YYYY)</span>
-          <div class="pd-form-field-line pd-num">${escapeHtml(data?.dateOfBirth || "")}</div>
         </div>
       </div>
 
@@ -1782,10 +1781,14 @@ export function renderSingleMarksheetBodyHtml(
     <div style="position: relative; padding: 1mm 1mm; background: transparent;">
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
-        ${renderDocTitle(
-          data.isFinal ? "ANNUAL ACADEMIC TRANSCRIPT" : "ACADEMIC MARKSHEET",
-          `${data.examName} • Session ${sessionText}`
-        )}
+        ${renderDocTitle(data.isFinal ? "ANNUAL ACADEMIC TRANSCRIPT" : "ACADEMIC MARKSHEET")}
+
+        <div class="pd-meta-row">
+          <div><strong>EXAMINATION:</strong> ${escapeHtml(data.examName)}</div>
+          <div><strong>CLASS:</strong> ${escapeHtml(data.className)}${data.sectionName ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.sectionName)}` : ""}</div>
+          <div><strong>ROLL:</strong> ${escapeHtml(String(data.rollNumber ?? "—"))}</div>
+          <div><strong>SESSION:</strong> ${escapeHtml(sessionText)}</div>
+        </div>
 
         <!-- Student Particulars & Grading Key -->
         <div style="display: flex; gap: 3mm; align-items: stretch; margin-bottom: 3mm;">
@@ -2153,24 +2156,13 @@ export function generateTabulationSheetHtml(
     <div style="position: relative;">
       <div class="pd-doc-content">
         ${renderCompactHeader(school)}
-        ${renderDocTitle(
-          "EXAMINATION TABULATION SHEET",
-          `${data.examName} — Class ${data.className}${data.sectionName ? ` (${data.sectionName})` : ""} • Session ${sessionText}`
-        )}
+        ${renderDocTitle("EXAMINATION TABULATION SHEET")}
 
-        <div class="pd-meta-row" style="margin-bottom: 2.5mm; font-size: 8.5pt;">
-          <div>
-            <strong>Candidates:</strong> <span class="pd-num">${totalCandidates}</span> &nbsp;|&nbsp;
-            <strong style="color: #166534;">Passed:</strong> <span class="pd-num">${passedCount}</span> &nbsp;|&nbsp;
-            <strong style="color: #991b1b;">Failed:</strong> <span class="pd-num">${failedCount}</span> &nbsp;|&nbsp;
-            <strong>Pass Rate:</strong> <span class="pd-num">${passRate.toFixed(1)}%</span>
-            ${
-              data.summary?.highestTotal !== null && data.summary?.highestTotal !== undefined
-                ? `&nbsp;|&nbsp; <strong>Highest:</strong> <span class="pd-num">${formatPrintNum(data.summary.highestTotal)}</span>`
-                : ""
-            }
-          </div>
-          <div class="pd-num"><strong>Date:</strong> ${escapeHtml(dateText)}</div>
+        <div class="pd-meta-row">
+          <div><strong>CLASS:</strong> ${escapeHtml(data.className)}${data.sectionName ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.sectionName)}` : ""}</div>
+          <div><strong>EXAMINATION:</strong> ${escapeHtml(data.examName)} &nbsp;|&nbsp; <strong>SESSION:</strong> ${escapeHtml(sessionText)}</div>
+          <div><strong>CANDIDATES:</strong> ${totalCandidates} &nbsp;|&nbsp; <strong>PASSED:</strong> ${passedCount} &nbsp;|&nbsp; <strong>FAILED:</strong> ${failedCount}</div>
+          <div><strong>PASS RATE:</strong> ${passRate.toFixed(1)}%${data.summary?.highestTotal !== null && data.summary?.highestTotal !== undefined ? ` &nbsp;|&nbsp; <strong>HIGHEST:</strong> ${formatPrintNum(data.summary.highestTotal)}` : ""}</div>
         </div>
 
         <table class="pd-table" style="width: 100%; border-collapse: collapse;">
@@ -2304,16 +2296,14 @@ export function generateOfficialNoticeHtml(
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
 
-        ${renderDocTitle("OFFICIAL NOTICE", data.category ? `${data.category} Circular` : undefined)}
+        ${renderDocTitle("OFFICIAL NOTICE")}
 
-        ${renderMetaRow({
-          serialNo: refNo,
-          date: dateText,
-          rightExtra:
-            data.category || data.priority
-              ? `<span style="margin-left: 3mm; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-accent);">${escapeHtml([data.category, data.priority].filter(Boolean).join(" • "))}</span>`
-              : "",
-        })}
+        <div class="pd-meta-row">
+          <div><strong>MEMO NO:</strong> ${escapeHtml(refNo)}</div>
+          ${data.category ? `<div><strong>CATEGORY:</strong> ${escapeHtml(data.category)}</div>` : ""}
+          ${data.priority ? `<div><strong>PRIORITY:</strong> ${escapeHtml(data.priority)}</div>` : ""}
+          <div><strong>DATE:</strong> ${escapeHtml(dateText)}</div>
+        </div>
 
         <div class="pd-section-title" style="font-size: 11pt; color: var(--p-ink); border-bottom: 0.5pt solid var(--p-hair); padding-bottom: 2mm; margin-bottom: 4mm;">
           Subject: ${escapeHtml(data.title)}

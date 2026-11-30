@@ -57,18 +57,21 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         {/* Title */}
         <div className="pd-title-wrap">
           <h2 className="pd-doc-title">Salary Payslip</h2>
-          <p className="pd-doc-subtitle">{data.month_name} {data.year}</p>
         </div>
 
-        {/* Metadata Row: Slip No & Date */}
+        {/* Unified Metadata Row */}
         <div className="pd-meta-row">
           <div>
-            <span>Slip No:</span>{' '}
-            <strong className="pd-mono">{data.slip_number}</strong>
+            <strong>SLIP NO:</strong> {data.slip_number}
           </div>
           <div>
-            <span>Date:</span>{' '}
-            <strong>{formattedDate}</strong>
+            <strong>MONTH &amp; YEAR:</strong> {data.month_name} {data.year}
+          </div>
+          <div>
+            <strong>DISBURSAL DATE:</strong> {formattedDate}
+          </div>
+          <div>
+            <strong>METHOD:</strong> {formatPaymentMethodLabel(data.payment_method || 'bank')}
           </div>
         </div>
 

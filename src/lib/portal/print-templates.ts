@@ -8,7 +8,6 @@ import {
   type MarksheetGradingScaleItem,
   type SchoolInfo as PrintSchoolInfo,
   renderFullHeader,
-  renderMetaRow,
   renderDocTitle,
   renderSignatureBlocks,
   renderDocFooter,
@@ -193,29 +192,14 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
   });
 
   const headerHtml = renderFullHeader(schoolInfo);
-  const metaHtml = renderMetaRow({ serialNo, date: dateStr });
-  const titleHtml = renderDocTitle(
-    "CLASS ROUTINE",
-    `Class: ${student.classes?.name || ""} (${student.sections?.name || "All Sections"}) • Session ${yearStr}`
-  );
-
-  const studentInfoHtml = `
-    <table class="pd-table" style="margin-bottom: 4mm;">
-      <tbody>
-        <tr>
-          <td style="width: 18%; background: var(--p-fill); color: var(--p-ink-2);">Student Name</td>
-          <td style="width: 32%; font-size: 10.5pt;">${escapeHtml(student.name)}</td>
-          <td style="width: 18%; background: var(--p-fill); color: var(--p-ink-2);">Class & Section</td>
-          <td style="width: 32%;">${escapeHtml(student.classes?.name || "")} (${escapeHtml(student.sections?.name || "All")})</td>
-        </tr>
-        <tr>
-          <td style="background: var(--p-fill); color: var(--p-ink-2);">Roll Number</td>
-          <td class="pd-num">${escapeHtml(student.roll)}</td>
-          <td style="background: var(--p-fill); color: var(--p-ink-2);">Student ID</td>
-          <td class="pd-num">${escapeHtml(student.student_id || student.roll)}</td>
-        </tr>
-      </tbody>
-    </table>
+  const titleHtml = renderDocTitle("CLASS ROUTINE");
+  const metaHtml = `
+    <div class="pd-meta-row">
+      <div><strong>STUDENT:</strong> ${escapeHtml(student.name)} &nbsp;|&nbsp; <strong>ROLL:</strong> ${escapeHtml(student.roll)}</div>
+      <div><strong>CLASS:</strong> ${escapeHtml(student.classes?.name || "—")} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(student.sections?.name || "All")}</div>
+      <div><strong>SESSION:</strong> ${escapeHtml(yearStr)}</div>
+      <div><strong>DATE:</strong> ${escapeHtml(dateStr)}</div>
+    </div>
   `;
 
   const daysWithRoutines = [0, 1, 2, 3, 4, 5].map((dIdx) => {
@@ -290,9 +274,8 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
 
   const bodyContent = `
     ${headerHtml}
-    ${metaHtml}
     ${titleHtml}
-    ${studentInfoHtml}
+    ${metaHtml}
     ${routineTableHtml}
     ${sigsHtml}
     ${footerHtml}
@@ -342,29 +325,14 @@ export function printPortalExamRoutine(
   });
 
   const headerHtml = renderFullHeader(schoolInfo);
-  const metaHtml = renderMetaRow({ serialNo, date: dateStr });
-  const titleHtml = renderDocTitle(
-    "EXAMINATION ROUTINE",
-    `${examTitle} • Class: ${student.classes?.name || ""} (${student.sections?.name || "All"}) • Session ${yearStr}`
-  );
-
-  const studentInfoHtml = `
-    <table class="pd-table" style="margin-bottom: 4mm;">
-      <tbody>
-        <tr>
-          <td style="width: 18%; background: var(--p-fill); color: var(--p-ink-2);">Candidate Name</td>
-          <td style="width: 32%; font-size: 10.5pt;">${escapeHtml(student.name)}</td>
-          <td style="width: 18%; background: var(--p-fill); color: var(--p-ink-2);">Class & Section</td>
-          <td style="width: 32%;">${escapeHtml(student.classes?.name || "")} (${escapeHtml(student.sections?.name || "All")})</td>
-        </tr>
-        <tr>
-          <td style="background: var(--p-fill); color: var(--p-ink-2);">Class Roll</td>
-          <td class="pd-num">${escapeHtml(student.roll)}</td>
-          <td style="background: var(--p-fill); color: var(--p-ink-2);">Student ID</td>
-          <td class="pd-num">${escapeHtml(student.student_id || student.roll)}</td>
-        </tr>
-      </tbody>
-    </table>
+  const titleHtml = renderDocTitle("EXAMINATION ROUTINE");
+  const metaHtml = `
+    <div class="pd-meta-row">
+      <div><strong>CANDIDATE:</strong> ${escapeHtml(student.name)} &nbsp;|&nbsp; <strong>ROLL:</strong> ${escapeHtml(student.roll)}</div>
+      <div><strong>CLASS:</strong> ${escapeHtml(student.classes?.name || "—")} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(student.sections?.name || "All")}</div>
+      <div><strong>EXAMINATION:</strong> ${escapeHtml(examTitle)}</div>
+      <div><strong>SESSION:</strong> ${escapeHtml(yearStr)}</div>
+    </div>
   `;
 
   const showExamCol = (!targetExamName || targetExamName === "all") && uniqueExamsCount > 1;
@@ -435,9 +403,8 @@ export function printPortalExamRoutine(
 
   const bodyContent = `
     ${headerHtml}
-    ${metaHtml}
     ${titleHtml}
-    ${studentInfoHtml}
+    ${metaHtml}
     ${tableHtml}
     ${instructionsHtml}
     ${sigsHtml}

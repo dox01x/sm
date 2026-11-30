@@ -171,7 +171,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       font-variation-settings: "GRAD" 200;
       line-height: 1.15;
       color: var(--p-ink);
-      text-transform: none;
+      text-transform: uppercase;
       letter-spacing: -0.02em;
       margin: 0;
     }
@@ -213,6 +213,8 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
     }
     .pd-meta-row {
       display: flex;
+      flex-wrap: wrap;
+      gap: 1.5mm 4mm;
       align-items: center;
       justify-content: space-between;
       font-size: 9.5pt;

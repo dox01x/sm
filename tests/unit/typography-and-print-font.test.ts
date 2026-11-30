@@ -5,11 +5,22 @@ import { wrapInPrintHtml, renderDocTitle, renderWatermark, PRINT_DOCS_CSS } from
 import {
   generateTuitionReceiptHtml,
   generateSalarySlipHtml,
+  generateDailyClosingHtml,
+  generateMonthlyReportHtml,
+  generateYearlyReportHtml,
+  generateOverdueReportHtml,
+  generateFeeStructureHtml,
 } from "../../src/lib/print/templates/finance-docs";
 import {
   generateTestimonialHtml,
+  generateTransferCertificateHtml,
+  generateHonorCertificateHtml,
   generateOfficialNoticeHtml,
   generateAdmitCardHtml,
+  generateAdmissionFormHtml,
+  generateStudentRosterHtml,
+  generateMarksheetHtml,
+  generateTabulationSheetHtml,
   generateBulkIdCardsHtml,
   generateBulkStaffIdCardsHtml,
   renderSingleMarksheetBodyHtml,
@@ -549,6 +560,241 @@ function readSrc(relPath: string): string {
   assert.ok(!globalError.includes("#f8fafc") && !globalError.includes("#0f172a") && !globalError.includes("#dc2626"), "global-error.tsx must not keep off-palette slate/red hexes");
 
   console.log("  ✔ [PASS] All M4 print token, dark mode contrast, watermark security & global-error assertions passed");
+}
+
+// 5. Unified Institutional Print Header Parity (Attendance Register Reference Style)
+{
+  const printDocsCss = readSrc("src/styles/print-docs.css");
+  const resultsTpl = readSrc("src/lib/results-report-template.ts");
+
+  assert.ok(
+    PRINT_DOCS_CSS.includes(".pd-header-school-name {") &&
+      PRINT_DOCS_CSS.includes("text-transform: uppercase;") &&
+      printDocsCss.includes("text-transform: uppercase;") &&
+      resultsTpl.includes("text-transform: uppercase;"),
+    "Non-ornate print headers must render institution names in uppercase"
+  );
+  assert.ok(
+    PRINT_DOCS_CSS.includes(".pd-header-full--ornate .pd-header-school-name") &&
+      PRINT_DOCS_CSS.includes("text-transform: none;") &&
+      printDocsCss.includes(".pd-header-full--ornate .pd-header-school-name"),
+    "Ornate certificate headers must preserve natural casing without forced uppercase"
+  );
+
+  const refSchool = {
+    name: "Basurhat Model Madrasah",
+    address: "Happy Cottage, KG Residential Area, Basurhat, Companiganj, Noakhali",
+    phone: "0123456789",
+    email: "hasanms17@gmail.com",
+    established_year: "2012",
+  };
+  const expectedContactLine = "Mobile: 0123456789 · Email: hasanms17@gmail.com · Established: 2012";
+
+  const unifiedDocs: Array<{ label: string; html: string; expectedTitle: string; expectedMetaLabel: string }> = [
+    {
+      label: "Tuition Receipt (Standard)",
+      html: generateTuitionReceiptHtml({
+        school: refSchool,
+        receipt_number: "RCP-101",
+        fee_type: "tuition",
+        student: { name: "Student One", class_name: "Six", roll: "01", section: "Girls" },
+        month_name: "November",
+        year: 2026,
+        fee_details: [{ type: "tuition", amount: 1200, description: "Tuition Fee" }],
+        amount_due: 1200,
+        fine: 0,
+        discount: 0,
+        amount_paid: 1200,
+        payment_method: "cash",
+        payment_date: "2026-11-10",
+        collected_by: "Admin",
+        status: "completed",
+        is_computer_generated: true,
+      }),
+      expectedTitle: "MONEY RECEIPT",
+      expectedMetaLabel: "<strong>RECEIPT NO:</strong>",
+    },
+    {
+      label: "Salary Payslip",
+      html: generateSalarySlipHtml({
+        school: refSchool,
+        slip_number: "SLP-101",
+        staff: { name: "Faculty One", designation: "Lecturer", phone: "01800000000" },
+        month_name: "November",
+        year: 2026,
+        basic_salary: 18000,
+        allowances: [],
+        deductions: [],
+        gross_salary: 18000,
+        net_salary: 18000,
+        payment_method: "bank",
+        payment_date: "2026-11-28",
+        is_computer_generated: true,
+      }),
+      expectedTitle: "SALARY PAYSLIP",
+      expectedMetaLabel: "<strong>SLIP NO:</strong>",
+    },
+    {
+      label: "Daily Cash Closing",
+      html: generateDailyClosingHtml({
+        school: refSchool,
+        date: "2026-11-28",
+        tuition_collected: 5000,
+        tuition_count: 4,
+        salary_paid: 0,
+        total_expense: 500,
+        net_cash_in_hand: 4500,
+      }),
+      expectedTitle: "DAILY CASH CLOSING STATEMENT",
+      expectedMetaLabel: "<strong>CASH IN HAND:</strong>",
+    },
+    {
+      label: "Monthly Financial Statement",
+      html: generateMonthlyReportHtml({
+        school: refSchool,
+        month: 11,
+        year: 2026,
+        net_balance: 30000,
+        income_breakdown: [{ category: "tuition", amount: 50000 }],
+        expense_breakdown: [{ category: "utilities", amount: 20000 }],
+      }),
+      expectedTitle: "MONTHLY FINANCIAL STATEMENT",
+      expectedMetaLabel: "<strong>MONTH &amp; YEAR:</strong>",
+    },
+    {
+      label: "Annual Financial Statement",
+      html: generateYearlyReportHtml({
+        school: refSchool,
+        year: 2026,
+        start_balance: 10000,
+        total_income: 500000,
+        total_expense: 300000,
+        net_balance: 210000,
+        monthly_summary: [],
+        top_income_categories: [],
+        top_expense_categories: [],
+      }),
+      expectedTitle: "ANNUAL FINANCIAL STATEMENT",
+      expectedMetaLabel: "<strong>FISCAL YEAR:</strong>",
+    },
+    {
+      label: "Overdue Tuition Register",
+      html: generateOverdueReportHtml([], { className: "Six", sectionName: "Girls", academicYear: "2026" }, refSchool),
+      expectedTitle: "OVERDUE TUITION REGISTER",
+      expectedMetaLabel: "<strong>STUDENTS WITH DUES:</strong>",
+    },
+    {
+      label: "Fee Structure",
+      html: generateFeeStructureHtml([{ className: "Six", feeType: "tuition", amount: 1200 }], refSchool, { academicYear: "2026" }),
+      expectedTitle: "FEE STRUCTURE",
+      expectedMetaLabel: "<strong>ACADEMIC SESSION:</strong>",
+    },
+    {
+      label: "Class Roster",
+      html: generateStudentRosterHtml({ className: "Six", sectionName: "Girls", academicYear: "2026", students: [], school: refSchool }),
+      expectedTitle: "CLASS ROSTER",
+      expectedMetaLabel: "<strong>CLASS:</strong>",
+    },
+    {
+      label: "Admit Card",
+      html: generateAdmitCardHtml(
+        { studentName: "Student One", roll: "01", className: "Six", sectionName: "Girls", examName: "Annual Exam", academicYear: "2026", schedule: [] },
+        refSchool
+      ),
+      expectedTitle: "EXAMINATION ADMIT CARD",
+      expectedMetaLabel: "<strong>SERIAL NO:</strong>",
+    },
+    {
+      label: "Admission Form",
+      html: generateAdmissionFormHtml({ seekingClass: "Six", studentName: "Applicant One" }, refSchool),
+      expectedTitle: "APPLICATION FOR ADMISSION",
+      expectedMetaLabel: "<strong>FORM NO:</strong>",
+    },
+    {
+      label: "Academic Marksheet",
+      html: generateMarksheetHtml(refSchool, {
+        studentName: "Student One",
+        rollNumber: "01",
+        className: "Six",
+        sectionName: "Girls",
+        examName: "Annual Exam",
+        sessionYear: "2026",
+        totalObtained: 85,
+        totalFullMarks: 100,
+        percentage: 85,
+        gpa: 5.0,
+        overallGrade: "A+",
+        isPassed: true,
+        subjects: [{ subjectName: "English", fullMarks: 100, passMarks: 33, obtainedMarks: 85, grade: "A+", gradePoint: 5.0, isPassed: true }],
+      }),
+      expectedTitle: "ACADEMIC MARKSHEET",
+      expectedMetaLabel: "<strong>EXAMINATION:</strong>",
+    },
+    {
+      label: "Tabulation Sheet",
+      html: generateTabulationSheetHtml(refSchool, {
+        examName: "Annual Exam",
+        className: "Six",
+        sectionName: "Girls",
+        sessionYear: "2026",
+        subjects: [],
+        rows: [],
+      }),
+      expectedTitle: "EXAMINATION TABULATION SHEET",
+      expectedMetaLabel: "<strong>CANDIDATES:</strong>",
+    },
+    {
+      label: "Official Notice",
+      html: generateOfficialNoticeHtml(refSchool, {
+        title: "Winter Vacation Notice",
+        content: "Classes will remain closed next week.",
+        category: "Academic",
+      }),
+      expectedTitle: "OFFICIAL NOTICE",
+      expectedMetaLabel: "<strong>MEMO NO:</strong>",
+    },
+  ];
+
+  for (const doc of unifiedDocs) {
+    const bodyMarkup = doc.html.slice(doc.html.indexOf("<body>"));
+    assert.ok(bodyMarkup.includes("Basurhat Model Madrasah"), `${doc.label} must include school name`);
+    assert.ok(bodyMarkup.includes(expectedContactLine), `${doc.label} must include standardized Mobile · Email · Established line`);
+    assert.ok(bodyMarkup.includes(doc.expectedTitle), `${doc.label} must include centered uppercase title '${doc.expectedTitle}'`);
+    assert.ok(!bodyMarkup.includes('class="pd-doc-subtitle"'), `${doc.label} must not emit a subtitle line below the title`);
+    assert.ok(bodyMarkup.includes('class="pd-meta-row"'), `${doc.label} must include .pd-meta-row below the title`);
+    assert.ok(bodyMarkup.includes(doc.expectedMetaLabel), `${doc.label} must format metadata labels as uppercase <strong>LABEL:</strong>`);
+  }
+
+  // Verify ornate certificates and POS thermal receipts keep their dedicated layouts
+  const certTestimonial = generateTestimonialHtml({ studentName: "Student One", roll: "01", className: "Ten", academicYear: "2026" }, refSchool);
+  const certTc = generateTransferCertificateHtml({ studentName: "Student One", roll: "01", lastClass: "Ten", academicYear: "2026" }, refSchool);
+  const certMerit = generateHonorCertificateHtml({ studentName: "Student One", roll: "01", className: "Ten", achievement: "First Place", academicYear: "2026" }, refSchool);
+  assert.ok(certTestimonial.includes("pd-header-full--ornate") && certTc.includes("pd-header-full--ornate") && certMerit.includes("pd-header-full--ornate"), "All 3 certificates must preserve ornate luxury header");
+
+  const posReceipt = generateTuitionReceiptHtml(
+    {
+      school: refSchool,
+      receipt_number: "POS-01",
+      fee_type: "tuition",
+      student: { name: "Student One", class_name: "Six", section: "Girls", roll: "01" },
+      month_name: "November",
+      year: 2026,
+      fee_details: [{ type: "tuition", amount: 500, description: "Tuition Fee" }],
+      amount_due: 500,
+      fine: 0,
+      discount: 0,
+      amount_paid: 500,
+      payment_method: "cash",
+      payment_date: "2026-11-28",
+      collected_by: "Admin",
+      status: "completed",
+      is_computer_generated: true,
+    },
+    { format: "pos" }
+  );
+  assert.ok(posReceipt.includes("size: 80mm auto"), "80mm POS receipt must keep narrow thermal page layout");
+
+  console.log("  ✔ [PASS] All 13 core print document generators match unified header format while preserving certificates & POS slips");
 }
 
 console.log("\n✔ ALL TYPOGRAPHY & PRINT FONT TESTS PASSED!\n");

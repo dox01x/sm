@@ -921,25 +921,15 @@ export function StudentProfileSheet({
 
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("Student Academic Performance Report", `Session ${academicYear} • ID: ${student.student_id || student.roll}`);
+        const titleHtml = renderDocTitle("STUDENT ACADEMIC PERFORMANCE REPORT");
 
-        const metaTableHtml = `
-            <table class="pd-table" style="margin-bottom: 4mm;">
-                <tbody>
-                    <tr>
-                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student Name</td>
-                        <td style="width: 30%; font-weight: 700;">${escapeHtml(student.name)}</td>
-                        <td style="width: 20%; font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Class &amp; Section</td>
-                        <td style="width: 30%; font-weight: 600;">${escapeHtml(currentClass?.name || "—")} (${escapeHtml(currentSection?.name || "—")})</td>
-                    </tr>
-                    <tr>
-                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Roll Number</td>
-                        <td style="font-weight: 700;">${escapeHtml(student.roll)}</td>
-                        <td style="font-weight: 600; color: var(--p-ink-2); background: var(--p-fill);">Student ID</td>
-                        <td style="font-weight: 600;">${escapeHtml(student.student_id || "—")}</td>
-                    </tr>
-                </tbody>
-            </table>
+        const metaRowHtml = `
+            <div class="pd-meta-row">
+                <div><strong>STUDENT:</strong> ${escapeHtml(student.name)} &nbsp;|&nbsp; <strong>ROLL:</strong> ${escapeHtml(student.roll)}</div>
+                <div><strong>CLASS:</strong> ${escapeHtml(currentClass?.name || "—")} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(currentSection?.name || "—")}</div>
+                <div><strong>STUDENT ID:</strong> ${escapeHtml(student.student_id || student.roll)}</div>
+                <div><strong>SESSION:</strong> ${escapeHtml(academicYear)}</div>
+            </div>
         `;
 
         const statTableHtml = `
@@ -975,7 +965,7 @@ export function StudentProfileSheet({
         const bodyContent = `
             ${headerHtml}
             ${titleHtml}
-            ${metaTableHtml}
+            ${metaRowHtml}
             ${statTableHtml}
             ${comparisonHTML}
             ${subjectHTML}
