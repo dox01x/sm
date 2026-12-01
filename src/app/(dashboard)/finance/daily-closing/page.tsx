@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { formatTaka, formatCurrency } from '@/lib/finance-utils';
 import { formatDhakaDate, getDhakaDateString } from '@/lib/date-utils';
 import { generateDailyClosingHtml } from '@/lib/finance-receipt-template';
-import { Loader2, Search, Printer, Banknote, CreditCard, Smartphone, Receipt, TrendingDown, Users, CalendarDays } from "lucide-react";
+import { Loader2, RefreshCw, Printer, Banknote, CreditCard, Smartphone, Receipt, TrendingDown, Users, CalendarDays, Sun } from "lucide-react";
 import { createClient } from '@/lib/supabase/client';
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -75,33 +75,33 @@ interface SchoolHeaderInfo {
   principal_name?: string;
 }
 
+const BDT_DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1] as const;
+
 export default function DailyClosingPage() {
   const [date, setDate] = useState(() => getDhakaDateString());
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<DailyClosingData | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
+  const [denomCounts, setDenomCounts] = useState<Record<number, number>>({});
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const loadData = useCallback(async (targetDate: string, signal?: AbortSignal) => {
+  const loadData = useCallback(async (targetDate: string) => {
     if (!targetDate) {
       toast.error("Select a date");
       return;
     }
 
     abortControllerRef.current?.abort();
-    const controller = signal ? null : new AbortController();
-    const activeSignal = signal ?? controller?.signal;
-    if (controller) {
-      abortControllerRef.current = controller;
-    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     setLoading(true);
     try {
       const res = await fetch(`/api/finance/daily-closing?date=${encodeURIComponent(targetDate)}`, {
-        signal: activeSignal,
+        signal: controller.signal,
       });
       const result: DailyClosingApiResponse = await res.json();
-      if (activeSignal?.aborted) return;
+      if (controller.signal.aborted) return;
       if (result.success && result.data) {
         setData(result.data);
       } else {
@@ -111,7 +111,7 @@ export default function DailyClosingPage() {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       toast.error("An error occurred");
     } finally {
-      if (!activeSignal?.aborted) {
+      if (!controller.signal.aborted) {
         setLoading(false);
       }
     }
@@ -119,8 +119,6 @@ export default function DailyClosingPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
 
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
@@ -143,26 +141,60 @@ export default function DailyClosingPage() {
       }
     };
 
+    let initialDate = getDhakaDateString();
+    if (typeof window !== "undefined") {
+      const paramDate = new URLSearchParams(window.location.search).get("date");
+      if (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) {
+        initialDate = paramDate;
+        setDate(paramDate);
+      }
+    }
+
     void fetchSchoolInfo();
-    void loadData(getDhakaDateString(), controller.signal);
+    void loadData(initialDate);
 
     return () => {
       cancelled = true;
-      controller.abort();
+      abortControllerRef.current?.abort();
     };
   }, [loadData]);
 
   const handlePrint = () => {
     if (!data) return;
-    const html = generateDailyClosingHtml(data, {
-      school: schoolInfo || undefined
-    });
+    const countedTotal = BDT_DENOMINATIONS.reduce(
+      (sum, noteVal) => sum + noteVal * (denomCounts[noteVal] || 0),
+      0
+    );
+    const breakdown = BDT_DENOMINATIONS.filter((noteVal) => (denomCounts[noteVal] || 0) > 0).map(
+      (noteVal) => ({
+        denom: noteVal,
+        count: denomCounts[noteVal] || 0,
+        subtotal: noteVal * (denomCounts[noteVal] || 0),
+      })
+    );
+    const html = generateDailyClosingHtml(
+      {
+        ...data,
+        ...(countedTotal > 0
+          ? {
+              cash_denomination: {
+                total_counted: countedTotal,
+                variance: countedTotal - Number(data.net_cash_in_hand || 0),
+                breakdown,
+              },
+            }
+          : {}),
+      },
+      {
+        school: schoolInfo || undefined,
+      }
+    );
     printHtml(html);
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Daily Cash Closing" />
+      <PageHeader icon={Sun} title="Daily Cash Closing" />
 
       {/* Date Picker */}
       <Card className="bg-card rounded-lg border border-border shadow-none">
@@ -172,17 +204,25 @@ export default function DailyClosingPage() {
             <Input
               type="date"
               value={date}
-              onChange={e => setDate(e.target.value)}
+              onChange={(e) => {
+                const nextDate = e.target.value;
+                setDate(nextDate);
+                if (nextDate && /^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
+                  void loadData(nextDate);
+                }
+              }}
               className="h-9 border border-input bg-card font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
             />
           </div>
           <Button
+            variant="outline"
+            size="sm"
             onClick={() => void loadData(date)}
             disabled={loading}
-            className="w-full md:w-auto min-h-[44px] md:min-h-0 md:h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-none px-4"
+            className="w-full md:w-auto min-h-[44px] md:min-h-0 md:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-3.5"
           >
-            {loading ? <Loader2 size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={15} strokeWidth={2.5} className="mr-2" />}
-            Load
+            {loading ? <Loader2 size={15} strokeWidth={2} className="mr-1.5 animate-spin" /> : <RefreshCw size={14} strokeWidth={2} className="mr-1.5" />}
+            Refresh
           </Button>
           {data && (
             <Button
@@ -302,6 +342,77 @@ export default function DailyClosingPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* BDT Physical Cash Denomination Counter */}
+          {(() => {
+            const countedTotal = BDT_DENOMINATIONS.reduce(
+              (sum, noteVal) => sum + noteVal * (denomCounts[noteVal] || 0),
+              0
+            );
+            const expectedCash = Number(data.net_cash_in_hand || 0);
+            const variance = countedTotal - expectedCash;
+            const hasCount = countedTotal > 0;
+            return (
+              <Card className="bg-card rounded-lg border border-border shadow-none">
+                <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between gap-2 flex-wrap">
+                  <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <Banknote size={15} className="text-primary" /> Cash Drawer Denomination Counter (BDT)
+                  </CardTitle>
+                  {hasCount && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setDenomCounts({})}
+                      className="text-xs h-7"
+                    >
+                      Clear Counter
+                    </Button>
+                  )}
+                </CardHeader>
+                <CardContent className="pt-4 space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {BDT_DENOMINATIONS.map((noteVal) => {
+                      const qty = denomCounts[noteVal] || 0;
+                      return (
+                        <div key={noteVal} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-2.5 py-2">
+                          <span className="font-mono text-xs font-bold text-foreground whitespace-nowrap">{noteVal} BDT</span>
+                          <Input
+                            type="number"
+                            min={0}
+                            aria-label={`${noteVal} BDT note count`}
+                            value={qty || ""}
+                            placeholder="0"
+                            onChange={(e) => {
+                              const parsed = Math.max(0, parseInt(e.target.value || "0", 10) || 0);
+                              setDenomCounts((prev) => ({ ...prev, [noteVal]: parsed }));
+                            }}
+                            className="h-7 w-16 text-right font-mono text-xs px-1.5"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-xs">
+                    <div>
+                      <span className="text-muted-foreground">System Net Cash: </span>
+                      <strong className="font-mono text-foreground">{formatTaka(expectedCash)}</strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Physical Cash Counted: </span>
+                      <strong className="font-mono text-foreground">{formatTaka(countedTotal)}</strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Variance: </span>
+                      <strong className={`font-mono ${!hasCount ? "text-muted-foreground" : variance === 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
+                        {variance > 0 ? `+${formatTaka(variance)}` : formatTaka(variance)}
+                      </strong>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
 
           {/* Tuition Payments List */}
           {data.tuition_payments && data.tuition_payments.length > 0 && (

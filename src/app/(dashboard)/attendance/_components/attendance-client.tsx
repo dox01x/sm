@@ -98,7 +98,7 @@ export function AttendanceClient({
     const [selectedSection, setSelectedSection] = useState(defaultSection);
     const [year, setYear] = useState(initialDate.year);
     const [month, setMonth] = useState(initialDate.month);
-    const [activeTab, setActiveTab] = useUrlTab(["report", "import", "manual"] as const, "report");
+    const [activeTab, setActiveTab] = useUrlTab(["manual", "report", "import"] as const, "manual");
 
     // Key to force refresh report tab when import/manual save completes
     const [reportRefreshKey, setReportRefreshKey] = useState(0);

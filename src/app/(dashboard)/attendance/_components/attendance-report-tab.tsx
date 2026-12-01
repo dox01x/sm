@@ -1,3 +1,152 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -10,11 +159,13 @@ import { ATTENDANCE_COLUMNS } from "@/lib/supabase/select-columns";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, CalendarCheck, AlertTriangle, Printer } from "lucide-react";
+import { Search, CalendarCheck, AlertTriangle, Printer, MessageSquare } from "lucide-react";
+import { toast } from "sonner";
 import { printHtml } from "@/lib/print-utils";
 import {
     renderCompactHeader,
     renderDocTitle,
+    renderSignatureBlocks,
     renderDocFooter,
     wrapInPrintHtml
 } from "@/lib/print-document-builder";
@@ -183,9 +334,9 @@ export function AttendanceReportTab({ filters }: Props) {
             const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
             const dayName = shortDays[dayOfWeek] || "";
             return `
-                <th style="width: 22px; text-align: center; padding: 2px 1px; font-size: 7pt; ${isWeekend ? 'background: var(--p-fill-2); color: var(--p-ink-3);' : ''}">
+                <th style="width: 6.1mm; text-align: center; padding: 1.5px 0; font-size: 6.8pt; ${isWeekend ? 'background: var(--p-fill-2); color: var(--p-ink-3);' : ''}">
                     <div>${d}</div>
-                    <div style="font-size: 6pt; font-weight: 500;">${dayName}</div>
+                    <div style="font-size: 5.5pt; font-weight: 500;">${dayName}</div>
                 </th>
             `;
         }).join('');
@@ -197,12 +348,12 @@ export function AttendanceReportTab({ filters }: Props) {
                 const isWeekend = dayOfWeek === 5; // Friday only
                 const status = s.days.get(d);
                 if (isWeekend) {
-                    return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 7pt;">—</td>`;
+                    return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 6.8pt; padding: 1.5px 0;">—</td>`;
                 }
                 const mark = status === "P" ? "P" : status === "A" ? "A" : "";
                 const isAbsent = status === "A";
                 return `
-                    <td style="text-align: center; font-size: 7.5pt; font-weight: 700; ${isAbsent ? 'color: #991b1b;' : 'color: var(--p-ink);'}">
+                    <td style="text-align: center; font-size: 7pt; font-weight: 600; padding: 1.5px 0; ${isAbsent ? 'color: #991b1b;' : 'color: var(--p-ink);'}">
                         ${mark}
                     </td>
                 `;
@@ -210,21 +361,25 @@ export function AttendanceReportTab({ filters }: Props) {
 
             return `
                 <tr>
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
-                    <td style="font-weight: 600; font-size: 8pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;">${escapeHtml(s.name)}</td>
+                    <td style="text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 7.5pt; color: var(--p-ink);">${escapeHtml(s.roll)}</td>
+                    <td style="font-size: 7.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34mm;">${escapeHtml(s.name)}</td>
                     ${dayCells}
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt;">${s.present}</td>
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 8pt; color: var(--p-ink-3);">${s.absent}</td>
-                    <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 8pt;">${s.rate}%</td>
+                    <td class="pd-num" style="text-align: center; font-weight: 600; font-size: 7.5pt;">${s.present}</td>
+                    <td class="pd-num" style="text-align: center; font-size: 7.5pt; color: var(--p-ink-3);">${s.absent}</td>
+                    <td class="pd-num" style="text-align: center; font-weight: 600; font-size: 7.5pt;">${s.rate}%</td>
                 </tr>
             `;
         }).join('');
 
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("MONTHLY ATTENDANCE REGISTER", undefined, { hideAccent: true });
+        const titleHtml = renderDocTitle("MONTHLY ATTENDANCE REGISTER", `${monthName} ${year}`, { hideAccent: true });
+        const sigHtml = renderSignatureBlocks([
+            { title: "Class Teacher" },
+            { title: "Head Teacher / Principal", name: schoolInfo?.principal_name || undefined }
+        ]);
         const footerHtml = renderDocFooter({
             docNo: `ATT-${classMeta.className}-${year}${String(month).padStart(2, '0')}`,
-            timestamp: new Date().toLocaleString(),
+            timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
             website: schoolInfo?.website
         });
 
@@ -232,22 +387,21 @@ export function AttendanceReportTab({ filters }: Props) {
                 ${headerHtml}
                 ${titleHtml}
 
-                <div class="pd-meta-row" style="margin-bottom: 10px;">
+                <div className="pd-meta-row" style="margin-bottom: 3mm;">
                     <div><strong>CLASS:</strong> ${escapeHtml(classMeta.className)} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(classMeta.sectionName)}</div>
-                    <div><strong>MONTH & YEAR:</strong> ${escapeHtml(monthName)} ${year}</div>
                     <div><strong>TOTAL ENROLLED:</strong> ${studentSummaries.length} Candidates</div>
                     <div><strong>WORKING DAYS:</strong> ${stats.totalDays} Days</div>
                 </div>
 
-                <table class="pd-table pd-table-dense" style="margin-bottom: 12px; font-size: 7.5pt;">
+                <table class="pd-table pd-table-dense" style="table-layout: fixed; width: 100%; margin-bottom: 2.5mm; font-size: 7.2pt;">
                     <thead>
                         <tr>
-                            <th style="width: 35px; text-align: center;">Roll</th>
-                            <th style="width: 130px; text-align: left;">Student Name</th>
+                            <th style="width: 10mm; text-align: center;">Roll</th>
+                            <th style="width: 34mm; text-align: left;">Student Name</th>
                             ${dayHeadersHtml}
-                            <th style="width: 30px; text-align: center;">Pres</th>
-                            <th style="width: 30px; text-align: center;">Abs</th>
-                            <th style="width: 35px; text-align: center;">Rate</th>
+                            <th style="width: 9mm; text-align: center;">Pres</th>
+                            <th style="width: 9mm; text-align: center;">Abs</th>
+                            <th style="width: 11mm; text-align: center;">Rate</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -255,7 +409,13 @@ export function AttendanceReportTab({ filters }: Props) {
                     </tbody>
                 </table>
 
-                <div style="margin-top: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 7.5pt; color: var(--p-ink-2); margin-bottom: 3mm;">
+                    <div><strong>Legend:</strong> P = Present &nbsp;&bull;&nbsp; A = Absent &nbsp;&bull;&nbsp; &mdash; = Weekly Holiday (Friday)</div>
+                    <div>Class Average Rate: <strong class="pd-num" data-emphasis="true">${stats.avgRate}%</strong></div>
+                </div>
+
+                <div style="margin-top: 2mm;">
+                    ${sigHtml}
                     ${footerHtml}
                 </div>
         `;
@@ -263,6 +423,9 @@ export function AttendanceReportTab({ filters }: Props) {
         const fullHtml = wrapInPrintHtml({
             title: `Attendance Register - ${classMeta.className} ${monthName} ${year}`,
             orientation: "landscape",
+            theme: "minimal",
+            minimalVariant: "landscape",
+            school: schoolInfo || undefined,
             body: bodyHtml
         });
         printHtml(fullHtml);
@@ -332,118 +495,173 @@ export function AttendanceReportTab({ filters }: Props) {
                     </p>
                 </div>
             ) : (
-                <div className="bg-card rounded-lg border border-border shadow-xs overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
-                            <thead>
-                                <tr className="bg-muted">
-                                    <th className="sticky left-0 z-20 bg-muted text-left py-3 px-3 font-bold text-muted-foreground uppercase tracking-widest text-[10px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
-                                        Roll
-                                    </th>
-                                    <th className="sticky left-14 z-20 bg-muted text-left py-3 px-3 font-bold text-muted-foreground uppercase tracking-widest text-[10px] min-w-[120px] max-w-[140px] border-r border-border">
-                                        Student
-                                    </th>
-                                    {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                                        const dObj = new Date(year, month - 1, d);
-                                        const dayOfWeek = dObj.getDay();
-                                        const isFriday = dayOfWeek === 5;
-                                        const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-                                        const dayName = shortDays[dayOfWeek] || "";
-                                        return (
-                                            <th
-                                                key={d}
-                                                className={`text-center py-2 px-0 font-bold w-[30px] min-w-[30px] ${isFriday ? "bg-destructive/10 text-destructive" : "text-muted-foreground/70"
-                                                    }`}
-                                                title={isFriday ? `Day ${d} (${dayName} - Friday Off)` : `Day ${d} (${dayName})`}
-                                            >
-                                                <div>{d}</div>
-                                                <div className={`text-[8.5px] font-medium ${isFriday ? "text-destructive" : "text-muted-foreground/60"}`}>{dayName}</div>
-                                            </th>
-                                        );
-                                    })}
-                                    <th className="sticky right-0 z-20 bg-muted text-center py-3 px-4 font-bold text-muted-foreground uppercase tracking-widest text-[10px] min-w-[52px] border-l border-border">
-                                        Rate
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filtered.map((student, idx) => (
-                                    <tr
-                                        key={student.id}
-                                        className={`group border-t border-border hover:bg-[var(--surface-hover)] transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-card"}`}
-                                    >
-                                        <td className="sticky left-0 z-10 bg-card group-hover:bg-[var(--surface-hover)] py-2.5 px-3 font-mono font-bold text-muted-foreground group-hover:text-primary transition-colors border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
-                                            {student.roll}
-                                        </td>
-                                        <td className="sticky left-14 z-10 bg-card group-hover:bg-[var(--surface-hover)] py-2.5 px-3 font-bold text-foreground group-hover:text-primary transition-colors truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
-                                            {student.name}
-                                        </td>
-                                        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                                            const status = student.days.get(d);
-                                            return (
-                                                <td key={d} className="text-center py-2.5 px-0">
-                                                    {status === "P" ? (
-                                                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-[var(--success-bg)] text-[var(--success-text)] font-semibold text-[10px]" title={`Day ${d}: Present`}>
-                                                            P
-                                                        </span>
-                                                    ) : status === "A" ? (
-                                                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-[var(--danger-bg)] text-[var(--danger-text)] font-semibold text-[10px]" title={`Day ${d}: Absent`}>
-                                                            A
-                                                        </span>
-                                                    ) : (
-                                                        <span className="inline-flex h-5 w-5 items-center justify-center text-muted-foreground/40 text-xs">
-                                                            ·
-                                                        </span>
-                                                    )}
-                                                </td>
-                                            );
-                                        })}
-                                        <td className={`sticky right-0 z-10 bg-card text-center py-2.5 px-4 font-bold tabular-nums border-l border-border ${rateColor(student.rate)}`}>
-                                            {student.present + student.absent > 0 ? `${student.rate}%` : "—"}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                <>
+                    <div className="md:hidden space-y-2">
+                        {filtered.map((student) => (
+                            <div key={student.id} className="rounded-lg border border-border bg-card p-3 flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold text-foreground truncate">{student.name}</p>
+                                    <p className="text-xs text-muted-foreground font-mono">
+                                        Roll {student.roll} • Present: {student.present} • Absent: {student.absent}
+                                    </p>
+                                </div>
+                                <span className={`text-sm font-bold tabular-nums shrink-0 ${rateColor(student.rate)}`}>
+                                    {student.present + student.absent > 0 ? `${student.rate}%` : "—"}
+                                </span>
+                            </div>
+                        ))}
                     </div>
 
-                    {/* Footer summary */}
-                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-[11px] font-bold">
-                        <span className="text-muted-foreground tracking-tight">
-                            {filtered.length} student{filtered.length !== 1 ? "s" : ""} • {stats.totalDays} school day{stats.totalDays !== 1 ? "s" : ""}
-                        </span>
-                        <div className="flex items-center gap-4 text-muted-foreground">
-                            <span className="flex items-center gap-1.5">
-                                <span className="inline-block h-2 w-2 rounded-full bg-primary" />
-                                Present
+                    <div className="hidden md:block bg-card rounded-lg border border-border shadow-xs overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead>
+                                    <tr className="bg-muted">
+                                        <th className="sticky left-0 z-20 bg-muted text-left py-3 px-3 font-bold text-muted-foreground uppercase tracking-widest text-[10px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
+                                            Roll
+                                        </th>
+                                        <th className="sticky left-14 z-20 bg-muted text-left py-3 px-3 font-bold text-muted-foreground uppercase tracking-widest text-[10px] min-w-[120px] max-w-[140px] border-r border-border">
+                                            Student
+                                        </th>
+                                        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                                            const dObj = new Date(year, month - 1, d);
+                                            const dayOfWeek = dObj.getDay();
+                                            const isFriday = dayOfWeek === 5;
+                                            const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+                                            const dayName = shortDays[dayOfWeek] || "";
+                                            return (
+                                                <th
+                                                    key={d}
+                                                    className={`text-center py-2 px-0 font-bold w-[30px] min-w-[30px] ${isFriday ? "bg-destructive/10 text-destructive" : "text-muted-foreground/70"
+                                                        }`}
+                                                    title={isFriday ? `Day ${d} (${dayName} - Friday Off)` : `Day ${d} (${dayName})`}
+                                                >
+                                                    <div>{d}</div>
+                                                    <div className={`text-[8.5px] font-medium ${isFriday ? "text-destructive" : "text-muted-foreground/60"}`}>{dayName}</div>
+                                                </th>
+                                            );
+                                        })}
+                                        <th className="sticky right-0 z-20 bg-muted text-center py-3 px-4 font-bold text-muted-foreground uppercase tracking-widest text-[10px] min-w-[52px] border-l border-border">
+                                            Rate
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filtered.map((student, idx) => (
+                                        <tr
+                                            key={student.id}
+                                            className={`group border-t border-border hover:bg-[var(--surface-hover)] transition-colors ${idx % 2 === 0 ? "bg-card" : "bg-card"}`}
+                                        >
+                                            <td className="sticky left-0 z-10 bg-card group-hover:bg-[var(--surface-hover)] py-2.5 px-3 font-mono font-bold text-muted-foreground group-hover:text-primary transition-colors border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
+                                                {student.roll}
+                                            </td>
+                                            <td className="sticky left-14 z-10 bg-card group-hover:bg-[var(--surface-hover)] py-2.5 px-3 font-bold text-foreground group-hover:text-primary transition-colors truncate min-w-[120px] max-w-[140px] border-r border-border text-[11px]">
+                                                {student.name}
+                                            </td>
+                                            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                                                const status = student.days.get(d);
+                                                return (
+                                                    <td key={d} className="text-center py-2.5 px-0">
+                                                        {status === "P" ? (
+                                                            <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-[var(--success-bg)] text-[var(--success-text)] font-semibold text-[10px]" title={`Day ${d}: Present`}>
+                                                                P
+                                                            </span>
+                                                        ) : status === "A" ? (
+                                                            <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-[var(--danger-bg)] text-[var(--danger-text)] font-semibold text-[10px]" title={`Day ${d}: Absent`}>
+                                                                A
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex h-5 w-5 items-center justify-center text-muted-foreground/40 text-xs">
+                                                                ·
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                );
+                                            })}
+                                            <td className={`sticky right-0 z-10 bg-card text-center py-2.5 px-4 font-bold tabular-nums border-l border-border ${rateColor(student.rate)}`}>
+                                                {student.present + student.absent > 0 ? `${student.rate}%` : "—"}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Footer summary */}
+                        <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-[11px] font-bold">
+                            <span className="text-muted-foreground tracking-tight">
+                                {filtered.length} student{filtered.length !== 1 ? "s" : ""} • {stats.totalDays} school day{stats.totalDays !== 1 ? "s" : ""}
                             </span>
-                            <span className="flex items-center gap-1.5">
-                                <span className="inline-block h-2 w-2 rounded-full bg-destructive" />
-                                Absent
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                                <span className="inline-block h-1 w-2.5 rounded bg-muted-foreground/30" />
-                                No Data
-                            </span>
+                            <div className="flex items-center gap-4 text-muted-foreground">
+                                <span className="flex items-center gap-1.5">
+                                    <span className="inline-block h-2 w-2 rounded-full bg-primary" />
+                                    Present
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <span className="inline-block h-2 w-2 rounded-full bg-destructive" />
+                                    Absent
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <span className="inline-block h-1 w-2.5 rounded bg-muted-foreground/30" />
+                                    No Data
+                                </span>
+                            </div>
                         </div>
                     </div>
-                </div>
+                </>
             )}
 
             {/* Below 75% Alert */}
-            {stats.below75 > 0 && (
-                <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 shadow-none">
-                    <div className="flex items-start gap-3">
-                        <AlertTriangle size={18} strokeWidth={2} className="text-destructive mt-0.5 shrink-0" />
-                        <div>
-                            <p className="text-sm font-bold text-destructive tracking-tight">Low Attendance Alert</p>
-                            <p className="text-xs font-semibold text-destructive/80 mt-1">
-                                {stats.below75} student{stats.below75 !== 1 ? "s have" : " has"} attendance below 75% this month:
-                            </p>
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                                {studentSummaries
-                                    .filter((s) => s.rate < 75 && s.present + s.absent > 0)
-                                    .map((s) => (
+            {stats.below75 > 0 && (() => {
+                const lowList = studentSummaries.filter((s) => s.rate < 75 && s.present + s.absent > 0);
+                const handleNotifyLowAttendance = async () => {
+                    try {
+                        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                        const monthLabel = `${monthNames[month - 1] || `Month ${month}`} ${year}`;
+                        const res = await fetch("/api/attendance/low-attendance/notify", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                className: classMeta.className || "Class",
+                                monthLabel,
+                                students: lowList.map((s) => ({ studentId: s.id, rate: s.rate })),
+                            }),
+                        });
+                        const json = (await res.json()) as { success?: boolean; sentCount?: number; skippedCount?: number; error?: string };
+                        if (!res.ok || !json.success) {
+                            throw new Error(json.error || "Failed to send SMS");
+                        }
+                        toast.success(
+                            `Sent low-attendance SMS to ${json.sentCount ?? 0} guardian(s)` +
+                            (json.skippedCount ? ` (${json.skippedCount} skipped)` : "")
+                        );
+                    } catch (err: unknown) {
+                        toast.error(err instanceof Error ? err.message : "Failed to send low-attendance SMS");
+                    }
+                };
+                return (
+                    <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 shadow-none">
+                        <div className="flex items-start gap-3">
+                            <AlertTriangle size={18} strokeWidth={2} className="text-destructive mt-0.5 shrink-0" />
+                            <div className="flex-1 min-w-0">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-sm font-bold text-destructive tracking-tight">Low Attendance Alert</p>
+                                    <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="outline"
+                                        onClick={() => void handleNotifyLowAttendance()}
+                                        className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 h-7 text-xs"
+                                    >
+                                        <MessageSquare className="h-3.5 w-3.5" />
+                                        Notify Guardians (&lt;75%)
+                                    </Button>
+                                </div>
+                                <p className="text-xs font-semibold text-destructive/80 mt-1">
+                                    {stats.below75} student{stats.below75 !== 1 ? "s have" : " has"} attendance below 75% this month:
+                                </p>
+                                <div className="mt-3 flex flex-wrap gap-1.5">
+                                    {lowList.map((s) => (
                                         <span
                                             key={s.id}
                                             className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md border-0 shadow-xs ${rateBg(s.rate)}`}
@@ -451,11 +669,12 @@ export function AttendanceReportTab({ filters }: Props) {
                                             {s.name} ({s.rate}%)
                                         </span>
                                     ))}
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            )}
+                );
+            })()}
         </div>
     );
 }

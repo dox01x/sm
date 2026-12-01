@@ -8,7 +8,7 @@ import React, {
   useCallback,
 } from "react";
 import { Input } from "@/components/ui/input";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Search, Loader2, X, CornerDownLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DURATIONS, EASE_SOFT } from "@/components/motion/tokens";
@@ -281,7 +281,7 @@ function ActionSearchBar({
           )}
 
           <AnimatePresence mode="wait">
-            <motion.div
+            <m.div
               key={activeQuery ? "filtered" : "initial"}
               {...containerMotion}
             >
@@ -340,7 +340,7 @@ function ActionSearchBar({
                   </ul>
                 </div>
               ))}
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
 
@@ -404,7 +404,7 @@ function ActionSearchBar({
         <div className="w-full max-w-sm">
           <AnimatePresence>
             {isFocused && !selectedAction && (
-              <motion.div
+              <m.div
                 className="w-full border border-border rounded-xl shadow-[var(--shadow-menu)] overflow-hidden bg-card text-card-foreground mt-1.5 z-20"
                 {...containerMotion}
               >
@@ -440,7 +440,7 @@ function ActionSearchBar({
                     {emptyMessage}
                   </div>
                 )}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { LayoutGroup, m, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import {
   Banknote,
@@ -29,6 +29,7 @@ interface MobileNavCandidate {
   icon: LucideIcon;
   href: string;
   exact?: boolean;
+  matchPrefixes?: string[];
 }
 
 /**
@@ -43,13 +44,23 @@ interface MobileNavCandidate {
 const PRIMARY_CANDIDATES: MobileNavCandidate[] = [
   { label: "Dashboard", icon: LayoutGrid, href: "/dashboard", exact: true },
   { label: "Students", icon: GraduationCap, href: "/students" },
-  { label: "Exams", icon: ClipboardList, href: "/exams" },
-  { label: "Finance", icon: Wallet, href: "/finance", exact: true },
+  {
+    label: "Exams",
+    icon: ClipboardList,
+    href: "/exams",
+    matchPrefixes: ["/exams", "/marks", "/results", "/administration/exam-schedule"],
+  },
+  {
+    label: "Finance",
+    icon: Wallet,
+    href: "/finance",
+    matchPrefixes: ["/finance"],
+  },
   { label: "Attendance", icon: CalendarCheck, href: "/attendance" },
   { label: "Marks", icon: PenLine, href: "/marks" },
-  { label: "Results", icon: BarChart2, href: "/results", exact: true },
+  { label: "Results", icon: BarChart2, href: "/results" },
   { label: "Collect", icon: Receipt, href: "/finance/tuition/collect" },
-  { label: "Ledger", icon: Banknote, href: "/finance/payments" },
+  { label: "Ledger", icon: Banknote, href: "/finance/payments", matchPrefixes: ["/finance/payments", "/finance/ledger"] },
   { label: "Reports", icon: FileText, href: "/reports" },
 ];
 
@@ -60,14 +71,32 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
 
   const navItems = useMemo(() => {
     if (loading || !role) return [];
-    return PRIMARY_CANDIDATES.filter((item) =>
+    const visible = PRIMARY_CANDIDATES.filter((item) =>
       isNavItemVisible(role, item.href)
-    )
-      .slice(0, 4)
-      .map((item) => ({
-        ...item,
-        active: isActive(item.href, pathname, item.exact),
-      }));
+    ).slice(0, 4);
+
+    const visibleHrefs = visible.map((v) => v.href);
+
+    return visible.map((item) => {
+      if (!pathname) return { ...item, active: false };
+      if (isActive(item.href, pathname, item.exact)) {
+        return { ...item, active: true };
+      }
+      if (!item.matchPrefixes) return { ...item, active: false };
+
+      // Only activate via broad prefix if no sibling visible tab is a more specific match
+      const siblingMatchesDirectly = visibleHrefs.some(
+        (otherHref) =>
+          otherHref !== item.href &&
+          (pathname === otherHref || pathname.startsWith(otherHref + "/"))
+      );
+      if (siblingMatchesDirectly) return { ...item, active: false };
+
+      const matchedPrefix = item.matchPrefixes.some(
+        (p) => pathname === p || pathname.startsWith(p + "/")
+      );
+      return { ...item, active: matchedPrefix };
+    });
   }, [role, loading, pathname]);
 
   const handleOpenMenu = () => {
@@ -106,7 +135,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                       className="pointer-events-none absolute inset-x-1.5 inset-y-1.5 rounded-[var(--r-md)] bg-[var(--primary-tint)]"
                     />
                   ) : (
-                    <motion.span
+                    <m.span
                       layoutId="mobile-bottom-nav-indicator"
                       transition={SPRING_GENTLE}
                       aria-hidden="true"

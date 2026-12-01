@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import { GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -122,7 +122,7 @@ export function AcademicVectorCanvas({
             </pattern>
           </defs>
           <rect width="600" height="160" fill="url(#compact-hairline-grid)" opacity="0.6" />
-          <motion.circle
+          <m.circle
             cx="520"
             cy="80"
             r="64"
@@ -133,7 +133,7 @@ export function AcademicVectorCanvas({
             animate={{ pathLength: 1, opacity: 1 }}
             transition={drawTransition(0.1, 1.0)}
           />
-          <motion.circle
+          <m.circle
             cx="520"
             cy="80"
             r="40"
@@ -211,7 +211,7 @@ export function AcademicVectorCanvas({
         <rect width="720" height="900" fill="url(#auth-indigo-aura)" />
 
         {/* Coordinate hairlines */}
-        <motion.line
+        <m.line
           x1="360"
           y1="88"
           x2="360"
@@ -223,7 +223,7 @@ export function AcademicVectorCanvas({
           animate={{ pathLength: 1, opacity: 1 }}
           transition={drawTransition(0.05, 1.0)}
         />
-        <motion.line
+        <m.line
           x1="96"
           y1="420"
           x2="624"
@@ -237,7 +237,7 @@ export function AcademicVectorCanvas({
         />
 
         {/* Nested Architectural Arches */}
-        <motion.path
+        <m.path
           d="M 164 700 L 164 400 A 196 196 0 0 1 556 400 L 556 700"
           stroke="var(--primary)"
           strokeOpacity="0.28"
@@ -246,7 +246,7 @@ export function AcademicVectorCanvas({
           animate={{ pathLength: 1, opacity: 1 }}
           transition={drawTransition(0.15, 1.35)}
         />
-        <motion.path
+        <m.path
           d="M 206 700 L 206 408 A 154 154 0 0 1 514 408 L 514 700"
           stroke="var(--border-strong)"
           strokeWidth="1"
@@ -256,7 +256,7 @@ export function AcademicVectorCanvas({
         />
 
         {/* Outer Orbital Ring */}
-        <motion.circle
+        <m.circle
           cx="360"
           cy="420"
           r="212"
@@ -268,7 +268,7 @@ export function AcademicVectorCanvas({
           transition={drawTransition(0.2, 1.4)}
         />
 
-        <motion.g
+        <m.g
           style={{ transformOrigin: "360px 420px" }}
           animate={
             prefersReduced
@@ -287,7 +287,7 @@ export function AcademicVectorCanvas({
                 }
           }
         >
-          <motion.circle
+          <m.circle
             cx="360"
             cy="420"
             r="164"
@@ -302,10 +302,10 @@ export function AcademicVectorCanvas({
           <circle cx="524" cy="420" r="2.5" fill="var(--primary)" fillOpacity="0.5" />
           <circle cx="360" cy="584" r="2.5" fill="var(--border-strong)" />
           <circle cx="196" cy="420" r="3" fill="var(--primary)" fillOpacity="0.5" />
-        </motion.g>
+        </m.g>
 
         {/* Central Scholarly Seal */}
-        <motion.g
+        <m.g
           animate={
             prefersReduced
               ? undefined
@@ -323,7 +323,7 @@ export function AcademicVectorCanvas({
                 }
           }
         >
-          <motion.circle
+          <m.circle
             cx="360"
             cy="420"
             r="108"
@@ -336,7 +336,7 @@ export function AcademicVectorCanvas({
             animate={{ pathLength: 1, opacity: 1 }}
             transition={drawTransition(0.3, 1.2)}
           />
-          <motion.rect
+          <m.rect
             x="298"
             y="358"
             width="124"
@@ -348,7 +348,7 @@ export function AcademicVectorCanvas({
             animate={{ pathLength: 1, opacity: 1 }}
             transition={drawTransition(0.45, 1.0)}
           />
-          <motion.path
+          <m.path
             d="M 322 436 C 335 426, 349 426, 360 436 C 371 426, 385 426, 398 436 L 398 396 C 385 388, 371 388, 360 398 C 349 388, 335 388, 322 396 Z"
             stroke="var(--primary)"
             strokeOpacity="0.85"
@@ -360,7 +360,7 @@ export function AcademicVectorCanvas({
             animate={{ pathLength: 1, opacity: 1 }}
             transition={drawTransition(0.55, 1.1)}
           />
-          <motion.line
+          <m.line
             x1="360"
             y1="398"
             x2="360"
@@ -372,7 +372,7 @@ export function AcademicVectorCanvas({
             animate={{ pathLength: 1, opacity: 1 }}
             transition={drawTransition(0.7, 0.7)}
           />
-        </motion.g>
+        </m.g>
 
         <g stroke="var(--border-strong)" strokeWidth="1">
           <path d="M 48 64 L 48 48 L 64 48" />
@@ -382,7 +382,7 @@ export function AcademicVectorCanvas({
         </g>
       </svg>
 
-      <motion.div
+      <m.div
         initial={prefersReduced ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={fadeTransition(0.12, 0.5)}
@@ -407,11 +407,11 @@ export function AcademicVectorCanvas({
             {formattedEstablishedYear}
           </span>
         )}
-      </motion.div>
+      </m.div>
 
       <div className="relative z-10 flex-1" aria-hidden="true" />
 
-      <motion.div
+      <m.div
         initial={prefersReduced ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={fadeTransition(0.25, 0.6)}
@@ -426,7 +426,7 @@ export function AcademicVectorCanvas({
         <p className="mt-2 text-xs text-text-muted">
           Unified Administration · Guardian Portal · Public Verification
         </p>
-      </motion.div>
+      </m.div>
     </aside>
   );
 }

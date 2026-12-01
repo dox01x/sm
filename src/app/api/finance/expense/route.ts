@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { ApiResponse, ExpenseEntry } from '@/types/finance';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
+import { writeFinanceAuditLog } from '@/lib/finance-audit';
 import { roundCurrency } from '@/lib/finance-utils';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
 import { expenseCreateSchema, formatZodError } from '@/lib/schemas/api';
@@ -126,19 +127,18 @@ export async function POST(request: Request) {
     }
 
     // Audit log
-    try {
-      await supabase.from('finance_audit_logs').insert({
-        actor_id:
-          user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+    await writeFinanceAuditLog(
+      supabase,
+      {
+        actor_id: user?.id ?? null,
         actor_name: user?.email || 'Staff',
         action: 'CREATE_MANUAL_EXPENSE',
         target_table: 'expense_entries',
         target_id: data.id,
         details: { category, amount: parsedAmount, description, vendor },
-      });
-    } catch (err: unknown) {
-      console.warn('[finance/expense] audit log warning:', err);
-    }
+      },
+      'finance/expense'
+    );
 
     return NextResponse.json({ success: true, data } as ApiResponse<ExpenseEntry>);
   } catch (error: unknown) {
@@ -189,19 +189,18 @@ export async function DELETE(request: Request) {
     if (delErr) throw delErr;
 
     // Audit Log
-    try {
-      await supabase.from('finance_audit_logs').insert({
-        actor_id:
-          user?.id && user.id !== '00000000-0000-0000-0000-000000000000' ? user.id : null,
+    await writeFinanceAuditLog(
+      supabase,
+      {
+        actor_id: user?.id ?? null,
         actor_name: user?.email || 'Staff',
         action: 'DELETE_MANUAL_EXPENSE',
         target_table: 'expense_entries',
         target_id: id,
-        details: { category: raw.category, amount: raw.amount, description: raw.description } as never,
-      });
-    } catch (err: unknown) {
-      console.warn('[finance/expense] delete audit warning:', err);
-    }
+        details: { category: raw.category, amount: raw.amount, description: raw.description },
+      },
+      'finance/expense'
+    );
 
     return NextResponse.json({ success: true, message: 'Expense entry deleted successfully' });
   } catch (error: unknown) {

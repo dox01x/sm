@@ -78,9 +78,9 @@ sm-main/
 │   ├── styles/                     # Tailwind v4 design tokens & print stylesheet
 │   └── types/                      # Shared domain TypeScript interfaces
 ├── supabase/
-│   ├── migrations/                 # 26 ordered PostgreSQL migrations (Schema, RLS, RPCs, Indexes)
+│   ├── migrations/                 # 32 ordered PostgreSQL migrations (Schema, RLS, RPCs, Indexes)
 │   └── seed.sql                    # Sample seed script
-└── tests/                          # Automated unit, integration & security test runner
+└── tests/                          # Automated unit, integration, security & E2E test suites
 ```
 
 ---
@@ -97,17 +97,21 @@ npm install
 ```
 
 ### 3. Configure `.env.local`
+Copy `.env.example` to `.env.local` and configure the required values:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 PORTAL_SESSION_SECRET=your-32-char-random-secret-key
-PAYMENT_MOCK_ENABLED=true
+CRON_SECRET=your-cron-secret
+GOOGLE_SHEETS_API_KEY=
+PAYMENT_MOCK_ENABLED=false
 SMS_GATEWAY=none
 ```
 
 ### 4. Apply Database Migrations
-Run the SQL migrations in `supabase/migrations/` sequentially in the Supabase SQL Editor (including `20261120000001_data_integrity_dedup_and_guards.sql`).
+Run the SQL migrations in `supabase/migrations/` sequentially in the Supabase SQL Editor.
 
 ### 5. Run & Verify
 ```bash
@@ -115,5 +119,6 @@ npm run dev
 npm run type-check
 npm run lint
 npm test
+npm run test:e2e
 npm run build
 ```

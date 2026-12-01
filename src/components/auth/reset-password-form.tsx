@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -183,7 +183,7 @@ export function ResetPasswordShell({
     >
       <AnimatePresence mode="wait" initial={false}>
         {sessionStatus === "checking" && (
-          <motion.div
+          <m.div
             key="checking"
             initial={motionInitial}
             animate={motionAnimate}
@@ -198,11 +198,11 @@ export function ResetPasswordShell({
             <p className="text-sm font-medium text-foreground">
               Verifying recovery session...
             </p>
-          </motion.div>
+          </m.div>
         )}
 
         {sessionStatus === "missing" && (
-          <motion.div
+          <m.div
             key="missing"
             initial={motionInitial}
             animate={motionAnimate}
@@ -238,11 +238,11 @@ export function ResetPasswordShell({
                 </Link>
               </Button>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {sessionStatus === "updated" && (
-          <motion.div
+          <m.div
             key="updated"
             initial={motionInitial}
             animate={motionAnimate}
@@ -271,15 +271,27 @@ export function ResetPasswordShell({
                 </Link>
               </Button>
 
-              <Button asChild variant="outline" className="w-full h-10">
-                <Link href="/login?reset=success">Return to Sign In</Link>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-10"
+                onClick={async () => {
+                  try {
+                    await supabase.auth.signOut();
+                  } catch {
+                    // Proceed to login even if signOut fails
+                  }
+                  router.push("/login?reset=success");
+                }}
+              >
+                Sign Out &amp; Return to Sign In
               </Button>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {sessionStatus === "ready" && (
-          <motion.div
+          <m.div
             key="ready"
             initial={motionInitial}
             animate={motionAnimate}
@@ -490,7 +502,7 @@ export function ResetPasswordShell({
                 <span>Back to Sign In</span>
               </Link>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </AuthSplitLayout>

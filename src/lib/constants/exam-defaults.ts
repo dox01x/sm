@@ -55,15 +55,6 @@ export const ALL_DEFAULT_GRADING = [
   ...DEFAULT_GRADING_25,
 ];
 
-export const DEFAULT_EXAMS = [
-  { name: "1st MCT", exam_type: "mct", term: 1 },
-  { name: "1st Semester", exam_type: "semester", term: 1 },
-  { name: "2nd MCT", exam_type: "mct", term: 2 },
-  { name: "2nd Semester", exam_type: "semester", term: 2 },
-  { name: "3rd MCT", exam_type: "mct", term: 3 },
-  { name: "3rd Semester", exam_type: "semester", term: 3 },
-];
-
 export const SEMESTER_WEIGHTS: Record<number, number> = {
   1: 0.25,
   2: 0.25,

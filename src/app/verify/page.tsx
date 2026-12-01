@@ -26,7 +26,7 @@ export default function VerifyIndexPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground flex flex-col">
+    <main className="min-h-dvh bg-background text-foreground flex flex-col">
       <header className="border-b border-border bg-background/90">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6">
           <Link

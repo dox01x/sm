@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -72,21 +72,30 @@ export default function NoticeBoardPage() {
 
     useEffect(() => { loadNotices(); }, [loadNotices]);
 
+    const [formErrors, setFormErrors] = useState<{ title?: string; content?: string }>({});
+
     const openAddDialog = () => {
+        setFormErrors({});
         setFormData({ id: "", title: "", content: "", audience: "all", priority: "normal" });
         setDialogOpen(true);
     };
 
     const openEditDialog = (n: Notice) => {
+        setFormErrors({});
         setFormData({ id: n.id, title: n.title, content: n.content, audience: n.audience, priority: n.priority });
         setDialogOpen(true);
     };
 
     const handleSave = async () => {
-        if (!formData.title.trim() || !formData.content.trim()) {
+        const nextErrors: { title?: string; content?: string } = {};
+        if (!formData.title.trim()) nextErrors.title = "Please enter a notice title.";
+        if (!formData.content.trim()) nextErrors.content = "Please write the notice content.";
+        if (nextErrors.title || nextErrors.content) {
+            setFormErrors(nextErrors);
             toast.error("Title and content are required");
             return;
         }
+        setFormErrors({});
 
         setSubmitting(true);
         try {
@@ -136,8 +145,10 @@ export default function NoticeBoardPage() {
                 ? noticeDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" })
                 : new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
 
-            const refNo = `${new Date().getFullYear()}/NOT-${n.id.substring(0, 6).toUpperCase()}`;
-            const audienceText = n.audience.charAt(0).toUpperCase() + n.audience.slice(1);
+            const refNo = `NOT-${new Date().getFullYear()}-${n.id.substring(0, 6).toUpperCase()}`;
+            const audienceText = n.audience === "all"
+                ? "All Students, Parents & Staff"
+                : `All ${n.audience.charAt(0).toUpperCase() + n.audience.slice(1)}`;
 
             const fullHtml = generateOfficialNoticeHtml(school, {
                 title: n.title,
@@ -145,7 +156,7 @@ export default function NoticeBoardPage() {
                 memoNo: refNo,
                 referenceId: n.id,
                 priority: n.priority !== "normal" ? `${n.priority.toUpperCase()} PRIORITY` : null,
-                targetAudience: `All ${audienceText}`,
+                targetAudience: audienceText,
                 publishedDate: dateStr,
             });
             printHtml(fullHtml);
@@ -265,15 +276,51 @@ export default function NoticeBoardPage() {
                 <DialogContent className="sm:max-w-lg border border-border ">
                     <DialogHeader>
                         <DialogTitle className="font-bold text-base">{formData.id ? "Edit" : "Create"} Notice</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Enter notice title, content, target audience, and priority level.
+                        </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-3.5 py-2">
+                    <form noValidate onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-3.5 py-2">
                         <div className="grid gap-1.5">
                             <Label htmlFor="notice-title">Title *</Label>
-                            <Input id="notice-title" value={formData.title} onChange={(e) => setFormData((p) => ({ ...p, title: e.target.value }))} placeholder="Notice title" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}} />
+                            <Input
+                                id="notice-title"
+                                required
+                                aria-invalid={Boolean(formErrors.title)}
+                                aria-describedby={formErrors.title ? "notice-title-error" : undefined}
+                                value={formData.title}
+                                onChange={(e) => {
+                                    setFormData((p) => ({ ...p, title: e.target.value }));
+                                    if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: undefined }));
+                                }}
+                                placeholder="Notice title"
+                                className={formErrors.title ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}}
+                            />
+                            {formErrors.title && (
+                                <p id="notice-title-error" role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.title}</p>
+                            )}
                         </div>
                         <div className="grid gap-1.5">
                             <Label htmlFor="notice-content">Content *</Label>
-                            <Textarea id="notice-content" value={formData.content} onChange={(e) => setFormData((p) => ({ ...p, content: e.target.value }))} placeholder="Write the notice content..." rows={5} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}} className="min-h-[100px] resize-none" />
+                            <Textarea
+                                id="notice-content"
+                                required
+                                aria-invalid={Boolean(formErrors.content)}
+                                aria-describedby={formErrors.content ? "notice-content-error" : undefined}
+                                value={formData.content}
+                                onChange={(e) => {
+                                    setFormData((p) => ({ ...p, content: e.target.value }));
+                                    if (formErrors.content) setFormErrors((prev) => ({ ...prev, content: undefined }));
+                                }}
+                                placeholder="Write the notice content..."
+                                rows={5}
+                                onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}}
+                                className={`min-h-[100px] resize-none ${formErrors.content ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : ""}`}
+                            />
+                            {formErrors.content && (
+                                <p id="notice-content-error" role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.content}</p>
+                            )}
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="grid gap-1.5">
@@ -291,9 +338,14 @@ export default function NoticeBoardPage() {
                                 </Select>
                             </div>
                         </div>
-                        <Button type="submit" disabled={submitting} size="sm" className="mt-3">
-                            {submitting ? "Saving..." : formData.id ? "Update Notice" : "Create Notice"}
-                        </Button>
+                        <div className="flex justify-end gap-2 mt-3 pt-2 border-t border-border/50">
+                            <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={submitting} size="sm">
+                                {submitting ? "Saving..." : formData.id ? "Update Notice" : "Create Notice"}
+                            </Button>
+                        </div>
                     </form>
                 </DialogContent>
             </Dialog>

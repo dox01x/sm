@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -104,7 +104,7 @@ export function ForgotPasswordShell({
     >
       <AnimatePresence mode="wait" initial={false}>
         {submittedEmail ? (
-          <motion.div
+          <m.div
             key="submitted"
             initial={motionInitial}
             animate={motionAnimate}
@@ -146,9 +146,9 @@ export function ForgotPasswordShell({
                 Use a different email
               </Button>
             </div>
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="request"
             initial={motionInitial}
             animate={motionAnimate}
@@ -236,7 +236,7 @@ export function ForgotPasswordShell({
                 <span>Back to Sign In</span>
               </Link>
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </AuthSplitLayout>

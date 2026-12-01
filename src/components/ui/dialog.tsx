@@ -70,7 +70,7 @@ function DialogPortalSurface({
         }}
         style={style}
         className={cn(
-          "bg-card text-card-foreground fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[480px] max-h-[90vh] overflow-y-auto thin-scrollbar translate-x-[-50%] translate-y-[-50%] gap-5 rounded-2xl border border-border p-6 shadow-[var(--shadow-modal)] outline-none",
+          "bg-card text-card-foreground fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[480px] max-h-[90dvh] overflow-y-auto thin-scrollbar translate-x-[-50%] translate-y-[-50%] gap-5 rounded-2xl border border-border p-6 shadow-[var(--shadow-modal)] outline-none",
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200 ease-[var(--ease)]",
           className
         )}
@@ -80,7 +80,7 @@ function DialogPortalSurface({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-3.5 right-3.5 inline-flex size-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none cursor-pointer"
+            className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 inline-flex size-11 sm:size-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none cursor-pointer"
           >
             <XIcon size={17} strokeWidth={1.8} />
             <span className="sr-only">Close</span>

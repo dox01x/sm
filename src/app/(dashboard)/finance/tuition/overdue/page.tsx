@@ -24,6 +24,7 @@ interface OverdueStudentInfo {
   id: string;
   name?: string | null;
   roll?: string | null;
+  phone?: string | null;
 }
 
 interface OverdueStudentItem {
@@ -34,6 +35,7 @@ interface OverdueStudentItem {
   amount_paid: number;
   outstanding: number;
   days_overdue: number;
+  unpaid_months?: number[];
 }
 
 interface OverdueApiResponse {
@@ -47,6 +49,8 @@ function OverdueTuitionContent() {
   const [overdueList, setOverdueList] = useState<OverdueStudentItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [sendingReminders, setSendingReminders] = useState<string[]>([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [bulkReminding, setBulkReminding] = useState(false);
 
   const searchParams = useSearchParams();
   const currentYear = getDhakaYearMonth().year;
@@ -72,18 +76,15 @@ function OverdueTuitionContent() {
     };
   }, []);
 
-  const loadOverdue = useCallback(async (signal?: AbortSignal) => {
+  const loadOverdue = useCallback(async () => {
     if (!month || !year) {
       toast.error("Month and year are required");
       return;
     }
 
     abortControllerRef.current?.abort();
-    const controller = signal ? null : new AbortController();
-    const activeSignal = signal ?? controller?.signal;
-    if (controller) {
-      abortControllerRef.current = controller;
-    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     setLoading(true);
     try {
@@ -91,9 +92,9 @@ function OverdueTuitionContent() {
       if (selectedClass !== 'all') {
         url += `&class_name=${encodeURIComponent(selectedClass)}`;
       }
-      const res = await fetch(url, { signal: activeSignal });
+      const res = await fetch(url, { signal: controller.signal });
       const data: OverdueApiResponse = await res.json();
-      if (activeSignal?.aborted) return;
+      if (controller.signal.aborted) return;
       if (data.success && Array.isArray(data.data)) {
         setOverdueList(data.data);
       } else {
@@ -103,7 +104,7 @@ function OverdueTuitionContent() {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       toast.error("An error occurred");
     } finally {
-      if (!activeSignal?.aborted) {
+      if (!controller.signal.aborted) {
         setLoading(false);
       }
     }
@@ -111,11 +112,9 @@ function OverdueTuitionContent() {
 
   // Auto-run the query on first load and filter changes with AbortController cleanup
   useEffect(() => {
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    void loadOverdue(controller.signal);
+    void loadOverdue();
     return () => {
-      controller.abort();
+      abortControllerRef.current?.abort();
     };
   }, [loadOverdue]);
 
@@ -147,17 +146,92 @@ function OverdueTuitionContent() {
 
   const totalOutstanding = overdueList.reduce((s, item) => s + (item.outstanding || 0), 0);
 
+  const handleBulkRemind = async () => {
+    const targets = overdueList.filter((item) => {
+      const sid = item.student_info?.id || item.student_id || '';
+      if (!sid) return false;
+      return selectedStudentIds.length === 0 || selectedStudentIds.includes(sid);
+    });
+    if (targets.length === 0) {
+      toast.info("No students with valid IDs to remind");
+      return;
+    }
+    const reminders = targets.slice(0, 100).map((item) => ({
+      studentId: (item.student_info?.id || item.student_id || '') as string,
+      outstanding: Number(item.outstanding || 0),
+      monthName: month === 'all' ? 'All Months' : (getMonthName(Number(month)) || month),
+    }));
+    setBulkReminding(true);
+    try {
+      const res = await fetch('/api/finance/tuition/overdue/remind', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reminders }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        sentCount?: number;
+        skippedCount?: number;
+        message?: string;
+        error?: string;
+      };
+      if (res.ok && data.success) {
+        toast.success(
+          data.message ||
+            `Sent ${data.sentCount ?? 0} reminder SMS${data.skippedCount ? ` (${data.skippedCount} skipped)` : ''}`
+        );
+        setSelectedStudentIds([]);
+      } else {
+        toast.error(data.error || "Failed to send bulk reminders");
+      }
+    } catch {
+      toast.error("Failed to trigger bulk reminders");
+    } finally {
+      setBulkReminding(false);
+    }
+  };
+
+  const toggleSelectAll = () => {
+    const allIds = overdueList
+      .map((item) => item.student_info?.id || item.student_id || '')
+      .filter(Boolean);
+    if (selectedStudentIds.length === allIds.length && allIds.length > 0) {
+      setSelectedStudentIds([]);
+    } else {
+      setSelectedStudentIds(allIds);
+    }
+  };
+
+  const toggleSelectStudent = (sid: string) => {
+    if (!sid) return;
+    setSelectedStudentIds((prev) =>
+      prev.includes(sid) ? prev.filter((id) => id !== sid) : [...prev, sid]
+    );
+  };
+
   const handlePrintReport = async () => {
     if (overdueList.length === 0) return;
     const [schoolInfo, { generateOverdueReportHtml }] = await Promise.all([
       getCachedSchoolInfo(),
       import('@/lib/print'),
     ]);
+    const formatUnpaidPeriod = (months?: number[]) => {
+      if (Array.isArray(months) && months.length > 0) {
+        const sorted = [...months].sort((a, b) => a - b);
+        if (sorted.length > 3) {
+          return `${getMonthName(sorted[0]).slice(0, 3)}–${getMonthName(sorted[sorted.length - 1]).slice(0, 3)} (${sorted.length} mo)`;
+        }
+        return sorted.map((m) => getMonthName(m).slice(0, 3)).join(', ');
+      }
+      return month === 'all' ? 'Up to Current Month' : getMonthName(Number(month)) || month;
+    };
     const rows = overdueList.map((item) => ({
-      studentId: item.student_info?.id || item.student_id || null,
+      studentId: null,
       studentName: item.student_info?.name || 'Student',
       roll: item.student_info?.roll || null,
       className: item.class_name,
+      guardianPhone: item.student_info?.phone || null,
+      unpaidMonths: formatUnpaidPeriod(item.unpaid_months),
       totalDue: Number(item.amount_due || 0),
       totalPaid: Number(item.amount_paid || 0),
       balanceDue: Number(item.outstanding || 0),
@@ -180,19 +254,38 @@ function OverdueTuitionContent() {
     <div className="space-y-6">
       <PageHeader
         icon={AlertTriangle}
-        title="Overdue Tuition"
+        title="Outstanding Dues"
         actions={
           overdueList.length > 0 ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void handlePrintReport()}
-              className="gap-1.5 min-h-[44px] sm:min-h-0"
-            >
-              <Printer className="h-4 w-4" />
-              Print Report
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                disabled={bulkReminding}
+                onClick={() => void handleBulkRemind()}
+                className="gap-1.5 min-h-[44px] sm:min-h-0"
+              >
+                {bulkReminding ? (
+                  <SpinnerGap className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Bell className="h-4 w-4" />
+                )}
+                {selectedStudentIds.length > 0
+                  ? `Remind Selected (${selectedStudentIds.length})`
+                  : `Remind All (${overdueList.length})`}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handlePrintReport()}
+                className="gap-1.5 min-h-[44px] sm:min-h-0"
+              >
+                <Printer className="h-4 w-4" />
+                Print Report
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -210,7 +303,7 @@ function OverdueTuitionContent() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5 w-full md:w-40">
+          <div className="space-y-1.5 w-full md:w-48">
             <Label className="text-xs font-semibold text-muted-foreground px-0.5">Month</Label>
             <Select value={month} onValueChange={setMonth}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
@@ -328,6 +421,15 @@ function OverdueTuitionContent() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
+                      <TableHead className="w-10 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all overdue students"
+                          checked={overdueList.length > 0 && selectedStudentIds.length === overdueList.filter((i) => i.student_info?.id || i.student_id).length}
+                          onChange={toggleSelectAll}
+                          className="rounded border-border accent-primary cursor-pointer"
+                        />
+                      </TableHead>
                       <TableHead className="tracking-widest">Student</TableHead>
                       <TableHead className="tracking-widest">Class</TableHead>
                       <TableHead className="tracking-widest text-right">Due</TableHead>
@@ -342,6 +444,16 @@ function OverdueTuitionContent() {
                       const sid = item.student_info?.id || item.student_id || '';
                       return (
                         <TableRow key={sid || `overdue-row-${idx}`} className="group border-border hover:bg-[var(--surface-hover)]">
+                          <TableCell className="text-center">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${item.student_info?.name || 'student'}`}
+                              disabled={!sid}
+                              checked={Boolean(sid && selectedStudentIds.includes(sid))}
+                              onChange={() => toggleSelectStudent(sid)}
+                              className="rounded border-border accent-primary cursor-pointer"
+                            />
+                          </TableCell>
                           <TableCell>
                             <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">{item.student_info?.name || 'Unknown Student'}</p>
                             <p className="text-[10px] font-bold text-muted-foreground/60">Roll: {item.student_info?.roll || 'N/A'}</p>
@@ -373,11 +485,11 @@ function OverdueTuitionContent() {
                                 )}
                                 Remind
                               </Button>
-                              <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
-                                <Button size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5">
+                              <Button asChild size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5">
+                                <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
                                   Collect <ArrowSquareOut className="w-3 h-3" />
-                                </Button>
-                              </Link>
+                                </Link>
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>

@@ -45,6 +45,7 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/students", roles: ["super_admin", "admin", "class_teacher"] },
   { path: "/classes", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/subjects", roles: ["super_admin", "admin", "exam_controller"] },
+  { path: "/reports/results", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/reports", roles: ["super_admin", "admin", "exam_controller", "accountant"] },
 
   // Administration

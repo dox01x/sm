@@ -16,9 +16,6 @@ import {
   ArrowRight,
   Printer,
   CalendarDays,
-  Users,
-  Settings,
-  BarChart3,
   Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -62,7 +59,7 @@ const FinanceTrendAreaChart = dynamic<TrendChartProps>(
 
       function TrendAreaChart({ data, isAnimationActive }: TrendChartProps) {
         return (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={260} minWidth={0}>
             <AreaChart
               data={data}
               margin={{ top: 10, right: 10, left: -16, bottom: 0 }}
@@ -153,8 +150,8 @@ export function FinanceDashboardView({ data }: Props) {
 
   const cashPct = todayStats.total > 0
     ? Math.round((todayStats.cash / todayStats.total) * 100)
-    : 100;
-  const onlinePct = 100 - cashPct;
+    : 0;
+  const onlinePct = todayStats.total > 0 ? 100 - cashPct : 0;
 
   const totalMonthIncome = summary?.total_income || 0;
   const totalMonthExpense = summary?.total_expense || 0;
@@ -162,57 +159,6 @@ export function FinanceDashboardView({ data }: Props) {
   const totalDue = summary?.tuition_due || 0;
   const collectionRate = summary?.collection_rate || 0;
   const expectedTuition = summary?.expected_tuition || 0;
-
-  const quickLinks = [
-    {
-      href: "/finance/tuition/collect",
-      icon: Receipt,
-      label: "Collect Fees",
-      primary: true,
-    },
-    {
-      href: "/finance/daily-closing",
-      icon: Banknote,
-      label: "Daily Closing",
-      primary: false,
-    },
-    {
-      href: "/finance/tuition/overdue",
-      icon: AlertTriangle,
-      label: "Overdue Fees",
-      primary: false,
-    },
-    {
-      href: "/finance/fee-structure",
-      icon: Settings,
-      label: "Fee Structure",
-      primary: false,
-    },
-    {
-      href: "/finance/payroll",
-      icon: Users,
-      label: "Payroll",
-      primary: false,
-    },
-    {
-      href: "/finance/ledger?type=expense",
-      icon: TrendingDown,
-      label: "Expense Tracker",
-      primary: false,
-    },
-    {
-      href: "/finance/ledger?type=income",
-      icon: TrendingUp,
-      label: "Other Income",
-      primary: false,
-    },
-    {
-      href: "/finance/report/monthly",
-      icon: BarChart3,
-      label: "Audit Reports",
-      primary: false,
-    },
-  ];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -497,7 +443,7 @@ export function FinanceDashboardView({ data }: Props) {
           <div className="p-4 sm:p-5 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11.5px] font-medium uppercase tracking-[0.045em] text-text-muted">
-                Tuition Due
+                {monthName} Tuition Due
               </span>
               {totalDue > 0 && (
                 <Link
@@ -518,7 +464,7 @@ export function FinanceDashboardView({ data }: Props) {
               <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-xs text-text-muted">
-              Unpaid tuition across all classes
+              Unpaid {monthName} tuition across all classes
             </p>
           </div>
 
@@ -600,14 +546,22 @@ export function FinanceDashboardView({ data }: Props) {
             </div>
           </div>
 
-          <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-xs text-text-muted">
+          <div className="pt-3 mt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
             <span>Aggregated from verified tuition payments</span>
-            <Link
-              href="/finance/report/monthly"
-              className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
-            >
-              Full Monthly Audit Report <ArrowRight size={12} />
-            </Link>
+            <div className="flex items-center gap-4">
+              <Link
+                href={`/finance/daily-closing?date=${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date())}`}
+                className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
+              >
+                Today&apos;s Daily Closing <ArrowRight size={12} />
+              </Link>
+              <Link
+                href="/finance/report/monthly"
+                className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
+              >
+                Full Monthly Audit Report <ArrowRight size={12} />
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -689,20 +643,6 @@ export function FinanceDashboardView({ data }: Props) {
                 ))
               )}
             </div>
-          </div>
-
-          <div className="pt-3 mt-4 border-t border-border">
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="w-full text-xs font-medium"
-            >
-              <Link href="/finance/tuition/collect">
-                <Receipt className="mr-1.5 h-3.5 w-3.5 text-primary" />
-                Issue New Payment Receipt
-              </Link>
-            </Button>
           </div>
         </div>
       </div>
@@ -922,15 +862,17 @@ export function FinanceDashboardView({ data }: Props) {
                 </TableBody>
               </Table>
             )}
-            <div className="pt-2 flex items-center justify-between text-xs">
-              <span className="text-text-muted">Showing latest 8 fee receipts</span>
-              <Link
-                href="/finance/tuition/collect"
-                className="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1"
-              >
-                Go to Fee Collection Desk <ArrowRight size={12} />
-              </Link>
-            </div>
+            {recentPayments.length > 0 && (
+              <div className="pt-2 flex items-center justify-between text-xs">
+                <span className="text-text-muted">Showing latest {recentPayments.length} fee {recentPayments.length === 1 ? "receipt" : "receipts"}</span>
+                <Link
+                  href="/finance/payments"
+                  className="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1"
+                >
+                  View All Receipts <ArrowRight size={12} />
+                </Link>
+              </div>
+            )}
           </TabsContent>
 
           {/* Expenses Tab */}
@@ -979,63 +921,19 @@ export function FinanceDashboardView({ data }: Props) {
                 </TableBody>
               </Table>
             )}
-            <div className="pt-2 flex items-center justify-between text-xs">
-              <span className="text-text-muted">Showing latest expense vouchers</span>
-              <Link
-                href="/finance/ledger?type=expense"
-                className="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1"
-              >
-                Open Expense Tracker <ArrowRight size={12} />
-              </Link>
-            </div>
+            {recentExpenses.length > 0 && (
+              <div className="pt-2 flex items-center justify-between text-xs">
+                <span className="text-text-muted">Showing latest {recentExpenses.length} expense {recentExpenses.length === 1 ? "voucher" : "vouchers"}</span>
+                <Link
+                  href="/finance/ledger?type=expense"
+                  className="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1"
+                >
+                  Open Expense Tracker <ArrowRight size={12} />
+                </Link>
+              </div>
+            )}
           </TabsContent>
         </Tabs>
-      </div>
-
-      {/* 7. Financial Modules Navigation Hub */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-foreground tracking-tight">
-            Financial Modules &amp; Operations
-          </h3>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-          {quickLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="group block focus-visible:outline-none"
-            >
-              <div
-                className={`rounded-xl p-4 sm:p-5 border transition-all duration-200 h-full flex flex-col justify-between shadow-[var(--shadow-card)] ${
-                  link.primary
-                    ? "bg-[var(--primary-pale)] border-primary/30 hover:border-primary"
-                    : "bg-card border-border hover:border-border-strong hover:bg-surface-hover"
-                }`}
-              >
-                <div>
-                  <div
-                    className={`h-9 w-9 rounded-lg flex items-center justify-center mb-3 transition-colors ${
-                      link.primary
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-surface-sunken text-text-muted group-hover:text-primary border border-border"
-                    }`}
-                  >
-                    <link.icon size={18} strokeWidth={1.8} />
-                  </div>
-                  <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                    {link.label}
-                  </h4>
-                </div>
-                <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-[11px] font-medium text-text-muted group-hover:text-primary">
-                  <span>Open Module</span>
-                  <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
       </div>
     </div>
   );

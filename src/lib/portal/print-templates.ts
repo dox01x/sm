@@ -318,11 +318,6 @@ export function printPortalExamRoutine(
       : "Official Examination Routine";
   const yearStr = String(schoolInfo?.current_academic_year || new Date().getFullYear());
   const serialNo = `EXAM-${(student.classes?.name || "CLASS").toUpperCase()}-${String(student.roll || "01").padStart(4, "0")}`;
-  const dateStr = new Date().toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  });
 
   const headerHtml = renderFullHeader(schoolInfo);
   const titleHtml = renderDocTitle("EXAMINATION ROUTINE");
@@ -341,10 +336,10 @@ export function printPortalExamRoutine(
     .map((s, idx) => {
       const d = s.exam_date ? new Date(s.exam_date) : null;
       const examDateStr = d
-        ? d.toLocaleDateString("en-US", {
+        ? d.toLocaleDateString("en-GB", {
             weekday: "short",
+            day: "2-digit",
             month: "short",
-            day: "numeric",
             year: "numeric",
           })
         : "TBA";

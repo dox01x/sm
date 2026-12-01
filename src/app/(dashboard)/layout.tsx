@@ -81,6 +81,9 @@ export default async function DashboardLayout({
       userId = userCtx.userId || null;
       email = userCtx.user?.email ?? null;
       role = userCtx.profile ? userCtx.role : null;
+      if (userCtx.user && !role) {
+        redirect("/login?reason=no_role");
+      }
       fullName = userCtx.profile?.full_name || null;
       assignments = userCtx.teacherAssignments;
 
@@ -110,7 +113,7 @@ export default async function DashboardLayout({
       // Never fall through to render the protected shell on unexpected errors.
       console.error("Dashboard layout auth/context failure:", error);
       return (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
+        <div className="min-h-dvh flex flex-col items-center justify-center gap-4 p-8 text-center">
           <h1 className="text-xl font-semibold text-destructive">
             Unable to load your session
           </h1>
@@ -144,7 +147,7 @@ export default async function DashboardLayout({
       initialFullName={fullName}
       initialAssignments={assignments}
     >
-      <div className="flex min-h-screen bg-sidebar text-foreground antialiased selection:bg-primary/15 selection:text-primary">
+      <div className="flex min-h-dvh bg-sidebar text-foreground antialiased selection:bg-primary/15 selection:text-primary">
         <Sidebar schoolInfo={schoolInfo} />
         <div className="flex-1 flex flex-col min-w-0 lg:py-2 lg:pr-2">
           <div className="flex-1 flex flex-col min-w-0 bg-background lg:rounded-2xl lg:border lg:border-border/90 lg:shadow-[var(--shadow-card)] lg:overflow-x-clip">
@@ -153,7 +156,7 @@ export default async function DashboardLayout({
               schoolInfo={schoolInfo}
             />
             <main id="main-content" className="flex-1 flex flex-col">
-              <div className="flex-1 flex flex-col pb-24 lg:pb-10">
+              <div className="flex-1 flex flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">
                 <PageTransition className="px-4 py-5 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto flex-1">
                   {children}
                 </PageTransition>

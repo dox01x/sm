@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-background text-foreground flex items-center justify-center p-4">
       <div className="max-w-md w-full text-center space-y-5 bg-card p-8 rounded-2xl border border-border shadow-[var(--shadow-card)]">
         <div className="inline-flex items-center rounded-full border border-border bg-surface-sunken px-3 py-1 text-xs font-mono font-medium text-text-muted">
           404 · Not Found

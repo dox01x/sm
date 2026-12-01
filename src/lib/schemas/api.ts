@@ -66,6 +66,47 @@ const optionalNullableUuid = z
   .optional()
   .transform((v) => (v && v.length > 0 ? v : null));
 
+export const CANONICAL_PAYMENT_METHODS = ["cash", "bank", "mobile_banking"] as const;
+export type CanonicalPaymentMethod = (typeof CANONICAL_PAYMENT_METHODS)[number];
+
+/**
+ * Normalizes legacy/gateway-specific payment method labels (e.g., bkash, nagad, cheque)
+ * to the canonical Postgres CHECK values ('cash' | 'bank' | 'mobile_banking').
+ */
+export const normalizedPaymentMethodSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .optional()
+  .default("cash")
+  .transform((val) => {
+    const norm = val.toLowerCase().replace(/[\s-]+/g, "_");
+    if (norm === "cash") return "cash";
+    if (norm === "bank" || norm === "bank_transfer" || norm === "cheque" || norm === "check") {
+      return "bank";
+    }
+    if (
+      norm === "mobile_banking" ||
+      norm === "mobile" ||
+      norm === "bkash" ||
+      norm === "nagad" ||
+      norm === "rocket" ||
+      norm === "upay" ||
+      norm === "mfs" ||
+      norm === "online" ||
+      norm === "sslcommerz"
+    ) {
+      return "mobile_banking";
+    }
+    return norm;
+  })
+  .pipe(
+    z.enum(CANONICAL_PAYMENT_METHODS, {
+      error: "Payment method must be cash, bank, or mobile_banking",
+    })
+  );
+
 // ---------------------------------------------------------------------------
 // Finance: Tuition Collection & Online Payment Creation / Refund
 // ---------------------------------------------------------------------------
@@ -88,7 +129,7 @@ export const tuitionCollectSchema = z.object({
   amount_paid: z.coerce.number().finite().positive("amount_paid must be greater than zero"),
   discount: z.coerce.number().finite().min(0, "Discount cannot be negative").optional().default(0),
   fine: z.coerce.number().finite().min(0, "Fine cannot be negative").optional().default(0),
-  payment_method: z.string().trim().min(1).max(40).optional().default("cash"),
+  payment_method: normalizedPaymentMethodSchema,
   note: z.string().trim().max(1000).optional().nullable(),
 });
 
@@ -105,7 +146,7 @@ export const paymentCreateSchema = z.object({
     })
     .optional()
     .default("counter"),
-  payment_method: z.string().trim().min(1).max(40).optional().default("cash"),
+  payment_method: normalizedPaymentMethodSchema,
   discount: z.coerce.number().finite().min(0, "Discount cannot be negative").optional().default(0),
   fine: z.coerce.number().finite().min(0, "Fine cannot be negative").optional().default(0),
   note: z.string().trim().max(1000).optional().nullable(),
@@ -219,6 +260,7 @@ export const attendanceBatchSchema = z
       .max(5000)
       .optional()
       .default([]),
+    sendAbsenceSms: z.boolean().optional().default(true),
   })
   .refine((data) => data.records.length > 0 || data.deleted.length > 0, {
     message: "records or deleted array must be non-empty",
@@ -242,6 +284,7 @@ export const yearlyPromotionSchema = z.object({
     ])
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null)),
+  holdback_student_ids: z.array(z.uuid("Invalid student ID in holdback list")).max(2000).optional().default([]),
 });
 
 // ---------------------------------------------------------------------------
@@ -496,7 +539,7 @@ export const salaryPaySchema = z.object({
   staff_id: z.uuid("Valid staff_id is required"),
   month: z.coerce.number().int().min(1, "Month must be 1..12").max(12, "Month must be 1..12"),
   year: z.coerce.number().int().min(2000).max(2100),
-  payment_method: z.string().trim().min(1).max(40).optional().default("cash"),
+  payment_method: normalizedPaymentMethodSchema,
   note: z.string().trim().max(1000).optional().nullable(),
 });
 
@@ -509,7 +552,7 @@ export const expenseCreateSchema = z.object({
   amount: z.coerce.number().finite().positive("Amount must be greater than zero"),
   description: z.string().trim().min(1, "Description is required").max(1000),
   vendor: z.string().trim().max(200).optional().nullable(),
-  payment_method: z.string().trim().min(1).max(40).optional().default("cash"),
+  payment_method: normalizedPaymentMethodSchema,
   expense_date: isoDateSchema,
   receipt_url: z.union([safeAssetUrlSchema, z.literal(""), z.null()]).optional(),
 });
@@ -519,7 +562,7 @@ export const incomeCreateSchema = z.object({
   amount: z.coerce.number().finite().positive("Amount must be greater than zero"),
   description: z.string().trim().min(1, "Description is required").max(1000),
   received_from: z.string().trim().max(200).optional().nullable(),
-  payment_method: z.string().trim().min(1).max(40).optional().default("cash"),
+  payment_method: normalizedPaymentMethodSchema,
   income_date: isoDateSchema,
 });
 
@@ -541,6 +584,13 @@ export const overdueRemindSchema = z.object({
   studentId: z.uuid("Valid studentId is required"),
   outstanding: z.coerce.number().finite().min(0),
   monthName: z.string().trim().min(1, "monthName is required").max(60),
+});
+
+export const overdueBulkRemindSchema = z.object({
+  reminders: z
+    .array(overdueRemindSchema)
+    .min(1, "At least one reminder is required")
+    .max(200, "Maximum 200 reminders per batch"),
 });
 
 export const tuitionReceiptSchema = z.object({

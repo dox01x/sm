@@ -5,16 +5,26 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2, TrendingUp, TrendingDown, Filter, Wallet, Receipt } from "lucide-react";
-import { formatTaka } from '@/lib/finance-utils';
+import { Loader2, Plus, Trash2, TrendingUp, TrendingDown, Filter, Wallet, Receipt, Download, Printer } from "lucide-react";
+import { formatCurrency, formatTaka } from '@/lib/finance-utils';
 import { getDhakaDateString } from '@/lib/date-utils';
-import { normalizeBengaliDigits } from '@/lib/utils';
+import { normalizeBengaliDigits, escapeHtml } from '@/lib/utils';
+import { csvRow } from '@/lib/csv';
+import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
+import { printHtml } from '@/lib/print-utils';
+import {
+  wrapInPrintHtml,
+  renderFullHeader,
+  renderDocTitle,
+  renderMetaRow,
+  renderSignatureBlocks,
+  renderDocFooter,
+} from '@/lib/print/core';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { createClient } from '@/lib/supabase/client';
 import { useUserRole } from '@/lib/hooks/use-user-role';
 import { PageHeader } from '@/components/layout/page-header';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -80,7 +90,6 @@ const EXPENSE_CATEGORIES: LedgerCategoryOption[] = [
 export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactionWorkspaceProps) {
   const isIncome = transactionType === 'income';
   const apiEndpoint = isIncome ? '/api/finance/income' : '/api/finance/expense';
-  const tableName = isIncome ? 'income_entries' : 'expense_entries';
   const categories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const defaultCategory = isIncome ? 'donation' : 'other';
   const partyLabel = isIncome ? 'Received From' : 'Vendor / Payee';
@@ -210,14 +219,18 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     if (!deleteConfirm.id) return;
     setDeleteConfirm((prev) => ({ ...prev, loading: true }));
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from(tableName).delete().eq('id', deleteConfirm.id);
-      if (error) throw error;
+      const res = await fetch(`${apiEndpoint}?id=${encodeURIComponent(deleteConfirm.id)}`, {
+        method: 'DELETE',
+      });
+      const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `Failed to delete ${isIncome ? 'income' : 'expense'} entry`);
+      }
       toast.success(`${isIncome ? 'Income' : 'Expense'} entry deleted`);
       setDeleteConfirm({ open: false, id: null, loading: false });
       fetchData();
-    } catch {
-      toast.error(`Failed to delete ${isIncome ? 'income' : 'expense'} entry`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : `Failed to delete ${isIncome ? 'income' : 'expense'} entry`);
       setDeleteConfirm((prev) => ({ ...prev, loading: false }));
     }
   };
@@ -227,18 +240,152 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     [records]
   );
 
+  const handleExportCsv = () => {
+    if (records.length === 0) {
+      toast.info(`No ${isIncome ? 'income' : 'expense'} records to export`);
+      return;
+    }
+    const header = csvRow([
+      'Date',
+      'Category',
+      'Description',
+      'Payment Method',
+      isIncome ? 'Received From' : 'Vendor / Payee',
+      'Amount (BDT)',
+    ]);
+    const rows = records.map((item) =>
+      csvRow([
+        item.date || '',
+        item.category.replace(/_/g, ' '),
+        item.description,
+        item.payment_method.replace(/_/g, ' '),
+        item.party || '',
+        Number(item.amount || 0),
+      ])
+    );
+    const csv = [header, ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const rangeTag = dateFrom || dateTo ? `_${dateFrom || 'start'}_to_${dateTo || 'end'}` : '';
+    link.download = `${isIncome ? 'income' : 'expense'}_ledger${rangeTag}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrintStatement = async () => {
+    if (records.length === 0) {
+      toast.info(`No ${isIncome ? 'income' : 'expense'} records to print`);
+      return;
+    }
+    const school = await getCachedSchoolInfo();
+    const docTitle = isIncome ? 'Income Ledger Statement' : 'Expense Ledger Statement';
+    const periodLabel =
+      dateFrom || dateTo
+        ? `Period: ${dateFrom || 'Beginning'} to ${dateTo || 'Present'}`
+        : 'All Recorded Entries';
+
+    const tableRows = records
+      .map((item, idx) => {
+        const amt = formatCurrency(Number(item.amount || 0), false);
+        const dateStr = item.date ? new Date(item.date).toLocaleDateString('en-GB') : '—';
+        return `
+          <tr>
+            <td class="pd-text-center" style="color: var(--p-ink-3); width: 10mm;">${idx + 1}</td>
+            <td class="pd-mono" style="white-space: nowrap; width: 24mm;">${escapeHtml(dateStr)}</td>
+            <td style="text-transform: capitalize;">${escapeHtml(item.category.replace(/_/g, ' '))}</td>
+            <td>${escapeHtml(item.description)}${item.party ? ` <span style="color: var(--p-ink-3); font-size: 8pt;">(${escapeHtml(item.party)})</span>` : ''}</td>
+            <td style="text-transform: uppercase; font-size: 8pt; color: var(--p-ink-2);">${escapeHtml(item.payment_method.replace(/_/g, ' '))}</td>
+            <td class="pd-text-right pd-mono" style="font-weight: 600;">${escapeHtml(amt)}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const body = `
+      ${renderFullHeader(school)}
+      ${renderDocTitle(docTitle, periodLabel)}
+      ${renderMetaRow({
+        leftExtra: `<span>Entries:</span> <strong>${records.length}</strong> &nbsp;•&nbsp; <span>Total ${isIncome ? 'Income' : 'Expense'}:</span> <strong>${escapeHtml(formatTaka(totalAmount))}</strong>`,
+        date: new Date().toLocaleDateString('en-GB'),
+      })}
+      <table class="pd-table" style="margin-top: 3mm; margin-bottom: 4mm;">
+        <thead>
+          <tr>
+            <th class="pd-text-center" style="width: 10mm;">#</th>
+            <th style="width: 24mm;">Date</th>
+            <th>Category</th>
+            <th>Description</th>
+            <th>Method</th>
+            <th class="pd-text-right">Amount (BDT)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRows}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" class="pd-text-right" style="font-weight: 700;">Total (${records.length} Entries)</td>
+            <td class="pd-text-right pd-mono" style="font-weight: 700;">${escapeHtml(formatTaka(totalAmount))}</td>
+          </tr>
+        </tfoot>
+      </table>
+      ${renderSignatureBlocks([
+        { title: 'Accountant' },
+        { title: 'Head Teacher / Principal', name: school?.principal_name || undefined },
+      ])}
+      ${renderDocFooter({
+        docNo: isIncome ? 'Ledger — Income Statement' : 'Ledger — Expense Statement',
+        website: school?.website || undefined,
+      })}
+    `;
+
+    const html = wrapInPrintHtml({
+      title: docTitle,
+      body,
+      orientation: 'portrait',
+      theme: 'minimal',
+      school,
+    });
+    printHtml(html);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         icon={isIncome ? TrendingUp : TrendingDown}
         title={isIncome ? "Income Records" : "Expense Records"}
         actions={
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="rounded-md gap-1.5 font-medium bg-primary text-primary-foreground h-9">
-                <Plus size={15} strokeWidth={2} /> Add {isIncome ? "Income" : "Expense"}
-              </Button>
-            </DialogTrigger>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={loading || records.length === 0}
+              className="rounded-md gap-1.5 h-9 text-xs border-border bg-background hover:bg-muted text-foreground shadow-none"
+            >
+              <Download size={14} strokeWidth={1.75} /> Export CSV
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handlePrintStatement()}
+              disabled={loading || records.length === 0}
+              className="rounded-md gap-1.5 h-9 text-xs border-border bg-background hover:bg-muted text-foreground shadow-none"
+            >
+              <Printer size={14} strokeWidth={1.75} /> Print
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" className="rounded-md gap-1.5 font-medium bg-primary text-primary-foreground h-9">
+                  <Plus size={15} strokeWidth={2} /> Add {isIncome ? "Income" : "Expense"}
+                </Button>
+              </DialogTrigger>
             <DialogContent className="border-border sm:max-w-[440px]">
               <DialogHeader>
                 <DialogTitle className="text-base font-semibold text-foreground">
@@ -303,10 +450,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                       </SelectTrigger>
                       <SelectContent className="border-border rounded-lg">
                         <SelectItem value="cash">Cash</SelectItem>
-                        <SelectItem value="bank">Bank Transfer</SelectItem>
-                        <SelectItem value="cheque">Cheque</SelectItem>
-                        <SelectItem value="bkash">bKash</SelectItem>
-                        <SelectItem value="nagad">Nagad</SelectItem>
+                        <SelectItem value="bank">Bank Transfer / Cheque</SelectItem>
+                        <SelectItem value="mobile_banking">Mobile Banking (bKash / Nagad)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -331,7 +476,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                 </div>
               </form>
             </DialogContent>
-          </Dialog>
+            </Dialog>
+          </div>
         }
       />
 
@@ -342,8 +488,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
             <div
               className={`p-2.5 rounded-lg border shrink-0 ${
                 isIncome
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                  ? 'bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]'
+                  : 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]'
               }`}
             >
               {isIncome ? <Wallet size={20} strokeWidth={2} /> : <Receipt size={20} strokeWidth={2} />}
@@ -359,25 +505,27 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
           </div>
         </Card>
 
-        <Card className="md:col-span-2 rounded-lg border-border bg-card p-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between">
+        <Card className="md:col-span-2 rounded-lg border-border bg-card p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 justify-between">
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground shrink-0">
             <Filter size={14} className="text-muted-foreground" />
             <span>Filter Period:</span>
           </div>
-          <div className="flex items-center gap-2 flex-1 sm:justify-end flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 flex-1 sm:justify-end">
             <Input
               type="date"
+              aria-label="Filter from date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="h-9 text-xs md:text-xs w-[156px] sm:w-[168px] px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              className="h-9 text-xs md:text-xs w-full sm:w-[168px] px-2.5 sm:px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
               placeholder="From date"
             />
-            <span className="text-muted-foreground text-xs font-medium px-0.5 shrink-0">to</span>
+            <span className="hidden sm:inline text-muted-foreground text-xs font-medium px-0.5 shrink-0">to</span>
             <Input
               type="date"
+              aria-label="Filter to date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="h-9 text-xs md:text-xs w-[156px] sm:w-[168px] px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              className="h-9 text-xs md:text-xs w-full sm:w-[168px] px-2.5 sm:px-3 bg-card border-border text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
               placeholder="To date"
             />
             {(dateFrom || dateTo) && (
@@ -388,7 +536,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                   setDateFrom('');
                   setDateTo('');
                 }}
-                className="h-9 text-xs text-muted-foreground hover:text-foreground px-2.5 rounded-md"
+                className="col-span-2 sm:col-span-1 h-9 text-xs text-muted-foreground hover:text-foreground px-2.5 rounded-md"
               >
                 Reset
               </Button>
@@ -504,7 +652,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                         </TableCell>
                         <TableCell
                           className={`text-right font-mono font-bold text-xs tabular-nums ${
-                            isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                            isIncome ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
                           }`}
                         >
                           {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}

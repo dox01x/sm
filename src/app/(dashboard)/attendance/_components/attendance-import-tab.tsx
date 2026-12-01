@@ -110,20 +110,11 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
             setSyncStatus("syncing");
         }
         try {
-            const {
-                data: { session },
-            } = await supabase.auth.getSession();
-            let accessToken = session?.access_token || "";
-            if (!accessToken) {
-                const { data: refreshed } = await supabase.auth.refreshSession();
-                accessToken = refreshed.session?.access_token || "";
-            }
             const res = await fetch("/api/attendance/import", {
                 method: "POST",
                 credentials: "include",
                 headers: {
                     "Content-Type": "application/json",
-                    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                 },
                 body: JSON.stringify({
                     class_id: selectedClass,
@@ -359,12 +350,12 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                         {(lastImport.detected_dates || []).length > 10 ? "…" : ""}
                     </div>
                     {lastImport.warnings?.length > 0 && (
-                        <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 space-y-2 shadow-none">
-                            <p className="text-xs font-bold text-red-800 flex items-center gap-2">
-                                <AlertCircle size={16} strokeWidth={2} className="text-red-600" />
+                        <div className="rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 p-4 space-y-2 shadow-none">
+                            <p className="text-xs font-bold text-red-800 dark:text-red-300 flex items-center gap-2">
+                                <AlertCircle size={16} strokeWidth={2} className="text-red-600 dark:text-red-400" />
                                 Warnings ({lastImport.warnings.length})
                             </p>
-                            <ul className="space-y-1 text-[11px] font-bold text-red-700/80 max-h-32 overflow-y-auto pl-1">
+                            <ul className="space-y-1 text-[11px] font-bold text-red-700/80 dark:text-red-300/90 max-h-32 overflow-y-auto pl-1">
                                 {lastImport.warnings.slice(0, 10).map((w, i) => (
                                     <li key={i}>
                                         {w.row ? `Row ${w.row}: ` : ""}

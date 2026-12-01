@@ -1,13 +1,31 @@
 import { NextResponse } from "next/server";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { validatePublishPayload } from "@/features/results/validation";
 import type { PublishResultPayload } from "@/features/results/types";
+import { runInBackground } from "@/lib/cloudflare-runtime";
+import { getBangladeshLocalDateString } from "@/lib/finance-utils";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { sendSms } from "@/lib/sms-gateway";
 
 export async function POST(request: Request) {
   try {
     const auth = await requireRole(["super_admin", "admin", "exam_controller"]);
     if (auth instanceof NextResponse) return auth;
-    const { supabase } = auth;
+    const { supabase, user } = auth;
+
+    const rl = await checkDistributedRateLimit({
+      key: `results_publish:user:${user.id}`,
+      maxAttempts: 10,
+      windowSeconds: 300,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many publication requests. Please wait before retrying." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+      );
+    }
 
     let body: unknown;
     try {
@@ -24,6 +42,8 @@ export async function POST(request: Request) {
       exam_id: typeof payload.exam_id === "string" ? payload.exam_id.trim() : "",
       class_id: typeof payload.class_id === "string" ? payload.class_id.trim() : undefined,
       is_published: Boolean(payload.is_published),
+      autoPostNotice: Boolean(payload.autoPostNotice),
+      sendResultSms: Boolean(payload.sendResultSms),
     };
 
     const validation = validatePublishPayload(normalized);
@@ -55,7 +75,126 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ success: true, data });
+    let noticeCreated = false;
+    if (normalized.is_published && normalized.autoPostNotice) {
+      try {
+        await supabase.from("notices").insert({
+          title: `${data.name} Results Published`,
+          content: `The official results for ${data.name} have been published. Students and guardians can now view marksheets and academic summaries on the Student Portal.`,
+          audience: "all",
+          priority: "high",
+          is_published: true,
+        });
+        noticeCreated = true;
+      } catch {
+        // Non-blocking: ignore notice creation errors if notices schema differs
+      }
+    }
+
+    if (normalized.is_published && normalized.sendResultSms) {
+      const dispatchSms = (async () => {
+        try {
+          type PublishResultSmsRow = {
+            student_id: string;
+            gpa: number | null;
+            grade: string | null;
+            students:
+              | { name?: string | null; phone?: string | null; class_id?: string | null }
+              | Array<{ name?: string | null; phone?: string | null; class_id?: string | null }>
+              | null;
+          };
+
+          const [{ data: schoolInfo }, resultsPageRes] = await Promise.all([
+            supabase.from("school_info").select("name").limit(1).maybeSingle(),
+            fetchAllPages<PublishResultSmsRow>((from, to) =>
+              supabase
+                .from("results")
+                .select("student_id, gpa, grade, students(name, phone, class_id)")
+                .eq("exam_id", normalized.exam_id)
+                .order("id", { ascending: true })
+                .range(from, to) as unknown as PromiseLike<{
+                  data: PublishResultSmsRow[] | null;
+                  error: PostgrestError | null;
+                }>
+            ),
+          ]);
+          const schoolName = schoolInfo?.name || "School";
+          const todayBD = getBangladeshLocalDateString();
+          const smsTag = `result_publish:${normalized.exam_id}`;
+
+          // Deduplicate against already-notified students for this exam publication
+          const alreadyNotified = new Set<string>();
+          try {
+            const { data: existingLogs } = await (supabase as unknown as {
+              from: (t: string) => {
+                select: (c: string) => {
+                  eq: (c: string, v: string) => Promise<{ data: Array<{ student_id: string }> | null }>;
+                };
+              };
+            })
+              .from("sms_logs")
+              .select("student_id")
+              .eq("sms_type", smsTag);
+            for (const row of existingLogs || []) {
+              if (row.student_id) alreadyNotified.add(row.student_id);
+            }
+          } catch {
+            // sms_logs table may not exist pre-migration
+          }
+
+          const smsLogRows: Array<Record<string, unknown>> = [];
+
+          for (const row of resultsPageRes.data || []) {
+            if (alreadyNotified.has(row.student_id)) continue;
+            const stu = Array.isArray(row.students) ? row.students[0] : row.students;
+            if (normalized.class_id && (!stu?.class_id || stu.class_id !== normalized.class_id)) {
+              continue;
+            }
+            const phone = (stu?.phone || "").trim();
+            if (!phone) continue;
+            const gpaText = row.gpa != null ? Number(row.gpa).toFixed(2) : "N/A";
+            const msg = `${schoolName}: ${stu?.name || "Student"}'s ${data.name} result is published. GPA: ${gpaText} (${row.grade || "N/A"}). Check the Student Portal for full marksheet.`;
+            const smsRes = await sendSms(phone, msg);
+            if (smsRes.success) {
+              alreadyNotified.add(row.student_id);
+              smsLogRows.push({
+                student_id: row.student_id,
+                phone,
+                sms_type: smsTag,
+                message: msg,
+                status: "sent",
+                gateway: smsRes.gateway || null,
+                actor_id: user.id,
+                sent_date: todayBD,
+              });
+            }
+          }
+
+          // Chunked batch insert to avoid N+1 writes
+          for (let i = 0; i < smsLogRows.length; i += 200) {
+            try {
+              await (supabase as unknown as {
+                from: (t: string) => { insert: (r: unknown) => Promise<unknown> };
+              })
+                .from("sms_logs")
+                .insert(smsLogRows.slice(i, i + 200));
+            } catch {
+              // ignore if sms_logs not migrated yet
+            }
+          }
+        } catch (bgErr) {
+          console.error("[results/publish] background SMS error:", bgErr);
+        }
+      })();
+      runInBackground(dispatchSms);
+    }
+
+    return NextResponse.json({
+      success: true,
+      data,
+      noticeCreated,
+      smsQueued: Boolean(normalized.is_published && normalized.sendResultSms),
+    });
   } catch (err: unknown) {
     return NextResponse.json(
       { success: false, error: sanitizeApiError(err, "Failed to update result publication status.") },

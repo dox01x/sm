@@ -238,7 +238,7 @@ export function HeroAnalyticsBento({
                 </div>
               ) : (
                 <div className="h-[268px] w-full min-w-0">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height={268} minWidth={0}>
                     <AreaChart
                       data={collectionTrend}
                       margin={{ top: 10, right: 8, left: -14, bottom: 0 }}
@@ -306,6 +306,7 @@ export function HeroAnalyticsBento({
                         axisLine={false}
                       />
                       <YAxis
+                        domain={[0, (dataMax: number) => Math.max(dataMax || 0, 100)]}
                         tick={CHART_AXIS_TICK}
                         tickLine={false}
                         axisLine={false}
@@ -350,7 +351,7 @@ export function HeroAnalyticsBento({
               </div>
             ) : (
               <div className="h-[268px] w-full min-w-0">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={268} minWidth={0}>
                   <AreaChart
                     data={attendanceTrend}
                     margin={{ top: 10, right: 8, left: -18, bottom: 0 }}
@@ -496,14 +497,14 @@ export function HeroAnalyticsBento({
         <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between text-[12.5px] text-text-muted">
           <span>
             {effectiveMode === "finance"
-              ? `${collectionTrend.length} active collection days`
+              ? `${collectionTrend.filter((d) => d.total > 0).length} active collection days`
               : `${attendanceTrend.length} recorded attendance days`}
           </span>
           <Link
             href={
               effectiveMode === "finance"
                 ? "/finance/payments"
-                : "/attendance/report"
+                : "/attendance?tab=report"
             }
             className="font-medium text-primary hover:underline inline-flex items-center gap-1"
           >
@@ -572,7 +573,7 @@ export function HeroAnalyticsBento({
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-border overflow-y-auto thin-scrollbar max-h-[268px]">
+              <div className="divide-y divide-border overflow-y-auto thin-scrollbar max-h-[300px] pb-2">
                 {visibleAlerts.map((alert) => {
                   const badgeVariant =
                     alert.priority === "critical"

@@ -1,9 +1,10 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import {
   Award,
   Bell,
@@ -33,17 +34,34 @@ import {
 } from "@/lib/portal/types";
 import { PortalAttendanceTab } from "./_components/portal-attendance-tab";
 import { PortalDuesTab } from "./_components/portal-dues-tab";
-import { PortalHeader } from "./_components/portal-header";
-import { PortalNoticesTab } from "./_components/portal-notices-tab";
-import { PortalPerformanceTab } from "./_components/portal-performance-tab";
-import { PortalProfileDrawer } from "./_components/portal-profile-drawer";
-import { PortalResultsTab } from "./_components/portal-results-tab";
-import {
-  PortalClassRoutineTab,
-  PortalExamRoutineTab,
-} from "./_components/portal-routines-tab";
+import { PortalHeader, type PortalSiblingSummary } from "./_components/portal-header";
 import { PortalSummaryStrip } from "./_components/portal-summary-strip";
 import { PortalBottomNav } from "./_components/portal-bottom-nav";
+
+const PortalResultsTab = dynamic(
+  () => import("./_components/portal-results-tab").then((mod) => mod.PortalResultsTab),
+  { ssr: false }
+);
+const PortalPerformanceTab = dynamic(
+  () => import("./_components/portal-performance-tab").then((mod) => mod.PortalPerformanceTab),
+  { ssr: false }
+);
+const PortalClassRoutineTab = dynamic(
+  () => import("./_components/portal-routines-tab").then((mod) => mod.PortalClassRoutineTab),
+  { ssr: false }
+);
+const PortalExamRoutineTab = dynamic(
+  () => import("./_components/portal-routines-tab").then((mod) => mod.PortalExamRoutineTab),
+  { ssr: false }
+);
+const PortalNoticesTab = dynamic(
+  () => import("./_components/portal-notices-tab").then((mod) => mod.PortalNoticesTab),
+  { ssr: false }
+);
+const PortalProfileDrawer = dynamic(
+  () => import("./_components/portal-profile-drawer").then((mod) => mod.PortalProfileDrawer),
+  { ssr: false }
+);
 
 const PORTAL_TAB_IDS = [
   "dues",
@@ -60,6 +78,8 @@ function StudentPortalDashboardContent() {
   const shouldReduceMotion = useReducedMotion();
 
   const [data, setData] = useState<StudentPortalData | null>(null);
+  const [siblings, setSiblings] = useState<PortalSiblingSummary[]>([]);
+  const [switchingSibling, setSwitchingSibling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useUrlTab<PortalTabId>(PORTAL_TAB_IDS, "dues");
   const [selectedExamId, setSelectedExamId] = useState<string>("");
@@ -73,7 +93,10 @@ function StudentPortalDashboardContent() {
   async function loadPortalData() {
     setLoading(true);
     try {
-      const res = await fetch("/api/portal/data");
+      const [res, sibRes] = await Promise.all([
+        fetch("/api/portal/data"),
+        fetch("/api/portal/siblings").catch(() => null),
+      ]);
       if (res.status === 401 || res.status === 404) {
         toast.error("Session expired or invalid. Please sign in.");
         router.push("/portal/login");
@@ -85,12 +108,41 @@ function StudentPortalDashboardContent() {
       if (result.publishedExams && result.publishedExams.length > 0) {
         setSelectedExamId(result.publishedExams[0].id);
       }
+      if (sibRes && sibRes.ok) {
+        const sibJson = (await sibRes.json().catch(() => ({}))) as {
+          siblings?: PortalSiblingSummary[];
+        };
+        setSiblings(sibJson.siblings ?? []);
+      }
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Error loading portal data";
       toast.error(msg);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSwitchSibling(targetStudentId: string) {
+    if (switchingSibling) return;
+    setSwitchingSibling(true);
+    try {
+      const res = await fetch("/api/portal/siblings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_id: targetStudentId }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string; name?: string };
+      if (!res.ok) {
+        toast.error(json.error || "Could not switch student profile");
+        return;
+      }
+      toast.success(`Switched to ${json.name || "linked student"}`);
+      await loadPortalData();
+    } catch {
+      toast.error("Failed to switch student profile");
+    } finally {
+      setSwitchingSibling(false);
     }
   }
 
@@ -109,7 +161,7 @@ function StudentPortalDashboardContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center space-y-3 bg-background text-foreground">
+      <div className="min-h-dvh flex flex-col items-center justify-center space-y-3 bg-background text-foreground">
         <div className="size-12 rounded-xl bg-[var(--primary-tint)] border border-primary/20 flex items-center justify-center text-primary">
           <RefreshCw className="size-5 animate-spin" />
         </div>
@@ -122,11 +174,11 @@ function StudentPortalDashboardContent() {
 
   if (!data || !data.student) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
+      <div className="min-h-dvh flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
         <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 space-y-4 shadow-[var(--shadow-card)]">
-          <h2 className="text-xl font-semibold text-foreground">
+          <h1 className="text-xl font-semibold text-foreground">
             Student Record Not Found
-          </h2>
+          </h1>
           <p className="text-sm text-text-secondary">
             No student account is associated with this session.
           </p>
@@ -158,10 +210,13 @@ function StudentPortalDashboardContent() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-background pb-24 sm:pb-16 font-sans text-foreground">
+    <div className="min-h-dvh bg-background pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-16 font-sans text-foreground">
       <PortalHeader
         schoolInfo={schoolInfo}
         student={student}
+        siblings={siblings}
+        switchingSibling={switchingSibling}
+        onSwitchSibling={(id) => void handleSwitchSibling(id)}
         onOpenProfile={() => setProfileOpen(true)}
         onLogout={handleLogout}
       />
@@ -224,7 +279,7 @@ function StudentPortalDashboardContent() {
         />
 
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+          <m.div
             key={activeTab}
             initial={shouldReduceMotion ? { opacity: 0 } : { y: 4, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
@@ -237,11 +292,13 @@ function StudentPortalDashboardContent() {
           >
             {activeTab === "dues" && (
               <PortalDuesTab
+                studentId={student.id}
                 dues={dues}
                 payments={finance.payments}
                 onPrintReceipt={(pay, format) =>
                   printPortalPaymentReceipt(data, pay, format)
                 }
+                onPaymentComplete={() => void loadPortalData()}
               />
             )}
 
@@ -295,7 +352,7 @@ function StudentPortalDashboardContent() {
             )}
 
             {activeTab === "notices" && <PortalNoticesTab notices={notices} />}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </main>
 

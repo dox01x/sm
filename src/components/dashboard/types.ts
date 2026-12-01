@@ -7,6 +7,7 @@ export interface ActivityItem {
   description: string;
   timestamp: string;
   formattedTime: string;
+  href?: string;
   badgeVariant?: "success" | "warning" | "default" | "destructive";
 }
 

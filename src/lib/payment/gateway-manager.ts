@@ -78,7 +78,7 @@ export class PaymentGatewayManager {
     }
 
     if (type === "counter") {
-      return { type: "counter" as PaymentGatewayType, adapter: this.getMockSandbox() };
+      throw new Error('Offline "counter" payments do not use an online gateway adapter');
     }
 
     throw new Error(`Unsupported or unimplemented payment gateway: "${type}"`);

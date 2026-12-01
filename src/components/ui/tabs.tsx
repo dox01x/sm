@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { LayoutGroup, motion, useReducedMotion } from "framer-motion"
+import { LayoutGroup, m, useReducedMotion } from "framer-motion"
 import { Tabs as TabsPrimitive } from "radix-ui"
 import { SPRING_GENTLE } from "@/components/motion/tokens"
 import { cn } from "@/lib/utils"
@@ -167,7 +167,7 @@ function TabsTrigger({
             className="absolute inset-0 rounded-md bg-card border border-border/80 shadow-xs pointer-events-none z-0"
           />
         ) : (
-          <motion.span
+          <m.span
             layoutId={`${groupId}-pill`}
             aria-hidden="true"
             transition={SPRING_GENTLE}
@@ -183,7 +183,7 @@ function TabsTrigger({
             className="absolute inset-0 rounded-md bg-card border border-border shadow-xs pointer-events-none z-0"
           />
         ) : (
-          <motion.span
+          <m.span
             layoutId={`${groupId}-segment`}
             aria-hidden="true"
             transition={SPRING_GENTLE}
@@ -199,7 +199,7 @@ function TabsTrigger({
             className="absolute inset-x-0 bottom-0 h-[2px] bg-primary rounded-full pointer-events-none z-10"
           />
         ) : (
-          <motion.span
+          <m.span
             layoutId={`${groupId}-underline`}
             aria-hidden="true"
             transition={SPRING_GENTLE}
@@ -215,7 +215,7 @@ function TabsTrigger({
             className="absolute inset-0 rounded-lg bg-card border border-border/90 shadow-xs pointer-events-none z-0"
           />
         ) : (
-          <motion.span
+          <m.span
             layoutId={`${groupId}-vertical`}
             aria-hidden="true"
             transition={SPRING_GENTLE}

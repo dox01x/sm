@@ -42,13 +42,6 @@ interface Props {
   ) => void;
 }
 
-const QUICK_RANGES: { value: DateRangePreset; label: string }[] = [
-  { value: "7d", label: "7D" },
-  { value: "30d", label: "30D" },
-  { value: "this_month", label: "Month" },
-  { value: "this_year", label: "Year" },
-];
-
 const RANGE_LABELS: Record<DateRangePreset, string> = {
   today: "Today",
   yesterday: "Yesterday",
@@ -121,7 +114,7 @@ export function DashboardHeader({
   if (validRole && isNavItemVisible(validRole, "/students")) {
     primaryAction = {
       label: "Add Student",
-      href: "/students",
+      href: "/students?action=new",
       Icon: UserPlus,
     };
   } else if (
@@ -163,33 +156,6 @@ export function DashboardHeader({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {/* Quick Segmented Timeframe Pills */}
-          <div
-            role="group"
-            aria-label="Quick timeframe"
-            className="hidden sm:inline-flex items-center rounded-lg bg-surface-sunken p-0.5 border border-border/80"
-          >
-            {QUICK_RANGES.map((qr) => {
-              const active = range === qr.value;
-              return (
-                <button
-                  key={qr.value}
-                  type="button"
-                  onClick={() => onRangeChange(qr.value)}
-                  aria-pressed={active}
-                  className={cn(
-                    "px-2.5 h-8 rounded-md text-[12px] font-medium transition-colors cursor-pointer",
-                    active
-                      ? "bg-card text-foreground shadow-xs font-semibold"
-                      : "text-text-secondary hover:text-foreground"
-                  )}
-                >
-                  {qr.label}
-                </button>
-              );
-            })}
-          </div>
-
           {role !== "class_teacher" && classes && classes.length > 0 && (
             <Select
               value={selectedClassId || "all"}

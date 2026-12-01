@@ -930,7 +930,7 @@ export function ExamDashboardTab({
                   className="h-9 gap-1.5"
                 >
                   <Link
-                    href={`/reports/results?examId=${encodeURIComponent(
+                    href={`/results?examId=${encodeURIComponent(
                       activeExamId
                     )}`}
                   >
@@ -1153,7 +1153,7 @@ export function ExamDashboardTab({
                 ) : (
                   <div className="space-y-4">
                     <div className="h-64 w-full min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height={256} minWidth={0}>
                         <BarChart
                           data={computed.gradeDistribution}
                           margin={{ top: 8, right: 8, left: -20, bottom: 0 }}

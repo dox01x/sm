@@ -1,12 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { fetchGoogleSheetValues } from "@/lib/google-sheets";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { formatZodError, sheetsFetchSchema } from "@/lib/schemas/api";
 
 export async function POST(req: NextRequest) {
     try {
         const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher"]);
         if (auth instanceof NextResponse) return auth;
+        const { user, role, supabase } = auth;
+
+        const rl = await checkDistributedRateLimit({
+            key: `sheets_fetch:user:${user.id}`,
+            maxAttempts: 30,
+            windowSeconds: 60,
+        });
+        if (!rl.allowed) {
+            return NextResponse.json(
+                { error: "Too many sheet fetch requests. Please try again shortly." },
+                { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+            );
+        }
 
         let rawBody: unknown;
         try {
@@ -21,6 +35,22 @@ export async function POST(req: NextRequest) {
         }
 
         const { sheetId, range } = parsed.data;
+
+        if (role === "class_teacher") {
+            const { data: registered } = await supabase
+                .from("sheet_configs")
+                .select("id")
+                .eq("sheet_id", sheetId)
+                .limit(1)
+                .maybeSingle();
+
+            if (!registered) {
+                return NextResponse.json(
+                    { error: "Forbidden: sheet is not registered in institutional sheet_configs" },
+                    { status: 403 }
+                );
+            }
+        }
 
         const result = await fetchGoogleSheetValues(sheetId, range);
         if (!result.success) {

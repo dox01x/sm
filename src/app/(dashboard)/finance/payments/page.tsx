@@ -40,7 +40,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
@@ -471,7 +470,7 @@ export default function PaymentsPage() {
     <div className="space-y-6 font-sans">
       <PageHeader
         icon={Banknote}
-        title="Payments & Ledger"
+        title="Payment Receipts"
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -692,12 +691,6 @@ export default function PaymentsPage() {
                 <PrintReceipt data={selectedReceipt} format={receiptFormat} />
               </div>
               <DialogFooter className="flex gap-2 sm:justify-end">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowReceiptModal(false)}
-                >
-                  Close
-                </Button>
                 <Button
                   onClick={() => void handlePrintReceipt()}
                   disabled={printingReceipt}

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useTheme } from "next-themes";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import {
   DropdownMenu,
@@ -48,13 +49,13 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
   "/subjects": { title: "Subjects", category: "Academic" },
   "/exams": { title: "Examinations", category: "Examination" },
   "/marks": { title: "Marks Tabulation", category: "Examination" },
-  "/results": { title: "Results & Tabulation", category: "Examination" },
+  "/results": { title: "Results & Marksheets", category: "Examination" },
   "/results/publish": {
     title: "Publish Exam Results",
     category: "Examination",
   },
-  "/attendance": { title: "Daily Attendance", category: "Administration" },
-  "/promotion": { title: "Yearly Promotion", category: "Administration" },
+  "/attendance": { title: "Daily Attendance", category: "Academic" },
+  "/promotion": { title: "Student Promotion", category: "Administration" },
   "/reports": { title: "Reports & Analytics", category: "Reports & Analytics" },
   "/reports/results": {
     title: "Examination Result & Failure Analytics",
@@ -74,7 +75,7 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
   },
   "/administration/staff": {
     title: "Administrative Staff",
-    category: "Academic",
+    category: "Administration",
   },
   "/administration/notice": {
     title: "Notice Board",
@@ -90,7 +91,7 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     category: "Examination",
   },
   "/administration/teacher-shift": {
-    title: "Teacher Shift Management",
+    title: "Teacher Shifts & Duty",
     category: "Administration",
   },
   "/settings": { title: "System Settings", category: "System" },
@@ -106,8 +107,8 @@ const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
     category: "Finance",
   },
   "/finance/tuition/collect": { title: "Collect Fees", category: "Finance" },
-  "/finance/payments": { title: "Payments & Ledger", category: "Finance" },
-  "/finance/tuition/overdue": { title: "Overdue Tuition", category: "Finance" },
+  "/finance/payments": { title: "Payment Receipts", category: "Finance" },
+  "/finance/tuition/overdue": { title: "Outstanding Dues", category: "Finance" },
   "/finance/payroll": { title: "Payroll Management", category: "Finance" },
   "/finance/ledger": { title: "Income & Expense Ledger", category: "Finance" },
   "/finance/daily-closing": {
@@ -542,13 +543,28 @@ function UserDropdown() {
   const displayName = fullName || email?.split("@")[0] || "Account";
   const roleLabel = role ? ROLE_LABELS_EN[role] : "User";
   const canOpenSettings = isNavItemVisible(role, "/settings");
+  const queryClient = useQueryClient();
+  const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = useCallback(async () => {
-    await supabase.auth.signOut();
-    toast.success("Signed out successfully");
-    router.push("/login");
-    router.refresh();
-  }, [supabase, router]);
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        toast.error("Failed to sign out. Please try again.");
+        setSigningOut(false);
+        return;
+      }
+      queryClient.clear();
+      toast.success("Signed out successfully");
+      router.push("/login");
+      router.refresh();
+    } catch {
+      toast.error("Network error while signing out. Please try again.");
+      setSigningOut(false);
+    }
+  }, [signingOut, supabase, queryClient, router]);
 
   return (
     <DropdownMenu>
@@ -692,6 +708,11 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
   const meta = getPageMeta(pathname);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
+  useEffect(() => {
+    const baseName = schoolInfo?.name?.trim() || "School Management";
+    document.title = `${meta.title} — ${baseName}`;
+  }, [meta.title, schoolInfo?.name]);
+
   const openMobileSidebar = useCallback(() => {
     window.dispatchEvent(new CustomEvent("open-mobile-sidebar"));
   }, []);
@@ -730,7 +751,7 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
           aria-label="Breadcrumb"
           className="flex items-center gap-1.5 min-w-0 text-[13px]"
         >
-          {meta.category && (
+          {meta.category && meta.category !== meta.title && (
             <>
               <span className="hidden sm:inline font-medium text-text-muted truncate shrink-0">
                 {meta.category}

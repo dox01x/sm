@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useDebounce } from "@/lib/hooks/use-debounce";
@@ -236,6 +236,13 @@ export default function ResultsReportsPage() {
     new Date().getFullYear().toString()
   );
   const [analyzedAcademicYear, setAnalyzedAcademicYear] = useState<string>("");
+  const [sectionsLoadedForClass, setSectionsLoadedForClass] = useState<string>("");
+  const deepLinkRef = useRef<{ examId: string | null; classId: string | null; sectionId: string | null }>({
+    examId: null,
+    classId: null,
+    sectionId: null,
+  });
+  const lastAutoAnalyzeKeyRef = useRef<string>("");
 
   const [examSubjectConfigs, setExamSubjectConfigs] = useState<ExamSubjectConfig[]>([]);
 
@@ -298,6 +305,14 @@ export default function ResultsReportsPage() {
     async function loadMaster() {
       try {
         setLoadingMaster(true);
+        if (typeof window !== "undefined") {
+          const sp = new URLSearchParams(window.location.search);
+          deepLinkRef.current = {
+            examId: sp.get("examId"),
+            classId: sp.get("classId"),
+            sectionId: sp.get("sectionId"),
+          };
+        }
         const [cData, eData, gData, sData, cfgData, studentCountRes] = await Promise.all([
           getCachedClasses(),
           getCachedExams(),
@@ -322,8 +337,10 @@ export default function ResultsReportsPage() {
             classCountMap.set(row.class_id, (classCountMap.get(row.class_id) ?? 0) + 1);
           }
         }
-        setClasses(filterDisplayClasses(cData || [], classCountMap));
-        setExams(eData || []);
+        const filteredClasses = filterDisplayClasses(cData || [], classCountMap);
+        const examRows = eData || [];
+        setClasses(filteredClasses);
+        setExams(examRows);
         setGradingRules(
           deduplicateGradingRules(
             (gData || []) as unknown as Array<GradingRule & { marks_category: string }>
@@ -335,6 +352,22 @@ export default function ResultsReportsPage() {
           if (sData.current_academic_year) {
             setSelectedAcademicYear(sData.current_academic_year);
           }
+        }
+        const targetClassId =
+          deepLinkRef.current.classId && filteredClasses.some((c) => c.id === deepLinkRef.current.classId)
+            ? deepLinkRef.current.classId
+            : (filteredClasses[0]?.id ?? "");
+        deepLinkRef.current.classId = null;
+        if (targetClassId) {
+          setSelectedClass((prev) => prev || targetClassId);
+        }
+        const targetExamId =
+          deepLinkRef.current.examId && examRows.some((e) => e.id === deepLinkRef.current.examId)
+            ? deepLinkRef.current.examId
+            : (examRows[0]?.id ?? "");
+        deepLinkRef.current.examId = null;
+        if (targetExamId) {
+          setSelectedExam((prev) => prev || targetExamId);
         }
       } catch (err) {
         console.error("Failed loading master data:", err);
@@ -353,6 +386,7 @@ export default function ResultsReportsPage() {
     if (!selectedClass) {
       setSections([]);
       setSelectedSection("all");
+      setSectionsLoadedForClass("");
       return;
     }
     let cancelled = false;
@@ -360,8 +394,16 @@ export default function ResultsReportsPage() {
       try {
         const secData = await getCachedSections(selectedClass);
         if (!cancelled) {
-          setSections(secData || []);
-          setSelectedSection("all");
+          const secs = secData || [];
+          setSections(secs);
+          const paramSecId = deepLinkRef.current.sectionId;
+          deepLinkRef.current.sectionId = null;
+          if (paramSecId && (paramSecId === "all" || secs.some((s) => s.id === paramSecId))) {
+            setSelectedSection(paramSecId);
+          } else {
+            setSelectedSection("all");
+          }
+          setSectionsLoadedForClass(selectedClass);
         }
       } catch (err) {
         console.error("Failed loading sections:", err);
@@ -411,11 +453,12 @@ export default function ResultsReportsPage() {
   );
 
   // Run analytical calculation for selected class & exam
-  const handleAnalyze = useCallback(async () => {
+  const handleAnalyze = useCallback(async (silent = false) => {
     if (!selectedClass || !selectedExam) {
-      toast.error("Please select both a class and an examination.");
+      if (!silent) toast.error("Please select both a class and an examination.");
       return;
     }
+    lastAutoAnalyzeKeyRef.current = `${selectedClass}|${selectedSection}|${selectedExam}|${selectedAcademicYear}`;
 
     try {
       setAnalyzing(true);
@@ -507,9 +550,11 @@ export default function ResultsReportsPage() {
             ? fallbackMarks.filter((m) => m.academic_year === latestYear)
             : fallbackMarks;
           resolvedYear = latestYear || selectedAcademicYear;
-          toast.info(
-            `No marks found for ${selectedAcademicYear}; loaded marks from session ${resolvedYear}.`
-          );
+          if (!silent) {
+            toast.info(
+              `No marks found for ${selectedAcademicYear}; loaded marks from session ${resolvedYear}.`
+            );
+          }
         }
       } else if (selectedAcademicYear === "all" && allMarks.length > 0) {
         const years = Array.from(
@@ -521,7 +566,7 @@ export default function ResultsReportsPage() {
       setAnalyzedAcademicYear(resolvedYear);
 
       if (allMarks.length === 0) {
-        toast.info("No examination marks recorded for this selection yet.");
+        if (!silent) toast.info("No examination marks recorded for this selection yet.");
         setSubjectStats([]);
         setStudentFailureList([]);
         setClassOverview(null);
@@ -966,6 +1011,23 @@ export default function ResultsReportsPage() {
     sections,
     gradingRules,
     fetchMarksForCohort,
+  ]);
+
+  useEffect(() => {
+    if (loadingMaster || !selectedClass || !selectedExam) return;
+    if (sectionsLoadedForClass !== selectedClass) return;
+    const key = `${selectedClass}|${selectedSection}|${selectedExam}|${selectedAcademicYear}`;
+    if (lastAutoAnalyzeKeyRef.current === key) return;
+    lastAutoAnalyzeKeyRef.current = key;
+    void handleAnalyze(true);
+  }, [
+    loadingMaster,
+    selectedClass,
+    selectedSection,
+    selectedExam,
+    selectedAcademicYear,
+    sectionsLoadedForClass,
+    handleAnalyze,
   ]);
 
   // Filtered subjects based on debounced search query
@@ -1739,7 +1801,7 @@ export default function ResultsReportsPage() {
           <p className="text-xs text-muted-foreground">
             Select a class and examination term to inspect most failed subjects and individual student failure counts.
           </p>
-          <Button onClick={handleAnalyze} disabled={!selectedClass || !selectedExam || analyzing || loadingMaster} className="gap-2 shadow-none w-full sm:w-auto" >
+          <Button onClick={() => void handleAnalyze(false)} disabled={!selectedClass || !selectedExam || analyzing || loadingMaster} className="gap-2 shadow-none w-full sm:w-auto" >
             <BarChart3 className="w-4 h-4" />
             {analyzing ? "Computing Analytics..." : "Analyze Class Performance"}
           </Button>
@@ -1937,7 +1999,7 @@ export default function ResultsReportsPage() {
                         className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
                       >
                         <Printer className="w-3.5 h-3.5 text-primary" />
-                        Print A4
+                        Print Subject Rankings
                       </Button>
                     </div>
                   </div>

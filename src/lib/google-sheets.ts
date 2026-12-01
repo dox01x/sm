@@ -50,18 +50,19 @@ export async function fetchGoogleSheetValues(
 
     if (!res.ok) {
       const errText = await res.text();
-      let parsedError = errText;
-      try {
-        const json = JSON.parse(errText);
-        parsedError = json.error?.message || errText;
-      } catch {
-        // use errText as-is
-      }
+      console.error(`[Google Sheets] Upstream error (${res.status}):`, errText.slice(0, 500));
+
+      const statusMessages: Record<number, string> = {
+        400: "Invalid Google Sheet ID or cell range.",
+        403: "Access denied to Google Sheet. Ensure the sheet is shared as 'Anyone with the link can view'.",
+        404: "Google Sheet or tab range was not found. Check the Sheet ID and range name.",
+        429: "Google Sheets rate limit reached. Please wait a moment and try again.",
+      };
 
       return {
         success: false,
-        error: `Google Sheets API Error (${res.status}): ${parsedError}`,
-        status: res.status,
+        error: statusMessages[res.status] || `Google Sheets service returned an error (${res.status}).`,
+        status: res.status >= 400 && res.status < 500 ? res.status : 502,
       };
     }
 
@@ -72,11 +73,11 @@ export async function fetchGoogleSheetValues(
       status: 200,
     };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to connect to Google Sheets API";
+    console.error("[Google Sheets] Request failed:", err);
     return {
       success: false,
-      error: msg,
-      status: 500,
+      error: "Failed to connect to Google Sheets service. Please try again.",
+      status: 502,
     };
   }
 }

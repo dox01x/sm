@@ -23,6 +23,26 @@ export async function GET() {
     if (auth instanceof NextResponse) return auth;
     const { supabase } = auth;
 
+    // Fast path: single DB aggregate RPC (avoids scanning full ledgers on Cloudflare Workers)
+    try {
+      const { data: rpcRows, error: rpcErr } = await supabase.rpc("get_finance_overview_summary");
+      const row = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      if (!rpcErr && row) {
+        return NextResponse.json({
+          success: true,
+          data: {
+            totalRevenue: roundCurrency(Number(row.total_revenue) || 0),
+            totalTuition: roundCurrency(Number(row.total_tuition) || 0),
+            totalOtherIncome: roundCurrency(Number(row.total_other_income) || 0),
+            totalExpense: roundCurrency(Number(row.total_expense) || 0),
+            netBalance: roundCurrency(Number(row.net_balance) || 0),
+          },
+        });
+      }
+    } catch {
+      // Fall back to paginated aggregation on pre-migration DB or mock clients
+    }
+
     // Fetch all rows via pagination to prevent silent PostgREST 1,000-row truncation.
     const [tuitionRes, incomeRes, expenseRes] = await Promise.all([
       fetchAllPages<TuitionAmountRow>((from, to) =>

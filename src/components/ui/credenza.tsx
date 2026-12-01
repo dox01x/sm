@@ -88,7 +88,18 @@ export function CredenzaTrigger({
   const { isMobile, onOpenChange } = React.useContext(CredenzaContext);
   if (isMobile) {
     return (
-      <span onClick={() => onOpenChange?.(true)} className="inline-flex">
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpenChange?.(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpenChange?.(true);
+          }
+        }}
+        className="inline-flex"
+      >
         {children}
       </span>
     );
@@ -138,7 +149,7 @@ export function CredenzaContent({
         onOpenChange={onOpenChange}
         side="bottom"
         className={cn(
-          "rounded-t-2xl px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[88vh]",
+          "rounded-t-2xl px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[88dvh]",
           className
         )}
       >
@@ -147,7 +158,7 @@ export function CredenzaContent({
           type="button"
           onClick={() => onOpenChange?.(false)}
           aria-label="Close"
-          className="absolute top-3.5 right-3.5 inline-flex size-9 items-center justify-center rounded-lg text-text-muted hover:text-foreground hover:bg-surface-hover cursor-pointer"
+          className="absolute top-2.5 right-2.5 inline-flex size-11 items-center justify-center rounded-lg text-text-muted hover:text-foreground hover:bg-surface-hover cursor-pointer"
         >
           <XIcon className="size-4" />
         </button>

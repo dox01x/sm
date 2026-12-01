@@ -14,8 +14,8 @@ export default function FinanceError({
       error={error}
       reset={reset}
       logContext="Finance module error"
-      title="Finance view couldn't load"
-      description="Something went wrong while loading this finance section. Your financial records remain safe. Please retry or return to the dashboard."
+      title="Unable to load finance section"
+      description="Could not load this finance view due to a temporary data or connection issue. Your financial records remain intact. Retry below or return to the dashboard."
     />
   );
 }

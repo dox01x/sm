@@ -11,9 +11,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogC
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Building2, Plus, Search, Trash2 as Trash, Pencil, Users, Hash } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+    resolveColumnsForRows,
+    resolveRoomRows,
+    type DoorPosition,
+} from "@/lib/exam-seat-utils";
+import {
+    fetchRoomsWithLayout,
+    isMissingLayoutColumnError,
+    writeCachedRoomLayout,
+} from "@/lib/room-layout-storage";
 
 type Room = {
     id: string;
@@ -21,6 +32,9 @@ type Room = {
     capacity: number;
     tables_count: number;
     seats_per_table: number;
+    columns_count: number;
+    rows_count: number;
+    door_position: DoorPosition;
     order_index: number;
 };
 
@@ -41,6 +55,9 @@ export function RoomsTab() {
         capacity: 40,
         tables_count: 20,
         seats_per_table: 2,
+        columns_count: 3,
+        rows_count: 7,
+        door_position: "front_left" as DoorPosition,
         order_index: 0,
     });
     const [formError, setFormError] = useState("");
@@ -52,25 +69,8 @@ export function RoomsTab() {
 
     const loadData = useCallback(async () => {
         try {
-            const { data, error } = await supabase
-                .from("rooms")
-                .select("id, name, capacity, tables_count, seats_per_table, order_index")
-                .order("order_index");
-            if (error) throw error;
-            const r = (data || []).map((row) => {
-                const tables = Number(row.tables_count) || 0;
-                const seats = Number(row.seats_per_table) || 2;
-                const capacity = tables > 0 ? tables * seats : (Number(row.capacity) || 0);
-                return {
-                    id: row.id,
-                    name: row.name,
-                    capacity,
-                    tables_count: tables,
-                    seats_per_table: seats,
-                    order_index: row.order_index ?? 0,
-                };
-            });
-            setRooms(r);
+            const loadedRooms = await fetchRoomsWithLayout(supabase);
+            setRooms(loadedRooms);
         } catch {
             toast.error("Failed to load rooms");
         } finally {
@@ -127,21 +127,63 @@ export function RoomsTab() {
                     ? roomForm.tables_count * roomForm.seats_per_table
                     : roomForm.capacity;
 
-            const payload = {
+            const basePayload = {
                 name: roomForm.name.trim(),
                 capacity: calculatedCap,
                 tables_count: roomForm.tables_count,
                 seats_per_table: roomForm.seats_per_table,
                 order_index: roomForm.order_index,
             };
+            const fullPayload = {
+                ...basePayload,
+                columns_count: roomForm.columns_count,
+                door_position: roomForm.door_position,
+            };
 
             if (roomForm.id) {
-                const { error } = await supabase.from("rooms").update(payload).eq("id", roomForm.id);
-                if (error) throw error;
+                const { error } = await supabase.from("rooms").update(fullPayload).eq("id", roomForm.id);
+                if (error) {
+                    if (!isMissingLayoutColumnError(error)) throw error;
+                    const { error: fallbackErr } = await supabase
+                        .from("rooms")
+                        .update(basePayload)
+                        .eq("id", roomForm.id);
+                    if (fallbackErr) throw fallbackErr;
+                }
+                writeCachedRoomLayout(roomForm.id, {
+                    columns_count: roomForm.columns_count,
+                    rows_count: roomForm.rows_count,
+                    door_position: roomForm.door_position,
+                });
                 toast.success("Room updated successfully");
             } else {
-                const { error } = await supabase.from("rooms").insert(payload);
-                if (error) throw error;
+                const { data: inserted, error } = await supabase
+                    .from("rooms")
+                    .insert(fullPayload)
+                    .select("id")
+                    .single();
+                if (error) {
+                    if (!isMissingLayoutColumnError(error)) throw error;
+                    const { data: fbInserted, error: fallbackErr } = await supabase
+                        .from("rooms")
+                        .insert(basePayload)
+                        .select("id")
+                        .single();
+                    if (fallbackErr) throw fallbackErr;
+                    if (fbInserted?.id) {
+                        writeCachedRoomLayout(fbInserted.id, {
+                            columns_count: roomForm.columns_count,
+                            rows_count: roomForm.rows_count,
+                            door_position: roomForm.door_position,
+                        });
+                    }
+                } else if (inserted?.id) {
+                    writeCachedRoomLayout(inserted.id, {
+                        columns_count: roomForm.columns_count,
+                        rows_count: roomForm.rows_count,
+                        door_position: roomForm.door_position,
+                    });
+                }
                 toast.success("Room added successfully");
             }
             setRoomDialogOpen(false);
@@ -195,6 +237,9 @@ export function RoomsTab() {
  capacity: 40,
  tables_count: 20,
  seats_per_table: 2,
+ columns_count: 3,
+ rows_count: 7,
+ door_position: "front_left",
  order_index: rooms.length + 1,
  });
  setFormError("");
@@ -277,6 +322,7 @@ export function RoomsTab() {
                                         <TableHead>Room Name</TableHead>
                                         <TableHead className=" text-center">Tables / Benches</TableHead>
                                         <TableHead className=" text-center">Seats / Table</TableHead>
+                                        <TableHead className=" text-center">Layout</TableHead>
                                         <TableHead className=" text-center">Total Capacity</TableHead>
                                         <TableHead className=" text-center">Sort Order</TableHead>
                                         <TableHead className=" text-right w-24">Actions</TableHead>
@@ -296,6 +342,11 @@ export function RoomsTab() {
                                             </TableCell>
                                             <TableCell className="text-center font-sans tabular-nums text-xs text-foreground">
                                                 {room.seats_per_table ?? "—"}
+                                            </TableCell>
+                                            <TableCell className="text-center font-sans tabular-nums text-xs text-muted-foreground">
+                                                {room.tables_count > 0
+                                                    ? `${room.rows_count} Rows × ${room.columns_count} Cols`
+                                                    : "—"}
                                             </TableCell>
                                             <TableCell className="text-center">
                                                 <Badge variant="outline" className="font-sans tabular-nums text-xs font-bold border-primary/30 text-primary">
@@ -317,6 +368,9 @@ export function RoomsTab() {
  capacity: computedCap,
  tables_count: room.tables_count ?? 20,
  seats_per_table: room.seats_per_table ?? 2,
+ columns_count: room.columns_count ?? 3,
+ rows_count: room.rows_count ?? resolveRoomRows(room.tables_count ?? 20, room.columns_count ?? 3),
+ door_position: room.door_position ?? "front_left",
  order_index: room.order_index ?? 1,
  });
  setFormError("");
@@ -374,12 +428,14 @@ export function RoomsTab() {
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold">Number of Tables</Label>
-                                <Input type="number" min="0" value={roomForm.tables_count} onChange={(e) =>
+                                <Input type="number" min="0" value={roomForm.tables_count} onChange={(e) => {
+ const nextTables = parseInt(e.target.value, 10) || 0;
  setRoomForm((p) => ({
  ...p,
- tables_count: parseInt(e.target.value, 10) || 0,
- }))
- }
+ tables_count: nextTables,
+ rows_count: resolveRoomRows(Math.max(1, nextTables), p.columns_count),
+ }));
+ }}
  placeholder="20"
  className=" h-9 text-xs font-medium"
  />
@@ -433,6 +489,75 @@ export function RoomsTab() {
  placeholder="1"
  className=" h-9 text-xs font-medium"
  />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2.5">
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-semibold">Rows</Label>
+                                <Input
+                                    type="number"
+                                    min={1}
+                                    max={50}
+                                    value={roomForm.rows_count}
+                                    onChange={(e) => {
+                                        const parsed = parseInt(e.target.value, 10);
+                                        if (!Number.isFinite(parsed) || parsed < 1) return;
+                                        const clampedRows = Math.min(50, parsed);
+                                        const effectiveTables = Math.max(1, roomForm.tables_count || 1);
+                                        const nextCols =
+                                            clampedRows * roomForm.columns_count < effectiveTables
+                                                ? resolveColumnsForRows(effectiveTables, clampedRows, 12)
+                                                : roomForm.columns_count;
+                                        setRoomForm((p) => ({
+                                            ...p,
+                                            rows_count: clampedRows,
+                                            columns_count: nextCols,
+                                        }));
+                                    }}
+                                    className="h-9 text-xs font-medium tabular-nums"
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-semibold">Columns</Label>
+                                <Input
+                                    type="number"
+                                    min={1}
+                                    max={12}
+                                    value={roomForm.columns_count}
+                                    onChange={(e) => {
+                                        const parsed = parseInt(e.target.value, 10);
+                                        if (!Number.isFinite(parsed) || parsed < 1) return;
+                                        const clampedCols = Math.min(12, parsed);
+                                        const effectiveTables = Math.max(1, roomForm.tables_count || 1);
+                                        const nextRows = resolveRoomRows(effectiveTables, clampedCols);
+                                        setRoomForm((p) => ({
+                                            ...p,
+                                            columns_count: clampedCols,
+                                            rows_count: nextRows,
+                                        }));
+                                    }}
+                                    className="h-9 text-xs font-medium tabular-nums"
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-semibold">Entrance Door</Label>
+                                <Select
+                                    value={roomForm.door_position}
+                                    onValueChange={(v) => setRoomForm((p) => ({ ...p, door_position: v as DoorPosition }))}
+                                >
+                                    <SelectTrigger className="h-9 text-xs font-medium">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="front_left">Front Left</SelectItem>
+                                        <SelectItem value="front_right">Front Right</SelectItem>
+                                        <SelectItem value="back_left">Back Left</SelectItem>
+                                        <SelectItem value="back_right">Back Right</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
                         </div>
 

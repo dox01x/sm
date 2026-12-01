@@ -69,7 +69,7 @@ export function AttendanceWidgets({
   const canTakeAttendance =
     !validRole || isNavItemVisible(validRole, "/attendance");
   const canViewAttendanceReport =
-    !validRole || isNavItemVisible(validRole, "/attendance/report");
+    !validRole || isNavItemVisible(validRole, "/attendance");
   const presentPct =
     today.total > 0 ? Math.round((today.present / today.total) * 100) : 0;
 
@@ -184,7 +184,7 @@ export function AttendanceWidgets({
               </div>
             ) : (
               <div className="h-36 w-full min-w-0">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={144} minWidth={0}>
                   <AreaChart
                     data={attendanceTrend}
                     margin={{ top: 6, right: 6, left: -24, bottom: 0 }}
@@ -245,7 +245,7 @@ export function AttendanceWidgets({
           <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between gap-2">
             {canTakeAttendance && (
               <Button variant="outline" size="xs" asChild className="h-8 gap-1.5">
-                <Link href="/attendance">
+                <Link href="/attendance?tab=manual">
                   Take Attendance{" "}
                   <ArrowRight className="size-3.5" strokeWidth={1.75} />
                 </Link>
@@ -258,7 +258,7 @@ export function AttendanceWidgets({
                 asChild
                 className="h-8 text-text-secondary hover:text-foreground ml-auto"
               >
-                <Link href="/attendance/report">Attendance Report</Link>
+                <Link href="/attendance?tab=report">Attendance Report</Link>
               </Button>
             )}
           </div>

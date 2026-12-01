@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CalendarCheck, Plus, Trash2 as Trash, Printer, X, CalendarPlus, AlertCircle as WarningCircle, Bold as TextB, Italic as TextItalic, Underline as TextUnderline, Type as TextT, Layers as Stack, Pencil } from "lucide-react";
+import { CalendarCheck, Plus, Trash2 as Trash, Printer, X, CalendarPlus, AlertCircle as WarningCircle, Bold as TextB, Italic as TextItalic, Underline as TextUnderline, Type as TextT, Layers as Stack, Pencil, Copy } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 
@@ -90,11 +90,16 @@ export default function ExamSchedulePage() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [dateDialogOpen, setDateDialogOpen] = useState(false);
     const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
+    const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
+    const [cloneSourceExam, setCloneSourceExam] = useState("");
+    const [cloning, setCloning] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [confirmAction, setConfirmAction] = useState<
         | { kind: "remove-date"; date: string }
         | { kind: "duplicate-subject"; subjectName: string; dupDate: string }
         | { kind: "delete-routine" }
+        | { kind: "delete-entry"; id: string }
+        | { kind: "delete-shift"; id: string; name: string }
         | null
     >(null);
 
@@ -117,9 +122,22 @@ export default function ExamSchedulePage() {
                 supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
                 getCachedSchoolInfo(),
             ]);
+            const loadedExams = eRes.data || [];
             setClasses(cRes.data || []);
-            setExams(eRes.data || []);
+            setExams(loadedExams);
             if (cachedSchool) setSchoolInfo(cachedSchool);
+
+            const paramExamId =
+                typeof window !== "undefined"
+                    ? new URLSearchParams(window.location.search).get("examId")
+                    : null;
+            const matchedExam = paramExamId
+                ? loadedExams.find((ex) => ex.id === paramExamId)
+                : null;
+            const defaultExamId = matchedExam?.id || loadedExams[0]?.id || "";
+            if (defaultExamId) {
+                setSelectedExam((prev) => prev || defaultExamId);
+            }
             setLoading(false);
         })();
     }, [supabase]);
@@ -141,6 +159,7 @@ export default function ExamSchedulePage() {
     }, [classes, supabase]);
 
     const loadedExamRef = useRef<string>("");
+    const lastSyncedConfigRef = useRef<string>("");
     const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // Load schedules when exam changes
@@ -186,13 +205,16 @@ export default function ExamSchedulePage() {
                     setInstructions(loadedInstructions);
                     setSelectedShiftId(initialShiftId);
 
+                    const initialConfigJson = JSON.stringify({
+                        shifts: loadedShifts,
+                        dates: loadedDates,
+                        instructions: loadedInstructions,
+                        selectedShiftId: initialShiftId,
+                    });
+                    lastSyncedConfigRef.current = initialConfigJson;
+
                     try {
-                        localStorage.setItem(`exam_config_${selectedExam}`, JSON.stringify({
-                            shifts: loadedShifts,
-                            dates: loadedDates,
-                            instructions: loadedInstructions,
-                            selectedShiftId: initialShiftId,
-                        }));
+                        localStorage.setItem(`exam_config_${selectedExam}`, initialConfigJson);
                     } catch (storageErr) {
                         console.warn("[ExamSchedulePage] localStorage cache write failed:", storageErr);
                     }
@@ -206,24 +228,32 @@ export default function ExamSchedulePage() {
 
             // Fallback to localStorage if API failed
             if (!isCancelled) {
+                let fallbackConfig = {
+                    shifts: [] as Shift[],
+                    dates: [] as string[],
+                    instructions: [] as Instruction[],
+                    selectedShiftId: "",
+                };
                 try {
                     const saved = localStorage.getItem(`exam_config_${selectedExam}`);
                     if (saved) {
                         const config = JSON.parse(saved);
                         const loadedShifts = config.shifts || [];
-                        setShifts(loadedShifts);
-                        setExamDates(config.dates || []);
-                        setInstructions(config.instructions || []);
-                        setSelectedShiftId(config.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : ""));
-                    } else {
-                        setShifts([]);
-                        setExamDates([]);
-                        setInstructions([]);
-                        setSelectedShiftId("");
+                        fallbackConfig = {
+                            shifts: loadedShifts,
+                            dates: config.dates || [],
+                            instructions: config.instructions || [],
+                            selectedShiftId: config.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : ""),
+                        };
                     }
                 } catch {
-                    setShifts([]); setExamDates([]); setInstructions([]); setSelectedShiftId("");
+                    // Use empty default config
                 }
+                setShifts(fallbackConfig.shifts);
+                setExamDates(fallbackConfig.dates);
+                setInstructions(fallbackConfig.instructions);
+                setSelectedShiftId(fallbackConfig.selectedShiftId);
+                lastSyncedConfigRef.current = JSON.stringify(fallbackConfig);
                 loadedExamRef.current = selectedExam;
             }
         })();
@@ -233,15 +263,17 @@ export default function ExamSchedulePage() {
         };
     }, [selectedExam]);
 
-    // Save config to database and localStorage whenever shifts, dates, instructions, or active shift changes
+    // Save config to database and localStorage ONLY when user actually modifies config
     useEffect(() => {
         if (!selectedExam || loadedExamRef.current !== selectedExam) return;
 
         const config = { shifts, dates: examDates, instructions, selectedShiftId };
+        const serialized = JSON.stringify(config);
+        if (serialized === lastSyncedConfigRef.current) return;
 
         // Save immediately to localStorage
         try {
-            localStorage.setItem(`exam_config_${selectedExam}`, JSON.stringify(config));
+            localStorage.setItem(`exam_config_${selectedExam}`, serialized);
         } catch (storageErr) {
             console.warn("[ExamSchedulePage] localStorage sync failed:", storageErr);
         }
@@ -251,6 +283,7 @@ export default function ExamSchedulePage() {
             clearTimeout(saveTimeoutRef.current);
         }
         saveTimeoutRef.current = setTimeout(() => {
+            lastSyncedConfigRef.current = serialized;
             fetch("/api/administration/exam-schedule/config", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -411,12 +444,21 @@ export default function ExamSchedulePage() {
         finally { setSubmitting(false); }
     };
 
-    const handleDeleteEntry = async (id: string) => {
+    const performDeleteEntry = async (id: string) => {
         try {
-            await fetch(`/api/administration/exam-schedule?id=${id}`, { method: "DELETE" });
-            toast.success("Deleted");
+            const res = await fetch(`/api/administration/exam-schedule?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+            const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+            if (!res.ok || json.success === false) {
+                toast.error(json.error || "Failed to delete scheduled subject");
+                return;
+            }
+            toast.success("Scheduled subject deleted");
             loadSchedules();
-        } catch { toast.error("Failed to delete"); }
+        } catch { toast.error("Failed to delete scheduled subject"); }
+    };
+
+    const handleDeleteEntry = (id: string) => {
+        setConfirmAction({ kind: "delete-entry", id });
     };
 
     // Instructions
@@ -440,15 +482,25 @@ export default function ExamSchedulePage() {
     const handlePrint = () => {
         if (!selectedShift) return;
 
-        // Build table header cells from exam dates
-        const headerCells = examDates.map((date) => {
+        // Exclude trailing dates that have no scheduled exams for any class in this shift
+        let lastActiveIdx = -1;
+        for (let i = examDates.length - 1; i >= 0; i--) {
+            if (shiftClasses.some((cls) => findSchedules(cls.id, examDates[i]).length > 0)) {
+                lastActiveIdx = i;
+                break;
+            }
+        }
+        const printableDates = lastActiveIdx >= 0 ? examDates.slice(0, lastActiveIdx + 1) : examDates;
+
+        // Build table header cells from active exam dates
+        const headerCells = printableDates.map((date) => {
             const { date: formatted, day } = formatDateDisplay(date);
             return `<th class="pd-text-center"><div style="font-weight: 600; font-size: 9.5pt;">${escapeHtml(formatted)}</div><div data-regular="true" style="font-size: 8pt; color: var(--p-ink-2); font-weight: 450;">${escapeHtml(day)}</div></th>`;
         }).join("");
 
         // Build table body rows
         const bodyRows = shiftClasses.map((cls) => {
-            const cells = examDates.map((date) => {
+            const cells = printableDates.map((date) => {
                 const entries = findSchedules(cls.id, date);
                 if (entries.length === 0) return `<td class="pd-text-center" style="color: var(--p-ink-3); font-size: 11pt;">—</td>`;
                 const parts = entries.map((entry) => `<div style="font-weight: 600; font-size: 10pt; color: var(--p-ink);">${escapeHtml(getName(subjectsByClass[cls.id] || [], entry.subject_id))}</div>`);
@@ -506,9 +558,9 @@ export default function ExamSchedulePage() {
             ${instructionsHtml}
 
             ${renderSignatureBlocks([
-                { title: "Exam Controller" },
+                { title: "Controller of Examinations" },
                 { title: "Academic In-Charge" },
-                { title: "Principal / Headmaster" }
+                { title: "Head Teacher / Principal", name: schoolInfo?.principal_name || undefined }
             ])}
 
             ${renderDocFooter({
@@ -527,6 +579,78 @@ export default function ExamSchedulePage() {
         });
 
         printHtml(html);
+    };
+
+    const handleCloneFromExam = async () => {
+        if (!selectedExam || !cloneSourceExam || cloneSourceExam === selectedExam) {
+            toast.error("Select a different source exam to clone from");
+            return;
+        }
+        setCloning(true);
+        try {
+            const [schedRes, cfgRes] = await Promise.all([
+                supabase
+                    .from("exam_schedules")
+                    .select("class_id, subject_id, exam_date, start_time, end_time, room_id")
+                    .eq("exam_id", cloneSourceExam)
+                    .order("exam_date", { ascending: true }),
+                fetch(`/api/administration/exam-schedule/config?exam_id=${cloneSourceExam}`).then((r) => r.json()).catch(() => ({ success: false })),
+            ]);
+            if (schedRes.error) throw schedRes.error;
+            const sourceRows = schedRes.data || [];
+            const srcConfig = (cfgRes as { success?: boolean; data?: { shifts?: Shift[]; dates?: string[]; instructions?: Instruction[]; selectedShiftId?: string } }).data;
+
+            const uniqueSrcDates = Array.from(
+                new Set([
+                    ...(Array.isArray(srcConfig?.dates) ? srcConfig.dates : []),
+                    ...sourceRows.map((r) => r.exam_date).filter(Boolean),
+                ])
+            ).sort();
+
+            const dateMap = new Map<string, string>();
+            uniqueSrcDates.forEach((srcDate, idx) => {
+                if (examDates[idx]) {
+                    dateMap.set(srcDate, examDates[idx]);
+                } else {
+                    const dt = new Date();
+                    dt.setDate(dt.getDate() + idx + 1);
+                    dateMap.set(srcDate, dt.toISOString().slice(0, 10));
+                }
+            });
+
+            const targetDates = Array.from(new Set([...examDates, ...Array.from(dateMap.values())])).sort();
+            const clonedShifts = Array.isArray(srcConfig?.shifts) && srcConfig.shifts.length > 0 ? srcConfig.shifts : shifts;
+            const clonedInstructions = Array.isArray(srcConfig?.instructions) && srcConfig.instructions.length > 0 ? srcConfig.instructions : instructions;
+
+            if (clonedShifts.length > 0) setShifts(clonedShifts);
+            if (targetDates.length > 0) setExamDates(targetDates);
+            if (clonedInstructions.length > 0) setInstructions(clonedInstructions);
+            if (clonedShifts.length > 0 && !selectedShiftId) {
+                setSelectedShiftId(srcConfig?.selectedShiftId || clonedShifts[0].id);
+            }
+
+            if (sourceRows.length > 0) {
+                const inserts = sourceRows.map((r) => ({
+                    exam_id: selectedExam,
+                    class_id: r.class_id,
+                    subject_id: r.subject_id,
+                    exam_date: dateMap.get(r.exam_date) || targetDates[0] || new Date().toISOString().slice(0, 10),
+                    start_time: r.start_time,
+                    end_time: r.end_time,
+                    room_id: r.room_id || null,
+                }));
+                const { error: insErr } = await supabase.from("exam_schedules").insert(inserts);
+                if (insErr) throw insErr;
+            }
+
+            await loadSchedules();
+            setCloneDialogOpen(false);
+            toast.success(`Cloned ${sourceRows.length} schedule slot(s) and shift configuration. Review exam dates as needed.`);
+        } catch {
+            toast.error("Failed to clone exam schedule");
+        } finally {
+            setCloning(false);
+        }
     };
 
     const handleDeleteRoutine = () => {
@@ -588,7 +712,7 @@ export default function ExamSchedulePage() {
                     <div className="flex gap-2">
                         {schedules.length > 0 && selectedExam && (
                             <Button variant="destructive" size="sm" onClick={handleDeleteRoutine} className="gap-1.5 hover:shadow">
-                                <Trash size={15} strokeWidth={1.5} /> Delete Routine
+                                <Trash size={15} strokeWidth={1.5} /> Delete Schedule
                             </Button>
                         )}
                         {hasGrid && (
@@ -622,11 +746,11 @@ export default function ExamSchedulePage() {
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <Button variant="outline" size="icon" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={openAddShift} title="Add Shift">
+                                <Button variant="outline" size="icon" aria-label="Add shift" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={openAddShift} title="Add Shift">
                                     <Plus size={16} strokeWidth={1.5} />
                                 </Button>
                                 {selectedShift && (
-                                    <Button variant="outline" size="icon" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
+                                    <Button variant="outline" size="icon" aria-label="Edit shift" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
                                         <Pencil className="h-3.5 w-3.5" />
                                     </Button>
                                 )}
@@ -635,6 +759,20 @@ export default function ExamSchedulePage() {
                         <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 h-10 sm:h-9 shrink-0">
                             <CalendarPlus className="h-4 w-4" /> Dates ({examDates.length})
                         </Button>
+                        {exams.length > 1 && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    const other = exams.find((e) => e.id !== selectedExam);
+                                    setCloneSourceExam(other?.id || "");
+                                    setCloneDialogOpen(true);
+                                }}
+                                className="gap-1.5 h-10 sm:h-9 shrink-0"
+                            >
+                                <Copy className="h-4 w-4" /> Clone Schedule
+                            </Button>
+                        )}
                     </>
                 )}
             </div>
@@ -652,8 +790,8 @@ export default function ExamSchedulePage() {
                         {formatInstitutionContactLine(schoolInfo)}
                     </p>
                 )}
-                <div style={{ borderTop: "2px solid var(--primary)", marginTop: 8, paddingTop: 6 }}>
-                    <p data-heading="true" style={{ fontSize: 15, fontWeight: 700, fontVariationSettings: '"GRAD" 200', color: "var(--primary)" }}>{examName}</p>
+                <div style={{ borderTop: "1.5pt solid #1E293B", marginTop: 8, paddingTop: 6 }}>
+                    <p data-heading="true" style={{ fontSize: 15, fontWeight: 700, fontVariationSettings: '"GRAD" 200', color: "#111827" }}>{examName}</p>
                     {selectedShift && (
                         <p style={{ fontSize: 13, fontWeight: 450, marginTop: 2 }}>
                             {getShiftDisplayName(selectedShift)} — Time: {formatTime12(selectedShift.start_time)} to {formatTime12(selectedShift.end_time)}
@@ -664,7 +802,50 @@ export default function ExamSchedulePage() {
 
             {/* GRID TABLE */}
             {hasGrid ? (
-                <div className="routine-table-wrapper">
+                <>
+                {/* Mobile Card Schedule (< 768px) */}
+                <div className="md:hidden no-print space-y-3">
+                    {shiftClasses.map((cls) => (
+                        <div key={cls.id} className="rounded-lg border border-border bg-card p-3 space-y-2">
+                            <div className="text-sm font-semibold text-foreground border-b border-border pb-1.5">{cls.name}</div>
+                            <div className="space-y-1.5">
+                                {examDates.map((date) => {
+                                    const { date: formatted, day } = formatDateDisplay(date);
+                                    const entries = findSchedules(cls.id, date);
+                                    return (
+                                        <div key={date} className="flex items-center justify-between gap-2 py-1 text-xs">
+                                            <span className="text-muted-foreground font-mono shrink-0">{formatted} ({day.slice(0, 3)})</span>
+                                            {entries.length > 0 ? (
+                                                <div className="flex flex-wrap gap-1 justify-end">
+                                                    {entries.map((entry) => (
+                                                        <button
+                                                            key={entry.id}
+                                                            type="button"
+                                                            onClick={() => openCellDialog(cls.id, date, entry.id)}
+                                                            className="px-2 py-1 rounded bg-primary/10 text-primary font-medium"
+                                                        >
+                                                            {getName(subjectsByClass[cls.id] || [], entry.subject_id)}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openCellDialog(cls.id, date)}
+                                                    className="text-muted-foreground hover:text-primary px-2 py-0.5 rounded border border-dashed border-border"
+                                                >
+                                                    + Assign
+                                                </button>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="hidden md:block print:block routine-table-wrapper">
                     <table className="routine-table">
                         <thead>
                             <tr>
@@ -701,6 +882,8 @@ export default function ExamSchedulePage() {
                                                                     <div className="subject-name">{getName(subjectsByClass[cls.id] || [], entry.subject_id)}</div>
                                                                 </div>
                                                                 <button
+                                                                    type="button"
+                                                                    aria-label="Delete schedule item"
                                                                     onClick={(e: MouseEvent) => { e.stopPropagation(); handleDeleteEntry(entry.id); }}
                                                                     className="delete-btn no-print"
                                                                 >
@@ -709,6 +892,8 @@ export default function ExamSchedulePage() {
                                                             </div>
                                                         ))}
                                                         <button
+                                                            type="button"
+                                                            aria-label="Add another subject"
                                                             onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(cls.id, date); }}
                                                             className="add-more-btn no-print"
                                                             title="Add another subject"
@@ -727,6 +912,7 @@ export default function ExamSchedulePage() {
                         </tbody>
                     </table>
                 </div>
+                </>
             ) : selectedExam ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed rounded-lg no-print">
                     <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
@@ -817,16 +1003,16 @@ export default function ExamSchedulePage() {
                                             {inst.text}
                                         </span>
                                         <div className="instruction-actions no-print">
-                                            <button onClick={() => toggleStyle(inst.id, "bold")} className={`action-btn ${inst.bold ? "active" : ""}`} title="TextB">
+                                            <button type="button" aria-label="Toggle bold" onClick={() => toggleStyle(inst.id, "bold")} className={`action-btn ${inst.bold ? "active" : ""}`} title="Bold">
                                                 <TextB className="h-3 w-3" />
                                             </button>
-                                            <button onClick={() => toggleStyle(inst.id, "italic")} className={`action-btn ${inst.italic ? "active" : ""}`} title="TextItalic">
+                                            <button type="button" aria-label="Toggle italic" onClick={() => toggleStyle(inst.id, "italic")} className={`action-btn ${inst.italic ? "active" : ""}`} title="Italic">
                                                 <TextItalic className="h-3 w-3" />
                                             </button>
-                                            <button onClick={() => toggleStyle(inst.id, "underline")} className={`action-btn ${inst.underline ? "active" : ""}`} title="TextUnderline">
+                                            <button type="button" aria-label="Toggle underline" onClick={() => toggleStyle(inst.id, "underline")} className={`action-btn ${inst.underline ? "active" : ""}`} title="Underline">
                                                 <TextUnderline className="h-3 w-3" />
                                             </button>
-                                            <button onClick={() => removeInstruction(inst.id)} className="action-btn delete" title="Remove">
+                                            <button type="button" aria-label="Remove instruction" onClick={() => removeInstruction(inst.id)} className="action-btn delete" title="Remove">
                                                 <Trash size={12} strokeWidth={1.5} />
                                             </button>
                                         </div>
@@ -837,6 +1023,40 @@ export default function ExamSchedulePage() {
                     )}
                 </div>
             )}
+
+            {/* Clone Exam Schedule Dialog */}
+            <Dialog open={cloneDialogOpen} onOpenChange={setCloneDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Copy className="h-4 w-4" />
+                            Clone Schedule From Previous Exam
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4 py-2">
+                        <div className="grid gap-1.5">
+                            <Label>Source Exam</Label>
+                            <Select value={cloneSourceExam} onValueChange={setCloneSourceExam}>
+                                <SelectTrigger><SelectValue placeholder="Choose source exam" /></SelectTrigger>
+                                <SelectContent>
+                                    {exams.filter((e) => e.id !== selectedExam).map((e) => (
+                                        <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                                Copies shifts, instructions, and subject slots into the selected exam. Dates are mapped cleanly and can be adjusted anytime.
+                            </p>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                            <Button variant="outline" onClick={() => setCloneDialogOpen(false)}>Cancel</Button>
+                            <Button onClick={handleCloneFromExam} disabled={!cloneSourceExam || cloning}>
+                                {cloning ? "Cloning..." : "Clone Schedule"}
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             {/* Shift Management Dialog */}
             <Dialog open={shiftDialogOpen} onOpenChange={setShiftDialogOpen}>
@@ -885,7 +1105,18 @@ export default function ExamSchedulePage() {
                                 {shiftForm.id ? "Update Shift" : "Create Shift"}
                             </Button>
                             {shiftForm.id && (
-                                <Button type="button" variant="outline" className="text-destructive hover:text-red-700 hover:bg-destructive/10" onClick={() => { deleteShift(shiftForm.id); setShiftDialogOpen(false); }}>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    aria-label="Delete shift"
+                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                                    onClick={() => {
+                                        const id = shiftForm.id;
+                                        const name = shiftForm.name || "this shift";
+                                        setShiftDialogOpen(false);
+                                        setConfirmAction({ kind: "delete-shift", id, name });
+                                    }}
+                                >
                                     <Trash size={16} strokeWidth={1.5} />
                                 </Button>
                             )}
@@ -978,9 +1209,9 @@ export default function ExamSchedulePage() {
                 .routine-table th:last-child, .routine-table td:last-child { border-right: none; }
                 .routine-table tbody tr:last-child td { border-bottom: none; }
                 .dark .routine-table th, .dark .routine-table td { border-color: var(--border); }
-                .day-header { background: var(--primary); color: var(--primary-foreground); font-weight: 600; font-size: 11px; text-transform: uppercase; border-color: var(--primary) !important; }
-                .period-header { background: var(--primary); color: var(--primary-foreground); font-size: 11px; padding: 6px 4px; border-color: var(--primary) !important; }
-                .day-cell { background: var(--muted); color: var(--primary); font-weight: 450; font-size: 11px; white-space: nowrap; }
+                .day-header { background: var(--muted); color: var(--foreground); font-weight: 600; font-size: 11px; text-transform: uppercase; border-color: var(--border) !important; }
+                .period-header { background: var(--muted); color: var(--foreground); font-size: 11px; padding: 6px 4px; border-color: var(--border) !important; }
+                .day-cell { background: var(--surface-sunken); color: var(--foreground); font-weight: 500; font-size: 11px; white-space: nowrap; }
                 .routine-table tbody tr:nth-child(even) .day-cell { background: var(--muted); }
                 .routine-table tbody tr:nth-child(even) .period-cell { background: var(--card); }
                 .dark .day-cell { background: var(--surface-sunken); color: var(--foreground); }
@@ -1047,7 +1278,7 @@ export default function ExamSchedulePage() {
 
                 /* Instructions — no border */
                 .instructions-list { margin-top: 8px; padding: 8px 0; }
-                .instructions-title { font-weight: 660; font-variation-settings: "GRAD" 0; font-size: 13px; margin-bottom: 8px; color: var(--primary); }
+                .instructions-title { font-weight: 660; font-variation-settings: "GRAD" 0; font-size: 13px; margin-bottom: 8px; color: var(--foreground); }
                 .dark .instructions-title { color: var(--foreground); }
                 .instructions-bullets { list-style: none; padding: 0; margin: 0; }
                 .instructions-bullets li {
@@ -1094,22 +1325,44 @@ export default function ExamSchedulePage() {
                         ? "Date has scheduled exams"
                         : confirmAction?.kind === "duplicate-subject"
                           ? "Subject already scheduled"
-                          : "Delete entire exam routine"
+                          : confirmAction?.kind === "delete-entry"
+                            ? "Delete scheduled subject?"
+                            : confirmAction?.kind === "delete-shift"
+                              ? `Delete shift "${confirmAction.name}"?`
+                              : "Delete entire exam routine"
                 }
                 description={
                     confirmAction?.kind === "remove-date"
                         ? "This date has scheduled exams. Removing it will permanently delete those schedules."
                         : confirmAction?.kind === "duplicate-subject"
                           ? `"${confirmAction.subjectName}" is already scheduled on ${confirmAction.dupDate} for this class. Assign it again on a different date?`
-                          : "This will remove all scheduled subjects across all shifts and dates for this exam. Seat plans and duties that depend on them will also be removed. This action cannot be undone."
+                          : confirmAction?.kind === "delete-entry"
+                            ? "This will remove this subject from the exam schedule slot. You can reassign it later."
+                            : confirmAction?.kind === "delete-shift"
+                              ? "This shift configuration will be removed from the exam routine. Existing scheduled subjects remain intact."
+                              : "This will remove all scheduled subjects across all shifts and dates for this exam. Seat plans and duties that depend on them will also be removed. This action cannot be undone."
                 }
-                confirmLabel={confirmAction?.kind === "delete-routine" ? "Delete everything" : "Continue"}
-                variant={confirmAction?.kind === "delete-routine" ? "destructive" : "default"}
+                confirmLabel={
+                    confirmAction?.kind === "delete-routine"
+                        ? "Delete everything"
+                        : confirmAction?.kind === "delete-entry" || confirmAction?.kind === "delete-shift"
+                          ? "Delete"
+                          : "Continue"
+                }
+                variant={
+                    confirmAction?.kind === "delete-routine" ||
+                    confirmAction?.kind === "delete-entry" ||
+                    confirmAction?.kind === "delete-shift"
+                        ? "destructive"
+                        : "default"
+                }
                 onConfirm={() => {
                     const action = confirmAction;
                     setConfirmAction(null);
                     if (action?.kind === "remove-date") void removeDateWithSchedules(action.date);
                     else if (action?.kind === "duplicate-subject") void handleSave(true);
+                    else if (action?.kind === "delete-entry") void performDeleteEntry(action.id);
+                    else if (action?.kind === "delete-shift") deleteShift(action.id);
                     else if (action?.kind === "delete-routine") void performDeleteRoutine();
                 }}
             />

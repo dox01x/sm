@@ -11,6 +11,12 @@ import {
 import type { Database } from "@/lib/database.types";
 import type { FinanceSummary } from "@/types/finance";
 
+const FINANCE_TREND_LABEL_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Dhaka",
+});
+
 // ── Dashboard / summary queries (shared by the RSC page and the API route) ──
 
 type DbClient = SupabaseClient<Database>;
@@ -99,6 +105,7 @@ export async function getFinanceSummary(
             .from("tuition_payments")
             .select("amount_paid, status, note, void_reason, month, fee_details")
             .eq("year", year)
+            .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{ data: TuitionMonthRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
         ),
     fetchAllPages<AmountRow>((from, to) =>
@@ -106,6 +113,7 @@ export async function getFinanceSummary(
         .from("income_entries")
         .select("amount")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<AmountRow>((from, to) =>
@@ -113,6 +121,7 @@ export async function getFinanceSummary(
         .from("expense_entries")
         .select("amount")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<SalaryRow>((from, to) =>
@@ -120,6 +129,7 @@ export async function getFinanceSummary(
         .from("salary_payments")
         .select("net_salary")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<SalaryRow>((from, to) =>
@@ -127,6 +137,7 @@ export async function getFinanceSummary(
         .from("staff_salary_payments")
         .select("net_salary")
         .match({ month, year })
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ).then(
       (res) => res.data ?? [],
@@ -147,6 +158,7 @@ export async function getFinanceSummary(
               supabase
                 .from("students")
                 .select("id, classes(name)")
+                .order("id", { ascending: true })
                 .range(from, to) as unknown as PromiseLike<{ data: StudentClassRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
             ).then((r) => r.data ?? []),
       ]);
@@ -316,6 +328,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
         .select("id, amount_paid, payment_method, payment_date, status, note, void_reason")
         .gte("payment_date", trendBounds.startUtc)
         .lt("payment_date", todayBounds.endUtc)
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: TrendTuitionRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<AmountRow>((from, to) =>
@@ -323,6 +336,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
         .from("expense_entries")
         .select("amount")
         .eq("expense_date", todayDateStr)
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     fetchAllPages<YearTuitionRow>((from, to) =>
@@ -330,6 +344,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
         .from("tuition_payments")
         .select("class_name, amount_paid, payment_method, status, note, void_reason, month, year, fee_details")
         .eq("year", year)
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: YearTuitionRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     supabase
@@ -340,6 +355,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
       supabase
         .from("students")
         .select("id, class_id, classes(name)")
+        .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: StudentClassRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     supabase
@@ -371,11 +387,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   for (let i = daysBack - 1; i >= 0; i--) {
     const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
     const dStr = getBangladeshLocalDateString(d);
-    const label = d.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      timeZone: "Asia/Dhaka",
-    });
+    const label = FINANCE_TREND_LABEL_FMT.format(d);
     trendMap.set(dStr, {
       date: dStr,
       label,
@@ -489,9 +501,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
       percentage:
         totalMonthMethodAmount > 0
           ? Math.round((data.value / totalMonthMethodAmount) * 100)
-          : name === "Cash Desk"
-            ? 100
-            : 0,
+          : 0,
       color: colorMap[name] || "var(--chart-7)",
     }));
 

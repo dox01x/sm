@@ -34,7 +34,7 @@ import { toast } from "sonner";
 import { 
     Plus, Pencil, Trash2, CheckCircle, Printer, FileText, 
     Clock, Filter, Search, X, Coins, Receipt, 
- SlidersHorizontal, Send
+    SlidersHorizontal, Send, UserCheck
 } from "lucide-react";
 import {
     DropdownMenu,
@@ -66,6 +66,7 @@ interface TeacherInfo {
     name: string;
     designation: string;
     phone: string;
+    subject_specialty?: string | null;
 }
 
 interface RoutineInfo {
@@ -259,7 +260,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         .order("id", { ascending: true })
                         .range(from, to)
                 ),
-                supabase.from("teachers").select("id, name, designation, phone").order("name"),
+                supabase.from("teachers").select("id, name, designation, phone, subject_specialty").order("name"),
                 supabase.from("sections").select("id, name, class_id"),
                 fetchAllPages((from, to) =>
                     supabase
@@ -716,6 +717,87 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         setDialogOpen(true);
     };
 
+    const handleBulkDistribute = async () => {
+        if (!selectedExam) return;
+        const unassigned = displayRows.filter((d) => d.status === "pending_distribution");
+        if (unassigned.length === 0) {
+            toast.info("All scheduled papers are already distributed.");
+            return;
+        }
+        if (teachers.length === 0) {
+            toast.error("No teachers found to assign papers to.");
+            return;
+        }
+
+        setSaving(true);
+        try {
+            const { data: studentRows, error: stdErr } = await fetchAllPages<{ id: string; class_id: string; section_id: string | null }>((from, to) =>
+                supabase
+                    .from("students")
+                    .select("id, class_id, section_id")
+                    .order("id", { ascending: true })
+                    .range(from, to)
+            );
+            if (stdErr) throw stdErr;
+
+            const countByClassSection = new Map<string, number>();
+            const countByClass = new Map<string, number>();
+            (studentRows || []).forEach((s) => {
+                countByClass.set(s.class_id, (countByClass.get(s.class_id) ?? 0) + 1);
+                if (s.section_id) {
+                    const key = `${s.class_id}:${s.section_id}`;
+                    countByClassSection.set(key, (countByClassSection.get(key) ?? 0) + 1);
+                }
+            });
+
+            const loadByTeacher = new Map<string, number>();
+            teachers.forEach((t) => loadByTeacher.set(t.id, 0));
+            distributions.forEach((d) => {
+                loadByTeacher.set(d.teacher_id, (loadByTeacher.get(d.teacher_id) ?? 0) + Number(d.total_copies || 0));
+            });
+
+            const todayStr = new Date().toISOString().split("T")[0];
+            const inserts = unassigned.map((u) => {
+                const routineTeacherId = getRoutineTeacherId(u.class_id, u.section_id, u.subject_id);
+                let chosenTeacherId = routineTeacherId;
+                if (!chosenTeacherId) {
+                    const subjNameLower = getSubjectName(u.subject_id).toLowerCase();
+                    const candidates = [...teachers].sort((a, b) => {
+                        const aMatch = (a.subject_specialty || "").toLowerCase().includes(subjNameLower) ? 0 : 1;
+                        const bMatch = (b.subject_specialty || "").toLowerCase().includes(subjNameLower) ? 0 : 1;
+                        if (aMatch !== bMatch) return aMatch - bMatch;
+                        return (loadByTeacher.get(a.id) ?? 0) - (loadByTeacher.get(b.id) ?? 0);
+                    });
+                    chosenTeacherId = candidates[0]?.id || teachers[0].id;
+                }
+                const copies = u.section_id
+                    ? (countByClassSection.get(`${u.class_id}:${u.section_id}`) ?? 0)
+                    : (countByClass.get(u.class_id) ?? 0);
+                loadByTeacher.set(chosenTeacherId, (loadByTeacher.get(chosenTeacherId) ?? 0) + copies);
+                return {
+                    exam_id: selectedExam,
+                    class_id: u.class_id,
+                    section_id: u.section_id || null,
+                    subject_id: u.subject_id,
+                    teacher_id: chosenTeacherId,
+                    total_copies: Math.max(1, copies),
+                    date_given: todayStr,
+                    date_received_from_hall: todayStr,
+                    status: "pending",
+                };
+            });
+
+            const { error: insErr } = await supabase.from("exam_paper_distributions").insert(inserts);
+            if (insErr) throw insErr;
+            toast.success(`Bulk distributed ${inserts.length} pending subject paper(s).`);
+            await loadDistributions(selectedExam, true);
+        } catch {
+            toast.error("Failed to bulk distribute papers");
+        } finally {
+            setSaving(false);
+        }
+    };
+
     // Save (add or update)
     const handleSave = async () => {
         const classHasSections = filteredSections.length > 0;
@@ -1123,7 +1205,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             </div>
 
             <div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 10px;">
-                <strong>In Words:</strong> ${escapeHtml(amountInWords(remunerationStats.totalAmount))}
+                <strong>Payable in Words:</strong> ${escapeHtml(amountInWords(remunerationStats.totalAmount))}
             </div>
 
             <table class="pd-table" style="margin-bottom: 16px; width: 100%; table-layout: fixed;">
@@ -1154,7 +1236,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 <tfoot>
                     <tr>
                         <td colspan="9" style="text-align: left; font-size: 8pt; font-weight: 500; color: var(--p-ink-2); padding: 5px 8px; background: var(--p-fill); border-top: 0.5pt solid var(--p-hair); border-bottom: none; border-left: none; border-right: none;">
-                            <strong>Evaluation Rates:</strong> ${ratesSummaryText}
+                            <strong>Evaluation Rates:</strong> ${escapeHtml(ratesSummaryText)}
                         </td>
                     </tr>
                 </tfoot>
@@ -1531,6 +1613,16 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                             <span>Print Reports</span>
                                         </span>
                                     </DropdownMenu>
+                                )}
+                                {selectedExam && stats.unassigned > 0 && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={handleBulkDistribute}
+                                        disabled={saving}
+                                        className="w-full sm:w-auto h-11 shadow-none transition-all duration-200 gap-2"
+                                    >
+                                        <UserCheck className="h-4 w-4 text-primary" /> Bulk Distribute ({stats.unassigned})
+                                    </Button>
                                 )}
                                 {selectedExam && (
                                     <Button onClick={handleAdd} className="w-full sm:w-auto h-11 bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200 gap-2" >

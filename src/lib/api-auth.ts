@@ -147,13 +147,6 @@ export async function requireRole(
     // profile table query error
   }
 
-  // Fallback to server-managed metadata only (user_metadata is client-writable
-  // via supabase.auth.updateUser() and must never grant privileges).
-  if (!role) {
-    const rawUser = user as { app_metadata?: { role?: string } };
-    role = rawUser?.app_metadata?.role;
-  }
-
   // Dev-only convenience: when auth is fully disabled, treat as admin.
   if (!role && auth.synthetic && isDevAuthDisabled()) {
     role = "admin";

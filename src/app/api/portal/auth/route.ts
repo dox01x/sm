@@ -10,6 +10,7 @@ import {
   PORTAL_SESSION_COOKIE,
   PORTAL_SESSION_MAX_AGE,
   createPortalSessionToken,
+  resolveStudentPortalTokenVersion,
 } from "@/lib/portal-session";
 import { formatZodError, portalAuthSchema } from "@/lib/schemas/api";
 import type { Database } from "@/lib/database.types";
@@ -27,6 +28,7 @@ interface PortalStudentRow {
   roll: string;
   name: string;
   phone: string | null;
+  portal_token_version?: number | null;
   classes: { id: string; name: string } | null;
   sections: { id: string; name: string } | null;
 }
@@ -61,6 +63,19 @@ export async function POST(request: NextRequest) {
     }
 
     const { class_id, identifier: trimmedId, phone } = parsed.data;
+
+    // Secondary rate-limit bucket keyed by student identifier to prevent distributed brute-force
+    const idRateLimit = await checkDistributedRateLimit({
+      key: `portal_auth:id:${trimmedId.toLowerCase()}`,
+      maxAttempts: 12,
+      windowSeconds: 900,
+    });
+    if (!idRateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many login attempts for this student ID. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(idRateLimit.retryAfter || 900) } }
+      );
+    }
 
     let supabase: SupabaseClient<Database>;
     try {
@@ -119,13 +134,19 @@ export async function POST(request: NextRequest) {
     });
 
     // Signed HttpOnly session cookie — identity is derived server-side from it.
-    response.cookies.set(PORTAL_SESSION_COOKIE, createPortalSessionToken(matchingStudent.id), {
-      path: "/",
-      httpOnly: true,
-      maxAge: PORTAL_SESSION_MAX_AGE,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    });
+    const resolvedVersion = await resolveStudentPortalTokenVersion(supabase, matchingStudent.id);
+    const tokenVersion = resolvedVersion ?? Number(matchingStudent.portal_token_version ?? 1);
+    response.cookies.set(
+      PORTAL_SESSION_COOKIE,
+      createPortalSessionToken(matchingStudent.id, Number.isFinite(tokenVersion) ? tokenVersion : 1),
+      {
+        path: "/",
+        httpOnly: true,
+        maxAge: PORTAL_SESSION_MAX_AGE,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+      }
+    );
 
     return response;
   } catch (err: unknown) {

@@ -10,6 +10,11 @@ import {
   RefreshCw,
   AlertCircle,
   ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -113,7 +118,18 @@ export function DashboardView({ initialData, role, userName }: Props) {
   );
   const [selectedTx, setSelectedTx] = useState<TransactionItem | null>(null);
   const [domainTab, setDomainTab] = useState("overview");
+  const [checklistDismissed, setChecklistDismissed] = useState(true);
+  const [checklistOpen, setChecklistOpen] = useState(true);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    try {
+      const dismissed = window.localStorage.getItem("dashboard_onboarding_dismissed") === "true";
+      setChecklistDismissed(dismissed);
+    } catch {
+      setChecklistDismissed(false);
+    }
+  }, []);
   const activeClassIdRef = useRef<string | undefined>(activeClassId);
   activeClassIdRef.current = activeClassId;
 
@@ -299,6 +315,48 @@ export function DashboardView({ initialData, role, userName }: Props) {
     ?.slice(-10)
     .map((d) => d.rate);
 
+  const isAdminUser = role === "super_admin" || role === "admin";
+  const setupMilestones = data
+    ? [
+        {
+          id: "school",
+          label: "Configure School Profile",
+          done: Boolean(data.school?.name?.trim()),
+          href: "/settings",
+        },
+        {
+          id: "classes",
+          label: "Set Up Classes & Sections",
+          done: (data.classes?.length ?? 0) > 0,
+          href: "/classes",
+        },
+        {
+          id: "staff",
+          label: "Add Teachers & Staff",
+          done: (data.staff?.totalEmployees ?? 0) > 0,
+          href: "/administration/teachers-rooms",
+        },
+        {
+          id: "students",
+          label: "Enroll First Students",
+          done: (data.students?.totalStudents ?? 0) > 0,
+          href: "/students?action=new",
+        },
+        {
+          id: "exams",
+          label: "Create Exam & Schedule",
+          done: (data.academic?.totalExams ?? 0) > 0,
+          href: "/exams",
+        },
+      ]
+    : [];
+  const completedMilestones = setupMilestones.filter((m) => m.done).length;
+  const showOnboardingChecklist =
+    isAdminUser &&
+    !checklistDismissed &&
+    setupMilestones.length > 0 &&
+    completedMilestones < setupMilestones.length;
+
   return (
     <div className="space-y-5">
       {/* 1. Executive Header & Quick Timeframe Controls */}
@@ -334,6 +392,77 @@ export function DashboardView({ initialData, role, userName }: Props) {
               : undefined
           }
         />
+      )}
+
+      {/* Collapsible Institution Setup Checklist (Admin Onboarding) */}
+      {showOnboardingChecklist && (
+        <section
+          aria-label="Institution Setup Checklist"
+          className="rounded-xl border border-primary/25 bg-card shadow-[var(--shadow-card)] overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3 bg-[var(--primary-tint)]/60 border-b border-border flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setChecklistOpen((v) => !v)}
+              className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+            >
+              <ClipboardCheck className="size-4 text-primary shrink-0" strokeWidth={2} />
+              <span className="text-sm font-semibold text-foreground truncate">
+                Institution Setup Checklist
+              </span>
+              <Badge variant="outline" className="font-mono text-[11px] bg-card">
+                {completedMilestones}/{setupMilestones.length} Complete
+              </Badge>
+              {checklistOpen ? (
+                <ChevronUp className="size-4 text-muted-foreground shrink-0" />
+              ) : (
+                <ChevronDown className="size-4 text-muted-foreground shrink-0" />
+              )}
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+              aria-label="Dismiss setup checklist"
+              onClick={() => {
+                setChecklistDismissed(true);
+                try {
+                  window.localStorage.setItem("dashboard_onboarding_dismissed", "true");
+                } catch {
+                  // ignore storage errors
+                }
+              }}
+            >
+              <X className="size-3.5" />
+            </Button>
+          </div>
+          {checklistOpen && (
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {setupMilestones.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className={`rounded-lg border px-3 py-2.5 text-xs flex items-center justify-between gap-2 transition-colors ${
+                    item.done
+                      ? "border-[var(--success-border)] bg-[var(--success-bg)]/50 text-[var(--success-text)]"
+                      : "border-border bg-background hover:bg-surface-hover text-foreground"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 font-medium truncate">
+                    {item.done ? (
+                      <CheckCircle2 className="size-3.5 shrink-0" />
+                    ) : (
+                      <span className="size-3.5 rounded-full border border-muted-foreground/50 shrink-0" />
+                    )}
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {!item.done && <ArrowRight className="size-3 shrink-0 text-primary" />}
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* 2. Unified Hairline KPI Strip + Slim Action Bar */}

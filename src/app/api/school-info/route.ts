@@ -19,6 +19,24 @@ export async function GET() {
             return NextResponse.json({ success: true, data: branding });
         }
 
+        let role: string | undefined;
+        if (user) {
+            const { data: profile } = await supabase
+                .from("profiles")
+                .select("role")
+                .eq("id", user.id)
+                .maybeSingle();
+            role = profile?.role;
+            if (!role) {
+                return NextResponse.json(
+                    { success: false, error: "Forbidden — no role assigned" },
+                    { status: 403 }
+                );
+            }
+        } else if (isDevAuthDisabled()) {
+            role = "super_admin";
+        }
+
         const { data, error } = await supabase
             .from("school_info")
             .select(SCHOOL_INFO_COLUMNS)
@@ -30,6 +48,16 @@ export async function GET() {
                 { success: false, error: sanitizeApiError(error, "Failed to fetch school settings") },
                 { status: 500 }
             );
+        }
+
+        if (data && role && !["super_admin", "admin", "exam_controller"].includes(role)) {
+            const {
+                paper_checking_rate: _pcr,
+                exam_duty_rate: _edr,
+                guest_invigilators: _gi,
+                ...safeData
+            } = data as Record<string, unknown>;
+            return NextResponse.json({ success: true, data: safeData });
         }
 
         return NextResponse.json({ success: true, data });

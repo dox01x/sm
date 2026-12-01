@@ -19,7 +19,6 @@ import {
 } from "@/lib/supabase/select-columns";
 import type { Class, Section, Subject, Exam, Student, ExamSubjectConfig, Mark } from "@/lib/database.types";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PenLine, AlertCircle, Upload, RefreshCw, Info, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -126,6 +125,13 @@ export default function MarksPage() {
     const selectedExamRef = useRef(selectedExam);
     const examConfigsRef = useRef(examSubjectConfigs);
     const sectionCountsRef = useRef(sectionCounts);
+    const deepLinkInitRef = useRef(false);
+    const deepLinkRef = useRef<{
+        examId: string | null;
+        classId: string | null;
+        sectionId: string | null;
+        subjectId: string | null;
+    }>({ examId: null, classId: null, sectionId: null, subjectId: null });
     useEffect(() => {
         selectedExamRef.current = selectedExam;
     }, [selectedExam]);
@@ -301,20 +307,44 @@ export default function MarksPage() {
                 setResolvedSessionYear(schoolInfo.current_academic_year);
             }
 
-            setSelectedExam((prev) => {
-                if (prev && examList.some((e) => e.id === prev)) return prev;
-                const nextExamId = examList[0]?.id ?? "";
-                selectedExamRef.current = nextExamId;
-                return nextExamId;
-            });
+            if (!deepLinkInitRef.current && typeof window !== "undefined") {
+                deepLinkInitRef.current = true;
+                const sp = new URLSearchParams(window.location.search);
+                deepLinkRef.current = {
+                    examId: sp.get("examId"),
+                    classId: sp.get("classId"),
+                    sectionId: sp.get("sectionId"),
+                    subjectId: sp.get("subjectId"),
+                };
+            }
 
-            setSelectedClass((prev) => {
-                if (prev && displayClasses.some((c) => c.id === prev)) return prev;
-                const firstPopulated =
-                    displayClasses.find((c) => (classCountMap.get(c.id) ?? 0) > 0) ??
-                    displayClasses[0];
-                return firstPopulated?.id ?? "";
-            });
+            const deepExamId = deepLinkRef.current.examId;
+            if (deepExamId && examList.some((e) => e.id === deepExamId)) {
+                deepLinkRef.current.examId = null;
+                selectedExamRef.current = deepExamId;
+                setSelectedExam(deepExamId);
+            } else {
+                setSelectedExam((prev) => {
+                    if (prev && examList.some((e) => e.id === prev)) return prev;
+                    const nextExamId = examList[0]?.id ?? "";
+                    selectedExamRef.current = nextExamId;
+                    return nextExamId;
+                });
+            }
+
+            const deepClassId = deepLinkRef.current.classId;
+            if (deepClassId && displayClasses.some((c) => c.id === deepClassId)) {
+                deepLinkRef.current.classId = null;
+                setSelectedClass(deepClassId);
+            } else {
+                setSelectedClass((prev) => {
+                    if (prev && displayClasses.some((c) => c.id === prev)) return prev;
+                    const firstPopulated =
+                        displayClasses.find((c) => (classCountMap.get(c.id) ?? 0) > 0) ??
+                        displayClasses[0];
+                    return firstPopulated?.id ?? "";
+                });
+            }
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : "Failed to load marks setup data";
             console.error("[MarksPage] Initial load error:", err);
@@ -364,16 +394,28 @@ export default function MarksPage() {
                 setSubjects(subData);
 
                 const counts = sectionCountsRef.current;
-                const firstPopulatedSection =
-                    sData.find((s) => (counts[s.id] ?? 0) > 0) ?? sData[0];
-                setSelectedSection(firstPopulatedSection?.id ?? "");
+                const deepSectionId = deepLinkRef.current.sectionId;
+                if (deepSectionId && sData.some((s) => s.id === deepSectionId)) {
+                    deepLinkRef.current.sectionId = null;
+                    setSelectedSection(deepSectionId);
+                } else {
+                    const firstPopulatedSection =
+                        sData.find((s) => (counts[s.id] ?? 0) > 0) ?? sData[0];
+                    setSelectedSection(firstPopulatedSection?.id ?? "");
+                }
 
                 const availableSubs = getAvailableSubjects(
                     subData,
                     selectedExamRef.current,
                     examConfigsRef.current
                 );
-                setSelectedSubject(availableSubs[0]?.id ?? "");
+                const deepSubjectId = deepLinkRef.current.subjectId;
+                if (deepSubjectId && availableSubs.some((s) => s.id === deepSubjectId)) {
+                    deepLinkRef.current.subjectId = null;
+                    setSelectedSubject(deepSubjectId);
+                } else {
+                    setSelectedSubject(availableSubs[0]?.id ?? "");
+                }
             } catch (err: unknown) {
                 if (classLoadSeqRef.current !== reqSeq) return;
                 const msg =
@@ -813,6 +855,117 @@ export default function MarksPage() {
         [currentSubject, useDetailed]
     );
 
+    const handleGridPaste = useCallback(
+        (startRow: number, startCol: number, matrix: string[][]) => {
+            if (!students.length || matrix.length === 0) return;
+            const visibleCols: Array<{
+                field: "marks" | "theory" | "mcq" | "practical";
+                max: number;
+            }> = !useDetailed
+                ? [{ field: "marks", max: effectiveFullMarks }]
+                : [
+                      ...(showTheory ? [{ field: "theory" as const, max: maxTheory }] : []),
+                      ...(showMcq ? [{ field: "mcq" as const, max: maxMcq }] : []),
+                      ...(showPractical ? [{ field: "practical" as const, max: maxPractical }] : []),
+                  ];
+            if (visibleCols.length === 0) return;
+
+            const nextEntries: Record<string, MarkEntryData> = { ...markEntriesRef.current };
+            let updatedCells = 0;
+            let clampedCells = 0;
+
+            const normalizePastedCell = (raw: string): string => {
+                let ascii = "";
+                for (let i = 0; i < raw.length; i++) {
+                    const code = raw.charCodeAt(i);
+                    if (code >= 0x09e6 && code <= 0x09ef) {
+                        ascii += String.fromCharCode(48 + (code - 0x09e6));
+                    } else {
+                        ascii += raw[i];
+                    }
+                }
+                return ascii.replace(/[^0-9.]/g, "").trim();
+            };
+
+            for (let r = 0; r < matrix.length; r++) {
+                const targetRow = startRow + r;
+                if (targetRow < 0 || targetRow >= students.length) break;
+                const student = students[targetRow];
+                const prevEntry = nextEntries[student.id];
+                if (!prevEntry) continue;
+
+                const rowValues = matrix[r] || [];
+                const patched: MarkEntryData = { ...prevEntry };
+                let rowChanged = false;
+
+                for (let c = 0; c < rowValues.length; c++) {
+                    const targetCol = startCol + c;
+                    if (targetCol < 0 || targetCol >= visibleCols.length) break;
+                    const colDef = visibleCols[targetCol];
+                    const clean = normalizePastedCell(rowValues[c] ?? "");
+                    if (clean === "") continue;
+                    const num = Number(clean);
+                    if (!Number.isFinite(num) || num < 0) continue;
+                    let finalNum = num;
+                    if (finalNum > colDef.max) {
+                        finalNum = colDef.max;
+                        clampedCells++;
+                    }
+                    const finalStr = String(finalNum);
+                    if (patched[colDef.field] !== finalStr) {
+                        patched[colDef.field] = finalStr;
+                        rowChanged = true;
+                        updatedCells++;
+                    }
+                }
+                if (rowChanged) {
+                    nextEntries[student.id] = patched;
+                }
+            }
+
+            if (updatedCells === 0) return;
+
+            markEntriesRef.current = nextEntries;
+            setMarkEntries({ ...nextEntries });
+            setEnteredCount(
+                countEnteredMarks(
+                    nextEntries,
+                    useDetailed,
+                    currentSubject?.has_theory ?? false,
+                    currentSubject?.has_mcq ?? false,
+                    currentSubject?.has_practical ?? false
+                )
+            );
+            setHasUnsaved(true);
+
+            if (autoSaveTimerRef.current) {
+                clearTimeout(autoSaveTimerRef.current);
+            }
+            autoSaveTimerRef.current = setTimeout(() => {
+                autoSaveTimerRef.current = null;
+                void handleSaveRef.current(true);
+            }, 600);
+
+            if (clampedCells > 0) {
+                toast.success(`Pasted ${updatedCells} mark(s) (${clampedCells} clamped to max)`);
+            } else {
+                toast.success(`Pasted ${updatedCells} mark(s) from spreadsheet`);
+            }
+        },
+        [
+            students,
+            useDetailed,
+            effectiveFullMarks,
+            showTheory,
+            maxTheory,
+            showMcq,
+            maxMcq,
+            showPractical,
+            maxPractical,
+            currentSubject,
+        ]
+    );
+
     // Cleanup auto-save timer on unmount
     useEffect(() => {
         return () => {
@@ -1171,11 +1324,6 @@ export default function MarksPage() {
                 title="Marks Tabulation"
                 actions={
                     <div className="flex items-center gap-2 flex-wrap">
-                        {loaded && students.length > 0 && currentSubject && (
-                            <Badge variant="outline" className="text-xs font-semibold tabular-nums">
-                                {enteredCount} / {students.length} Entered
-                            </Badge>
-                        )}
                         {(saving || autoSaving) && (
                             <span className="text-muted-foreground font-medium text-xs flex items-center gap-1.5">
                                 <RefreshCw size={12} className="animate-spin text-primary" />
@@ -1369,6 +1517,7 @@ export default function MarksPage() {
                             maxMcq={maxMcq}
                             maxPractical={maxPractical}
                             onCellCommit={handleCellCommit}
+                            onGridPaste={handleGridPaste}
                         />
                     </Card>
                 )

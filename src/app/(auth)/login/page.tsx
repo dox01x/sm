@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { InteractiveAuthShell } from "@/components/auth/interactive-auth-shell";
 import { sanitizeLogoUrl } from "@/lib/utils";
+
+export const metadata: Metadata = {
+  title: "Sign In",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -9,11 +14,11 @@ function AuthSplitFallback() {
   return (
     <main
       id="main-content"
-      className="flex min-h-screen w-full flex-col bg-background lg:grid lg:grid-cols-[1.08fr_0.92fr]"
+      className="flex min-h-dvh w-full flex-col bg-background lg:grid lg:grid-cols-[1.08fr_0.92fr]"
     >
       <div className="h-[60px] w-full bg-sidebar border-b border-border lg:hidden" />
 
-      <div className="hidden lg:flex lg:min-h-screen flex-col justify-between bg-sidebar border-r border-border p-10 xl:p-14">
+      <div className="hidden lg:flex lg:min-h-dvh flex-col justify-between bg-sidebar border-r border-border p-10 xl:p-14">
         <div className="flex items-center gap-3">
           <div className="size-10 rounded-xl bg-surface-sunken animate-pulse" />
           <div className="h-5 w-44 rounded-lg bg-surface-sunken animate-pulse" />
@@ -22,7 +27,7 @@ function AuthSplitFallback() {
         <div className="h-7 w-72 rounded-lg bg-surface-sunken animate-pulse" />
       </div>
 
-      <div className="flex flex-1 lg:min-h-screen items-center justify-center px-5 py-8 lg:px-10 xl:px-14">
+      <div className="flex flex-1 lg:min-h-dvh items-center justify-center px-5 py-8 lg:px-10 xl:px-14">
         <div className="w-full max-w-[400px] space-y-5">
           <div className="hidden lg:flex items-center gap-3">
             <div className="size-9.5 rounded-xl bg-primary/15 animate-pulse" />

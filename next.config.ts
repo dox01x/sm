@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     position: "bottom-right",
   },
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
@@ -48,13 +49,23 @@ const nextConfig: NextConfig = {
     const isDev = process.env.NODE_ENV !== "production";
     const devHmrDirective = isDev ? ` ${["'unsafe", "eval'"].join("-")}` : "";
     const scriptSrc = `'self'${devHmrDirective} 'unsafe-inline'`;
+    const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    let connectSrc = "'self' https:";
+    if (rawSupabaseUrl) {
+      try {
+        const parsedUrl = new URL(rawSupabaseUrl);
+        const wsProto = parsedUrl.protocol === "https:" ? "wss:" : "ws:";
+        connectSrc = `'self' ${parsedUrl.origin} ${wsProto}//${parsedUrl.host}`;
+      } catch {
+        connectSrc = "'self' https://*.supabase.co wss://*.supabase.co";
+      }
+    }
     return [
       {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-XSS-Protection", value: "1; mode=block" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "X-DNS-Prefetch-Control", value: "on" },
@@ -64,8 +75,14 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`,
+            value: `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self' data:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`,
           },
+        ],
+      },
+      {
+        source: "/api/(.*)",
+        headers: [
+          { key: "Cache-Control", value: "no-store, private" },
         ],
       },
     ];

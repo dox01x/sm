@@ -235,10 +235,10 @@ export default function ClassesPage() {
                         </div>
                         <DialogFooter>
                             <DialogClose asChild>
-                                <Button type="button" variant="outline">Cancel</Button>
+                                <Button type="button" variant="outline" disabled={saving}>Cancel</Button>
                             </DialogClose>
-                            <Button type="submit">
-                                {editingClass ? "Update Class" : "Create Class"}
+                            <Button type="submit" disabled={saving}>
+                                {saving ? "Saving..." : editingClass ? "Update Class" : "Create Class"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -266,9 +266,11 @@ export default function ClassesPage() {
                         </div>
                         <DialogFooter>
                             <DialogClose asChild>
-                                <Button type="button" variant="outline">Cancel</Button>
+                                <Button type="button" variant="outline" disabled={saving}>Cancel</Button>
                             </DialogClose>
-                            <Button type="submit">Add Section</Button>
+                            <Button type="submit" disabled={saving}>
+                                {saving ? "Adding..." : "Add Section"}
+                            </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
@@ -395,7 +397,16 @@ export default function ClassesPage() {
             description={confirmState.description}
             confirmLabel="Delete"
             variant="destructive"
-            onConfirm={confirmState.onConfirm}
+            loading={saving}
+            onConfirm={async () => {
+                if (saving) return;
+                setSaving(true);
+                try {
+                    await confirmState.onConfirm();
+                } finally {
+                    setSaving(false);
+                }
+            }}
         />
     </>);
 }

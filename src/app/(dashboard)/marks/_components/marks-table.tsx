@@ -43,6 +43,8 @@ interface MarksTableProps {
     maxPractical: number;
     /** Callback when a cell value is committed (on blur or arrow navigation) */
     onCellCommit: (studentId: string, field: "marks" | "theory" | "mcq" | "practical", value: string) => void;
+    /** Optional spreadsheet multi-cell paste handler */
+    onGridPaste?: (startRow: number, startCol: number, matrix: string[][]) => void;
 }
 
 /**
@@ -83,6 +85,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
     columnMap,
     totalRows,
     onCellCommit,
+    onGridPaste,
 }: {
     student: Student;
     rowIndex: number;
@@ -98,6 +101,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
     columnMap: Record<string, number>;
     totalRows: number;
     onCellCommit: (studentId: string, field: "marks" | "theory" | "mcq" | "practical", value: string) => void;
+    onGridPaste?: (startRow: number, startCol: number, matrix: string[][]) => void;
 }) {
     const handleCommitMarks = useCallback(
         (val: string) => onCellCommit(student.id, "marks", val),
@@ -150,6 +154,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                         maxMarks={effectiveFullMarks}
                         initialValue={entry.marks}
                         onValueCommit={handleCommitMarks}
+                        onGridPaste={onGridPaste}
                     />
                 </td>
             )}
@@ -165,6 +170,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                         maxMarks={maxTheory}
                         initialValue={entry.theory}
                         onValueCommit={handleCommitTheory}
+                        onGridPaste={onGridPaste}
                     />
                 </td>
             )}
@@ -180,6 +186,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                         maxMarks={maxMcq}
                         initialValue={entry.mcq}
                         onValueCommit={handleCommitMcq}
+                        onGridPaste={onGridPaste}
                     />
                 </td>
             )}
@@ -195,6 +202,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                         maxMarks={maxPractical}
                         initialValue={entry.practical}
                         onValueCommit={handleCommitPractical}
+                        onGridPaste={onGridPaste}
                     />
                 </td>
             )}
@@ -233,6 +241,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
     columnMap,
     totalRows,
     onCellCommit,
+    onGridPaste,
 }: {
     student: Student;
     rowIndex: number;
@@ -248,6 +257,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
     columnMap: Record<string, number>;
     totalRows: number;
     onCellCommit: (studentId: string, field: "marks" | "theory" | "mcq" | "practical", value: string) => void;
+    onGridPaste?: (startRow: number, startCol: number, matrix: string[][]) => void;
 }) {
     const handleCommitMarks = useCallback(
         (val: string) => onCellCommit(student.id, "marks", val),
@@ -309,6 +319,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                         maxMarks={effectiveFullMarks}
                         initialValue={entry.marks}
                         onValueCommit={handleCommitMarks}
+                        onGridPaste={onGridPaste}
                     />
                 </div>
             ) : (
@@ -326,6 +337,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                                 maxMarks={maxTheory}
                                 initialValue={entry.theory}
                                 onValueCommit={handleCommitTheory}
+                                onGridPaste={onGridPaste}
                             />
                         </div>
                     )}
@@ -342,6 +354,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                                 maxMarks={maxMcq}
                                 initialValue={entry.mcq}
                                 onValueCommit={handleCommitMcq}
+                                onGridPaste={onGridPaste}
                             />
                         </div>
                     )}
@@ -358,6 +371,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                                 maxMarks={maxPractical}
                                 initialValue={entry.practical}
                                 onValueCommit={handleCommitPractical}
+                                onGridPaste={onGridPaste}
                             />
                         </div>
                     )}
@@ -387,6 +401,7 @@ const MarksTable = React.memo(function MarksTable({
     maxMcq,
     maxPractical,
     onCellCommit,
+    onGridPaste,
 }: MarksTableProps) {
     const isDesktop = useIsDesktopViewport();
     const columnMap = useMemo(
@@ -417,6 +432,7 @@ const MarksTable = React.memo(function MarksTable({
                             columnMap={columnMap}
                             totalRows={students.length}
                             onCellCommit={onCellCommit}
+                            onGridPaste={onGridPaste}
                         />
                     );
                 })}
@@ -499,6 +515,7 @@ const MarksTable = React.memo(function MarksTable({
                                 columnMap={columnMap}
                                 totalRows={students.length}
                                 onCellCommit={onCellCommit}
+                                onGridPaste={onGridPaste}
                             />
                         );
                     })}

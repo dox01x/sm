@@ -106,17 +106,17 @@ export default function StudentDemographicsReportPage() {
           </table>
 
           ${renderSignatureBlocks([
-            { title: "Academic In-Charge" },
-            {
-              title: "Head Teacher / Principal",
-              name: printSchool?.principal_name || undefined,
-            },
-          ])}
+      { title: "Academic In-Charge" },
+      {
+        title: "Head Teacher / Principal",
+        name: printSchool?.principal_name || undefined,
+      },
+    ])}
 
           ${renderDocFooter({
-            docNo: `EnrollmentReport-${yearStr}`,
-            website: printSchool?.website || undefined,
-          })}
+      docNo: `EnrollmentReport-${yearStr}`,
+      website: printSchool?.website || undefined,
+    })}
         </div>
       </div>
     `;

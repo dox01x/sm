@@ -6,7 +6,6 @@
 import { amountInWords as baseAmountInWords } from "@/lib/finance-utils";
 
 export const amountInWords = baseAmountInWords;
-export const formatCurrencyToWords = baseAmountInWords;
 
 /**
  * Converts a date string (YYYY-MM-DD or ISO) into English words

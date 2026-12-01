@@ -90,16 +90,12 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
             <span className="pd-info-value pd-num">{data.staff.phone || 'N/A'}</span>
           </div>
           <div className="pd-info-item">
-            <span className="pd-info-label">Disbursal Date</span>
-            <span className="pd-info-value">{formattedDate}</span>
-          </div>
-          <div className="pd-info-item">
             <span className="pd-info-label">Payment Method</span>
             <span className="pd-info-value">{formatPaymentMethodLabel(data.payment_method || 'bank')}</span>
           </div>
           <div className="pd-info-item">
             <span className="pd-info-label">Status</span>
-            <span className="pd-info-value text-[#166534]">PAID</span>
+            <span className="pd-info-value">PAID</span>
           </div>
         </div>
 
@@ -154,15 +150,17 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         {/* Financial Summary */}
         <div className="pd-summary-section">
           <div className="pd-summary-box">
-            <div className="pd-summary-row">
-              <span>Gross Earnings</span>
-              <span className="pd-num">{formatTaka(data.gross_salary)}</span>
-            </div>
             {totalDeductions > 0 && (
-              <div className="pd-summary-row text-[var(--p-danger)]">
-                <span>Total Deductions</span>
-                <span className="pd-num">-{formatTaka(totalDeductions)}</span>
-              </div>
+              <>
+                <div className="pd-summary-row">
+                  <span>Gross Earnings</span>
+                  <span className="pd-num">{formatTaka(data.gross_salary)}</span>
+                </div>
+                <div className="pd-summary-row text-[var(--p-danger)]">
+                  <span>Total Deductions</span>
+                  <span className="pd-num">-{formatTaka(totalDeductions)}</span>
+                </div>
+              </>
             )}
             <div className="pd-summary-row pd-amount-paid">
               <span>Net Pay</span>
@@ -179,7 +177,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
 
         {/* Signature & Verification Block */}
         <div className="flex justify-between items-end mt-6 pd-sans">
-          <div dangerouslySetInnerHTML={{ __html: renderQrSvg(data.slip_number, 'Verify Slip', { sizeMm: 16 }) }} />
+          <div dangerouslySetInnerHTML={{ __html: renderQrSvg(data.slip_number, 'Verify Slip', { sizeMm: 16, hideCodeText: true }) }} />
 
           <div className="flex-1 max-w-md ml-6">
             <div className="pd-signatures">
@@ -211,7 +209,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         <div
           dangerouslySetInnerHTML={{
             __html: renderDocFooter({
-              docNo: data.slip_number,
+              docNo: 'Official Salary Payslip',
               website: school.website || undefined,
             }),
           }}

@@ -12,8 +12,8 @@ import { toast } from "sonner";
 import { FeeStructure, FeeType } from '@/types/finance';
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign, Printer } from "lucide-react";
-import { formatTaka } from '@/lib/finance-utils';
+import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign, Printer, Copy } from "lucide-react";
+import { formatTaka, formatFeeLabel } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
 import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
 import { printHtml } from '@/lib/print-utils';
@@ -45,6 +45,7 @@ export default function FeeStructurePage() {
   const [classes, setClasses] = useState<Pick<Class, 'id' | 'name' | 'numeric_value'>[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [cloningYear, setCloningYear] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState('');
 
@@ -198,6 +199,52 @@ export default function FeeStructurePage() {
     );
   };
 
+  const handleClonePreviousYear = async () => {
+    const curYearNum = parseInt(form.academic_year, 10);
+    if (Number.isNaN(curYearNum)) {
+      toast.error("Enter a valid target Academic Session year (e.g. 2026)");
+      return;
+    }
+    const prevYearStr = String(curYearNum - 1);
+    setCloningYear(true);
+    try {
+      const res = await fetch(`/api/finance/fee-structure?academic_year=${encodeURIComponent(prevYearStr)}`);
+      const json: FeeStructureApiResponse = await res.json();
+      const prevFees = json.success && Array.isArray(json.data) ? json.data : [];
+      if (prevFees.length === 0) {
+        toast.info(`No active fee items found in ${prevYearStr} to clone.`);
+        return;
+      }
+      const existingKeys = new Set(fees.map((f) => `${f.class_name}::${f.fee_type}`));
+      const toClone = prevFees.filter((f) => !existingKeys.has(`${f.class_name}::${f.fee_type}`));
+      if (toClone.length === 0) {
+        toast.info(`All fee structures from ${prevYearStr} already exist in ${form.academic_year}.`);
+        return;
+      }
+      let created = 0;
+      for (const item of toClone) {
+        const postRes = await fetch('/api/finance/fee-structure', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            class_name: item.class_name,
+            fee_type: item.fee_type,
+            amount: Number(item.amount),
+            description: item.description || '',
+            academic_year: form.academic_year,
+          }),
+        });
+        if (postRes.ok) created++;
+      }
+      toast.success(`Cloned ${created} fee item(s) from ${prevYearStr} into ${form.academic_year}`);
+      void fetchData();
+    } catch {
+      toast.error("Failed to clone fee structure");
+    } finally {
+      setCloningYear(false);
+    }
+  };
+
   const handlePrintFeeStructure = async () => {
     if (fees.length === 0) {
       toast.info('No fee schedule configured to print.');
@@ -227,17 +274,32 @@ export default function FeeStructurePage() {
         icon={CircleDollarSign}
         title="Fee Structure Management"
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={loading || fees.length === 0}
-            onClick={() => void handlePrintFeeStructure()}
-            className="gap-1.5 min-h-[44px] sm:min-h-0"
-          >
-            <Printer className="h-4 w-4" />
-            Print Fee Structure
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canManage && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading || cloningYear}
+                onClick={() => void handleClonePreviousYear()}
+                className="gap-1.5 min-h-[44px] sm:min-h-0"
+              >
+                {cloningYear ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
+                Clone From {Number.isNaN(parseInt(form.academic_year, 10)) ? "Prev Year" : parseInt(form.academic_year, 10) - 1}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading || fees.length === 0}
+              onClick={() => void handlePrintFeeStructure()}
+              className="gap-1.5 min-h-[44px] sm:min-h-0"
+            >
+              <Printer className="h-4 w-4" />
+              Print Fee Structure
+            </Button>
+          </div>
         }
       />
 
@@ -333,7 +395,7 @@ export default function FeeStructurePage() {
                   {form.academic_year}
                 </Badge>
                 <Badge variant="outline" className="bg-background text-xs font-semibold text-foreground">
-                  {Object.keys(grouped).length} Grades
+                  {Object.keys(grouped).length} {Object.keys(grouped).length === 1 ? 'Grade' : 'Grades'}
                 </Badge>
               </div>
             </CardHeader>
@@ -361,9 +423,7 @@ export default function FeeStructurePage() {
                       <div className="md:hidden divide-y divide-border border border-border rounded-lg overflow-hidden bg-card">
                         {items.map(f => {
                           const isEditing = editingId === f.id;
-                          const feeLabel = f.fee_type === 'other' && f.description
-                            ? `${f.description} Fee`
-                            : `${f.fee_type.replace('_', ' ')} Fee`;
+                          const feeLabel = formatFeeLabel(f.fee_type, f.description);
                           return (
                             <div key={f.id} className="p-3.5 space-y-3">
                               <div className="flex items-start justify-between gap-3">
@@ -447,8 +507,8 @@ export default function FeeStructurePage() {
                               const isEditing = editingId === f.id;
                               return (
                                 <TableRow key={f.id} className="group border-border hover:bg-muted/30">
-                                  <TableCell className="font-medium text-foreground text-xs capitalize">
-                                    {f.fee_type === 'other' && f.description ? f.description : f.fee_type.replace('_', ' ')} Fee
+                                  <TableCell className="font-medium text-foreground text-xs">
+                                    {formatFeeLabel(f.fee_type, f.description)}
                                   </TableCell>
                                   <TableCell>
                                     {renderFrequencyBadge(f.fee_type)}

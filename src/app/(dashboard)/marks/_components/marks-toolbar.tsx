@@ -98,9 +98,13 @@ const MarksToolbar = React.memo(function MarksToolbar({
                         onClick={onNextSubject}
                         disabled={saving || !hasNextSubject}
                         title={hasNextSubject && nextSubjectName ? `Save & switch to ${nextSubjectName}` : "Last subject in list"}
-                        className="h-8 px-3 text-xs"
+                        className={`h-8 px-3 text-xs ${
+                            hasNextSubject
+                                ? "border-primary/40 text-primary hover:bg-primary/5 font-semibold"
+                                : ""
+                        }`}
                     >
-                        Next Subject →
+                        {hasNextSubject ? "Save & Next Subject →" : "Next Subject →"}
                     </Button>
                 )}
             </div>

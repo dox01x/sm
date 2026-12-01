@@ -67,7 +67,9 @@ async function handleCallback(request: Request) {
 
     try {
       // Execute authoritative server-to-server reconciliation against the payment gateway
-      const reconciled = await reconcileSinglePayment(supabase, orderId, null, valId);
+      const reconciled = await reconcileSinglePayment(supabase, orderId, null, valId, {
+        fromUntrustedCallback: true,
+      });
       if (reconciled?.status) {
         verifiedStatus = reconciled.status.toLowerCase();
       }

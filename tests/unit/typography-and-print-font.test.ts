@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { wrapInPrintHtml, renderDocTitle, renderWatermark, PRINT_DOCS_CSS } from "../../src/lib/print/core";
+import { wrapInPrintHtml, renderDocTitle, renderWatermark, PRINT_DOCS_CSS, PRINT_ORNATE_CSS } from "../../src/lib/print/core";
 import {
   generateTuitionReceiptHtml,
   generateSalarySlipHtml,
@@ -575,8 +575,8 @@ function readSrc(relPath: string): string {
     "Non-ornate print headers must render institution names in uppercase"
   );
   assert.ok(
-    PRINT_DOCS_CSS.includes(".pd-header-full--ornate .pd-header-school-name") &&
-      PRINT_DOCS_CSS.includes("text-transform: none;") &&
+    PRINT_ORNATE_CSS.includes(".pd-header-full--ornate .pd-header-school-name") &&
+      PRINT_ORNATE_CSS.includes("text-transform: none;") &&
       printDocsCss.includes(".pd-header-full--ornate .pd-header-school-name"),
     "Ornate certificate headers must preserve natural casing without forced uppercase"
   );

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2, Search, Printer } from "lucide-react";
+import { Loader2, Search, Printer, BarChart2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { generateYearlyReportHtml } from '@/lib/finance-receipt-template';
@@ -57,7 +57,6 @@ export default function YearlyReportPage() {
   };
 
   useEffect(() => {
-    loadReport();
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
       const { data } = await supabase
@@ -68,8 +67,14 @@ export default function YearlyReportPage() {
       if (data) setSchoolInfo(data);
     };
     fetchSchoolInfo();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (form.year && /^\d{4}$/.test(form.year.trim())) {
+      void loadReport();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.year]);
 
   const handlePrint = () => {
     if (!report) return;
@@ -83,7 +88,7 @@ export default function YearlyReportPage() {
     <div className="space-y-6 print:m-0 print:p-0">
       <div className="print:hidden">
         <PageHeader
-          icon={Printer}
+          icon={BarChart2}
           title="Yearly Financial Report"
           actions={
             <div className="inline-flex items-center rounded-lg border border-border bg-surface-sunken p-1 gap-0.5 text-xs font-medium">
@@ -101,19 +106,19 @@ export default function YearlyReportPage() {
         />
       </div>
 
-      {/* Funnels */}
+      {/* Filters */}
       <Card className="print:hidden border border-border rounded-lg shadow-none">
-        <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-4">
-          <div className="space-y-1 w-full md:w-1/4">
-            <Label className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest px-1">Active Academic Year</Label>
-            <Input type="number" value={form.year} onChange={e => setForm({ ...form, year: e.target.value })} className="h-11 bg-muted border-0 font-bold text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none" />
+        <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
+          <div className="space-y-1.5 w-full md:w-36">
+            <Label className="text-xs text-muted-foreground font-semibold px-0.5">Year</Label>
+            <Input type="number" value={form.year} onChange={e => setForm({ ...form, year: e.target.value })} className="h-9 bg-background border-border font-semibold text-foreground shadow-none" />
           </div>
-          <Button onClick={loadReport} disabled={loading} className="w-full md:w-auto h-11 bg-primary hover:bg-primary/90 text-primary-foreground shadow-none px-6">
-            {loading ? <Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={16} strokeWidth={2} className="mr-2" />}
-            Generate Report
+          <Button onClick={loadReport} disabled={loading} size="sm" className="w-full md:w-auto h-9">
+            {loading ? <Loader2 size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={15} strokeWidth={2} className="mr-2" />}
+            Generate
           </Button>
-          <Button onClick={handlePrint} variant="outline" className="w-full md:w-auto md:ml-auto h-11 border-border bg-background hover:bg-muted text-foreground shadow-none px-6" disabled={!report}>
-            <Printer size={16} strokeWidth={2} className="mr-2" /> Print Report
+          <Button onClick={handlePrint} variant="outline" size="sm" className="w-full md:w-auto md:ml-auto h-9 border-border bg-background hover:bg-muted text-foreground shadow-none" disabled={!report}>
+            <Printer size={15} strokeWidth={2} className="mr-2" /> Print
           </Button>
         </CardContent>
       </Card>

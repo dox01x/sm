@@ -9,6 +9,7 @@ export * from "./currency-to-words";
 
 // Academic Templates
 export * from "./templates/academic-docs";
+export * from "./templates/seat-plan-visual";
 
 // Finance Templates
 export * from "./templates/finance-docs";

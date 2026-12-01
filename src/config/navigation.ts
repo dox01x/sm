@@ -60,10 +60,10 @@ export const NAV_GROUPS: NavGroup[] = [
     collapsible: true,
     items: [
       { title: "Students", icon: GraduationCap, href: "/students" },
+      { title: "Daily Attendance", icon: CalendarCheck, href: "/attendance" },
       { title: "Classes & Sections", icon: School, href: "/classes" },
       { title: "Subjects", icon: BookOpen, href: "/subjects" },
       { title: "Faculty & Teachers", icon: Users, href: "/administration/teachers-rooms" },
-      { title: "Administrative Staff", icon: Briefcase, href: "/administration/staff" },
       { title: "Class Routine", icon: CalendarDays, href: "/administration/routine" },
     ],
   },
@@ -89,7 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: "Finance Overview", icon: Wallet, href: "/finance", exact: true },
       { title: "Fee Structures", icon: CircleDollarSign, href: "/finance/fee-structure" },
       { title: "Fee Collection", icon: Receipt, href: "/finance/tuition/collect" },
-      { title: "Payments & Ledger", icon: Banknote, href: "/finance/payments" },
+      { title: "Payment Receipts", icon: Banknote, href: "/finance/payments" },
       { title: "Outstanding Dues", icon: CheckSquare, href: "/finance/tuition/overdue" },
       { title: "Payroll", icon: Coins, href: "/finance/payroll" },
       { title: "Income & Expense", icon: TrendingUp, href: "/finance/ledger" },
@@ -103,7 +103,6 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: FileText,
     collapsible: true,
     items: [
-      { title: "All Reports", icon: FileText, href: "/reports", exact: true },
       { title: "Result Analytics", icon: BarChart2, href: "/reports/results" },
       { title: "Student Reports", icon: GraduationCap, href: "/reports/students" },
     ],
@@ -114,8 +113,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Shield,
     collapsible: true,
     items: [
-      { title: "Administration Hub", icon: Shield, href: "/administration", exact: true },
-      { title: "Daily Attendance", icon: CalendarCheck, href: "/attendance" },
+      { title: "Administrative Staff", icon: Briefcase, href: "/administration/staff" },
       { title: "Notice Board", icon: Megaphone, href: "/administration/notice" },
       { title: "Teacher Shifts & Duty", icon: UserCog, href: "/administration/teacher-shift" },
       { title: "Student Promotion", icon: ArrowUpCircle, href: "/promotion" },

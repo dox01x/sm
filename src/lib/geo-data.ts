@@ -801,10 +801,3 @@ export function parseAddressString(raw: string | null | undefined): StructuredAd
 
   return addr;
 }
-
-/**
- * Serialize a structured address to a clean formatted string.
- */
-export function serializeAddress(addr: StructuredAddress): string {
-  return formatStructuredAddress(addr);
-}

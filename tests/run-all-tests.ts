@@ -35,6 +35,8 @@ async function runAll() {
     { name: "Class Normalization, Deduplication & Roll Ordering Unit Tests", path: "./unit/class-normalization.test.ts" },
     { name: "Typography & Print Font Regression Unit Tests", path: "./unit/typography-and-print-font.test.ts" },
     { name: "M1 Security, RBAC & Validation Hardening Unit Tests", path: "./unit/m1-security-hardening.test.ts" },
+    { name: "Visual 2D/3D Seat Plan & Anti-Cheating Unit Tests", path: "./unit/seat-plan-visual.test.ts" },
+    { name: "Full Production Audit Regression Suite", path: "./unit/full-audit-regressions.test.ts" },
   ];
 
   for (const suite of testSuites) {

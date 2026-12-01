@@ -5,7 +5,6 @@ import {
   UserPlus,
   CalendarCheck,
   Receipt,
-  Printer,
   PenLine,
   ClipboardList,
   BarChart2,
@@ -26,16 +25,9 @@ interface ActionItem {
 
 const ALL_ACTIONS: ActionItem[] = [
   {
-    id: "action-add-student",
-    label: "Add Student",
-    href: "/students",
-    roles: ["super_admin", "admin", "class_teacher"],
-    Icon: UserPlus,
-  },
-  {
     id: "action-take-attendance",
     label: "Take Attendance",
-    href: "/attendance",
+    href: "/attendance?tab=manual",
     roles: ["super_admin", "admin", "class_teacher"],
     Icon: CalendarCheck,
   },
@@ -47,11 +39,11 @@ const ALL_ACTIONS: ActionItem[] = [
     Icon: Receipt,
   },
   {
-    id: "action-print-documents",
-    label: "Print Documents",
-    href: "/reports",
-    roles: ["super_admin", "admin", "accountant"],
-    Icon: Printer,
+    id: "action-results-marksheets",
+    label: "Results & Marksheets",
+    href: "/results",
+    roles: ["super_admin", "admin", "exam_controller"],
+    Icon: BarChart2,
   },
   {
     id: "action-manage-exams",
@@ -70,7 +62,7 @@ const ALL_ACTIONS: ActionItem[] = [
   {
     id: "action-attendance-report",
     label: "Attendance Report",
-    href: "/attendance/report",
+    href: "/attendance?tab=report",
     roles: ["class_teacher"],
     Icon: BarChart2,
   },

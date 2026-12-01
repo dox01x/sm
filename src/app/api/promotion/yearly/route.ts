@@ -20,9 +20,11 @@ export async function POST(request: Request) {
         }
 
         const targetYear = parsed.data.target_academic_year ?? undefined;
+        const holdbackIds = parsed.data.holdback_student_ids ?? [];
 
         const { data, error } = await supabase.rpc("perform_yearly_promotion", {
             p_target_year: targetYear,
+            ...(holdbackIds.length > 0 ? { p_holdback_student_ids: holdbackIds } : {}),
         });
 
         if (error) {
@@ -47,6 +49,7 @@ export async function POST(request: Request) {
                 promoted: result.promoted ?? 0,
                 archived: result.archived ?? 0,
                 new_examinee: result.new_examinee ?? 0,
+                held_back: result.held_back ?? 0,
                 academic_year_from: result.academic_year_from ?? null,
                 academic_year_to: result.academic_year_to ?? null,
                 promotion_log_id: result.promotion_log_id ?? null,

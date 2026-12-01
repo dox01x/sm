@@ -117,6 +117,36 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
     }
   }, [initialRole, fetchRoleData]);
 
+  // Listen for auth session expiry or cross-tab sign-out so protected dashboards redirect cleanly
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        setRole(null);
+        setUserId(null);
+        setEmail(null);
+        setFullName(null);
+        setAssignments([]);
+        if (
+          typeof window !== "undefined" &&
+          !window.location.pathname.startsWith("/login") &&
+          !window.location.pathname.startsWith("/portal") &&
+          !window.location.pathname.startsWith("/verify") &&
+          window.location.pathname !== "/"
+        ) {
+          window.location.assign("/login?reason=session_expired");
+        }
+      } else if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+        void fetchRoleData();
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [supabase, fetchRoleData]);
+
   const hasClassAccess = useCallback((classId: string, sectionId?: string) => {
     if (role === "super_admin" || role === "admin") return true;
     if (role !== "class_teacher") return false;

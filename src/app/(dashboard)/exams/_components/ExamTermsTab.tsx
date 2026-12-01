@@ -437,14 +437,24 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                         <Copy size={13} />
                         <span className="hidden md:inline">Duplicate</span>
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground hover:bg-muted" onClick={() => openEdit(exam)}
- title="Edit exam"
- >
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground hover:bg-muted"
+                        onClick={() => openEdit(exam)}
+                        title="Edit exam"
+                        aria-label={`Edit ${exam.name}`}
+                    >
                         <Pencil size={13} strokeWidth={1.5} />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20" onClick={() => initiateDelete(exam)}
- title="Delete exam"
- >
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
+                        onClick={() => initiateDelete(exam)}
+                        title="Delete exam"
+                        aria-label={`Delete ${exam.name}`}
+                    >
                         <Trash size={13} strokeWidth={1.5} />
                     </Button>
                 </div>

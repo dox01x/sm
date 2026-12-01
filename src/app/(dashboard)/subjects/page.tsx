@@ -236,14 +236,9 @@ export default function SubjectsPage() {
 
             {/* Class Funnel Selector */}
             <div className="bg-card rounded-lg border border-border p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex items-center gap-2.5 min-w-0">
                     <Layers size={18} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
-                    <div>
-                        <p className="text-xs font-semibold text-muted-foreground">Select Class</p>
-                        <p className="text-sm font-semibold text-foreground">
-                            {classes.find(c => c.id === selectedClass)?.name || "Select a class"}
-                        </p>
-                    </div>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Class</span>
                 </div>
 
                 <div className="w-full sm:w-64">
@@ -383,10 +378,10 @@ export default function SubjectsPage() {
 
                         <DialogFooter>
                             <DialogClose asChild>
-                                <Button type="button" variant="outline">Cancel</Button>
+                                <Button type="button" variant="outline" disabled={saving}>Cancel</Button>
                             </DialogClose>
-                            <Button type="submit">
-                                {editingSubject ? "Update Subject" : "Create Subject"}
+                            <Button type="submit" disabled={saving}>
+                                {saving ? "Saving..." : editingSubject ? "Update Subject" : "Create Subject"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -522,7 +517,16 @@ export default function SubjectsPage() {
             description={confirmState.description}
             confirmLabel="Delete"
             variant="destructive"
-            onConfirm={confirmState.onConfirm}
+            loading={saving}
+            onConfirm={async () => {
+                if (saving) return;
+                setSaving(true);
+                try {
+                    await confirmState.onConfirm();
+                } finally {
+                    setSaving(false);
+                }
+            }}
         />
     </>);
 }

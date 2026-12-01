@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, sanitizeApiError } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { APP_ROLES } from "@/lib/schemas/api";
 import {
   calculateDateRangeBounds,
+  fetchStudentRoster,
   getStudentMetrics,
   getStaffMetrics,
   getAttendanceMetrics,
@@ -19,25 +21,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole([...APP_ROLES]);
     if (auth instanceof NextResponse) return auth;
-    const { user, supabase } = auth;
+    const { user, supabase, role: resolvedRole } = auth;
 
-    // Determine user role and class teacher assignments.
-    // Least-privilege default: an unknown role is treated as class_teacher,
-    // never as admin.
-    let role: UserRole = "class_teacher";
+    const role: UserRole = resolvedRole as UserRole;
     let assignments: { class_id: string; section_id: string; class_name?: string; section_name?: string }[] = [];
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, full_name")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile?.role) {
-      role = profile.role as UserRole;
-    }
 
     if (role === "class_teacher") {
       const { data: assignmentData } = await supabase
@@ -101,6 +90,14 @@ export async function GET(request: NextRequest) {
 
     const bounds = calculateDateRangeBounds(range, startDate, endDate);
 
+    // Preload shared student roster and class list once so both getStudentMetrics
+    // and getFinanceMetrics reuse the same promises with zero duplicate scans.
+    const rosterPromise = fetchStudentRoster(supabase, filters, roleContext);
+    const classesPromise = Promise.resolve(
+      supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true })
+    );
+    const classOptionsPromise = classesPromise.then((r) => r.data || []);
+
     // Concurrently aggregate domain data
     const [
       schoolInfoRes,
@@ -117,11 +114,11 @@ export async function GET(request: NextRequest) {
         .select("name, address, phone, email, logo_url, current_academic_year, established_year")
         .limit(1)
         .maybeSingle(),
-      supabase.from("classes").select("id, name, numeric_value").order("numeric_value"),
-      getStudentMetrics(supabase, filters, roleContext),
+      classesPromise,
+      getStudentMetrics(supabase, filters, roleContext, rosterPromise, classOptionsPromise),
       getStaffMetrics(supabase),
       getAttendanceMetrics(supabase, bounds, filters, roleContext),
-      getFinanceMetrics(supabase, bounds, filters, roleContext),
+      getFinanceMetrics(supabase, bounds, filters, roleContext, rosterPromise),
       getAcademicMetrics(supabase, bounds, roleContext),
       getActivityFeed(supabase, roleContext, 8),
     ]);
