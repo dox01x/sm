@@ -134,25 +134,25 @@ const PaymentDesktopRow = React.memo(function PaymentDesktopRow({
         )}
       </TableCell>
       {showActions && (
-        <TableCell className="text-right">
-          <div className="flex items-center justify-end gap-1.5">
+        <TableCell className="text-right sticky right-0 z-10 bg-card group-hover:bg-muted whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
             <Button
               size="xs"
               variant="outline"
-              className="gap-1.5"
+              className="gap-1.5 whitespace-nowrap shrink-0"
               onClick={() => onViewReceipt(p)}
             >
-              <Printer className="w-3.5 h-3.5" />
-              Receipt
+              <Printer className="w-3.5 h-3.5 shrink-0" />
+              <span>Receipt</span>
             </Button>
             {!isVoid && onVoidPayment && (
               <Button
                 size="icon-xs"
                 variant="ghost"
-                className="text-text-muted hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
+                className="shrink-0 text-text-muted hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                 onClick={() => onVoidPayment(p)}
-                title="Void / Cancel Payment"
-                aria-label="Void / Cancel Payment"
+                title="Void Payment"
+                aria-label="Void Payment"
               >
                 <Ban className="w-3.5 h-3.5" />
               </Button>
@@ -227,7 +227,7 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
                 variant="ghost"
                 className="min-h-[44px] min-w-[44px] rounded-lg text-xs text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                 onClick={() => onVoidPayment(p)}
-                aria-label="Void / Cancel Payment"
+                aria-label="Void Payment"
               >
                 <Ban className="w-4 h-4" />
               </Button>
@@ -299,7 +299,7 @@ export function PaymentHistoryTable({
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="void">Void / Refunded</SelectItem>
+              <SelectItem value="void">Voided</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -329,17 +329,21 @@ export function PaymentHistoryTable({
           }
         />
       ) : isDesktop ? (
-        <Table stickyHeader maxHeight="620px" containerClassName="shadow-none">
+        <Table containerClassName="shadow-none overflow-x-auto">
           <TableHeader>
             <TableRow>
-              <TableHead>Receipt No</TableHead>
-              <TableHead>Student</TableHead>
-              <TableHead>Fee Category</TableHead>
-              <TableHead className="text-right">Amount (BDT)</TableHead>
-              <TableHead>Method</TableHead>
-              <TableHead>Date</TableHead>
-              <TableHead className="text-center">Status</TableHead>
-              {showActions && <TableHead className="text-right">Action</TableHead>}
+              <TableHead className="whitespace-nowrap">Receipt No</TableHead>
+              <TableHead className="whitespace-nowrap">Student</TableHead>
+              <TableHead className="whitespace-nowrap">Fee Category</TableHead>
+              <TableHead className="text-right whitespace-nowrap">Amount (BDT)</TableHead>
+              <TableHead className="whitespace-nowrap">Method</TableHead>
+              <TableHead className="whitespace-nowrap">Date</TableHead>
+              <TableHead className="text-center whitespace-nowrap">Status</TableHead>
+              {showActions && (
+                <TableHead className="text-right sticky right-0 z-20 bg-[var(--surface-sunken)] whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                  Actions
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>

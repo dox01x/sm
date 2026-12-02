@@ -81,8 +81,8 @@ export default function StudentDemographicsReportPage() {
 
           <div class="pd-meta-row">
             <div><strong>ACADEMIC SESSION:</strong> ${escapeHtml(yearStr)}</div>
-            <div><strong>TOTAL CLASSES:</strong> ${classes.length} Grades</div>
-            <div><strong>TOTAL ENROLLED:</strong> ${totalStudents} Students</div>
+            <div><strong>TOTAL CLASSES:</strong> ${classes.length} ${classes.length === 1 ? "Grade" : "Grades"}</div>
+            <div><strong>TOTAL ENROLLED:</strong> ${totalStudents} ${totalStudents === 1 ? "Student" : "Students"}</div>
             <div><strong>DATE:</strong> ${escapeHtml(dateStr)}</div>
           </div>
 
@@ -108,7 +108,7 @@ export default function StudentDemographicsReportPage() {
           ${renderSignatureBlocks([
       { title: "Academic In-Charge" },
       {
-        title: "Head Teacher / Principal",
+        title: "Principal",
         name: printSchool?.principal_name || undefined,
       },
     ])}
@@ -160,7 +160,7 @@ export default function StudentDemographicsReportPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="kpi-value text-3xl font-extrabold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
               {loading ? "…" : studentCount}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Across all registered grades and sections</p>
@@ -174,7 +174,7 @@ export default function StudentDemographicsReportPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="kpi-value text-3xl font-extrabold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
               {loading ? "…" : classes.length}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Active grade level divisions</p>
@@ -190,7 +190,7 @@ export default function StudentDemographicsReportPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
-                <TableHead className=" px-5">Grade / Class</TableHead>
+                <TableHead className=" px-5">Class</TableHead>
                 <TableHead className=" text-center px-5">Enrolled Students</TableHead>
                 <TableHead className=" text-right px-5">Action</TableHead>
               </TableRow>
@@ -210,7 +210,7 @@ export default function StudentDemographicsReportPage() {
                     <TableCell className="text-right px-5">
                       <Button asChild variant="ghost" size="sm" className="h-7 text-xs text-primary">
                         <Link href={`/students?classId=${cls.id}`}>
-                          View Roster →
+                          View Roster
                         </Link>
                       </Button>
                     </TableCell>

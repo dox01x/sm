@@ -147,7 +147,7 @@ export function HeatCalendar({
                     onMouseLeave={() => setHovered(null)}
                     aria-label={`${cell.date} ${displayItem.label ?? `${displayItem.value}%`}`}
                     className={cn(
-                      "size-3.5 rounded-[3px] border transition-transform duration-100 hover:scale-115 focus-visible:outline-2 focus-visible:outline-ring cursor-default",
+                      "size-3.5 rounded-[3px] border transition-colors duration-100 hover:border-foreground/50 focus-visible:outline-2 focus-visible:outline-ring cursor-default",
                       getIntensityClass(cell.item, mode)
                     )}
                   />

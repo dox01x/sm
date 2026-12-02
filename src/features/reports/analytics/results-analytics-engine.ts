@@ -773,7 +773,7 @@ export function computeComprehensiveAnalytics(
   };
 
   // ─────────────────────────────────────────────────────────────
-  // 4. COMPONENT-WISE GAP ANALYSIS (THEORY / MCQ / PRACTICAL)
+  // 4. COMPONENT-WISE GAP ANALYSIS (COMPONENTS / PRACTICAL)
   // ─────────────────────────────────────────────────────────────
   const componentSubjects: ComponentGapSubjectStat[] = [];
 
@@ -791,9 +791,13 @@ export function computeComprehensiveAnalytics(
     const mFull = subj.mcq_marks || 0;
     const pFull = subj.practical_marks || 0;
 
+    let resolvedSubjFullMarks = Number(subj.full_marks) || 100;
     for (const st of evaluatedStudents) {
       const sRes = st.subjectResults.find((s) => s.subjectId === subj.id);
       if (!sRes) continue;
+      if (sRes.fullMarks > 0) {
+        resolvedSubjFullMarks = sRes.fullMarks;
+      }
 
       appearedCount++;
       if (subj.has_theory && sRes.theory !== undefined && sRes.theory !== null) {
@@ -820,7 +824,7 @@ export function computeComprehensiveAnalytics(
 
     let notice: string | undefined = undefined;
     if (subj.has_theory && subj.has_mcq && mcqPct - theoryPct >= 20) {
-      notice = "High MCQ recall but lagging in Theory/Creative writing (>=20% gap).";
+      notice = "High MCQ recall but lagging in Theory writing (>=20% gap).";
     } else if (subj.has_theory && subj.has_mcq && theoryPct - mcqPct >= 20) {
       notice = "Creative writing is solid but MCQ objective precision needs improvement.";
     }
@@ -828,7 +832,7 @@ export function computeComprehensiveAnalytics(
     componentSubjects.push({
       subjectId: subj.id,
       subjectName: subj.name,
-      fullMarks: Number(subj.full_marks) || 100,
+      fullMarks: resolvedSubjFullMarks,
       hasTheory: subj.has_theory,
       hasMcq: subj.has_mcq,
       hasPractical: subj.has_practical,
@@ -903,9 +907,13 @@ export function computeComprehensiveAnalytics(
       grade: string;
     }[] = [];
 
+    let champFullMarks = Number(subj.full_marks) || 100;
     for (const st of evaluatedStudents) {
       const subRes = st.subjectResults.find((s) => s.subjectId === subj.id);
       if (!subRes) continue;
+      if (subRes.fullMarks > 0) {
+        champFullMarks = subRes.fullMarks;
+      }
 
       if (subRes.marksObtained > highest) {
         highest = subRes.marksObtained;
@@ -926,7 +934,7 @@ export function computeComprehensiveAnalytics(
     return {
       subjectId: subj.id,
       subjectName: subj.name,
-      fullMarks: Number(subj.full_marks) || 100,
+      fullMarks: champFullMarks,
       highestMarks: highest,
       topStudents,
     };

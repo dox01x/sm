@@ -626,18 +626,16 @@ export function DashboardView({ initialData, role, userName }: Props) {
                           {recentTxs.map((tx) => (
                             <tr
                               key={tx.id}
-                              onClick={() => setSelectedTx(tx)}
-                              tabIndex={0}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  setSelectedTx(tx);
-                                }
-                              }}
-                              className="group h-11.5 hover:bg-surface-hover transition-colors cursor-pointer"
+                              className="group h-11.5 hover:bg-surface-hover transition-colors"
                             >
-                              <td className="px-6 text-[13.5px] font-medium text-card-foreground group-hover:text-primary transition-colors whitespace-nowrap">
-                                {tx.studentName}
+                              <td className="px-6 text-[13.5px] font-medium text-card-foreground whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedTx(tx)}
+                                  className="text-left font-medium text-card-foreground hover:text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                                >
+                                  {tx.studentName}
+                                </button>
                               </td>
                               <td className="px-4 text-[13px] text-text-secondary whitespace-nowrap">
                                 {tx.className}

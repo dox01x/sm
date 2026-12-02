@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { printHtml } from '@/lib/print-utils';
+import { printHtmlDirectly } from '@/lib/print-utils';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -310,7 +310,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
     const lines = [
       csvRow([
         'Employee Name',
-        'Role / Designation',
+        'Designation',
         'Phone',
         'Month',
         'Year',
@@ -377,7 +377,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
       const data: PaySalaryApiResponse = await res.json();
 
       if (data.success && data.data) {
-        toast.success("Salary paid successfully!");
+        toast.success("Salary paid successfully.");
         const slipData: SalarySlipData = {
           school: schoolInfo || { name: 'School Name', address: '', phone: '' },
           slip_number: data.data.slip_number,
@@ -425,7 +425,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
     const html = generateSalarySlipHtml(lastSlip, {
       school: lastSlip.school || schoolInfo || undefined
     });
-    printHtml(html);
+    printHtmlDirectly(html);
   };
 
   if (lastSlip) {
@@ -522,7 +522,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                     <SelectContent>
                       {staffList.map((s) => (
                         <SelectItem key={s.id} value={s.id} className="text-xs">
-                          {s.name} {s.designation || s.role ? `(${s.designation || s.role})` : ''} {paidMap[s.id] ? '✓ Paid' : ''}
+                          {s.name} {s.designation || s.role ? `(${s.designation || s.role})` : ''} {paidMap[s.id] ? '— Paid' : ''}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -530,7 +530,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                   {selectedPaidInfo && (
                     <div className="flex items-center gap-2 pt-1">
                       <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                        ✓ Paid ({formatTaka(selectedPaidInfo.netSalary)})
+                        Paid ({formatTaka(selectedPaidInfo.netSalary)})
                       </Badge>
                     </div>
                   )}
@@ -577,7 +577,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="bank" className="text-xs">Bank Transfer / Cheque</SelectItem>
+                      <SelectItem value="bank" className="text-xs">Bank Transfer</SelectItem>
                       <SelectItem value="cash" className="text-xs">Cash</SelectItem>
                       <SelectItem value="mobile_banking" className="text-xs">Mobile Banking (bKash/Nagad)</SelectItem>
                     </SelectContent>
@@ -585,7 +585,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-foreground/80">Note / Remarks (Optional)</Label>
+                  <Label className="text-xs font-semibold text-foreground/80">Notes (Optional)</Label>
                   <Input
                     placeholder="e.g. Paid via direct transfer"
                     value={form.note}

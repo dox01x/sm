@@ -540,7 +540,7 @@ export default function ExamSchedulePage() {
                 <div><strong>EXAMINATION:</strong> ${escapeHtml(examName || "General Examination")}</div>
                 <div><strong>SHIFT:</strong> ${escapeHtml(shiftName)}</div>
                 <div><strong>TIME:</strong> ${escapeHtml(timeWindow)}</div>
-                <div><strong>TOTAL CLASSES:</strong> ${shiftClasses.length} Grades</div>
+                <div><strong>TOTAL CLASSES:</strong> ${shiftClasses.length} ${shiftClasses.length === 1 ? "Grade" : "Grades"}</div>
             </div>
 
             <table class="pd-table" style="margin-top: 2mm; margin-bottom: 4mm;">
@@ -560,7 +560,7 @@ export default function ExamSchedulePage() {
             ${renderSignatureBlocks([
                 { title: "Controller of Examinations" },
                 { title: "Academic In-Charge" },
-                { title: "Head Teacher / Principal", name: schoolInfo?.principal_name || undefined }
+                { title: "Principal", name: schoolInfo?.principal_name || undefined }
             ])}
 
             ${renderDocFooter({
@@ -878,9 +878,13 @@ export default function ExamSchedulePage() {
                                                     <div className="cell-content multi-cell">
                                                         {entries.map((entry, idx) => (
                                                             <div key={entry.id} className={`multi-entry ${idx > 0 ? "multi-entry-border" : ""}`}>
-                                                                <div className="multi-entry-content" onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(cls.id, date, entry.id); }}>
+                                                                <button
+                                                                    type="button"
+                                                                    className="multi-entry-content text-left w-full"
+                                                                    onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(cls.id, date, entry.id); }}
+                                                                >
                                                                     <div className="subject-name">{getName(subjectsByClass[cls.id] || [], entry.subject_id)}</div>
-                                                                </div>
+                                                                </button>
                                                                 <button
                                                                     type="button"
                                                                     aria-label="Delete schedule item"
@@ -1244,6 +1248,13 @@ export default function ExamSchedulePage() {
                 }
                 .multi-entry-content {
                     cursor: pointer;
+                    background: transparent;
+                    border: none;
+                    padding: 0;
+                    font: inherit;
+                    color: inherit;
+                    display: block;
+                    width: 100%;
                 }
 
                 /* Add more button */

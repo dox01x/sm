@@ -229,7 +229,7 @@ export function AttendanceClient({
             {/* Page Header */}
             <PageHeader
                 icon={CalendarCheck}
-                title="Attendance"
+                title="Daily Attendance"
             />
 
             {loadError && (
@@ -283,7 +283,11 @@ export function AttendanceClient({
                     {/* Tabs */}
                     <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-6">
                         <div className="w-full overflow-x-auto no-scrollbar">
-                            <TabsList className="w-max md:w-full justify-start">
+                            <TabsList className="w-full flex flex-wrap sm:flex-nowrap h-auto justify-start gap-1">
+                                <TabsTrigger value="manual" className="gap-2">
+                                    <PencilSimpleLine className="h-4 w-4" strokeWidth={1.5} />
+                                    Manual Entry
+                                </TabsTrigger>
                                 <TabsTrigger value="report" className="gap-2">
                                     <ChartBar className="h-4 w-4" strokeWidth={1.5} />
                                     Report
@@ -291,10 +295,6 @@ export function AttendanceClient({
                                 <TabsTrigger value="import" className="gap-2">
                                     <DownloadSimple className="h-4 w-4" strokeWidth={1.5} />
                                     Google Sheets Import
-                                </TabsTrigger>
-                                <TabsTrigger value="manual" className="gap-2">
-                                    <PencilSimpleLine className="h-4 w-4" strokeWidth={1.5} />
-                                    Manual Entry
                                 </TabsTrigger>
                             </TabsList>
                         </div>

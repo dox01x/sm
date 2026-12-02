@@ -110,7 +110,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xs text-card-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card text-card-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
     >
       <LayoutGroup id="mobile-bottom-nav">
         <div className="flex items-center justify-around h-[64px] px-1">

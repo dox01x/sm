@@ -1,4 +1,4 @@
-import { escapeHtml } from "@/lib/utils";
+import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
 import {
   formatInstitutionContactLine,
   PRINT_MINIMAL_CSS,
@@ -435,32 +435,36 @@ function renderHeader(meta: PrintReportMeta, title: string): string {
   const contactLine = formatInstitutionContactLine(
     meta.schoolInfo as unknown as PrintSchoolInfo | null
   );
+  const logoUrl = sanitizeLogoUrl(meta.schoolInfo?.logo_url);
 
   const metaPieces: string[] = [];
   if (meta.className) {
     const classText = meta.sectionName
       ? `<strong>CLASS:</strong> ${escapeHtml(meta.className)} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(meta.sectionName)}`
       : `<strong>CLASS:</strong> ${escapeHtml(meta.className)}`;
-    metaPieces.push(`<div>${classText}</div>`);
+    metaPieces.push(`<span>${classText}</span>`);
   }
   if (meta.examName) {
-    metaPieces.push(`<div><strong>EXAM:</strong> ${escapeHtml(meta.examName)}</div>`);
+    metaPieces.push(`<span><strong>EXAM:</strong> ${escapeHtml(meta.examName)}</span>`);
   }
   if (meta.academicYear) {
-    metaPieces.push(`<div><strong>ACADEMIC YEAR:</strong> ${escapeHtml(meta.academicYear)}</div>`);
+    metaPieces.push(`<span><strong>ACADEMIC YEAR:</strong> ${escapeHtml(meta.academicYear)}</span>`);
   }
   if (meta.filterLabel) {
-    metaPieces.push(`<div><strong>SCOPE / FILTER:</strong> ${escapeHtml(meta.filterLabel)}</div>`);
+    metaPieces.push(`<span><strong>SCOPE:</strong> ${escapeHtml(meta.filterLabel)}</span>`);
   }
 
   return `
-    <div class="header-block">
-      <h1 class="school-name">${escapeHtml(schoolName)}</h1>
-      ${schoolAddress ? `<div class="school-address">${escapeHtml(schoolAddress)}</div>` : ""}
-      ${contactLine ? `<div class="school-meta">${escapeHtml(contactLine)}</div>` : ""}
+    <div class="header-block" style="position: relative;">
+      ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="" style="position: absolute; left: 0; top: 0; width: 16mm; height: 16mm; object-fit: contain;" />` : ""}
+      <div style="${logoUrl ? "padding: 0 20mm;" : ""}">
+        <h1 class="school-name">${escapeHtml(schoolName)}</h1>
+        ${schoolAddress ? `<div class="school-address">${escapeHtml(schoolAddress)}</div>` : ""}
+        ${contactLine ? `<div class="school-meta">${escapeHtml(contactLine)}</div>` : ""}
+      </div>
       <div style="margin: 2.2mm 0 3.5mm; border-top: 1pt solid var(--p-rule);"></div>
       <div class="report-title">${escapeHtml(title)}</div>
-      ${metaPieces.length > 0 ? `<div class="pd-meta-row">${metaPieces.join("")}</div>` : ""}
+      ${metaPieces.length > 0 ? `<div class="pd-meta-row" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5mm 4mm;">${metaPieces.join("<span>&middot;</span>")}</div>` : ""}
     </div>
   `;
 }
@@ -470,18 +474,18 @@ function renderHeader(meta: PrintReportMeta, title: string): string {
  */
 function renderSignatures(teacherLabel = "Prepared By", principalName?: string | null): string {
   return `
-    <div class="signatures-block" style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10mm; page-break-inside: avoid; break-inside: avoid;">
-      <div class="signature-item" style="width: 45mm; text-align: center;">
+    <div class="signatures-block" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12mm; align-items: start; justify-items: center; margin-top: 10mm; page-break-inside: avoid; break-inside: avoid;">
+      <div class="signature-item" style="width: 100%; max-width: 48mm; text-align: center;">
         <div style="height: 18mm;"></div>
         <div style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink); text-transform: uppercase;">${escapeHtml(teacherLabel)}</div>
       </div>
-      <div class="signature-item" style="width: 45mm; text-align: center;">
+      <div class="signature-item" style="width: 100%; max-width: 48mm; text-align: center;">
         <div style="height: 18mm;"></div>
         <div style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink); text-transform: uppercase;">Exam Controller</div>
       </div>
-      <div class="signature-item" style="width: 45mm; text-align: center;">
+      <div class="signature-item" style="width: 100%; max-width: 48mm; text-align: center;">
         <div style="height: 18mm;"></div>
-        <div style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink); text-transform: uppercase;">Headmaster / Principal</div>
+        <div style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink); text-transform: uppercase;">Principal</div>
         ${principalName ? `<div style="font-size: 8pt; color: var(--p-ink-3);">${escapeHtml(principalName)}</div>` : ""}
       </div>
     </div>
@@ -576,7 +580,7 @@ export function generateStudentFailureReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -640,7 +644,7 @@ export function generateSubjectDifficultyReportHtml(
             <th style="width: 17mm;">Fail Rate</th>
             <th style="width: 17mm;">Pass Rate</th>
             <th style="width: 13mm;">Avg</th>
-            <th style="width: 21mm;">High / Low</th>
+            <th style="width: 21mm;">Range</th>
           </tr>
         </thead>
         <tbody>
@@ -648,7 +652,7 @@ export function generateSubjectDifficultyReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Department Head / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Department Head", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -755,7 +759,7 @@ export function generateComprehensiveAnalyticsReportHtml(
             <th style="width: 16mm;">Failed</th>
             <th style="width: 17mm;">Fail Rate</th>
             <th style="width: 15mm;">Avg Score</th>
-            <th style="width: 21mm;">High / Low</th>
+            <th style="width: 21mm;">Range</th>
           </tr>
         </thead>
         <tbody>
@@ -792,7 +796,7 @@ export function generateComprehensiveAnalyticsReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -993,7 +997,7 @@ export function generateGpaDistributionReportHtml(
           : ""
       }
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -1112,7 +1116,7 @@ export function generateSectionBenchmarkReportHtml(
   const css = getSharedPrintCss(orientation);
 
   const sectionHeaders = benchmark.sections
-    .map((s) => `<th style="text-align: center;">${escapeHtml(s.sectionName)} (Avg / Pass)</th>`)
+    .map((s) => `<th style="text-align: center;">${escapeHtml(s.sectionName)} (Average)</th>`)
     .join("");
 
   const sectionKpiRows = benchmark.sections
@@ -1196,7 +1200,7 @@ export function generateSectionBenchmarkReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -1298,7 +1302,7 @@ export function generateMeritExcellenceReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -1357,7 +1361,7 @@ export function generateLongitudinalGrowthReportHtml(
       ${renderHeader(meta, "Term-over-Term Longitudinal Progress Roster")}
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2mm; font-size: 7.5pt; border-top: 0.5pt solid var(--p-hair); border-bottom: 0.5pt solid var(--p-hair); padding: 1.3mm 0; background: transparent; color: var(--p-ink);">
-        <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
+        <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} to ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
         <span>Avg GPA Delta: <strong>${growth.averageGpaDelta >= 0 ? `+${growth.averageGpaDelta.toFixed(2)}` : growth.averageGpaDelta.toFixed(2)}</strong> | Improved: <strong>${growth.improvedCount}</strong> | Drops: <strong>${growth.declinedCount}</strong> | Stable: <strong>${growth.unchangedCount}</strong></span>
       </div>
 
@@ -1381,7 +1385,7 @@ export function generateLongitudinalGrowthReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -1444,7 +1448,7 @@ export function generateMarginalPassReportHtml(
       ${renderHeader(meta, "Marginal-Pass Subject Trajectory & Progression Report")}
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2mm; font-size: 7.5pt; border-top: 0.5pt solid var(--p-hair); border-bottom: 0.5pt solid var(--p-hair); padding: 1.3mm 0; background: transparent; color: var(--p-ink);">
-        <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
+        <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} to ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
         <span>
           Total Cases: <strong>${mp?.totalMarginalCases || 0}</strong> | 
           Solid Pass: <strong>${mp?.improvedCount || 0} (${mp?.improvedPercentage || 0}%)</strong> | 
@@ -1471,7 +1475,7 @@ export function generateMarginalPassReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;
@@ -1543,7 +1547,7 @@ export function generateDeterioratingFailuresReportHtml(
       ${renderHeader(meta, reportTitle)}
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2mm; font-size: 7.5pt; border-top: 0.5pt solid var(--p-hair); border-bottom: 0.5pt solid var(--p-hair); padding: 1.3mm 0; background: transparent; color: var(--p-ink);">
-        <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} ➔ ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
+        <span>Trajectory: <strong>${escapeHtml(growth.baselineExamName || "Baseline")} to ${escapeHtml(growth.comparativeExamName || "Target")}</strong></span>
         <span>
           Deteriorated Failures: <strong>${cf?.deterioratedCount || 0} (${cf?.deterioratedPercentage || 0}%)</strong> | 
           Failed with Gain: <strong>${cf?.improvedFailCount || 0} (${cf?.improvedFailPercentage || 0}%)</strong> | 
@@ -1570,7 +1574,7 @@ export function generateDeterioratingFailuresReportHtml(
         </tbody>
       </table>
 
-      ${renderSignatures("Prepared By / Teacher", meta.schoolInfo?.principal_name)}
+      ${renderSignatures("Prepared By", meta.schoolInfo?.principal_name)}
       ${renderFooter(meta.schoolInfo?.website)}
     </div>
   `;

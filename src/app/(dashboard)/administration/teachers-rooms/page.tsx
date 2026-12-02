@@ -453,7 +453,7 @@ export default function TeachersPage() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>Designation / Role</Label>
+                <Label>Designation</Label>
                 <Input
                   value={teacherForm.designation}
                   onChange={(e) =>
@@ -497,7 +497,7 @@ export default function TeachersPage() {
                   onChange={(e) =>
                     setTeacherForm((p) => ({ ...p, email: e.target.value }))
                   }
-                  placeholder="email@example.com"
+                  placeholder="Enter teacher email address"
                 />
               </div>
             </div>

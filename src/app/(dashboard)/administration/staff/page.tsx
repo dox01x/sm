@@ -290,22 +290,14 @@ export default function StaffPage() {
             {/* Mobile Item Cards (< 768px) — matches Student mobile row pattern */}
             <div className="md:hidden divide-y divide-border min-w-0">
               {filteredStaff.map((s) => (
-                <div
+                <button
                   key={s.id}
-                  role="button"
-                  tabIndex={0}
+                  type="button"
                   onClick={() => {
                     setSelectedStaffId(s.id);
                     setProfileDialogOpen(true);
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedStaffId(s.id);
-                      setProfileDialogOpen(true);
-                    }
-                  }}
-                  className="group flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors duration-150"
+                  className="group w-full text-left flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors duration-150"
                 >
                   <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
                     {(s.name || "S").charAt(0).toUpperCase()}
@@ -321,7 +313,7 @@ export default function StaffPage() {
                   <span className="text-xs text-muted-foreground shrink-0 max-w-[110px] truncate">
                     {s.designation || "Staff"}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
 
@@ -440,7 +432,7 @@ export default function StaffPage() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>Designation / Role</Label>
+                <Label>Designation</Label>
                 <Input
                   value={staffForm.designation}
                   onChange={(e) =>
@@ -471,7 +463,7 @@ export default function StaffPage() {
                   onChange={(e) =>
                     setStaffForm((p) => ({ ...p, email: e.target.value }))
                   }
-                  placeholder="email@example.com"
+                  placeholder="Enter staff email address"
                 />
               </div>
             </div>

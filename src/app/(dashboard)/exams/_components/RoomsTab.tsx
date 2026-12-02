@@ -320,7 +320,7 @@ export function RoomsTab() {
                                     <TableRow className="bg-muted/30 hover:bg-muted/30">
                                         <TableHead className=" w-12 text-center">#</TableHead>
                                         <TableHead>Room Name</TableHead>
-                                        <TableHead className=" text-center">Tables / Benches</TableHead>
+                                        <TableHead className=" text-center">Benches</TableHead>
                                         <TableHead className=" text-center">Seats / Table</TableHead>
                                         <TableHead className=" text-center">Layout</TableHead>
                                         <TableHead className=" text-center">Total Capacity</TableHead>
@@ -415,7 +415,7 @@ export function RoomsTab() {
                         className="space-y-4 py-2"
                     >
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold">Room Name / Number *</Label>
+                            <Label className="text-xs font-semibold">Room *</Label>
                             <Input value={roomForm.name} onChange={(e) => {
  setRoomForm((p) => ({ ...p, name: e.target.value }));
  if (formError) setFormError("");
@@ -473,7 +473,7 @@ export function RoomsTab() {
  }`}
  />
                                 {roomForm.tables_count > 0 && (
-                                    <span className="text-[10px] text-muted-foreground italic">
+                                    <span className="text-[10px] text-muted-foreground">
                                         Calculated: {roomForm.tables_count} × {roomForm.seats_per_table}
                                     </span>
                                 )}

@@ -17,7 +17,6 @@ import {
   Loader2,
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   MailCheck,
 } from "lucide-react";
 import {
@@ -100,7 +99,7 @@ export function ForgotPasswordShell({
       institutionName={institutionName}
       institutionLogoUrl={institutionLogoUrl}
       establishedYear={establishedYear}
-      canvasMotto="Verified account recovery with zero friction."
+      canvasMotto="Reset your faculty or staff account password"
     >
       <AnimatePresence mode="wait" initial={false}>
         {submittedEmail ? (
@@ -183,7 +182,7 @@ export function ForgotPasswordShell({
                   type="email"
                   autoComplete="email"
                   inputMode="email"
-                  placeholder="name@institution.edu"
+                  placeholder="Enter your account email"
                   disabled={form.formState.isSubmitting}
                   aria-invalid={Boolean(form.formState.errors.email)}
                   aria-describedby={
@@ -213,13 +212,7 @@ export function ForgotPasswordShell({
                     <span>Sending Reset Link...</span>
                   </>
                 ) : (
-                  <>
-                    <span>Send Reset Link</span>
-                    <ArrowRight
-                      className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </>
+                  <span>Send Reset Link</span>
                 )}
               </Button>
             </form>

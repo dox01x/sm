@@ -27,7 +27,6 @@ import {
   EyeOff,
   AlertCircle,
   CheckCircle2,
-  ArrowRight,
   Shield,
   Users,
 } from "lucide-react";
@@ -425,8 +424,8 @@ export function InteractiveAuthShell({
       establishedYear={establishedYear}
       canvasMotto={
         mode === "staff"
-          ? "Clarity and stewardship across every academic record."
-          : "Transparent progress for students and families."
+          ? "Faculty and administration office portal"
+          : "Student attendance, results, and fee records"
       }
     >
       <div
@@ -515,10 +514,10 @@ export function InteractiveAuthShell({
           >
             <div className="mb-5">
               <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-                Sign in to workspace
+                Staff Sign In
               </h1>
               <p className="mt-1 text-[13.5px] text-text-muted">
-                Sign in with your faculty or administration account to manage the institution.
+                Enter your faculty or office account credentials
               </p>
             </div>
 
@@ -549,7 +548,7 @@ export function InteractiveAuthShell({
                   type="email"
                   autoComplete="email"
                   inputMode="email"
-                  placeholder="name@institution.edu"
+                  placeholder="Enter your email address"
                   disabled={staffBusy}
                   aria-invalid={Boolean(staffForm.formState.errors.email)}
                   aria-describedby={
@@ -655,39 +654,37 @@ export function InteractiveAuthShell({
                     <span>Signing in...</span>
                   </>
                 ) : (
-                  <>
-                    <span>Sign In</span>
-                    <ArrowRight
-                      className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </>
+                  <span>Sign In</span>
                 )}
               </Button>
             </form>
 
-            <div className="flex items-center gap-3 my-5">
-              <div className="h-px flex-1 bg-border" />
-              <span className="text-xs font-medium text-text-muted">
-                or continue with
-              </span>
-              <div className="h-px flex-1 bg-border" />
-            </div>
+            {process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH === "true" && (
+              <>
+                <div className="flex items-center gap-3 my-5">
+                  <div className="h-px flex-1 bg-border" />
+                  <span className="text-xs font-medium text-text-muted">
+                    or continue with
+                  </span>
+                  <div className="h-px flex-1 bg-border" />
+                </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleGoogleLogin}
-              disabled={staffBusy}
-              className="w-full h-10 gap-2.5"
-            >
-              {googleLoading ? (
-                <Loader2 className="size-4 animate-spin text-text-muted" aria-hidden="true" />
-              ) : (
-                <GoogleIcon />
-              )}
-              <span>Continue with Google</span>
-            </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleGoogleLogin}
+                  disabled={staffBusy}
+                  className="w-full h-10 gap-2.5"
+                >
+                  {googleLoading ? (
+                    <Loader2 className="size-4 animate-spin text-text-muted" aria-hidden="true" />
+                  ) : (
+                    <GoogleIcon />
+                  )}
+                  <span>Continue with Google</span>
+                </Button>
+              </>
+            )}
           </m.div>
         ) : (
           <m.div
@@ -836,13 +833,7 @@ export function InteractiveAuthShell({
                       <span>Verifying...</span>
                     </>
                   ) : (
-                    <>
-                      <span>Open Student Portal</span>
-                      <ArrowRight
-                        className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </>
+                    <span>Open Student Portal</span>
                   )}
                 </Button>
               </div>

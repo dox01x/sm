@@ -20,7 +20,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowLeft,
-  ArrowRight,
   ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -225,9 +224,8 @@ export function ResetPasswordShell({
 
             <div className="space-y-2.5 pt-1">
               <Button asChild className="w-full h-10">
-                <Link href="/forgot-password" className="gap-2">
+                <Link href="/forgot-password">
                   <span>Request New Reset Link</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
 
@@ -265,9 +263,8 @@ export function ResetPasswordShell({
 
             <div className="space-y-2.5 pt-1">
               <Button asChild className="w-full h-10">
-                <Link href="/dashboard" className="gap-2">
+                <Link href="/dashboard">
                   <span>Continue to Dashboard</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
 
@@ -478,13 +475,7 @@ export function ResetPasswordShell({
                       <span>Updating Password...</span>
                     </>
                   ) : (
-                    <>
-                      <span>Update Password</span>
-                      <ArrowRight
-                        className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </>
+                    <span>Update Password</span>
                   )}
                 </Button>
               </div>

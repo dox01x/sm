@@ -50,7 +50,7 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
             Component-Wise Academic Gap Diagnostics
           </h4>
           <p className="text-muted-foreground leading-relaxed">
-            This module compares student performance across distinct question formats: <strong className="text-foreground">Theory / Written (CQ)</strong>, <strong className="text-foreground">Objective (MCQ)</strong>, and <strong className="text-foreground">Practical / Laboratory</strong>.
+            This module compares student performance across distinct question formats: <strong className="text-foreground">Theory (CQ)</strong>, <strong className="text-foreground">Objective (MCQ)</strong>, and <strong className="text-foreground">Practical</strong>.
             Disparities greater than 20% pinpoint specific pedagogical gaps (e.g. students who memorize multiple-choice facts but lack descriptive writing mastery).
           </p>
         </div>
@@ -72,9 +72,9 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
                 <TableRow>
                   <TableHead>Subject</TableHead>
                   <TableHead className="w-24 text-center">Candidates</TableHead>
-                  <TableHead className="w-40 text-center">Theory / CQ</TableHead>
-                  <TableHead className="w-40 text-center">MCQ / Objective</TableHead>
-                  <TableHead className="w-40 text-center">Practical / Lab</TableHead>
+                  <TableHead className="w-40 text-center">Theory</TableHead>
+                  <TableHead className="w-40 text-center">MCQ</TableHead>
+                  <TableHead className="w-40 text-center">Practical</TableHead>
                   <TableHead>Diagnostic Assessment</TableHead>
                 </TableRow>
               </TableHeader>

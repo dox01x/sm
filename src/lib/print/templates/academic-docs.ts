@@ -75,6 +75,7 @@ export interface TestimonialData {
   serialNumber?: string;
   date?: string;
   studentName: string;
+  gender?: string | null;
   fatherName?: string;
   motherName?: string;
   address?: string;
@@ -86,6 +87,16 @@ export interface TestimonialData {
   dateOfBirth?: string;
   characterConduct?: string;
   remarks?: string;
+}
+
+function formatDobDisplay(raw?: string | null): string {
+  const val = (raw ?? "").trim();
+  if (!val) return "";
+  const iso = val.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    return `${iso[3]} / ${iso[2]} / ${iso[1]}`;
+  }
+  return val;
 }
 
 export function generateTestimonialHtml(
@@ -102,6 +113,14 @@ export function generateTestimonialHtml(
   const dateStr = data.date || new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const yearStr = data.academicYear || String(new Date().getFullYear());
 
+  const g = (data.gender ?? "").trim().toLowerCase();
+  const isMale = g === "male" || g === "m" || g === "boy" || g === "boys";
+  const isFemale = g === "female" || g === "f" || g === "girl" || g === "girls";
+  const childWord = isMale ? "son" : isFemale ? "daughter" : "son / daughter";
+  const possPronoun = isMale ? "his" : isFemale ? "her" : "his / her";
+  const subjPronoun = isMale ? "he" : isFemale ? "she" : "he / she";
+  const objPronoun = isMale ? "him" : isFemale ? "her" : "him / her";
+
   const headerHtml = renderFullHeader(school, { ornate: true });
   const metaHtml = renderMetaRow({
     serialNo,
@@ -115,7 +134,7 @@ export function generateTestimonialHtml(
   );
   const qrHtml = renderQrSvg(serialNo, "Verify Certificate", { sizeMm: 17 });
   const sigHtml = renderSignatureBlocks([
-    { title: "Head Teacher / Principal", name: school?.principal_name || undefined },
+    { title: "Principal", name: school?.principal_name || undefined },
   ], { justify: "flex-end", ornate: true });
   const footerHtml = renderDocFooter({
     docNo: serialNo,
@@ -133,7 +152,7 @@ export function generateTestimonialHtml(
         <div class="pd-cert-luxury-body" style="margin: 6mm 0 10mm 0; text-align: justify;">
           <p style="margin-bottom: 5mm;">
             This is to solemnly certify that <span class="pd-cert-luxury-inline-name">${escapeHtml(data.studentName)}</span>,
-            son / daughter of <strong>${escapeHtml(data.fatherName || "—")}</strong> and <strong>${escapeHtml(data.motherName || "—")}</strong>,
+            ${childWord} of <strong>${escapeHtml(data.fatherName || "—")}</strong> and <strong>${escapeHtml(data.motherName || "—")}</strong>,
             residing at <strong>${escapeHtml(data.address || "—")}</strong>, bearing Class Roll No. <strong class="pd-num">${escapeHtml(data.roll)}</strong>
             ${data.studentId ? `and Student ID: <strong class="pd-mono">${escapeHtml(data.studentId)}</strong>` : ""},
             was a bona fide and regular student of Class <strong>${escapeHtml(data.className)}</strong>${data.sectionName ? ` (Section: ${escapeHtml(data.sectionName)})` : ""}
@@ -142,20 +161,20 @@ export function generateTestimonialHtml(
 
           ${data.dateOfBirth ? `
             <p style="margin-bottom: 5mm;">
-              According to the institutional permanent admission register, his / her recorded date of birth is
-              <strong class="pd-num">${escapeHtml(data.dateOfBirth)}</strong>
+              According to the institutional permanent admission register, ${possPronoun} recorded date of birth is
+              <strong class="pd-num">${escapeHtml(formatDobDisplay(data.dateOfBirth))}</strong>
               (in words: <em>${escapeHtml(dateInWords(data.dateOfBirth))}</em>).
             </p>
           ` : ""}
 
           <p style="margin-bottom: 5mm;">
-            During his / her tenure of study at this institution, his / her moral conduct, academic aptitude, and discipline have been
+            During ${possPronoun} tenure of study at this institution, ${possPronoun} moral conduct, academic aptitude, and discipline have been
             ${escapeHtml(data.characterConduct || "exemplary, disciplined, and commendable")}.
-            To the best of our official knowledge and records, he / she did not participate in any activities subversive of institutional discipline or the state.
+            To the best of our official knowledge and records, ${subjPronoun} did not participate in any activities subversive of institutional discipline or the state.
           </p>
 
           <p>
-            I wish him / her continued happiness, prosperity, and outstanding success in all future educational pursuits and career endeavors.
+            I wish ${objPronoun} continued happiness, prosperity, and outstanding success in all future educational pursuits and career endeavors.
           </p>
         </div>
       </div>
@@ -232,24 +251,24 @@ export function generateTransferCertificateHtml(
 
   const rows = [
     { label: "1. Name of Student", value: data.studentName },
-    { label: "2. Father / Guardian's Name", value: data.fatherName || "—" },
+    { label: "2. Father's Name", value: data.fatherName || "—" },
     { label: "3. Mother's Name", value: data.motherName || "—" },
     {
       label: "4. Date of Birth",
       value: data.dateOfBirth
-        ? `${data.dateOfBirth} (in words: ${dateInWords(data.dateOfBirth)})`
+        ? `${formatDobDisplay(data.dateOfBirth)} (in words: ${dateInWords(data.dateOfBirth)})`
         : "—",
     },
-    { label: "5. Student ID / Registration No.", value: data.studentId || data.roll },
+    { label: "5. Student ID", value: data.studentId || data.admissionNo || data.roll },
     { label: "6. Date of Admission & Initial Class", value: `${data.admissionDate || "At Entry"} • Class: ${data.admissionClass || data.lastClass}` },
     { label: "7. Class in Which Student Last Studied", value: `Class ${data.lastClass}${data.sectionName ? ` (Section ${data.sectionName})` : ""} • Roll: ${data.roll}` },
-    { label: "8. Academic Session / Year", value: yearStr },
-    { label: "9. Academic Evaluation / Result", value: data.lastExamResult || "Passed & Qualified for Higher Academic Advancement" },
+    { label: "8. Academic Session", value: yearStr },
+    { label: "9. Academic Result", value: data.lastExamResult || "Passed & Qualified for Higher Academic Advancement" },
     { label: "10. Institutional Dues & Fee Status", value: data.duesCleared === false ? "Outstanding Dues Present" : "All Institutional Dues & Fees Cleared to Date" },
     { label: "11. General Conduct and Moral Character", value: data.characterConduct || "Good and Commendable" },
     { label: "12. Date of Application for Certificate", value: data.applicationDate || dateStr },
     { label: "13. Date of Certificate Issuance", value: dateStr },
-    { label: "14. Reason for Leaving Institution", value: data.reasonForLeaving || "Guardian's Request / Change of Residence" },
+    { label: "14. Reason for Leaving Institution", value: data.reasonForLeaving || "Guardian's Request" },
   ];
 
   const tableRowsHtml = rows.map((r, idx) => `
@@ -274,8 +293,8 @@ export function generateTransferCertificateHtml(
   const qrHtml = renderQrSvg(serialNo, "Verify TC", { sizeMm: 14.5 });
   const sigHtml = renderSignatureBlocks([
     { title: "Class Teacher" },
-    { title: "Accountant / Bursar" },
-    { title: "Head Teacher / Principal", name: school?.principal_name || undefined },
+    { title: "Accountant" },
+    { title: "Principal", name: school?.principal_name || undefined },
   ], { ornate: true });
   const footerHtml = renderDocFooter({
     docNo: `TC #${serialNo}`,
@@ -367,7 +386,14 @@ export interface AdmitCardData {
 
 export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInfo | null): string {
   const rollStr = String(data.roll ?? "01").padStart(4, "0");
-  const serialNo = data.serialNo || `ADM-${rollStr}`;
+  const sectionCode = data.sectionName
+    ? `${data.sectionName.trim().slice(0, 1).toUpperCase()}-`
+    : "";
+  const serialNo =
+    data.serialNo ||
+    (data.studentId
+      ? `ADM-${data.studentId}`
+      : `ADM-${sectionCode}${rollStr}`);
   const headerHtml = renderCompactHeader(school);
 
   const schedList = data.schedule || [];
@@ -387,7 +413,7 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
             <th>Subject</th>
             <th style="width: 16mm;">Code</th>
             <th style="width: 28mm;">Time</th>
-            <th style="width: 22mm;">Room / Hall</th>
+            <th style="width: 22mm;">Room</th>
           </tr>
         </thead>
         <tbody>
@@ -451,7 +477,7 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
             <th style="padding: 1mm 2mm; font-size: 7.5pt;">Subject</th>
             ${hasSubjectCode ? `<th style="width: 15mm; padding: 1mm 2mm; font-size: 7.5pt;">Code</th>` : ""}
             <th style="width: 26mm; padding: 1mm 2mm; font-size: 7.5pt;">Time</th>
-            ${hasRoom ? `<th style="width: 22mm; padding: 1mm 2mm; font-size: 7.5pt;">Room / Hall</th>` : ""}
+            ${hasRoom ? `<th style="width: 22mm; padding: 1mm 2mm; font-size: 7.5pt;">Room</th>` : ""}
           </tr>
         </thead>
         <tbody>
@@ -511,7 +537,7 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
               <span class="pd-info-value pd-mono" style="font-size: 8.5pt;">${escapeHtml(data.studentId || "—")}</span>
             </div>
             <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Exam Center / Hall</span>
+              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Exam Hall</span>
               <span class="pd-info-value" style="font-size: 8.5pt;">${escapeHtml(data.hallOrCenter || "Main Campus")}</span>
             </div>
           </div>
@@ -553,7 +579,7 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
             <div class="pd-sig-block" style="width: 40mm;">
               <div class="pd-sig-space" style="height: 10mm;"></div>
               <div class="pd-sig-line">
-                <div class="pd-sig-title" style="font-size: 8pt;">Head Teacher / Principal</div>
+                <div class="pd-sig-title" style="font-size: 8pt;">Principal</div>
               </div>
             </div>
           </div>
@@ -907,7 +933,7 @@ export function renderSingleStaffIdCardFrontHtml(
               <span style="color: var(--p-ink-3); font-weight: 500;">Emp ID:</span>
               <strong class="pd-mono" style="color: var(--p-ink);">${escapeHtml(empId)}</strong>
 
-              <span style="color: var(--p-ink-3); font-weight: 500;">Dept / Sub:</span>
+              <span style="color: var(--p-ink-3); font-weight: 500;">Subject:</span>
               <strong style="color: var(--p-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(deptOrSubject)}</strong>
 
               <span style="color: var(--p-ink-3); font-weight: 500;">Blood Grp:</span>
@@ -1158,7 +1184,7 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
             </div>
             <div class="pd-form-field">
               <span class="pd-form-field-label">Date of Birth (DD / MM / YYYY)</span>
-              <div class="pd-form-field-line pd-num">${escapeHtml(data?.dateOfBirth || "")}</div>
+              <div class="pd-form-field-line pd-num">${escapeHtml(formatDobDisplay(data?.dateOfBirth))}</div>
             </div>
           </div>
         </div>
@@ -1187,8 +1213,8 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
           <div class="pd-form-field-line">${escapeHtml(data?.bloodGroup || "")}</div>
         </div>
         <div class="pd-form-field">
-          <span class="pd-form-field-label">Religion / Nationality</span>
-          <div class="pd-form-field-line">${data ? `${escapeHtml(data.religion || "—")} • ${escapeHtml(data.nationality || "—")}` : "&nbsp;"}</div>
+          <span class="pd-form-field-label">Religion</span>
+          <div class="pd-form-field-line">${data && (data.religion || data.nationality) ? `${escapeHtml(data.religion || "—")} • ${escapeHtml(data.nationality || "—")}` : "&nbsp;"}</div>
         </div>
         <div class="pd-form-field">
           <span class="pd-form-field-label">Birth Registration No.</span>
@@ -1259,7 +1285,7 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
       <div class="pd-form-section-banner">4. Previous Academic Record</div>
       <div class="pd-form-row">
         <div class="pd-form-field" style="flex: 2;">
-          <span class="pd-form-field-label">Previous School / Institution Attended</span>
+          <span class="pd-form-field-label">Previous Institution</span>
           <div class="pd-form-field-line">${escapeHtml(data?.previousSchool || "")}</div>
         </div>
         <div class="pd-form-field">
@@ -1267,7 +1293,7 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
           <div class="pd-form-field-line">${escapeHtml(data?.previousClass || "")}</div>
         </div>
         <div class="pd-form-field">
-          <span class="pd-form-field-label">GPA / Marks</span>
+          <span class="pd-form-field-label">GPA</span>
           <div class="pd-form-field-line pd-num">${escapeHtml(data?.previousGpa || "")}</div>
         </div>
       </div>
@@ -1281,7 +1307,7 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
       ${renderSignatureBlocks([
       { title: "Applicant's Signature" },
       { title: "Guardian's Signature" },
-      { title: "Head Teacher / Principal", name: school?.principal_name || undefined },
+      { title: "Principal", name: school?.principal_name || undefined },
     ])}
 
       ${renderDocFooter({
@@ -1390,7 +1416,7 @@ export function generateHonorCertificateHtml(
             <div class="pd-sig-block">
               <div class="pd-sig-space" style="height: 16mm;"></div>
               <div class="pd-sig-line">
-                <div class="pd-sig-title">Head Teacher / Principal</div>
+                <div class="pd-sig-title">Principal</div>
                 ${school?.principal_name ? `<div class="pd-sig-sub">${escapeHtml(school.principal_name)}</div>` : `<div class="pd-sig-sub">Institutional Authority</div>`}
               </div>
             </div>
@@ -1496,7 +1522,7 @@ export function generateStudentRosterHtml(options: StudentRosterOptions): string
       ${renderSignatureBlocks([
     { title: "Prepared By" },
     { title: "Class Teacher" },
-    { title: "Head Teacher / Principal", name: school?.principal_name || undefined },
+    { title: "Principal", name: school?.principal_name || undefined },
   ])}
 
       ${renderDocFooter({
@@ -1834,7 +1860,7 @@ export function renderSingleMarksheetBodyHtml(
               <tr>
                 <th>Terminal Assessment</th>
                 <th class="pd-text-center">Weightage</th>
-                <th class="pd-text-center">Obtained / Full</th>
+                <th class="pd-text-center">Obtained</th>
                 <th class="pd-text-center">Term GPA</th>
                 <th class="pd-text-center">Weighted Score</th>
               </tr>
@@ -1908,19 +1934,19 @@ export function renderSingleMarksheetBodyHtml(
                 <tr>
                   <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Father's Name</td>
                   <td style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.fatherName || "—")}</td>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Group / Shift</td>
+                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Group</td>
                   <td style="color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml([data.groupName, data.shiftName].filter(Boolean).join(" / ") || "General")}</td>
                 </tr>
                 <tr>
                   <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Mother's Name</td>
                   <td style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.motherName || "—")}</td>
                   <td style="color: var(--p-ink-2); padding: 0.5mm 0;">${data.registrationNumber ? "Reg. Number" : "Date of Birth"}</td>
-                  <td class="${data.registrationNumber ? "pd-mono" : "pd-num"}" style="color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml(data.registrationNumber || data.dateOfBirth || "—")}</td>
+                  <td class="${data.registrationNumber ? "pd-mono" : "pd-num"}" style="color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml(data.registrationNumber || formatDobDisplay(data.dateOfBirth) || "—")}</td>
                 </tr>
                 ${(data.registrationNumber && data.dateOfBirth) ? `
                 <tr>
                   <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Date of Birth</td>
-                  <td class="pd-num" style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.dateOfBirth)}</td>
+                  <td class="pd-num" style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(formatDobDisplay(data.dateOfBirth))}</td>
                   <td style="color: var(--p-ink-2); padding: 0.5mm 0;"></td>
                   <td></td>
                 </tr>
@@ -2069,7 +2095,7 @@ export function renderSingleMarksheetBodyHtml(
       },
       { title: "Controller of Examinations" },
       {
-        title: "Head Teacher / Principal",
+        title: "Principal",
         name: school?.principal_name || undefined,
       },
     ])}
@@ -2312,7 +2338,7 @@ export function generateTabulationSheetHtml(
         { title: "Tabulator" },
         { title: "Controller of Examinations" },
         {
-          title: "Head Teacher / Principal",
+          title: "Principal",
           name: school?.principal_name || undefined,
         },
       ])}
@@ -2452,7 +2478,7 @@ export function generateOfficialNoticeHtml(
             ${renderSignatureBlocks(
       [
         {
-          title: data.issuerDesignation || "Head Teacher / Principal",
+          title: data.issuerDesignation || "Principal",
           name: data.issuedBy || school?.principal_name || undefined,
         },
       ],

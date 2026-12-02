@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Save, AlertTriangle, Plus, Trash2, Printer, Tag, FileText, ChevronDown, GraduationCap, Clock, Sparkles, Eye, Box, LayoutGrid, RotateCcw } from "lucide-react";
+import { Save, AlertTriangle, Plus, Trash2, Printer, Tag, FileText, ChevronDown, GraduationCap, Clock, Eye, Box, LayoutGrid, RotateCcw } from "lucide-react";
 import {
     autoAllocateAntiCheating,
     assignStudentsToBenches,
@@ -608,7 +608,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             toast.warning(`Allocated ${totalPlaced} of ${totalRequested} students (${totalRequested - totalPlaced} exceed total room capacity).`);
         } else {
             toast.success(
-                `Auto-allocated ${totalPlaced} students across rooms (${seatingStrategy === "interleave" ? "Anti-Cheating Interleaved" : "Sequential"}). Remember to save!`
+                `Auto-allocated ${totalPlaced} students across rooms (${seatingStrategy === "interleave" ? "Anti-Cheating Interleaved" : "Sequential"}). Save to apply.`
             );
         }
     };
@@ -829,8 +829,8 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
             const totalInRoom = items.reduce((sum, i) => sum + i.count, 0);
             const headerHtml = renderCompactHeader(schoolInfo, { centered: true, showGovLine: false });
             const sigHtml = renderSignatureBlocks([
-                { title: "Invigilator / Hall Supervisor" },
-                { title: "Exam Controller / Head Teacher" }
+                { title: "Invigilator" },
+                { title: "Exam Controller" }
             ]);
 
             return `
@@ -840,7 +840,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         ${renderDocTitle("EXAM HALL DOOR NOTICE")}
                         <div class="pd-meta-row">
                             <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-                            <div><strong>SHIFT / TIMING:</strong> ${escapeHtml(shiftText)}</div>
+                            <div><strong>SHIFT:</strong> ${escapeHtml(shiftText)}</div>
                             <div><strong>CAPACITY:</strong> ${room.capacity} Candidates</div>
                             <div><strong>SEATED:</strong> ${totalInRoom} Candidates</div>
                         </div>
@@ -901,7 +901,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         printHtml(fullHtml);
     };
 
-    // Print Handler 2: Desk Stickers / Slips
+    // Print Handler 2: Desk Slips
     const handlePrintDeskStickers = (
         filterClassId: string = "all",
         filterSectionId: string = "all"
@@ -942,7 +942,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         const examHeading = hasYearInExamName
             ? cleanedExamName
             : [cleanedExamName, slipYear].filter(Boolean).join(" ");
-        const sName = schoolInfo?.name || "SCHOOL / COLLEGE NAME";
+        const sName = schoolInfo?.name || "INSTITUTION NAME";
 
         interface DeskSlip {
             className: string;
@@ -1139,7 +1139,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
         const sigHtml = renderSignatureBlocks([
             { title: "Exam Committee Member" },
             { title: "Exam Controller" },
-            { title: "Head Teacher / Principal" }
+            { title: "Principal" }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `SEATPLAN-${selectedExam.substring(0, 8).toUpperCase()}`,
@@ -1153,21 +1153,21 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
 
                 <div class="pd-meta-row" style="margin-bottom: 12px;">
                     <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-                    <div><strong>SHIFT / TIMING:</strong> ${escapeHtml(shiftText)}</div>
+                    <div><strong>SHIFT:</strong> ${escapeHtml(shiftText)}</div>
                     <div><strong>TOTAL ROOMS:</strong> ${roomsMap.size}</div>
                     <div><strong>TOTAL CANDIDATES:</strong> ${totalAllocated}</div>
                 </div>
 
                 <div style="text-align: center; margin-bottom: 14px;">
                     <span style="display: inline-block; padding: 3px 14px; border-bottom: 0.5pt solid var(--p-hair); font-size: 8.5pt; text-transform: uppercase; letter-spacing: 1px; color: var(--p-ink-2); background: transparent;">
-                        ▲ Teacher's Desk / Front Direction Indicator ▲
+                        ▲ Front Direction ▲
                     </span>
                 </div>
 
                 <table class="pd-table" style="margin-bottom: 16px;">
                     <thead>
                         <tr>
-                            <th style="width: 18%;">Room / Hall Name</th>
+                            <th style="width: 18%;">Room Name</th>
                             <th style="text-align: center; width: 10%;">Capacity</th>
                             <th style="text-align: center; width: 12%;">Allocated</th>
                             <th style="width: 25%;">Classes & Sections</th>
@@ -1474,7 +1474,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                             <DropdownMenuItem onClick={() => setIsPrintDeskStickersDialogOpen(true)} className="rounded-lg cursor-pointer py-2.5">
                                 <Tag className="mr-2.5 h-4 w-4 text-primary" />
                                 <div>
-                                    <div className="font-semibold text-xs">Desk Stickers / Slips</div>
+                                    <div className="font-semibold text-xs">Desk Slips</div>
                                     <div className="text-[10px] text-muted-foreground">Print bench seat slips by class/section</div>
                                 </div>
                             </DropdownMenuItem>
@@ -1513,7 +1513,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         disabled={!selectedShift || loading || rooms.length === 0}
                         className="w-full sm:w-auto h-10 rounded-xl border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 shadow-xs transition-all duration-200"
                     >
-                        <Sparkles className="mr-2 h-4 w-4" /> Auto-Allocate
+                        <LayoutGrid className="mr-2 h-4 w-4" /> Auto-Allocate
                     </Button>
 
                     <Button variant="outline" onClick={() => setIsManualDialogOpen(true)} 
@@ -1642,7 +1642,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                         );
                                     })}
                                     {classDemands.length === 0 && (
-                                        <div className="text-sm italic text-muted-foreground text-center py-4">No classes found in the system.</div>
+                                        <div className="text-sm text-muted-foreground text-center py-4">No classes found in the system.</div>
                                     )}
                                 </div>
                             </CardContent>
@@ -1715,7 +1715,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                                     ))}
                                                 </div>
                                             ) : (
-                                                <div className="text-sm italic text-muted-foreground">Empty</div>
+                                                <div className="text-sm text-muted-foreground">Empty</div>
                                             )}
                                         </CardContent>
                                     </Card>
@@ -1767,7 +1767,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                         )}
 
                         <div className="grid gap-1.5">
-                            <Label>Room / Hall</Label>
+                            <Label>Room</Label>
                             <Select value={manualRoomId} onValueChange={setManualRoomId}>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select Room" />
@@ -1802,12 +1802,12 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                 </DialogContent>
             </Dialog>
 
-            {/* Dialog for Printing Desk Slips strictly by Class / Section */}
+            {/* Dialog for Printing Desk Slips strictly by Class & Section */}
             <Dialog open={isPrintDeskStickersDialogOpen} onOpenChange={setIsPrintDeskStickersDialogOpen}>
                 <DialogContent className="sm:max-w-md ">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-foreground">
-                            <Tag className="h-5 w-5 text-primary" /> Print Desk Stickers / Slips
+                            <Tag className="h-5 w-5 text-primary" /> Print Desk Slips
                         </DialogTitle>
                     </DialogHeader>
                     <div className="grid gap-4 py-2 text-foreground">
@@ -2123,7 +2123,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                             ))}
                                         </div>
                                         <div
-                                            className="rounded-xl border border-border bg-white p-3 overflow-x-auto"
+                                            className="rounded-xl border border-border bg-card p-3 overflow-x-auto"
                                             dangerouslySetInnerHTML={{ __html: svgHtml }}
                                         />
                                     </div>

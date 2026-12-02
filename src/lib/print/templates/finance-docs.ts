@@ -5,7 +5,7 @@
  * Overdue Tuition Reports, and Fee Structure Schedules.
  */
 
-import { escapeHtml } from "@/lib/utils";
+import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
 import type {
   TuitionReceiptData,
   SalarySlipData,
@@ -72,7 +72,7 @@ const FEE_HEAD_LABELS: Record<string, string> = {
   library_fee: "Library Fee",
   book: "Books & Stationery Fee",
   books: "Books & Stationery Fee",
-  hostel: "Hostel / Residence Fee",
+  hostel: "Hostel Fee",
   transport: "Transport Fee",
   multiple: "Consolidated Fees",
   other: "Other Institutional Fee",
@@ -188,9 +188,11 @@ export function generateTuitionReceiptHtml(
       .join("");
 
     const posContactLine = formatInstitutionContactLine(school);
+    const posLogoUrl = sanitizeLogoUrl(school.logo_url);
     const posContent = `
       <div style="width: 100%; margin: 0 auto; padding: 1mm 1mm; font-family: var(--p-font-sans); font-size: 8.8pt; color: var(--p-ink); background: transparent; font-variant-numeric: tabular-nums;">
         <div style="text-align: center; border-bottom: 0.75pt dashed var(--p-rule); padding-bottom: 2.5mm; margin-bottom: 2.5mm;">
+          ${posLogoUrl ? `<img src="${escapeHtml(posLogoUrl)}" alt="" style="width: 10mm; height: 10mm; object-fit: contain; margin: 0 auto 1.2mm; display: block;" />` : ""}
           <h2 style="font-family: var(--p-font-sans); font-size: 13pt; font-weight: 700; margin: 0 0 1mm; line-height: 1.15; color: var(--p-ink);">${escapeHtml(school.name || "Academic Institution")}</h2>
           ${school.address ? `<p style="font-size: 7.4pt; color: var(--p-ink-2); margin: 0; line-height: 1.3;">${escapeHtml(school.address)}</p>` : ""}
           ${posContactLine ? `<p style="font-size: 7pt; color: var(--p-ink-2); margin: 0.6mm 0 0; line-height: 1.3;">${escapeHtml(posContactLine)}</p>` : ""}
@@ -203,7 +205,7 @@ export function generateTuitionReceiptHtml(
           <div style="display:flex; justify-content:space-between;"><span>Receipt No:</span><strong class="pd-mono">${escapeHtml(data.receipt_number)}</strong></div>
           <div style="display:flex; justify-content:space-between;"><span>Date:</span><span class="pd-num">${escapeHtml(formattedDate)}</span></div>
           <div style="display:flex; justify-content:space-between;"><span>Student:</span><strong data-emphasis="true">${escapeHtml(data.student.name)}</strong></div>
-          <div style="display:flex; justify-content:space-between;"><span>Class / Roll:</span><span>${escapeHtml(data.student.class_name)}${data.student.section ? ` (${escapeHtml(data.student.section)})` : ""} • <strong class="pd-num">${escapeHtml(data.student.roll || "—")}</strong></span></div>
+          <div style="display:flex; justify-content:space-between;"><span>Class & Roll:</span><span>${escapeHtml(data.student.class_name)}${data.student.section ? ` (${escapeHtml(data.student.section)})` : ""} • <strong class="pd-num">${escapeHtml(data.student.roll || "—")}</strong></span></div>
           <div style="display:flex; justify-content:space-between;"><span>Method:</span><span>${escapeHtml(formatPaymentMethodLabel(data.payment_method))}</span></div>
         </div>
 
@@ -295,7 +297,7 @@ export function generateTuitionReceiptHtml(
       ` : ""}
       ${Number(data.discount) > 0 ? `
         <div class="pd-summary-row" style="color: var(--p-accent); font-weight: 600;">
-          <span>Discount / Concession</span>
+          <span>Discount</span>
           <span class="pd-num">-${formatTaka(data.discount)}</span>
         </div>
       ` : ""}
@@ -349,7 +351,7 @@ export function generateTuitionReceiptHtml(
               <span class="pd-info-value">${escapeHtml(data.student?.class_name || "—")}${data.student?.section ? ` (${escapeHtml(data.student.section)})` : ""}</span>
             </div>
             <div class="pd-info-item">
-              <span class="pd-info-label">Roll / ID</span>
+              <span class="pd-info-label">Roll</span>
               <span class="pd-info-value pd-num">${escapeHtml(data.student?.roll || data.student?.student_id || "—")}</span>
             </div>
             <div class="pd-info-item">
@@ -424,7 +426,7 @@ export function generateTuitionReceiptHtml(
       { title: "Received By" },
       { title: "Accountant" },
       {
-        title: "Head Teacher / Principal",
+        title: "Principal",
         name: school?.principal_name || undefined,
       },
     ])}
@@ -621,7 +623,7 @@ export function generateSalarySlipHtml(
     { title: "Employee Signature" },
     { title: "Accountant" },
     {
-      title: "Head Teacher / Principal",
+      title: "Principal",
       name: school?.principal_name || undefined,
     },
   ])}
@@ -889,7 +891,7 @@ export function generateDailyClosingHtml(
     { title: "Cashier" },
     { title: "Accountant" },
     {
-      title: "Head Teacher / Principal",
+      title: "Principal",
       name: school?.principal_name || undefined,
     },
   ])}
@@ -1054,7 +1056,7 @@ export function generateMonthlyReportHtml(
     { title: "Accounts Officer" },
     { title: "Auditor" },
     {
-      title: "Head Teacher / Principal",
+      title: "Principal",
       name: school?.principal_name || undefined,
     },
   ])}
@@ -1157,7 +1159,7 @@ export function generateYearlyReportHtml(
     { title: "Accounts Officer" },
     { title: "Auditor" },
     {
-      title: "Head Teacher / Principal",
+      title: "Principal",
       name: school?.principal_name || undefined,
     },
   ])}
@@ -1306,7 +1308,7 @@ export function generateOverdueReportHtml(
     { title: "Prepared By" },
     { title: "Accountant" },
     {
-      title: "Head Teacher / Principal",
+      title: "Principal",
       name: school?.principal_name || undefined,
     },
   ])}
@@ -1462,7 +1464,7 @@ export function generateFeeStructureHtml(
         ${renderSignatureBlocks([
     { title: "Accountant" },
     {
-      title: "Head Teacher / Principal",
+      title: "Principal",
       name: school?.principal_name || undefined,
     },
   ])}

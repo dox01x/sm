@@ -48,7 +48,7 @@ export function PortalPerformanceTab({
           </span>
           <p className="text-lg sm:text-xl font-semibold text-foreground mt-1.5">
             {overallGpa && overallGpa >= 4.5
-              ? "Distinction / Top Tier"
+              ? "Distinction"
               : overallGpa && overallGpa >= 3.5
                 ? "Good Standing"
                 : "Satisfactory Progress"}

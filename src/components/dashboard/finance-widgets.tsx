@@ -401,7 +401,7 @@ export function FinanceWidgets({
                 </h4>
               </div>
               <span className="text-[11px] font-medium text-text-muted">
-                SSL / Direct
+                Online
               </span>
             </div>
 

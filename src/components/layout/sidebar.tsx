@@ -158,7 +158,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
           <div className="flex flex-col min-w-0">
             <span
               data-heading="true"
-              className="truncate text-[13.5px] font-bold leading-tight text-foreground tracking-[-0.01em]"
+              className="line-clamp-2 text-[13px] font-bold leading-snug text-foreground tracking-[-0.01em]"
             >
               {schoolName}
             </span>

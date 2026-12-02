@@ -382,39 +382,37 @@ export const SidebarHeader = React.forwardRef<
       )
     : children;
 
+  if (collapsed && isCollapsible) {
+    return (
+      <div
+        ref={ref}
+        data-slot="sidebar-header"
+        data-collapsed="true"
+        className={cn(
+          "flex shrink-0 flex-col items-center justify-center gap-2 px-0 py-3",
+          className
+        )}
+        {...props}
+      >
+        <button
+          type="button"
+          aria-label="Expand sidebar"
+          onClick={() => toggleCollapsed()}
+          className="flex flex-col items-center justify-center gap-2 rounded-lg p-1.5 cursor-pointer select-none outline-none hover:bg-[var(--sidebar-hover)] focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+        >
+          {visibleChildren}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={ref}
       data-slot="sidebar-header"
-      data-collapsed={collapsed ? "true" : "false"}
-      role={collapsed && isCollapsible ? "button" : undefined}
-      tabIndex={collapsed && isCollapsible ? 0 : undefined}
-      aria-label={collapsed && isCollapsible ? "Expand sidebar" : undefined}
-      onClick={(e) => {
-        onClick?.(e);
-        if (collapsed && isCollapsible) toggleCollapsed();
-      }}
-      onKeyDown={(e) => {
-        if (
-          collapsed &&
-          isCollapsible &&
-          (e.key === "Enter" || e.key === " ")
-        ) {
-          e.preventDefault();
-          toggleCollapsed();
-        }
-      }}
-      className={cn(
-        "flex shrink-0 items-center",
-        collapsed
-          ? cn(
-              "flex-col justify-center gap-2 px-0 py-3",
-              isCollapsible &&
-                "cursor-pointer select-none outline-none rounded-lg hover:bg-[var(--sidebar-hover)] transition-colors"
-            )
-          : "h-[58px] gap-2.5 px-3.5",
-        className
-      )}
+      data-collapsed="false"
+      onClick={onClick}
+      className={cn("flex shrink-0 items-center min-h-[58px] py-2 gap-2.5 px-3.5", className)}
       {...props}
     >
       {visibleChildren}
@@ -464,7 +462,7 @@ export const SidebarSection = React.forwardRef<
     >
       {label && !collapsed && (
         <div className="flex h-[24px] items-end px-3.5 pb-1">
-          <span className="text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] text-text-muted whitespace-nowrap">
+          <span className="text-[11px] font-medium leading-none text-text-muted whitespace-nowrap">
             {label}
           </span>
         </div>
@@ -702,12 +700,12 @@ export const SidebarNested = React.forwardRef<
               sideOffset={10}
               className="w-56 p-1.5"
             >
-              <p className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wider text-text-muted border-b border-border mb-1">
+              <p className="px-2.5 py-1.5 text-xs font-medium text-text-muted border-b border-border mb-1">
                 {label}
               </p>
               <div
                 className="flex flex-col gap-0.5"
-                onClick={() => setFlyoutOpen(false)}
+                onClickCapture={() => setFlyoutOpen(false)}
               >
                 {children}
               </div>

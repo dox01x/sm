@@ -16,6 +16,22 @@
 4. **Code & Comments**:
    - All code, variable names, functions, comments, SQL migrations, commit messages, and PR descriptions must be written in English.
 
+## Institutional Brand & Anti-Slop Engineering Contract
+
+- **Institution**: Basurhat Model Madrasah (Est. 2012), Happy Cottage, KG Residential Area, Basurhat, Companiganj, Noakhali.
+- **Audience**: Bangladeshi parents/guardians, students, teachers, and school administrators using clear, straightforward institutional English (ban Silicon Valley SaaS jargon such as `"unified system"`, `"role-scoped executive dashboard"`, `"clarity and stewardship"`, `"choose your workspace"`).
+- **Single Terminology Source**: Centralize navigation, modal, breadcrumb, and role labels in `src/config/terminology.ts`.
+- **Visual System**: Preserve the Slate Indigo brand palette (`#3B49DF` light; accessible WCAG 2.2 AA primary with crisp contrast in Dark Mode) and the Google Sans 5-tier variable-font hierarchy (plus ornate luxury serif certificates).
+
+### Hard Bans (Zero Tolerance)
+- NEVER ship dummy placeholders (`0123456789`, `example.com`, `name@institution.edu`, fabricated stats). Always read institution contact details from `school_info` / Settings without dummy phone fallbacks.
+- NEVER ship low-contrast primary buttons in Dark Mode, unnecessary `backdrop-blur` glassmorphism on overlays/bars, abstract radar SVGs, or decorative `→` on every CTA.
+- NEVER render developer chrome (`Database Connected`) in user headers, duplicate `⌘K` triggers, duplicate CTAs, or duplicate breadcrumbs (`X > X`).
+- NEVER render dead OAuth buttons (`Continue with Google`) unless explicitly enabled via `NEXT_PUBLIC_ENABLE_GOOGLE_AUTH=true`.
+- NEVER use `<div onClick>` or `<span onClick>` for interactive controls. Always use native `<button type="button">` or `<a href>`.
+- NEVER hardcode `Full Marks: 100` for exams; always resolve `full_marks` and `pass_marks` per exam term / subject configuration.
+- NEVER trigger silent `window.open()` for printable documents without an in-app Print Preview Modal.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

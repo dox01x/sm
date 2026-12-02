@@ -1,0 +1,108 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import { Printer, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { printHtmlDirectly } from "@/lib/print-utils";
+
+export interface PrintPreviewModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  html: string;
+  landscape?: boolean;
+}
+
+export function PrintPreviewModal({
+  open,
+  onOpenChange,
+  title,
+  html,
+  landscape = false,
+}: PrintPreviewModalProps) {
+  const [printing, setPrinting] = useState(false);
+
+  const sanitizedHtml = useMemo(
+    () =>
+      html
+        ? html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
+        : "",
+    [html]
+  );
+
+  const handlePrint = useCallback(() => {
+    if (!sanitizedHtml) return;
+    setPrinting(true);
+    try {
+      printHtmlDirectly(sanitizedHtml);
+    } finally {
+      setTimeout(() => setPrinting(false), 300);
+    }
+  }, [sanitizedHtml]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="z-[60] w-[96vw] max-w-5xl sm:max-w-5xl h-[92dvh] max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden border-border bg-card"
+      >
+        <DialogHeader className="flex flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-border bg-card shrink-0 pr-4 sm:pr-6">
+          <div className="min-w-0">
+            <DialogTitle className="text-base sm:text-lg font-bold truncate">
+              {title}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Review layout before printing or saving as PDF.
+            </DialogDescription>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              onClick={handlePrint}
+              disabled={!html || printing}
+              className="gap-1.5 h-9 px-3.5"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onOpenChange(false)}
+              aria-label="Close print preview"
+              className="size-10 sm:size-9 rounded-lg text-text-muted hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </DialogHeader>
+
+        <div className="flex-1 min-h-0 overflow-auto bg-muted/40 p-3 sm:p-5">
+          <div
+            className={`mx-auto bg-white shadow-sm border border-border/60 rounded-sm overflow-hidden h-full min-h-[65vh] ${
+              landscape ? "max-w-[297mm]" : "max-w-[216mm]"
+            }`}
+          >
+            {sanitizedHtml ? (
+              <iframe
+                title={title}
+                srcDoc={sanitizedHtml}
+                sandbox="allow-same-origin"
+                className="w-full h-full min-h-[70vh] border-0 bg-white block"
+              />
+            ) : null}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

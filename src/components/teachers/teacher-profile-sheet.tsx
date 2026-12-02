@@ -885,7 +885,7 @@ export function TeacherProfileSheet({
                 <thead>
                     <tr>
                         <th style="text-align: left; width: 45mm;">Subject</th>
-                        <th class="pd-text-center">Class / Section</th>
+                        <th class="pd-text-center">Class & Section</th>
                         <th class="pd-num">Students</th>
                         <th class="pd-num">Passed</th>
                         <th class="pd-num">Failed</th>
@@ -903,7 +903,7 @@ export function TeacherProfileSheet({
         const sigsHtml = renderSignatureBlocks([
             { title: "Subject Teacher" },
             { title: "Exam Controller" },
-            { title: "Head of Institution / Principal" },
+            { title: "Principal" },
         ]);
 
         const footerHtml = renderDocFooter({

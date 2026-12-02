@@ -119,7 +119,12 @@ export function PortalResultsTab({
                       <span className="text-border-strong hidden md:inline">·</span>
                       <span className="hidden md:inline">
                         {currentExamResult.total_marks} /{" "}
-                        {currentExamResult.total_full_marks || 1000}
+                        {currentExamResult.total_full_marks ||
+                          currentExamMarks.reduce(
+                            (sum, m) => sum + (Number(m.subjects?.full_marks) || 100),
+                            0
+                          ) ||
+                          100}
                       </span>
                     </>
                   )}

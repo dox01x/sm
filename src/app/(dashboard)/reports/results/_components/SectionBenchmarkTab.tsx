@@ -174,7 +174,7 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
                   <TableHead className="w-28 text-center">Cohort Pass</TableHead>
                   {benchmark.sections.map((sec) => (
                     <TableHead key={sec.sectionId} className="w-36 text-center">
-                      Sec {sec.sectionName} (Avg / Pass)
+                      Sec {sec.sectionName} (Average)
                     </TableHead>
                   ))}
                   <TableHead className="w-28 text-center">Variance</TableHead>

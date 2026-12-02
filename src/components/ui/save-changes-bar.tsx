@@ -53,7 +53,7 @@ export function SaveChangesBar({
             className
           )}
         >
-          <div className="flex items-center justify-between gap-3 rounded-full border border-border-strong bg-card/95 backdrop-blur-md px-4 py-2 shadow-[var(--shadow-modal)]">
+          <div className="flex items-center justify-between gap-3 rounded-full border border-border-strong bg-card px-4 py-2 shadow-[var(--shadow-modal)]">
             <div className="flex items-center gap-2 min-w-0">
               {saved && !show ? (
                 <span className="inline-flex size-5 items-center justify-center rounded-full bg-success-soft text-success-text shrink-0">
@@ -62,7 +62,7 @@ export function SaveChangesBar({
               ) : (
                 <span
                   aria-hidden="true"
-                  className="size-2.5 rounded-full bg-warning shrink-0 animate-pulse"
+                  className="size-2.5 rounded-full bg-warning shrink-0"
                 />
               )}
               <span className="text-xs sm:text-[13px] font-medium text-foreground truncate">

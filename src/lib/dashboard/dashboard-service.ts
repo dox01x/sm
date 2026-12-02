@@ -1105,7 +1105,7 @@ export async function getFinanceMetrics(
   const methodTotal = cashCollection + onlineCollection;
   const methodDistribution = [
     { name: "Cash", value: cashCollection, percentage: methodTotal > 0 ? Math.round((cashCollection / methodTotal) * 100) : 0, count: cashCount, color: "var(--chart-1)" },
-    { name: "Online / Bank", value: onlineCollection, percentage: methodTotal > 0 ? Math.round((onlineCollection / methodTotal) * 100) : 0, count: onlineCount, color: "var(--chart-2)" },
+    { name: "Digital", value: onlineCollection, percentage: methodTotal > 0 ? Math.round((onlineCollection / methodTotal) * 100) : 0, count: onlineCount, color: "var(--chart-2)" },
   ];
 
   // Recent Transactions

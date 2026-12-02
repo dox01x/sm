@@ -322,7 +322,7 @@ export default function FeeStructurePage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground">Class / Grade *</Label>
+                <Label className="text-xs font-semibold text-muted-foreground">Class *</Label>
                 <Select value={form.class_name} onValueChange={v => setForm({ ...form, class_name: v })}>
                   <SelectTrigger className="h-11 sm:h-10 bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select class" />
@@ -342,7 +342,7 @@ export default function FeeStructurePage() {
                   </SelectTrigger>
                   <SelectContent className="border-border rounded-lg">
                     <SelectItem value="tuition">Tuition Fee (Monthly)</SelectItem>
-                    <SelectItem value="session">Session / Admission Fee (Yearly)</SelectItem>
+                    <SelectItem value="session">Session Fee (Yearly)</SelectItem>
                     <SelectItem value="mct_exam">MCT Exam Fee (Per Exam)</SelectItem>
                     <SelectItem value="semester_exam">Semester Exam Fee (Per Exam)</SelectItem>
                     <SelectItem value="hostel">Hostel Fee (Monthly)</SelectItem>
@@ -537,7 +537,7 @@ export default function FeeStructurePage() {
                                         </Button>
                                       </div>
                                     ) : (
-                                      <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                                      <div className="flex gap-1 justify-end">
                                         {canManage && (
                                           <Button
                                             size="icon"

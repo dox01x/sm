@@ -23,7 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Save, UserCheck, AlertTriangle, Printer, ExternalLink, Users, Coins, Sparkles, MessageSquare, Loader2 } from "lucide-react";
+import { Save, UserCheck, AlertTriangle, Printer, ExternalLink, Users, Coins, MessageSquare, Loader2 } from "lucide-react";
 import Link from "next/link";
 import {
     TeacherNotifyDialog,
@@ -639,55 +639,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         setDuties(prev => prev.filter(d => !(d.room_id === roomId && d.teacher_id === teacherId)));
     };
 
-    const handleAutoAssignFairDuties = () => {
-        if (!selectedExam || !selectedDate || !selectedShift) {
-            toast.error("Please select an exam, date, and shift first");
-            return;
-        }
-        const targetRooms = roomDutyDetails.filter(
-            (rd) => rd.seatedClasses.length > 0 && rd.assignedTeachers.length === 0
-        );
-        if (targetRooms.length === 0) {
-            toast.info("All seated rooms in this shift already have assigned invigilators.");
-            return;
-        }
-
-        const assignedInShift = new Set(duties.map((d) => d.teacher_id));
-        const runningCounts = new Map<string, number>();
-        teachers.forEach((t) => {
-            runningCounts.set(t.id, (savedOtherShiftsCounts[t.id] || 0) + (assignedInShift.has(t.id) ? 1 : 0));
-        });
-
-        const availableTeachers = teachers
-            .filter((t) => !assignedInShift.has(t.id))
-            .sort((a, b) => (runningCounts.get(a.id) ?? 0) - (runningCounts.get(b.id) ?? 0));
-
-        if (availableTeachers.length === 0) {
-            toast.error("No free teachers remaining in this shift");
-            return;
-        }
-
-        const additions: DutyLocal[] = [];
-        for (const rd of targetRooms) {
-            if (availableTeachers.length === 0) break;
-            // Re-sort each iteration to keep duty counts balanced
-            availableTeachers.sort((a, b) => (runningCounts.get(a.id) ?? 0) - (runningCounts.get(b.id) ?? 0));
-            const picked = availableTeachers.shift();
-            if (!picked) break;
-            additions.push({ room_id: rd.room.id, teacher_id: picked.id });
-            runningCounts.set(picked.id, (runningCounts.get(picked.id) ?? 0) + 1);
-        }
-
-        if (additions.length === 0) {
-            toast.error("Could not find unassigned teachers for remaining rooms");
-            return;
-        }
-
-        setDuties((prev) => [...prev, ...additions]);
-        selectKeyRef.current += 1;
-        toast.success(`Fairly assigned ${additions.length} invigilator(s) with zero shift conflicts. Click Save Duties to persist.`);
-    };
-
     const buildShiftNotificationPayload = () => {
         const [rawStart, rawEnd] = selectedShift.split("||");
         const examName = exams.find((e) => e.id === selectedExam)?.name || "Examination";
@@ -1175,7 +1126,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 <div class="pd-meta-row">
                     <div><strong>DATE:</strong> ${escapeHtml(subtitleDateStr || formattedDateStr || "—")}${dayName ? ` &nbsp;|&nbsp; <strong>DAY:</strong> ${escapeHtml(dayName)}` : ""}</div>
                     ${shiftSegment ? `<div><strong>SHIFT:</strong> ${escapeHtml(shiftSegment)}</div>` : ""}
-                    <div><strong>TOTAL HALLS:</strong> ${printRows.length} Rooms</div>
                 </div>
 
                 <table class="pd-table" style="margin-bottom: 16px;">
@@ -1295,7 +1245,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
             { title: "Exam Controller" },
-            { title: "Principal / Headmaster", name: schoolInfo?.principal_name || undefined }
+            { title: "Principal", name: schoolInfo?.principal_name || undefined }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `DUTY-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
@@ -1446,8 +1396,8 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                             <th style="width: 44px; text-align: center;">Sl.</th>
                             <th style="width: 125px;">Exam Date</th>
                             <th style="width: 95px; text-align: center;">Day</th>
-                            <th style="width: 155px; text-align: center;">Shift / Time</th>
-                            <th style="text-align: center;">Assigned Hall / Room</th>
+                            <th style="width: 155px; text-align: center;">Shift</th>
+                            <th style="text-align: center;">Assigned Room</th>
                             <th style="width: 150px; min-width: 140px; text-align: center;">Signature</th>
                         </tr>
                     </thead>
@@ -1633,37 +1583,28 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 </div>
 
                 <div className="w-full lg:w-auto lg:ml-auto flex flex-wrap lg:flex-nowrap gap-1.5 items-center">
-                    {selectedShift && (
-                        <Button
-                            variant="outline"
-                            onClick={handleAutoAssignFairDuties}
-                            className="w-full sm:w-auto h-9 px-2.5 rounded-md text-xs shadow-none border-border transition-all duration-200 gap-1.5 whitespace-nowrap"
-                        >
-                            <Sparkles className="h-3.5 w-3.5 text-primary" /> Auto Assign
-                        </Button>
-                    )}
                     {selectedShift && duties.length > 0 && (
                         <Button
                             variant="outline"
                             onClick={openShiftNotifyDialog}
                             disabled={notifying}
-                            className="w-full sm:w-auto h-9 px-2.5 rounded-md text-xs shadow-none border-border transition-all duration-200 gap-1.5 whitespace-nowrap"
+                            className="w-full sm:w-auto h-9 px-2.5 rounded-md text-xs shadow-none border-border transition-colors duration-200 gap-1.5 whitespace-nowrap"
                         >
                             {notifying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />}
                             Notify
                         </Button>
                     )}
                     {selectedShift && duties.length > 0 && (
-                        <Button variant="outline" onClick={handlePrint} className="w-full sm:w-auto h-9 px-2.5 rounded-md text-xs shadow-none border-border transition-all duration-200 gap-1.5 whitespace-nowrap" >
+                        <Button variant="outline" onClick={handlePrint} className="w-full sm:w-auto h-9 px-2.5 rounded-md text-xs shadow-none border-border transition-colors duration-200 gap-1.5 whitespace-nowrap" >
                             <Printer className="h-3.5 w-3.5" /> Print Duty List
                         </Button>
                     )}
                     {selectedExam && (
-                        <Button variant="outline" onClick={handlePrintTotalDutyCounts} className="w-full sm:w-auto h-9 px-2.5 rounded-md text-xs shadow-none border-border transition-all duration-200 gap-1.5 whitespace-nowrap" title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts Report"} >
+                        <Button variant="outline" onClick={handlePrintTotalDutyCounts} className="w-full sm:w-auto h-9 px-2.5 rounded-md text-xs shadow-none border-border transition-colors duration-200 gap-1.5 whitespace-nowrap" title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts Report"} >
                             <Printer className="h-3.5 w-3.5" /> {hasDutyRate ? "Print Duty Bill" : "Print Total Duties"}
                         </Button>
                     )}
-                    <Button onClick={handleSave} disabled={!selectedShift || saving} className="w-full sm:w-auto h-9 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs shadow-none transition-all duration-200 whitespace-nowrap" >
+                    <Button onClick={handleSave} disabled={!selectedShift || saving} className="w-full sm:w-auto h-9 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs shadow-none transition-colors duration-200 whitespace-nowrap" >
                         <Save className="mr-1.5 h-3.5 w-3.5" /> Save Duties
                     </Button>
                 </div>
@@ -1726,7 +1667,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                     <div className="flex flex-wrap gap-1 mt-1.5">
                                                         {detail.seatedClasses.map((sc, idx) => (
                                                             <Badge key={idx} variant="outline" className="text-[10px] border-border font-normal px-1.5 py-0">
-                                                                {sc.class_name}{sc.section_name ? ` (${sc.section_name})` : ""} — {sc.allocated_students} students
+                                                                {sc.class_name}{sc.section_name ? ` (${sc.section_name})` : ""} — {sc.allocated_students} {sc.allocated_students === 1 ? "student" : "students"}
                                                             </Badge>
                                                         ))}
                                                     </div>
@@ -1771,13 +1712,14 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                                 >
                                                                     {teacher?.name || "Unknown"}
                                                                 </button>
-                                                                <span 
+                                                                <button
+                                                                    type="button"
                                                                     className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold rounded-full bg-background text-foreground border border-border shadow-xs cursor-pointer"
                                                                     onClick={() => teacher && setSelectedTeacherForModal(teacher)}
                                                                     title={`${count} total ${count === 1 ? "duty" : "duties"}. Click to view.`}
                                                                 >
                                                                     {count}
-                                                                </span>
+                                                                </button>
                                                                 <button 
                                                                     type="button"
                                                                     onClick={() => handleRemoveTeacher(detail.room.id, d.teacher_id)}
@@ -1789,7 +1731,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                             </Badge>
                                                         );
                                                     })}
-                                                    {roomDutiesList.length === 0 && <span className="text-xs text-muted-foreground italic">No teachers assigned</span>}
+                                                    {roomDutiesList.length === 0 && <span className="text-xs text-muted-foreground">No teachers assigned</span>}
                                                 </div>
                                                 
                                                 <Select 
@@ -1839,10 +1781,6 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                             </p>
                                         )}
                                     </div>
-                                    <Button variant="outline" size="sm" onClick={handlePrintTotalDutyCounts} className="h-10 sm:h-8 px-3 sm:px-2.5 text-xs gap-1.5 shadow-none border-border hover:bg-background transition-colors" title={hasDutyRate ? "Print Total Duty & Remuneration Bill" : "Print Total Duty Counts"} >
-                                        <Printer className="h-3.5 w-3.5" />
-                                        Print
-                                    </Button>
                                 </CardHeader>
                                 
                                 {hasDutyRate && (
@@ -1894,7 +1832,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                     );
                                                 })}
 
-                                                {/* Guest / External Invigilators (Configured in Settings) */}
+                                                {/* Guest Invigilators (Configured in Settings) */}
                                                 {guestTeachers.length > 0 && (
                                                     <>
                                                         <TableRow className="bg-[var(--warning-bg)] border-y border-[var(--warning-border)]">
@@ -1940,7 +1878,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
                                                 {teachers.length === 0 && guestTeachers.length === 0 && (
                                                     <TableRow>
-                                                        <TableCell colSpan={hasDutyRate ? 3 : 2} className="text-center text-xs py-4 text-muted-foreground italic">
+                                                        <TableCell colSpan={hasDutyRate ? 3 : 2} className="text-center text-xs py-4 text-muted-foreground">
                                                             No teachers found
                                                         </TableCell>
                                                     </TableRow>
@@ -2013,7 +1951,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                         <TableHead className="w-12 text-center ">#</TableHead>
                                                         <TableHead>Date &amp; Day</TableHead>
                                                         <TableHead>Shift &amp; Time</TableHead>
-                                                        <TableHead className="text-center ">Hall / Room</TableHead>
+                                                        <TableHead className="text-center ">Room</TableHead>
                                                         <TableHead className="text-right pr-5">Action</TableHead>
                                                     </TableRow>
                                                 </TableHeader>

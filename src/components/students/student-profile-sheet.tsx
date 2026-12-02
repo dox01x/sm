@@ -6,6 +6,7 @@ import type { AttendanceRecord, Class, Exam, Result, Section, Student } from "@/
 import { escapeHtml } from "@/lib/utils";
 import { issueCertificateSerial } from "@/lib/certificates";
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
 import { StatCardGroup, StatCardItem } from "@/components/ui/stat-card-group";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -105,6 +106,12 @@ export function StudentProfileSheet({
     const [subjectMarks, setSubjectMarks] = useState<SubjectMark[]>([]);
     const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
     const [selectedCategoryTab, setSelectedCategoryTab] = useState<ExamCategory | "all">("all");
+    const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string; landscape?: boolean }>({
+        open: false,
+        title: "",
+        html: "",
+        landscape: false,
+    });
 
     useEffect(() => {
         if (!open && typeof document !== "undefined") {
@@ -672,19 +679,13 @@ export function StudentProfileSheet({
         const activeTrend = printMode === "all" ? subjectTrend : categorizedSubjectTrends[printMode];
         const subjectHTML = renderSubjectTrendHTML(activeTrend);
 
-        const [
-            {
-                renderCompactHeader,
-                renderDocTitle,
-                renderSignatureBlocks,
-                renderDocFooter,
-                wrapInPrintHtml,
-            },
-            { printHtml },
-        ] = await Promise.all([
-            import("@/lib/print-document-builder"),
-            import("@/lib/print-utils"),
-        ]);
+        const {
+            renderCompactHeader,
+            renderDocTitle,
+            renderSignatureBlocks,
+            renderDocFooter,
+            wrapInPrintHtml,
+        } = await import("@/lib/print-document-builder");
 
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const headerHtml = renderCompactHeader(schoolInfo);
@@ -721,7 +722,7 @@ export function StudentProfileSheet({
         const sigsHtml = renderSignatureBlocks([
             { title: "Class Teacher" },
             { title: "Controller of Examinations" },
-            { title: "Head Teacher / Principal", name: schoolInfo?.principal_name || undefined },
+            { title: "Principal", name: schoolInfo?.principal_name || undefined },
         ]);
 
         const footerHtml = renderDocFooter({
@@ -749,16 +750,18 @@ export function StudentProfileSheet({
             school: schoolInfo,
         });
 
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Academic Report — ${student.name}`,
+            html,
+            landscape: false,
+        });
     };
 
     const handlePrintIdCard = async () => {
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
-        const [{ generateStudentIdCardHtml }, { printHtml }] = await Promise.all([
-            import("@/lib/print-document-builder"),
-            import("@/lib/print-utils"),
-        ]);
+        const { generateStudentIdCardHtml } = await import("@/lib/print-document-builder");
         const html = generateStudentIdCardHtml({
             id: student.id,
             name: student.name,
@@ -773,13 +776,18 @@ export function StudentProfileSheet({
             photoUrl: student.photo_url || undefined,
             academicYear,
         }, schoolInfo);
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Student ID Card (CR80) — ${student.name}`,
+            html,
+            landscape: false,
+        });
     };
 
     const handlePrintTestimonial = async () => {
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
-        const [serialNumber, { generateTestimonialHtml }, { printHtml }] = await Promise.all([
+        const [serialNumber, { generateTestimonialHtml }] = await Promise.all([
             issueCertificateSerial({
                 certificateType: "TESTIMONIAL",
                 studentId: student.id,
@@ -789,10 +797,10 @@ export function StudentProfileSheet({
                 academicYear,
             }),
             import("@/lib/print-document-builder"),
-            import("@/lib/print-utils"),
         ]);
         const html = generateTestimonialHtml({
             studentName: student.name,
+            gender: student.gender || undefined,
             fatherName: student.father_name || undefined,
             motherName: student.mother_name || undefined,
             address: student.address || undefined,
@@ -803,14 +811,19 @@ export function StudentProfileSheet({
             academicYear,
             dateOfBirth: student.date_of_birth || undefined,
         }, schoolInfo, { serialNumber });
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Testimonial — ${student.name}`,
+            html,
+            landscape: false,
+        });
     };
 
     const handlePrintTransferCertificate = async () => {
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const duesCleared = financialStats.pendingDue <= 0;
-        const [serialNumber, { generateTransferCertificateHtml }, { printHtml }] = await Promise.all([
+        const [serialNumber, { generateTransferCertificateHtml }] = await Promise.all([
             issueCertificateSerial({
                 certificateType: "TC",
                 studentId: student.id,
@@ -821,13 +834,13 @@ export function StudentProfileSheet({
                 metadata: { duesCleared },
             }),
             import("@/lib/print-document-builder"),
-            import("@/lib/print-utils"),
         ]);
         const html = generateTransferCertificateHtml({
             studentName: student.name,
             fatherName: student.father_name || undefined,
             motherName: student.mother_name || undefined,
             roll: student.roll,
+            studentId: student.student_id || undefined,
             admissionNo: student.student_id || `ADM-${student.roll}`,
             lastClass: currentClass?.name || "—",
             sectionName: currentSection?.name || undefined,
@@ -835,15 +848,17 @@ export function StudentProfileSheet({
             academicYear,
             duesCleared,
         }, schoolInfo, { serialNumber });
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Transfer Certificate — ${student.name}`,
+            html,
+            landscape: false,
+        });
     };
 
     const handlePrintAdmissionForm = async () => {
         if (!student) return;
-        const [{ generateAdmissionFormHtml }, { printHtml }] = await Promise.all([
-            import("@/lib/print-document-builder"),
-            import("@/lib/print-utils"),
-        ]);
+        const { generateAdmissionFormHtml } = await import("@/lib/print-document-builder");
         const html = generateAdmissionFormHtml({
             formNo: student.student_id ? `ADM-${student.student_id}` : undefined,
             seekingClass: currentClass?.name || undefined,
@@ -858,14 +873,19 @@ export function StudentProfileSheet({
             presentAddress: student.address || undefined,
             permanentAddress: student.address || undefined,
         }, schoolInfo);
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Admission Form — ${student.name}`,
+            html,
+            landscape: false,
+        });
     };
 
     const handlePrintHonorCertificate = async () => {
         if (!student) return;
         const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
         const achievement = `Outstanding Academic Excellence & Exemplary Discipline (GPA: ${currentGpa})`;
-        const [serialNumber, { generateHonorCertificateHtml }, { printHtml }] = await Promise.all([
+        const [serialNumber, { generateHonorCertificateHtml }] = await Promise.all([
             issueCertificateSerial({
                 certificateType: "MERIT",
                 studentId: student.id,
@@ -876,7 +896,6 @@ export function StudentProfileSheet({
                 metadata: { achievement },
             }),
             import("@/lib/print-document-builder"),
-            import("@/lib/print-utils"),
         ]);
         const html = generateHonorCertificateHtml({
             studentName: student.name,
@@ -886,7 +905,12 @@ export function StudentProfileSheet({
             achievement,
             academicYear,
         }, schoolInfo, { serialNumber });
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Honor Certificate — ${student.name}`,
+            html,
+            landscape: true,
+        });
     };
 
     const handlePrintAdmitCard = async () => {
@@ -930,10 +954,7 @@ export function StudentProfileSheet({
             });
         }
 
-        const [{ generateAdmitCardHtml }, { printHtml }] = await Promise.all([
-            import("@/lib/print-document-builder"),
-            import("@/lib/print-utils"),
-        ]);
+        const { generateAdmitCardHtml } = await import("@/lib/print-document-builder");
         const html = generateAdmitCardHtml(
             {
                 examName: latestExam?.name || "Upcoming Examination",
@@ -950,7 +971,12 @@ export function StudentProfileSheet({
             },
             schoolInfo
         );
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Admit Card — ${student.name}`,
+            html,
+            landscape: false,
+        });
     };
 
     const formatDeltaBadge = (change: number, suffix: string = "%") => {
@@ -968,6 +994,7 @@ export function StudentProfileSheet({
     };
 
     return (
+        <>
         <Drawer open={open} onOpenChange={(val) => {
             if (!val && typeof document !== "undefined") {
                 document.body.style.pointerEvents = "";
@@ -996,24 +1023,24 @@ export function StudentProfileSheet({
                     <DrawerBody className="space-y-5 sm:space-y-6">
                         {/* Profile Header Card */}
                         <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
-                            <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
-                                <div className="flex items-center gap-4 min-w-0">
-                                    <div className="h-16 w-16 rounded-lg bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center text-2xl font-bold shrink-0">
+                            <div className="flex flex-col gap-4">
+                                <div className="flex items-start gap-4 min-w-0">
+                                    <div className="h-14 w-14 rounded-lg bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center text-xl font-bold shrink-0">
                                         {student.name.charAt(0).toUpperCase()}
                                     </div>
-                                    <div className="min-w-0">
-                                        <h3 className="text-xl sm:text-2xl font-bold text-foreground truncate">{student.name}</h3>
-                                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className="text-xl font-bold text-foreground leading-snug break-words">{student.name}</h3>
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                             <span className="font-semibold text-foreground">Roll: <span className="font-mono">{student.roll}</span></span>
-                                            <span>•</span>
+                                            <span aria-hidden="true">·</span>
                                             <span>{currentClass?.name || "—"}</span>
-                                            <span>•</span>
+                                            <span aria-hidden="true">·</span>
                                             <span>{currentSection?.name || "—"}</span>
                                             {student.student_id && (
-                                                <>
-                                                    <span>•</span>
+                                                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                                                    <span aria-hidden="true">·</span>
                                                     <span className="font-mono">{student.student_id}</span>
-                                                </>
+                                                </span>
                                             )}
                                         </div>
                                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -1052,7 +1079,7 @@ export function StudentProfileSheet({
                                                 Icon: <CreditCard className="h-4 w-4" />,
                                             },
                                             {
-                                                label: "Testimonial / Certificate",
+                                                label: "Testimonial",
                                                 onClick: () => setTimeout(() => void handlePrintTestimonial(), 100),
                                                 Icon: <FileText className="h-4 w-4" />,
                                             },
@@ -1195,7 +1222,7 @@ export function StudentProfileSheet({
                                                                 <span className="text-sm text-foreground font-medium">{student.pickup_point || "—"}</span>
                                                             </div>
                                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Vehicle / Bus</span>
+                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Vehicle</span>
                                                                 <span className="text-sm text-foreground font-medium">{student.vehicle_no || "—"}</span>
                                                             </div>
                                                         </>
@@ -1478,16 +1505,48 @@ export function StudentProfileSheet({
                                         label="Absent"
                                         value={attendanceSummary.absent}
                                         goodDirection="down"
-                                        deltaDirection={attendanceSummary.absent > 0 ? "up" : "down"}
-                                        delta={attendanceSummary.absent > 0 ? "Missed days" : "Zero absences"}
+                                        deltaDirection={
+                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                                ? "flat"
+                                                : attendanceSummary.absent > 0
+                                                    ? "up"
+                                                    : "down"
+                                        }
+                                        delta={
+                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                                ? "No records yet"
+                                                : attendanceSummary.absent > 0
+                                                    ? "Missed days"
+                                                    : "Zero absences"
+                                        }
                                     />
                                     <StatCardItem
                                         label="Attendance Rate"
-                                        value={attendanceSummary.percentage}
-                                        unit="%"
+                                        value={
+                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                                ? "—"
+                                                : attendanceSummary.percentage
+                                        }
+                                        unit={
+                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                                ? undefined
+                                                : "%"
+                                        }
                                         goodDirection="up"
-                                        deltaDirection={attendanceSummary.percentage >= 75 ? "up" : "down"}
-                                        delta={attendanceSummary.percentage >= 75 ? "On track" : "Low"}
+                                        deltaDirection={
+                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                                ? "flat"
+                                                : attendanceSummary.percentage >= 75
+                                                    ? "up"
+                                                    : "down"
+                                        }
+                                        delta={
+                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                                ? "No records yet"
+                                                : attendanceSummary.percentage >= 75
+                                                    ? "On track"
+                                                    : "Low"
+                                        }
                                     />
                                 </StatCardGroup>
                                 <Card>
@@ -1592,5 +1651,14 @@ export function StudentProfileSheet({
                 )}
             </DrawerContent>
         </Drawer>
+
+        <PrintPreviewModal
+            open={printPreview.open}
+            onOpenChange={(isOpen) => setPrintPreview((prev) => ({ ...prev, open: isOpen }))}
+            title={printPreview.title}
+            html={printPreview.html}
+            landscape={printPreview.landscape}
+        />
+        </>
     );
 }

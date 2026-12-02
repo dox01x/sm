@@ -57,7 +57,6 @@ import {
     Shield,
     ArrowRight,
     ExternalLink,
-    Sparkles,
     Zap,
     Image as ImageIcon,
     GraduationCap,
@@ -107,9 +106,11 @@ export default function SettingsPage() {
     const [detailedMarks, setDetailedMarks] = useState(false);
     const [promotionCheckEnabled, setPromotionCheckEnabled] = useState(true);
     const [genderSplitClassId, setGenderSplitClassId] = useState<string>("_none");
+    const [detectedSegregatedClasses, setDetectedSegregatedClasses] = useState<Class[]>([]);
+    const [genderSplitInferred, setGenderSplitInferred] = useState(false);
     const [_savingPrefs, setSavingPrefs] = useState(false);
 
-    // Board Standard (SSC / Dakhil) Result Evaluation State
+    // Board Standard (Dakhil) Result Evaluation State
     const [examsList, setExamsList] = useState<Exam[]>([]);
     const [boardEvalMode, setBoardEvalMode] = useState<"normal" | "board_standard">("normal");
     const [boardClasses, setBoardClasses] = useState<string[]>([
@@ -276,6 +277,36 @@ export default function SettingsPage() {
                 }
 
                 setClasses(loadedClasses);
+
+                // Inspect live sections so Gender-Based Section Segregation stays synced with /classes
+                try {
+                    const { data: sectionRows } = await supabase
+                        .from("sections")
+                        .select("class_id, name");
+                    if (sectionRows && sectionRows.length > 0) {
+                        const genderByClass = new Map<string, { hasBoys: boolean; hasGirls: boolean }>();
+                        for (const sec of sectionRows) {
+                            const name = (sec.name || "").trim().toLowerCase();
+                            const entry = genderByClass.get(sec.class_id) || { hasBoys: false, hasGirls: false };
+                            if (/\b(boys?|male)\b/.test(name)) entry.hasBoys = true;
+                            if (/\b(girls?|female)\b/.test(name)) entry.hasGirls = true;
+                            genderByClass.set(sec.class_id, entry);
+                        }
+                        const segregated = loadedClasses.filter((c) => {
+                            const g = genderByClass.get(c.id);
+                            return Boolean(g?.hasBoys && g?.hasGirls);
+                        });
+                        setDetectedSegregatedClasses(segregated);
+                        if (!schoolData?.gender_split_class_id && segregated.length > 0) {
+                            setGenderSplitClassId(segregated[0].id);
+                            setGenderSplitInferred(true);
+                        } else {
+                            setGenderSplitInferred(false);
+                        }
+                    }
+                } catch (err) {
+                    console.warn("[SettingsPage] Failed to inspect sections for gender split sync:", err);
+                }
 
                 // Fetch exams for scope configuration
                 try {
@@ -810,15 +841,15 @@ export default function SettingsPage() {
                                             <Label htmlFor="schoolName">
                                                 School Name *
                                             </Label>
-                                            <Input id="schoolName" placeholder="e.g. ABC International School" value={schoolInfo.name} onChange={(e) => setSchoolInfo({ ...schoolInfo, name: e.target.value })}
+                                            <Input id="schoolName" name="school_name" autoComplete="organization" placeholder="Enter institution name" value={schoolInfo.name} onChange={(e) => setSchoolInfo({ ...schoolInfo, name: e.target.value })}
                                             />
                                         </div>
 
                                         <div className="space-y-1.5">
                                             <Label htmlFor="principalName">
-                                                Principal / Headmaster
+                                                Principal
                                             </Label>
-                                            <Input id="principalName" placeholder="e.g. Dr. Mohammad Rahman" value={schoolInfo.principal_name} onChange={(e) => setSchoolInfo({ ...schoolInfo, principal_name: e.target.value })}
+                                            <Input id="principalName" name="principal_name" placeholder="Enter principal or headmaster name" value={schoolInfo.principal_name} onChange={(e) => setSchoolInfo({ ...schoolInfo, principal_name: e.target.value })}
                                             />
                                         </div>
                                     </div>
@@ -838,7 +869,7 @@ export default function SettingsPage() {
                                             <Label htmlFor="phone">
                                                 Contact Phone
                                             </Label>
-                                            <Input id="phone" placeholder="+880 1XXX XXXXXX" value={schoolInfo.phone} onChange={(e) => setSchoolInfo({ ...schoolInfo, phone: e.target.value })}
+                                            <Input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+880 1XXX-XXXXXX" value={schoolInfo.phone} onChange={(e) => setSchoolInfo({ ...schoolInfo, phone: e.target.value })}
                                             />
                                         </div>
 
@@ -846,7 +877,7 @@ export default function SettingsPage() {
                                             <Label htmlFor="email">
                                                 Contact Email
                                             </Label>
-                                            <Input id="email" type="email" placeholder="office@school.edu.bd" value={schoolInfo.email} onChange={(e) => setSchoolInfo({ ...schoolInfo, email: e.target.value })}
+                                            <Input id="email" name="email" type="email" autoComplete="email" placeholder="Enter institutional email address" value={schoolInfo.email} onChange={(e) => setSchoolInfo({ ...schoolInfo, email: e.target.value })}
                                             />
                                         </div>
 
@@ -854,7 +885,7 @@ export default function SettingsPage() {
                                             <Label htmlFor="year">
                                                 Established Year
                                             </Label>
-                                            <Input id="year" placeholder="e.g. 1995" value={schoolInfo.established_year} onChange={(e) => setSchoolInfo({ ...schoolInfo, established_year: e.target.value })}
+                                            <Input id="year" name="established_year" placeholder="2012" value={schoolInfo.established_year} onChange={(e) => setSchoolInfo({ ...schoolInfo, established_year: e.target.value })}
                                             />
                                         </div>
                                     </div>
@@ -866,8 +897,9 @@ export default function SettingsPage() {
                                             </Label>
                                             <Input
                                                 id="eiin"
+                                                name="eiin"
                                                 inputMode="numeric"
-                                                placeholder="e.g. 107245"
+                                                placeholder="Enter EIIN number"
                                                 value={schoolInfo.eiin}
                                                 onChange={(e) => setSchoolInfo({ ...schoolInfo, eiin: e.target.value })}
                                             />
@@ -875,11 +907,12 @@ export default function SettingsPage() {
 
                                         <div className="space-y-1.5">
                                             <Label htmlFor="schoolCode">
-                                                Institution / Board Code
+                                                Institution Code
                                             </Label>
                                             <Input
                                                 id="schoolCode"
-                                                placeholder="e.g. 4218"
+                                                name="school_code"
+                                                placeholder="Enter board code"
                                                 value={schoolInfo.school_code}
                                                 onChange={(e) => setSchoolInfo({ ...schoolInfo, school_code: e.target.value })}
                                             />
@@ -891,8 +924,10 @@ export default function SettingsPage() {
                                             </Label>
                                             <Input
                                                 id="website"
+                                                name="website"
                                                 type="url"
-                                                placeholder="https://school.edu.bd"
+                                                autoComplete="url"
+                                                placeholder="Enter official website URL"
                                                 value={schoolInfo.website}
                                                 onChange={(e) => setSchoolInfo({ ...schoolInfo, website: e.target.value })}
                                             />
@@ -901,11 +936,12 @@ export default function SettingsPage() {
 
                                     <div className="space-y-1.5">
                                         <Label htmlFor="govHeaderText">
-                                            Government / Regulatory Header Line (Optional)
+                                            Regulatory Header Line (Optional)
                                         </Label>
                                         <Input
                                             id="govHeaderText"
-                                            placeholder="e.g. Approved by Ministry of Education"
+                                            name="government_text"
+                                            placeholder="Optional regulatory or board header line"
                                             value={schoolInfo.government_text}
                                             onChange={(e) => setSchoolInfo({ ...schoolInfo, government_text: e.target.value })}
                                         />
@@ -932,7 +968,7 @@ export default function SettingsPage() {
                                                     <ImageIcon className="h-5 w-5 text-muted-foreground/50" />
                                                 )}
                                             </div>
-                                            <Input id="logo" placeholder="https://example.com/images/school-logo.png" value={schoolInfo.logo_url} onChange={(e) => {
+                                            <Input id="logo" name="logo_url" type="url" placeholder="Enter direct public URL to logo image (PNG or SVG)" value={schoolInfo.logo_url} onChange={(e) => {
                                                 setLogoImgError(false);
                                                 setSchoolInfo({ ...schoolInfo, logo_url: e.target.value });
                                             }}
@@ -976,6 +1012,7 @@ export default function SettingsPage() {
                                     </p>
                                 </div>
                                 <Switch
+                                    aria-label="Detailed Marks Entry"
                                     checked={detailedMarks}
                                     onCheckedChange={async (checked) => {
                                         setDetailedMarks(checked);
@@ -1015,6 +1052,7 @@ export default function SettingsPage() {
                                     </p>
                                 </div>
                                 <Switch
+                                    aria-label="Promotion Eligibility Validation"
                                     checked={promotionCheckEnabled}
                                     onCheckedChange={(checked) => {
                                         setPromotionCheckEnabled(checked);
@@ -1047,6 +1085,7 @@ export default function SettingsPage() {
                                     onValueChange={async (v) => {
                                         const newVal = v === "_none" ? null : v;
                                         setGenderSplitClassId(v);
+                                        setGenderSplitInferred(false);
                                         setSavingPrefs(true);
                                         try {
                                             if (schoolInfo.id) {
@@ -1082,10 +1121,48 @@ export default function SettingsPage() {
                                     </SelectContent>
                                 </Select>
                             </div>
+                            {detectedSegregatedClasses.length > 0 && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border border-border/60 bg-muted/20 text-xs text-muted-foreground">
+                                    <span>
+                                        Active Boys/Girls sections detected in:{" "}
+                                        <strong className="text-foreground">
+                                            {detectedSegregatedClasses.map((c) => c.name).join(", ")}
+                                        </strong>
+                                        {genderSplitInferred && " (synced from Classes — save to persist threshold for future promotions)."}
+                                    </span>
+                                    {genderSplitInferred && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 text-xs"
+                                            onClick={async () => {
+                                                const firstId = detectedSegregatedClasses[0]?.id;
+                                                if (!firstId) return;
+                                                setSavingPrefs(true);
+                                                try {
+                                                    if (schoolInfo.id) {
+                                                        await supabase.from("school_info").update({ gender_split_class_id: firstId }).eq("id", schoolInfo.id);
+                                                    }
+                                                    invalidateMasterCache("schoolInfo");
+                                                    setGenderSplitInferred(false);
+                                                    toast.success(`Saved starting class: ${detectedSegregatedClasses[0].name}`);
+                                                } catch {
+                                                    toast.error("Failed to save starting class");
+                                                } finally {
+                                                    setSavingPrefs(false);
+                                                }
+                                            }}
+                                        >
+                                            Confirm &amp; Save
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
 
-                    {/* Result Evaluation Standard (Normal vs. Board Standard SSC / Dakhil) */}
+                    {/* Result Evaluation Standard (Normal vs. Board Standard Dakhil) */}
                     <Card className="border border-border/70 bg-card rounded-lg">
                         <CardHeader className="pb-4 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1101,7 +1178,7 @@ export default function SettingsPage() {
                                             : "text-muted-foreground font-bold text-xs px-3 py-1"
                                     }
                                 >
-                                    {boardEvalMode === "board_standard" ? "BOARD STANDARD (SSC/DAKHIL)" : "NORMAL SYSTEM (DEFAULT)"}
+                                    {boardEvalMode === "board_standard" ? "BOARD STANDARD (DAKHIL)" : "NORMAL SYSTEM (DEFAULT)"}
                                 </Badge>
                                 <Button
                                     size="sm"
@@ -1133,7 +1210,7 @@ export default function SettingsPage() {
                                                 <SlidersHorizontal className="h-4 w-4" />
                                             </div>
                                             <div>
-                                                <h4 className="text-sm font-bold text-foreground">Normal System</h4>
+                                                <h2 className="text-sm font-bold text-foreground">Normal System</h2>
                                                 <p className="text-[11px] text-muted-foreground">Traditional Independent Evaluation</p>
                                             </div>
                                         </div>
@@ -1162,7 +1239,7 @@ export default function SettingsPage() {
                                                 <GraduationCap className="h-4 w-4" />
                                             </div>
                                             <div>
-                                                <h4 className="text-sm font-bold text-foreground">Board Standard System</h4>
+                                                <h2 className="text-sm font-bold text-foreground">Board Standard System</h2>
                                                 <p className="text-[11px] text-muted-foreground">Official SSC &amp; Dakhil Regulations</p>
                                             </div>
                                         </div>
@@ -1183,7 +1260,7 @@ export default function SettingsPage() {
                                     <div className="space-y-2.5">
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                                             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                                Applicable Dakhil / Secondary Classes
+                                                Applicable Classes
                                             </Label>
                                             <span className="text-[11px] text-muted-foreground">
                                                 Selected classes will evaluate under board standards
@@ -1240,7 +1317,7 @@ export default function SettingsPage() {
                                                     className="mt-0.5"
                                                 />
                                                 <div>
-                                                    <h5 className="text-xs font-bold text-foreground">All Examinations</h5>
+                                                    <h3 className="text-xs font-bold text-foreground">All Examinations</h3>
                                                     <p className="text-[11px] text-muted-foreground mt-0.5">
                                                         Apply board standard logic across all examinations for the selected classes.
                                                     </p>
@@ -1263,7 +1340,7 @@ export default function SettingsPage() {
                                                     className="mt-0.5"
                                                 />
                                                 <div>
-                                                    <h5 className="text-xs font-bold text-foreground">Specific Examinations Only</h5>
+                                                    <h3 className="text-xs font-bold text-foreground">Specific Examinations Only</h3>
                                                     <p className="text-[11px] text-muted-foreground mt-0.5">
                                                         Select designated examinations (e.g., Pre-Test, Test, Annual) where board standards apply.
                                                     </p>
@@ -1278,7 +1355,7 @@ export default function SettingsPage() {
                                                     Select Board-Standard Target Examinations:
                                                 </Label>
                                                 {examsList.length === 0 ? (
-                                                    <p className="text-xs text-muted-foreground italic">No examination terms found.</p>
+                                                    <p className="text-xs text-muted-foreground">No examination terms found.</p>
                                                 ) : (
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                                                         {examsList.map((ex) => {
@@ -1331,7 +1408,7 @@ export default function SettingsPage() {
                                                 >
                                                     <div className="space-y-0.5">
                                                         <div className="flex items-center gap-2">
-                                                            <h5 className="text-xs font-bold text-foreground">{pair.name}</h5>
+                                                            <h3 className="text-xs font-bold text-foreground">{pair.name}</h3>
                                                             <Badge variant="outline" className="text-[10px] font-mono">
                                                                 {pair.fullMarks} Marks &bull; Pass: {pair.passMarks}
                                                             </Badge>
@@ -1341,6 +1418,7 @@ export default function SettingsPage() {
                                                         </p>
                                                     </div>
                                                     <Switch
+                                                        aria-label={`Enable ${pair.name} pairing`}
                                                         checked={pair.enabled !== false}
                                                         onCheckedChange={(checked) => {
                                                             const updated = [...boardSubjectPairs];
@@ -1391,10 +1469,10 @@ export default function SettingsPage() {
                             <div className="space-y-4 pt-2">
                                 <div className="flex items-center justify-between">
                                     <div>
-                                        <h4 className="text-sm font-bold flex items-center gap-2 text-foreground">
+                                        <h2 className="text-sm font-bold flex items-center gap-2 text-foreground">
                                             <Users className="h-4 w-4 text-primary" />
                                             Guest &amp; External Invigilators
-                                        </h4>
+                                        </h2>
                                         <p className="text-xs text-muted-foreground mt-0.5">
                                             External teachers and temporary invigilators who should be listed on duty rosters and remuneration sheets.
                                         </p>
@@ -1477,7 +1555,7 @@ export default function SettingsPage() {
                                             ))}
                                             {guestInvigilators.length === 0 && (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="text-center py-6 text-xs text-muted-foreground italic">
+                                                    <TableCell colSpan={5} className="text-center py-6 text-xs text-muted-foreground">
                                                         No guest invigilators configured. Add external teachers using the form above.
                                                     </TableCell>
                                                 </TableRow>
@@ -1518,27 +1596,31 @@ export default function SettingsPage() {
                                         When enabled, oral subjects will be calculated in script checking remuneration vouchers. When disabled, oral subjects are excluded from script counts and payable totals.
                                     </p>
                                 </div>
-                                <Switch checked={includeOralInBill} onCheckedChange={handleToggleOralInBill} />
+                                <Switch
+                                    aria-label="Include Oral Subjects in Checking & Recheck Bill"
+                                    checked={includeOralInBill}
+                                    onCheckedChange={handleToggleOralInBill}
+                                />
                             </div>
 
                             {/* Subject Selection Section */}
                             <div className="space-y-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div>
-                                        <h4 className="text-sm font-bold flex items-center gap-2 text-foreground">
+                                        <h2 className="text-sm font-bold flex items-center gap-2 text-foreground">
                                             <BookOpen className="h-4 w-4 text-primary" />
                                             Designated Oral Subjects
                                             <Badge variant="secondary" className="text-xs font-mono font-bold">
                                                 {oralSubjectNames.length} Selected
                                             </Badge>
-                                        </h4>
+                                        </h2>
                                         <p className="text-xs text-muted-foreground mt-0.5">
                                             Select all subjects that represent oral/viva exams. The policy switch above applies specifically to these subjects.
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Button type="button" variant="outline" size="sm" onClick={handleAutoDetectOralSubjects} className="h-8 px-3 text-xs gap-1.5 shadow-none border-border" >
-                                            <Sparkles className="h-3.5 w-3.5 text-primary" />
+                                            <Search className="h-3.5 w-3.5 text-primary" />
                                             Auto-Detect
                                         </Button>
                                         <Button type="button" variant="ghost" size="sm" onClick={handleClearOralSubjects} disabled={oralSubjectNames.length === 0} className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive shadow-none" >
@@ -1558,7 +1640,7 @@ export default function SettingsPage() {
                                 {/* Subjects Chips */}
                                 <div className="p-4 rounded-lg border border-border/70 bg-muted/20 min-h-[90px]">
                                     {allUniqueSubjectNames.length === 0 ? (
-                                        <p className="text-xs text-muted-foreground italic py-3 text-center">
+                                        <p className="text-xs text-muted-foreground py-3 text-center">
                                             No subjects loaded. Add subjects in Academic &gt; Subjects first.
                                         </p>
                                     ) : (
@@ -1650,7 +1732,7 @@ export default function SettingsPage() {
 
                             {/* Class Cards Grid */}
                             {classes.length === 0 ? (
-                                <div className="py-8 text-center text-xs text-muted-foreground italic">
+                                <div className="py-8 text-center text-xs text-muted-foreground">
                                     No classes found. Classes will appear here once configured in Classes &amp; Sections.
                                 </div>
                             ) : (

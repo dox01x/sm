@@ -364,7 +364,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: `Duplicate/Overpayment conflict detected:\n${conflicts.join("\n")}`,
+          error: `Duplicate Payment conflict detected:\n${conflicts.join("\n")}`,
           conflicts,
         },
         { status: 409 }

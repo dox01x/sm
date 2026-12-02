@@ -688,7 +688,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 <div className="flex items-center gap-2">
                     {hasChanges && (
                         <span className="text-[10px] text-[var(--warning-text)] font-bold uppercase tracking-widest flex items-center gap-1.5 mr-2">
-                            <span className="h-2 w-2 rounded-full bg-[var(--warning)] animate-pulse" />
+                            <span className="h-2 w-2 rounded-full bg-[var(--warning)]" />
                             Unsaved changes
                         </span>
                     )}
@@ -967,15 +967,15 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 </div>
             ) : (
                 /* Monthly Grid View */
-                <div className="bg-surface rounded-lg border border-border overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
+                <div className="bg-surface rounded-lg border border-border overflow-hidden max-w-full">
+                    <div className="overflow-x-auto max-w-full thin-scrollbar">
+                        <table className="min-w-max w-full text-xs border-collapse">
                             <thead>
                                 <tr className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
                                     <th className="sticky left-0 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
                                         Roll
                                     </th>
-                                    <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] min-w-[120px] max-w-[140px] border-r border-border">
+                                    <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] min-w-[160px] max-w-[200px] border-r border-border shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
                                         Name
                                     </th>
                                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
@@ -1016,7 +1016,10 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                             <td className="sticky left-0 z-10 bg-surface group-hover:bg-[var(--surface-hover)] py-2 px-3 font-mono font-semibold text-muted-foreground group-hover:text-primary transition-colors border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
                                                 {student.roll}
                                             </td>
-                                            <td className="sticky left-14 z-10 bg-surface group-hover:bg-[var(--surface-hover)] py-2 px-3 font-semibold text-foreground group-hover:text-primary transition-colors truncate min-w-[120px] max-w-[140px] border-r border-border text-xs">
+                                            <td
+                                                title={student.name}
+                                                className="sticky left-14 z-10 bg-surface group-hover:bg-[var(--surface-hover)] py-2 px-3 font-semibold text-foreground group-hover:text-primary transition-colors truncate min-w-[160px] max-w-[200px] border-r border-border shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] text-xs"
+                                            >
                                                 {student.name}
                                             </td>
                                             {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
@@ -1029,28 +1032,34 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                 return (
                                                     <td
                                                         key={d}
-                                                        className={`text-center py-1.5 px-0 cursor-pointer select-none transition-colors ${
+                                                        className={`text-center py-1 px-0 select-none transition-colors ${
                                                             isChanged
                                                                 ? "bg-[var(--primary-tint)]"
                                                                 : isFriday && !status
                                                                     ? "bg-muted/30"
                                                                     : ""
                                                         }`}
-                                                        onClick={() => toggleCell(student.id, d)}
                                                     >
-                                                        {status === "P" ? (
-                                                            <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[10px]">
-                                                                P
-                                                            </span>
-                                                        ) : status === "A" ? (
-                                                            <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[10px]">
-                                                                A
-                                                            </span>
-                                                        ) : (
-                                                            <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm text-muted-foreground/40 text-xs">
-                                                                ·
-                                                            </span>
-                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleCell(student.id, d)}
+                                                            aria-label={`Toggle attendance for ${student.name} on day ${d}: ${status === "P" ? "Present" : status === "A" ? "Absent" : "Unmarked"}`}
+                                                            className="inline-flex h-6 w-6 items-center justify-center rounded-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                        >
+                                                            {status === "P" ? (
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[10px]">
+                                                                    P
+                                                                </span>
+                                                            ) : status === "A" ? (
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[10px]">
+                                                                    A
+                                                                </span>
+                                                            ) : (
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm text-muted-foreground/40 text-xs">
+                                                                    ·
+                                                                </span>
+                                                            )}
+                                                        </button>
                                                     </td>
                                                 );
                                             })}

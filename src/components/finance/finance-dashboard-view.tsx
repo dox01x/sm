@@ -292,10 +292,10 @@ export function FinanceDashboardView({ data }: Props) {
             </p>
           </div>
 
-          {/* Digital / Online */}
+          {/* Digital */}
           <div className="p-3.5 rounded-xl bg-surface-sunken/70 border border-border flex flex-col justify-between">
             <div className="flex items-center justify-between text-text-muted mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider">Digital / Online</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider">Digital</span>
               <Smartphone size={15} className="text-primary" />
             </div>
             <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1">
@@ -308,7 +308,7 @@ export function FinanceDashboardView({ data }: Props) {
               <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-[11px] text-text-muted">
-              bKash / Nagad / Bank ({onlinePct}%)
+              Mobile Banking / Bank ({onlinePct}%)
             </p>
           </div>
 
@@ -516,7 +516,7 @@ export function FinanceDashboardView({ data }: Props) {
                   <span className="size-2.5 rounded-full inline-block" style={{ backgroundColor: "var(--chart-1)" }} /> Cash Desk
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-full inline-block" style={{ backgroundColor: "var(--chart-2)" }} /> Digital / Bank
+                  <span className="size-2.5 rounded-full inline-block" style={{ backgroundColor: "var(--chart-2)" }} /> Digital
                 </span>
               </div>
             </div>
@@ -681,7 +681,7 @@ export function FinanceDashboardView({ data }: Props) {
             action={{ label: "Configure Fee Structure", href: "/finance/fee-structure" }}
           />
         ) : (
-          <Table stickyHeader maxHeight="420px" containerClassName="shadow-none">
+          <Table containerClassName="shadow-none">
             <TableHeader>
               <TableRow>
                 <TableHead>Class</TableHead>
@@ -797,7 +797,7 @@ export function FinanceDashboardView({ data }: Props) {
                 action={{ label: "Collect Fees", href: "/finance/tuition/collect" }}
               />
             ) : (
-              <Table stickyHeader maxHeight="420px" containerClassName="shadow-none">
+              <Table containerClassName="shadow-none">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Receipt No</TableHead>
@@ -886,11 +886,11 @@ export function FinanceDashboardView({ data }: Props) {
                 action={{ label: "Open Expense Tracker", href: "/finance/ledger?type=expense" }}
               />
             ) : (
-              <Table stickyHeader maxHeight="420px" containerClassName="shadow-none">
+              <Table containerClassName="shadow-none">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Category</TableHead>
-                    <TableHead>Description / Vendor</TableHead>
+                    <TableHead>Description</TableHead>
                     <TableHead>Method</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-right">Date</TableHead>

@@ -13,11 +13,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { createClient } from "@/lib/supabase/client";
-import type { GradingRule, SchoolInfo } from "@/lib/database.types";
+import type { ExamSubjectConfig, GradingRule, SchoolInfo } from "@/lib/database.types";
 import { getCachedGradingRules, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
-import { calculateSubjectGrade, getGradeFromGpa } from "@/lib/academic-calculator";
+import {
+  calculateSubjectGrade,
+  getGradeFromGpa,
+  resolveEffectiveExamSubjectMarks,
+} from "@/lib/academic-calculator";
 import { ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
 import { printHtml } from "@/lib/print-utils";
 import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
@@ -29,6 +32,8 @@ interface StudentWithClassSection {
   roll: string;
   father_name: string | null;
   mother_name: string | null;
+  date_of_birth?: string | null;
+  group_name?: string | null;
   photo_url?: string | null;
   classes: { name: string } | null;
   sections: { name: string } | null;
@@ -75,6 +80,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
   const [student, setStudent] = useState<StudentWithClassSection | null>(null);
   const [marks, setMarks] = useState<MarkWithRelations[]>([]);
+  const [examConfigs, setExamConfigs] = useState<ExamSubjectConfig[]>([]);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [selectedCohortKey, setSelectedCohortKey] = useState<string>("");
@@ -89,7 +95,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         const [{ data: st }, sData, gData] = await Promise.all([
           supabase
             .from("students")
-            .select("id, student_id, name, roll, father_name, mother_name, photo_url, classes(name), sections(name)")
+            .select("id, student_id, name, roll, father_name, mother_name, date_of_birth, group_name, photo_url, classes(name), sections(name)")
             .eq("id", resultId)
             .maybeSingle(),
           getCachedSchoolInfo(),
@@ -110,8 +116,22 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             .eq("student_id", resultId)
             .order("created_at", { ascending: false });
 
+          const markRows = (m || []) as unknown as MarkWithRelations[];
+          const uniqueExamIds = Array.from(
+            new Set(markRows.map((row) => row.exam_id).filter(Boolean))
+          );
+          let cfgRows: ExamSubjectConfig[] = [];
+          if (uniqueExamIds.length > 0) {
+            const { data: cfgs } = await supabase
+              .from("exam_subject_config")
+              .select("*")
+              .in("exam_id", uniqueExamIds);
+            cfgRows = (cfgs || []) as unknown as ExamSubjectConfig[];
+          }
+
           if (!cancelled) {
-            setMarks((m || []) as unknown as MarkWithRelations[]);
+            setMarks(markRows);
+            setExamConfigs(cfgRows);
           }
         }
       } finally {
@@ -191,10 +211,27 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     [gradingRules]
   );
 
+  const examConfigMap = useMemo(() => {
+    const map = new Map<string, ExamSubjectConfig>();
+    for (const cfg of examConfigs) {
+      map.set(`${cfg.exam_id}::${cfg.subject_id}`, cfg);
+    }
+    return map;
+  }, [examConfigs]);
+
   const computedSubjects = useMemo(() => {
     return filteredMarks.map((m) => {
-      const fullMarks = Number(m.subjects?.full_marks) || 100;
-      const passMarks = Number(m.subjects?.pass_marks) || Math.round(fullMarks * 0.33);
+      const cfg = examConfigMap.get(`${m.exam_id}::${m.subject_id}`) || null;
+      const effective = resolveEffectiveExamSubjectMarks({
+        subject: {
+          full_marks: Number(m.subjects?.full_marks) || 100,
+          pass_marks: Number(m.subjects?.pass_marks) || 33,
+        },
+        exam: m.exams ? { exam_type: m.exams.exam_type as "mct" | "semester" | "final" } : null,
+        examConfig: cfg,
+      });
+      const fullMarks = effective.fullMarks;
+      const passMarks = effective.passMarks;
       const obtainedMarks = Number(m.total) || 0;
       const gradeRes = calculateSubjectGrade(obtainedMarks, fullMarks, activeRules);
       const isPassed = gradeRes.isPass && obtainedMarks >= passMarks;
@@ -215,7 +252,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         percentage: gradeRes.percentage,
       };
     });
-  }, [filteredMarks, activeRules]);
+  }, [filteredMarks, examConfigMap, activeRules]);
 
   if (loading) {
     return <div className="py-16 text-center text-muted-foreground">Loading marksheet...</div>;
@@ -286,8 +323,10 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         rollNumber: student.roll || "—",
         className: student.classes?.name || "—",
         sectionName: student.sections?.name || null,
+        groupName: student.group_name || null,
         fatherName: student.father_name || null,
         motherName: student.mother_name || null,
+        dateOfBirth: student.date_of_birth || null,
         photoUrl: student.photo_url || null,
         sessionYear,
         examName,
@@ -321,13 +360,6 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
   return (
     <div className="space-y-6 w-full max-w-full min-w-0">
-      <Breadcrumbs
-        items={[
-          { label: "Results", href: "/results" },
-          { label: `Marksheet: ${student.name}` },
-        ]}
-      />
-
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Official Academic Transcript</h1>

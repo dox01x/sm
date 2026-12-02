@@ -129,24 +129,30 @@ export async function GET(request: Request) {
 
     if (studentIds.length === 0) return NextResponse.json({ success: true, data: [] });
 
-    // 3. Fetch detailed payments in chunked .in() batches of 200 with pagination inside each chunk
+    // 3. Fetch detailed payments in parallel chunked .in() batches of 200 with pagination inside each chunk
     const paymentsByStudent = new Map<string, PaymentRecord[]>();
+    const idChunks: string[][] = [];
     for (let i = 0; i < studentIds.length; i += STUDENT_ID_CHUNK_SIZE) {
-      const idChunk = studentIds.slice(i, i + STUDENT_ID_CHUNK_SIZE);
-      const { data: chunkPayments, error: payErr } = await fetchAllPages<PaymentRecord>((from, to) =>
-        supabase
-          .from('tuition_payments')
-          .select('*')
-          .in('student_id', idChunk)
-          .eq('year', y)
-          .order('id', { ascending: true })
-          .range(from, to) as unknown as PromiseLike<{
-            data: PaymentRecord[] | null;
-            error: PostgrestError | null;
-          }>
-      );
+      idChunks.push(studentIds.slice(i, i + STUDENT_ID_CHUNK_SIZE));
+    }
+    const chunkResults = await Promise.all(
+      idChunks.map((idChunk) =>
+        fetchAllPages<PaymentRecord>((from, to) =>
+          supabase
+            .from('tuition_payments')
+            .select('*')
+            .in('student_id', idChunk)
+            .eq('year', y)
+            .order('id', { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{
+              data: PaymentRecord[] | null;
+              error: PostgrestError | null;
+            }>
+        )
+      )
+    );
+    for (const { data: chunkPayments, error: payErr } of chunkResults) {
       if (payErr) throw payErr;
-
       for (const p of chunkPayments || []) {
         if (!p.student_id) continue;
         const list = paymentsByStudent.get(p.student_id) || [];

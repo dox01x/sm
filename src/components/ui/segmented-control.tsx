@@ -1,10 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useId } from "react";
-import { m, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { SPRING_SNAPPY } from "@/components/motion/tokens";
 
 export interface SegmentedOption<T extends string = string> {
   value: T;
@@ -34,8 +31,6 @@ export function SegmentedControl<T extends string = string>({
   size = "md",
   className,
 }: SegmentedControlProps<T>) {
-  const layoutGroupId = useId();
-  const prefersReducedMotion = useReducedMotion();
   const buttonRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
   const activeIndex = Math.max(
@@ -92,28 +87,14 @@ export function SegmentedControl<T extends string = string>({
                 ? "min-h-[32px] px-2.5 py-1 text-xs"
                 : "min-h-[36px] px-3.5 py-1.5 text-xs sm:text-[13px]",
               isSelected
-                ? "text-foreground"
-                : "text-text-secondary hover:text-foreground"
+                ? "bg-card text-foreground border border-border/70 shadow-xs"
+                : "border border-transparent text-text-secondary hover:text-foreground"
             )}
           >
-            {isSelected &&
-              (prefersReducedMotion ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-md bg-card border border-border/70 shadow-xs"
-                />
-              ) : (
-                <m.span
-                  layoutId={`segmented-pill-${layoutGroupId}`}
-                  transition={SPRING_SNAPPY}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-md bg-card border border-border/70 shadow-xs"
-                />
-              ))}
             {opt.icon && (
-              <span className="relative z-10 shrink-0">{opt.icon}</span>
+              <span className="shrink-0">{opt.icon}</span>
             )}
-            <span className="relative z-10 whitespace-nowrap">{opt.label}</span>
+            <span className="whitespace-nowrap">{opt.label}</span>
           </button>
         );
       })}

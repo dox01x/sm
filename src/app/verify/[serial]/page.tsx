@@ -35,7 +35,7 @@ interface VerificationPayload {
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   TC: "Transfer Certificate (TC)",
   TESTIMONIAL: "Official Testimonial",
-  MERIT: "Honor / Merit Certificate",
+  MERIT: "Merit Certificate",
   CHARACTER: "Character Certificate",
   ADMIT: "Examination Admit Card",
   tuition_receipt: "Tuition Fee Payment Receipt",
@@ -263,7 +263,7 @@ export default async function VerifyDocumentPage({
               <dl className="divide-y divide-border text-sm">
                 <div className="py-3 flex items-center justify-between gap-4 first:pt-0">
                   <dt className="text-xs font-medium text-text-muted uppercase tracking-wide">
-                    Serial / Reference No.
+                    Serial No.
                   </dt>
                   <dd className="font-mono font-semibold text-foreground tabular-nums text-right break-all">
                     {result?.serial_number || decodedSerial || "—"}

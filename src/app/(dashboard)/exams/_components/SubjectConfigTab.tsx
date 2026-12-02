@@ -532,7 +532,7 @@ export function SubjectConfigTab({
 
             setOriginalEdits(JSON.parse(JSON.stringify(configEdits)));
             toast.success(
-                isSilent ? "Configuration saved" : "Subject configuration successfully saved!"
+                isSilent ? "Configuration saved" : "Subject configuration saved."
             );
             onRefresh();
         } catch (err: unknown) {
@@ -615,7 +615,7 @@ export function SubjectConfigTab({
 
                     {isDirty && (
                         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] border border-[var(--warning-border)] text-xs font-semibold self-end mb-0.5 animate-in fade-in">
-                            <AlertCircle size={14} className="animate-pulse" />
+                            <AlertCircle size={14} />
                             <span>Unsaved changes</span>
                         </div>
                     )}
@@ -829,7 +829,7 @@ export function SubjectConfigTab({
                                 {availableGroups.length > 0 && (
                                     <Select value={groupFilter} onValueChange={setGroupFilter}>
                                         <SelectTrigger className="h-10 sm:h-8 w-full sm:w-[130px] text-xs bg-background border-border/80 font-medium">
-                                            <SelectValue placeholder="Stream/Group" />
+                                            <SelectValue placeholder="Group" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="all" className="text-xs">All Groups</SelectItem>
@@ -865,7 +865,7 @@ export function SubjectConfigTab({
                                             <TableRow className="bg-muted/30 hover:bg-muted/30">
                                                 <TableHead className="w-12 text-center ">#</TableHead>
                                                 <TableHead>Subject Name</TableHead>
-                                                <TableHead className="text-center ">Stream / Type</TableHead>
+                                                <TableHead className="text-center ">Group</TableHead>
                                                 <TableHead className="text-center ">Class Default</TableHead>
                                                 <TableHead className="text-center w-36 ">
                                                     Full Marks
@@ -901,7 +901,12 @@ export function SubjectConfigTab({
                                                             <div className="space-y-0.5">
                                                                 <span className="font-bold text-xs text-foreground">{sub.name}</span>
                                                                 <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                                                                    <span>Pass: {sub.pass_marks}</span>
+                                                                    <span>
+                                                                        Pass:{" "}
+                                                                        {fm > 0 && sub.full_marks > 0 && Math.abs(fm - sub.full_marks) >= 0.01
+                                                                            ? Math.round(fm * ((sub.pass_marks || sub.full_marks * 0.33) / sub.full_marks) * 100) / 100
+                                                                            : sub.pass_marks}
+                                                                    </span>
                                                                     {sub.has_mcq && <span>• MCQ</span>}
                                                                     {sub.has_practical && <span>• PRAC</span>}
                                                                 </div>

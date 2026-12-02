@@ -80,10 +80,12 @@ const BDT_DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1] as const;
 export default function DailyClosingPage() {
   const [date, setDate] = useState(() => getDhakaDateString());
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [data, setData] = useState<DailyClosingData | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
   const [denomCounts, setDenomCounts] = useState<Record<number, number>>({});
   const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadData = useCallback(async (targetDate: string) => {
     if (!targetDate) {
@@ -94,24 +96,48 @@ export default function DailyClosingPage() {
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const reqId = ++requestIdRef.current;
+
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 25000);
 
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch(`/api/finance/daily-closing?date=${encodeURIComponent(targetDate)}`, {
         signal: controller.signal,
+        cache: 'no-store',
       });
-      const result: DailyClosingApiResponse = await res.json();
-      if (controller.signal.aborted) return;
-      if (result.success && result.data) {
+      let result: DailyClosingApiResponse = {};
+      try {
+        result = (await res.json()) as DailyClosingApiResponse;
+      } catch {
+        result = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (reqId !== requestIdRef.current) return;
+      if (res.ok && result.success && result.data) {
         setData(result.data);
       } else {
-        toast.error(result.error || "Failed to load data");
+        const message = result.error || `Failed to load daily closing data (${res.status})`;
+        setLoadError(message);
+        setData(null);
+        toast.error(message);
       }
     } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      toast.error("An error occurred");
+      if (reqId !== requestIdRef.current) return;
+      if (err instanceof DOMException && err.name === 'AbortError' && !timedOut) return;
+      const message = timedOut
+        ? "Request timed out while loading daily closing statement. Please retry."
+        : "Unable to load daily closing data. Please check your connection and try again.";
+      setLoadError(message);
+      setData(null);
+      toast.error(message);
     } finally {
-      if (!controller.signal.aborted) {
+      clearTimeout(timeoutId);
+      if (reqId === requestIdRef.current) {
         setLoading(false);
       }
     }
@@ -155,7 +181,9 @@ export default function DailyClosingPage() {
 
     return () => {
       cancelled = true;
+      requestIdRef.current += 1;
       abortControllerRef.current?.abort();
+      setLoading(false);
     };
   }, [loadData]);
 
@@ -240,6 +268,29 @@ export default function DailyClosingPage() {
         <div className="flex justify-center py-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
       )}
 
+      {!loading && loadError && (
+        <Card className="bg-card rounded-lg border border-border shadow-none">
+          <CardContent className="py-14 text-center space-y-3">
+            <CalendarDays size={36} strokeWidth={1.5} className="mx-auto text-destructive/70" />
+            <div>
+              <p className="font-semibold text-foreground">Could not load daily cash closing</p>
+              <p className="text-xs text-muted-foreground mt-1">{loadError}</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadData(date)}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {!loading && !loadError && !data && (
+        <div className="text-center py-16 text-muted-foreground bg-muted/30 rounded-lg border border-border">
+          <CalendarDays size={40} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
+          <p className="font-semibold text-foreground">No closing statement loaded</p>
+          <p className="text-xs mt-1 text-muted-foreground">Select a date and click Refresh to load daily financial activity.</p>
+        </div>
+      )}
+
       {!loading && data && (
         <div className="space-y-6">
           {/* Date Header */}
@@ -261,7 +312,7 @@ export default function DailyClosingPage() {
                 </div>
                 <div className="kpi-value text-2xl font-bold tracking-tight text-foreground tabular-nums">{formatCurrency(data.tuition_collected)}</div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Total Collection</p>
-                <p className="text-xs text-muted-foreground/70 mt-0.5">{data.tuition_count} receipt(s) today</p>
+                <p className="text-xs text-muted-foreground/70 mt-0.5">{data.tuition_count} {data.tuition_count === 1 ? "receipt" : "receipts"} today</p>
               </CardContent>
             </Card>
 

@@ -81,7 +81,7 @@ import {
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
-import { calculateSubjectGrade, getGradeFromGpa } from "@/lib/academic-calculator";
+import { calculateSubjectGrade, getGradeFromGpa, resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import type { PrintReportMeta } from "@/lib/results-report-template";
 import {
   computeComprehensiveAnalytics,
@@ -592,21 +592,28 @@ export default function ResultsReportsPage() {
 
       // 4. Calculate stats for each subject
       const calculatedStats: SubjectFailureStat[] = subjects.map((subj) => {
-        const fullMarks = Number(subj.full_marks) || 100;
-        const failedStudents: FailedStudentRecord[] = [];
-        let sumMarks = 0;
-        let highest = 0;
-        let lowest = fullMarks;
-        let appearedCount = 0;
-
         const mC = isCombined && pairedMctExam
           ? examSubjectConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
           : null;
         const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
         const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
         const hasMctConfig = Boolean(mC);
+        const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
+        const effectiveConfig = resolveEffectiveExamSubjectMarks({
+          subject: subj,
+          exam: selectedExamObj,
+          examConfig: sC,
+          pairedMctConfig: mC,
+          isCombinedWithMct: isCombinedSubj,
+        });
+        const fullMarks = effectiveConfig.fullMarks;
         const mctW = mC?.weight_percent ?? 100;
-        const semW = sC?.weight_percent ?? 100;
+        const semW = effectiveConfig.weightPercent;
+        const failedStudents: FailedStudentRecord[] = [];
+        let sumMarks = 0;
+        let highest = 0;
+        let lowest = fullMarks;
+        let appearedCount = 0;
 
         // Evaluate all assessed students for whom this subject is applicable
         assessedStudents.forEach((student) => {
@@ -624,7 +631,7 @@ export default function ResultsReportsPage() {
           let mctO: number | undefined = undefined;
           let semO: number | undefined = undefined;
 
-          if (isCombined && (hasMctConfig || hasMctMarks)) {
+          if (isCombinedSubj) {
             mctO = Number(mM?.total ?? 0);
             semO = Number(sM?.total ?? 0);
             wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
@@ -741,9 +748,6 @@ export default function ResultsReportsPage() {
         let semSum = 0;
 
         applicableSubjects.forEach((subj) => {
-          const fullMarks = Number(subj.full_marks) || 100;
-          totalFull += fullMarks;
-
           const sM = semMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id);
           const mM = isCombined ? mctMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id) : undefined;
 
@@ -753,14 +757,24 @@ export default function ResultsReportsPage() {
           const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
           const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
           const hasMctConfig = Boolean(mC);
+          const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
+          const effectiveConfig = resolveEffectiveExamSubjectMarks({
+            subject: subj,
+            exam: selectedExamObj,
+            examConfig: sC,
+            pairedMctConfig: mC,
+            isCombinedWithMct: isCombinedSubj,
+          });
+          const fullMarks = effectiveConfig.fullMarks;
+          totalFull += fullMarks;
           const mctW = mC?.weight_percent ?? 100;
-          const semW = sC?.weight_percent ?? 100;
+          const semW = effectiveConfig.weightPercent;
 
           let wO = 0;
           let mctO = 0;
           let semO = 0;
 
-          if (isCombined && (hasMctConfig || hasMctMarks)) {
+          if (isCombinedSubj) {
             mctO = Number(mM?.total ?? 0);
             semO = Number(sM?.total ?? 0);
             mctSum += mctO;
@@ -894,9 +908,6 @@ export default function ResultsReportsPage() {
         const studentSubResults: StudentEvaluatedRecord["subjectResults"] = [];
 
         applicableSubjects.forEach((subj) => {
-          const fullMarks = Number(subj.full_marks) || 100;
-          totalFull += fullMarks;
-
           const sM = semMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id);
           const mM = isCombined ? mctMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id) : undefined;
 
@@ -906,11 +917,21 @@ export default function ResultsReportsPage() {
           const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
           const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
           const hasMctConfig = Boolean(mC);
+          const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
+          const effectiveConfig = resolveEffectiveExamSubjectMarks({
+            subject: subj,
+            exam: selectedExamObj,
+            examConfig: sC,
+            pairedMctConfig: mC,
+            isCombinedWithMct: isCombinedSubj,
+          });
+          const fullMarks = effectiveConfig.fullMarks;
+          totalFull += fullMarks;
           const mctW = mC?.weight_percent ?? 100;
-          const semW = sC?.weight_percent ?? 100;
+          const semW = effectiveConfig.weightPercent;
 
           let wO = 0;
-          if (isCombined && (hasMctConfig || hasMctMarks)) {
+          if (isCombinedSubj) {
             const mctO = Number(mM?.total ?? 0);
             const semO = Number(sM?.total ?? 0);
             wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
@@ -945,7 +966,7 @@ export default function ResultsReportsPage() {
             isOptional: Boolean(subj.is_optional),
             marksObtained: wO,
             fullMarks,
-            passMarks: Number(subj.pass_marks) || Math.round(fullMarks * 0.33),
+            passMarks: effectiveConfig.passMarks,
             percentage: gradeRes.percentage,
             grade: gradeRes.grade,
             gradePoint: gradeRes.gradePoint,
@@ -1440,9 +1461,8 @@ export default function ResultsReportsPage() {
         const failedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
         const subResults: StudentEvaluatedRecord["subjectResults"] = [];
 
+        const compExamObj = exams.find((e) => e.id === comparativeExamId) || null;
         applicableSubjects.forEach((subj) => {
-          const fullMarks = Number(subj.full_marks) || 100;
-          totalFull += fullMarks;
           const sM = compSemMarks.find((m) => m.student_id === st.studentId && m.subject_id === subj.id);
           const mM = isCompCombined
             ? compMctMarks.find((m) => m.student_id === st.studentId && m.subject_id === subj.id)
@@ -1455,11 +1475,21 @@ export default function ResultsReportsPage() {
           const sC = examSubjectConfigs.find((c) => c.exam_id === comparativeExamId && c.subject_id === subj.id);
           const hasMctMarks = isCompCombined && compMctMarks.some((m) => m.subject_id === subj.id);
           const hasMctConfig = Boolean(mC);
+          const isCompCombinedSubj = Boolean(isCompCombined && (hasMctConfig || hasMctMarks));
+          const effectiveConfig = resolveEffectiveExamSubjectMarks({
+            subject: subj,
+            exam: compExamObj,
+            examConfig: sC,
+            pairedMctConfig: mC,
+            isCombinedWithMct: isCompCombinedSubj,
+          });
+          const fullMarks = effectiveConfig.fullMarks;
+          totalFull += fullMarks;
           const mctW = mC?.weight_percent ?? 100;
-          const semW = sC?.weight_percent ?? 100;
+          const semW = effectiveConfig.weightPercent;
 
           let wO = 0;
-          if (isCompCombined && (hasMctConfig || hasMctMarks)) {
+          if (isCompCombinedSubj) {
             const mctO = Number(mM?.total ?? 0);
             const semO = Number(sM?.total ?? 0);
             wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
@@ -1491,7 +1521,7 @@ export default function ResultsReportsPage() {
             isOptional: Boolean(subj.is_optional),
             marksObtained: wO,
             fullMarks,
-            passMarks: Number(subj.pass_marks) || Math.round(fullMarks * 0.33),
+            passMarks: effectiveConfig.passMarks,
             percentage: gradeRes.percentage,
             grade: gradeRes.grade,
             gradePoint: gradeRes.gradePoint,
@@ -1939,7 +1969,7 @@ export default function ResultsReportsPage() {
           {/* Main Analytical Views Tabs */}
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-6">
             <div className="w-full overflow-x-auto no-scrollbar">
-              <TabsList className="w-max justify-start">
+              <TabsList className="w-full flex flex-wrap h-auto justify-start gap-1">
                 <TabsTrigger value="subjects" className="gap-2">
                   <BookOpen className="h-4 w-4" strokeWidth={1.5} />
                   Subject Difficulty ({subjectStats.length})
@@ -1962,7 +1992,7 @@ export default function ResultsReportsPage() {
                 </TabsTrigger>
                 <TabsTrigger value="component" className="gap-2">
                   <Layers className="h-4 w-4" strokeWidth={1.5} />
-                  Component Gap (CQ/MCQ)
+                  Component Gap
                 </TabsTrigger>
                 <TabsTrigger value="merit" className="gap-2">
                   <Award className="h-4 w-4" strokeWidth={1.5} />
@@ -2006,19 +2036,19 @@ export default function ResultsReportsPage() {
                 </CardHeader>
 
                 <CardContent className="p-0">
-                  <div className="overflow-x-auto">
-                    <Table>
+                  <div className="overflow-x-auto max-w-full">
+                    <Table containerClassName="border-0 rounded-none overflow-x-auto">
                       <TableHeader>
                         <TableRow className="bg-muted/30">
-                          <TableHead className="w-14 text-center ">Rank</TableHead>
-                          <TableHead className="min-w-[180px]">Subject Details</TableHead>
-                          <TableHead className="text-center w-24">Appeared</TableHead>
-                          <TableHead className="text-center w-24">Passed</TableHead>
-                          <TableHead className="text-center w-24">Failed</TableHead>
-                          <TableHead className="min-w-[160px]">Pass vs Fail Distribution</TableHead>
-                          <TableHead className="text-center w-28">Failure Rate</TableHead>
-                          <TableHead className="text-center w-24">Avg Score</TableHead>
-                          <TableHead className="text-center w-36">Action</TableHead>
+                          <TableHead className="w-14 text-center whitespace-nowrap">Rank</TableHead>
+                          <TableHead className="min-w-[180px] whitespace-nowrap">Subject Details</TableHead>
+                          <TableHead className="text-center w-24 whitespace-nowrap">Appeared</TableHead>
+                          <TableHead className="text-center w-24 whitespace-nowrap">Passed</TableHead>
+                          <TableHead className="text-center w-24 whitespace-nowrap">Failed</TableHead>
+                          <TableHead className="min-w-[160px] whitespace-nowrap">Pass vs Fail Distribution</TableHead>
+                          <TableHead className="text-center w-28 whitespace-nowrap">Failure Rate</TableHead>
+                          <TableHead className="text-center w-24 whitespace-nowrap">Avg Score</TableHead>
+                          <TableHead className="text-center w-36 whitespace-nowrap sticky right-0 z-10 bg-muted shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">Action</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -2119,15 +2149,15 @@ export default function ResultsReportsPage() {
                                   {stat.averageMarks}
                                 </TableCell>
 
-                                <TableCell className="text-center">
+                                <TableCell className="text-center whitespace-nowrap sticky right-0 z-10 bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
                                   {stat.failedCount > 0 ? (
                                     <Button variant="outline" size="sm" onClick={() => setInspectingSubject(stat)}
-                                      className="h-7 text-xs px-2.5 rounded-lg border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                      className="h-7 text-xs px-2.5 rounded-lg whitespace-nowrap border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                                     >
                                       Failed Students ({stat.failedCount})
                                     </Button>
                                   ) : (
-                                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium whitespace-nowrap">
                                       Zero Failures
                                     </span>
                                   )}
@@ -2330,7 +2360,7 @@ export default function ResultsReportsPage() {
                                     ))}
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium italic">
+                                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
                                     Passed all assessed subjects
                                   </span>
                                 )}
@@ -2432,7 +2462,7 @@ export default function ResultsReportsPage() {
               ) : null}
             </TabsContent>
 
-            {/* TAB 6: COMPONENT-WISE GAP (THEORY / MCQ / PRACTICAL) */}
+            {/* TAB 6: COMPONENT-WISE GAP (COMPONENTS) */}
             <TabsContent value="component" className="space-y-4">
               {comprehensiveAnalytics ? (
                 <ComponentGapTab componentGap={comprehensiveAnalytics.componentGap} />

@@ -12,7 +12,7 @@ import {
     filterDisplayClasses,
     deduplicateGradingRules,
 } from "@/lib/class-normalization";
-import { printHtml } from "@/lib/print-utils";
+import { printHtmlDirectly } from "@/lib/print-utils";
 import {
     type SchoolInfo as PrintSchoolInfo,
     type MarksheetPrintData,
@@ -36,12 +36,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BarChart as ChartBar, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone, Sparkles, GraduationCap } from "lucide-react";
+import { BarChart as ChartBar, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone, Calculator, GraduationCap } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle, DialogClose } from "@/components/ui/dialog";
+import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import {
     calculateSubjectGrade,
+    resolveEffectiveExamSubjectMarks,
     calculateStudentSemesterSummary,
     calculateBoardStandardSemesterSummary,
     DEFAULT_BOARD_SUBJECT_PAIRS,
@@ -73,6 +75,12 @@ export default function ResultsPage() {
     const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
     const [generated, setGenerated] = useState(false);
     const [reportStudent, setReportStudent] = useState<StudentRankedResult | null>(null);
+    const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string; landscape?: boolean }>({
+        open: false,
+        title: "",
+        html: "",
+        landscape: false,
+    });
     const [currentClassSubjects, setCurrentClassSubjects] = useState<Subject[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedAcademicYear, setSelectedAcademicYear] = useState(new Date().getFullYear().toString());
@@ -230,28 +238,43 @@ export default function ResultsPage() {
         return isBoardStandardForExam(selectedExam);
     }, [selectedExam, isBoardStandardForExam]);
 
-    const fetchMarksForStudents = useCallback(
-        async (targetExamId: string, studentIds: string[], yearFilter: string | null): Promise<Mark[]> => {
-            if (studentIds.length === 0) return [];
-            const allMarks: Mark[] = [];
+    const examConfigMap = useMemo(() => {
+        const map = new Map<string, ExamSubjectConfig>();
+        for (const cfg of examSubjectConfigs) {
+            map.set(`${cfg.exam_id}:${cfg.subject_id}`, cfg);
+        }
+        return map;
+    }, [examSubjectConfigs]);
+
+    const fetchMarksForExams = useCallback(
+        async (targetExamIds: string[], studentIds: string[], yearFilter: string | null): Promise<Mark[]> => {
+            if (targetExamIds.length === 0 || studentIds.length === 0) return [];
+            const idChunks: string[][] = [];
             for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
-                const idChunk = studentIds.slice(i, i + STUDENT_CHUNK_SIZE);
-                const { data, error } = await fetchAllPages<Mark>((from, to) => {
-                    let q = supabase
-                        .from("marks")
-                        .select(MARK_COLUMNS)
-                        .eq("exam_id", targetExamId)
-                        .in("student_id", idChunk)
-                        .order("id", { ascending: true })
-                        .range(from, to);
-                    if (yearFilter && yearFilter !== "all") {
-                        q = q.eq("academic_year", yearFilter);
-                    }
-                    return q as unknown as PromiseLike<{
-                        data: Mark[] | null;
-                        error: PostgrestError | null;
-                    }>;
-                });
+                idChunks.push(studentIds.slice(i, i + STUDENT_CHUNK_SIZE));
+            }
+            const chunkResults = await Promise.all(
+                idChunks.map((idChunk) =>
+                    fetchAllPages<Mark>((from, to) => {
+                        let q = supabase
+                            .from("marks")
+                            .select(MARK_COLUMNS)
+                            .in("exam_id", targetExamIds)
+                            .in("student_id", idChunk)
+                            .order("id", { ascending: true })
+                            .range(from, to);
+                        if (yearFilter && yearFilter !== "all") {
+                            q = q.eq("academic_year", yearFilter);
+                        }
+                        return q as unknown as PromiseLike<{
+                            data: Mark[] | null;
+                            error: PostgrestError | null;
+                        }>;
+                    })
+                )
+            );
+            const allMarks: Mark[] = [];
+            for (const { data, error } of chunkResults) {
                 if (error) throw error;
                 if (data) allMarks.push(...data);
             }
@@ -269,7 +292,8 @@ export default function ResultsPage() {
             examId: string,
             students: Student[],
             subjects: Subject[],
-            academicYearOverride?: string | null
+            academicYearOverride?: string | null,
+            prefetchedMarksByExam?: Map<string, Mark[]>
         ): Promise<StudentRankedResult[]> => {
             const exam = exams.find((e) => e.id === examId);
             if (!exam) return [];
@@ -277,12 +301,19 @@ export default function ResultsPage() {
                 academicYearOverride !== undefined ? academicYearOverride : selectedAcademicYear;
             const studentIds = students.map((s) => s.id);
             const pairedMct = exam.exam_type === "semester" ? exams.find((e) => e.exam_type === "mct" && e.term === exam.term) : null;
-            const [directMarks, mctMarks] = await Promise.all([
-                fetchMarksForStudents(examId, studentIds, yearFilter),
-                pairedMct
-                    ? fetchMarksForStudents(pairedMct.id, studentIds, yearFilter)
-                    : Promise.resolve([] as Mark[]),
-            ]);
+
+            let directMarks: Mark[];
+            let mctMarks: Mark[];
+            if (prefetchedMarksByExam) {
+                directMarks = prefetchedMarksByExam.get(examId) || [];
+                mctMarks = pairedMct ? prefetchedMarksByExam.get(pairedMct.id) || [] : [];
+            } else {
+                const examIds = pairedMct ? [examId, pairedMct.id] : [examId];
+                const fetched = await fetchMarksForExams(examIds, studentIds, yearFilter);
+                directMarks = fetched.filter((m) => m.exam_id === examId);
+                mctMarks = pairedMct ? fetched.filter((m) => m.exam_id === pairedMct.id) : [];
+            }
+
             const resolvedMarkYear =
                 yearFilter && yearFilter !== "all"
                     ? yearFilter
@@ -291,6 +322,20 @@ export default function ResultsPage() {
                       schoolInfo?.current_academic_year ||
                       String(new Date().getFullYear());
 
+            // Pre-index marks into Maps for O(1) lookup (eliminates O(S * Sub * M) inner scans)
+            const directMarkMap = new Map<string, Mark>();
+            for (const m of directMarks) {
+                const key = `${m.student_id}:${m.subject_id}`;
+                if (!directMarkMap.has(key)) directMarkMap.set(key, m);
+            }
+            const mctMarkMap = new Map<string, Mark>();
+            const mctSubjectSet = new Set<string>();
+            for (const m of mctMarks) {
+                const key = `${m.student_id}:${m.subject_id}`;
+                if (!mctMarkMap.has(key)) mctMarkMap.set(key, m);
+                mctSubjectSet.add(m.subject_id);
+            }
+
             return students.map((student) => {
                 const studentGroup = student.group_name || "None";
                 const applicableSubjects = subjects.filter(
@@ -298,55 +343,54 @@ export default function ResultsPage() {
                 );
 
                 const subjectResults: StudentSubjectCalculation[] = applicableSubjects.map((subject) => {
+                    const mC = pairedMct ? examConfigMap.get(`${pairedMct.id}:${subject.id}`) : undefined;
+                    const sC = examConfigMap.get(`${examId}:${subject.id}`);
+                    const hasMctMarks = Boolean(pairedMct && mctSubjectSet.has(subject.id));
+                    const hasMctConfig = Boolean(mC);
+                    const isCombinedWithMct = Boolean(pairedMct && (hasMctConfig || hasMctMarks));
+
+                    const effectiveConfig = resolveEffectiveExamSubjectMarks({
+                        subject,
+                        exam,
+                        examConfig: sC,
+                        pairedMctConfig: mC,
+                        isCombinedWithMct,
+                    });
+                    const wF = effectiveConfig.fullMarks;
+
                     let wO = 0;
-                    const wF = subject.full_marks;
                     let mark: Mark | null = null;
                     let mctO: number | undefined = undefined;
                     let semO: number | undefined = undefined;
 
-                    if (pairedMct) {
-                        const mC = examSubjectConfigs.find((c) => c.exam_id === pairedMct.id && c.subject_id === subject.id);
-                        const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
-                        const hasMctMarks = mctMarks.some((m) => m.subject_id === subject.id);
-                        const hasMctConfig = !!mC;
-
-                        if (hasMctConfig || hasMctMarks) {
-                            const mM = mctMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id);
-                            const sM = directMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id);
-                            mctO = mM?.total ?? 0;
-                            semO = sM?.total ?? 0;
-                            const mctW = mC?.weight_percent ?? 100;
-                            const semW = sC?.weight_percent ?? 100;
-                            wO = ((mctO ?? 0) * (mctW / 100)) + ((semO ?? 0) * (semW / 100));
-                            mark = {
-                                id: "",
-                                student_id: student.id,
-                                subject_id: subject.id,
-                                exam_id: examId,
-                                academic_year: resolvedMarkYear,
-                                theory: null,
-                                mcq: null,
-                                practical: null,
-                                total: wO,
-                                created_at: "",
-                            };
-                        } else {
-                            const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
-                            const semW = sC?.weight_percent ?? 100;
-                            mark = directMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
-                            semO = mark?.total ?? 0;
-                            wO = (semO ?? 0) * (semW / 100);
-                        }
-                    } else {
-                        const sC = examSubjectConfigs.find((c) => c.exam_id === examId && c.subject_id === subject.id);
+                    if (isCombinedWithMct) {
+                        const mM = mctMarkMap.get(`${student.id}:${subject.id}`);
+                        const sM = directMarkMap.get(`${student.id}:${subject.id}`);
+                        mctO = mM?.total ?? 0;
+                        semO = sM?.total ?? 0;
+                        const mctW = mC?.weight_percent ?? 100;
                         const semW = sC?.weight_percent ?? 100;
-                        mark = directMarks.find((m) => m.student_id === student.id && m.subject_id === subject.id) || null;
+                        wO = ((mctO ?? 0) * (mctW / 100)) + ((semO ?? 0) * (semW / 100));
+                        mark = {
+                            id: "",
+                            student_id: student.id,
+                            subject_id: subject.id,
+                            exam_id: examId,
+                            academic_year: resolvedMarkYear,
+                            theory: null,
+                            mcq: null,
+                            practical: null,
+                            total: wO,
+                            created_at: "",
+                        };
+                    } else {
+                        mark = directMarkMap.get(`${student.id}:${subject.id}`) || null;
                         semO = mark?.total ?? 0;
-                        wO = (semO ?? 0) * (semW / 100);
+                        wO = (semO ?? 0) * (effectiveConfig.weightPercent / 100);
                     }
 
                     wO = Math.round(wO * 100 + 0.0001) / 100;
-                    const gradeInfo = calculateSubjectGrade(wO, subject.full_marks, gradingRules);
+                    const gradeInfo = calculateSubjectGrade(wO, wF, gradingRules);
                     return {
                         subject,
                         mark,
@@ -367,7 +411,7 @@ export default function ResultsPage() {
                 return calculateStudentSemesterSummary(student, subjectResults, applicableSubjects);
             });
         },
-        [exams, fetchMarksForStudents, examSubjectConfigs, selectedAcademicYear, gradingRules, isBoardStandardForExam, schoolInfo]
+        [exams, fetchMarksForExams, examConfigMap, selectedAcademicYear, gradingRules, isBoardStandardForExam, schoolInfo]
     );
 
     // ── Generate Final (Annual) Result ──
@@ -376,7 +420,8 @@ export default function ResultsPage() {
             students: Student[],
             subjects: Subject[],
             academicYearOverride?: string | null,
-            persistAcademicYear?: string
+            persistAcademicYear?: string,
+            prefetchedMarksByExam?: Map<string, Mark[]>
         ): Promise<StudentRankedResult[]> => {
             const semExams = exams.filter((e) => e.exam_type === "semester");
             if (semExams.length === 0) {
@@ -384,9 +429,24 @@ export default function ResultsPage() {
                 return [];
             }
 
+            let marksMap = prefetchedMarksByExam;
+            if (!marksMap) {
+                const yearFilter = academicYearOverride !== undefined ? academicYearOverride : selectedAcademicYear;
+                const allExamIds = exams
+                    .filter((e) => e.exam_type === "semester" || e.exam_type === "mct")
+                    .map((e) => e.id);
+                const fetched = await fetchMarksForExams(allExamIds, students.map((s) => s.id), yearFilter);
+                marksMap = new Map<string, Mark[]>();
+                for (const m of fetched) {
+                    const list = marksMap.get(m.exam_id);
+                    if (list) list.push(m);
+                    else marksMap.set(m.exam_id, [m]);
+                }
+            }
+
             const semResultsArr = await Promise.all(
                 semExams.map((sem) =>
-                    generateSemesterResult(sem.id, students, subjects, academicYearOverride)
+                    generateSemesterResult(sem.id, students, subjects, academicYearOverride, marksMap)
                 )
             );
 
@@ -434,7 +494,7 @@ export default function ResultsPage() {
                 return calculateStudentFinalSummary(student, applicableSubjects, studentSemMap, SEMESTER_WEIGHTS);
             });
         },
-        [exams, generateSemesterResult, selectedAcademicYear, schoolInfo, supabase]
+        [exams, fetchMarksForExams, generateSemesterResult, selectedAcademicYear, schoolInfo, supabase]
     );
 
     const handleGenerate = async (silent = false) => {
@@ -443,12 +503,32 @@ export default function ResultsPage() {
         setProcessing(true);
 
         try {
-            const { data: subjectsData, error: subjectsErr } = await supabase
-                .from("subjects")
-                .select(SUBJECT_COLUMNS)
-                .eq("class_id", selectedClass)
-                .order("name");
+            // Batch-fetch subjects and active class students in parallel
+            const [{ data: subjectsData, error: subjectsErr }, { data: students, error: studentsErr }] = await Promise.all([
+                supabase
+                    .from("subjects")
+                    .select(SUBJECT_COLUMNS)
+                    .eq("class_id", selectedClass)
+                    .order("name"),
+                fetchAllPages<Student>((from, to) => {
+                    let studentQuery = supabase
+                        .from("students")
+                        .select(STUDENT_COLUMNS)
+                        .eq("class_id", selectedClass)
+                        .order("id", { ascending: true })
+                        .range(from, to);
+                    if (selectedSection && selectedSection !== "all") {
+                        studentQuery = studentQuery.eq("section_id", selectedSection);
+                    }
+                    return studentQuery as unknown as PromiseLike<{
+                        data: Student[] | null;
+                        error: PostgrestError | null;
+                    }>;
+                }),
+            ]);
             if (subjectsErr) throw subjectsErr;
+            if (studentsErr) throw studentsErr;
+
             const subjects = (subjectsData || []) as Subject[];
             if (!isFinal && !subjects.length) {
                 if (!silent) toast.error("No subjects found for this class");
@@ -457,23 +537,6 @@ export default function ResultsPage() {
                 setProcessing(false);
                 return;
             }
-
-            const { data: students, error: studentsErr } = await fetchAllPages<Student>((from, to) => {
-                let studentQuery = supabase
-                    .from("students")
-                    .select(STUDENT_COLUMNS)
-                    .eq("class_id", selectedClass)
-                    .order("id", { ascending: true })
-                    .range(from, to);
-                if (selectedSection && selectedSection !== "all") {
-                    studentQuery = studentQuery.eq("section_id", selectedSection);
-                }
-                return studentQuery as unknown as PromiseLike<{
-                    data: Student[] | null;
-                    error: PostgrestError | null;
-                }>;
-            });
-            if (studentsErr) throw studentsErr;
 
             let studentsToUse = (students || []).sort((a, b) => {
                 const na = parseInt(a.roll), nb = parseInt(b.roll);
@@ -558,85 +621,64 @@ export default function ResultsPage() {
             }
             setCurrentClassSubjects(subjects || []);
 
-            // Attendance tie-breaker data (chunked & paginated)
+            // Single-pass batch fetch: marks + attendance tie-breaker in parallel (no duplicate marks round-trips)
             const studentIds = studentsToUse.map((s) => s.id);
-            const attendanceData: Array<{ student_id: string; status: string }> = [];
-            for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
-                const idChunk = studentIds.slice(i, i + STUDENT_CHUNK_SIZE);
-                const { data: chunkAtt, error: attendanceError } = await fetchAllPages<{
-                    student_id: string;
-                    status: string;
-                }>((from, to) =>
-                    supabase
-                        .from("attendance_records")
-                        .select("id, student_id, status")
-                        .in("student_id", idChunk)
-                        .eq("status", "P")
-                        .order("id", { ascending: true })
-                        .range(from, to) as unknown as PromiseLike<{
-                        data: { student_id: string; status: string }[] | null;
-                        error: PostgrestError | null;
-                    }>
-                );
-                if (attendanceError) {
-                    toast.error("Failed to load attendance tie-breaker data. Results were not generated.");
-                    setProcessing(false);
-                    return;
-                }
-                if (chunkAtt) attendanceData.push(...chunkAtt);
-            }
-
-            const attendanceMap: Record<string, number> = {};
-            for (const att of attendanceData) {
-                attendanceMap[att.student_id] = (attendanceMap[att.student_id] || 0) + 1;
-            }
-
-            let studentResults: StudentRankedResult[];
             const defaultYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
-
-            // Validate marks existence with "All Sessions" support & defensive academic-year fallback
-            const currentStudentIds = studentsToUse.map((s) => s.id);
-            const examIdsToCheck = isFinal
-                ? exams.filter((e) => e.exam_type === "semester").map((e) => e.id)
+            const examIdsToFetch = isFinal
+                ? exams.filter((e) => e.exam_type === "semester" || e.exam_type === "mct").map((e) => e.id)
                 : [selectedExam, ...(pairedMctExam ? [pairedMctExam.id] : [])];
 
-            const fetchMarkAcademicYears = async (yearEq: string | null): Promise<string[]> => {
-                if (examIdsToCheck.length === 0 || currentStudentIds.length === 0) return [];
-                const years: string[] = [];
-                for (let i = 0; i < currentStudentIds.length; i += STUDENT_CHUNK_SIZE) {
-                    const idChunk = currentStudentIds.slice(i, i + STUDENT_CHUNK_SIZE);
-                    const { data, error } = await fetchAllPages<{ academic_year: string }>((from, to) => {
-                        let q = supabase
-                            .from("marks")
-                            .select("academic_year")
-                            .in("exam_id", examIdsToCheck)
-                            .in("student_id", idChunk)
-                            .order("id", { ascending: true })
-                            .range(from, to);
-                        if (yearEq && yearEq !== "all") {
-                            q = q.eq("academic_year", yearEq);
-                        }
-                        return q as unknown as PromiseLike<{
-                            data: { academic_year: string }[] | null;
-                            error: PostgrestError | null;
-                        }>;
-                    });
-                    if (error) throw error;
-                    for (const row of data || []) {
-                        if (row.academic_year) years.push(row.academic_year);
+            const fetchAttendanceMap = async (yearScope: string | null): Promise<Record<string, number>> => {
+                if (!showPosition && !isFinal) return {};
+                const idChunks: string[][] = [];
+                for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
+                    idChunks.push(studentIds.slice(i, i + STUDENT_CHUNK_SIZE));
+                }
+                const attChunks = await Promise.all(
+                    idChunks.map((idChunk) =>
+                        fetchAllPages<{ student_id: string; status: string }>((from, to) => {
+                            let q = supabase
+                                .from("attendance_records")
+                                .select("id, student_id, status")
+                                .in("student_id", idChunk)
+                                .eq("status", "P")
+                                .order("id", { ascending: true })
+                                .range(from, to);
+                            if (yearScope && /^\d{4}$/.test(yearScope)) {
+                                q = q.gte("att_date", `${yearScope}-01-01`).lte("att_date", `${yearScope}-12-31`);
+                            }
+                            return q as unknown as PromiseLike<{
+                                data: { student_id: string; status: string }[] | null;
+                                error: PostgrestError | null;
+                            }>;
+                        })
+                    )
+                );
+                const map: Record<string, number> = {};
+                for (const { data: chunkAtt, error: attendanceError } of attChunks) {
+                    if (attendanceError) throw attendanceError;
+                    for (const att of chunkAtt || []) {
+                        map[att.student_id] = (map[att.student_id] || 0) + 1;
                     }
                 }
-                return years;
+                return map;
             };
 
+            const initialYearFilter = selectedAcademicYear === "all" ? null : selectedAcademicYear;
+            const [initialMarks, initialAttendanceMap] = await Promise.all([
+                fetchMarksForExams(examIdsToFetch, studentIds, initialYearFilter),
+                fetchAttendanceMap(initialYearFilter),
+            ]);
+
+            let attendanceMap = initialAttendanceMap;
+            let prefetchedMarks = initialMarks;
             let yearFilterForCompute: string = selectedAcademicYear;
             let activeAcademicYear: string =
                 selectedAcademicYear && selectedAcademicYear !== "all" ? selectedAcademicYear : defaultYear;
 
-            if (examIdsToCheck.length > 0) {
+            if (examIdsToFetch.length > 0) {
                 if (selectedAcademicYear === "all") {
-                    const foundYears = await fetchMarkAcademicYears(null);
-                    if (foundYears.length === 0) {
+                    if (prefetchedMarks.length === 0) {
                         if (!silent) {
                             toast.error(
                                 isFinal
@@ -649,48 +691,61 @@ export default function ResultsPage() {
                         setProcessing(false);
                         return;
                     }
-                    const distinctYears = Array.from(new Set(foundYears)).sort((a, b) => b.localeCompare(a));
+                    const distinctYears = Array.from(
+                        new Set(prefetchedMarks.map((m) => m.academic_year).filter(Boolean))
+                    ).sort((a, b) => b.localeCompare(a));
                     activeAcademicYear = distinctYears[0] || defaultYear;
                     yearFilterForCompute = distinctYears.length === 1 ? distinctYears[0] : "all";
-                } else {
-                    const foundYears = await fetchMarkAcademicYears(selectedAcademicYear);
-                    if (foundYears.length === 0) {
-                        const fallbackYears = await fetchMarkAcademicYears(null);
-                        if (fallbackYears.length === 0) {
-                            if (!silent) {
-                                toast.error(
-                                    isFinal
-                                        ? `No semester marks recorded for these students in academic year ${activeAcademicYear}.`
-                                        : `No marks recorded for these students in academic year ${activeAcademicYear} in this exam.`
-                                );
-                            }
-                            setResults([]);
-                            setGenerated(false);
-                            setProcessing(false);
-                            return;
-                        }
-                        const distinctFallback = Array.from(new Set(fallbackYears)).sort((a, b) =>
-                            b.localeCompare(a)
-                        );
-                        const fallbackYear = distinctFallback[0];
+                } else if (prefetchedMarks.length === 0) {
+                    const fallbackMarks = await fetchMarksForExams(examIdsToFetch, studentIds, null);
+                    if (fallbackMarks.length === 0) {
                         if (!silent) {
-                            toast.info(
-                                `No marks found for ${selectedAcademicYear}; loaded marks from session ${fallbackYear}.`
+                            toast.error(
+                                isFinal
+                                    ? `No semester marks recorded for these students in academic year ${activeAcademicYear}.`
+                                    : `No marks recorded for these students in academic year ${activeAcademicYear} in this exam.`
                             );
                         }
-                        yearFilterForCompute = fallbackYear;
-                        activeAcademicYear = fallbackYear;
+                        setResults([]);
+                        setGenerated(false);
+                        setProcessing(false);
+                        return;
+                    }
+                    const distinctFallback = Array.from(
+                        new Set(fallbackMarks.map((m) => m.academic_year).filter(Boolean))
+                    ).sort((a, b) => b.localeCompare(a));
+                    const fallbackYear = distinctFallback[0] || defaultYear;
+                    if (!silent) {
+                        toast.info(
+                            `No marks found for ${selectedAcademicYear}; loaded marks from session ${fallbackYear}.`
+                        );
+                    }
+                    yearFilterForCompute = fallbackYear;
+                    activeAcademicYear = fallbackYear;
+                    prefetchedMarks = fallbackMarks.filter((m) => m.academic_year === fallbackYear);
+                    if (fallbackYear !== initialYearFilter && (showPosition || isFinal)) {
+                        attendanceMap = await fetchAttendanceMap(fallbackYear);
                     }
                 }
             }
             setResolvedAcademicYear(activeAcademicYear);
+
+            const prefetchedMarksByExam = new Map<string, Mark[]>();
+            for (const m of prefetchedMarks) {
+                const list = prefetchedMarksByExam.get(m.exam_id);
+                if (list) list.push(m);
+                else prefetchedMarksByExam.set(m.exam_id, [m]);
+            }
+
+            let studentResults: StudentRankedResult[];
 
             if (isFinal) {
                 studentResults = await generateFinalResult(
                     studentsToUse,
                     subjects || [],
                     yearFilterForCompute,
-                    activeAcademicYear
+                    activeAcademicYear,
+                    prefetchedMarksByExam
                 );
                 studentResults.forEach((r) => {
                     r.attendanceCount = attendanceMap[r.student.id] || 0;
@@ -743,7 +798,13 @@ export default function ResultsPage() {
                     }
                 }
             } else {
-                studentResults = await generateSemesterResult(selectedExam, studentsToUse, subjects || [], yearFilterForCompute);
+                studentResults = await generateSemesterResult(
+                    selectedExam,
+                    studentsToUse,
+                    subjects || [],
+                    yearFilterForCompute,
+                    prefetchedMarksByExam
+                );
                 const upserts = studentResults.map((r) => ({
                     student_id: r.student.id,
                     exam_id: selectedExam,
@@ -892,7 +953,7 @@ export default function ResultsPage() {
         const sn = sections.find((s) => s.id === r.student.section_id)?.name || "";
         const rawExamName = selectedExamObj?.name || "";
         const formattedExamName = isFinal
-            ? "Annual / Final Result"
+            ? "Final Result"
             : rawExamName || "Examination";
 
         const grading100Map = new Map<string, GradingRule>();
@@ -933,12 +994,19 @@ export default function ResultsPage() {
                     const p2 = allSubs.find((sub) => sub.subject.id === pair.paper2Subject.id);
                     const papers = [p1, p2].filter((p): p is StudentSubjectCalculation => Boolean(p));
 
+                    const computeScaledPass = (subj: Subject, full: number) => {
+                        const baseFull = Number(subj.full_marks) || 100;
+                        const basePass = Number(subj.pass_marks) || Math.round(baseFull * 0.33);
+                        return Math.abs(full - baseFull) < 0.01
+                            ? basePass
+                            : Math.round(full * (basePass / baseFull) * 100) / 100;
+                    };
                     papers.forEach((paper, pIdx) => {
                         handledIds.add(paper.subject.id);
                         subjectRows.push({
                             subjectName: paper.subject.name,
                             fullMarks: paper.weightedFull,
-                            passMarks: paper.subject.pass_marks ?? Math.round(paper.weightedFull * 0.33),
+                            passMarks: computeScaledPass(paper.subject, paper.weightedFull),
                             obtainedMarks: paper.weightedObtained,
                             mctObtained: pairedMctExam ? (paper.mctObtained ?? null) : null,
                             semesterObtained: pairedMctExam ? (paper.semesterObtained ?? null) : null,
@@ -958,10 +1026,16 @@ export default function ResultsPage() {
                     });
                 } else {
                     handledIds.add(s.subject.id);
+                    const baseFull = Number(s.subject.full_marks) || 100;
+                    const basePass = Number(s.subject.pass_marks) || Math.round(baseFull * 0.33);
+                    const scaledPass =
+                        Math.abs(s.weightedFull - baseFull) < 0.01
+                            ? basePass
+                            : Math.round(s.weightedFull * (basePass / baseFull) * 100) / 100;
                     subjectRows.push({
                         subjectName: s.subject.name,
                         fullMarks: s.weightedFull,
-                        passMarks: s.subject.pass_marks ?? Math.round(s.weightedFull * 0.33),
+                        passMarks: scaledPass,
                         obtainedMarks: s.weightedObtained,
                         mctObtained: pairedMctExam ? (s.mctObtained ?? null) : null,
                         semesterObtained: pairedMctExam ? (s.semesterObtained ?? null) : null,
@@ -991,6 +1065,8 @@ export default function ResultsPage() {
             student_id?: string | null;
             father_name?: string | null;
             mother_name?: string | null;
+            date_of_birth?: string | null;
+            group_name?: string | null;
             photo_url?: string | null;
         };
 
@@ -1006,9 +1082,11 @@ export default function ResultsPage() {
             rollNumber: r.student.roll,
             className: cn,
             sectionName: sn || null,
+            groupName: studentExtra.group_name || null,
             sessionYear: displaySessionYear,
             fatherName: studentExtra.father_name || null,
             motherName: studentExtra.mother_name || null,
+            dateOfBirth: studentExtra.date_of_birth || null,
             photoUrl: studentExtra.photo_url || null,
             examName: formattedExamName,
             isFinal,
@@ -1036,7 +1114,7 @@ export default function ResultsPage() {
             schoolInfo as unknown as PrintSchoolInfo,
             buildMarksheetData(r)
         );
-        printHtml(html);
+        printHtmlDirectly(html);
     };
 
     const handlePrintAll = () => {
@@ -1054,12 +1132,15 @@ export default function ResultsPage() {
 
         const includeSubjects = !isFinal && currentClassSubjects.length > 0 && sorted.some((r) => r.subjects.length > 0);
         const subjectCols = includeSubjects
-            ? currentClassSubjects.map((sub) => ({
-                subjectId: sub.id,
-                subjectName: sub.name,
-                shortName: sub.name.length > 14 ? `${sub.name.slice(0, 12)}.` : sub.name,
-                fullMarks: sub.full_marks,
-            }))
+            ? currentClassSubjects.map((sub) => {
+                const matchedCalc = sorted.flatMap((r) => r.subjects).find((rs) => rs.subject.id === sub.id);
+                return {
+                    subjectId: sub.id,
+                    subjectName: sub.name,
+                    shortName: sub.name.length > 14 ? `${sub.name.slice(0, 12)}.` : sub.name,
+                    fullMarks: matchedCalc?.weightedFull ?? sub.full_marks,
+                };
+            })
             : [];
 
         const rows = sorted.map((r) => ({
@@ -1114,7 +1195,12 @@ export default function ResultsPage() {
             }
         );
 
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Tabulation Sheet — ${cn} (${examLabel})`,
+            html,
+            landscape: true,
+        });
     };
 
     const handlePrintAllCards = () => {
@@ -1130,7 +1216,12 @@ export default function ResultsPage() {
             sorted.map((r) => buildMarksheetData(r)),
             { title: `Report_Cards_${cn}_${en}` }
         );
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Marksheet Cards (${sorted.length}) — ${cn}`,
+            html,
+            landscape: false,
+        });
     };
 
     const handleDownloadCSV = () => {
@@ -1167,7 +1258,7 @@ export default function ResultsPage() {
                 actions={
                     <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 gap-1.5 text-xs rounded-[var(--r-md)]">
                         <Link href="/results/publish">
-                            <Megaphone size={14} className="text-primary" /> Publish / Manage Visibility
+                            <Megaphone size={14} className="text-primary" /> Publish Results
                         </Link>
                     </Button>
                 }
@@ -1177,7 +1268,7 @@ export default function ResultsPage() {
                 <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs animate-in fade-in-50 duration-150">
                     <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <div>
-                        <span className="font-bold mr-1">Board Standard Active (SSC / Dakhil):</span>
+                        <span className="font-bold mr-1">Board Standard Active (Dakhil):</span>
                         <span>
                             Paired subjects are evaluated jointly (Full 200 / Pass 66). Divisor reflects combined courses.
                         </span>
@@ -1218,7 +1309,7 @@ export default function ResultsPage() {
 
                     <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam / Term</Label>
+                            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
                             {selectedExamObj && (
                                 <span className={`text-[10px] font-medium ${selectedExamObj.is_published ? "text-[var(--success-text)]" : "text-muted-foreground"}`}>
                                     {selectedExamObj.is_published ? "Published" : "Draft"}
@@ -1269,11 +1360,11 @@ export default function ResultsPage() {
                             disabled={!selectedExam || classes.length === 0 || processing}
                             className="gap-2 w-full sm:w-auto"
                         >
-                            <Sparkles size={15} strokeWidth={1.75} />
+                            <Calculator size={15} strokeWidth={1.75} />
                             {batchProgress ? `Batch (${batchProgress.current}/${batchProgress.total})` : "Compute All Classes"}
                         </Button>
                         <Button onClick={() => void handleGenerate(false)} disabled={!selectedClass || !selectedExam || processing} className="gap-2 w-full sm:w-auto" >
-                            <Sparkles size={16} strokeWidth={2} />
+                            <Calculator size={16} strokeWidth={1.75} />
                             {processing && !batchProgress ? "Computing Results..." : "Compute Results"}
                         </Button>
                     </div>
@@ -1534,6 +1625,14 @@ export default function ResultsPage() {
                     )}
                 </DialogContent>
             </Dialog>
+
+            <PrintPreviewModal
+                open={printPreview.open}
+                onOpenChange={(open) => setPrintPreview((prev) => ({ ...prev, open }))}
+                title={printPreview.title}
+                html={printPreview.html}
+                landscape={printPreview.landscape}
+            />
         </div>
     );
 }

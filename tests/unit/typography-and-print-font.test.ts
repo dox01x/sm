@@ -584,11 +584,32 @@ function readSrc(relPath: string): string {
   const refSchool = {
     name: "Basurhat Model Madrasah",
     address: "Happy Cottage, KG Residential Area, Basurhat, Companiganj, Noakhali",
-    phone: "0123456789",
+    phone: "+880 1812-345678",
     email: "hasanms17@gmail.com",
     established_year: "2012",
   };
-  const expectedContactLine = "Mobile: 0123456789 · Email: hasanms17@gmail.com · Established: 2012";
+  const expectedContactLine = "Mobile: +880 1812-345678 · Email: hasanms17@gmail.com · Established: 2012";
+  assert.ok(
+    !generateTuitionReceiptHtml({
+      school: { ...refSchool, phone: "0123456789" },
+      receipt_number: "RCP-DUMMY",
+      fee_type: "tuition",
+      student: { name: "Student One", class_name: "Six", roll: "01", section: "Girls" },
+      month_name: "November",
+      year: 2026,
+      fee_details: [{ type: "tuition", amount: 1200, description: "Tuition Fee" }],
+      amount_due: 1200,
+      fine: 0,
+      discount: 0,
+      amount_paid: 1200,
+      payment_method: "cash",
+      payment_date: "2026-11-10",
+      collected_by: "Admin",
+      status: "completed",
+      is_computer_generated: true,
+    }).includes("0123456789"),
+    "Dummy placeholder phone 0123456789 must be sanitized out of print headers"
+  );
 
   const unifiedDocs: Array<{ label: string; html: string; expectedTitle: string; expectedMetaLabel: string }> = [
     {

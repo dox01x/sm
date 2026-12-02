@@ -83,54 +83,56 @@ interface QuickActionDef {
   icon: React.ReactNode;
 }
 
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
+
 const QUICK_ACTION_DEFS: QuickActionDef[] = [
   {
     id: "quick-enroll",
-    label: "Enroll New Student",
+    label: "Add Student",
     icon: <GraduationCap className="h-4 w-4" />,
-    description: "Admit a new student to academic roster",
+    description: "Admit a new student to the academic roster",
     href: "/students?action=new",
   },
   {
     id: "quick-attendance",
-    label: "Take Daily Attendance",
+    label: ROUTE_TERMINOLOGY["/attendance"].title,
     icon: <BookOpen className="h-4 w-4" />,
     description: "Mark student class attendance register",
     href: "/attendance",
   },
   {
     id: "quick-fee",
-    label: "Collect Tuition Fee",
+    label: ROUTE_TERMINOLOGY["/finance/tuition/collect"].title,
     icon: <ClipboardList className="h-4 w-4" />,
     description: "Receive tuition and fee payment",
     href: "/finance/tuition/collect",
   },
   {
     id: "quick-marks",
-    label: "Marks & Tabulation",
+    label: ROUTE_TERMINOLOGY["/marks"].title,
     icon: <School className="h-4 w-4" />,
     description: "Enter subject marks and evaluate grades",
     href: "/marks",
   },
   {
     id: "quick-closing",
-    label: "Daily Cash Closing",
+    label: ROUTE_TERMINOLOGY["/finance/daily-closing"].title,
     icon: <Calculator className="h-4 w-4" />,
     description: "Reconcile daily cash drawer and net collections",
     href: "/finance/daily-closing",
   },
   {
     id: "quick-overdue",
-    label: "Overdue Tuition Reminders",
+    label: ROUTE_TERMINOLOGY["/finance/tuition/overdue"].title,
     icon: <AlertTriangle className="h-4 w-4" />,
     description: "Inspect unpaid students and send SMS reminders",
     href: "/finance/tuition/overdue",
   },
   {
     id: "quick-seat-plan",
-    label: "Exam Seat Plan (2D/3D)",
+    label: "Exam Seat Plan",
     icon: <Grid2x2 className="h-4 w-4" />,
-    description: "Open interactive 2D/3D seat allocator and print sheet",
+    description: "Open interactive seat allocator and print sheet",
     href: "/exams?tab=seatPlan",
   },
 ];
@@ -368,7 +370,7 @@ export function CommandPalette() {
             loading={loading}
             onClose={() => handleOpenChange(false)}
             actions={combinedActions}
-            placeholder="Search commands, students, roll, ID, modules..."
+            placeholder="Search students, roll, ID, or modules"
             emptyMessage={`No records found for "${query}"`}
           />
         </DialogContent>

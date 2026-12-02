@@ -148,9 +148,9 @@ export default function YearlyReportPage() {
               <p className="kpi-value text-xl font-sans font-semibold text-[var(--danger-text)] tabular-nums">{formatTaka(report.total_expense)}</p>
             </div>
             <div className="p-5 text-center flex flex-col justify-center items-center">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Net Profit / Loss</p>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Net Balance</p>
               <p className={`kpi-value text-xl font-sans font-semibold tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
-                {report.net_balance >= 0 ? '+' : ''}{formatTaka(report.net_balance)}
+                {report.net_balance > 0 ? '+' : ''}{formatTaka(report.net_balance)}
               </p>
             </div>
           </div>
@@ -171,10 +171,10 @@ export default function YearlyReportPage() {
                 {report.monthly_summary.map((m, i) => (
                   <TableRow key={i} className="border-border">
                     <TableCell className="font-bold text-[11px] text-muted-foreground">{getMonthName(m.month)}</TableCell>
-                    <TableCell className="text-right text-foreground font-mono font-bold">+{formatTaka(m.income)}</TableCell>
-                    <TableCell className="text-right text-[var(--danger-text)] font-mono font-bold">-{formatTaka(m.expense)}</TableCell>
+                    <TableCell className="text-right text-foreground font-mono font-bold">{m.income > 0 ? `+${formatTaka(m.income)}` : formatTaka(m.income)}</TableCell>
+                    <TableCell className="text-right text-[var(--danger-text)] font-mono font-bold">{m.expense > 0 ? `-${formatTaka(m.expense)}` : formatTaka(m.expense)}</TableCell>
                     <TableCell className={`text-right font-mono font-bold ${m.balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
-                      {m.balance >= 0 ? '+' : ''}{formatTaka(m.balance)}
+                      {m.balance > 0 ? '+' : ''}{formatTaka(m.balance)}
                     </TableCell>
                   </TableRow>
                 ))}

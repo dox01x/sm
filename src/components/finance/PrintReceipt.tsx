@@ -3,6 +3,7 @@
 import '@/styles/print-docs.css';
 import { TuitionReceiptData } from '@/types/finance';
 import { formatCurrency, formatTaka, amountInWords } from '@/lib/finance-utils';
+import { sanitizeLogoUrl } from '@/lib/utils';
 import { Scissors } from 'lucide-react';
 import {
     type SchoolInfo,
@@ -23,6 +24,8 @@ interface PrintReceiptProps {
 
 export default function PrintReceipt({ data, format = 'standard', copyLabel, className = '' }: PrintReceiptProps) {
     const school = (data.school || { name: 'Academic Institution' }) as SchoolInfo;
+    const rawSafeLogo = sanitizeLogoUrl(school.logo_url);
+    const safeLogoUrl = rawSafeLogo && !rawSafeLogo.startsWith('/\\') ? rawSafeLogo : null;
     const contactLine = formatInstitutionContactLine(school);
     const netPayable = Number(data.amount_due) + Number(data.fine || 0) - Number(data.discount || 0);
     const amountPaid = Number(data.amount_paid);
@@ -78,7 +81,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
             )}
             {Number(data.discount) > 0 && (
                 <div className="pd-summary-row text-[var(--p-accent)] font-medium">
-                    <span>Discount / Concession</span>
+                    <span>Discount</span>
                     <span className="pd-num tabular-nums font-bold">-{formatTaka(data.discount)}</span>
                 </div>
             )}
@@ -90,7 +93,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
             )}
             <div className="pd-summary-row pd-amount-paid">
                 <span>{hasAdjustmentOrBalance ? 'Amount Paid' : 'Total Paid'}</span>
-                <span className="pd-num tabular-nums font-extrabold">{formatTaka(amountPaid)}</span>
+                <span className="pd-num tabular-nums font-semibold">{formatTaka(amountPaid)}</span>
             </div>
             {remainingDue > 0 && (
                 <div className="pd-summary-row pd-remaining-due">
@@ -110,6 +113,14 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
             />
             <div className="pd-doc-content">
                 <div className="text-center border-b border-dashed border-[var(--p-rule)] pb-2.5 mb-2.5">
+                    {safeLogoUrl && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                            src={safeLogoUrl}
+                            alt={`${school.name || 'Institution'} logo`}
+                            className="h-9 w-9 object-contain mx-auto mb-1"
+                        />
+                    )}
                     <h2 className="text-base font-bold text-[var(--p-ink)] leading-tight">
                         {school.name || 'Academic Institution'}
                     </h2>
@@ -134,7 +145,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                         <strong className="text-right truncate">{data.student.name}</strong>
                     </div>
                     <div className="flex justify-between gap-2">
-                        <span className="text-[var(--p-ink-2)]">Class / Roll:</span>
+                        <span className="text-[var(--p-ink-2)]">Class & Roll:</span>
                         <span className="text-right">
                             {data.student.class_name}
                             {data.student.section ? ` (${data.student.section})` : ''} •{' '}
@@ -202,7 +213,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                             <span className="font-sans tabular-nums">{formatTaka(netPayable)}</span>
                         </div>
                     )}
-                    <div className="flex justify-between font-extrabold text-[13px] pt-0.5 text-[var(--p-ink)]">
+                    <div className="flex justify-between font-semibold text-[13px] pt-0.5 text-[var(--p-ink)]">
                         <span>{hasAdjustmentOrBalance ? 'AMOUNT PAID:' : 'TOTAL PAID:'}</span>
                         <span className="font-sans tabular-nums">{formatTaka(amountPaid)}</span>
                     </div>
@@ -256,7 +267,15 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                 <div className="pd-doc-content">
                     {/* Standardized Institutional Header (Centered) */}
                     <div className="pd-header-compact pd-header-centered relative">
-                        <div className="pd-header-compact-info text-center w-full">
+                        {safeLogoUrl && (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                                src={safeLogoUrl}
+                                alt={`${school.name || 'Institution'} logo`}
+                                className="pd-header-compact-logo absolute left-0 top-1/2 -translate-y-1/2 object-contain"
+                            />
+                        )}
+                        <div className={`pd-header-compact-info text-center w-full ${safeLogoUrl ? 'px-14' : ''}`}>
                             <h2>{school.name || 'Academic Institution'}</h2>
                             {school.address && (
                                 <p className="pd-header-compact-address">{school.address}</p>
@@ -302,7 +321,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                             </span>
                         </div>
                         <div className="pd-info-item">
-                            <span className="pd-info-label">Roll / ID</span>
+                            <span className="pd-info-label">Roll</span>
                             <span className="pd-info-value pd-num tabular-nums">
                                 {data.student.roll || data.student.student_id || 'N/A'}
                             </span>
@@ -391,8 +410,9 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                     )}
 
                     {/* Signature Row & Security QR */}
-                    <div className={`flex justify-between items-end ${isCompactDual ? 'mt-2' : 'mt-6'} pd-sans`}>
+                    <div className={`flex justify-between items-end gap-6 ${isCompactDual ? 'mt-2' : 'mt-6'} pd-sans`}>
                         <div
+                            className="shrink-0"
                             dangerouslySetInnerHTML={{
                                 __html: renderQrSvg(data.receipt_number, 'Verify Receipt', {
                                     sizeMm: isCompactDual ? 12 : 16,
@@ -401,24 +421,24 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                             }}
                         />
 
-                        <div className="flex-1 max-w-md ml-6">
-                            <div className="pd-signatures">
-                                <div className="pd-sig-block">
-                                    <div className="pd-sig-space" />
+                        <div className="flex-1 min-w-0">
+                            <div className={`grid grid-cols-3 ${isCompactDual ? 'gap-6' : 'gap-8 sm:gap-12'} items-start`}>
+                                <div className="text-center min-w-0">
+                                    <div className={isCompactDual ? 'h-9' : 'h-12'} />
                                     <div className="pd-sig-line">
                                         <div className="pd-sig-title">Received By</div>
                                     </div>
                                 </div>
-                                <div className="pd-sig-block">
-                                    <div className="pd-sig-space" />
+                                <div className="text-center min-w-0">
+                                    <div className={isCompactDual ? 'h-9' : 'h-12'} />
                                     <div className="pd-sig-line">
                                         <div className="pd-sig-title">Accountant</div>
                                     </div>
                                 </div>
-                                <div className="pd-sig-block">
-                                    <div className="pd-sig-space" />
+                                <div className="text-center min-w-0">
+                                    <div className={isCompactDual ? 'h-9' : 'h-12'} />
                                     <div className="pd-sig-line">
-                                        <div className="pd-sig-title">Head Teacher / Principal</div>
+                                        <div className="pd-sig-title">Principal</div>
                                         {school.principal_name && <div className="pd-sig-sub">{school.principal_name}</div>}
                                     </div>
                                 </div>

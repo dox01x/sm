@@ -16,7 +16,7 @@ import {
   type ReceiptFormat,
   generateTuitionReceiptHtml,
 } from "@/lib/finance-receipt-template";
-import { printHtml } from "@/lib/print-utils";
+import { printHtmlDirectly } from "@/lib/print-utils";
 import type { FeeDetailItem, TuitionReceiptData } from "@/types/finance";
 import {
   Banknote,
@@ -386,7 +386,7 @@ export default function PaymentsPage() {
       const html = generateTuitionReceiptHtml(selectedReceipt, {
         format: receiptFormat,
       });
-      printHtml(html);
+      printHtmlDirectly(html);
     } finally {
       setPrintingReceipt(false);
     }
@@ -554,7 +554,7 @@ export default function PaymentsPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">
-                Voided / Refunded
+                Voided
               </p>
               <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
                 {stats.totalVoidCount.toLocaleString()}
@@ -728,7 +728,7 @@ export default function PaymentsPage() {
                 Reason for Voiding *
               </Label>
               <Input
-                placeholder="e.g. Duplicate entry / Incorrect student selected"
+                placeholder="Duplicate entry or wrong student"
                 value={voidReason}
                 onChange={(e) => setVoidReason(e.target.value)}
               />

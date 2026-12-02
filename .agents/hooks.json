@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "command": "npm run lint -- --quiet && npx tsc --noEmit"
+      }
+    ]
+  }
+}

@@ -39,7 +39,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200",
+        "fixed inset-0 z-50 bg-black/60 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 duration-150",
         className
       )}
       {...props}
@@ -79,8 +79,9 @@ function DialogPortalSurface({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
+            type="button"
             data-slot="dialog-close"
-            className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 inline-flex size-11 sm:size-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none cursor-pointer"
+            className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-20 inline-flex size-11 sm:size-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none cursor-pointer"
           >
             <XIcon size={17} strokeWidth={1.8} />
             <span className="sr-only">Close</span>

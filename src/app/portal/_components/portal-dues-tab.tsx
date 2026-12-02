@@ -100,7 +100,7 @@ export function PortalDuesTab({
         return;
       }
 
-      toast.success("Payment initiated successfully!");
+      toast.success("Payment initiated successfully.");
       onPaymentComplete?.();
     } catch {
       toast.error("Failed to connect to online payment gateway.");
@@ -136,7 +136,7 @@ export function PortalDuesTab({
               disabled={paying}
               className="h-9 rounded-lg border border-[var(--danger-border)] bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none"
             >
-              <option value="sslcommerz">SSLCommerz / Card</option>
+              <option value="sslcommerz">Card</option>
               <option value="bkash">bKash</option>
             </select>
             <Button

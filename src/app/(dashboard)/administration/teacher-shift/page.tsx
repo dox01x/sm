@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/page-header";
-import { UserCog, Plus, Trash2, CheckCircle, XCircle, Calendar, Clock, Sparkles } from "lucide-react";
+import { UserCog, Plus, Trash2, CheckCircle, XCircle, Calendar, Clock, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -549,9 +549,14 @@ export default function TeacherShiftPage() {
                             <Label>Notes</Label>
                             <Textarea value={shiftForm.notes} onChange={(e) => setShiftForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Optional notes..." rows={2} />
                         </div>
-                        <Button type="submit" disabled={submitting} className="mt-2">
-                            {submitting ? "Saving..." : shiftForm.id ? "Update" : "Add Shift"}
-                        </Button>
+                        <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-border/50">
+                            <Button type="button" variant="outline" onClick={() => setShiftDialogOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={submitting}>
+                                {submitting ? "Saving..." : shiftForm.id ? "Update" : "Add Shift"}
+                            </Button>
+                        </div>
                     </form>
                 </DialogContent>
             </Dialog>
@@ -596,7 +601,7 @@ export default function TeacherShiftPage() {
                                         onClick={handleAutoSuggestProxies}
                                         className="gap-1 text-xs h-7"
                                     >
-                                        <Sparkles className="h-3 w-3 text-primary" /> Suggest Substitutes
+                                        <UserCheck className="h-3 w-3 text-primary" /> Suggest Substitutes
                                     </Button>
                                 </div>
                                 {classesToCover.map((c, i) => {

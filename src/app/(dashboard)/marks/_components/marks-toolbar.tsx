@@ -46,19 +46,18 @@ const MarksToolbar = React.memo(function MarksToolbar({
                 {subjectName && (
                     <span className="font-semibold text-foreground">{subjectName}</span>
                 )}
-                {studentCount !== undefined && (
-                    <Badge variant="outline" className="bg-background text-[11px] font-semibold text-foreground tabular-nums">
-                        {studentCount} {studentCount === 1 ? "Student" : "Students"}
-                    </Badge>
-                )}
-                {studentCount !== undefined && enteredCount !== undefined && (
+                {studentCount !== undefined && enteredCount !== undefined ? (
                     <Badge
                         variant={enteredCount === studentCount && studentCount > 0 ? "success" : "secondary"}
                         className="text-[11px] font-semibold tabular-nums"
                     >
                         {enteredCount} / {studentCount} Entered
                     </Badge>
-                )}
+                ) : studentCount !== undefined ? (
+                    <Badge variant="outline" className="bg-background text-[11px] font-semibold text-foreground tabular-nums">
+                        {studentCount} {studentCount === 1 ? "Student" : "Students"}
+                    </Badge>
+                ) : null}
                 {fullMarks !== undefined && (
                     <span className="text-[11px] font-medium">
                         Full Marks: <strong className="text-foreground">{fullMarks}</strong>
@@ -104,7 +103,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
                                 : ""
                         }`}
                     >
-                        {hasNextSubject ? "Save & Next Subject →" : "Next Subject →"}
+                        {hasNextSubject ? "Save & Next Subject" : "Next Subject"}
                     </Button>
                 )}
             </div>

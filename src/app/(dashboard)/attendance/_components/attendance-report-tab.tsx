@@ -372,10 +372,10 @@ export function AttendanceReportTab({ filters }: Props) {
         }).join('');
 
         const headerHtml = renderCompactHeader(schoolInfo);
-        const titleHtml = renderDocTitle("MONTHLY ATTENDANCE REGISTER", `${monthName} ${year}`, { hideAccent: true });
+        const titleHtml = renderDocTitle("MONTHLY ATTENDANCE REGISTER", undefined, { hideAccent: true });
         const sigHtml = renderSignatureBlocks([
             { title: "Class Teacher" },
-            { title: "Head Teacher / Principal", name: schoolInfo?.principal_name || undefined }
+            { title: "Principal", name: schoolInfo?.principal_name || undefined }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `ATT-${classMeta.className}-${year}${String(month).padStart(2, '0')}`,
@@ -387,8 +387,9 @@ export function AttendanceReportTab({ filters }: Props) {
                 ${headerHtml}
                 ${titleHtml}
 
-                <div className="pd-meta-row" style="margin-bottom: 3mm;">
+                <div class="pd-meta-row" style="margin-bottom: 3mm;">
                     <div><strong>CLASS:</strong> ${escapeHtml(classMeta.className)} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(classMeta.sectionName)}</div>
+                    <div><strong>MONTH &amp; YEAR:</strong> ${escapeHtml(monthName)} ${year}</div>
                     <div><strong>TOTAL ENROLLED:</strong> ${studentSummaries.length} Candidates</div>
                     <div><strong>WORKING DAYS:</strong> ${stats.totalDays} Days</div>
                 </div>
@@ -458,7 +459,7 @@ export function AttendanceReportTab({ filters }: Props) {
             {/* Number Strip */}
             <div className="bg-card rounded-lg border border-border shadow-none overflow-hidden grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border">
                 {[
-                    { label: "School Days", value: stats.totalDays },
+                    { label: stats.totalDays === 1 ? "School Day" : "School Days", value: stats.totalDays },
                     { label: "Avg. Attendance", value: `${stats.avgRate}%` },
                     { label: "100% Attendance", value: stats.perfect },
                     { label: "Below 75%", value: stats.below75 },

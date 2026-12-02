@@ -621,9 +621,11 @@
 
 /* Signatures & Seal Section */
 .pd-signatures {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(36mm, 1fr));
+  align-items: start;
+  justify-items: center;
+  gap: 10mm;
   margin-top: 8mm;
   padding-top: 2mm;
   break-inside: avoid;
@@ -631,7 +633,9 @@
 }
 
 .pd-sig-block {
-  width: 45mm;
+  width: 100%;
+  max-width: 48mm;
+  min-width: 0;
   text-align: center;
   position: relative;
 }

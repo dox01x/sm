@@ -1184,8 +1184,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const titleHtml = renderDocTitle("EXAMINATION SCRIPT EVALUATION REMUNERATION BILL");
         const sigHtml = renderSignatureBlocks([
             { title: "Prepared By" },
-            { title: "Exam Controller / In-Charge" },
-            { title: "Principal / Headmaster" }
+            { title: "Exam Controller" },
+            { title: "Principal" }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `EVAL-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
@@ -1310,9 +1310,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
         const titleHtml = renderDocTitle("EXAMINER REMUNERATION VOUCHER");
         const sigHtml = renderSignatureBlocks([
-            { title: "Examiner / Receiver Sign" },
-            { title: "Exam Controller / In-Charge" },
-            { title: "Principal / Headmaster" }
+            { title: "Examiner Signature" },
+            { title: "Exam Controller" },
+            { title: "Principal" }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `VOUCHER-${teacherData.teacherName.toUpperCase().replace(/\s+/g, '-')}`,
@@ -1434,7 +1434,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         const sigHtml = renderSignatureBlocks([
             { title: "Distribution Custodian" },
             { title: "Exam Controller" },
-            { title: "Head Teacher / Center Secretary", name: schoolInfo?.principal_name || undefined }
+            { title: "Principal", name: schoolInfo?.principal_name || undefined }
         ]);
         const footerHtml = renderDocFooter({
             docNo: `DISTRIB-${selectedExam.substring(0, 8).toUpperCase()}`,
@@ -2143,7 +2143,13 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                             </Button>
                                         </div>
 
-                                        <Button variant="outline" size="sm" onClick={handlePrintRemunerationBill} className="h-10 sm:h-9 px-3 text-xs gap-1.5 border-border shadow-none" >
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={handlePrintRemunerationBill}
+                                            disabled={teacherRemunerationList.length === 0}
+                                            className="h-10 sm:h-9 px-3 text-xs gap-1.5 border-border shadow-none"
+                                        >
                                             <Printer className="h-4 w-4 text-primary" /> Print Bill Sheet
                                         </Button>
                                     </div>

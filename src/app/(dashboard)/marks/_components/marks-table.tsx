@@ -441,7 +441,7 @@ const MarksTable = React.memo(function MarksTable({
     }
 
     return (
-        <div className="overflow-x-auto max-h-[calc(100vh-320px)] overflow-y-auto relative">
+        <div className="overflow-x-auto relative">
             <table className="w-full text-sm border-collapse">
                 {/* ── Sticky Header ── */}
                 <thead className="sticky top-0 z-20 bg-muted border-b border-border">

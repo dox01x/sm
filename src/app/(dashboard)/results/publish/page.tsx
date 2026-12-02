@@ -143,10 +143,10 @@ export default function PublishResultsPage() {
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">
-                      {resultCounts[exam.id] ? `${resultCounts[exam.id]} computed result(s)` : "No computed results yet"}
+                      {resultCounts[exam.id] ? `${resultCounts[exam.id]} computed ${resultCounts[exam.id] === 1 ? "result" : "results"}` : "No computed results yet"}
                     </span>
                     <Badge variant={exam.is_published ? "default" : "secondary"} className="text-xs">
-                      {exam.is_published ? "Live & Published" : "Draft / Unpublished"}
+                      {exam.is_published ? "Live & Published" : "Draft"}
                     </Badge>
                   </div>
                 </div>

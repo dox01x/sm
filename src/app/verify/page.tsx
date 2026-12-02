@@ -4,10 +4,11 @@ import * as React from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, FileSearch, ShieldCheck } from "lucide-react";
+import { ArrowLeft, FileSearch, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggleButton } from "@/components/layout/header";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 
 export default function VerifyIndexPage() {
   const router = useRouter();
@@ -47,8 +48,8 @@ export default function VerifyIndexPage() {
               <ShieldCheck className="size-5" />
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                Public Verification Registry
+              <p className="text-xs font-medium text-text-muted">
+                {INSTITUTION_DEFAULTS.name} · Public Verification Registry
               </p>
               <h1 className="text-lg font-semibold text-foreground tracking-[-0.015em]">
                 Verify Institutional Document
@@ -65,7 +66,7 @@ export default function VerifyIndexPage() {
                 htmlFor="verify-serial"
                 className="text-[13px] font-medium text-foreground block"
               >
-                Serial / Reference Number
+                Serial Number
               </label>
               <Input
                 id="verify-serial"
@@ -87,7 +88,6 @@ export default function VerifyIndexPage() {
             <Button type="submit" className="w-full gap-2">
               <FileSearch className="size-4" />
               <span>Check Document Authenticity</span>
-              <ArrowRight className="size-4" />
             </Button>
 
             <p className="text-xs text-text-muted leading-relaxed">

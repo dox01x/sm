@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { printHtml } from '@/lib/print-utils';
+import { printHtmlDirectly } from '@/lib/print-utils';
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -498,7 +498,7 @@ export default function CollectTuitionPage() {
         : 'completed';
 
     const receiptData: TuitionReceiptData = {
-      school: schoolInfo || { name: 'School Name', address: 'Address', phone: 'Phone' },
+      school: schoolInfo || { name: 'Basurhat Model Madrasah', address: '', phone: '' },
       receipt_number: p.receipt_number,
       student: {
         name: student?.name || p.student_name || 'Student',
@@ -524,6 +524,9 @@ export default function CollectTuitionPage() {
 
     setLastReceipt(receiptData);
     setShowReceipt(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   // ──────────────────────── Submit Payment ────────────────────────
@@ -606,10 +609,10 @@ export default function CollectTuitionPage() {
       const result: CollectPaymentApiResponse = await res.json();
 
       if (result.success && result.data) {
-        toast.success("Payment completed successfully!");
+        toast.success("Payment completed successfully.");
 
         const receiptData: TuitionReceiptData = {
-          school: schoolInfo || { name: 'School Name', address: 'Address', phone: 'Phone' },
+          school: schoolInfo || { name: 'Basurhat Model Madrasah', address: '', phone: '' },
           receipt_number: result.data.receipt_number,
           student: {
             name: student.name,
@@ -716,7 +719,7 @@ export default function CollectTuitionPage() {
       format: receiptFormat,
       school: lastReceipt.school || schoolInfo || undefined
     });
-    printHtml(html);
+    printHtmlDirectly(html);
   };
 
   const handleNewCollection = () => {
@@ -931,10 +934,10 @@ export default function CollectTuitionPage() {
       {/* ─── Main Layout ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-        {/* Left: Profile & Past Payments */}
+        {/* Left: Profile & Past Payments (only mounted when a student is selected to avoid empty left gap) */}
+        {student && (
         <div className="lg:col-span-4 space-y-4">
-          {student && (
-            <div className="space-y-4">
+          <div className="space-y-4">
               {/* Student Card */}
               <Card className="border border-border shadow-none bg-card rounded-lg relative overflow-hidden">
                 <CardHeader className="pb-3">
@@ -954,7 +957,7 @@ export default function CollectTuitionPage() {
                       <p className="font-semibold text-foreground">{getJoinedName(student.sections) || 'N/A'}</p>
                     </div>
                     <div className="col-span-2">
-                      <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Roll / ID</p>
+                      <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Roll</p>
                       <span className="font-mono text-foreground font-bold bg-muted px-2.5 py-1 rounded-md inline-block">{student.roll || student.student_id}</span>
                     </div>
                   </div>
@@ -1053,12 +1056,13 @@ export default function CollectTuitionPage() {
 
                               <div className="mt-2.5 pt-2 border-t border-border/50 flex items-center justify-between gap-2">
                                 <Button
+                                  type="button"
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleViewReceipt(p)}
                                   className="h-6 px-2 text-[10px] text-foreground hover:bg-muted/80 rounded-md border-border shadow-none"
                                 >
-                                  <Printer size={11} className="mr-1" /> View / Print Receipt
+                                  <Printer size={11} className="mr-1" /> View Receipt
                                 </Button>
 
                                 {!isVoid && (
@@ -1081,11 +1085,11 @@ export default function CollectTuitionPage() {
                 </CardContent>
               </Card>
             </div>
-          )}
         </div>
+        )}
 
         {/* Right: Billing & Fee Allocations */}
-        <div className="lg:col-span-8">
+        <div className={student ? "lg:col-span-8" : "lg:col-span-12"}>
           <Card className={`border border-border shadow-none bg-card rounded-lg transition-opacity duration-200 ${!student ? 'opacity-40 grayscale pointer-events-none' : ''}`}>
             <CardHeader className="border-b border-border pb-4">
               <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground tracking-tight">
@@ -1186,7 +1190,7 @@ export default function CollectTuitionPage() {
                         <label className={`flex items-center gap-3 p-3 rounded-lg border transition-all shadow-none
                           ${locked ? 'opacity-50 cursor-not-allowed bg-muted/80 border-transparent' : fee.selected ? 'bg-muted/50 border-primary cursor-pointer shadow-xs' : 'bg-muted border-transparent hover:bg-muted/80 cursor-pointer'}`}
                         >
-                          <Checkbox disabled={locked} checked={fee.selected || locked} onCheckedChange={() => !locked && toggleFee(idx)} className="border-border data-[state=checked]:bg-primary data-[state=checked]:text-white" />
+                          <Checkbox disabled={locked} checked={fee.selected || locked} onCheckedChange={() => !locked && toggleFee(idx)} className="border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground" />
                           <div className="flex-1">
                             <p className="text-sm font-bold text-foreground flex items-center gap-2">
                               {fee.label}
@@ -1255,7 +1259,7 @@ export default function CollectTuitionPage() {
                   {/* Arrears */}
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
                     <span className="flex flex-col">
-                      <span className="font-bold text-[var(--danger-text)] tracking-tight">Arrears / Due</span>
+                      <span className="font-bold text-[var(--danger-text)] tracking-tight">Arrears</span>
                       {totalArrears > 0 && (
                         <span className="text-[10px] font-bold text-[var(--danger-text)] uppercase tracking-widest">Available: {formatTaka(totalArrears)}</span>
                       )}
@@ -1310,13 +1314,15 @@ export default function CollectTuitionPage() {
                     <span className="font-mono font-semibold text-lg text-foreground tracking-tighter">{formatTaka(netPayable)}</span>
                   </div>
 
-                  <div className="flex justify-between items-center text-sm border-t border-border pt-4">
-                    <span className="font-bold text-foreground tracking-tight">Amount Being Paid</span>
+                  <div className="space-y-1.5 border-t border-border pt-4">
+                    <Label htmlFor="amount-being-paid" className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Amount Being Paid (BDT)
+                    </Label>
                     <Input
+                      id="amount-being-paid"
                       type="number"
                       inputMode="decimal"
-                      dir="rtl"
-                      className="w-28 h-10 font-mono font-semibold text-lg text-foreground"
+                      className="w-full h-10 font-mono font-semibold text-lg text-right text-foreground tabular-nums"
                       value={amountPaidStr}
                       onChange={(e) => setAmountPaidStr(e.target.value)}
                       placeholder={netPayable.toString()}
@@ -1339,7 +1345,7 @@ export default function CollectTuitionPage() {
                     <SelectContent>
                       <SelectItem value="cash">Cash Payment</SelectItem>
                       <SelectItem value="bank">Bank Transfer</SelectItem>
-                      <SelectItem value="mobile_banking">Mobile Banking (bKash / Nagad / Rocket)</SelectItem>
+                      <SelectItem value="mobile_banking">Mobile Banking (Mobile Banking)</SelectItem>
                     </SelectContent>
                   </Select>
                   <Input
@@ -1395,7 +1401,7 @@ export default function CollectTuitionPage() {
                 <Input
                   value={voidReason}
                   onChange={e => setVoidReason(e.target.value)}
-                  placeholder="e.g. Wrong student selected / Payment entered in error"
+                  placeholder="Wrong student or amount entered"
                   className=" border border-input bg-card h-9 text-xs font-medium"
                 />
               </div>

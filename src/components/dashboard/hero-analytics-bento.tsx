@@ -234,7 +234,7 @@ export function HeroAnalyticsBento({
             effectiveMode === "finance" ? (
               collectionTrend.length === 0 ? (
                 <div className="h-[268px] flex items-center justify-center text-sm text-text-muted">
-                  No collection records recorded in this period.
+                  No fee collections recorded in this period.
                 </div>
               ) : (
                 <div className="h-[268px] w-full min-w-0">
@@ -318,7 +318,7 @@ export function HeroAnalyticsBento({
                         contentStyle={CHART_TOOLTIP_STYLE}
                         formatter={(value, name) => [
                           `BDT ${Number(value ?? 0).toLocaleString()}`,
-                          name === "cash" ? "Cash Desk" : "Online / Bank",
+                          name === "cash" ? "Cash Desk" : "Digital",
                         ]}
                       />
                       {showCash && (
@@ -418,7 +418,7 @@ export function HeroAnalyticsBento({
               </div>
             )
           ) : effectiveMode === "finance" ? (
-            <Table variant="plain" stickyHeader maxHeight="268px">
+            <Table variant="plain">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -455,7 +455,7 @@ export function HeroAnalyticsBento({
               </TableBody>
             </Table>
           ) : (
-            <Table variant="plain" stickyHeader maxHeight="268px">
+            <Table variant="plain">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -678,14 +678,16 @@ export function HeroAnalyticsBento({
           <span>
             {railTab === "alerts" || !canViewFinance
               ? `${visibleAlerts.length} active alert${visibleAlerts.length === 1 ? "" : "s"}`
-              : "Click any receipt to inspect"}
+              : recentTransactions.length > 0
+                ? "Click any receipt to inspect"
+                : "No recent receipts"}
           </span>
           {canViewFinance && (
             <Link
               href="/finance/payments"
-              className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+              className="font-medium text-primary hover:underline"
             >
-              All Receipts <ArrowRight className="size-3" />
+              All Receipts
             </Link>
           )}
         </div>

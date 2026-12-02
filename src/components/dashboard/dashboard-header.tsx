@@ -54,16 +54,9 @@ const RANGE_LABELS: Record<DateRangePreset, string> = {
   custom: "Custom Range",
 };
 
-function formatShortName(userName: string): string {
-  const cleaned = (userName || "").trim();
-  if (!cleaned) return "Administrator";
-  const firstToken = cleaned.split(/\s+/)[0];
-  return firstToken || cleaned;
-}
-
 export function DashboardHeader({
   role,
-  userName,
+  userName: _userName,
   academicYear,
   schoolName,
   range,
@@ -76,8 +69,7 @@ export function DashboardHeader({
   onExport,
 }: Props) {
   const sessionYear = academicYear?.trim() || "2026";
-  const displayFirstName = formatShortName(userName);
-  const displaySchoolName = schoolName?.trim() || "School Management";
+  const displaySchoolName = schoolName?.trim() || "Basurhat Model Madrasah";
   const validRole = isValidRole(role) ? role : null;
   const canExportFinance = Boolean(
     validRole && isNavItemVisible(validRole, "/finance")
@@ -151,7 +143,7 @@ export function DashboardHeader({
             </span>
           </div>
           <h1 className="text-[clamp(1.375rem,2.1vw,1.75rem)] font-semibold text-foreground tracking-[-0.025em] leading-tight mt-0.5">
-            Welcome back, {displayFirstName}
+            Academic &amp; Administrative Overview
           </h1>
         </div>
 

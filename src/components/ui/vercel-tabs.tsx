@@ -1,10 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useId, useRef, useState } from "react";
-import { LayoutGroup, m, useReducedMotion } from "framer-motion";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { SPRING_GENTLE } from "@/components/motion/tokens";
 
 export interface Tab {
   id: string;
@@ -35,9 +33,6 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
     },
     ref
   ) => {
-    const instanceId = useId();
-    const prefersReducedMotion = useReducedMotion();
-
     const firstEnabledIndex = tabs.findIndex((t) => !t.disabled);
     const fallbackIndex = firstEnabledIndex !== -1 ? firstEnabledIndex : 0;
 
@@ -130,124 +125,96 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
             "relative overflow-x-auto no-scrollbar",
             variant === "underline"
               ? "border-b border-border"
-              : "inline-flex rounded-lg bg-surface-sunken p-1 border border-border/70"
+              : "inline-flex max-w-full rounded-lg bg-surface-sunken p-1 border border-border/70"
           )}
         >
-          <LayoutGroup id={instanceId}>
-            <div
-              role="tablist"
-              aria-orientation="horizontal"
-              onKeyDown={handleKeyDown}
-              onMouseLeave={() => setHoveredIndex(null)}
-              className={cn(
-                "relative flex items-stretch min-w-max",
-                variant === "underline" ? "space-x-1 h-[42px]" : "gap-1 h-8"
-              )}
-            >
-              {tabs.map((tab, index) => {
-                const isActive = index === activeIndex;
-                const isHovered = index === hoveredIndex;
+          <div
+            role="tablist"
+            aria-orientation="horizontal"
+            onKeyDown={handleKeyDown}
+            onMouseLeave={() => setHoveredIndex(null)}
+            className={cn(
+              "relative flex items-stretch min-w-max",
+              variant === "underline" ? "space-x-1 h-[42px]" : "gap-1 h-8"
+            )}
+          >
+            {tabs.map((tab, index) => {
+              const isActive = index === activeIndex;
+              const isHovered = index === hoveredIndex;
 
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    id={`tab-${tab.id}`}
-                    aria-controls={`panel-${tab.id}`}
-                    aria-selected={isActive}
-                    aria-disabled={tab.disabled}
-                    disabled={tab.disabled}
-                    tabIndex={isActive ? 0 : -1}
-                    ref={(el) => {
-                      tabRefs.current[index] = el;
-                    }}
-                    className={cn(
-                      "relative flex items-center gap-2 h-full px-3 text-[13.5px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
-                      isActive
-                        ? "text-foreground font-semibold"
-                        : "text-text-secondary hover:text-foreground",
-                      tab.disabled &&
-                        "opacity-40 cursor-not-allowed hover:text-text-muted"
-                    )}
-                    onMouseEnter={() => {
-                      if (!tab.disabled) setHoveredIndex(index);
-                    }}
-                    onFocus={() => {
-                      if (!tab.disabled) setHoveredIndex(index);
-                    }}
-                    onBlur={() => setHoveredIndex(null)}
-                    onClick={() => handleSelectTab(index, tab.id)}
-                  >
-                    {variant === "underline" &&
-                      isHovered &&
-                      !tab.disabled &&
-                      (prefersReducedMotion ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-surface-hover pointer-events-none"
-                        />
-                      ) : (
-                        <m.span
-                          layoutId={`vercel-tabs-hover-${instanceId}`}
-                          aria-hidden="true"
-                          transition={SPRING_GENTLE}
-                          className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-surface-hover pointer-events-none"
-                        />
-                      ))}
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${tab.id}`}
+                  aria-controls={`panel-${tab.id}`}
+                  aria-selected={isActive}
+                  aria-disabled={tab.disabled}
+                  disabled={tab.disabled}
+                  tabIndex={isActive ? 0 : -1}
+                  ref={(el) => {
+                    tabRefs.current[index] = el;
+                  }}
+                  className={cn(
+                    "relative flex shrink-0 whitespace-nowrap items-center gap-2 h-full px-3 text-[13.5px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
+                    isActive
+                      ? "text-foreground font-semibold"
+                      : "text-text-secondary hover:text-foreground",
+                    tab.disabled &&
+                      "opacity-40 cursor-not-allowed hover:text-text-muted"
+                  )}
+                  onMouseEnter={() => {
+                    if (!tab.disabled) setHoveredIndex(index);
+                  }}
+                  onFocus={() => {
+                    if (!tab.disabled) setHoveredIndex(index);
+                  }}
+                  onBlur={() => setHoveredIndex(null)}
+                  onClick={() => handleSelectTab(index, tab.id)}
+                >
+                  {variant === "underline" && isHovered && !tab.disabled && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-surface-hover pointer-events-none"
+                    />
+                  )}
 
-                    {isActive &&
-                      (variant === "pill" ? (
-                        prefersReducedMotion ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute inset-0 rounded-md bg-card border border-border/80 shadow-xs pointer-events-none"
-                          />
-                        ) : (
-                          <m.span
-                            layoutId={`vercel-tabs-pill-${instanceId}`}
-                            aria-hidden="true"
-                            transition={SPRING_GENTLE}
-                            className="absolute inset-0 rounded-md bg-card border border-border/80 shadow-xs pointer-events-none"
-                          />
-                        )
-                      ) : prefersReducedMotion ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-x-0 bottom-0 h-[2px] bg-primary rounded-full pointer-events-none z-10"
-                        />
-                      ) : (
-                        <m.span
-                          layoutId={`vercel-tabs-active-${instanceId}`}
-                          aria-hidden="true"
-                          transition={SPRING_GENTLE}
-                          className="absolute inset-x-0 bottom-0 h-[2px] bg-primary rounded-full pointer-events-none z-10"
-                        />
-                      ))}
-
-                    {tab.icon && (
-                      <span className="relative z-10 shrink-0 size-4 flex items-center justify-center text-text-muted group-aria-selected:text-primary">
-                        {tab.icon}
-                      </span>
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                    {tab.badge !== undefined && (
+                  {isActive &&
+                    (variant === "pill" ? (
                       <span
-                        className={cn(
-                          "relative z-10 ml-0.5 text-[11px] px-1.5 py-0.5 rounded-md font-medium leading-none tabular-nums border",
-                          isActive
-                            ? "bg-[var(--primary-tint)] text-[var(--accent-foreground)] border-primary/20"
-                            : "bg-surface-sunken text-text-secondary border-border"
-                        )}
-                      >
-                        {tab.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </LayoutGroup>
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-md bg-card border border-border/80 shadow-xs pointer-events-none"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-primary rounded-full pointer-events-none z-10"
+                      />
+                    ))}
+
+                  {tab.icon && (
+                    <span className="relative z-10 shrink-0 size-4 flex items-center justify-center text-text-muted group-aria-selected:text-primary">
+                      {tab.icon}
+                    </span>
+                  )}
+                  <span className="relative z-10 whitespace-nowrap">{tab.label}</span>
+                  {tab.badge !== undefined && (
+                    <span
+                      className={cn(
+                        "relative z-10 ml-0.5 text-[11px] px-1.5 py-0.5 rounded-md font-medium leading-none tabular-nums border",
+                        isActive
+                          ? "bg-[var(--primary-tint)] text-[var(--accent-foreground)] border-primary/20"
+                          : "bg-surface-sunken text-text-secondary border-border"
+                      )}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     );

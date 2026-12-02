@@ -39,8 +39,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { createClient } from "@/lib/supabase/client";
 import { getCachedExams, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import type { Exam, SchoolInfo } from "@/lib/database.types";
@@ -110,6 +110,12 @@ export default function StudentDetailPage({
   const [admitModalOpen, setAdmitModalOpen] = useState(false);
   const [selectedAdmitExamId, setSelectedAdmitExamId] = useState<string>("");
   const [printingAdmit, setPrintingAdmit] = useState(false);
+  const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string; landscape?: boolean }>({
+    open: false,
+    title: "",
+    html: "",
+    landscape: false,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -362,9 +368,13 @@ export default function StudentDetailPage({
         },
         printSchool
       );
-      const { printHtml } = await import("@/lib/print-utils");
-      printHtml(html);
       setAdmitModalOpen(false);
+      setPrintPreview({
+        open: true,
+        title: `Admit Card — ${student.name}`,
+        html,
+        landscape: false,
+      });
     } catch {
       toast.error("Failed to generate admit card");
     } finally {
@@ -391,8 +401,12 @@ export default function StudentDetailPage({
       },
       printSchool
     );
-    const { printHtml } = await import("@/lib/print-utils");
-    printHtml(html);
+    setPrintPreview({
+      open: true,
+      title: `Student ID Card (CR80) — ${student.name}`,
+      html,
+      landscape: false,
+    });
   };
 
   const handlePrintTestimonial = async () => {
@@ -411,6 +425,7 @@ export default function StudentDetailPage({
     const html = generateTestimonialHtml(
       {
         studentName: student.name,
+        gender: student.gender || undefined,
         fatherName: student.father_name || undefined,
         motherName: student.mother_name || undefined,
         address: student.address || undefined,
@@ -424,8 +439,12 @@ export default function StudentDetailPage({
       printSchool,
       serialNumber ? { serialNumber } : undefined
     );
-    const { printHtml } = await import("@/lib/print-utils");
-    printHtml(html);
+    setPrintPreview({
+      open: true,
+      title: `Testimonial — ${student.name}`,
+      html,
+      landscape: false,
+    });
   };
 
   const handlePrintTransferCertificate = async () => {
@@ -448,6 +467,7 @@ export default function StudentDetailPage({
         fatherName: student.father_name || undefined,
         motherName: student.mother_name || undefined,
         roll: student.roll,
+        studentId: student.student_id || undefined,
         admissionNo: student.student_id || `ADM-${student.roll}`,
         lastClass: student.classes?.name || "—",
         sectionName: student.sections?.name || undefined,
@@ -458,8 +478,12 @@ export default function StudentDetailPage({
       printSchool,
       serialNumber ? { serialNumber } : undefined
     );
-    const { printHtml } = await import("@/lib/print-utils");
-    printHtml(html);
+    setPrintPreview({
+      open: true,
+      title: `Transfer Certificate — ${student.name}`,
+      html,
+      landscape: false,
+    });
   };
 
   const handlePrintAdmissionForm = async () => {
@@ -481,8 +505,12 @@ export default function StudentDetailPage({
       },
       printSchool
     );
-    const { printHtml } = await import("@/lib/print-utils");
-    printHtml(html);
+    setPrintPreview({
+      open: true,
+      title: `Admission Form — ${student.name}`,
+      html,
+      landscape: false,
+    });
   };
 
   const handlePrintHonorCertificate = async () => {
@@ -510,19 +538,16 @@ export default function StudentDetailPage({
       printSchool,
       serialNumber ? { serialNumber } : undefined
     );
-    const { printHtml } = await import("@/lib/print-utils");
-    printHtml(html);
+    setPrintPreview({
+      open: true,
+      title: `Honor Certificate — ${student.name}`,
+      html,
+      landscape: true,
+    });
   };
 
   return (
     <div className="space-y-6">
-      <Breadcrumbs
-        items={[
-          { label: "Students", href: "/students" },
-          { label: student.name },
-        ]}
-      />
-
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl border border-primary/20">
@@ -583,7 +608,7 @@ export default function StudentDetailPage({
                 Icon: <CreditCard className="h-4 w-4" />,
               },
               {
-                label: "Testimonial / Certificate",
+                label: "Testimonial",
                 onClick: () => void handlePrintTestimonial(),
                 Icon: <FileText className="h-4 w-4" />,
               },
@@ -640,7 +665,7 @@ export default function StudentDetailPage({
               </CardHeader>
               <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div>
-                  <span className="text-muted-foreground text-xs block">Father / Guardian Name</span>
+                  <span className="text-muted-foreground text-xs block">Father&apos;s Name</span>
                   <span className="font-medium">{student.father_name || student.guardian_name || "—"}</span>
                 </div>
                 <div>
@@ -694,7 +719,7 @@ export default function StudentDetailPage({
 
                 {student.residence_type === "residential" ? (
                   <div className="space-y-1.5">
-                    <span className="text-muted-foreground text-xs">Hostel / Dormitory & Room Details</span>
+                    <span className="text-muted-foreground text-xs">Hostel Details</span>
                     <p className="font-medium bg-muted/40 p-3 rounded-lg border border-border/50">
                       {student.dormitory_info || "No dormitory info provided"}
                     </p>
@@ -718,7 +743,7 @@ export default function StudentDetailPage({
                           <span className="font-semibold">{student.pickup_point || "—"}</span>
                         </div>
                         <div className="sm:col-span-2 pt-2 border-t border-border/40">
-                          <span className="text-muted-foreground text-[10px] uppercase font-bold block">Vehicle / Bus No</span>
+                          <span className="text-muted-foreground text-[10px] uppercase font-bold block">Vehicle No</span>
                           <span className="font-semibold">{student.vehicle_no || "—"}</span>
                         </div>
                       </div>
@@ -831,6 +856,14 @@ export default function StudentDetailPage({
           </CredenzaFooter>
         </CredenzaContent>
       </Credenza>
+
+      <PrintPreviewModal
+        open={printPreview.open}
+        onOpenChange={(open) => setPrintPreview((prev) => ({ ...prev, open }))}
+        title={printPreview.title}
+        html={printPreview.html}
+        landscape={printPreview.landscape}
+      />
     </div>
   );
 }

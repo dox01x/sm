@@ -87,21 +87,23 @@ export function CredenzaTrigger({
 }: React.ComponentProps<typeof DialogTrigger>) {
   const { isMobile, onOpenChange } = React.useContext(CredenzaContext);
   if (isMobile) {
+    if (React.isValidElement<{ onClick?: React.MouseEventHandler }>(children)) {
+      const existingOnClick = children.props.onClick;
+      return React.cloneElement(children, {
+        onClick: (e: React.MouseEvent) => {
+          existingOnClick?.(e);
+          onOpenChange?.(true);
+        },
+      });
+    }
     return (
-      <span
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         onClick={() => onOpenChange?.(true)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onOpenChange?.(true);
-          }
-        }}
         className="inline-flex"
       >
         {children}
-      </span>
+      </button>
     );
   }
   return <DialogTrigger {...props}>{children}</DialogTrigger>;

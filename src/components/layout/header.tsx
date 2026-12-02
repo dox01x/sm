@@ -41,89 +41,9 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import type { SidebarSchoolInfo } from "@/components/layout/sidebar";
+import { INSTITUTION_DEFAULTS, ROUTE_TERMINOLOGY } from "@/config/terminology";
 
-const ROUTE_TITLES: Record<string, { title: string; category?: string }> = {
-  "/dashboard": { title: "Dashboard", category: "Overview" },
-  "/students": { title: "Student Directory", category: "Academic" },
-  "/classes": { title: "Classes & Sections", category: "Academic" },
-  "/subjects": { title: "Subjects", category: "Academic" },
-  "/exams": { title: "Examinations", category: "Examination" },
-  "/marks": { title: "Marks Tabulation", category: "Examination" },
-  "/results": { title: "Results & Marksheets", category: "Examination" },
-  "/results/publish": {
-    title: "Publish Exam Results",
-    category: "Examination",
-  },
-  "/attendance": { title: "Daily Attendance", category: "Academic" },
-  "/promotion": { title: "Student Promotion", category: "Administration" },
-  "/reports": { title: "Reports & Analytics", category: "Reports & Analytics" },
-  "/reports/results": {
-    title: "Examination Result & Failure Analytics",
-    category: "Reports & Analytics",
-  },
-  "/reports/students": {
-    title: "Student Enrollment & Demographics",
-    category: "Reports & Analytics",
-  },
-  "/administration": {
-    title: "Administration Hub",
-    category: "Administration",
-  },
-  "/administration/teachers-rooms": {
-    title: "Faculty & Teachers",
-    category: "Academic",
-  },
-  "/administration/staff": {
-    title: "Administrative Staff",
-    category: "Administration",
-  },
-  "/administration/notice": {
-    title: "Notice Board",
-    category: "Administration",
-  },
-  "/administration/routine": { title: "Class Routine", category: "Academic" },
-  "/administration/routine/settings": {
-    title: "Routine Settings",
-    category: "Academic",
-  },
-  "/administration/exam-schedule": {
-    title: "Exam Schedule",
-    category: "Examination",
-  },
-  "/administration/teacher-shift": {
-    title: "Teacher Shifts & Duty",
-    category: "Administration",
-  },
-  "/settings": { title: "System Settings", category: "System" },
-  "/settings/users": { title: "User Management", category: "System" },
-  "/settings/permissions": {
-    title: "Role-Based Permissions Matrix",
-    category: "System",
-  },
-  "/reset-password": { title: "Reset Password", category: "Account" },
-  "/finance": { title: "Finance & Accounts", category: "Finance" },
-  "/finance/fee-structure": {
-    title: "Fee Structure Management",
-    category: "Finance",
-  },
-  "/finance/tuition/collect": { title: "Collect Fees", category: "Finance" },
-  "/finance/payments": { title: "Payment Receipts", category: "Finance" },
-  "/finance/tuition/overdue": { title: "Outstanding Dues", category: "Finance" },
-  "/finance/payroll": { title: "Payroll Management", category: "Finance" },
-  "/finance/ledger": { title: "Income & Expense Ledger", category: "Finance" },
-  "/finance/daily-closing": {
-    title: "Daily Cash Closing",
-    category: "Finance",
-  },
-  "/finance/report/monthly": {
-    title: "Monthly Financial Report",
-    category: "Finance",
-  },
-  "/finance/report/yearly": {
-    title: "Yearly Financial Report",
-    category: "Finance",
-  },
-};
+const ROUTE_TITLES = ROUTE_TERMINOLOGY;
 
 const SORTED_ROUTES = Object.keys(ROUTE_TITLES).sort(
   (a, b) => b.length - a.length
@@ -709,7 +629,7 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    const baseName = schoolInfo?.name?.trim() || "School Management";
+    const baseName = schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name;
     document.title = `${meta.title} — ${baseName}`;
   }, [meta.title, schoolInfo?.name]);
 
@@ -718,7 +638,7 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
   }, []);
 
   return (
-    <header className="flex bg-background/90 backdrop-blur-xs text-foreground border-b border-border h-[56px] px-3 sm:px-5 lg:px-6 items-center justify-between gap-2 sm:gap-3 sticky top-0 z-20 shrink-0 lg:rounded-t-2xl">
+    <header className="flex bg-background text-foreground border-b border-border h-[56px] px-3 sm:px-5 lg:px-6 items-center justify-between gap-2 sm:gap-3 sticky top-0 z-20 shrink-0 lg:rounded-t-2xl">
       <div className="flex-1 min-w-0 flex items-center gap-2">
         <button
           type="button"

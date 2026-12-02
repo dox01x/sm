@@ -48,7 +48,7 @@ function Table({
         className={cn(
           "w-full caption-bottom text-sm border-collapse bg-card text-card-foreground",
           variant === "plain" && "bg-transparent",
-          stickyHeader && "[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:backdrop-blur-[2px]",
+          stickyHeader && "[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-surface-sunken",
           density === "compact" &&
             "[&_tr]:min-h-[40px] [&_tr]:h-[40px] [&_th]:h-[38px] [&_td]:py-2",
           className

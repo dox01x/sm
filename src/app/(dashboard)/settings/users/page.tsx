@@ -381,7 +381,7 @@ export default function UsersPage() {
                                 <span className="flex items-center gap-1.5"><Mail size={14} /> Email</span>
                             </Label>
                             <Input id="create-email" name="new-user-email" type="email" autoComplete="off" required value={createEmail} onChange={(e) => setCreateEmail(e.target.value)}
- placeholder="user@school.edu"
+ placeholder="Enter user email address"
  className="h-10"
  />
                         </div>
@@ -395,9 +395,9 @@ export default function UsersPage() {
  />
                         </div>
                         <div className="space-y-2">
-                            <Label>Role</Label>
+                            <Label htmlFor="create-role">Role</Label>
                             <Select value={createRole} onValueChange={(v) => setCreateRole(v as UserRole)}>
-                                <SelectTrigger>
+                                <SelectTrigger id="create-role" aria-label="Role">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -477,9 +477,9 @@ export default function UsersPage() {
  />
                         </div>
                         <div className="space-y-2">
-                            <Label>Role</Label>
+                            <Label htmlFor="edit-role">Role</Label>
                             <Select value={editRole} onValueChange={(v) => setEditRole(v as UserRole)}>
-                                <SelectTrigger>
+                                <SelectTrigger id="edit-role" aria-label="Role">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>

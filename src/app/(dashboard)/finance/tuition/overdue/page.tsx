@@ -48,6 +48,7 @@ function OverdueTuitionContent() {
   const [classes, setClasses] = useState<Pick<Class, 'id' | 'name' | 'numeric_value'>[]>([]);
   const [overdueList, setOverdueList] = useState<OverdueStudentItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [sendingReminders, setSendingReminders] = useState<string[]>([]);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [bulkReminding, setBulkReminding] = useState(false);
@@ -60,6 +61,7 @@ function OverdueTuitionContent() {
   const [year, setYear] = useState(searchParams.get('year') || currentYear.toString());
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     const supabase = createClient();
@@ -85,26 +87,49 @@ function OverdueTuitionContent() {
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const reqId = ++requestIdRef.current;
+
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 25000);
 
     setLoading(true);
+    setLoadError(null);
     try {
       let url = `/api/finance/tuition/overdue?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
       if (selectedClass !== 'all') {
         url += `&class_name=${encodeURIComponent(selectedClass)}`;
       }
-      const res = await fetch(url, { signal: controller.signal });
-      const data: OverdueApiResponse = await res.json();
-      if (controller.signal.aborted) return;
-      if (data.success && Array.isArray(data.data)) {
+      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      let data: OverdueApiResponse = {};
+      try {
+        data = (await res.json()) as OverdueApiResponse;
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (reqId !== requestIdRef.current) return;
+      if (res.ok && data.success && Array.isArray(data.data)) {
         setOverdueList(data.data);
       } else {
-        toast.error(data.error || "Failed to fetch list");
+        const message = data.error || `Failed to load overdue dues (${res.status})`;
+        setLoadError(message);
+        setOverdueList([]);
+        toast.error(message);
       }
     } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      toast.error("An error occurred");
+      if (reqId !== requestIdRef.current) return;
+      if (err instanceof DOMException && err.name === 'AbortError' && !timedOut) return;
+      const message = timedOut
+        ? "Request timed out while loading overdue dues. Please retry."
+        : "Unable to load overdue dues. Please check your connection and try again.";
+      setLoadError(message);
+      setOverdueList([]);
+      toast.error(message);
     } finally {
-      if (!controller.signal.aborted) {
+      clearTimeout(timeoutId);
+      if (reqId === requestIdRef.current) {
         setLoading(false);
       }
     }
@@ -114,7 +139,9 @@ function OverdueTuitionContent() {
   useEffect(() => {
     void loadOverdue();
     return () => {
+      requestIdRef.current += 1;
       abortControllerRef.current?.abort();
+      setLoading(false);
     };
   }, [loadOverdue]);
 
@@ -133,7 +160,7 @@ function OverdueTuitionContent() {
       });
       const data: { success?: boolean; error?: string } = await res.json();
       if (data.success) {
-        toast.success("SMS Reminder sent successfully!");
+        toast.success("SMS reminder sent successfully.");
       } else {
         toast.error(data.error || "Failed to send SMS reminder");
       }
@@ -334,7 +361,7 @@ function OverdueTuitionContent() {
             <div className="w-full md:w-auto md:ml-auto flex items-center justify-center md:justify-start gap-2 bg-destructive/10 border border-destructive/20 px-3 py-2 rounded-md mt-2 md:mt-0">
               <AlertTriangle size={15} strokeWidth={2.5} className="text-destructive" />
               <span className="text-xs font-semibold text-destructive">
-                {overdueList.length} student(s) • {formatTaka(totalOutstanding)}
+                {overdueList.length} {overdueList.length === 1 ? "student" : "students"} • {formatTaka(totalOutstanding)}
               </span>
             </div>
           )}
@@ -346,6 +373,17 @@ function OverdueTuitionContent() {
         <CardContent className="p-0">
           {loading ? (
             <div className="flex justify-center p-12"><SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
+          ) : loadError ? (
+            <div className="text-center py-14 px-4 text-muted-foreground space-y-3">
+              <AlertTriangle size={40} strokeWidth={1.5} className="mx-auto text-destructive/70" />
+              <div>
+                <p className="font-bold text-foreground">Could not load overdue dues</p>
+                <p className="text-xs text-muted-foreground mt-1">{loadError}</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={() => void loadOverdue()}>
+                Retry
+              </Button>
+            </div>
           ) : overdueList.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
               <AlertTriangle size={48} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />

@@ -92,7 +92,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
   const apiEndpoint = isIncome ? '/api/finance/income' : '/api/finance/expense';
   const categories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const defaultCategory = isIncome ? 'donation' : 'other';
-  const partyLabel = isIncome ? 'Received From' : 'Vendor / Payee';
+  const partyLabel = isIncome ? 'Received From' : 'Payee';
   const partyPlaceholder = isIncome ? 'Donor, organization or payer' : 'Vendor, store or contractor';
 
   const { role: userRole, userId } = useUserRole();
@@ -250,7 +250,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
       'Category',
       'Description',
       'Payment Method',
-      isIncome ? 'Received From' : 'Vendor / Payee',
+      isIncome ? 'Received From' : 'Payee',
       'Amount (BDT)',
     ]);
     const rows = records.map((item) =>
@@ -335,7 +335,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
       </table>
       ${renderSignatureBlocks([
         { title: 'Accountant' },
-        { title: 'Head Teacher / Principal', name: school?.principal_name || undefined },
+        { title: 'Principal', name: school?.principal_name || undefined },
       ])}
       ${renderDocFooter({
         docNo: isIncome ? 'Ledger — Income Statement' : 'Ledger — Expense Statement',
@@ -450,8 +450,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                       </SelectTrigger>
                       <SelectContent className="border-border rounded-lg">
                         <SelectItem value="cash">Cash</SelectItem>
-                        <SelectItem value="bank">Bank Transfer / Cheque</SelectItem>
-                        <SelectItem value="mobile_banking">Mobile Banking (bKash / Nagad)</SelectItem>
+                        <SelectItem value="bank">Bank Transfer</SelectItem>
+                        <SelectItem value="mobile_banking">Mobile Banking (Mobile Banking)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

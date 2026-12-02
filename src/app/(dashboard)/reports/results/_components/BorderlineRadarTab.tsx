@@ -156,7 +156,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
-                Stable / Passing (Tier 3)
+                Stable (Tier 3)
               </span>
               <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                 <CheckCircle2 className="w-4 h-4" />
@@ -322,7 +322,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                   <TableHead>Student Name</TableHead>
                   <TableHead className="w-24 text-center">Section</TableHead>
                   <TableHead>Subject</TableHead>
-                  <TableHead className="w-28 text-center">Marks / Full</TableHead>
+                  <TableHead className="w-28 text-center">Marks</TableHead>
                   <TableHead className="w-24 text-center">Pass Mark</TableHead>
                   <TableHead className="w-24 text-center">Delta</TableHead>
                   <TableHead className="w-32 text-center">Classification</TableHead>
@@ -422,7 +422,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                   <TableHead className="w-16 ">Roll</TableHead>
                   <TableHead>Student Name</TableHead>
                   <TableHead className="w-24 text-center">Section</TableHead>
-                  <TableHead className="w-24 text-center">GPA / Grade</TableHead>
+                  <TableHead className="w-24 text-center">Grade</TableHead>
                   <TableHead className="w-32 text-center">Risk Tier</TableHead>
                   <TableHead>Diagnosis & Academic Vulnerabilities</TableHead>
                 </TableRow>

@@ -97,13 +97,13 @@ export function SlideDrawer({
           <m.div
             key="slide-drawer-backdrop"
             aria-hidden="true"
-            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={backdropTransition}
             onClick={closeOnBackdropClick ? handleClose : undefined}
             className={cn(
-              "fixed inset-0 bg-[var(--overlay)]",
+              "fixed inset-0 bg-black/60",
               backdropClassName
             )}
           />

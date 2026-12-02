@@ -296,9 +296,9 @@ export const portalAuthSchema = z.object({
   identifier: z
     .string()
     .trim()
-    .min(1, "Roll / Student ID is required")
+    .min(1, "Student ID is required")
     .max(64, "Identifier is too long")
-    .regex(/^[A-Za-z0-9_-]{1,64}$/, "Invalid Roll / Student ID format"),
+    .regex(/^[A-Za-z0-9_-]{1,64}$/, "Invalid Student ID format"),
   phone: z.string().trim().min(6, "Phone number is required").max(32, "Phone number is too long"),
 });
 

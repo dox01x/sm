@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { MotionProvider } from "@/components/motion";
 import { Toaster } from "@/components/ui/sonner";
+import { GlobalPrintPreviewHost } from "@/components/print/global-print-preview-host";
 
 const googleSans = Google_Sans({
   subsets: ["latin"],
@@ -28,11 +29,11 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "School Management",
-    template: "%s — School Management",
+    default: "Basurhat Model Madrasah",
+    template: "%s — Basurhat Model Madrasah",
   },
   description:
-    "Institutional management and ERP platform for academic examinations, marks tabulation, student records, staff payroll, attendance, and fee finance.",
+    "Institutional administration portal for Basurhat Model Madrasah covering student records, daily attendance, examinations, marks tabulation, fee accounts, and staff payroll.",
   icons: {
     icon: [
       { url: "/icons/icon.svg", type: "image/svg+xml" },
@@ -42,17 +43,17 @@ export const metadata: Metadata = {
   },
   robots: { index: false, follow: false },
   openGraph: {
-    title: "School Management",
+    title: "Basurhat Model Madrasah",
     description:
-      "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
+      "Institutional administration portal for Basurhat Model Madrasah.",
     type: "website",
     locale: "en_US",
   },
   twitter: {
     card: "summary",
-    title: "School Management",
+    title: "Basurhat Model Madrasah",
     description:
-      "Complete school management and ERP platform for academic administration, exams, attendance, and finance.",
+      "Institutional administration portal for Basurhat Model Madrasah.",
   },
 };
 
@@ -86,6 +87,7 @@ export default function RootLayout({
           <QueryProvider>
             <MotionProvider>
               {children}
+              <GlobalPrintPreviewHost />
               <Toaster position="bottom-right" richColors={false} />
             </MotionProvider>
           </QueryProvider>

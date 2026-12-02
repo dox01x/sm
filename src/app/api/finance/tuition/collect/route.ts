@@ -334,7 +334,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: `Duplicate/Overpayment conflict detected:\n${conflicts.join('\n')}`,
+            error: `Duplicate Payment conflict detected:\n${conflicts.join('\n')}`,
             conflicts,
           },
           { status: 409 }
@@ -419,7 +419,7 @@ export async function POST(request: Request) {
         const status = rpcError.code === '23505' ? 409 : rpcError.code === 'P0002' ? 404 : 500;
         const fallbackMsg =
           status === 409
-            ? 'Duplicate/Overpayment conflict detected'
+            ? 'Duplicate Payment conflict detected'
             : status === 404
               ? 'Student not found'
               : 'Failed to record tuition payment';

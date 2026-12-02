@@ -217,7 +217,7 @@ export function AddressPicker({
         ) : (
           <div className="space-y-1">
             <Label htmlFor={`${idPrefix}-state`} className="text-[11px] font-medium text-muted-foreground">
-              State / Province / Region
+              Division
             </Label>
             <Input id={`${idPrefix}-state`} placeholder="State or Province" value={address.stateProvince || ""} onChange={(e) => updateAddress((p) => ({ ...p, stateProvince: e.target.value }))}
  className="h-8.5 text-xs"
@@ -252,16 +252,16 @@ export function AddressPicker({
 
           <div className="space-y-1">
             <Label htmlFor={`${idPrefix}-upazila`} className="text-[11px] font-medium text-muted-foreground">
-              Upazila / Thana
+              Upazila
             </Label>
             {availableUpazilas.length > 0 ? (
               <Select value={address.upazila || "_none"} onValueChange={handleUpazilaChange}>
                 <SelectTrigger id={`${idPrefix}-upazila`} className="h-8.5 text-xs">
-                  <SelectValue placeholder="Select Upazila / Thana" />
+                  <SelectValue placeholder="Select Upazila" />
                 </SelectTrigger>
                 <SelectContent className="max-h-56">
                   <SelectItem value="_none" className="text-xs text-muted-foreground">
-                    -- Select Upazila / Thana --
+                    -- Select Upazila --
                   </SelectItem>
                   {availableUpazilas.map((u) => (
                     <SelectItem key={u.id} value={u.name} className="text-xs">
@@ -271,7 +271,7 @@ export function AddressPicker({
                 </SelectContent>
               </Select>
             ) : (
-              <Input id={`${idPrefix}-upazila-manual`} placeholder={address.district ? "Enter Upazila / Thana name" : "Select District first"} value={address.upazila || ""} onChange={(e) => updateAddress((p) => ({ ...p, upazila: e.target.value }))}
+              <Input id={`${idPrefix}-upazila-manual`} placeholder={address.district ? "Enter Upazila name" : "Select District first"} value={address.upazila || ""} onChange={(e) => updateAddress((p) => ({ ...p, upazila: e.target.value }))}
  className="h-8.5 text-xs"
  />
             )}
@@ -289,7 +289,7 @@ export function AddressPicker({
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${idPrefix}-postal`} className="text-[11px] font-medium text-muted-foreground">
-              Postal Code / ZIP
+              Postal Code
             </Label>
             <Input id={`${idPrefix}-postal`} placeholder="Postal code" value={address.postalCode || ""} onChange={(e) => updateAddress((p) => ({ ...p, postalCode: e.target.value }))}
  className="h-8.5 text-xs"
@@ -298,12 +298,12 @@ export function AddressPicker({
         </div>
       )}
 
-      {/* Row 3: Post Office & Village / Street */}
+      {/* Row 3: Post Office & Street */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {isBd && (
           <div className="space-y-1 sm:col-span-1">
             <Label htmlFor={`${idPrefix}-postoffice`} className="text-[11px] font-medium text-muted-foreground">
-              Post Office / ZIP
+              Post Office
             </Label>
             <Input id={`${idPrefix}-postoffice`} placeholder="e.g. 1205" value={address.postOffice || ""} onChange={(e) => updateAddress((p) => ({ ...p, postOffice: e.target.value }))}
  className="h-8.5 text-xs"
@@ -313,7 +313,7 @@ export function AddressPicker({
 
         <div className={`space-y-1 ${isBd ? "sm:col-span-2" : "sm:col-span-3"}`}>
           <Label htmlFor={`${idPrefix}-village`} className="text-[11px] font-medium text-muted-foreground">
-            Village / Street / House / Area
+            Village & Area
           </Label>
           <Input id={`${idPrefix}-village`} placeholder="e.g. House 12, Road 4, Sector 3" value={address.villageRoad || ""} onChange={(e) => updateAddress((p) => ({ ...p, villageRoad: e.target.value }))}
  className="h-8.5 text-xs"

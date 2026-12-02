@@ -87,7 +87,7 @@ const MarksSelectors = React.memo(function MarksSelectors({
             </div>
 
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam / Term</Label>
+                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
                 <Select value={selectedExam} onValueChange={onExamChange}>
                     <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                         <SelectValue placeholder="Select exam" />
@@ -115,7 +115,7 @@ const MarksSelectors = React.memo(function MarksSelectors({
             </div>
 
             <div className="space-y-1.5 col-span-2 sm:col-span-1">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session / Year</Label>
+                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session</Label>
                 <Select value={academicYear} onValueChange={onAcademicYearChange}>
                     <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                         <SelectValue placeholder="Session" />

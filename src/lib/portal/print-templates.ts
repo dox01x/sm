@@ -265,7 +265,7 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
   const sigsHtml = renderSignatureBlocks([
     { title: "Class Teacher" },
     { title: "Academic Coordinator" },
-    { title: "Head Teacher / Principal" },
+    { title: "Principal" },
   ]);
 
   const footerHtml = renderDocFooter({
@@ -367,7 +367,7 @@ export function printPortalExamRoutine(
           <th class="pd-text-center" style="width: 30mm;">Time Window</th>
           <th>Subject Name</th>
           <th class="pd-num" style="width: 20mm;">Full Marks</th>
-          <th class="pd-text-center" style="width: 25mm;">Hall / Room</th>
+          <th class="pd-text-center" style="width: 25mm;">Room</th>
         </tr>
       </thead>
       <tbody>
@@ -381,7 +381,7 @@ export function printPortalExamRoutine(
       <strong class="pd-section-title" style="color: var(--p-ink); display: block; margin-bottom: 1mm; font-size: 8.8pt;">Instructions:</strong>
       <ol style="margin: 0; padding-left: 16px; line-height: 1.45;">
         <li>Arrive at the examination hall at least 15 minutes before the scheduled start time.</li>
-        <li>Bring Student ID Card / Admit Card and required stationery; electronic devices are strictly prohibited.</li>
+        <li>Bring Admit Card and required stationery; electronic devices are strictly prohibited.</li>
       </ol>
     </div>
   `;
@@ -389,7 +389,7 @@ export function printPortalExamRoutine(
   const sigsHtml = renderSignatureBlocks([
     { title: "Exam Controller" },
     { title: "Class Teacher" },
-    { title: "Head Teacher / Principal" },
+    { title: "Principal" },
   ]);
 
   const footerHtml = renderDocFooter({

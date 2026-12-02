@@ -23,8 +23,75 @@
  *    For failing students: fewest failed subjects -> raw GPA -> total marks -> attendance.
  */
 
-import type { GradingRule, Subject, Mark, Student } from "@/lib/database.types";
+import type { GradingRule, Subject, Mark, Student, Exam, ExamSubjectConfig } from "@/lib/database.types";
 import { ALL_DEFAULT_GRADING, SEMESTER_WEIGHTS } from "@/lib/constants/exam-defaults";
+
+export interface EffectiveExamMarksConfig {
+    fullMarks: number;
+    passMarks: number;
+    weightPercent: number;
+}
+
+/**
+ * Resolves the true full_marks and pass_marks for a subject in a specific exam,
+ * respecting per-exam overrides in `exam_subject_config` (e.g., 10 or 20 for MCTs)
+ * instead of blindly assuming the base subject's 100/50 full_marks.
+ */
+export function resolveEffectiveExamSubjectMarks(params: {
+    subject: Pick<Subject, "full_marks" | "pass_marks">;
+    exam?: Pick<Exam, "exam_type"> | null;
+    examConfig?: Pick<ExamSubjectConfig, "full_marks" | "weight_percent"> | null;
+    pairedMctConfig?: Pick<ExamSubjectConfig, "full_marks" | "weight_percent"> | null;
+    isCombinedWithMct?: boolean;
+}): EffectiveExamMarksConfig {
+    const baseFull = Number(params.subject.full_marks) > 0 ? Number(params.subject.full_marks) : 100;
+    const basePass = Number(params.subject.pass_marks) > 0 ? Number(params.subject.pass_marks) : Math.round(baseFull * 0.33 * 100) / 100;
+    const passRatio = baseFull > 0 ? Math.min(1, Math.max(0, basePass / baseFull)) : 0.33;
+
+    if (params.isCombinedWithMct) {
+        const mctW = params.pairedMctConfig?.weight_percent ?? 100;
+        const semW = params.examConfig?.weight_percent ?? 100;
+        const hasBothFull =
+            params.pairedMctConfig &&
+            Number(params.pairedMctConfig.full_marks) > 0 &&
+            params.examConfig &&
+            Number(params.examConfig.full_marks) > 0;
+        const computedCombinedFull = hasBothFull
+            ? Math.round(
+                  (Number(params.pairedMctConfig!.full_marks) * (mctW / 100) +
+                      Number(params.examConfig!.full_marks) * (semW / 100)) *
+                      100
+              ) / 100
+            : baseFull;
+        const fullMarks = computedCombinedFull > 0 ? computedCombinedFull : baseFull;
+        const passMarks =
+            Math.abs(fullMarks - baseFull) < 0.01
+                ? basePass
+                : Math.round(fullMarks * passRatio * 100) / 100;
+        return { fullMarks, passMarks, weightPercent: semW };
+    }
+
+    const semW = params.examConfig?.weight_percent ?? 100;
+    const configuredFull =
+        params.examConfig && Number(params.examConfig.full_marks) > 0
+            ? Number(params.examConfig.full_marks)
+            : baseFull;
+
+    // For standalone MCT exams, weight_percent applies when combined into a semester;
+    // when evaluating the MCT on its own, evaluate against its full_marks directly.
+    const effectiveWeight = params.exam?.exam_type === "mct" ? 100 : semW;
+    const scaledFull =
+        effectiveWeight !== 100
+            ? Math.round(configuredFull * (effectiveWeight / 100) * 100) / 100
+            : configuredFull;
+    const fullMarks = scaledFull > 0 ? scaledFull : baseFull;
+    const passMarks =
+        Math.abs(fullMarks - baseFull) < 0.01
+            ? basePass
+            : Math.round(fullMarks * passRatio * 100) / 100;
+
+    return { fullMarks, passMarks, weightPercent: effectiveWeight };
+}
 
 export interface SubjectGradeResult {
     grade: string;
@@ -162,17 +229,26 @@ export function calculateSubjectGrade(
     const validFullMarks = fullMarks > 0 ? fullMarks : 100;
     const percentage = Math.round((Math.max(0, obtainedMarks) / validFullMarks) * 10000) / 100;
 
-    // Use custom database rules if available, matching category
-    const category = fullMarks <= 25 ? 25 : fullMarks <= 50 ? 50 : fullMarks <= 75 ? 75 : 100;
+    // Use custom database rules if available, matching category.
+    // Only compare raw obtained marks when validFullMarks exactly equals the rule category
+    // (e.g. 25 or 50). For custom full marks like 10, 15, 20, 30, 40, or 80, always evaluate
+    // percentage against the 100-point scale so 8/10 (80%) grades as A+, never 8/25 (F).
+    const exactCategory =
+        validFullMarks === 25 || validFullMarks === 50 || validFullMarks === 75 || validFullMarks === 100
+            ? validFullMarks
+            : 100;
     const rulesToUse = (customRules && customRules.length > 0)
-        ? (customRules.filter((r) => r.marks_category === category).length > 0
-            ? customRules.filter((r) => r.marks_category === category)
+        ? (customRules.filter((r) => r.marks_category === exactCategory).length > 0
+            ? customRules.filter((r) => r.marks_category === exactCategory)
             : customRules.filter((r) => r.marks_category === 100))
-        : ALL_DEFAULT_GRADING.filter((r) => r.marks_category === category);
+        : ALL_DEFAULT_GRADING.filter((r) => r.marks_category === exactCategory);
 
     if (rulesToUse.length > 0) {
         const sorted = [...rulesToUse].sort((a, b) => b.min_marks - a.min_marks);
-        const usesRaw = category <= 50 && sorted.every((r) => r.max_marks <= category);
+        const usesRaw =
+            exactCategory <= 50 &&
+            validFullMarks === exactCategory &&
+            sorted.every((r) => r.max_marks <= exactCategory);
         const compareVal = usesRaw ? obtainedMarks : percentage;
 
         for (const r of sorted) {
@@ -298,7 +374,7 @@ export function matchesSubjectPattern(subjectName: string, pattern: string): boo
 }
 
 /**
- * Calculate student semester result under Board Standard Regulations (SSC / Dakhil)
+ * Calculate student semester result under Board Standard Regulations (Dakhil)
  *
  * Special Board Rules:
  * 1. Paired subjects (Bangla 1st & 2nd, English 1st & 2nd, Arabic 1st & 2nd, Quran & Hadith) are jointly evaluated:

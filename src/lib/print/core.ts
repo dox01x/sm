@@ -5,7 +5,7 @@
  * signature lines, security verification metadata, and double rules.
  */
 
-import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
+import { escapeHtml, sanitizeInstitutionalPhone, sanitizeLogoUrl } from "@/lib/utils";
 import QRCode from "qrcode";
 
 export interface SchoolInfo {
@@ -822,9 +822,11 @@ html, body {
 
 /* Signatures & Seal Section */
 .pd-signatures {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(36mm, 1fr));
+  align-items: start;
+  justify-items: center;
+  gap: 10mm;
   margin-top: 8mm;
   padding-top: 2mm;
   break-inside: avoid;
@@ -832,7 +834,9 @@ html, body {
 }
 
 .pd-sig-block {
-  width: 45mm;
+  width: 100%;
+  max-width: 48mm;
+  min-width: 0;
   text-align: center;
   position: relative;
 }
@@ -2974,7 +2978,7 @@ export function formatInstitutionContactLine(
   school: SchoolInfo | null | undefined,
   estdOverride?: string | number | null
 ): string {
-  const phone = (school?.phone ?? "").toString().trim();
+  const phone = sanitizeInstitutionalPhone(school?.phone);
   const email = (school?.email ?? "").toString().trim();
   const rawEstd = estdOverride ?? school?.established_year ?? school?.estd ?? "";
   const estd = String(rawEstd).trim();
@@ -3290,13 +3294,13 @@ export function renderDocFooter(options: FooterOptions = {}): string {
 /**
  * Renders Cut Perforation Divider (e.g. for student/office copy)
  */
-export function renderCutDivider(label = "Cut Here / Separate Copy", options: CutDividerOptions = {}): string {
+export function renderCutDivider(label = "Cut Here", options: CutDividerOptions = {}): string {
   const ornateCls = options.ornate ? " pd-cut-divider--ornate" : "";
   return `
     <div class="pd-cut-divider${ornateCls}">
       <div class="pd-cut-line"></div>
       <div class="pd-cut-badge">
-        ✂ ${escapeHtml(label)}
+        ${escapeHtml(label)}
       </div>
     </div>
   `;

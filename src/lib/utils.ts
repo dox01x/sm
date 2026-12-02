@@ -1,6 +1,31 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import type { z } from "zod"
+import { dispatchPrintPreview } from "@/lib/print-preview-bus"
+
+const DUMMY_PHONE_DIGITS = new Set([
+  "0123456789",
+  "1234567890",
+  "01234567890",
+  "01700000000",
+  "0000000000",
+  "00000000000",
+  "9999999999",
+  "880123456789",
+  "8801700000000",
+]);
+
+/**
+ * Strips known dummy/placeholder phone numbers (e.g. 0123456789) so institutional
+ * headers, footers, and printed documents never emit placeholder contact info.
+ */
+export function sanitizeInstitutionalPhone(phone?: string | null): string {
+  const trimmed = (phone ?? "").toString().trim();
+  if (!trimmed) return "";
+  const digitsOnly = trimmed.replace(/\D/g, "");
+  if (!digitsOnly || DUMMY_PHONE_DIGITS.has(digitsOnly)) return "";
+  return trimmed;
+}
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -140,10 +165,25 @@ export function resolveCssFontUrls(cssText: string, baseUrl: string): string {
 }
 
 /**
- * Print HTML content using a hidden iframe.
- * This avoids popup blocker issues that occur with window.open on deployed sites.
+ * Opens HTML content inside the In-App A4 Print Preview Modal when available.
+ * Falls back to direct hidden-iframe printing only if no preview host is mounted.
  */
-export function printHtml(html: string) {
+export function printHtml(
+  html: string,
+  options?: { title?: string; landscape?: boolean }
+) {
+  if (typeof window === "undefined") return;
+  if (dispatchPrintPreview({ html, title: options?.title, landscape: options?.landscape })) {
+    return;
+  }
+  printHtmlDirectly(html);
+}
+
+/**
+ * Print HTML content directly using a hidden iframe.
+ * Reserved for PrintPreviewModal's explicit "Print" action.
+ */
+export function printHtmlDirectly(html: string) {
   if (typeof window === "undefined") return;
   if (typeof document !== "undefined") document.body.style.pointerEvents = "";
   const sanitizedHtml = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");

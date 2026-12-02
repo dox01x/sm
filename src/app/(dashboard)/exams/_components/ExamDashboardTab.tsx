@@ -865,7 +865,7 @@ export function ExamDashboardTab({
               <div className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-[var(--shadow-card)] flex flex-col justify-between gap-4 h-full">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-[13px] font-medium text-text-secondary">
-                    Pass Rate / Avg GPA
+                    Pass Rate
                   </span>
                   <div className="flex size-9 items-center justify-center rounded-lg bg-[var(--primary-tint)] text-primary border border-primary/20">
                     <Award className="size-[18px]" strokeWidth={1.75} />

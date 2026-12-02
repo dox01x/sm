@@ -5,7 +5,9 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { csvRow } from "@/lib/csv";
-import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS } from "@/lib/supabase/select-columns";
+import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS, EXAM_COLUMNS, EXAM_SUBJECT_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
+import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
+import type { Exam, ExamSubjectConfig } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,8 +83,10 @@ export default function PromotionPage() {
             interface EligibilityMarkRow {
                 id: string;
                 student_id: string;
+                exam_id: string;
+                subject_id: string;
                 total: number | null;
-                subjects: { pass_marks: number } | null;
+                subjects: { full_marks: number; pass_marks: number } | null;
             }
             interface EligibilityStudentRow {
                 id: string;
@@ -91,35 +95,70 @@ export default function PromotionPage() {
                 classes: { name: string } | null;
             }
 
-            // Find marks in current academic year via pagination
-            const { data: marks, error: marksErr } = await fetchAllPages<EligibilityMarkRow>((from, to) =>
-                supabase
-                    .from("marks")
-                    .select("id, student_id, total, subjects(pass_marks)")
-                    .eq("academic_year", year)
-                    .order("id", { ascending: true })
-                    .range(from, to) as unknown as PromiseLike<{
-                    data: EligibilityMarkRow[] | null;
-                    error: PostgrestError | null;
-                }>
+            // Fetch marks, exams, and per-exam subject configs in parallel
+            const [marksRes, examsRes, configsRes] = await Promise.all([
+                fetchAllPages<EligibilityMarkRow>((from, to) =>
+                    supabase
+                        .from("marks")
+                        .select("id, student_id, exam_id, subject_id, total, subjects(full_marks, pass_marks)")
+                        .eq("academic_year", year)
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: EligibilityMarkRow[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
+                supabase.from("exams").select(EXAM_COLUMNS),
+                supabase.from("exam_subject_config").select(EXAM_SUBJECT_CONFIG_COLUMNS),
+            ]);
+            if (marksRes.error) throw marksRes.error;
+            const marks = marksRes.data || [];
+            const examMap = new Map<string, Exam>(((examsRes.data || []) as Exam[]).map((e) => [e.id, e]));
+            const configMap = new Map<string, ExamSubjectConfig>(
+                ((configsRes.data || []) as ExamSubjectConfig[]).map((c) => [`${c.exam_id}:${c.subject_id}`, c])
             );
-            if (marksErr) throw marksErr;
 
-            if (marks && marks.length > 0) {
-                // Filter marks where total < pass_marks
-                const failedMarks = marks.filter((m) => {
-                    const passMarks = m.subjects?.pass_marks ?? 33;
-                    return m.total !== null && Number(m.total) < passMarks;
-                });
+            if (marks.length > 0) {
+                // Group marks per student so classes/students with semester marks are evaluated
+                // on semester exams without skipping other classes that only have MCT marks yet.
+                const marksByStudent = new Map<string, EligibilityMarkRow[]>();
+                for (const m of marks) {
+                    const list = marksByStudent.get(m.student_id);
+                    if (list) list.push(m);
+                    else marksByStudent.set(m.student_id, [m]);
+                }
 
-                if (failedMarks.length > 0) {
-                    // Group failing marks by student_id
-                    const failedMap: Record<string, number> = {};
-                    failedMarks.forEach((m) => {
-                        failedMap[m.student_id] = (failedMap[m.student_id] || 0) + 1;
-                    });
+                // Track unique failed subject_ids per student so multiple exams don't inflate failed counts
+                const failedSubjectsByStudent = new Map<string, Set<string>>();
+                for (const [studentId, studentMarks] of marksByStudent) {
+                    const semesterMarks = studentMarks.filter((m) => examMap.get(m.exam_id)?.exam_type === "semester");
+                    const marksToEvaluate = semesterMarks.length > 0 ? semesterMarks : studentMarks;
+                    for (const m of marksToEvaluate) {
+                        if (m.total === null) continue;
+                        const examObj = examMap.get(m.exam_id) || null;
+                        const cfgObj = configMap.get(`${m.exam_id}:${m.subject_id}`) || null;
+                        const effective = resolveEffectiveExamSubjectMarks({
+                            subject: {
+                                full_marks: m.subjects?.full_marks ?? 100,
+                                pass_marks: m.subjects?.pass_marks ?? 33,
+                            },
+                            exam: examObj,
+                            examConfig: cfgObj,
+                            isCombinedWithMct: false,
+                        });
+                        if (Number(m.total) < effective.passMarks) {
+                            let set = failedSubjectsByStudent.get(studentId);
+                            if (!set) {
+                                set = new Set<string>();
+                                failedSubjectsByStudent.set(studentId, set);
+                            }
+                            set.add(m.subject_id);
+                        }
+                    }
+                }
 
-                    const studentIds = Object.keys(failedMap);
+                const studentIds = Array.from(failedSubjectsByStudent.keys());
+                if (studentIds.length > 0) {
                     const studentsData: EligibilityStudentRow[] = [];
                     const STUDENT_CHUNK_SIZE = 200;
 
@@ -146,7 +185,7 @@ export default function PromotionPage() {
                         name: s.name,
                         roll: s.roll,
                         className: s.classes?.name || "N/A",
-                        failedCount: failedMap[s.id] || 0
+                        failedCount: failedSubjectsByStudent.get(s.id)?.size || 0
                     }));
                     setFailingStudents(mapped);
                 } else {
@@ -210,7 +249,7 @@ export default function PromotionPage() {
             if (!res.ok || !json.success) { toast.error(json.error || "Promotion failed"); return; }
             setResult(json.data as PromotionResult);
             setStep(3);
-            toast.success("Promotion completed successfully!");
+            toast.success("Promotion completed successfully.");
         } catch { toast.error("Promotion failed"); } finally { setPromoting(false); }
     }, [targetYear, holdbackIds]);
 
@@ -564,7 +603,7 @@ export default function PromotionPage() {
                             <div className="h-20 w-20 rounded-full bg-emerald-100/80 dark:bg-emerald-900/40 flex items-center justify-center mx-auto mb-2">
                                 <CheckCircle2 size={40} strokeWidth={2} className="text-emerald-600 dark:text-emerald-400" />
                             </div>
-                            <h2 className="text-2xl font-semibold text-foreground tracking-tight">Promotion Completed Successfully!</h2>
+                            <h2 className="text-2xl font-semibold text-foreground tracking-tight">Promotion Completed Successfully</h2>
                             <p className="text-sm font-medium text-emerald-700/80 dark:text-emerald-400">{result.academic_year_from} → {result.academic_year_to}</p>
                         </CardContent>
                     </Card>

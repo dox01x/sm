@@ -14,7 +14,7 @@ export default function GlobalError({
       error={error}
       reset={reset}
       logContext="Application error"
-      title="Something went wrong!"
+      title="Something went wrong"
       description="An unexpected error occurred while processing your request. Please try again or contact support."
       homeHref="/dashboard"
       homeLabel="Go to Dashboard"

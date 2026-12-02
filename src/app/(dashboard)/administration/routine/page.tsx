@@ -4,7 +4,7 @@
 import { useEffect, useState, useMemo, useCallback, useRef, type MouseEvent } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { printHtml } from "@/lib/print-utils";
+import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { formatTime12, getDhakaDayIndex } from "@/lib/date-utils";
@@ -103,6 +103,11 @@ export default function RoutinePage() {
         open: false,
         id: null,
         loading: false,
+    });
+    const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string }>({
+        open: false,
+        title: "",
+        html: "",
     });
 
     // For teacher view editing, we need to pick class+section
@@ -570,7 +575,7 @@ export default function RoutinePage() {
                 { title: "Class Teacher" },
                 { title: "Academic In-Charge" },
                 {
-                    title: "Head Teacher / Principal",
+                    title: "Principal",
                     name: schoolInfo?.principal_name || undefined,
                 }
             ])}
@@ -590,7 +595,11 @@ export default function RoutinePage() {
             school: schoolInfo,
         });
 
-        printHtml(html);
+        setPrintPreview({
+            open: true,
+            title: `Class Routine — ${viewMode === "class" ? `${selectedClassName} (${selectedSectionName})` : getName(teachers, selectedTeacher)}`,
+            html,
+        });
     };
 
     if (loading) {
@@ -914,12 +923,10 @@ export default function RoutinePage() {
                                                                 <div key={entry.id} className={`multi-entry ${idx > 0 ? "multi-entry-border" : ""}`}>
                                                                     {conflict && <Warning size={10} strokeWidth={1.5} className="text-red-500 absolute top-0 right-0 no-print" />}
                                                                     {warning && <Warning size={10} strokeWidth={1.5} className="text-amber-500 absolute top-0 right-0 no-print" />}
-                                                                    <div
-                                                                        role="button"
-                                                                        tabIndex={0}
-                                                                        className="multi-entry-content"
+                                                                    <button
+                                                                        type="button"
+                                                                        className="multi-entry-content text-left w-full"
                                                                         onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(dayIndex, slot, entry.id); }}
-                                                                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openCellDialog(dayIndex, slot, entry.id); } }}
                                                                     >
                                                                         {viewMode === "class" ? (
                                                                             <>
@@ -933,7 +940,7 @@ export default function RoutinePage() {
                                                                                 <div className="teacher-name">{getName(allSubjects, entry.subject_id)}</div>
                                                                             </>
                                                                         )}
-                                                                    </div>
+                                                                    </button>
                                                                     <button type="button" onClick={(e: MouseEvent) => { e.stopPropagation(); setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false }); }} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
                                                                         <Trash size={12} strokeWidth={1.5} />
                                                                     </button>
@@ -1196,6 +1203,13 @@ export default function RoutinePage() {
                 }
                 .multi-entry-content {
                     cursor: pointer;
+                    background: transparent;
+                    border: none;
+                    padding: 0;
+                    font: inherit;
+                    color: inherit;
+                    display: block;
+                    width: 100%;
                 }
 
                 /* Add more button in multi-cell */
@@ -1267,6 +1281,14 @@ export default function RoutinePage() {
                 variant="destructive"
                 loading={deleteRoutineConfirm.loading}
                 onConfirm={confirmDeleteRoutine}
+            />
+
+            <PrintPreviewModal
+                open={printPreview.open}
+                onOpenChange={(open) => setPrintPreview((prev) => ({ ...prev, open }))}
+                title={printPreview.title}
+                html={printPreview.html}
+                landscape
             />
         </div>
     );

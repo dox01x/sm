@@ -326,7 +326,7 @@ export function LongitudinalGrowthTab({
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-1">
                   {growth.baselineExamName && growth.comparativeExamName
-                    ? `${growth.baselineExamName} ➔ ${growth.comparativeExamName}`
+                    ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
                     : "Net cohort movement across exams"}
                 </p>
               </CardContent>
@@ -366,7 +366,7 @@ export function LongitudinalGrowthTab({
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
-                    Performance Alerts / Drops
+                    Performance Drops
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                     <TrendingDown className="w-4 h-4" />
@@ -392,7 +392,7 @@ export function LongitudinalGrowthTab({
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Unchanged / Stable
+                    Stable
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
                     <Users className="w-4 h-4" />
@@ -455,7 +455,7 @@ export function LongitudinalGrowthTab({
             </div>
           )}
 
-          {/* Chronic / Deteriorating Failures Highlight Banner */}
+          {/* Chronic Failures Highlight Banner */}
           {chronicAnalytics && chronicAnalytics.deterioratedCount > 0 && (
             <div
               className={`rounded-lg border p-4 transition-all shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
@@ -567,7 +567,7 @@ export function LongitudinalGrowthTab({
  : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
  }`}
  >
-                  Failed / Regressed ({marginalAnalytics?.regressedCount || 0})
+                  Regressed ({marginalAnalytics?.regressedCount || 0})
                 </Button>
               </div>
             ) : (
@@ -657,10 +657,10 @@ export function LongitudinalGrowthTab({
                     <SelectValue placeholder="Sort by" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="roll">Roll Ascending (1 ➔ 100)</SelectItem>
+                    <SelectItem value="roll">Roll Ascending (1 to 100)</SelectItem>
                     <SelectItem value="delta_desc">Highest Growth (Delta &darr;)</SelectItem>
                     <SelectItem value="delta_asc">Steepest Decline (Delta &uarr;)</SelectItem>
-                    <SelectItem value="name">Student Name (A ➔ Z)</SelectItem>
+                    <SelectItem value="name">Student Name (A to Z)</SelectItem>
                   </SelectContent>
                 </Select>
               )}
@@ -746,7 +746,7 @@ export function LongitudinalGrowthTab({
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="text-xs font-mono font-bold">
-                      Trajectory: {growth.baselineExamName || "Term 1"} ➔ {growth.comparativeExamName || "Term 2"}
+                      Trajectory: {growth.baselineExamName || "Term 1"} to {growth.comparativeExamName || "Term 2"}
                     </Badge>
                   </div>
                 </div>
@@ -760,13 +760,13 @@ export function LongitudinalGrowthTab({
                       <TableHead className="w-20 text-center">Sec</TableHead>
                       <TableHead className="w-44 text-center">
                         {growth.baselineExamName && growth.comparativeExamName
-                          ? `${growth.baselineExamName.toUpperCase()} ➔ ${growth.comparativeExamName.toUpperCase()} (GPA)`
+                          ? `${growth.baselineExamName.toUpperCase()} to ${growth.comparativeExamName.toUpperCase()} (GPA)`
                           : "GPA Trajectory"}
                       </TableHead>
                       <TableHead className="w-24 text-center">GPA Delta</TableHead>
                       <TableHead className="w-44 text-center">
                         {growth.baselineExamName && growth.comparativeExamName
-                          ? `${growth.baselineExamName.toUpperCase()} ➔ ${growth.comparativeExamName.toUpperCase()} (Marks)`
+                          ? `${growth.baselineExamName.toUpperCase()} to ${growth.comparativeExamName.toUpperCase()} (Marks)`
                           : "Marks Trajectory"}
                       </TableHead>
                       <TableHead className="w-24 text-center">Marks Delta</TableHead>
@@ -950,7 +950,7 @@ export function LongitudinalGrowthTab({
                         <TableHead className="w-16 text-center">Sec</TableHead>
                         <TableHead className="w-32 text-center">
                           {growth.baselineExamName && growth.comparativeExamName
-                            ? `${growth.baselineExamName} ➔ ${growth.comparativeExamName}`
+                            ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
                             : "GPA Trajectory"}
                         </TableHead>
                         <TableHead className="w-20 text-center">Delta</TableHead>
@@ -1009,7 +1009,7 @@ export function LongitudinalGrowthTab({
                         <TableHead className="w-16 text-center">Sec</TableHead>
                         <TableHead className="w-32 text-center">
                           {growth.baselineExamName && growth.comparativeExamName
-                            ? `${growth.baselineExamName} ➔ ${growth.comparativeExamName}`
+                            ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
                             : "GPA Trajectory"}
                         </TableHead>
                         <TableHead className="w-20 text-center">Delta</TableHead>
@@ -1132,7 +1132,7 @@ export function LongitudinalGrowthTab({
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
-                          Failed / Regressed
+                          Regressed
                         </span>
                         <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                           <ShieldAlert className="w-4 h-4" />
@@ -1289,7 +1289,7 @@ export function LongitudinalGrowthTab({
                                 ) : isImproved ? (
                                   <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400 text-[11px]">
                                     <ShieldCheck className="w-3 h-3 shrink-0" />
-                                    Mastered / Pass Secured
+                                    Pass Secured
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400 text-[11px]">
@@ -1539,12 +1539,12 @@ export function LongitudinalGrowthTab({
                                 ) : isRecovered ? (
                                   <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400 text-[11px]">
                                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                                    Pass Secured / Exit Remedial
+                                    Pass Secured
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400 text-[11px]">
                                     <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-                                    Progressing / Retain Coaching
+                                    Progressing
                                   </span>
                                 )}
                               </TableCell>

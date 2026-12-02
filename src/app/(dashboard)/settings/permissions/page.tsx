@@ -92,7 +92,7 @@ export default function PermissionsMatrixPage() {
           <Table containerClassName="border-0 rounded-none bg-transparent">
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
-                <TableHead className="p-3.5">Module / Feature Area</TableHead>
+                <TableHead className="p-3.5">Module</TableHead>
                 {ROLE_COLUMNS.map((col) => (
                   <TableHead key={col.key} className="text-center p-3.5">
                     {col.label}

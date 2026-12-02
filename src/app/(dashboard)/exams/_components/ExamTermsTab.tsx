@@ -430,7 +430,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     </div>
                 </div>
 
-                <div className="flex items-center gap-1 self-end sm:self-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-1 self-end sm:self-center opacity-100">
                     <Button variant="ghost" size="sm" className="h-10 sm:h-8 px-3 sm:px-2 text-xs gap-1 text-muted-foreground hover:text-foreground " onClick={() => openClone(exam)}
  title="Duplicate this exam configuration"
  >
@@ -556,12 +556,12 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                             <CardContent className="p-3.5 space-y-2.5">
                                 {[mct, semester, ...others].filter(Boolean).map((exam) => exam && renderExamCard(exam))}
                                 {!mct && typeFilter === "all" && (
-                                    <p className="text-xs text-muted-foreground italic pl-2 py-1">
+                                    <p className="text-xs text-muted-foreground pl-2 py-1">
                                         No MCT exam configured for Term {term}
                                     </p>
                                 )}
                                 {!semester && typeFilter === "all" && (
-                                    <p className="text-xs text-muted-foreground italic pl-2 py-1">
+                                    <p className="text-xs text-muted-foreground pl-2 py-1">
                                         No Semester exam configured for Term {term}
                                     </p>
                                 )}

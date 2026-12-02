@@ -276,7 +276,7 @@ export default function SubjectsPage() {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="group-name">Group / Stream</Label>
+                                    <Label htmlFor="group-name">Group</Label>
                                     <Select value={form.group_name} onValueChange={(v) => setForm({ ...form, group_name: v })}>
                                         <SelectTrigger id="group-name">
                                             <SelectValue />
@@ -365,7 +365,7 @@ export default function SubjectsPage() {
                                                 checked={form.has_practical}
                                                 onCheckedChange={(c) => setForm({ ...form, has_practical: c })}
                                             />
-                                            <span className="text-xs font-medium text-foreground">Practical / Lab</span>
+                                            <span className="text-xs font-medium text-foreground">Practical</span>
                                         </div>
                                         {form.has_practical && (
                                             <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.practical_marks} onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}

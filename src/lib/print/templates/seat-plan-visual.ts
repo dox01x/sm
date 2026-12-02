@@ -191,7 +191,7 @@ export function renderRoomIsometricSvg(
   );
   const wbCenter = iso((wbL + wbR) / 2, 0, 12);
   parts.push(
-    `<text x="${wbCenter[0].toFixed(1)}" y="${wbCenter[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="700" fill="#1E293B" transform="rotate(30 ${wbCenter[0].toFixed(1)} ${wbCenter[1].toFixed(1)})">FRONT • WHITEBOARD / INVIGILATOR ZONE</text>`
+    `<text x="${wbCenter[0].toFixed(1)}" y="${wbCenter[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="700" fill="#1E293B" transform="rotate(30 ${wbCenter[0].toFixed(1)} ${wbCenter[1].toFixed(1)})">FRONT • WHITEBOARD</text>`
   );
 
   // Door indicator
@@ -359,9 +359,12 @@ export function renderRoomIsometricSvg(
   }
 
   const widthAttr = opts?.widthAttr || "100%";
-  const heightAttr = opts?.heightAttr || "auto";
+  const heightAttrSnippet =
+    opts?.heightAttr && opts.heightAttr !== "auto"
+      ? ` height="${opts.heightAttr}"`
+      : "";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX.toFixed(1)} ${minY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" width="${widthAttr}" height="${heightAttr}" style="display:block;max-width:100%;height:auto;font-family:var(--p-font-sans, 'Google Sans', system-ui, sans-serif);">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX.toFixed(1)} ${minY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}" width="${widthAttr}"${heightAttrSnippet} style="display:block;max-width:100%;height:auto;font-family:var(--p-font-sans, 'Google Sans', system-ui, sans-serif);">
     ${parts.join("\n")}
   </svg>`;
 }
@@ -412,7 +415,7 @@ export function renderRoomTopDownSvg(
   const boardX = (svgW - boardW) / 2;
   parts.push(
     `<rect x="${boardX}" y="12" width="${boardW}" height="14" rx="2" fill="#F1F5F9" stroke="#3B49DF" stroke-width="1.4" />`,
-    `<text x="${svgW / 2}" y="19" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#1E293B">▲ FRONT WALL / WHITEBOARD ▲</text>`,
+    `<text x="${svgW / 2}" y="19" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#1E293B">▲ WHITEBOARD ▲</text>`,
     `<rect x="${svgW / 2 - 68}" y="31" width="136" height="22" rx="4" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.4" />`,
     `<text x="${svgW / 2}" y="42" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#713F12">INVIGILATOR DESK</text>`
   );
@@ -488,9 +491,12 @@ export function renderRoomTopDownSvg(
   }
 
   const widthAttr = opts?.widthAttr || "100%";
-  const heightAttr = opts?.heightAttr || "auto";
+  const heightAttrSnippet =
+    opts?.heightAttr && opts.heightAttr !== "auto"
+      ? ` height="${opts.heightAttr}"`
+      : "";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${widthAttr}" height="${heightAttr}" style="display:block;max-width:100%;height:auto;font-family:var(--p-font-sans, 'Google Sans', system-ui, sans-serif);">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${widthAttr}"${heightAttrSnippet} style="display:block;max-width:100%;height:auto;font-family:var(--p-font-sans, 'Google Sans', system-ui, sans-serif);">
     ${parts.join("\n")}
   </svg>`;
 }
@@ -577,7 +583,7 @@ export function generateVisualSeatAuditHtml(
 
       const sigHtml = renderSignatureBlocks([
         { title: "Room Invigilator" },
-        { title: "Hall Controller / Center Secretary" },
+        { title: "Hall Controller" },
       ]);
       const footerHtml = renderDocFooter({
         docNo: `AUDIT-${room.roomName.toUpperCase().replace(/\s+/g, "-")}-${examId.substring(0, 6).toUpperCase()}`,

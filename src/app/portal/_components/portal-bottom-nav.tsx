@@ -82,7 +82,7 @@ export function PortalBottomNav({
     <>
       <nav
         aria-label="Portal Mobile Navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 bg-card/95 backdrop-blur-xs border-t border-border pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 bg-card border-t border-border pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         <div className="flex items-center justify-around h-16 px-1">
           {PRIMARY_TABS.map((item) => {

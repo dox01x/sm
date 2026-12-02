@@ -4,6 +4,7 @@
 import {
   getGradeFromGpa,
   calculateSubjectGrade,
+  resolveEffectiveExamSubjectMarks,
   calculateStudentSemesterSummary,
   calculateStudentFinalSummary,
   sortAndRankStudentResults,
@@ -77,7 +78,25 @@ export function runComprehensiveTests() {
 
   const resFail = calculateSubjectGrade(25, 100);
   assert(!resFail.isPass && resFail.grade === "F" && resFail.gradePoint === 0, "25/100 should be F / 0.0");
-  console.log("✓ calculateSubjectGrade tests passed.");
+
+  // MCT custom full marks (10 and 20) must evaluate on percentage scale, never raw 25-mark scale
+  const resMct10Pass = calculateSubjectGrade(8, 10); // 80%
+  assert(resMct10Pass.isPass && resMct10Pass.grade === "A+" && resMct10Pass.gradePoint === 5.0, `8/10 MCT (80%) must be A+ / 5.0, got ${resMct10Pass.grade}`);
+
+  const resMct20Pass = calculateSubjectGrade(14, 20); // 70%
+  assert(resMct20Pass.isPass && resMct20Pass.grade === "A" && resMct20Pass.gradePoint === 4.0, `14/20 MCT (70%) must be A / 4.0, got ${resMct20Pass.grade}`);
+
+  const resMct10Fail = calculateSubjectGrade(2, 10); // 20%
+  assert(!resMct10Fail.isPass && resMct10Fail.grade === "F", `2/10 MCT (20%) must be F, got ${resMct10Fail.grade}`);
+
+  const mctEffective = resolveEffectiveExamSubjectMarks({
+    subject: { full_marks: 100, pass_marks: 33 },
+    exam: { exam_type: "mct" },
+    examConfig: { full_marks: 20, weight_percent: 100 },
+    isCombinedWithMct: false,
+  });
+  assert(mctEffective.fullMarks === 20 && Math.abs(mctEffective.passMarks - 6.6) < 0.05, `MCT 20 config must resolve full=20, pass=6.6, got ${JSON.stringify(mctEffective)}`);
+  console.log("✓ calculateSubjectGrade & MCT full_marks override tests passed.");
 
   // 3. Test calculateStudentSemesterSummary
   console.log("\n3. Testing calculateStudentSemesterSummary...");

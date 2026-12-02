@@ -54,7 +54,7 @@ export function PortalProfileDrawer({
               </div>
               <div>
                 <span className="text-text-muted block text-[11px]">
-                  Student ID / Roll
+                  Student ID
                 </span>
                 <span className="font-semibold text-foreground font-mono block mt-0.5">
                   {student.student_id || student.roll} (Roll: {student.roll})
@@ -161,7 +161,7 @@ export function PortalProfileDrawer({
                 <span className="font-semibold text-foreground block mt-0.5">
                   {student.uses_transport
                     ? "Enrolled in School Bus"
-                    : "Self / No Transport"}
+                    : "No Transport"}
                 </span>
               </div>
               {student.transport_route && (

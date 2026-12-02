@@ -338,15 +338,14 @@ export function AttendanceWidgets({
 
         <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between text-[13px] text-text-muted">
           <span className="tabular-nums font-medium">
-            {classAttendance.length} Active Classes
+            {classAttendance.length} Active {classAttendance.length === 1 ? "Class" : "Classes"}
           </span>
           {canTakeAttendance && (
             <Link
               href="/attendance"
-              className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+              className="font-medium text-primary hover:underline"
             >
-              Full Register{" "}
-              <ArrowRight className="size-3.5" strokeWidth={1.75} />
+              Full Register
             </Link>
           )}
         </div>
