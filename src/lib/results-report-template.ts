@@ -93,7 +93,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       --p-ink-2: #334155;
       --p-ink-3: #475569;
       --p-rule: #1E293B;
-      --p-hair: #E2E8F0;
+      --p-hair: #7A899E;
       --p-fill: #F8FAFC;
       --p-fill-2: #F1F5F9;
       --p-accent: #3B49DF;
@@ -236,7 +236,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       font-size: 8pt;
       font-variant-numeric: tabular-nums;
       font-feature-settings: "tnum" 1;
-      border: 0.5pt solid var(--p-hair);
+      border: 0.7pt solid var(--p-hair);
       border-top: 1.25pt solid var(--p-accent);
       margin-bottom: 4mm;
       page-break-inside: auto;
@@ -261,8 +261,8 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       font-size: 8pt;
       line-height: 1.25;
       padding: 1.5mm 1.3mm;
-      border: 0.5pt solid var(--p-hair);
-      border-bottom: 0.85pt solid var(--p-rule);
+      border: 0.7pt solid var(--p-hair);
+      border-bottom: 0.9pt solid var(--p-rule);
       text-align: center;
       vertical-align: middle;
       white-space: normal;
@@ -272,7 +272,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
     }
     table.data-table td {
       padding: 1.3mm 1.5mm;
-      border: 0.5pt solid var(--p-hair);
+      border: 0.7pt solid var(--p-hair);
       color: var(--p-ink);
       background: transparent !important;
       vertical-align: middle;

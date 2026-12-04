@@ -1088,7 +1088,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                         tableRowsHtml += `<td rowspan="${row.teachers.length}">${row.subjectText}</td>`;
                     }
                     tableRowsHtml += `<td style="font-weight: 500; font-size: 10pt; color: var(--p-ink);">${escapeHtml(teacher.name)}</td>`;
-                    tableRowsHtml += `<td style="border-bottom: 0.5pt dashed var(--p-hair);"></td>`;
+                    tableRowsHtml += `<td style="border-bottom: 0.75pt dashed var(--p-hair);"></td>`;
                     tableRowsHtml += "</tr>";
                 });
             });
@@ -1233,7 +1233,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${examDutyRate}</td>
                     <td style="text-align: right; font-weight: 700; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${amount.toLocaleString()}</td>
                     ` : ""}
-                    <td style="width: 180px; min-width: 175px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
+                    <td style="width: 180px; min-width: 175px; border-bottom: 0.75pt dashed var(--p-hair);"></td>
                 </tr>
             `;
         }).join("");
@@ -1361,7 +1361,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                         <div style="font-size: 8pt; color: var(--p-ink-2); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">(${formatTime(d.startTime)} — ${formatTime(d.endTime)})</div>
                     </td>
                     <td style="text-align: center; font-weight: 700; font-size: 11pt; color: var(--p-ink);">${escapeHtml(d.roomName)}</td>
-                    <td style="width: 150px; min-width: 140px; border-bottom: 0.5pt dashed var(--p-hair);"></td>
+                    <td style="width: 150px; min-width: 140px; border-bottom: 0.75pt dashed var(--p-hair);"></td>
                 </tr>
             `;
         }).join('');

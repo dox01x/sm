@@ -462,7 +462,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
     };
 
     return (
-        <div className={`receipt-root [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#CBD5E1] [--p-border:#CBD5E1] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}>
+        <div className={`receipt-root [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#7A899E] [--p-border:#7A899E] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}>
             {format === 'pos' ? (
                 <div className="p-3 bg-[var(--surface-sunken)] rounded-md">{renderPosThermalReceipt()}</div>
             ) : format === 'dual' ? (
