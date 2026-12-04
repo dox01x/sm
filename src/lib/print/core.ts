@@ -203,12 +203,13 @@ export const PRINT_DOCS_CSS = `
   --p-ink-2: #334155;   /* Secondary labels & metadata */
   --p-ink-3: #475569;   /* Footnotes, captions & tertiary text */
   --p-rule: #1E293B;    /* Primary structural rules */
-  --p-hair: #7A899E;    /* Crisp hairlines & inner table borders (+35% darker) */
+  --p-hair: #475569;    /* Crisp hairlines & secondary print dividers */
+  --p-table-border: #334155; /* High-contrast print table grid borders */
   --p-fill: #F8FAFC;    /* Subtle table header & banner fills */
   --p-fill-2: #F1F5F9;  /* Inactive periods, breaks, weekends */
   --p-accent: #3B49DF;  /* Deep Slate Indigo site primary accent */
   --p-danger: #B91C1C;  /* Semantic print danger ink */
-  --p-border: #7A899E;  /* Clean paper preview borders */
+  --p-border: #475569;  /* Clean paper preview borders */
 }
 
 *, *::before, *::after {
@@ -332,12 +333,13 @@ html, body {
   --p-ink-2: #334155;
   --p-ink-3: #475569;
   --p-rule: #1E293B;
-  --p-hair: #7A899E;
+  --p-hair: #475569;
+  --p-table-border: #334155;
   --p-fill: #F8FAFC;
   --p-fill-2: #F1F5F9;
   --p-accent: #3B49DF;
   --p-danger: #B91C1C;
-  --p-border: #7A899E;
+  --p-border: #475569;
 }
 
 .receipt-root,
@@ -641,8 +643,8 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding: 1.8mm 2.5mm;
-  border: 0.6pt solid var(--p-hair);
-  border-bottom: 0.9pt solid var(--p-rule);
+  border: 0.75pt solid var(--p-table-border);
+  border-bottom: 1pt solid var(--p-rule);
   text-align: left;
   vertical-align: middle;
   -webkit-print-color-adjust: exact !important;
@@ -651,7 +653,7 @@ html, body {
 
 .pd-table td {
   padding: 1.6mm 2.5mm;
-  border: 0.6pt solid var(--p-hair);
+  border: 0.75pt solid var(--p-table-border);
   color: var(--p-ink);
   font-weight: 450;
   vertical-align: middle;
@@ -715,8 +717,8 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.01em;
   padding: 1mm 1.2mm;
-  border: 0.6pt solid var(--p-hair);
-  border-bottom: 0.9pt solid var(--p-rule);
+  border: 0.75pt solid var(--p-table-border);
+  border-bottom: 1pt solid var(--p-rule);
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
@@ -729,7 +731,7 @@ html, body {
 .pd-table-dense td {
   padding: 1mm 1.2mm;
   font-size: 7.5pt;
-  border: 0.55pt solid var(--p-hair);
+  border: 0.7pt solid var(--p-table-border);
   color: var(--p-ink);
   vertical-align: middle;
   font-variant-numeric: tabular-nums;
@@ -1471,7 +1473,8 @@ export const PRINT_ORNATE_CSS = `
   --p-ink-2: #3A4656;
   --p-ink-3: #576070;
   --p-rule: #8A651D;
-  --p-hair: rgba(138, 101, 29, 0.36);
+  --p-hair: rgba(138, 101, 29, 0.72);
+  --p-table-border: rgba(110, 79, 18, 0.85);
   --p-fill: rgba(197, 155, 66, 0.11);
   --p-fill-2: rgba(197, 155, 66, 0.18);
   --p-accent: #8C6818;
@@ -2121,7 +2124,7 @@ export const PRINT_ORNATE_CSS = `
 .pd-ornate-frame .pd-table th,
 .pd-ornate-frame .pd-table-dense th {
   background-color: rgba(197, 155, 66, 0.16) !important;
-  border-color: rgba(138, 101, 29, 0.62);
+  border-color: rgba(110, 79, 18, 0.92);
   border-bottom-color: #8A651D;
   color: #172536 !important;
 }
@@ -2132,7 +2135,7 @@ export const PRINT_ORNATE_CSS = `
 .pd-ornate-shell .pd-table-dense td,
 .pd-ornate-frame .pd-table td,
 .pd-ornate-frame .pd-table-dense td {
-  border-color: rgba(138, 101, 29, 0.55);
+  border-color: rgba(110, 79, 18, 0.82);
 }
 
 .pd-page--ornate .pd-table tr.pd-total-row td,
@@ -2453,12 +2456,13 @@ export const PRINT_MINIMAL_CSS = `
   --p-ink-2: #334155;
   --p-ink-3: #64748B;
   --p-rule: #1E293B;
-  --p-hair: #E2E8F0;
+  --p-hair: #475569;
+  --p-table-border: #334155;
   --p-fill: #F8FAFC;
   --p-fill-2: #F1F5F9;
   --p-accent: #3B49DF;
   --p-danger: #B91C1C;
-  --p-border: #E2E8F0;
+  --p-border: #475569;
   background: #ffffff !important;
   color: var(--p-ink);
   position: relative;
@@ -2522,7 +2526,7 @@ export const PRINT_MINIMAL_CSS = `
 .pd-minimal-shell .pd-table-dense,
 .pd-minimal-surface .pd-table {
   background: transparent !important;
-  border: 0.75pt solid var(--p-hair);
+  border: 0.85pt solid var(--p-table-border);
   border-top: 1.25pt solid var(--p-accent);
 }
 
@@ -2532,8 +2536,8 @@ export const PRINT_MINIMAL_CSS = `
 .pd-minimal-shell .pd-table-dense th,
 .pd-minimal-surface .pd-table th {
   background-color: rgba(248, 250, 252, 0.88) !important;
-  border-color: var(--p-hair);
-  border-bottom: 0.75pt solid var(--p-rule);
+  border-color: var(--p-table-border);
+  border-bottom: 1pt solid var(--p-rule);
   color: var(--p-ink) !important;
 }
 
@@ -2550,7 +2554,7 @@ export const PRINT_MINIMAL_CSS = `
 .pd-minimal-shell .pd-table td,
 .pd-minimal-shell .pd-table-dense td,
 .pd-minimal-surface .pd-table td {
-  border-color: var(--p-hair);
+  border-color: var(--p-table-border);
   background: transparent;
 }
 

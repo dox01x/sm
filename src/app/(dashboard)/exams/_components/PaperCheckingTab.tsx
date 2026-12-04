@@ -1162,7 +1162,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         <td style="text-align:right;font-weight:${!isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${!isRecheck ? `${item.mainAmount.toLocaleString()}` : `—`}</td>
                         <td style="text-align:right;font-weight:${isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? `${item.recheckAmount.toLocaleString()}` : `—`}</td>
                         <td style="text-align:right;font-weight:bold;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${item.totalAmount.toLocaleString()}</td>
-                        ${isFirst ? `<td rowspan="${rowCount}" style="vertical-align:middle;text-align:center;border-bottom:0.5pt dashed var(--p-hair);"></td>` : ""}
+                        ${isFirst ? `<td rowspan="${rowCount}" style="vertical-align:middle;text-align:center;border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>` : ""}
                     </tr>
                 `;
             });
@@ -1235,7 +1235,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="9" style="text-align: left; font-size: 8pt; font-weight: 500; color: var(--p-ink-2); padding: 5px 8px; background: var(--p-fill); border-top: 0.5pt solid var(--p-hair); border-bottom: none; border-left: none; border-right: none;">
+                        <td colspan="9" style="text-align: left; font-size: 8pt; font-weight: 500; color: var(--p-ink-2); padding: 5px 8px; background: var(--p-fill); border-top: 0.75pt solid var(--p-table-border, var(--p-hair)); border-bottom: none; border-left: none; border-right: none;">
                             <strong>Evaluation Rates:</strong> ${escapeHtml(ratesSummaryText)}
                         </td>
                     </tr>

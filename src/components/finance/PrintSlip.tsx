@@ -31,7 +31,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
   });
 
   return (
-    <div className={`salary-slip-root [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#7A899E] [--p-border:#7A899E] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}>
+    <div className={`salary-slip-root [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}>
       <div className="relative pd-minimal-surface bg-[var(--p-paper)] pd-page max-w-3xl mx-auto p-6 text-[var(--p-ink)] leading-normal select-text overflow-hidden">
         <div
           dangerouslySetInnerHTML={{

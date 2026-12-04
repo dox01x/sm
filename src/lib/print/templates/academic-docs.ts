@@ -273,8 +273,8 @@ export function generateTransferCertificateHtml(
 
   const tableRowsHtml = rows.map((r, idx) => `
     <tr>
-      <td class="pd-cert-luxury-key" style="width: 68mm; background-color: var(--p-fill); padding: 1.15mm 2.6mm; border: 0.25pt solid var(--p-hair);">${escapeHtml(r.label)}</td>
-      <td class="${idx === 0 || idx === 4 ? "pd-cert-luxury-val-strong" : ""}" style="padding: 1.15mm 2.6mm; border: 0.25pt solid var(--p-hair);">${escapeHtml(r.value)}</td>
+      <td class="pd-cert-luxury-key" style="width: 68mm; background-color: var(--p-fill); padding: 1.15mm 2.6mm; border: 0.65pt solid var(--p-table-border, var(--p-hair));">${escapeHtml(r.label)}</td>
+      <td class="${idx === 0 || idx === 4 ? "pd-cert-luxury-val-strong" : ""}" style="padding: 1.15mm 2.6mm; border: 0.65pt solid var(--p-table-border, var(--p-hair));">${escapeHtml(r.value)}</td>
     </tr>
   `).join("");
 

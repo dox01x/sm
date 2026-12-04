@@ -1612,7 +1612,7 @@ export default function ResultsPage() {
                     {reportStudent && (
                         <div className="w-full overflow-x-auto p-2 sm:p-4 bg-muted">
                             <div
-                                className="pd-page min-w-[540px] sm:min-w-0 bg-white text-[#111827] border border-border rounded-[var(--r-md)] shadow-xs mx-auto p-4 sm:p-6 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#CBD5E1] [--p-border:#CBD5E1] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
+                                className="pd-page min-w-[540px] sm:min-w-0 bg-white text-[#111827] border border-border rounded-[var(--r-md)] shadow-xs mx-auto p-4 sm:p-6 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
                                 style={{ maxWidth: "740px" }}
                                 dangerouslySetInnerHTML={{
                                     __html: renderSingleMarksheetBodyHtml(

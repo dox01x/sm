@@ -602,8 +602,8 @@ export function generateVisualSeatAuditHtml(
               <td style="text-align:center;" class="pd-num">${escapeHtml(occ.roll)}</td>
               <td>${escapeHtml(occ.name)}</td>
               <td style="text-align:center;">${escapeHtml(occ.className)} (${escapeHtml(occ.sectionName.replace(/^Section\s+/i, ""))})</td>
-              <td style="border-bottom:0.5pt dashed var(--p-hair);"></td>
-              <td style="border-bottom:0.5pt dashed var(--p-hair);"></td>
+              <td style="border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
+              <td style="border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
             </tr>
           `);
         }
