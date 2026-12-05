@@ -31,10 +31,20 @@ import {
   Briefcase,
   LayoutGrid,
   ClipboardCheck,
+  CalendarDays,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { queryKeys } from "@/lib/queries/query-keys";
+import { getDhakaDateString } from "@/lib/date-utils";
+import {
+  buildExamScheduleRanges,
+  extractDateRange,
+  formatExamDateRange,
+  pickDefaultExamId,
+  resolveExamStatus,
+  type ExamDateRange,
+} from "@/lib/exams/exam-status";
 import {
   filterDisplayClasses,
   sortClassesByGrade,
@@ -202,6 +212,60 @@ export function ExamDashboardTab({
   const { role } = useUserRole();
   const canViewStudents = !role || isNavItemVisible(role, "/students");
   const supabase = useMemo(() => createClient(), []);
+  const todayIso = getDhakaDateString();
+
+  const scheduleRangesQuery = useQuery<Map<string, ExamDateRange>>({
+    queryKey: queryKeys.examScheduleRanges(),
+    enabled: exams.length > 0,
+    queryFn: async () => {
+      const [allSchedulesRes, routineConfigsRes] = await Promise.all([
+        fetchAllPages<{ exam_id: string | null; exam_date: string | null }>(
+          (from, to) =>
+            supabase
+              .from("exam_schedules")
+              .select("exam_id, exam_date")
+              .order("exam_date", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, to) as unknown as PromiseLike<{
+              data: { exam_id: string | null; exam_date: string | null }[] | null;
+              error: PostgrestError | null;
+            }>
+        ),
+        supabase
+          .from("exam_routine_configs")
+          .select("exam_id, dates")
+          .then(
+            (res) => res,
+            () => ({ data: null, error: null })
+          ),
+      ]);
+
+      if (allSchedulesRes.error) {
+        console.error(
+          "[ExamDashboardTab] exam_schedules ranges error:",
+          allSchedulesRes.error
+        );
+      }
+
+      return buildExamScheduleRanges(
+        allSchedulesRes.data || [],
+        routineConfigsRes.error ? [] : routineConfigsRes.data || []
+      );
+    },
+  });
+
+  const scheduleRanges = useMemo(
+    () => scheduleRangesQuery.data ?? new Map<string, ExamDateRange>(),
+    [scheduleRangesQuery.data]
+  );
+
+  const hasExplicitSelection = Boolean(
+    (selectedExamId && exams.some((e) => e.id === selectedExamId)) ||
+      (initialExamId && exams.some((e) => e.id === initialExamId))
+  );
+
+  const isResolvingDefaultExam =
+    !hasExplicitSelection && exams.length > 0 && scheduleRangesQuery.isPending;
 
   const activeExamId = useMemo(() => {
     if (selectedExamId && exams.some((e) => e.id === selectedExamId)) {
@@ -210,8 +274,18 @@ export function ExamDashboardTab({
     if (initialExamId && exams.some((e) => e.id === initialExamId)) {
       return initialExamId;
     }
-    return exams[0]?.id || "";
-  }, [selectedExamId, initialExamId, exams]);
+    if (isResolvingDefaultExam) {
+      return "";
+    }
+    return pickDefaultExamId(exams, scheduleRanges, todayIso);
+  }, [
+    selectedExamId,
+    initialExamId,
+    isResolvingDefaultExam,
+    exams,
+    scheduleRanges,
+    todayIso,
+  ]);
 
   const activeExam = useMemo(
     () => exams.find((e) => e.id === activeExamId) || null,
@@ -595,18 +669,17 @@ export function ExamDashboardTab({
       color: GRADE_COLORS[grade],
     }));
 
-    let examStatus: {
-      label: "Result Published" | "Ongoing" | "Upcoming";
-      variant: "success" | "warning" | "info";
-    } = {
-      label: "Upcoming",
-      variant: "info",
-    };
-    if (activeExam?.is_published) {
-      examStatus = { label: "Result Published", variant: "success" };
-    } else if (data.marks.length > 0 || data.schedules.length > 0) {
-      examStatus = { label: "Ongoing", variant: "warning" };
-    }
+    const scheduleRange =
+      extractDateRange(data.schedules.map((s) => s.exam_date)) ??
+      scheduleRanges.get(activeExamId) ??
+      null;
+
+    const examStatus = resolveExamStatus(
+      activeExam,
+      scheduleRange,
+      todayIso,
+      data.marks.length > 0
+    );
 
     return {
       currentAcademicYear: data.currentAcademicYear,
@@ -622,10 +695,11 @@ export function ExamDashboardTab({
       gradeDistribution,
       classGroups,
       examStatus,
+      scheduleRange,
     };
-  }, [data, activeExam]);
+  }, [data, activeExam, activeExamId, scheduleRanges, todayIso]);
 
-  if (loading && exams.length === 0) {
+  if ((loading && exams.length === 0) || isResolvingDefaultExam) {
     return (
       <div className="space-y-5">
         <Skeleton className="h-20 rounded-xl" />
@@ -673,8 +747,21 @@ export function ExamDashboardTab({
               {activeExam?.name || "Select Examination"}
             </h2>
             {computed && (
-              <Badge variant={computed.examStatus.variant} className="text-xs">
+              <Badge
+                variant={computed.examStatus.variant}
+                dot={computed.examStatus.key === "ongoing"}
+                className="text-xs"
+              >
                 {computed.examStatus.label}
+              </Badge>
+            )}
+            {computed?.scheduleRange && (
+              <Badge variant="neutral" className="text-xs tabular-nums">
+                <CalendarDays className="size-3.5" strokeWidth={1.75} />
+                {formatExamDateRange(
+                  computed.scheduleRange.startDate,
+                  computed.scheduleRange.endDate
+                )}
               </Badge>
             )}
             {computed?.currentAcademicYear && (

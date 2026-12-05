@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import { toast } from "sonner";
 import { Save, UserCheck, AlertTriangle, Printer, ExternalLink, Users, Coins, MessageSquare, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -132,6 +133,8 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     const [teachers, setTeachers] = useState<TeacherInfo[]>([]);
     const [guestTeachers, setGuestTeachers] = useState<GuestInvigilatorEntry[]>([]);
     const [duties, setDuties] = useState<DutyLocal[]>([]);
+    const [savedDuties, setSavedDuties] = useState<DutyLocal[]>([]);
+    const [loadedScopeKey, setLoadedScopeKey] = useState<string>("");
     const [savedOtherShiftsCounts, setSavedOtherShiftsCounts] = useState<Record<string, number>>({});
     
     // Teacher duty inspector modal
@@ -177,6 +180,28 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     } | null>(null);
 
     const selectKeyRef = useRef(0);
+    const fetchRequestIdRef = useRef(0);
+
+    const currentScopeKey = useMemo(
+        () => (selectedExam && selectedDate && selectedShift ? `${selectedExam}::${selectedDate}::${selectedShift}` : ""),
+        [selectedExam, selectedDate, selectedShift]
+    );
+
+    const { hasChanges, changedCount } = useMemo(() => {
+        if (!currentScopeKey || loadedScopeKey !== currentScopeKey) {
+            return { hasChanges: false, changedCount: 0 };
+        }
+        const savedSet = new Set(savedDuties.map((d) => `${d.room_id}::${d.teacher_id}`));
+        const currentSet = new Set(duties.map((d) => `${d.room_id}::${d.teacher_id}`));
+        let diff = 0;
+        for (const key of currentSet) {
+            if (!savedSet.has(key)) diff++;
+        }
+        for (const key of savedSet) {
+            if (!currentSet.has(key)) diff++;
+        }
+        return { hasChanges: diff > 0, changedCount: diff };
+    }, [currentScopeKey, loadedScopeKey, duties, savedDuties]);
 
     const supabase = useMemo(() => createClient(), []);
 
@@ -494,8 +519,12 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
 
     // Fetch current duties and global counts
     const fetchDuties = useCallback(async () => {
+        const requestId = ++fetchRequestIdRef.current;
+
         if (!selectedExam) {
             setDuties([]);
+            setSavedDuties([]);
+            setLoadedScopeKey("");
             setSavedOtherShiftsCounts({});
             setAllExamDuties([]);
             return;
@@ -517,12 +546,15 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                     .range(from, to)
             );
 
+            if (requestId !== fetchRequestIdRef.current) return;
             if (error) throw error;
 
             setAllExamDuties(allDuties || []);
 
             if (!selectedDate || !selectedShift) {
                 setDuties([]);
+                setSavedDuties([]);
+                setLoadedScopeKey("");
                 const counts: Record<string, number> = {};
                 (allDuties || []).forEach(d => {
                     counts[d.teacher_id] = (counts[d.teacher_id] || 0) + 1;
@@ -553,9 +585,13 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
             });
 
             setDuties(currentShiftDuties);
+            setSavedDuties(currentShiftDuties);
+            setLoadedScopeKey(`${selectedExam}::${selectedDate}::${selectedShift}`);
             setSavedOtherShiftsCounts(otherCounts);
         } catch {
-            toast.error("Failed to load duties");
+            if (requestId === fetchRequestIdRef.current) {
+                toast.error("Failed to load duties");
+            }
         }
     }, [selectedExam, selectedDate, selectedShift, supabase]);
 
@@ -638,6 +674,11 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     const handleRemoveTeacher = (roomId: string, teacherId: string) => {
         setDuties(prev => prev.filter(d => !(d.room_id === roomId && d.teacher_id === teacherId)));
     };
+
+    const handleReset = useCallback(() => {
+        setDuties(savedDuties);
+        selectKeyRef.current += 1;
+    }, [savedDuties]);
 
     const buildShiftNotificationPayload = () => {
         const [rawStart, rawEnd] = selectedShift.split("||");
@@ -897,7 +938,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     };
 
     const handleSave = async () => {
-        if (!selectedExam || !selectedDate || !selectedShift) return;
+        if (!selectedExam || !selectedDate || !selectedShift || loadedScopeKey !== currentScopeKey) return;
         setSaving(true);
         const [start_time, end_time] = selectedShift.split("||");
         const normSelectedStart = normalizeTime(start_time);
@@ -942,8 +983,9 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 if (error) throw error;
             }
             
+            setSavedDuties([...duties]);
             toast.success("Duties saved successfully");
-            fetchDuties();
+            await fetchDuties();
         } catch {
             toast.error("Failed to save duties");
         } finally {
@@ -1541,7 +1583,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
     }, [roomDutyDetails, rooms, duties, teachers]);
 
     return (
-        <div className="space-y-6">
+        <div className={hasChanges ? "space-y-6 pb-20 sm:pb-16" : "space-y-6"}>
             <div className="flex flex-col lg:flex-row lg:items-center gap-2 bg-card p-3 sm:p-4 rounded-lg border border-border">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
                     <Select value={selectedExam} onValueChange={setSelectedExam}>
@@ -1604,8 +1646,16 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                             <Printer className="h-3.5 w-3.5" /> {hasDutyRate ? "Print Duty Bill" : "Print Total Duties"}
                         </Button>
                     )}
-                    <Button onClick={handleSave} disabled={!selectedShift || saving} className="w-full sm:w-auto h-9 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs shadow-none transition-colors duration-200 whitespace-nowrap" >
-                        <Save className="mr-1.5 h-3.5 w-3.5" /> Save Duties
+                    <Button type="button" onClick={() => void handleSave()} disabled={!selectedShift || saving || loadedScopeKey !== currentScopeKey} className="w-full sm:w-auto h-9 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs shadow-none transition-colors duration-200 whitespace-nowrap" >
+                        {saving ? (
+                            <>
+                                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...
+                            </>
+                        ) : (
+                            <>
+                                <Save className="mr-1.5 h-3.5 w-3.5" /> Save Duties
+                            </>
+                        )}
                     </Button>
                 </div>
             </div>
@@ -2037,6 +2087,16 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 recipients={notifyRecipients}
                 onSendBulkGateway={notifyDialogMeta.allowBulkGateway ? handleSendBulkGatewaySms : undefined}
                 bulkGatewaySending={notifying}
+            />
+
+            <SaveChangesBar
+                show={hasChanges && !selectedTeacherForModal && !notifyDialogOpen}
+                saving={saving}
+                label="Unsaved duties"
+                count={changedCount}
+                onSave={() => void handleSave()}
+                onReset={handleReset}
+                saveLabel="Save Duties"
             />
         </div>
     );

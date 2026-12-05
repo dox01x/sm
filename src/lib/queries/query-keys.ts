@@ -1,5 +1,6 @@
 export const queryKeys = {
   examDashboard: (examId: string) => ["exam-dashboard", examId] as const,
+  examScheduleRanges: () => ["exam-schedule-ranges"] as const,
   attendanceRoster: (
     classId: string,
     sectionId: string,
