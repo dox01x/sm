@@ -33,6 +33,20 @@ const groupField = z
         v && (ACADEMIC_GROUPS as readonly string[]).includes(v) ? (v as AcademicGroup) : null
     );
 
+export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
+
+const bloodGroupField = z
+    .string()
+    .optional()
+    .transform((v) => {
+        const t = v?.trim().toUpperCase();
+        return t && t.length > 0 ? t : undefined;
+    })
+    .refine(
+        (v) => v === undefined || (BLOOD_GROUPS as readonly string[]).includes(v),
+        "Select a valid blood group (A+, A-, B+, B-, AB+, AB-, O+, O-)"
+    );
+
 /**
  * Create/update student payload.
  * When `id` is present (and a valid uuid) the action performs an update instead of an insert.
@@ -58,7 +72,7 @@ export const saveStudentSchema = z
                 return t && t.length > 0 ? t : undefined;
             }),
         address: optionalText(500),
-        blood_group: optionalText(5),
+        blood_group: bloodGroupField,
         group_name: groupField,
         residence_type: z
             .string()

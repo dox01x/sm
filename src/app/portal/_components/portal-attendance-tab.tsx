@@ -5,6 +5,7 @@ import { Calendar, CheckCircle2, Clock, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
+import { formatDhakaDate } from "@/lib/date-utils";
 import type {
   PortalAttendanceRecord,
   PortalMonthlyAttendance,
@@ -39,13 +40,7 @@ export function PortalAttendanceTab({
     return records.map((rec) => {
       const s = (rec.status || "").toLowerCase().trim();
       const iso = (rec.att_date || "").slice(0, 10);
-      const formattedDate = iso
-        ? new Date(iso).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })
-        : rec.att_date;
+      const formattedDate = iso ? formatDhakaDate(iso) : rec.att_date;
 
       if (s === "p" || s === "present") {
         return {
@@ -186,10 +181,10 @@ export function PortalAttendanceTab({
                 >
                   <div>
                     <span className="font-semibold text-[13.5px] text-foreground block">
-                      {new Date(rec.att_date).toLocaleDateString("en-US", {
+                      {formatDhakaDate(rec.att_date, {
                         weekday: "short",
+                        day: "2-digit",
                         month: "short",
-                        day: "numeric",
                         year: "numeric",
                       })}
                     </span>

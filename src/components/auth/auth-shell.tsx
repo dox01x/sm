@@ -1,22 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, GraduationCap } from "lucide-react";
 import { ThemeToggleButton } from "@/components/layout/header";
+import { AcademicVectorCanvas } from "@/components/auth/academic-vector-canvas";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { cn, sanitizeLogoUrl } from "@/lib/utils";
 
-const AcademicVectorCanvas = dynamic(
-  () =>
-    import("@/components/auth/academic-vector-canvas").then(
-      (m) => m.AcademicVectorCanvas
-    ),
-  { ssr: false }
-);
-
-export const DEFAULT_INSTITUTION_NAME = "Institutional Portal";
+export const DEFAULT_INSTITUTION_NAME = INSTITUTION_DEFAULTS.name;
 
 export interface InstitutionBrandingProps {
   institutionName?: string | null;
@@ -64,6 +57,7 @@ export function AuthInstitutionHeader({
 
 export interface AuthSplitLayoutProps extends InstitutionBrandingProps {
   canvasMotto?: string;
+  audience?: "staff" | "portal";
   children: React.ReactNode;
 }
 
@@ -76,6 +70,7 @@ export function AuthSplitLayout({
   institutionLogoUrl,
   establishedYear,
   canvasMotto,
+  audience = "staff",
   children,
 }: AuthSplitLayoutProps) {
   const resolvedName =
@@ -84,22 +79,13 @@ export function AuthSplitLayout({
       : DEFAULT_INSTITUTION_NAME;
 
   const safeLogoUrl = sanitizeLogoUrl(institutionLogoUrl);
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  useEffect(() => {
-    const mql = window.matchMedia("(min-width: 1024px)");
-    const update = () => setIsDesktop(mql.matches);
-    update();
-    mql.addEventListener("change", update);
-    return () => mql.removeEventListener("change", update);
-  }, []);
 
   return (
     <main
       id="main-content"
       className="flex min-h-dvh w-full flex-col overflow-x-hidden bg-background text-foreground lg:grid lg:grid-cols-[1.08fr_0.92fr]"
     >
-      {/* Compact mobile institution bar (avoids mounting 432-line animated vector canvas on phones) */}
+      {/* Compact mobile institution bar */}
       <div className="lg:hidden border-b border-border bg-sidebar px-5 py-3.5">
         <AuthInstitutionHeader
           institutionName={resolvedName}
@@ -108,15 +94,14 @@ export function AuthSplitLayout({
       </div>
 
       <div className="hidden lg:block lg:min-h-dvh">
-        {isDesktop && (
-          <AcademicVectorCanvas
-            variant="full"
-            institutionName={resolvedName}
-            institutionLogoUrl={safeLogoUrl}
-            establishedYear={establishedYear}
-            motto={canvasMotto}
-          />
-        )}
+        <AcademicVectorCanvas
+          variant="full"
+          audience={audience}
+          institutionName={resolvedName}
+          institutionLogoUrl={safeLogoUrl}
+          establishedYear={establishedYear}
+          motto={canvasMotto}
+        />
       </div>
 
       <section className="flex flex-1 lg:min-h-dvh w-full flex-col justify-between bg-background px-5 py-4 sm:px-8 sm:py-6 lg:px-10 xl:px-14">

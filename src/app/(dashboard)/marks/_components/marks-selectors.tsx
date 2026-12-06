@@ -55,9 +55,9 @@ const MarksSelectors = React.memo(function MarksSelectors({
     return (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
+                <Label htmlFor="marks-filter-class" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
                 <Select value={selectedClass} onValueChange={onClassChange}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger id="marks-filter-class" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                         <SelectValue placeholder="Select class" />
                     </SelectTrigger>
                     <SelectContent>
@@ -71,9 +71,9 @@ const MarksSelectors = React.memo(function MarksSelectors({
             </div>
 
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Section</Label>
+                <Label htmlFor="marks-filter-section" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Section</Label>
                 <Select value={selectedSection} onValueChange={onSectionChange}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger id="marks-filter-section" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                         <SelectValue placeholder="Select section" />
                     </SelectTrigger>
                     <SelectContent>
@@ -87,9 +87,9 @@ const MarksSelectors = React.memo(function MarksSelectors({
             </div>
 
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
+                <Label htmlFor="marks-filter-exam" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
                 <Select value={selectedExam} onValueChange={onExamChange}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger id="marks-filter-exam" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                         <SelectValue placeholder="Select exam" />
                     </SelectTrigger>
                     <SelectContent>
@@ -101,9 +101,9 @@ const MarksSelectors = React.memo(function MarksSelectors({
             </div>
 
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Subject</Label>
+                <Label htmlFor="marks-filter-subject" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Subject</Label>
                 <Select value={selectedSubject} onValueChange={onSubjectChange}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger id="marks-filter-subject" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                         <SelectValue placeholder="Select subject" />
                     </SelectTrigger>
                     <SelectContent>
@@ -115,9 +115,9 @@ const MarksSelectors = React.memo(function MarksSelectors({
             </div>
 
             <div className="space-y-1.5 col-span-2 sm:col-span-1">
-                <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session</Label>
+                <Label htmlFor="marks-filter-session" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session</Label>
                 <Select value={academicYear} onValueChange={onAcademicYearChange}>
-                    <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                    <SelectTrigger id="marks-filter-session" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                         <SelectValue placeholder="Session" />
                     </SelectTrigger>
                     <SelectContent>

@@ -4,6 +4,7 @@ import { canAccessRoute, type UserRole } from "@/lib/rbac";
 import { APP_ROLES } from "@/lib/schemas/api";
 import type { GlobalSearchHit } from "@/lib/global-search-types";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
+import { cleanSearchQuery, buildLikePattern } from "@/lib/search-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,9 @@ interface StudentSearchRow {
     name: string;
     roll: string | null;
     student_id: string | null;
+    phone: string | null;
+    classes: { name: string } | null;
+    sections: { name: string } | null;
 }
 
 interface TeacherSearchRow {
@@ -44,14 +48,7 @@ interface NoticeRow {
     title: string;
 }
 
-function cleanQuery(q: string): string {
-    return q.replace(/[,."':;()\[\]{}|\\]/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function likePattern(cleaned: string): string {
-    const escaped = cleaned.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
-    return `%${escaped}%`;
-}
+// Query sanitization lives in @/lib/search-utils
 
 export async function GET(request: NextRequest) {
     try {
@@ -80,16 +77,19 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        const cleaned = cleanQuery(rawQ);
+        const cleaned = cleanSearchQuery(rawQ);
         if (!cleaned) {
             return NextResponse.json({ results: [] as GlobalSearchHit[] });
         }
 
-        const pat = likePattern(cleaned);
-        const limit = 8;
+        const pat = buildLikePattern(cleaned);
+        const limit = 10;
 
-        const canStudents = canAccessRoute(role, "/students");
-        const canTeachers = canAccessRoute(role, "/administration/teachers-rooms");
+        const canStudents =
+            canAccessRoute(role, "/students") ||
+            role === "accountant" ||
+            role === "exam_controller";
+        const canTeachers = canAccessRoute(role, "/teachers") || canAccessRoute(role, "/administration/teachers-rooms");
         const canStaff = canAccessRoute(role, "/administration/staff");
         const canClasses = canAccessRoute(role, "/classes");
         const canSubjects = canAccessRoute(role, "/subjects");
@@ -118,8 +118,8 @@ export async function GET(request: NextRequest) {
                     ? (() => {
                           let q = supabase
                               .from("students")
-                              .select("id, name, roll, student_id")
-                              .or(`name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat}`)
+                              .select("id, name, roll, student_id, phone, classes(name), sections(name)")
+                              .or(`name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat},phone.ilike.${pat}`)
                               .limit(limit);
                           if (studentOrScope) q = q.or(studentOrScope);
                           return q;
@@ -166,13 +166,31 @@ export async function GET(request: NextRequest) {
         if (!byId.has(key)) byId.set(key, item);
     };
 
-    const studentRows = (studentsRes.data || []) as unknown as StudentSearchRow[];
+    const cleanedLower = cleaned.toLowerCase();
+    const studentRows = ((studentsRes.data || []) as unknown as StudentSearchRow[]).sort((a, b) => {
+        const aExact =
+            (a.roll || "").toLowerCase() === cleanedLower ||
+            (a.student_id || "").toLowerCase() === cleanedLower;
+        const bExact =
+            (b.roll || "").toLowerCase() === cleanedLower ||
+            (b.student_id || "").toLowerCase() === cleanedLower;
+        if (aExact !== bExact) return aExact ? -1 : 1;
+        return a.name.localeCompare(b.name);
+    });
     for (const s of studentRows) {
         add({
             type: "student",
             id: s.id,
             title: s.name,
-            subtitle: [s.roll && `Roll ${s.roll}`, s.student_id || null].filter(Boolean).join(" · ") || null,
+            subtitle:
+                [
+                    s.classes?.name || null,
+                    s.sections?.name || null,
+                    s.roll && `Roll ${s.roll}`,
+                    s.student_id || null,
+                ]
+                    .filter(Boolean)
+                    .join(" · ") || null,
             href: `/students?studentId=${encodeURIComponent(s.id)}`,
         });
     }
@@ -184,7 +202,7 @@ export async function GET(request: NextRequest) {
             id: t.id,
             title: t.name,
             subtitle: t.subject_specialty || t.email || null,
-            href: "/administration/teachers-rooms",
+            href: "/teachers",
         });
     }
 

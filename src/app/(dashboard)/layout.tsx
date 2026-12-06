@@ -8,11 +8,9 @@ import { RoleProvider } from "@/lib/hooks/use-user-role";
 import { PageTransition } from "@/components/motion";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
+import { isDevAuthDisabled } from "@/lib/api-auth";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import type { UserRole } from "@/lib/rbac";
-
-// Dev-only escape hatch — must NEVER disable auth in production builds.
-const AUTH_DISABLED =
-  process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
 
 export interface ShellSchoolInfo {
   name: string;
@@ -21,7 +19,7 @@ export interface ShellSchoolInfo {
 }
 
 const DEFAULT_SCHOOL_INFO: ShellSchoolInfo = {
-  name: "School Management",
+  name: INSTITUTION_DEFAULTS.name,
   logo_url: null,
   current_academic_year: null,
 };
@@ -69,7 +67,9 @@ export default async function DashboardLayout({
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
 
-  if (!AUTH_DISABLED && hasSupabaseConfig) {
+  const authDisabled = isDevAuthDisabled();
+
+  if (!authDisabled && hasSupabaseConfig) {
     try {
       // Uses request-scoped React.cache() context shared with nested Server layouts & pages.
       const userCtx = await getAuthenticatedUserContext();
@@ -129,11 +129,11 @@ export default async function DashboardLayout({
         </div>
       );
     }
-  } else if (AUTH_DISABLED) {
+  } else if (authDisabled) {
     role = "super_admin";
     userId = "00000000-0000-0000-0000-000000000000";
     fullName = "Super Admin";
-    email = "admin@school.internal";
+    email = "Local Development Session";
     if (hasSupabaseConfig) {
       schoolInfo = await loadSchoolBranding();
     }
@@ -155,8 +155,8 @@ export default async function DashboardLayout({
               initialNoticeCount={noticeCount}
               schoolInfo={schoolInfo}
             />
-            <main id="main-content" className="flex-1 flex flex-col">
-              <div className="flex-1 flex flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">
+            <main id="main-content" className="flex-1 flex flex-col min-w-0">
+              <div className="flex-1 flex flex-col min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">
                 <PageTransition className="px-4 py-5 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto flex-1">
                   {children}
                 </PageTransition>

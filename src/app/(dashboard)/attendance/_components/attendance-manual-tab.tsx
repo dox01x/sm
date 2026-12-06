@@ -96,7 +96,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     const scopeKey = `${selectedClass}:${selectedSection}:${year}:${month}`;
 
     const [saving, setSaving] = useState(false);
-    const [sendAbsenceSms, setSendAbsenceSms] = useState(true);
+    const [sendAbsenceSms, setSendAbsenceSms] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedActionDay, setSelectedActionDay] = useState<number>(() =>
         Math.min(getDhakaYearMonth().day, daysInMonth)
@@ -724,118 +724,126 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             </div>
 
             {/* Day Selector & Quick Attendance Actions */}
-            <div className="flex items-center gap-2 flex-wrap bg-muted/50 p-2.5 rounded-lg border border-border text-xs">
-                <div className="flex items-center gap-1 font-semibold text-foreground">
-                    <span>Day:</span>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-xs"
-                        aria-label="Previous day"
-                        disabled={effectiveActionDay <= 1}
-                        onClick={() => setSelectedActionDay(Math.max(1, effectiveActionDay - 1))}
-                        className="h-8 w-8 bg-card"
-                    >
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                    </Button>
-                    <Select
-                        value={String(effectiveActionDay)}
-                        onValueChange={(val) => setSelectedActionDay(Number(val))}
-                    >
-                        <SelectTrigger className="h-8 w-[135px] bg-card border-border text-xs font-semibold px-2.5">
-                            <SelectValue placeholder={`Day ${effectiveActionDay}`} />
-                        </SelectTrigger>
-                        <SelectContent className="max-h-60">
-                            {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                                const dObj = new Date(year, month - 1, d);
-                                const dayOfWeek = dObj.getDay();
-                                const isFriday = dayOfWeek === 5;
-                                const dayName = shortDays[dayOfWeek] || "";
-                                return (
-                                    <SelectItem key={d} value={String(d)} className="text-xs font-medium">
-                                        Day {d} ({dayName}{isFriday ? " - Off" : ""})
-                                    </SelectItem>
-                                );
-                            })}
-                        </SelectContent>
-                    </Select>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-xs"
-                        aria-label="Next day"
-                        disabled={effectiveActionDay >= daysInMonth}
-                        onClick={() => setSelectedActionDay(Math.min(daysInMonth, effectiveActionDay + 1))}
-                        className="h-8 w-8 bg-card"
-                    >
-                        <ChevronRight className="h-3.5 w-3.5" />
-                    </Button>
+            <div className="bg-muted/50 p-2.5 rounded-lg border border-border text-xs space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1 font-semibold text-foreground shrink-0">
+                        <span>Day:</span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-xs"
+                            aria-label="Previous day"
+                            disabled={effectiveActionDay <= 1}
+                            onClick={() => setSelectedActionDay(Math.max(1, effectiveActionDay - 1))}
+                            className="h-8 w-8 bg-card"
+                        >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                        </Button>
+                        <Select
+                            value={String(effectiveActionDay)}
+                            onValueChange={(val) => setSelectedActionDay(Number(val))}
+                        >
+                            <SelectTrigger className="h-8 w-[125px] bg-card border-border text-xs font-semibold px-2.5">
+                                <SelectValue placeholder={`Day ${effectiveActionDay}`} />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60">
+                                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                                    const dObj = new Date(year, month - 1, d);
+                                    const dayOfWeek = dObj.getDay();
+                                    const isFriday = dayOfWeek === 5;
+                                    const dayName = shortDays[dayOfWeek] || "";
+                                    return (
+                                        <SelectItem key={d} value={String(d)} className="text-xs font-medium">
+                                            Day {d} ({dayName}{isFriday ? " - Off" : ""})
+                                        </SelectItem>
+                                    );
+                                })}
+                            </SelectContent>
+                        </Select>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-xs"
+                            aria-label="Next day"
+                            disabled={effectiveActionDay >= daysInMonth}
+                            onClick={() => setSelectedActionDay(Math.min(daysInMonth, effectiveActionDay + 1))}
+                            className="h-8 w-8 bg-card"
+                        >
+                            <ChevronRight className="h-3.5 w-3.5" />
+                        </Button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs px-2.5 bg-card whitespace-nowrap"
+                            onClick={() => markAllForDay(effectiveActionDay, "P")}
+                        >
+                            Mark All Present
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs px-2.5 bg-card text-primary border-primary/30 hover:bg-primary/10 whitespace-nowrap"
+                            onClick={() => markUnmarkedPresent(effectiveActionDay)}
+                        >
+                            Mark Unmarked Present
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs px-2.5 bg-card text-destructive hover:bg-destructive/10 whitespace-nowrap"
+                            onClick={() => markAllForDay(effectiveActionDay, "A")}
+                        >
+                            Mark All Absent
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs px-2.5 bg-card text-muted-foreground hover:text-foreground whitespace-nowrap"
+                            onClick={() => clearAllForDay(effectiveActionDay)}
+                            title="Clear attendance for this day (set as off-day/holiday)"
+                        >
+                            Clear Day (Set Off)
+                        </Button>
+                    </div>
                 </div>
 
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs px-2.5 bg-card"
-                    onClick={() => markAllForDay(effectiveActionDay, "P")}
-                >
-                    Mark All Present
-                </Button>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs px-2.5 bg-card text-primary border-primary/30 hover:bg-primary/10"
-                    onClick={() => markUnmarkedPresent(effectiveActionDay)}
-                >
-                    Mark Unmarked Present
-                </Button>
-                <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground px-2 py-1 rounded bg-card border border-border cursor-pointer select-none">
-                    <input
-                        type="checkbox"
-                        checked={sendAbsenceSms}
-                        onChange={(e) => setSendAbsenceSms(e.target.checked)}
-                        className="rounded border-border accent-primary"
-                    />
-                    Absence SMS Alerts
-                </label>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs px-2.5 bg-card text-destructive hover:bg-destructive/10"
-                    onClick={() => markAllForDay(effectiveActionDay, "A")}
-                >
-                    Mark All Absent
-                </Button>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs px-2.5 bg-card text-muted-foreground hover:text-foreground"
-                    onClick={() => clearAllForDay(effectiveActionDay)}
-                    title="Clear attendance for this day (set as off-day/holiday)"
-                >
-                    Clear Day (Set Off)
-                </Button>
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border/60">
+                    <label className="inline-flex items-center gap-2 text-xs text-muted-foreground px-2.5 py-1 rounded bg-card border border-border cursor-pointer select-none">
+                        <input
+                            type="checkbox"
+                            checked={sendAbsenceSms}
+                            onChange={(e) => setSendAbsenceSms(e.target.checked)}
+                            className="rounded border-border accent-primary"
+                        />
+                        <span className="font-medium text-foreground">Absence SMS Alerts</span>
+                        <span className="text-[10.5px] text-muted-foreground">(Opt-in · SMS charges apply)</span>
+                    </label>
 
-                {entryMode === "daily" ? (
-                    <div className="ml-auto flex items-center gap-2 text-[11px] font-semibold">
-                        <span className="text-[var(--success-text)]">
-                            Present: {dailyStats.present}
+                    {entryMode === "daily" ? (
+                        <div className="flex items-center gap-2 text-[11px] font-semibold">
+                            <span className="text-[var(--success-text)]">
+                                Present: {dailyStats.present}
+                            </span>
+                            <span className="text-destructive">
+                                Absent: {dailyStats.absent}
+                            </span>
+                            <span className="text-muted-foreground">
+                                Unmarked: {dailyStats.unmarked}
+                            </span>
+                        </div>
+                    ) : (
+                        <span className="hidden md:inline text-[11px] text-muted-foreground">
+                            Click day column header to mark all Present (Ctrl+Click for Absent)
                         </span>
-                        <span className="text-destructive">
-                            Absent: {dailyStats.absent}
-                        </span>
-                        <span className="text-muted-foreground">
-                            Unmarked: {dailyStats.unmarked}
-                        </span>
-                    </div>
-                ) : (
-                    <span className="hidden md:inline ml-auto text-[11px] text-muted-foreground">
-                        Click day column header to mark all Present (Ctrl+Click for Absent)
-                    </span>
-                )}
+                    )}
+                </div>
             </div>
 
             {filtered.length === 0 ? (
@@ -880,7 +888,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                     role="listitem"
                                     tabIndex={isActive ? 0 : -1}
                                     onFocus={() => setActiveStudentId(student.id)}
-                                    onClick={() => setActiveStudentId(student.id)}
+                                    onPointerDown={() => setActiveStudentId(student.id)}
                                     className={`flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 outline-none transition-colors ${
                                         isActive
                                             ? "bg-[var(--primary-tint)] ring-1 ring-inset ring-primary/40"
@@ -967,8 +975,8 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 </div>
             ) : (
                 /* Monthly Grid View */
-                <div className="bg-surface rounded-lg border border-border overflow-hidden max-w-full">
-                    <div className="overflow-x-auto max-w-full thin-scrollbar">
+                <div className="bg-surface rounded-lg border border-border overflow-hidden w-full max-w-full min-w-0">
+                    <div className="overflow-x-auto w-full max-w-full thin-scrollbar">
                         <table className="min-w-max w-full text-xs border-collapse">
                             <thead>
                                 <tr className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">

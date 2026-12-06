@@ -7,31 +7,24 @@ import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { csvRow } from "@/lib/csv";
 import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS, EXAM_COLUMNS, EXAM_SUBJECT_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
 import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
+import { formatDhakaDate } from "@/lib/date-utils";
+import {
+    computeAdjustedPromotionPreview,
+    type PromotionPreviewPayload,
+} from "@/lib/promotion/preview-calculator";
 import type { Exam, ExamSubjectConfig } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
-import { ArrowUpCircle, CheckCircle2, AlertTriangle, Users, Archive, GraduationCap, ArrowRight, RotateCcw, Download, Shield, Loader2, ChevronRight, Info, Clock } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, AlertTriangle, Users, Archive, GraduationCap, ArrowRight, RotateCcw, Download, Shield, Loader2, ChevronRight, Info, Clock, Search, PauseCircle } from "lucide-react";
 
 /* ────── Types ────── */
-type Transition = {
-    from_class: string; from_section: string;
-    to_class: string; to_section?: string;
-    to_section_boys?: string; to_section_girls?: string;
-    gender_split: boolean; total_students: number;
-    boys_count?: number; girls_count?: number; unset_count?: number;
-};
-type ExamineeStudent = { id: string; name: string; roll: string; student_id: string | null; section_name: string };
-type PreviewData = {
-    current_academic_year: string; next_academic_year: string;
-    already_promoted: boolean; transitions: Transition[];
-    examinee_to_archive: ExamineeStudent[];
-    total_promote: number; total_new_examinee: number; total_archive: number;
-};
+type PreviewData = PromotionPreviewPayload;
 type PromotionResult = {
     promoted: number; archived: number; new_examinee: number; held_back?: number;
     academic_year_from: string; academic_year_to: string; promotion_log_id: string;
@@ -63,9 +56,12 @@ export default function PromotionPage() {
         performed_at: string; is_undone: boolean;
     }>>([]);
     const [promotionCheckEnabled, setPromotionCheckEnabled] = useState(true);
-    const [_checkingEligibility, setCheckingEligibility] = useState(false);
+    const [checkingEligibility, setCheckingEligibility] = useState(false);
     const [failingStudents, setFailingStudents] = useState<FailingStudent[]>([]);
+    const [failingSearch, setFailingSearch] = useState("");
+    const [failingClassFilter, setFailingClassFilter] = useState("all");
     const [holdbackIds, setHoldbackIds] = useState<Set<string>>(() => new Set());
+    const [loadError, setLoadError] = useState<string | null>(null);
 
     const toggleHoldbackStudent = useCallback((studentId: string) => {
         setHoldbackIds((prev) => {
@@ -109,9 +105,20 @@ export default function PromotionPage() {
                     }>
                 ),
                 supabase.from("exams").select(EXAM_COLUMNS),
-                supabase.from("exam_subject_config").select(EXAM_SUBJECT_CONFIG_COLUMNS),
+                fetchAllPages<ExamSubjectConfig>((from, to) =>
+                    supabase
+                        .from("exam_subject_config")
+                        .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: ExamSubjectConfig[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
             ]);
             if (marksRes.error) throw marksRes.error;
+            if (examsRes.error) throw examsRes.error;
+            if (configsRes.error) throw configsRes.error;
             const marks = marksRes.data || [];
             const examMap = new Map<string, Exam>(((examsRes.data || []) as Exam[]).map((e) => [e.id, e]));
             const configMap = new Map<string, ExamSubjectConfig>(
@@ -137,10 +144,15 @@ export default function PromotionPage() {
                         if (m.total === null) continue;
                         const examObj = examMap.get(m.exam_id) || null;
                         const cfgObj = configMap.get(`${m.exam_id}:${m.subject_id}`) || null;
+                        const rawFullMarks = Number(m.subjects?.full_marks ?? 0);
+                        const rawPassMarks = Number(m.subjects?.pass_marks ?? 0);
+                        if (rawFullMarks <= 0 && !(cfgObj && Number(cfgObj.full_marks) > 0)) {
+                            continue;
+                        }
                         const effective = resolveEffectiveExamSubjectMarks({
                             subject: {
-                                full_marks: m.subjects?.full_marks ?? 100,
-                                pass_marks: m.subjects?.pass_marks ?? 33,
+                                full_marks: rawFullMarks,
+                                pass_marks: rawPassMarks,
                             },
                             exam: examObj,
                             examConfig: cfgObj,
@@ -196,31 +208,47 @@ export default function PromotionPage() {
             }
         } catch (err) {
             console.error("Failed to run promotion eligibility check:", err);
+            toast.error("Failed to run promotion eligibility check.");
         } finally {
             setCheckingEligibility(false);
         }
     }, [supabase]);
 
-    useEffect(() => {
-        (async () => {
-            const { data } = await supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle();
-            if (data) {
-                const yr = data.current_academic_year || String(new Date().getFullYear());
-                setSchoolInfo({ current_academic_year: yr, last_promotion_year: data.last_promotion_year || "" });
-                setTargetYear(String(Number(yr) + 1));
-                
-                // Read and run pre-flight check if enabled
-                const pCheck = localStorage.getItem("promotion_check_enabled");
-                const isEnabled = pCheck === null ? true : JSON.parse(pCheck);
-                setPromotionCheckEnabled(isEnabled);
-                if (isEnabled) {
-                    void runEligibilityCheck(yr);
-                }
+    const loadInitialState = useCallback(async () => {
+        setLoadError(null);
+        const [schoolRes, logsRes] = await Promise.all([
+            supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle(),
+            supabase.from("promotion_logs").select(PROMOTION_LOG_COLUMNS).order("performed_at", { ascending: false }).limit(5),
+        ]);
+        if (schoolRes.error) {
+            const msg = `Failed to load institution settings: ${schoolRes.error.message}`;
+            setLoadError(msg);
+            toast.error(msg);
+        } else if (schoolRes.data) {
+            const yr = schoolRes.data.current_academic_year || String(new Date().getFullYear());
+            setSchoolInfo({ current_academic_year: yr, last_promotion_year: schoolRes.data.last_promotion_year || "" });
+            setTargetYear(String(Number(yr) + 1));
+
+            // Read and run pre-flight check if enabled
+            const pCheck = localStorage.getItem("promotion_check_enabled");
+            const isEnabled = pCheck === null ? true : JSON.parse(pCheck);
+            setPromotionCheckEnabled(isEnabled);
+            if (isEnabled) {
+                void runEligibilityCheck(yr);
             }
-            const { data: logs } = await supabase.from("promotion_logs").select(PROMOTION_LOG_COLUMNS).order("performed_at", { ascending: false }).limit(5);
-            if (logs) setRecentLogs(logs as typeof recentLogs);
-        })();
+        }
+        if (logsRes.error) {
+            const msg = `Failed to load promotion logs: ${logsRes.error.message}`;
+            setLoadError((prev) => (prev ? `${prev} ${msg}` : msg));
+            toast.error(msg);
+        } else if (logsRes.data) {
+            setRecentLogs(logsRes.data as typeof recentLogs);
+        }
     }, [runEligibilityCheck, supabase]);
+
+    useEffect(() => {
+        void loadInitialState();
+    }, [loadInitialState]);
 
     const currentYear = new Date().getFullYear();
 
@@ -228,8 +256,17 @@ export default function PromotionPage() {
         setLoadingPreview(true);
         try {
             const res = await fetch("/api/promotion/preview");
+            if (!res.ok) {
+                let errMsg = `Preview failed (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                toast.error(errMsg);
+                return;
+            }
             const json = await res.json();
-            if (!res.ok || !json.success) { toast.error(json.error || "Preview failed"); return; }
+            if (!json.success) { toast.error(json.error || "Preview failed"); return; }
             setPreview(json.data as PreviewData);
             setStep(1);
         } catch { toast.error("Failed to load preview"); } finally { setLoadingPreview(false); }
@@ -245,8 +282,17 @@ export default function PromotionPage() {
                     holdback_student_ids: Array.from(holdbackIds),
                 }),
             });
+            if (!res.ok) {
+                let errMsg = `Promotion failed (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                toast.error(errMsg);
+                return;
+            }
             const json = await res.json();
-            if (!res.ok || !json.success) { toast.error(json.error || "Promotion failed"); return; }
+            if (!json.success) { toast.error(json.error || "Promotion failed"); return; }
             setResult(json.data as PromotionResult);
             setStep(3);
             toast.success("Promotion completed successfully.");
@@ -260,46 +306,93 @@ export default function PromotionPage() {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ promotion_log_id: logId }),
             });
+            if (!res.ok) {
+                let errMsg = `Undo failed (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                toast.error(errMsg);
+                return;
+            }
             const json = await res.json();
-            if (!res.ok || !json.success) { toast.error(json.error || "Undo failed"); return; }
+            if (!json.success) { toast.error(json.error || "Undo failed"); return; }
             setUndone(true);
             toast.success(`Promotion undone. Restored to year ${json.data.academic_year_restored}`);
         } catch { toast.error("Undo failed"); } finally { setUndoing(false); }
     }, []);
 
-    const downloadCSV = useCallback(() => {
-        if (!preview) return;
-        const rows = [["From Class", "From Section", "To Class", "To Section", "Students"]];
-        for (const t of preview.transitions) {
-            rows.push([t.from_class, t.from_section, t.to_class, t.to_section || (t.gender_split ? "Boys/Girls" : ""), String(t.total_students)]);
+    const adjustedPreview = useMemo(() => {
+        if (!preview) return null;
+        return computeAdjustedPromotionPreview(preview, holdbackIds);
+    }, [preview, holdbackIds]);
+
+    const failingClassOptions = useMemo(() => {
+        const set = new Set<string>();
+        for (const s of failingStudents) {
+            if (s.className) set.add(s.className);
         }
-        const csv = rows.map((r) => csvRow([r[0], r[1], r[2], r[3], r[4]])).join("\n");
+        return Array.from(set);
+    }, [failingStudents]);
+
+    const filteredFailingStudents = useMemo(() => {
+        const q = failingSearch.trim().toLowerCase();
+        return failingStudents.filter((s) => {
+            if (failingClassFilter !== "all" && s.className !== failingClassFilter) return false;
+            if (!q) return true;
+            return (
+                s.name.toLowerCase().includes(q) ||
+                (s.roll || "").toLowerCase().includes(q) ||
+                s.className.toLowerCase().includes(q)
+            );
+        });
+    }, [failingStudents, failingClassFilter, failingSearch]);
+
+    const downloadCSV = useCallback(() => {
+        if (!adjustedPreview) return;
+        const rows = [["From Class", "From Section", "To Class", "To Section", "Students To Promote", "Held Back"]];
+        for (const t of adjustedPreview.transitions) {
+            rows.push([
+                t.from_class,
+                t.from_section,
+                t.to_class,
+                t.to_section || (t.gender_split ? "Boys/Girls" : ""),
+                String(t.total_students),
+                String(t.held_back_count ?? 0),
+            ]);
+        }
+        const csv = rows.map((r) => csvRow([r[0], r[1], r[2], r[3], r[4], r[5]])).join("\n");
         const blob = new Blob([csv], { type: "text/csv" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a"); a.href = url; a.download = `promotion_report_${targetYear}.csv`; a.click();
         URL.revokeObjectURL(url);
-    }, [preview, targetYear]);
-
-    const { displayPromoted, displayNewExaminee } = useMemo(() => {
-        if (!preview) return { displayPromoted: 0, displayNewExaminee: 0 };
-        const examineeTransitionCount = (preview.transitions || [])
-            .filter((t) => /examinee/i.test(t.to_class))
-            .reduce((sum, t) => sum + Number(t.total_students || 0), 0);
-        if (preview.total_new_examinee === 0 && examineeTransitionCount > 0) {
-            return {
-                displayNewExaminee: examineeTransitionCount,
-                displayPromoted: Math.max(0, preview.total_promote - examineeTransitionCount),
-            };
-        }
-        return {
-            displayPromoted: preview.total_promote,
-            displayNewExaminee: preview.total_new_examinee,
-        };
-    }, [preview]);
+    }, [adjustedPreview, targetYear]);
 
     return (
         <div className="space-y-6">
             <PageHeader icon={ArrowUpCircle} title="Student Promotion" />
+
+            {loadError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+                        <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+                        <span>{loadError}</span>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void loadInitialState()}
+                        className="shrink-0"
+                    >
+                        <RotateCcw size={14} className="mr-1.5" />
+                        Retry
+                    </Button>
+                </div>
+            )}
 
             {/* Stepper */}
             <div className="flex items-center gap-1 overflow-x-auto pb-2">
@@ -338,7 +431,39 @@ export default function PromotionPage() {
                         </div>
                     )}
 
-                    {promotionCheckEnabled && failingStudents.length > 0 && (
+                    <Card className="border border-border shadow-none bg-card rounded-lg">
+                        <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Info size={18} strokeWidth={2} className="text-muted-foreground" />Current Status</CardTitle></CardHeader>
+                        <CardContent>
+                            <div className="grid gap-3 md:grid-cols-3">
+                                <div className="rounded-lg border border-border p-4 bg-muted">
+                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Calendar Year</p>
+                                    <p className="text-xl font-semibold text-foreground">{currentYear}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">Calendar year</p>
+                                </div>
+                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-muted border-border' : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'}`}>
+                                    <p className={`text-[11px] uppercase tracking-wider font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]'}`}>Active Academic Year</p>
+                                    <p className={`text-xl font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
+                                    <p className={`text-xs mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]/80'}`}>Active academic year in system</p>
+                                </div>
+                                <div className="rounded-lg border border-border p-4 bg-muted">
+                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Next Year</p>
+                                    <p className="text-xl font-semibold text-foreground">{targetYear}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">Year after promotion</p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {promotionCheckEnabled && checkingEligibility && (
+                        <Card className="border border-border shadow-none bg-card rounded-lg">
+                            <CardContent className="py-4 flex items-center gap-3 text-xs text-muted-foreground">
+                                <Loader2 size={16} className="animate-spin text-primary shrink-0" />
+                                <span>Checking student exam eligibility across the current academic year...</span>
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    {promotionCheckEnabled && !checkingEligibility && failingStudents.length > 0 && (
                         <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-lg">
                             <CardContent className="py-5">
                                 <div className="flex items-start gap-3">
@@ -370,11 +495,36 @@ export default function PromotionPage() {
                                             </Button>
                                         </div>
                                         <p className="text-xs text-red-700/80 dark:text-red-400 mt-1 font-medium">
-                                            {failingStudents.length} student(s) have scored below 33% in one or more subjects this academic year.
+                                            {failingStudents.length} student(s) scored below passing marks in one or more subjects this academic year.
                                             Check &quot;Hold back&quot; on any student to keep them in their current class during promotion.
                                         </p>
-                                        <div className="mt-3 overflow-x-auto max-h-48 divide-y divide-border border border-border rounded-lg bg-card">
-                                            {failingStudents.map((s) => {
+                                        <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                                            <div className="relative flex-1 min-w-0">
+                                                <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                <Input
+                                                    value={failingSearch}
+                                                    onChange={(e) => setFailingSearch(e.target.value)}
+                                                    placeholder="Filter by student name or roll..."
+                                                    aria-label="Filter failing students"
+                                                    className="h-8 pl-8 text-xs bg-card"
+                                                />
+                                            </div>
+                                            <Select value={failingClassFilter} onValueChange={setFailingClassFilter}>
+                                                <SelectTrigger className="h-8 w-full sm:w-44 text-xs bg-card">
+                                                    <SelectValue placeholder="All Classes" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">All Classes ({failingStudents.length})</SelectItem>
+                                                    {failingClassOptions.map((clsName) => (
+                                                        <SelectItem key={clsName} value={clsName}>
+                                                            {clsName}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="mt-2.5 overflow-x-auto max-h-56 divide-y divide-border border border-border rounded-lg bg-card">
+                                            {filteredFailingStudents.map((s) => {
                                                 const isHeld = holdbackIds.has(s.id);
                                                 return (
                                                     <label
@@ -392,44 +542,28 @@ export default function PromotionPage() {
                                                         <div className="flex items-center gap-2 shrink-0">
                                                             <Badge variant="outline" className="bg-amber-100/60 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60 text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 shadow-none">{s.className}</Badge>
                                                             <span className="text-[10px] font-bold text-red-600 dark:text-red-400">{s.failedCount} Failed</span>
-                                                            {isHeld && (
+                                                            {isHeld ? (
                                                                 <Badge variant="outline" className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
                                                                     Hold Back
                                                                 </Badge>
+                                                            ) : (
+                                                                <span className="text-[11px] font-medium text-muted-foreground">Hold back</span>
                                                             )}
                                                         </div>
                                                     </label>
                                                 );
                                             })}
+                                            {filteredFailingStudents.length === 0 && (
+                                                <p className="py-4 text-center text-xs text-muted-foreground">
+                                                    No failing students match the current filter.
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
                             </CardContent>
                         </Card>
                     )}
-
-                    <Card className="border border-border shadow-none bg-card rounded-lg">
-                        <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Info size={18} strokeWidth={2} className="text-muted-foreground" />Current Status</CardTitle></CardHeader>
-                        <CardContent>
-                            <div className="grid gap-3 md:grid-cols-3">
-                                <div className="rounded-lg border border-border p-4 bg-muted">
-                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Calendar Year</p>
-                                    <p className="text-xl font-semibold text-foreground">{currentYear}</p>
-                                    <p className="text-xs text-muted-foreground mt-0.5">Calendar year</p>
-                                </div>
-                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-muted border-border' : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'}`}>
-                                    <p className={`text-[11px] uppercase tracking-wider font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]'}`}>Active Academic Year</p>
-                                    <p className={`text-xl font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
-                                    <p className={`text-xs mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]/80'}`}>Active academic year in system</p>
-                                </div>
-                                <div className="rounded-lg border border-border p-4 bg-muted">
-                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Next Year</p>
-                                    <p className="text-xl font-semibold text-foreground">{targetYear}</p>
-                                    <p className="text-xs text-muted-foreground mt-0.5">Year after promotion</p>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
 
                     {recentLogs.length > 0 && (
                         <Card className="border border-border shadow-none bg-card rounded-lg">
@@ -446,7 +580,7 @@ export default function PromotionPage() {
                                                 <span className="font-bold text-muted-foreground">({log.promoted_count} promoted)</span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-bold text-muted-foreground/60">{new Date(log.performed_at).toLocaleDateString()}</span>
+                                                <span className="text-xs font-bold text-muted-foreground/60">{formatDhakaDate(log.performed_at)}</span>
                                                 {!log.is_undone && (new Date().getTime() - new Date(log.performed_at).getTime()) < 86400000 && (
                                                     <Button variant="outline" size="sm" onClick={() => handleUndo(log.id)} disabled={undoing} className="h-8 rounded-lg border-0 bg-card shadow-sm hover:bg-muted/50 text-foreground">
                                                         <RotateCcw size={14} strokeWidth={2} className="mr-1" />{undoing ? "..." : "Undo"}
@@ -467,16 +601,22 @@ export default function PromotionPage() {
             )}
 
             {/* ─── STEP 1: Preview ─── */}
-            {step === 1 && preview && (
+            {step === 1 && preview && adjustedPreview && (
                 <div className="space-y-4">
-                    <div className="grid gap-3 md:grid-cols-4">
+                    <div className="grid gap-3 grid-cols-2 md:grid-cols-5">
                         {[
-                            { label: "Total Students", value: displayPromoted + displayNewExaminee, icon: Users, color: "text-foreground", bg: "bg-muted" },
-                            { label: "Promoted", value: displayPromoted, icon: ArrowUpCircle, color: "text-muted-foreground", bg: "bg-muted" },
-                            { label: "New Examinee", value: displayNewExaminee, icon: GraduationCap, color: "text-muted-foreground", bg: "bg-muted" },
-                            { label: "To Archive", value: preview.total_archive, icon: Archive, color: "text-muted-foreground", bg: "bg-muted/50" },
+                            { label: "Total Students", value: adjustedPreview.totalStudents, icon: Users, color: "text-foreground" },
+                            { label: "Promoted", value: adjustedPreview.promoted, icon: ArrowUpCircle, color: "text-muted-foreground" },
+                            { label: "New Examinee", value: adjustedPreview.newExaminee, icon: GraduationCap, color: "text-muted-foreground" },
+                            { label: "To Archive", value: adjustedPreview.toArchive, icon: Archive, color: "text-muted-foreground" },
+                            {
+                                label: "Held Back",
+                                value: adjustedPreview.heldBack,
+                                icon: PauseCircle,
+                                color: adjustedPreview.heldBack > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+                            },
                         ].map((s) => (
-                            <Card key={s.label} className="border border-border shadow-none bg-card rounded-lg">
+                            <Card key={s.label} className={`border shadow-none rounded-lg ${s.label === "Held Back" && adjustedPreview.heldBack > 0 ? "border-amber-500/40 bg-amber-500/5" : "border-border bg-card"}`}>
                                 <CardContent className="py-4 flex items-center gap-3">
                                     <s.icon size={20} strokeWidth={1.5} className={`${s.color} shrink-0`} />
                                     <div>
@@ -492,25 +632,32 @@ export default function PromotionPage() {
                         <CardHeader><CardTitle className="text-base font-bold tracking-tight text-foreground">Class Transitions</CardTitle></CardHeader>
                         <CardContent>
                             <div className="space-y-2">
-                                {preview.transitions.map((t, i) => (
-                                    <div key={i} className="flex items-center justify-between rounded-lg border-0 bg-muted p-3 hover:bg-muted/80 transition-colors">
-                                        <div className="flex items-center gap-2 text-sm">
+                                {adjustedPreview.transitions.map((t, i) => (
+                                    <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-0 bg-muted p-3 hover:bg-muted/80 transition-colors">
+                                        <div className="flex flex-wrap items-center gap-2 text-sm">
                                             <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.from_class} {t.from_section}</Badge>
                                             <ArrowRight size={14} strokeWidth={2} className="text-muted-foreground/60" />
                                             {t.gender_split ? (
-                                                <div className="flex gap-1">
-                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">Boys ({t.boys_count})</Badge>
-                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">Girls ({t.girls_count})</Badge>
+                                                <div className="flex flex-wrap items-center gap-1">
+                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Boys ({t.boys_count})</Badge>
+                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Girls ({t.girls_count})</Badge>
                                                     {(t.unset_count ?? 0) > 0 && <Badge className="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-0 font-bold">Unset ({t.unset_count})</Badge>}
                                                 </div>
                                             ) : (
                                                 <Badge className="bg-primary text-primary-foreground hover:bg-primary/90 border-0 font-bold shadow-none">{t.to_class} {t.to_section}</Badge>
                                             )}
                                         </div>
-                                        <span className="text-sm font-bold text-muted-foreground">{t.total_students} students</span>
+                                        <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
+                                            <span>{t.total_students} students</span>
+                                            {(t.held_back_count ?? 0) > 0 && (
+                                                <Badge variant="outline" className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                                    {t.held_back_count} held back
+                                                </Badge>
+                                            )}
+                                        </div>
                                     </div>
                                 ))}
-                                {preview.transitions.length === 0 && (
+                                {adjustedPreview.transitions.length === 0 && (
                                     <p className="text-sm font-bold text-muted-foreground/60 text-center py-6">No eligible students found for promotion.</p>
                                 )}
                             </div>
@@ -519,10 +666,10 @@ export default function PromotionPage() {
 
                     {preview.examinee_to_archive.length > 0 && (
                         <Card className="border border-border shadow-none bg-card rounded-lg">
-                            <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Archive size={18} strokeWidth={2} className="text-muted-foreground" />Examinee Students to Archive ({preview.examinee_to_archive.filter((s) => !holdbackIds.has(s.id)).length})</CardTitle></CardHeader>
+                            <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Archive size={18} strokeWidth={2} className="text-muted-foreground" />Examinee Students to Archive ({adjustedPreview.toArchive})</CardTitle></CardHeader>
                             <CardContent>
-                                <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-                                    {preview.examinee_to_archive.slice(0, 12).map((s) => (
+                                <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3 max-h-64 overflow-y-auto pr-1">
+                                    {preview.examinee_to_archive.map((s) => (
                                         <label key={s.id} className="rounded-lg bg-muted border-0 p-3 text-sm flex items-center gap-2.5 cursor-pointer hover:bg-muted/80">
                                             <Checkbox
                                                 checked={holdbackIds.has(s.id)}
@@ -530,24 +677,19 @@ export default function PromotionPage() {
                                                 aria-label={`Hold back examinee ${s.name}`}
                                             />
                                             <span className="font-bold text-foreground truncate">{s.name}</span>
-                                            <span className="font-bold text-muted-foreground ml-auto shrink-0">Roll {s.roll}</span>
+                                            <span className="text-xs font-medium text-muted-foreground ml-auto shrink-0">Roll {s.roll}</span>
                                         </label>
                                     ))}
-                                    {preview.examinee_to_archive.length > 12 && (
-                                        <div className="rounded-lg border-2 border-dashed border-border p-3 text-sm font-bold text-muted-foreground/60 text-center flex items-center justify-center">
-                                            +{preview.examinee_to_archive.length - 12} more...
-                                        </div>
-                                    )}
                                 </div>
                             </CardContent>
                         </Card>
                     )}
 
-                    {holdbackIds.size > 0 && (
+                    {adjustedPreview.heldBack > 0 && (
                         <Card className="border border-amber-500/30 bg-amber-500/5 shadow-none rounded-lg">
                             <CardContent className="py-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <span className="font-semibold text-amber-800 dark:text-amber-300">
-                                    {holdbackIds.size} student(s) marked as Hold Back and will remain in their current class/section.
+                                    {adjustedPreview.heldBack} student(s) marked as Hold Back and will remain in their current class/section.
                                 </span>
                                 <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setHoldbackIds(new Set())}>
                                     Reset Holdbacks
@@ -558,7 +700,7 @@ export default function PromotionPage() {
 
                     <div className="flex gap-3">
                         <Button variant="outline" onClick={() => setStep(0)} className="h-11 border-border shadow-none hover:bg-muted/50 text-foreground px-6">← Back</Button>
-                        <Button onClick={() => setStep(2)} disabled={preview.transitions.length === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6">
+                        <Button onClick={() => setStep(2)} disabled={adjustedPreview.transitions.length === 0 && adjustedPreview.toArchive === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6">
                             Continue to Confirm <ArrowRight size={16} strokeWidth={2} className="ml-2" />
                         </Button>
                     </div>
@@ -566,18 +708,18 @@ export default function PromotionPage() {
             )}
 
             {/* ─── STEP 2: Confirm ─── */}
-            {step === 2 && preview && (
+            {step === 2 && preview && adjustedPreview && (
                 <div className="space-y-4">
                     <Card className="border border-red-500/30 bg-red-500/5 shadow-none rounded-lg">
                         <CardHeader><CardTitle className="text-base flex items-center gap-2 text-red-600 dark:text-red-400 font-bold tracking-tight"><Shield size={18} strokeWidth={2} className="text-red-500" />Final Confirmation Required</CardTitle></CardHeader>
                         <CardContent className="space-y-4">
                             <div className="rounded-lg bg-card border border-red-500/20 p-4 space-y-2 text-sm font-medium text-foreground">
                                 <p><strong className="font-bold text-foreground">Active Academic Year:</strong> {preview.current_academic_year} → {preview.next_academic_year}</p>
-                                <p><strong className="font-bold text-foreground">Students to promote:</strong> {Math.max(0, displayPromoted + displayNewExaminee - holdbackIds.size)}</p>
-                                <p><strong className="font-bold text-foreground">New Examinee:</strong> {displayNewExaminee}</p>
-                                <p><strong className="font-bold text-foreground">Students to archive:</strong> {preview.total_archive}</p>
-                                {holdbackIds.size > 0 && (
-                                    <p className="text-amber-700 dark:text-amber-300"><strong className="font-bold">Held Back (Retained in Current Class):</strong> {holdbackIds.size}</p>
+                                <p><strong className="font-bold text-foreground">Students to promote:</strong> {adjustedPreview.promoted}</p>
+                                <p><strong className="font-bold text-foreground">New Examinee:</strong> {adjustedPreview.newExaminee}</p>
+                                <p><strong className="font-bold text-foreground">Students to archive:</strong> {adjustedPreview.toArchive}</p>
+                                {adjustedPreview.heldBack > 0 && (
+                                    <p className="text-amber-700 dark:text-amber-300"><strong className="font-bold">Held Back (Retained in Current Class):</strong> {adjustedPreview.heldBack}</p>
                                 )}
                             </div>
                             <div className="space-y-2">

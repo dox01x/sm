@@ -27,8 +27,10 @@ import {
   Ban, ShieldAlert 
 } from "lucide-react";
 import { formatTaka, formatFeeLabel, getMonthName, roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
-import { getDhakaYearMonth } from '@/lib/date-utils';
+import { formatDhakaDate, getDhakaYearMonth } from '@/lib/date-utils';
 import { matchesClassName } from '@/lib/class-normalization';
+import { INSTITUTION_DEFAULTS } from '@/config/terminology';
+import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import PrintReceipt from '@/components/finance/PrintReceipt';
 import { generateTuitionReceiptHtml, ReceiptFormat } from '@/lib/finance-receipt-template';
 import { generateIdempotencyKey } from '@/lib/payment/idempotency';
@@ -187,6 +189,7 @@ export default function CollectTuitionPage() {
   const [receiptFormat, setReceiptFormat] = useState<ReceiptFormat>('standard');
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
   const [initDone, setInitDone] = useState(false);
+  const [initError, setInitError] = useState<string | null>(null);
   const [usingDefaultFees, setUsingDefaultFees] = useState(false);
   const [studentFilter, setStudentFilter] = useState('');
   const didAutoLoadRef = useRef(false);
@@ -213,41 +216,60 @@ export default function CollectTuitionPage() {
   }, []);
 
   // ──────────────────────── Init ────────────────────────
+  const runInit = useCallback(async (isCancelled?: () => boolean) => {
+    setInitError(null);
+    try {
+      const [classRes, schoolRes, examRes] = await Promise.all([
+        supabase.from('classes').select('id, name').order('numeric_value', { ascending: true }),
+        supabase.from('school_info').select('name, address, phone, email, established_year, logo_url, website, principal_name').limit(1).maybeSingle(),
+        supabase.from('exams').select('id, name, exam_type, term').order('term').order('exam_type')
+      ]);
+      if (isCancelled?.()) return;
+
+      const errs: string[] = [];
+      if (classRes.error) errs.push(classRes.error.message);
+      if (schoolRes.error) errs.push(schoolRes.error.message);
+      if (examRes.error) errs.push(examRes.error.message);
+
+      if (errs.length > 0) {
+        const msg = errs[0] || 'Failed to load initial setup data';
+        setInitError(msg);
+        toast.error(msg);
+      }
+
+      if (classRes.data) setClasses(classRes.data);
+      if (schoolRes.data) {
+        setSchoolInfo({
+          name: schoolRes.data.name || INSTITUTION_DEFAULTS.name,
+          address: schoolRes.data.address || INSTITUTION_DEFAULTS.address,
+          phone: sanitizeInstitutionalPhone(schoolRes.data.phone),
+          email: schoolRes.data.email || undefined,
+          established_year: schoolRes.data.established_year || undefined,
+          logo_url: schoolRes.data.logo_url || undefined,
+          website: schoolRes.data.website || undefined,
+          principal_name: schoolRes.data.principal_name || undefined,
+        });
+      }
+      if (examRes.data) setExamList(examRes.data);
+    } catch (err: unknown) {
+      if (isCancelled?.()) return;
+      const msg = err instanceof Error ? err.message : 'Failed to load initial setup data';
+      setInitError(msg);
+      toast.error(msg);
+    } finally {
+      if (!isCancelled?.()) {
+        setInitDone(true);
+      }
+    }
+  }, [supabase]);
+
   useEffect(() => {
     let cancelled = false;
-    const init = async () => {
-      try {
-        const [classRes, schoolRes, examRes] = await Promise.all([
-          supabase.from('classes').select('id, name').order('numeric_value', { ascending: true }),
-          supabase.from('school_info').select('name, address, phone, email, established_year, logo_url, website, principal_name').limit(1).maybeSingle(),
-          supabase.from('exams').select('id, name, exam_type, term').order('term').order('exam_type')
-        ]);
-        if (cancelled) return;
-        if (classRes.data) setClasses(classRes.data);
-        if (schoolRes.data) {
-          setSchoolInfo({
-            name: schoolRes.data.name,
-            address: schoolRes.data.address,
-            phone: schoolRes.data.phone,
-            email: schoolRes.data.email || undefined,
-            established_year: schoolRes.data.established_year || undefined,
-            logo_url: schoolRes.data.logo_url || undefined,
-            website: schoolRes.data.website || undefined,
-            principal_name: schoolRes.data.principal_name || undefined,
-          });
-        }
-        if (examRes.data) setExamList(examRes.data);
-      } finally {
-        if (!cancelled) {
-          setInitDone(true);
-        }
-      }
-    };
-    void init();
+    void runInit(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [runInit]);
 
   // ──────────────────────── Compute paid months & arrears ────────────────────────
   useEffect(() => {
@@ -305,7 +327,13 @@ export default function CollectTuitionPage() {
 
       const { data, error } = await query.limit(1).maybeSingle();
 
-      if (error || !data) {
+      if (error) {
+        toast.error(error.message || "Failed to load student data");
+        setStudent(null);
+        return;
+      }
+
+      if (!data) {
         toast.error("Student not found");
         setStudent(null);
         return;
@@ -317,11 +345,15 @@ export default function CollectTuitionPage() {
       // Load fee structure for this class
       const className = getJoinedName(studentDetail.classes);
       if (className) {
-        const { data: allStructs } = await supabase
+        const { data: allStructs, error: structError } = await supabase
           .from('fee_structure')
           .select('class_name, fee_type, amount, description')
           .eq('academic_year', currentYear.toString())
           .eq('is_active', true);
+
+        if (structError) {
+          toast.error(structError.message || "Failed to load class fee structure");
+        }
 
         const exactStructs = (allStructs || []).filter(
           (s) => s.class_name.trim().toLowerCase() === className.trim().toLowerCase()
@@ -364,7 +396,7 @@ export default function CollectTuitionPage() {
         .order('payment_date', { ascending: false });
 
       if (pastError) {
-        console.warn('Past payments load error:', pastError);
+        toast.error(pastError.message || "Failed to load past payment history");
       }
 
       setPastPayments(past || []);
@@ -402,6 +434,8 @@ export default function CollectTuitionPage() {
       supabase.from('sections').select('id, name').eq('class_id', classId),
       supabase.from('students').select('id, name, roll, student_id').eq('class_id', classId).order('roll')
     ]);
+    if (secRes.error) toast.error(secRes.error.message || 'Failed to load sections');
+    if (stuRes.error) toast.error(stuRes.error.message || 'Failed to load students');
     if (secRes.data) setSections(secRes.data);
     if (stuRes.data) setStudentsList(sortStudentsByRoll(stuRes.data));
   };
@@ -416,7 +450,8 @@ export default function CollectTuitionPage() {
       if (sectionId === 'none') query = query.is('section_id', null);
       else query = query.eq('section_id', sectionId);
     }
-    const { data } = await query.order('roll');
+    const { data, error } = await query.order('roll');
+    if (error) toast.error(error.message || 'Failed to load students');
     if (data) setStudentsList(sortStudentsByRoll(data));
   };
 
@@ -498,7 +533,11 @@ export default function CollectTuitionPage() {
         : 'completed';
 
     const receiptData: TuitionReceiptData = {
-      school: schoolInfo || { name: 'Basurhat Model Madrasah', address: '', phone: '' },
+      school: schoolInfo || {
+        name: INSTITUTION_DEFAULTS.name,
+        address: INSTITUTION_DEFAULTS.address,
+        phone: '',
+      },
       receipt_number: p.receipt_number,
       student: {
         name: student?.name || p.student_name || 'Student',
@@ -606,13 +645,22 @@ export default function CollectTuitionPage() {
         },
         body: JSON.stringify(payload)
       });
-      const result: CollectPaymentApiResponse = await res.json();
+      let result: CollectPaymentApiResponse = {};
+      try {
+        result = (await res.json()) as CollectPaymentApiResponse;
+      } catch {
+        result = { success: false, error: `Server returned status ${res.status}` };
+      }
 
-      if (result.success && result.data) {
+      if (res.ok && result.success && result.data) {
         toast.success("Payment completed successfully.");
 
         const receiptData: TuitionReceiptData = {
-          school: schoolInfo || { name: 'Basurhat Model Madrasah', address: '', phone: '' },
+          school: schoolInfo || {
+            name: INSTITUTION_DEFAULTS.name,
+            address: INSTITUTION_DEFAULTS.address,
+            phone: '',
+          },
           receipt_number: result.data.receipt_number,
           student: {
             name: student.name,
@@ -639,18 +687,24 @@ export default function CollectTuitionPage() {
         setLastReceipt(receiptData);
         setShowReceipt(true);
 
-        // Silently reload past payments in the background without closing the receipt
-        const { data: updatedPast } = await supabase
+        // Reload past payments in the background without closing the receipt
+        const { data: updatedPast, error: refreshError } = await supabase
           .from('tuition_payments')
           .select('*')
           .eq('student_id', student.id)
           .order('payment_date', { ascending: false });
 
-        if (updatedPast) {
+        if (refreshError) {
+          toast.warning(
+            refreshError.message
+              ? `Payment recorded, but failed to refresh payment history (${refreshError.message})`
+              : 'Payment recorded, but failed to refresh payment history'
+          );
+        } else if (updatedPast) {
           setPastPayments(updatedPast);
         }
       } else {
-        toast.error(result.error || "Payment failed");
+        toast.error(result.error || `Payment failed (${res.status})`);
       }
     } catch (err: unknown) {
       console.error('Submission error:', err);
@@ -683,22 +737,33 @@ export default function CollectTuitionPage() {
           reason: voidReason.trim()
         })
       });
-      const result: { success?: boolean; message?: string; error?: string } = await res.json();
+      let result: { success?: boolean; message?: string; error?: string } = {};
+      try {
+        result = (await res.json()) as { success?: boolean; message?: string; error?: string };
+      } catch {
+        result = { success: false, error: `Server returned status ${res.status}` };
+      }
 
-      if (result.success) {
+      if (res.ok && result.success) {
         toast.success(result.message || "Payment voided successfully");
         setVoidDialogOpen(false);
         setPaymentToVoid(null);
 
-        // Silently reload past payments so voided status immediately updates without resetting the form
+        // Reload past payments so voided status immediately updates without resetting the form
         if (student) {
-          const { data: updatedPast } = await supabase
+          const { data: updatedPast, error: refreshError } = await supabase
             .from('tuition_payments')
             .select('*')
             .eq('student_id', student.id)
             .order('payment_date', { ascending: false });
 
-          if (updatedPast) {
+          if (refreshError) {
+            toast.warning(
+              refreshError.message
+                ? `Payment voided, but failed to refresh payment history (${refreshError.message})`
+                : 'Payment voided, but failed to refresh payment history'
+            );
+          } else if (updatedPast) {
             setPastPayments(updatedPast);
           }
         }
@@ -833,9 +898,27 @@ export default function CollectTuitionPage() {
         title="Collect Fees"
       />
 
+      {initError && (
+        <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 flex items-center justify-between gap-3 text-xs text-[var(--danger-text)]">
+          <div className="flex items-center gap-2">
+            <WarningCircle className="h-4 w-4 shrink-0" />
+            <span>Failed to load classes or institution setup: {initError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void runInit()}
+            className="h-7 text-xs shrink-0"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
       {/* ─── Search Bar ─── */}
       <div className="bg-card rounded-lg border border-border p-5">
-        <div className="flex flex-col lg:flex-row gap-3 items-end">
+        <div className="flex flex-wrap gap-3 items-end">
           <div className="flex-1 min-w-[140px]">
             <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Class</p>
             <Select value={selectedClassId} onValueChange={(v) => void handleClassChange(v)}>
@@ -862,7 +945,7 @@ export default function CollectTuitionPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex-[1.5] min-w-[180px]">
+          <div className="flex-[1.5] min-w-[230px]">
             <div className="flex items-center justify-between mb-1.5 px-0.5">
               <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold">Student</p>
               {studentsList.length > 0 && (
@@ -911,9 +994,9 @@ export default function CollectTuitionPage() {
             </div>
           </div>
 
-          <div className="hidden lg:flex h-[38px] items-center px-1 font-semibold text-muted-foreground/60 text-xs">OR</div>
+          <div className="hidden xl:flex h-[38px] items-center px-1 font-semibold text-muted-foreground/60 text-xs">OR</div>
 
-          <div className="flex-[1.5] min-w-[140px]">
+          <div className="flex-[1.6] min-w-[260px]">
             <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5 px-0.5">Search by ID, Roll or Name</p>
             <form onSubmit={handleSearch} className="flex space-x-2">
               <Input
@@ -921,9 +1004,9 @@ export default function CollectTuitionPage() {
                 placeholder="Student ID, Roll, or Name..."
                 value={searchId}
                 onChange={e => setSearchId(e.target.value)}
-                className="flex-1 h-[40px] sm:h-[38px] font-medium px-3 text-sm"
+                className="flex-1 min-w-[195px] h-[40px] sm:h-[38px] font-medium px-3 text-sm"
               />
-              <Button type="submit" disabled={searching} size="sm" className="px-4" aria-label="Search student">
+              <Button type="submit" disabled={searching} size="sm" className="px-4 shrink-0" aria-label="Search student">
                 {searching ? <Loader2 size={16} strokeWidth={1.75} className="animate-spin" /> : <Search size={16} strokeWidth={1.75} />}
               </Button>
             </form>
@@ -1016,7 +1099,7 @@ export default function CollectTuitionPage() {
                           const remainingDueOnMonth = info.scheduled - info.paid;
                           return (
                             <Badge key={mStr} variant="outline" className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 text-[10px] font-bold px-2 py-0.5 ">
-                              {getMonthName(mNum)} (Paid: {info.paid}, Due: {remainingDueOnMonth} BDT)
+                              {getMonthName(mNum)} (Paid: {formatTaka(info.paid)}, Due: {formatTaka(remainingDueOnMonth)})
                             </Badge>
                           );
                         })}
@@ -1041,7 +1124,7 @@ export default function CollectTuitionPage() {
                               <div className="flex justify-between items-start">
                                 <div>
                                   <div className="flex items-center gap-1.5">
-                                    <p className="font-bold text-foreground">{p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-GB') : '-'}</p>
+                                    <p className="font-bold text-foreground">{formatDhakaDate(p.payment_date)}</p>
                                     {isVoid && <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-semibold px-1.5 h-4">VOIDED</Badge>}
                                   </div>
                                   <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{p.receipt_number}</p>
@@ -1232,7 +1315,7 @@ export default function CollectTuitionPage() {
                                     }}
                                     className="h-4 w-4 border-border/80 data-[state=checked]:bg-primary"
                                   />
-                                  <span className="text-xs font-semibold text-foreground">{exam.name} {isPaidExam && <Badge className="ml-1.5 bg-muted text-muted-foreground border-0 text-[8px] font-bold px-1.5 h-3.5 shadow-none">PAID</Badge>}</span>
+                                  <span className="text-xs font-semibold text-foreground">{exam.name} {isPaidExam && <Badge className="ml-1.5 bg-muted text-muted-foreground border-0 text-[10px] font-bold px-1.5 h-4 shadow-none">PAID</Badge>}</span>
                                 </label>
                               );
                             })}
@@ -1345,7 +1428,7 @@ export default function CollectTuitionPage() {
                     <SelectContent>
                       <SelectItem value="cash">Cash Payment</SelectItem>
                       <SelectItem value="bank">Bank Transfer</SelectItem>
-                      <SelectItem value="mobile_banking">Mobile Banking (Mobile Banking)</SelectItem>
+                      <SelectItem value="mobile_banking">Mobile Banking (bKash / Nagad)</SelectItem>
                     </SelectContent>
                   </Select>
                   <Input
@@ -1392,7 +1475,7 @@ export default function CollectTuitionPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground font-semibold">Date:</span>
-                  <span>{paymentToVoid.payment_date ? new Date(paymentToVoid.payment_date).toLocaleDateString('en-GB') : '-'}</span>
+                  <span>{formatDhakaDate(paymentToVoid.payment_date)}</span>
                 </div>
               </div>
 

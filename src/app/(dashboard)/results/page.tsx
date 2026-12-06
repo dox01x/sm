@@ -35,8 +35,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BarChart as ChartBar, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone, Calculator, GraduationCap } from "lucide-react";
+import { BarChart as ChartBar, Printer, Eye, AlertCircle as WarningCircle, Download as DownloadSimple, X, Megaphone, Calculator, GraduationCap, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle, DialogClose } from "@/components/ui/dialog";
@@ -74,6 +75,7 @@ export default function ResultsPage() {
     const [processing, setProcessing] = useState(false);
     const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
     const [generated, setGenerated] = useState(false);
+    const [emptyReason, setEmptyReason] = useState<string | null>(null);
     const [reportStudent, setReportStudent] = useState<StudentRankedResult | null>(null);
     const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string; landscape?: boolean }>({
         open: false,
@@ -86,6 +88,7 @@ export default function ResultsPage() {
     const [selectedAcademicYear, setSelectedAcademicYear] = useState(new Date().getFullYear().toString());
     const [resolvedAcademicYear, setResolvedAcademicYear] = useState("");
     const [sectionsLoadedForClass, setSectionsLoadedForClass] = useState("");
+    const [loadError, setLoadError] = useState<string | null>(null);
     const deepLinkRef = useRef<{ examId: string | null; classId: string | null; sectionId: string | null }>({
         examId: null,
         classId: null,
@@ -95,9 +98,9 @@ export default function ResultsPage() {
 
     const supabase = useMemo(() => createClient(), []);
 
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
+    const loadInitialData = useCallback(async () => {
+        setLoadError(null);
+        try {
             if (typeof window !== "undefined") {
                 const sp = new URLSearchParams(window.location.search);
                 deepLinkRef.current = {
@@ -123,7 +126,9 @@ export default function ResultsPage() {
                     }>
                 ),
             ]);
-            if (cancelled) return;
+            if (studentCountRes.error) {
+                throw studentCountRes.error;
+            }
             const classCountMap = new Map<string, number>();
             for (const row of studentCountRes.data ?? []) {
                 if (row.class_id) {
@@ -164,11 +169,18 @@ export default function ResultsPage() {
             if (targetExamId) {
                 setSelectedExam((prev) => prev || targetExamId);
             }
-        })();
-        return () => {
-            cancelled = true;
-        };
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "Failed to load results setup data";
+            setLoadError(msg);
+            toast.error(msg);
+        } finally {
+            // Initialization complete
+        }
     }, [supabase]);
+
+    useEffect(() => {
+        void loadInitialData();
+    }, [loadInitialData]);
 
     useEffect(() => {
         if (!selectedClass) {
@@ -465,7 +477,7 @@ export default function ResultsPage() {
                 (selectedAcademicYear !== "all" ? selectedAcademicYear : null) ||
                 schoolInfo?.current_academic_year ||
                 String(new Date().getFullYear());
-            await Promise.all(
+            const semUpsertResults = await Promise.all(
                 semExams.map((sem, i) => {
                     const upserts = semResultsArr[i].map((r) => ({
                         student_id: r.student.id,
@@ -480,6 +492,9 @@ export default function ResultsPage() {
                     return supabase.from("results").upsert(upserts, { onConflict: "student_id,exam_id,academic_year" });
                 })
             );
+            for (const semUpsertRes of semUpsertResults) {
+                if (semUpsertRes.error) throw semUpsertRes.error;
+            }
 
             return students.map((student) => {
                 const studentGroup = student.group_name || "None";
@@ -501,6 +516,7 @@ export default function ResultsPage() {
         if (!selectedClass || !selectedExam) return;
         lastAutoComputeKeyRef.current = `${selectedClass}|${selectedSection}|${selectedExam}|${selectedAcademicYear}`;
         setProcessing(true);
+        setEmptyReason(null);
 
         try {
             // Batch-fetch subjects and active class students in parallel
@@ -531,9 +547,11 @@ export default function ResultsPage() {
 
             const subjects = (subjectsData || []) as Subject[];
             if (!isFinal && !subjects.length) {
-                if (!silent) toast.error("No subjects found for this class");
+                const msg = "No subjects are configured for this class yet.";
+                if (!silent) toast.info(msg);
                 setResults([]);
-                setGenerated(false);
+                setEmptyReason(msg);
+                setGenerated(true);
                 setProcessing(false);
                 return;
             }
@@ -613,9 +631,11 @@ export default function ResultsPage() {
             }
 
             if (!studentsToUse.length) {
-                if (!silent) toast.error("No students found");
+                const msg = "No students found in the selected cohort.";
+                if (!silent) toast.info(msg);
                 setResults([]);
-                setGenerated(false);
+                setEmptyReason(msg);
+                setGenerated(true);
                 setProcessing(false);
                 return;
             }
@@ -679,15 +699,13 @@ export default function ResultsPage() {
             if (examIdsToFetch.length > 0) {
                 if (selectedAcademicYear === "all") {
                     if (prefetchedMarks.length === 0) {
-                        if (!silent) {
-                            toast.error(
-                                isFinal
-                                    ? "No semester marks recorded for these students across any academic year."
-                                    : "No marks recorded for these students in this exam across any academic year."
-                            );
-                        }
+                        const msg = isFinal
+                            ? "No semester marks recorded for these students across any session."
+                            : "No examination marks recorded for this selection yet.";
+                        if (!silent) toast.info(msg);
                         setResults([]);
-                        setGenerated(false);
+                        setEmptyReason(msg);
+                        setGenerated(true);
                         setProcessing(false);
                         return;
                     }
@@ -699,15 +717,13 @@ export default function ResultsPage() {
                 } else if (prefetchedMarks.length === 0) {
                     const fallbackMarks = await fetchMarksForExams(examIdsToFetch, studentIds, null);
                     if (fallbackMarks.length === 0) {
-                        if (!silent) {
-                            toast.error(
-                                isFinal
-                                    ? `No semester marks recorded for these students in academic year ${activeAcademicYear}.`
-                                    : `No marks recorded for these students in academic year ${activeAcademicYear} in this exam.`
-                            );
-                        }
+                        const msg = isFinal
+                            ? `No semester marks recorded for these students in session ${activeAcademicYear}.`
+                            : `No examination marks recorded for these students in session ${activeAcademicYear}.`;
+                        if (!silent) toast.info(msg);
                         setResults([]);
-                        setGenerated(false);
+                        setEmptyReason(msg);
+                        setGenerated(true);
                         setProcessing(false);
                         return;
                     }
@@ -765,10 +781,11 @@ export default function ResultsPage() {
                     position: r.position ?? null,
                 }));
 
-                const { data: frRows } = await supabase
+                const { data: frRows, error: frErr } = await supabase
                     .from("final_results")
                     .upsert(finalResultPayloads, { onConflict: "student_id,class_id,academic_year" })
                     .select("id, student_id");
+                if (frErr) throw frErr;
 
                 if (frRows && frRows.length > 0) {
                     const frMap = new Map(frRows.map((fr) => [fr.student_id, fr.id]));
@@ -789,12 +806,13 @@ export default function ResultsPage() {
                         }));
                     });
                     if (allDetails.length > 0) {
-                        await supabase
+                        const { error: frDetailsErr } = await supabase
                             .from("final_result_details")
                             .upsert(
                                 allDetails,
                                 { onConflict: "final_result_id,term" }
                             );
+                        if (frDetailsErr) throw frDetailsErr;
                     }
                 }
             } else {
@@ -815,7 +833,10 @@ export default function ResultsPage() {
                     gpa: r.gpa,
                     grade: r.grade,
                 }));
-                await supabase.from("results").upsert(upserts, { onConflict: "student_id,exam_id,academic_year" });
+                const { error: upsertErr } = await supabase
+                    .from("results")
+                    .upsert(upserts, { onConflict: "student_id,exam_id,academic_year" });
+                if (upsertErr) throw upsertErr;
 
                 studentResults.forEach((r) => {
                     r.attendanceCount = attendanceMap[r.student.id] || 0;
@@ -827,9 +848,18 @@ export default function ResultsPage() {
             }
 
             setResults(studentResults.sort((a, b) => parseInt(a.student.roll) - parseInt(b.student.roll)));
+            setEmptyReason(
+                studentResults.length === 0
+                    ? "No computed results are available for the selected cohort."
+                    : null
+            );
             setGenerated(true);
             if (!silent) {
-                toast.success(`Results computed successfully for ${studentResults.length} students`);
+                if (studentResults.length === 0) {
+                    toast.info("No computed results are available for the selected cohort.");
+                } else {
+                    toast.success(`Results computed successfully for ${studentResults.length} students`);
+                }
             }
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to compute results");
@@ -867,7 +897,7 @@ export default function ResultsPage() {
                 const cls = classes[idx];
                 setBatchProgress({ current: idx + 1, total: classes.length });
 
-                const [{ data: clsSubjects }, { data: clsStudents }] = await Promise.all([
+                const [{ data: clsSubjects, error: clsSubErr }, { data: clsStudents, error: clsStdErr }] = await Promise.all([
                     supabase.from("subjects").select(SUBJECT_COLUMNS).eq("class_id", cls.id).order("name"),
                     fetchAllPages<Student>((from, to) =>
                         supabase
@@ -881,6 +911,8 @@ export default function ResultsPage() {
                         }>
                     ),
                 ]);
+                if (clsSubErr) throw clsSubErr;
+                if (clsStdErr) throw clsStdErr;
 
                 const subjectsList = (clsSubjects || []) as Subject[];
                 const studentsList = (clsStudents || []) as Student[];
@@ -894,7 +926,7 @@ export default function ResultsPage() {
                         true
                     );
                     if (ranked.length > 0) {
-                        await supabase.from("final_results").upsert(
+                        const { error: batchFrErr } = await supabase.from("final_results").upsert(
                             ranked.map((r) => ({
                                 student_id: r.student.id,
                                 class_id: cls.id,
@@ -908,13 +940,14 @@ export default function ResultsPage() {
                             })),
                             { onConflict: "student_id,class_id,academic_year" }
                         );
+                        if (batchFrErr) throw batchFrErr;
                         computedClasses++;
                         computedStudents += ranked.length;
                     }
                 } else {
                     const computed = await generateSemesterResult(selectedExam, studentsList, subjectsList, yearFilter);
                     if (computed.length > 0) {
-                        await supabase.from("results").upsert(
+                        const { error: batchResErr } = await supabase.from("results").upsert(
                             computed.map((r) => ({
                                 student_id: r.student.id,
                                 exam_id: selectedExam,
@@ -927,6 +960,7 @@ export default function ResultsPage() {
                             })),
                             { onConflict: "student_id,exam_id,academic_year" }
                         );
+                        if (batchResErr) throw batchResErr;
                         computedClasses++;
                         computedStudents += computed.length;
                     }
@@ -995,8 +1029,10 @@ export default function ResultsPage() {
                     const papers = [p1, p2].filter((p): p is StudentSubjectCalculation => Boolean(p));
 
                     const computeScaledPass = (subj: Subject, full: number) => {
-                        const baseFull = Number(subj.full_marks) || 100;
-                        const basePass = Number(subj.pass_marks) || Math.round(baseFull * 0.33);
+                        const baseFull = Number(subj.full_marks ?? 0);
+                        if (baseFull <= 0) return 0;
+                        const rawPass = Number(subj.pass_marks ?? 0);
+                        const basePass = rawPass > 0 ? rawPass : Math.round(baseFull * 0.33);
                         return Math.abs(full - baseFull) < 0.01
                             ? basePass
                             : Math.round(full * (basePass / baseFull) * 100) / 100;
@@ -1026,12 +1062,15 @@ export default function ResultsPage() {
                     });
                 } else {
                     handledIds.add(s.subject.id);
-                    const baseFull = Number(s.subject.full_marks) || 100;
-                    const basePass = Number(s.subject.pass_marks) || Math.round(baseFull * 0.33);
+                    const baseFull = Number(s.subject.full_marks ?? 0);
+                    const rawPass = Number(s.subject.pass_marks ?? 0);
+                    const basePass = baseFull > 0 ? (rawPass > 0 ? rawPass : Math.round(baseFull * 0.33)) : 0;
                     const scaledPass =
-                        Math.abs(s.weightedFull - baseFull) < 0.01
-                            ? basePass
-                            : Math.round(s.weightedFull * (basePass / baseFull) * 100) / 100;
+                        baseFull <= 0
+                            ? 0
+                            : Math.abs(s.weightedFull - baseFull) < 0.01
+                              ? basePass
+                              : Math.round(s.weightedFull * (basePass / baseFull) * 100) / 100;
                     subjectRows.push({
                         subjectName: s.subject.name,
                         fullMarks: s.weightedFull,
@@ -1264,6 +1303,28 @@ export default function ResultsPage() {
                 }
             />
 
+            {loadError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+                        <WarningCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+                        <span>Failed to load results setup: {loadError}</span>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void loadInitialData()}
+                        className="shrink-0"
+                    >
+                        <RotateCcw size={14} className="mr-1.5" />
+                        Retry
+                    </Button>
+                </div>
+            )}
+
             {isCurrentExamBoardStandard && (
                 <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs animate-in fade-in-50 duration-150">
                     <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -1308,15 +1369,8 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
-                            {selectedExamObj && (
-                                <span className={`text-[10px] font-medium ${selectedExamObj.is_published ? "text-[var(--success-text)]" : "text-muted-foreground"}`}>
-                                    {selectedExamObj.is_published ? "Published" : "Draft"}
-                                </span>
-                            )}
-                        </div>
-                        <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
+                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
+                        <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setResolvedAcademicYear(""); setGenerated(false); setEmptyReason(null); setResults([]); }}>
                             <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Exam" />
                             </SelectTrigger>
@@ -1332,10 +1386,10 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Academic Year</Label>
-                        <Select value={selectedAcademicYear} onValueChange={(v) => { setSelectedAcademicYear(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
+                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session</Label>
+                        <Select value={selectedAcademicYear} onValueChange={(v) => { setSelectedAcademicYear(v); setResolvedAcademicYear(""); setGenerated(false); setEmptyReason(null); setResults([]); }}>
                             <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
-                                <SelectValue placeholder="Select Year" />
+                                <SelectValue placeholder="Select Session" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">All Sessions</SelectItem>
@@ -1348,11 +1402,21 @@ export default function ResultsPage() {
                 </div>
 
                 <div className="mt-4 pt-4 border-t border-border/60 flex items-center justify-between flex-wrap gap-3">
-                    <p className="text-xs text-muted-foreground">
-                        {batchProgress
-                            ? `Computing class ${batchProgress.current} of ${batchProgress.total}...`
-                            : "Select class and examination term to compute tabulation sheet and GPA."}
-                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-xs text-muted-foreground">
+                            {batchProgress
+                                ? `Computing class ${batchProgress.current} of ${batchProgress.total}...`
+                                : "Select class and examination term to compute tabulation sheet and GPA."}
+                        </p>
+                        {selectedExamObj && (
+                            <Badge
+                                variant="outline"
+                                className={`text-[10.5px] font-medium ${selectedExamObj.is_published ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]" : "text-muted-foreground"}`}
+                            >
+                                {selectedExamObj.is_published ? "Published" : "Draft"}
+                            </Badge>
+                        )}
+                    </div>
                     <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                         <Button
                             variant="outline"
@@ -1399,9 +1463,33 @@ export default function ResultsPage() {
                     </div>
                     <h3 className="font-semibold text-base text-foreground mb-1">Generate Results</h3>
                     <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto">
-                        Choose a class, section, exam, and academic year to compute tabulated marks and report cards.
+                        Choose a class, section, exam, and session to compute tabulated marks and report cards.
                     </p>
                 </div>
+            )}
+
+            {generated && results.length === 0 && !processing && (
+                <Card className="border border-dashed border-border bg-card/60 shadow-none">
+                    <CardContent className="py-10 text-center space-y-3">
+                        <div className="h-10 w-10 rounded-md bg-muted text-muted-foreground border border-border flex items-center justify-center mx-auto">
+                            <WarningCircle size={20} strokeWidth={1.8} />
+                        </div>
+                        <div className="space-y-1">
+                            <h3 className="font-semibold text-base text-foreground">No Results Available</h3>
+                            <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+                                {emptyReason || "No examination marks were found for the selected cohort and session."}
+                            </p>
+                        </div>
+                        <div className="pt-1 flex items-center justify-center gap-2">
+                            <Button asChild variant="outline" size="sm" className="text-xs">
+                                <Link href="/marks">Enter Marks</Link>
+                            </Button>
+                            <Button asChild variant="ghost" size="sm" className="text-xs">
+                                <Link href="/exams">Check Exam Config</Link>
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
             )}
 
             {generated && results.length > 0 && (
@@ -1612,7 +1700,7 @@ export default function ResultsPage() {
                     {reportStudent && (
                         <div className="w-full overflow-x-auto p-2 sm:p-4 bg-muted">
                             <div
-                                className="pd-page min-w-[540px] sm:min-w-0 bg-white text-[#111827] border border-border rounded-[var(--r-md)] shadow-xs mx-auto p-4 sm:p-6 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
+                                className="pd-page min-w-0 w-full bg-white text-[#111827] border border-border rounded-[var(--r-md)] shadow-xs mx-auto p-4 sm:p-6 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
                                 style={{ maxWidth: "740px" }}
                                 dangerouslySetInnerHTML={{
                                     __html: renderSingleMarksheetBodyHtml(

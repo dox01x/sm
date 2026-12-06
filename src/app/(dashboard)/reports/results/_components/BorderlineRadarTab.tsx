@@ -96,12 +96,15 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
     <div className="space-y-6">
       {/* 4-Tier Risk Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card onClick={() => setRiskTierFilter(riskTierFilter === "HIGH" ? "all" : "HIGH")}
-          className={`border-border shadow-xs cursor-pointer transition-all ${
+        <button
+          type="button"
+          aria-pressed={riskTierFilter === "HIGH"}
+          onClick={() => setRiskTierFilter(riskTierFilter === "HIGH" ? "all" : "HIGH")}
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "HIGH" ? "ring-2 ring-rose-500 bg-rose-50/20 dark:bg-rose-950/20" : "hover:border-rose-300"
           }`}
         >
-          <CardContent className="p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
                 High Risk (Tier 1)
@@ -119,15 +122,18 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             <p className="text-[11px] text-muted-foreground mt-1">
               Failed in 2+ subjects or GPA &lt; 2.00
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </button>
 
-        <Card onClick={() => setRiskTierFilter(riskTierFilter === "MODERATE" ? "all" : "MODERATE")}
-          className={`border-border shadow-xs cursor-pointer transition-all ${
+        <button
+          type="button"
+          aria-pressed={riskTierFilter === "MODERATE"}
+          onClick={() => setRiskTierFilter(riskTierFilter === "MODERATE" ? "all" : "MODERATE")}
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "MODERATE" ? "ring-2 ring-amber-500 bg-amber-50/20 dark:bg-amber-950/20" : "hover:border-amber-300"
           }`}
         >
-          <CardContent className="p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                 Moderate Risk (Tier 2)
@@ -145,15 +151,18 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             <p className="text-[11px] text-muted-foreground mt-1">
               Failed in 1 subject or 2+ borderline subjects
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </button>
 
-        <Card onClick={() => setRiskTierFilter(riskTierFilter === "STABLE" ? "all" : "STABLE")}
-          className={`border-border shadow-xs cursor-pointer transition-all ${
+        <button
+          type="button"
+          aria-pressed={riskTierFilter === "STABLE"}
+          onClick={() => setRiskTierFilter(riskTierFilter === "STABLE" ? "all" : "STABLE")}
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "STABLE" ? "ring-2 ring-blue-500 bg-blue-50/20 dark:bg-blue-950/20" : "hover:border-blue-300"
           }`}
         >
-          <CardContent className="p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
                 Stable (Tier 3)
@@ -171,15 +180,18 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             <p className="text-[11px] text-muted-foreground mt-1">
               Consistent passing record (GPA 2.00 to 3.49)
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </button>
 
-        <Card onClick={() => setRiskTierFilter(riskTierFilter === "HIGH_ACHIEVER" ? "all" : "HIGH_ACHIEVER")}
-          className={`border-border shadow-xs cursor-pointer transition-all ${
+        <button
+          type="button"
+          aria-pressed={riskTierFilter === "HIGH_ACHIEVER"}
+          onClick={() => setRiskTierFilter(riskTierFilter === "HIGH_ACHIEVER" ? "all" : "HIGH_ACHIEVER")}
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "HIGH_ACHIEVER" ? "ring-2 ring-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/20" : "hover:border-emerald-300"
           }`}
         >
-          <CardContent className="p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                 High Achievers (Tier 4)
@@ -197,8 +209,8 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             <p className="text-[11px] text-muted-foreground mt-1">
               Passed with GPA 3.50+ and 0 borderline subjects
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </button>
       </div>
 
       {/* Remedial Cohort Action Banner */}
@@ -297,7 +309,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
 
               <div className="relative w-full sm:w-56">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                <Input placeholder="Search student or roll..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                <Input aria-label="Search student or roll" placeholder="Search student or roll..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
  className="pl-8 h-8 text-xs bg-background"
  />
               </div>

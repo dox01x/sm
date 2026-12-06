@@ -2,15 +2,11 @@
 // Role-Based Access Control (RBAC) Configuration
 // ═══════════════════════════════════════════
 
+import { ROLE_TERMINOLOGY } from "@/config/terminology";
+
 export type UserRole = "super_admin" | "admin" | "exam_controller" | "accountant" | "class_teacher";
 
-export const ROLE_LABELS_EN: Record<UserRole, string> = {
-  super_admin: "Super Admin",
-  admin: "Admin",
-  exam_controller: "Exam Controller",
-  accountant: "Accountant",
-  class_teacher: "Class Teacher",
-};
+export const ROLE_LABELS_EN: Record<UserRole, string> = { ...ROLE_TERMINOLOGY };
 
 export const ROLE_COLORS: Record<UserRole, string> = {
   super_admin: "bg-foreground text-background font-semibold border-transparent",
@@ -39,7 +35,6 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/marks", roles: ["super_admin", "admin", "exam_controller", "class_teacher"] },
   { path: "/exams", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/results", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/exam-configuration", roles: ["super_admin", "admin", "exam_controller"] },
 
   // Academic & Reports
   { path: "/students", roles: ["super_admin", "admin", "class_teacher"] },
@@ -49,6 +44,7 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/reports", roles: ["super_admin", "admin", "exam_controller", "accountant"] },
 
   // Administration
+  { path: "/teachers", roles: ["super_admin", "admin"] },
   { path: "/administration", roles: ["super_admin", "admin"] },
   { path: "/administration/teachers-rooms", roles: ["super_admin", "admin"] },
   { path: "/administration/staff", roles: ["super_admin", "admin"] },

@@ -18,6 +18,8 @@ import {
   FileText,
   MoveRight,
   GraduationCap,
+  AlertCircle,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -101,6 +103,9 @@ export default function StudentDetailPage({
   const [student, setStudent] = useState<Student | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [subLoadError, setSubLoadError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [payments, setPayments] = useState<StudentPaymentRow[]>([]);
   const [marks, setMarks] = useState<StudentMarkRow[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructureRow[]>([]);
@@ -110,6 +115,7 @@ export default function StudentDetailPage({
   const [admitModalOpen, setAdmitModalOpen] = useState(false);
   const [selectedAdmitExamId, setSelectedAdmitExamId] = useState<string>("");
   const [printingAdmit, setPrintingAdmit] = useState(false);
+  const [issuingCert, setIssuingCert] = useState(false);
   const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string; landscape?: boolean }>({
     open: false,
     title: "",
@@ -122,8 +128,10 @@ export default function StudentDetailPage({
     async function loadData() {
       try {
         setLoading(true);
+        setLoadError(null);
+        setSubLoadError(null);
         const supabase = createClient();
-        const [{ data: s }, sInfo, examList] = await Promise.all([
+        const [{ data: s, error: studentErr }, sInfo, examList] = await Promise.all([
           supabase
             .from("students")
             .select("*, classes(id, name), sections(id, name)")
@@ -134,6 +142,10 @@ export default function StudentDetailPage({
         ]);
 
         if (cancelled) return;
+        if (studentErr) {
+          setLoadError(studentErr.message || "Failed to load student profile.");
+          return;
+        }
         if (sInfo) setSchoolInfo(sInfo);
         setExams(examList);
         if (examList.length > 0) {
@@ -153,7 +165,7 @@ export default function StudentDetailPage({
             sInfo?.current_academic_year || String(new Date().getFullYear());
           const className = (s.classes as { name?: string } | null)?.name || "";
 
-          const [{ data: p }, { data: m }, feeRes] = await Promise.all([
+          const [{ data: p, error: payErr }, { data: m, error: marksErr }, feeRes] = await Promise.all([
             supabase
               .from("tuition_payments")
               .select("id, receipt_number, year, month, fee_details, amount_due, amount_paid, discount, fine, payment_date, fee_type, status, void_reason, note")
@@ -170,10 +182,19 @@ export default function StudentDetailPage({
                   .select("class_name, fee_type, amount")
                   .eq("academic_year", activeYear)
                   .eq("is_active", true)
-              : Promise.resolve({ data: [] as FeeStructureRow[] }),
+              : Promise.resolve({ data: [] as FeeStructureRow[], error: null }),
           ]);
 
           if (cancelled) return;
+          const errs = [
+            payErr ? `Payments: ${payErr.message}` : null,
+            marksErr ? `Marks: ${marksErr.message}` : null,
+            feeRes.error ? `Fee structure: ${feeRes.error.message}` : null,
+          ].filter(Boolean);
+          if (errs.length > 0) {
+            setSubLoadError(`Some student records failed to load (${errs.join("; ")}).`);
+          }
+
           const allActiveFees = (feeRes.data || []) as FeeStructureRow[];
           const exactClassFees = allActiveFees.filter(
             (f) => (f.class_name || "").trim().toLowerCase() === className.trim().toLowerCase()
@@ -187,6 +208,10 @@ export default function StudentDetailPage({
           setMarks((m || []) as unknown as StudentMarkRow[]);
           setFeeStructures(matchedClassFees);
         }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Failed to load student profile.");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -195,7 +220,7 @@ export default function StudentDetailPage({
     return () => {
       cancelled = true;
     };
-  }, [studentId]);
+  }, [studentId, retryKey]);
 
   const pendingDue = useMemo(() => {
     const activePayments = payments.filter((p) => !isPaymentVoid(p));
@@ -260,6 +285,30 @@ export default function StudentDetailPage({
       <div className="space-y-6">
         <div className="h-8 w-48 bg-muted animate-pulse rounded-md" />
         <div className="h-48 bg-muted animate-pulse rounded-lg" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="text-center py-16 space-y-4">
+        <div
+          role="alert"
+          className="max-w-md mx-auto rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive flex items-center justify-center gap-2"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+        <div className="flex items-center justify-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setRetryKey((k) => k + 1)}>
+            <RotateCcw className="w-4 h-4 mr-2" /> Retry
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/students">
+              <ArrowLeft className="w-4 h-4 mr-2" /> Back to Students
+            </Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -410,80 +459,96 @@ export default function StudentDetailPage({
   };
 
   const handlePrintTestimonial = async () => {
-    const [serialNumber, { generateTestimonialHtml }] = await Promise.all([
-      issueCertificateSerial({
-        certificateType: "TESTIMONIAL",
-        studentId: student.id,
-        studentName: student.name,
-        studentRoll: student.roll,
-        className: student.classes?.name || null,
-        academicYear: currentYear,
-      }),
-      import("@/lib/print-document-builder"),
-    ]);
+    if (issuingCert) return;
+    setIssuingCert(true);
+    try {
+      const [serialNumber, { generateTestimonialHtml }] = await Promise.all([
+        issueCertificateSerial({
+          certificateType: "TESTIMONIAL",
+          studentId: student.id,
+          studentName: student.name,
+          studentRoll: student.roll,
+          className: student.classes?.name || null,
+          academicYear: currentYear,
+        }),
+        import("@/lib/print-document-builder"),
+      ]);
 
-    const html = generateTestimonialHtml(
-      {
-        studentName: student.name,
-        gender: student.gender || undefined,
-        fatherName: student.father_name || undefined,
-        motherName: student.mother_name || undefined,
-        address: student.address || undefined,
-        roll: student.roll,
-        studentId: student.student_id || undefined,
-        className: student.classes?.name || "—",
-        sectionName: student.sections?.name || undefined,
-        academicYear: currentYear,
-        dateOfBirth: student.date_of_birth || undefined,
-      },
-      printSchool,
-      serialNumber ? { serialNumber } : undefined
-    );
-    setPrintPreview({
-      open: true,
-      title: `Testimonial — ${student.name}`,
-      html,
-      landscape: false,
-    });
+      const html = generateTestimonialHtml(
+        {
+          studentName: student.name,
+          gender: student.gender || undefined,
+          fatherName: student.father_name || undefined,
+          motherName: student.mother_name || undefined,
+          address: student.address || undefined,
+          roll: student.roll,
+          studentId: student.student_id || undefined,
+          className: student.classes?.name || "—",
+          sectionName: student.sections?.name || undefined,
+          academicYear: currentYear,
+          dateOfBirth: student.date_of_birth || undefined,
+        },
+        printSchool,
+        serialNumber ? { serialNumber } : undefined
+      );
+      setPrintPreview({
+        open: true,
+        title: `Testimonial — ${student.name}`,
+        html,
+        landscape: false,
+      });
+    } catch {
+      toast.error("Failed to generate testimonial.");
+    } finally {
+      setIssuingCert(false);
+    }
   };
 
   const handlePrintTransferCertificate = async () => {
-    const [serialNumber, { generateTransferCertificateHtml }] = await Promise.all([
-      issueCertificateSerial({
-        certificateType: "TC",
-        studentId: student.id,
-        studentName: student.name,
-        studentRoll: student.roll,
-        className: student.classes?.name || null,
-        academicYear: currentYear,
-        metadata: { duesCleared: pendingDue <= 0, pendingDue },
-      }),
-      import("@/lib/print-document-builder"),
-    ]);
+    if (issuingCert) return;
+    setIssuingCert(true);
+    try {
+      const [serialNumber, { generateTransferCertificateHtml }] = await Promise.all([
+        issueCertificateSerial({
+          certificateType: "TC",
+          studentId: student.id,
+          studentName: student.name,
+          studentRoll: student.roll,
+          className: student.classes?.name || null,
+          academicYear: currentYear,
+          metadata: { duesCleared: pendingDue <= 0, pendingDue },
+        }),
+        import("@/lib/print-document-builder"),
+      ]);
 
-    const html = generateTransferCertificateHtml(
-      {
-        studentName: student.name,
-        fatherName: student.father_name || undefined,
-        motherName: student.mother_name || undefined,
-        roll: student.roll,
-        studentId: student.student_id || undefined,
-        admissionNo: student.student_id || `ADM-${student.roll}`,
-        lastClass: student.classes?.name || "—",
-        sectionName: student.sections?.name || undefined,
-        dateOfBirth: student.date_of_birth || undefined,
-        academicYear: currentYear,
-        duesCleared: pendingDue <= 0,
-      },
-      printSchool,
-      serialNumber ? { serialNumber } : undefined
-    );
-    setPrintPreview({
-      open: true,
-      title: `Transfer Certificate — ${student.name}`,
-      html,
-      landscape: false,
-    });
+      const html = generateTransferCertificateHtml(
+        {
+          studentName: student.name,
+          fatherName: student.father_name || undefined,
+          motherName: student.mother_name || undefined,
+          roll: student.roll,
+          studentId: student.student_id || undefined,
+          admissionNo: student.student_id || `ADM-${student.roll}`,
+          lastClass: student.classes?.name || "—",
+          sectionName: student.sections?.name || undefined,
+          dateOfBirth: student.date_of_birth || undefined,
+          academicYear: currentYear,
+          duesCleared: pendingDue <= 0,
+        },
+        printSchool,
+        serialNumber ? { serialNumber } : undefined
+      );
+      setPrintPreview({
+        open: true,
+        title: `Transfer Certificate — ${student.name}`,
+        html,
+        landscape: false,
+      });
+    } catch {
+      toast.error("Failed to generate transfer certificate.");
+    } finally {
+      setIssuingCert(false);
+    }
   };
 
   const handlePrintAdmissionForm = async () => {
@@ -514,40 +579,69 @@ export default function StudentDetailPage({
   };
 
   const handlePrintHonorCertificate = async () => {
-    const [serialNumber, { generateHonorCertificateHtml }] = await Promise.all([
-      issueCertificateSerial({
-        certificateType: "MERIT",
-        studentId: student.id,
-        studentName: student.name,
-        studentRoll: student.roll,
-        className: student.classes?.name || null,
-        academicYear: currentYear,
-      }),
-      import("@/lib/print-document-builder"),
-    ]);
+    if (issuingCert) return;
+    setIssuingCert(true);
+    try {
+      const [serialNumber, { generateHonorCertificateHtml }] = await Promise.all([
+        issueCertificateSerial({
+          certificateType: "MERIT",
+          studentId: student.id,
+          studentName: student.name,
+          studentRoll: student.roll,
+          className: student.classes?.name || null,
+          academicYear: currentYear,
+        }),
+        import("@/lib/print-document-builder"),
+      ]);
 
-    const html = generateHonorCertificateHtml(
-      {
-        studentName: student.name,
-        className: student.classes?.name || "—",
-        sectionName: student.sections?.name || undefined,
-        roll: student.roll,
-        achievement: "Outstanding Academic Excellence & Exemplary Discipline",
-        academicYear: currentYear,
-      },
-      printSchool,
-      serialNumber ? { serialNumber } : undefined
-    );
-    setPrintPreview({
-      open: true,
-      title: `Honor Certificate — ${student.name}`,
-      html,
-      landscape: true,
-    });
+      const html = generateHonorCertificateHtml(
+        {
+          studentName: student.name,
+          className: student.classes?.name || "—",
+          sectionName: student.sections?.name || undefined,
+          roll: student.roll,
+          achievement: "Outstanding Academic Excellence & Exemplary Discipline",
+          academicYear: currentYear,
+        },
+        printSchool,
+        serialNumber ? { serialNumber } : undefined
+      );
+      setPrintPreview({
+        open: true,
+        title: `Honor Certificate — ${student.name}`,
+        html,
+        landscape: true,
+      });
+    } catch {
+      toast.error("Failed to generate honor certificate.");
+    } finally {
+      setIssuingCert(false);
+    }
   };
 
   return (
     <div className="space-y-6">
+      {subLoadError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-2 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+            <span>{subLoadError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setRetryKey((k) => k + 1)}
+            className="shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Retry
+          </Button>
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl border border-primary/20">
@@ -608,13 +702,15 @@ export default function StudentDetailPage({
                 Icon: <CreditCard className="h-4 w-4" />,
               },
               {
-                label: "Testimonial",
+                label: issuingCert ? "Testimonial (Issuing...)" : "Testimonial",
                 onClick: () => void handlePrintTestimonial(),
+                disabled: issuingCert,
                 Icon: <FileText className="h-4 w-4" />,
               },
               {
-                label: "Transfer Certificate (TC)",
+                label: issuingCert ? "Transfer Certificate (Issuing...)" : "Transfer Certificate (TC)",
                 onClick: () => void handlePrintTransferCertificate(),
+                disabled: issuingCert,
                 Icon: <MoveRight className="h-4 w-4" />,
               },
               {
@@ -623,8 +719,9 @@ export default function StudentDetailPage({
                 Icon: <School className="h-4 w-4" />,
               },
               {
-                label: "Certificate of Merit",
+                label: issuingCert ? "Certificate of Merit (Issuing...)" : "Certificate of Merit",
                 onClick: () => void handlePrintHonorCertificate(),
+                disabled: issuingCert,
                 Icon: <Award className="h-4 w-4" />,
               },
             ]}

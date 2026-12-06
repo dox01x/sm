@@ -298,12 +298,16 @@ export function LongitudinalGrowthTab({
         <>
           {/* Summary KPI Cards (Clickable filters) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className={`border-border cursor-pointer transition-all hover:border-primary/50 ${ viewMode === "roster" && filterTrajectory === "all" ? "ring-2 ring-primary/20 bg-primary/5" : "" }`} onClick={() => {
+            <button
+              type="button"
+              aria-pressed={viewMode === "roster" && filterTrajectory === "all"}
+              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "all" ? "ring-2 ring-primary/20 bg-primary/5" : "" }`}
+              onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory("all");
               }}
             >
-              <CardContent className="p-4">
+              <div className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Average GPA Delta
@@ -329,15 +333,19 @@ export function LongitudinalGrowthTab({
                     ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
                     : "Net cohort movement across exams"}
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </button>
 
-            <Card className={`border-border cursor-pointer transition-all hover:border-emerald-500/50 ${ viewMode === "roster" && filterTrajectory === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`} onClick={() => {
+            <button
+              type="button"
+              aria-pressed={viewMode === "roster" && filterTrajectory === "improved"}
+              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`}
+              onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "improved" ? "all" : "improved");
               }}
             >
-              <CardContent className="p-4">
+              <div className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                     Improved Students
@@ -355,15 +363,19 @@ export function LongitudinalGrowthTab({
                 <p className="text-[11px] text-muted-foreground mt-1">
                   Demonstrated upward GPA or mark trajectory
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </button>
 
-            <Card className={`border-border cursor-pointer transition-all hover:border-rose-500/50 ${ viewMode === "roster" && filterTrajectory === "declined" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`} onClick={() => {
+            <button
+              type="button"
+              aria-pressed={viewMode === "roster" && filterTrajectory === "declined"}
+              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-rose-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "declined" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`}
+              onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "declined" ? "all" : "declined");
               }}
             >
-              <CardContent className="p-4">
+              <div className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
                     Performance Drops
@@ -381,15 +393,19 @@ export function LongitudinalGrowthTab({
                 <p className="text-[11px] text-muted-foreground mt-1">
                   Experienced GPA decline; counseling flagged
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </button>
 
-            <Card className={`border-border cursor-pointer transition-all hover:border-muted-foreground/50 ${ viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`} onClick={() => {
+            <button
+              type="button"
+              aria-pressed={viewMode === "roster" && filterTrajectory === "unchanged"}
+              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`}
+              onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "unchanged" ? "all" : "unchanged");
               }}
             >
-              <CardContent className="p-4">
+              <div className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Stable
@@ -407,8 +423,8 @@ export function LongitudinalGrowthTab({
                 <p className="text-[11px] text-muted-foreground mt-1">
                   Consistent performance across examination terms
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </button>
           </div>
 
           {/* Marginal-Pass Progression Highlight Banner */}
@@ -1054,9 +1070,13 @@ export function LongitudinalGrowthTab({
               {/* Marginal Pass Summary KPI Cards */}
               {marginalAnalytics && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Card className={`border-border cursor-pointer transition-all hover:border-amber-500/50 ${ marginalStatusFilter === "all" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`} onClick={() => setMarginalStatusFilter("all")}
+                  <button
+                    type="button"
+                    aria-pressed={marginalStatusFilter === "all"}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-amber-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "all" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`}
+                    onClick={() => setMarginalStatusFilter("all")}
                   >
-                    <CardContent className="p-4">
+                    <div className="p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                           Total Marginal Cases
@@ -1074,12 +1094,16 @@ export function LongitudinalGrowthTab({
                       <p className="text-[11px] text-muted-foreground mt-1">
                         Passed with &le; 5 marks or Grade D in {growth.baselineExamName || "Baseline"}
                       </p>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </button>
 
-                  <Card className={`border-border cursor-pointer transition-all hover:border-emerald-500/50 ${ marginalStatusFilter === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`} onClick={() => setMarginalStatusFilter(marginalStatusFilter === "improved" ? "all" : "improved")}
+                  <button
+                    type="button"
+                    aria-pressed={marginalStatusFilter === "improved"}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`}
+                    onClick={() => setMarginalStatusFilter(marginalStatusFilter === "improved" ? "all" : "improved")}
                   >
-                    <CardContent className="p-4">
+                    <div className="p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                           Solid Pass (Improved)
@@ -1099,12 +1123,16 @@ export function LongitudinalGrowthTab({
                       <p className="text-[11px] text-muted-foreground mt-1">
                         Promoted to Solid Pass (Grade C or higher)
                       </p>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </button>
 
-                  <Card className={`border-border cursor-pointer transition-all hover:border-amber-500/50 ${ marginalStatusFilter === "retained" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`} onClick={() => setMarginalStatusFilter(marginalStatusFilter === "retained" ? "all" : "retained")}
+                  <button
+                    type="button"
+                    aria-pressed={marginalStatusFilter === "retained"}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-amber-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "retained" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`}
+                    onClick={() => setMarginalStatusFilter(marginalStatusFilter === "retained" ? "all" : "retained")}
                   >
-                    <CardContent className="p-4">
+                    <div className="p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                           Still Marginal
@@ -1124,12 +1152,16 @@ export function LongitudinalGrowthTab({
                       <p className="text-[11px] text-muted-foreground mt-1">
                         Remained in danger zone (&le; 5 marks above pass)
                       </p>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </button>
 
-                  <Card className={`border-border cursor-pointer transition-all hover:border-rose-500/50 ${ marginalStatusFilter === "regressed" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`} onClick={() => setMarginalStatusFilter(marginalStatusFilter === "regressed" ? "all" : "regressed")}
+                  <button
+                    type="button"
+                    aria-pressed={marginalStatusFilter === "regressed"}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-rose-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "regressed" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`}
+                    onClick={() => setMarginalStatusFilter(marginalStatusFilter === "regressed" ? "all" : "regressed")}
                   >
-                    <CardContent className="p-4">
+                    <div className="p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
                           Regressed
@@ -1149,8 +1181,8 @@ export function LongitudinalGrowthTab({
                       <p className="text-[11px] text-muted-foreground mt-1">
                         Deteriorated into Grade F (Failed subject)
                       </p>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </button>
                 </div>
               )}
 
@@ -1320,9 +1352,13 @@ export function LongitudinalGrowthTab({
             <div className="space-y-6">
               {/* 4 Summary KPI Cards for Deteriorating Failure Tracking */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className={`border-border cursor-pointer transition-all hover:border-rose-500/50 ${ chronicStatusFilter === "deteriorated" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`} onClick={() => setChronicStatusFilter(chronicStatusFilter === "deteriorated" ? "all" : "deteriorated")}
+                <button
+                  type="button"
+                  aria-pressed={chronicStatusFilter === "deteriorated"}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-rose-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "deteriorated" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`}
+                  onClick={() => setChronicStatusFilter(chronicStatusFilter === "deteriorated" ? "all" : "deteriorated")}
                 >
-                  <CardContent className="p-4">
+                  <div className="p-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
                         Deteriorated Failures
@@ -1342,12 +1378,16 @@ export function LongitudinalGrowthTab({
                     <p className="text-[11px] text-muted-foreground mt-1">
                       Failed in baseline & marks decreased in target
                     </p>
-                  </CardContent>
-                </Card>
+                  </div>
+                </button>
 
-                <Card className={`border-border cursor-pointer transition-all hover:border-amber-500/50 ${ chronicStatusFilter === "improved_fail" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`} onClick={() => setChronicStatusFilter(chronicStatusFilter === "improved_fail" ? "all" : "improved_fail")}
+                <button
+                  type="button"
+                  aria-pressed={chronicStatusFilter === "improved_fail"}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-amber-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "improved_fail" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`}
+                  onClick={() => setChronicStatusFilter(chronicStatusFilter === "improved_fail" ? "all" : "improved_fail")}
                 >
-                  <CardContent className="p-4">
+                  <div className="p-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                         Marks Gained (Still Fail)
@@ -1367,12 +1407,16 @@ export function LongitudinalGrowthTab({
                     <p className="text-[11px] text-muted-foreground mt-1">
                       Showed score progress but remained below pass mark
                     </p>
-                  </CardContent>
-                </Card>
+                  </div>
+                </button>
 
-                <Card className={`border-border cursor-pointer transition-all hover:border-emerald-500/50 ${ chronicStatusFilter === "recovered" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`} onClick={() => setChronicStatusFilter(chronicStatusFilter === "recovered" ? "all" : "recovered")}
+                <button
+                  type="button"
+                  aria-pressed={chronicStatusFilter === "recovered"}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "recovered" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`}
+                  onClick={() => setChronicStatusFilter(chronicStatusFilter === "recovered" ? "all" : "recovered")}
                 >
-                  <CardContent className="p-4">
+                  <div className="p-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                         Recovered to Pass
@@ -1392,12 +1436,16 @@ export function LongitudinalGrowthTab({
                     <p className="text-[11px] text-muted-foreground mt-1">
                       Successfully crossed passing threshold in target term
                     </p>
-                  </CardContent>
-                </Card>
+                  </div>
+                </button>
 
-                <Card className={`border-border cursor-pointer transition-all hover:border-muted-foreground/50 ${ chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`} onClick={() => setChronicStatusFilter("all")}
+                <button
+                  type="button"
+                  aria-pressed={chronicStatusFilter === "all"}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`}
+                  onClick={() => setChronicStatusFilter("all")}
                 >
-                  <CardContent className="p-4">
+                  <div className="p-4">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                         Total Baseline Failures
@@ -1415,8 +1463,8 @@ export function LongitudinalGrowthTab({
                     <p className="text-[11px] text-muted-foreground mt-1">
                       Subject-level failure volume in {growth.baselineExamName || "Baseline"}
                     </p>
-                  </CardContent>
-                </Card>
+                  </div>
+                </button>
               </div>
 
               {/* Detailed Deteriorating Failures Table */}

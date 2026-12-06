@@ -61,6 +61,8 @@ export interface PortalMark {
   mcq?: number | null;
   practical?: number | null;
   total?: number | null;
+  effective_full_marks?: number | null;
+  effective_pass_marks?: number | null;
   subjects?: PortalSubject | null;
   exams?: PortalExam | null;
 }
@@ -161,6 +163,9 @@ export interface PortalClassRoutinePeriod {
 export interface PortalExamScheduleItem {
   id: string;
   exam_id: string;
+  subject_id?: string | null;
+  effective_full_marks?: number | null;
+  effective_pass_marks?: number | null;
   exam_date: string;
   start_time: string;
   end_time: string;

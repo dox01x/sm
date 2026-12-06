@@ -1,3 +1,8 @@
+---
+trigger: always_on
+description: Enforces Strictly English UI, currency (BDT prefix), reports, and code across Basurhat Model Madrasah ERP.
+---
+
 # Language Requirement: Strictly English
 
 This project requires all user interfaces, components, forms, labels, messages, and documentation to be strictly in **English**.

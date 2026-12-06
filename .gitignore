@@ -17,8 +17,12 @@
 /.next/
 /out/
 
-# cloudflare (opennext)
+# cloudflare (opennext & wrangler)
 /.open-next/
+/.wrangler/
+
+# supabase local temp
+/supabase/.temp/
 
 # production
 /build

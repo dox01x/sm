@@ -5,6 +5,7 @@ import { Bell, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { formatDhakaDate } from "@/lib/date-utils";
 import type { PortalNotice } from "@/lib/portal/types";
 
 interface PortalNoticesTabProps {
@@ -102,12 +103,7 @@ export function PortalNoticesTab({ notices }: PortalNoticesTabProps) {
                       {n.title}
                     </h4>
                     <span className="text-[12px] font-mono text-text-muted">
-                      Posted{" "}
-                      {new Date(n.created_at).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      Posted {formatDhakaDate(n.created_at)}
                     </span>
                   </div>
                   {isUrgent && (

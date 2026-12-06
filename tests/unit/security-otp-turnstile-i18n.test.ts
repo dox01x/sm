@@ -71,7 +71,14 @@ async function runTests() {
     assert.equal(skipped.skipped, true);
 
     process.env.TURNSTILE_REQUIRED = "true";
-    const misconfigured = await verifyTurnstileToken({ token: "abc", expectedAction: "staff_login" });
+    const origConsoleError = console.error;
+    console.error = () => {};
+    let misconfigured: Awaited<ReturnType<typeof verifyTurnstileToken>>;
+    try {
+      misconfigured = await verifyTurnstileToken({ token: "abc", expectedAction: "staff_login" });
+    } finally {
+      console.error = origConsoleError;
+    }
     assert.equal(misconfigured.ok, false, "Must fail closed when TURNSTILE_REQUIRED=true and secret missing");
 
     process.env.TURNSTILE_SECRET = "test-secret";

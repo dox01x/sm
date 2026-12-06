@@ -8,6 +8,7 @@ export const INSTITUTION_DEFAULTS = {
   name: "Basurhat Model Madrasah",
   establishedYear: "2012",
   address: "Happy Cottage, KG Residential Area, Basurhat, Companiganj, Noakhali",
+  phone: "",
 } as const;
 
 export const NAV_GROUP_LABELS = {
@@ -31,6 +32,10 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
   "/attendance": { title: "Daily Attendance", category: NAV_GROUP_LABELS.academic },
   "/classes": { title: "Classes & Sections", category: NAV_GROUP_LABELS.academic },
   "/subjects": { title: "Subjects", category: NAV_GROUP_LABELS.academic },
+  "/teachers": {
+    title: "Faculty & Teachers",
+    category: NAV_GROUP_LABELS.academic,
+  },
   "/administration/teachers-rooms": {
     title: "Faculty & Teachers",
     category: NAV_GROUP_LABELS.academic,

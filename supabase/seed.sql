@@ -20,17 +20,17 @@ INSERT INTO public.school_info (
 )
 VALUES (
   'a0000000-0000-4000-8000-000000000001',
-  'EduPulse Model Academy',
-  'House 12, Road 4, Dhanmondi, Dhaka',
-  '+880 1700-000000',
-  'contact@edupulse.edu.bd',
+  'Basurhat Model Madrasah',
+  'Happy Cottage, KG Residential Area, Basurhat, Companiganj, Noakhali',
+  '',
+  '',
   'Principal',
-  '2010',
+  '2012',
   '2026',
-  '108001',
-  'EPMA-01',
-  'https://edupulse.edu.bd',
-  'Approved by the Board of Intermediate and Secondary Education, Dhaka'
+  '',
+  '',
+  '',
+  ''
 )
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,

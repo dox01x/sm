@@ -191,7 +191,7 @@ export async function POST(req: NextRequest) {
     // Asynchronously send absence SMS alerts ONLY for today's date (Asia/Dhaka) when enabled,
     // wrapped in runInBackground() so Cloudflare Workers waits for SMS dispatch via ctx.waitUntil().
     const todayBD = getBangladeshLocalDateString();
-    const shouldSendSms = sendAbsenceSms !== false;
+    const shouldSendSms = sendAbsenceSms === true;
     const absentRecords = shouldSendSms
         ? records.filter((r) => r.status === "A" && r.att_date === todayBD)
         : [];

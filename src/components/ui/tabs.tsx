@@ -63,7 +63,7 @@ function Tabs({
         defaultValue={defaultValue}
         onValueChange={handleValueChange}
         className={cn(
-          "flex gap-4",
+          "flex gap-4 min-w-0",
           orientation === "vertical" ? "flex-col md:flex-row md:items-start" : "flex-col",
           className
         )}
@@ -198,7 +198,7 @@ function TabsContent({
     <TabsPrimitive.Content
       data-slot="tabs-content"
       className={cn(
-        "flex-1 outline-none data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150 ease-out",
+        "flex-1 min-w-0 outline-none data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150 ease-out",
         className
       )}
       {...props}

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isDevAuthDisabled } from "@/lib/api-auth";
 import { isValidRole, type UserRole } from "@/lib/rbac";
 
 export interface TeacherClassAssignment {
@@ -34,9 +35,7 @@ export interface AuthenticatedUserContext {
  */
 export const getAuthenticatedUserContext = cache(
   async (): Promise<AuthenticatedUserContext> => {
-    const authDisabled =
-      process.env.NODE_ENV !== "production" &&
-      process.env.AUTH_DISABLED === "true";
+    const authDisabled = isDevAuthDisabled();
 
     const supabase = await createServerSupabaseClient();
     const {

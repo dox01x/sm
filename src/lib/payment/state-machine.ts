@@ -4,21 +4,6 @@
 
 import { PaymentStatus } from "./types";
 
-export const PAYMENT_STATUSES: readonly PaymentStatus[] = [
-  "CREATED",
-  "INITIATED",
-  "PENDING",
-  "PROCESSING",
-  "SUCCESS",
-  "FAILED",
-  "CANCELLED",
-  "EXPIRED",
-  "VERIFICATION_REQUIRED",
-  "REFUND_PENDING",
-  "PARTIALLY_REFUNDED",
-  "REFUNDED",
-] as const;
-
 export const TERMINAL_STATUSES: readonly PaymentStatus[] = [
   "FAILED",
   "CANCELLED",

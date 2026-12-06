@@ -1,4 +1,6 @@
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import {
     CLASS_COLUMNS,
     EXAM_COLUMNS,
@@ -185,7 +187,16 @@ export async function getCachedExamConfigs(): Promise<ExamSubjectConfig[]> {
     }
     return dedupeFetch("examConfigs", async () => {
         const supabase = createClient();
-        const { data, error } = await supabase.from("exam_subject_config").select(EXAM_SUBJECT_CONFIG_COLUMNS);
+        const { data, error } = await fetchAllPages<ExamSubjectConfig>((from, to) =>
+            supabase
+                .from("exam_subject_config")
+                .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+                .order("id", { ascending: true })
+                .range(from, to) as unknown as PromiseLike<{
+                data: ExamSubjectConfig[] | null;
+                error: PostgrestError | null;
+            }>
+        );
         if (error || !data) {
             console.warn("[MasterCache] exam_subject_config fetch failed:", error?.message);
             return memoryCache.examConfigs?.data ?? [];

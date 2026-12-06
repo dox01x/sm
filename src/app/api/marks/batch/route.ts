@@ -56,8 +56,8 @@ export async function POST(req: NextRequest) {
         const entriesMap = new Map(entries.map((entry) => [entry.student_id, { ...entry }]));
         const uniqueEntries = Array.from(entriesMap.values());
 
-        // ── 2 & 3. Fetch subject and exam-specific overrides in parallel ──
-        const [subjectRes, examConfigRes] = await Promise.all([
+        // ── 2 & 3. Fetch subject, exam type, and exam-specific overrides in parallel ──
+        const [subjectRes, examConfigRes, examRes] = await Promise.all([
             supabase
                 .from("subjects")
                 .select("class_id,full_marks,theory_marks,mcq_marks,practical_marks,has_theory,has_mcq,has_practical")
@@ -69,11 +69,17 @@ export async function POST(req: NextRequest) {
                 .eq("exam_id", exam_id)
                 .eq("subject_id", subject_id)
                 .maybeSingle(),
+            supabase
+                .from("exams")
+                .select("exam_type")
+                .eq("id", exam_id)
+                .maybeSingle(),
         ]);
 
         const rawSubject = subjectRes.data;
         const subjectErr = subjectRes.error;
         const examConfig = examConfigRes.data;
+        const isMctExam = (examRes.data as { exam_type?: string } | null)?.exam_type === "mct";
 
         if (subjectErr) {
             return NextResponse.json(
@@ -180,9 +186,13 @@ export async function POST(req: NextRequest) {
         }
 
         const scaleFactor = effectiveFullMarks / subject.full_marks;
-        const maxTheory = subject.has_theory ? Math.round((subject.theory_marks || 0) * scaleFactor) : 0;
+        const scaledMaxTheory = subject.has_theory
+            ? Math.round((subject.theory_marks || 0) * scaleFactor)
+            : 0;
         const maxMcq = subject.has_mcq ? Math.round((subject.mcq_marks || 0) * scaleFactor) : 0;
-        const maxPractical = subject.has_practical ? Math.round((subject.practical_marks || 0) * scaleFactor) : 0;
+        const maxPractical = subject.has_practical
+            ? Math.round((subject.practical_marks || 0) * scaleFactor)
+            : 0;
 
         // ── 4. Validate every entry ──
         const validationErrors: string[] = [];
@@ -208,14 +218,19 @@ export async function POST(req: NextRequest) {
                 }
             }
 
+            // In MCT single-score mode (no MCQ/practical entered), theory accepts up to effectiveFullMarks.
+            // If MCQ or practical components are supplied, enforce the scaled per-component cap.
+            const isMctSimpleEntry = isMctExam && e.mcq === null && e.practical === null;
+            const entryMaxTheory = isMctSimpleEntry ? effectiveFullMarks : scaledMaxTheory;
+
             // Validate theory component flags and boundaries
             if (!subject.has_theory && e.theory !== null) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): theory marks provided for a subject that has no theory component`
                 );
-            } else if (e.theory !== null && (e.theory < 0 || e.theory > maxTheory)) {
+            } else if (e.theory !== null && (e.theory < 0 || e.theory > entryMaxTheory)) {
                 validationErrors.push(
-                    `Entry ${i} (${e.student_id}): theory ${e.theory} out of range [0, ${maxTheory}]`
+                    `Entry ${i} (${e.student_id}): theory ${e.theory} out of range [0, ${entryMaxTheory}]`
                 );
             }
 

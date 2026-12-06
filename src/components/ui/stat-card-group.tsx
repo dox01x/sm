@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type GoodDirection = "up" | "down" | "neutral";
@@ -9,6 +8,7 @@ export type GoodDirection = "up" | "down" | "neutral";
 export interface StatCardItemProps {
   label: string;
   value: React.ReactNode;
+  prefix?: string;
   unit?: string;
   delta?: string;
   deltaDirection?: "up" | "down" | "flat";
@@ -76,6 +76,7 @@ function MiniSparkline({ data }: { data: number[] }) {
 export function StatCardItem({
   label,
   value,
+  prefix,
   unit,
   delta,
   deltaDirection = "flat",
@@ -92,19 +93,19 @@ export function StatCardItem({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex flex-col justify-between gap-2.5 p-4 sm:p-5 text-left transition-colors duration-150",
+        "flex flex-col justify-between gap-2.5 p-4 sm:p-5 text-left transition-colors duration-150 min-w-0",
         onClick && "hover:bg-surface-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-ring",
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11.5px] font-medium uppercase tracking-[0.045em] text-text-muted truncate">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-text-muted leading-tight">
           {label}
         </span>
         {delta && (
           <span
             className={cn(
-              "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none tabular-nums shrink-0",
+              "inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-medium leading-none tabular-nums shrink-0",
               getDeltaBadgeClasses(deltaDirection, goodDirection)
             )}
           >
@@ -115,6 +116,11 @@ export function StatCardItem({
 
       <div className="flex items-end justify-between gap-3">
         <div className="flex items-baseline gap-1.5 min-w-0">
+          {prefix && (
+            <span className="text-[12.5px] font-medium text-text-muted shrink-0">
+              {prefix}
+            </span>
+          )}
           <span className="kpi-value text-[26px] sm:text-[30px] leading-none text-foreground truncate">
             {value}
           </span>
@@ -253,96 +259,6 @@ export function PartitionBar({
               </button>
             );
           })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Interactive KPI card that expands inline to reveal segmented breakdown (`@dhxwhy/breakdown-stat-card`).
- */
-export function BreakdownStatCard({
-  label,
-  totalValue,
-  unit,
-  delta,
-  goodDirection = "up",
-  deltaDirection = "flat",
-  segments,
-  defaultExpanded = false,
-  className,
-}: {
-  label: string;
-  totalValue: React.ReactNode;
-  unit?: string;
-  delta?: string;
-  deltaDirection?: "up" | "down" | "flat";
-  goodDirection?: GoodDirection;
-  segments: PartitionSegment[];
-  defaultExpanded?: boolean;
-  className?: string;
-}) {
-  const [expanded, setExpanded] = React.useState(defaultExpanded);
-  const [hoveredId, setHoveredId] = React.useState<string | null>(null);
-
-  const hoveredSeg = hoveredId ? segments.find((s) => s.id === hoveredId) : null;
-
-  return (
-    <div
-      className={cn(
-        "rounded-xl border border-border bg-card shadow-[var(--shadow-card)] p-4 sm:p-5 flex flex-col gap-3",
-        className
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11.5px] font-medium uppercase tracking-[0.045em] text-text-muted">
-          {hoveredSeg ? `${label} · ${hoveredSeg.label}` : label}
-        </span>
-        <div className="flex items-center gap-1.5">
-          {delta && (
-            <span
-              className={cn(
-                "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none tabular-nums",
-                getDeltaBadgeClasses(deltaDirection, goodDirection)
-              )}
-            >
-              {delta}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setExpanded((prev) => !prev)}
-            aria-expanded={expanded}
-            aria-label={`Toggle ${label} breakdown`}
-            className="inline-flex size-6 items-center justify-center rounded-md text-text-muted hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
-          >
-            <ChevronDown
-              className={cn(
-                "size-3.5 transition-transform duration-150",
-                expanded && "rotate-180"
-              )}
-            />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-baseline gap-1.5">
-        <span className="kpi-value text-[28px] sm:text-[32px] leading-none text-foreground">
-          {hoveredSeg ? (hoveredSeg.displayValue ?? hoveredSeg.value) : totalValue}
-        </span>
-        {unit && !hoveredSeg && (
-          <span className="text-[12.5px] font-medium text-text-muted">{unit}</span>
-        )}
-      </div>
-
-      {expanded && (
-        <div className="pt-2 border-t border-border/80">
-          <PartitionBar
-            segments={segments}
-            activeId={hoveredId}
-            onHoverId={setHoveredId}
-          />
         </div>
       )}
     </div>

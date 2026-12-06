@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "School Management ERP",
-    short_name: "School ERP",
+    name: INSTITUTION_DEFAULTS.name,
+    short_name: "BMM ERP",
     description:
-      "Institutional ERP for academic examinations, marks tabulation, student records, attendance, payroll, and tuition finance.",
+      `Institutional administration portal for ${INSTITUTION_DEFAULTS.name} covering academic examinations, marks tabulation, student records, attendance, payroll, and tuition finance.`,
     start_url: "/dashboard",
     display: "standalone",
     background_color: "#F9F9F8",

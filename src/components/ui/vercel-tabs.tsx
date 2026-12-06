@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface Tab {
@@ -60,6 +61,33 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       : safeUncontrolledIndex;
 
     const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    const scrollRef = useRef<HTMLDivElement | null>(null);
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
+
+    const updateScrollState = useCallback(() => {
+      const el = scrollRef.current;
+      if (!el) return;
+      setCanScrollLeft(el.scrollLeft > 4);
+      setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    }, []);
+
+    useEffect(() => {
+      updateScrollState();
+      const el = scrollRef.current;
+      if (!el) return;
+      const observer = new ResizeObserver(() => updateScrollState());
+      observer.observe(el);
+      window.addEventListener("resize", updateScrollState);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener("resize", updateScrollState);
+      };
+    }, [tabs, updateScrollState]);
+
+    const scrollTabsBy = (delta: number) => {
+      scrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+    };
 
     const handleSelectTab = (index: number, tabId: string) => {
       if (tabs[index]?.disabled) return;
@@ -117,15 +145,36 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
     return (
       <div
         ref={ref}
-        className={cn("relative w-full max-w-full", className)}
+        className={cn(
+          "relative flex items-center max-w-full min-w-0",
+          variant === "underline"
+            ? "w-full"
+            : "inline-flex rounded-lg bg-surface-sunken p-1 border border-border/70",
+          className
+        )}
         {...props}
       >
+        {canScrollLeft && (
+          <button
+            type="button"
+            aria-label="Scroll tabs left"
+            onClick={() => scrollTabsBy(-180)}
+            className={cn(
+              "shrink-0 flex items-center justify-center px-1.5 text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer",
+              variant === "underline"
+                ? "h-[42px] border-b border-border"
+                : "h-8 rounded-md"
+            )}
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+        )}
         <div
+          ref={scrollRef}
+          onScroll={updateScrollState}
           className={cn(
-            "relative overflow-x-auto no-scrollbar",
-            variant === "underline"
-              ? "border-b border-border"
-              : "inline-flex max-w-full rounded-lg bg-surface-sunken p-1 border border-border/70"
+            "relative flex-1 min-w-0 overflow-x-auto no-scrollbar",
+            variant === "underline" && "border-b border-border"
           )}
         >
           <div
@@ -135,7 +184,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
             onMouseLeave={() => setHoveredIndex(null)}
             className={cn(
               "relative flex items-stretch min-w-max",
-              variant === "underline" ? "space-x-1 h-[42px]" : "gap-1 h-8"
+              variant === "underline" ? "space-x-0.5 h-[42px]" : "gap-1 h-8"
             )}
           >
             {tabs.map((tab, index) => {
@@ -157,7 +206,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                     tabRefs.current[index] = el;
                   }}
                   className={cn(
-                    "relative flex shrink-0 whitespace-nowrap items-center gap-2 h-full px-3 text-[13.5px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
+                    "relative flex shrink-0 whitespace-nowrap items-center gap-1.5 h-full px-2.5 text-[13px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
                     isActive
                       ? "text-foreground font-semibold"
                       : "text-text-secondary hover:text-foreground",
@@ -216,6 +265,21 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
             })}
           </div>
         </div>
+        {canScrollRight && (
+          <button
+            type="button"
+            aria-label="Scroll tabs right"
+            onClick={() => scrollTabsBy(180)}
+            className={cn(
+              "shrink-0 flex items-center justify-center px-1.5 text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer",
+              variant === "underline"
+                ? "h-[42px] border-b border-border"
+                : "h-8 rounded-md"
+            )}
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        )}
       </div>
     );
   }

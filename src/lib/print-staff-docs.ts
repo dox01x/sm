@@ -1,6 +1,8 @@
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { getMonthName } from "@/lib/finance-utils";
 import { printHtml } from "@/lib/print-utils";
+import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import type { StaffIdCardData } from "@/lib/print/templates/academic-docs";
 import type { SalarySlipData } from "@/types/finance";
 
@@ -99,9 +101,9 @@ export async function reprintSalarySlipDocument(
 
     slipData = {
       school: {
-        name: schoolInfo?.name || "Academic Institution",
-        address: schoolInfo?.address || "",
-        phone: schoolInfo?.phone || "",
+        name: schoolInfo?.name || INSTITUTION_DEFAULTS.name,
+        address: schoolInfo?.address || INSTITUTION_DEFAULTS.address,
+        phone: sanitizeInstitutionalPhone(schoolInfo?.phone),
         logo_url: schoolInfo?.logo_url || undefined,
         email: schoolInfo?.email || undefined,
         established_year: schoolInfo?.established_year || undefined,
@@ -130,9 +132,9 @@ export async function reprintSalarySlipDocument(
       ...slipData,
       school: {
         ...slipData.school,
-        name: schoolInfo.name || slipData.school.name,
-        address: schoolInfo.address || slipData.school.address,
-        phone: schoolInfo.phone || slipData.school.phone,
+        name: schoolInfo.name || slipData.school.name || INSTITUTION_DEFAULTS.name,
+        address: schoolInfo.address || slipData.school.address || INSTITUTION_DEFAULTS.address,
+        phone: sanitizeInstitutionalPhone(schoolInfo.phone || slipData.school.phone),
         logo_url: schoolInfo.logo_url || slipData.school.logo_url,
         email: schoolInfo.email || slipData.school.email,
         established_year: schoolInfo.established_year || slipData.school.established_year,

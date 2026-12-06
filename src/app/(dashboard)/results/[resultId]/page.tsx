@@ -3,7 +3,7 @@
 import { Suspense, use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Printer } from "lucide-react";
+import { AlertCircle, ArrowLeft, Printer, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -85,14 +85,17 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [selectedCohortKey, setSelectedCohortKey] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     async function loadResult() {
       try {
         setLoading(true);
+        setLoadError(null);
         const supabase = createClient();
-        const [{ data: st }, sData, gData] = await Promise.all([
+        const [{ data: st, error: stErr }, sData, gData] = await Promise.all([
           supabase
             .from("students")
             .select("id, student_id, name, roll, father_name, mother_name, date_of_birth, group_name, photo_url, classes(name), sections(name)")
@@ -103,12 +106,16 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         ]);
 
         if (cancelled) return;
+        if (stErr) {
+          setLoadError(stErr.message || "Failed to load student record.");
+          return;
+        }
         if (sData) setSchoolInfo(sData);
         if (gData) setGradingRules(gData);
 
         if (st) {
           setStudent(st as unknown as StudentWithClassSection);
-          const { data: m } = await supabase
+          const { data: m, error: marksErr } = await supabase
             .from("marks")
             .select(
               "id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total, created_at, subjects(name, full_marks, pass_marks, is_optional), exams(id, name, exam_type, term, created_at)"
@@ -116,16 +123,27 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             .eq("student_id", resultId)
             .order("created_at", { ascending: false });
 
+          if (cancelled) return;
+          if (marksErr) {
+            setLoadError(marksErr.message || "Failed to load student marks.");
+            return;
+          }
+
           const markRows = (m || []) as unknown as MarkWithRelations[];
           const uniqueExamIds = Array.from(
             new Set(markRows.map((row) => row.exam_id).filter(Boolean))
           );
           let cfgRows: ExamSubjectConfig[] = [];
           if (uniqueExamIds.length > 0) {
-            const { data: cfgs } = await supabase
+            const { data: cfgs, error: cfgErr } = await supabase
               .from("exam_subject_config")
               .select("*")
               .in("exam_id", uniqueExamIds);
+            if (cancelled) return;
+            if (cfgErr) {
+              setLoadError(cfgErr.message || "Failed to load exam subject configuration.");
+              return;
+            }
             cfgRows = (cfgs || []) as unknown as ExamSubjectConfig[];
           }
 
@@ -133,6 +151,10 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             setMarks(markRows);
             setExamConfigs(cfgRows);
           }
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Failed to load result details.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -142,7 +164,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [resultId]);
+  }, [resultId, retryKey]);
 
   const availableCohorts = useMemo<ExamCohortOption[]>(() => {
     const map = new Map<string, ExamCohortOption>();
@@ -222,19 +244,26 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
   const computedSubjects = useMemo(() => {
     return filteredMarks.map((m) => {
       const cfg = examConfigMap.get(`${m.exam_id}::${m.subject_id}`) || null;
+      const rawFullMarks = Number(m.subjects?.full_marks ?? 0);
+      const rawPassMarks = Number(m.subjects?.pass_marks ?? 0);
+      const hasConfiguredFullMarks =
+        rawFullMarks > 0 || (cfg !== null && Number(cfg.full_marks) > 0);
       const effective = resolveEffectiveExamSubjectMarks({
         subject: {
-          full_marks: Number(m.subjects?.full_marks) || 100,
-          pass_marks: Number(m.subjects?.pass_marks) || 33,
+          full_marks: rawFullMarks,
+          pass_marks: rawPassMarks,
         },
         exam: m.exams ? { exam_type: m.exams.exam_type as "mct" | "semester" | "final" } : null,
         examConfig: cfg,
       });
-      const fullMarks = effective.fullMarks;
-      const passMarks = effective.passMarks;
+      const fullMarks = hasConfiguredFullMarks ? effective.fullMarks : 0;
+      const passMarks = hasConfiguredFullMarks ? effective.passMarks : 0;
       const obtainedMarks = Number(m.total) || 0;
-      const gradeRes = calculateSubjectGrade(obtainedMarks, fullMarks, activeRules);
-      const isPassed = gradeRes.isPass && obtainedMarks >= passMarks;
+      const gradeRes =
+        fullMarks > 0
+          ? calculateSubjectGrade(obtainedMarks, fullMarks, activeRules)
+          : { grade: "—", gradePoint: 0, isPass: false, percentage: 0 };
+      const isPassed = fullMarks > 0 && gradeRes.isPass && obtainedMarks >= passMarks;
 
       return {
         raw: m,
@@ -245,8 +274,8 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         theory: m.theory,
         mcq: m.mcq,
         practical: m.practical,
-        grade: isPassed ? gradeRes.grade : "F",
-        gradePoint: isPassed ? gradeRes.gradePoint : 0,
+        grade: fullMarks > 0 ? (isPassed ? gradeRes.grade : "F") : "—",
+        gradePoint: fullMarks > 0 ? (isPassed ? gradeRes.gradePoint : 0) : 0,
         isPassed,
         isOptional: Boolean(m.subjects?.is_optional),
         percentage: gradeRes.percentage,
@@ -256,6 +285,27 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
   if (loading) {
     return <div className="py-16 text-center text-muted-foreground">Loading marksheet...</div>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="text-center py-16 space-y-4">
+        <div role="alert" className="max-w-md mx-auto rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive flex items-center justify-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+        <div className="flex items-center justify-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setRetryKey((k) => k + 1)}>
+            <RotateCcw className="w-4 h-4 mr-2" /> Retry
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/results">
+              <ArrowLeft className="w-4 h-4 mr-2" /> Back to Results
+            </Link>
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (!student) {
@@ -414,7 +464,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             <p><span className="text-muted-foreground">Class:</span> <strong className="text-foreground">{student.classes?.name || "—"}{student.sections?.name ? ` (${student.sections.name})` : ""}</strong></p>
             <p className="mt-1">
               <span className="text-muted-foreground">Total Obtained:</span>{" "}
-              <strong className="font-sans tabular-nums text-primary">{totalMarks} / {totalMax} ({percentage.toFixed(1)}%)</strong>
+              <strong className="font-sans tabular-nums text-primary">{totalMarks} / {totalMax > 0 ? totalMax : "—"} ({percentage.toFixed(1)}%)</strong>
               <span className="mx-1.5 text-muted-foreground">&bull;</span>
               <span className="text-muted-foreground">GPA:</span>{" "}
               <strong className="font-sans tabular-nums text-foreground">{gpa.toFixed(2)} ({overallGrade})</strong>
@@ -439,12 +489,12 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                    <span className={`font-bold ${!s.isPassed ? "text-rose-600" : "text-primary"}`}>{s.grade}</span>
+                    <span className={`font-bold ${!s.isPassed ? "text-[var(--danger-text)]" : "text-primary"}`}>{s.grade}</span>
                     <span className="text-muted-foreground">GP {s.gradePoint.toFixed(2)}</span>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
-                  <span>Full: {s.fullMarks} • T: {s.theory ?? "—"} • M: {s.mcq ?? "—"} • P: {s.practical ?? "—"}</span>
+                  <span>Full: {s.fullMarks > 0 ? s.fullMarks : "—"} • T: {s.theory ?? "—"} • M: {s.mcq ?? "—"} • P: {s.practical ?? "—"}</span>
                   <span className="font-bold text-foreground">Total: {s.obtainedMarks}</span>
                 </div>
               </div>
@@ -483,12 +533,12 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
                         <span className="ml-1 text-[10px] text-muted-foreground">(Optional)</span>
                       )}
                     </td>
-                    <td className="p-3 text-center font-sans tabular-nums text-muted-foreground">{s.fullMarks}</td>
+                    <td className="p-3 text-center font-sans tabular-nums text-muted-foreground">{s.fullMarks > 0 ? s.fullMarks : "—"}</td>
                     <td className="p-3 text-center font-sans tabular-nums">{s.theory ?? "—"}</td>
                     <td className="p-3 text-center font-sans tabular-nums">{s.mcq ?? "—"}</td>
                     <td className="p-3 text-center font-sans tabular-nums">{s.practical ?? "—"}</td>
                     <td className="p-3 text-center font-sans tabular-nums font-bold text-primary">{s.obtainedMarks}</td>
-                    <td className={`p-3 text-center font-bold ${!s.isPassed ? "text-rose-600" : ""}`}>{s.grade}</td>
+                    <td className={`p-3 text-center font-bold ${!s.isPassed ? "text-[var(--danger-text)]" : ""}`}>{s.grade}</td>
                     <td className="p-3 text-center font-sans tabular-nums font-semibold">{s.gradePoint.toFixed(2)}</td>
                   </tr>
                 ))

@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WidgetErrorBoundary } from "@/components/feedback/widget-error-boundary";
 import { filterDisplayClasses } from "@/lib/class-normalization";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { isNavItemVisible, isValidRole } from "@/lib/rbac";
 import type { DateRangePreset } from "@/lib/dashboard/dashboard-service";
 import { DashboardHeader } from "./dashboard-header";
@@ -167,6 +168,19 @@ export function DashboardView({ initialData, role, userName }: Props) {
         const res = await fetch(`/api/dashboard/stats?${query.toString()}`, {
           signal: controller.signal,
         });
+
+        if (controller.signal.aborted) return;
+
+        if (!res.ok) {
+          const errPayload = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          throw new Error(
+            errPayload?.error ||
+              `Failed to load dashboard data (HTTP ${res.status})`
+          );
+        }
+
         const result = (await res.json()) as {
           success?: boolean;
           data?: DashboardData;
@@ -175,7 +189,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
         if (controller.signal.aborted) return;
 
-        if (!res.ok || !result.success || !result.data) {
+        if (!result.success || !result.data) {
           throw new Error(result.error || "Failed to load dashboard data");
         }
 
@@ -249,7 +263,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
     [activeRange, fetchStats, syncUrlParams]
   );
 
-  const handleExport = (
+  const handleExport = async (
     type: "summary" | "transactions" | "due",
     format: "csv" | "json"
   ) => {
@@ -259,8 +273,41 @@ export function DashboardView({ initialData, role, userName }: Props) {
     query.set("range", activeRange);
     if (activeClassId) query.set("classId", activeClassId);
 
-    window.open(`/api/dashboard/export?${query.toString()}`, "_blank");
-    toast.success(`Exporting ${type} report as ${format.toUpperCase()}...`);
+    const toastId = toast.loading(
+      `Preparing ${type} report (${format.toUpperCase()})...`
+    );
+
+    try {
+      const res = await fetch(`/api/dashboard/export?${query.toString()}`);
+      if (!res.ok) {
+        const errPayload = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(errPayload?.error || "Failed to export dashboard report.");
+      }
+
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const filenameMatch = disposition.match(/filename="?([^";\n]+)"?/i);
+      const filename =
+        filenameMatch?.[1] || `dashboard_${type}_${activeRange}.${format}`;
+
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = blobUrl;
+      anchor.download = filename;
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+
+      toast.success(`Downloaded ${filename}`, { id: toastId });
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to export dashboard report.";
+      toast.error(message, { id: toastId });
+    }
   };
 
   if (loading && !data) {
@@ -282,9 +329,10 @@ export function DashboardView({ initialData, role, userName }: Props) {
         <div className="size-11 rounded-xl bg-card text-[var(--danger-text)] flex items-center justify-center mx-auto mb-3 border border-[var(--danger-border)]">
           <AlertCircle className="size-5" strokeWidth={1.75} />
         </div>
-        <h3 className="text-base font-semibold text-foreground mb-4">
+        <h3 className="text-base font-semibold text-foreground mb-1">
           Failed to Load Dashboard
         </h3>
+        <p className="text-sm text-text-secondary mb-4">{error}</p>
         <Button
           size="default"
           variant="outline"
@@ -334,7 +382,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
           id: "staff",
           label: "Add Teachers & Staff",
           done: (data.staff?.totalEmployees ?? 0) > 0,
-          href: "/administration/teachers-rooms",
+          href: "/teachers",
         },
         {
           id: "students",
@@ -497,12 +545,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
             recentTransactions={recentTxs}
             onSelectTransaction={setSelectedTx}
             onDateClick={(d) => {
-              toast.info(
-                `Collections on ${new Date(`${d}T00:00:00`).toLocaleDateString(
-                  "en-US",
-                  { month: "short", day: "numeric" }
-                )}`
-              );
+              toast.info(`Collections on ${formatDhakaDate(d)}`);
             }}
           />
         </WidgetErrorBoundary>
@@ -681,12 +724,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
                   collectionTrend={data.finance.collectionTrend}
                   methodDistribution={data.finance.methodDistribution}
                   onDateClick={(d) => {
-                    toast.info(
-                      `Collections on ${new Date(`${d}T00:00:00`).toLocaleDateString(
-                        "en-US",
-                        { month: "short", day: "numeric" }
-                      )}`
-                    );
+                    toast.info(`Collections on ${formatDhakaDate(d)}`);
                   }}
                 />
               </WidgetErrorBoundary>

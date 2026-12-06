@@ -357,7 +357,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         });
         setEditingClassRates(updatedMain);
         setEditingClassRecheckRates(updatedRecheck);
-        toast.info("Applied preset: Main Checking (2/3/4 BDT) & Recheck (1/1.5/2 BDT). Click Save to store.");
+        toast.info("Applied preset: Main Checking (BDT 2/3/4) & Recheck (BDT 1/1.5/2). Click Save to store.");
     };
 
     // Load distributions and schedules when exam changes
@@ -1505,7 +1505,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 <Button variant={activeSubTab === "remuneration" ? "default" : "outline"} onClick={() => setActiveSubTab("remuneration")}
  className={`h-10 w-full sm:w-auto px-4 text-xs gap-2 ${
  activeSubTab === "remuneration" 
- ? "bg-[var(--success)] hover:bg-[var(--success-hover)] text-primary-foreground shadow-none" 
+ ? "bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] hover:bg-[var(--success-bg)]/80 shadow-none" 
  : "border-border text-foreground hover:bg-[var(--success-bg)] hover:text-[var(--success-text)]"
  }`}
  >
@@ -1565,11 +1565,13 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                 <div className="relative w-full lg:w-[220px]">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                                     <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ aria-label="Search paper distributions by teacher or subject"
  placeholder="Search teacher, subject..."
  className="w-full h-10 sm:h-9 pl-8 pr-8 border border-input bg-card hover:bg-accent/50 transition-colors text-xs font-medium shadow-none focus-visible:ring-1 focus-visible:ring-ring/30"
  />
                                     {searchQuery && (
                                         <button
+                                            type="button"
                                             onClick={() => setSearchQuery("")}
                                             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                                             aria-label="Clear search"
@@ -1645,20 +1647,20 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
  >
                                     All ({sortedDisplayRows.length})
                                 </Button>
-                                <Button variant={selectedStatus === "pending" ? "default" : "ghost"} size="sm" onClick={() => setSelectedStatus("pending")}
+                                <Button variant={selectedStatus === "pending" ? "outline" : "ghost"} size="sm" onClick={() => setSelectedStatus("pending")}
  className={`h-10 sm:h-8 rounded-lg text-xs px-3 transition-all gap-1.5 ${
  selectedStatus === "pending"
- ? "bg-[var(--warning)] text-primary-foreground hover:bg-[var(--warning-hover)] shadow-xs"
+ ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)] hover:bg-[var(--warning-bg)]/80 font-semibold shadow-xs"
  : "text-[var(--warning-text)] hover:bg-[var(--warning-bg)]"
  }`}
  >
                                     <Clock className="h-3 w-3" />
                                     Pending Returns ({stats.pending})
                                 </Button>
-                                <Button variant={selectedStatus === "returned" ? "default" : "ghost"} size="sm" onClick={() => setSelectedStatus("returned")}
+                                <Button variant={selectedStatus === "returned" ? "outline" : "ghost"} size="sm" onClick={() => setSelectedStatus("returned")}
  className={`h-10 sm:h-8 rounded-lg text-xs px-3 transition-all gap-1.5 ${
  selectedStatus === "returned"
- ? "bg-[var(--success)] text-primary-foreground hover:bg-[var(--success-hover)] shadow-xs"
+ ? "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)] hover:bg-[var(--success-bg)]/80 font-semibold shadow-xs"
  : "text-[var(--success-text)] hover:bg-[var(--success-bg)]"
  }`}
  >
@@ -1889,11 +1891,13 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         {!isVirtual ? (
                                                                             <div className="flex items-center justify-center gap-1">
                                                                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => handleEdit(d)}
+ aria-label="Edit Distribution"
  title="Edit Distribution"
  >
                                                                                     <Pencil className="h-3.5 w-3.5" />
                                                                                 </Button>
                                                                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => triggerDelete(d.id)}
+ aria-label="Delete Distribution"
  title="Delete Distribution"
  >
                                                                                     <Trash2 className="h-3.5 w-3.5" />
@@ -2037,11 +2041,13 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                 <div className="relative w-full sm:w-[240px]">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                                     <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+ aria-label="Search checking remuneration by teacher or subject"
  placeholder="Search teacher, subject..."
  className="w-full h-10 sm:h-9 pl-8 pr-8 text-xs"
  />
                                     {searchQuery && (
                                         <button
+                                            type="button"
                                             onClick={() => setSearchQuery("")}
                                             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                                             aria-label="Clear search"

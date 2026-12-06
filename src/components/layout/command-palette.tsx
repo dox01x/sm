@@ -150,10 +150,12 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [hits, setHits] = useState<GlobalSearchHit[]>([]);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   );
+  const reqSeqRef = useRef(0);
 
   const [studentOpen, setStudentOpen] = useState(false);
   const [studentId, setStudentId] = useState<string | null>(null);
@@ -196,9 +198,11 @@ export function CommandPalette() {
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) {
+      reqSeqRef.current += 1;
       setQuery("");
       setHits([]);
       setLoading(false);
+      setSearchError(null);
     }
   };
 
@@ -206,40 +210,47 @@ export function CommandPalette() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     const trimmed = query.trim();
-    if (!open || !role || trimmed.length < 2) {
+    if (!open || !role || trimmed.length < 1) {
       return;
     }
 
+    const seq = ++reqSeqRef.current;
     const controller = new AbortController();
 
     debounceRef.current = setTimeout(async () => {
-      setLoading(true);
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
           signal: controller.signal,
         });
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || reqSeqRef.current !== seq) return;
         if (!res.ok) {
           setHits([]);
+          setSearchError(
+            res.status === 429
+              ? "Too many search requests. Please wait a moment."
+              : "Could not search records right now."
+          );
           return;
         }
         const data = (await res.json()) as { results?: GlobalSearchHit[] };
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && reqSeqRef.current === seq) {
+          setSearchError(null);
           setHits(data.results ?? []);
         }
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && reqSeqRef.current === seq) {
           setHits([]);
+          setSearchError("Could not search records right now.");
         }
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && reqSeqRef.current === seq) {
           setLoading(false);
         }
       }
-    }, 200);
+    }, 150);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -249,9 +260,13 @@ export function CommandPalette() {
 
   const handleQueryChange = (nextQuery: string) => {
     setQuery(nextQuery);
-    if (nextQuery.trim().length < 2) {
+    setSearchError(null);
+    if (nextQuery.trim().length < 1) {
+      reqSeqRef.current += 1;
       setHits([]);
       setLoading(false);
+    } else if (open && role) {
+      setLoading(true);
     }
   };
 
@@ -337,13 +352,18 @@ export function CommandPalette() {
       return [...quickActions, ...navActions];
     }
 
+    const matchingQuick = quickActions.filter((action) => {
+      const hay = `${action.label} ${action.description || ""}`.toLowerCase();
+      return hay.includes(trimmed);
+    });
+
     const matchingNav = navActions.filter((action) => {
       const hay =
         `${action.label} ${action.description || ""} ${action.group || ""}`.toLowerCase();
       return hay.includes(trimmed);
     });
 
-    return [...hitActions, ...matchingNav];
+    return [...hitActions, ...matchingQuick, ...matchingNav];
   }, [query, quickActions, hitActions, navActions]);
 
   return (
@@ -371,7 +391,7 @@ export function CommandPalette() {
             onClose={() => handleOpenChange(false)}
             actions={combinedActions}
             placeholder="Search students, roll, ID, or modules"
-            emptyMessage={`No records found for "${query}"`}
+            emptyMessage={searchError || `No records found for "${query}"`}
           />
         </DialogContent>
       </Dialog>

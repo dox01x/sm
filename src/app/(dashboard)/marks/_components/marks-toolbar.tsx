@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Save, Loader2, CheckCircle2 } from "lucide-react";
@@ -9,6 +10,8 @@ interface MarksToolbarProps {
   subjectName?: string;
   examName?: string;
   fullMarks?: number;
+  passMarks?: number;
+  isMctUsingDefault?: boolean;
   studentCount?: number;
   enteredCount?: number;
   saving: boolean;
@@ -28,6 +31,8 @@ interface MarksToolbarProps {
 const MarksToolbar = React.memo(function MarksToolbar({
     subjectName,
     fullMarks,
+    passMarks,
+    isMctUsingDefault = false,
     studentCount,
     enteredCount,
     saving,
@@ -61,7 +66,20 @@ const MarksToolbar = React.memo(function MarksToolbar({
                 {fullMarks !== undefined && (
                     <span className="text-[11px] font-medium">
                         Full Marks: <strong className="text-foreground">{fullMarks}</strong>
+                        {passMarks !== undefined && (
+                            <>
+                                {" · "}Pass: <strong className="text-foreground">{passMarks}</strong>
+                            </>
+                        )}
                     </span>
+                )}
+                {isMctUsingDefault && (
+                    <Link
+                        href="/exams?tab=config"
+                        className="inline-flex items-center rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-500/15"
+                    >
+                        Subject default — set MCT full marks in Exam Config
+                    </Link>
                 )}
             </div>
 
@@ -71,13 +89,13 @@ const MarksToolbar = React.memo(function MarksToolbar({
                         <Loader2 size={12} className="animate-spin" /> Saving…
                     </span>
                 )}
-                {!autoSaving && !hasUnsaved && hasSaved && (
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                {!saving && !autoSaving && !hasUnsaved && hasSaved && (
+                    <span className="text-xs text-[var(--success-text)] flex items-center gap-1 font-medium">
                         <CheckCircle2 size={12} /> All changes saved
                     </span>
                 )}
-                {hasUnsaved && !autoSaving && (
-                    <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                {hasUnsaved && !saving && !autoSaving && (
+                    <span className="text-xs text-[var(--warning-text)] font-medium">
                         Unsaved edits
                     </span>
                 )}

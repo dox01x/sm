@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { sanitizeInstitutionalPhone } from "@/lib/utils";
 
 export interface PublicSchoolBranding {
   name: string | null;
@@ -47,12 +48,13 @@ function mapBrandingRow(
   data: Partial<PublicSchoolBranding> | null | undefined
 ): PublicSchoolBranding {
   if (!data) return EMPTY_BRANDING;
+  const sanitizedPhone = sanitizeInstitutionalPhone(data.phone);
   return {
     name: data.name ?? null,
     logo_url: data.logo_url ?? null,
     established_year: data.established_year ?? null,
     address: data.address ?? null,
-    phone: data.phone ?? null,
+    phone: sanitizedPhone || null,
     email: data.email ?? null,
     website: data.website ?? null,
     admission_url: data.admission_url ?? null,

@@ -43,7 +43,8 @@
  * Honor Certificates, and Class Rosters.
  */
 
-import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
+import { escapeHtml, sanitizeInstitutionalPhone, sanitizeLogoUrl } from "@/lib/utils";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import {
   type SchoolInfo,
   renderFullHeader,
@@ -656,7 +657,7 @@ export interface StudentIdCardData {
 }
 
 export function renderSingleIdCardFrontHtml(student: StudentIdCardData, school: SchoolInfo | null): string {
-  const schoolName = school?.name || "Academic Institution";
+  const schoolName = school?.name || INSTITUTION_DEFAULTS.name;
   const logoUrl = getSafeMediaUrl(school?.logo_url);
   const photoUrl = getSafeMediaUrl(student.photoUrl);
   const yearStr = student.academicYear || String(new Date().getFullYear());
@@ -716,8 +717,8 @@ export function renderSingleIdCardFrontHtml(student: StudentIdCardData, school: 
 }
 
 export function renderSingleIdCardBackHtml(student: StudentIdCardData, school: SchoolInfo | null): string {
-  const schoolAddress = school?.address || "Institution Campus Address";
-  const schoolPhone = school?.phone || "";
+  const schoolAddress = school?.address || INSTITUTION_DEFAULTS.address;
+  const schoolPhone = sanitizeInstitutionalPhone(school?.phone);
   const distinctEmergencyPhone =
     student.emergencyPhone && student.emergencyPhone.trim() !== schoolPhone.trim()
       ? student.emergencyPhone
@@ -891,7 +892,7 @@ export function renderSingleStaffIdCardFrontHtml(
   school: SchoolInfo | null,
   options: StaffIdCardOptions = {}
 ): string {
-  const schoolName = school?.name || "Academic Institution";
+  const schoolName = school?.name || INSTITUTION_DEFAULTS.name;
   const logoUrl = getSafeMediaUrl(school?.logo_url);
   const photoUrl = getSafeMediaUrl(person.photoUrl);
   const empId = person.employeeId || person.id.slice(0, 8).toUpperCase();
@@ -958,8 +959,8 @@ export function renderSingleStaffIdCardBackHtml(
   school: SchoolInfo | null,
   options: StaffIdCardOptions = {}
 ): string {
-  const schoolAddress = school?.address || "Institution Campus Address";
-  const schoolPhone = school?.phone || "";
+  const schoolAddress = school?.address || INSTITUTION_DEFAULTS.address;
+  const schoolPhone = sanitizeInstitutionalPhone(school?.phone);
   const schoolWebsite = school?.website || "";
   const eiin = school?.eiin || "";
   const schoolCode = school?.school_code || "";
@@ -1563,8 +1564,8 @@ export function generateStudentRosterHtml(options: StudentRosterOptions): string
 export interface MarksheetSubjectRow {
   subjectName: string;
   subjectCode?: string | null;
-  fullMarks: number;
-  passMarks: number;
+  fullMarks: number | null;
+  passMarks: number | null;
   obtainedMarks: number;
   mctObtained?: number | null;
   mctFullMarks?: number | null;
@@ -1626,7 +1627,7 @@ export interface MarksheetPrintData {
   mctLabel?: string | null;
   semesterLabel?: string | null;
   totalObtained: number;
-  totalFullMarks: number;
+  totalFullMarks: number | null;
   percentage: number;
   gpa: number;
   overallGrade: string;
@@ -2172,7 +2173,7 @@ export interface TabulationSheetStudentRow {
     isPassed?: boolean;
   }>;
   totalObtained: number;
-  totalFullMarks: number;
+  totalFullMarks: number | null;
   percentage: number;
   gpa: number;
   overallGrade: string;

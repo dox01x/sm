@@ -37,6 +37,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatCurrency, formatTaka } from "@/lib/finance-utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import type { FinanceDashboardData } from "@/features/finance/queries";
 
 interface TrendChartProps {
@@ -181,17 +182,6 @@ export function FinanceDashboardView({ data }: Props) {
               variant="outline"
               size="sm"
             >
-              <Link href="/finance/daily-closing">
-                <Banknote className="mr-1.5 h-4 w-4 text-[var(--success)]" />
-                Daily Closing
-              </Link>
-            </Button>
-
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-            >
               <Link href="/finance/ledger?type=expense">
                 <TrendingDown className="mr-1.5 h-4 w-4 text-[var(--danger)]" />
                 Add Expense
@@ -256,19 +246,19 @@ export function FinanceDashboardView({ data }: Props) {
               <Receipt size={15} />
             </div>
             <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1">
+              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={todayStats.total}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
-              <Badge variant="outline" className="px-1.5 py-0 h-5 text-[10px] font-mono font-medium">
+            <div className="flex items-center gap-1.5 text-[11px] text-text-muted whitespace-nowrap">
+              <Badge variant="outline" className="px-1.5 py-0 h-5 text-[10px] font-mono font-medium shrink-0">
                 {todayStats.receiptsCount} {todayStats.receiptsCount === 1 ? "Receipt" : "Receipts"}
               </Badge>
-              <span>collected today</span>
+              <span className="truncate">today</span>
             </div>
           </div>
 
@@ -279,13 +269,13 @@ export function FinanceDashboardView({ data }: Props) {
               <Banknote size={15} className="text-[var(--success)]" />
             </div>
             <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1">
+              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={todayStats.cash}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-[11px] text-text-muted">
               Physical cash received ({cashPct}%)
@@ -299,13 +289,13 @@ export function FinanceDashboardView({ data }: Props) {
               <Smartphone size={15} className="text-primary" />
             </div>
             <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1">
+              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={todayStats.online}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-[11px] text-text-muted">
               Mobile Banking / Bank ({onlinePct}%)
@@ -319,13 +309,13 @@ export function FinanceDashboardView({ data }: Props) {
               <TrendingDown size={15} className="text-[var(--danger)]" />
             </div>
             <div className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] my-1 flex items-baseline gap-1">
+              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={todayStats.expense}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-[11px] text-text-muted">
               Cash vouchers paid today
@@ -341,13 +331,13 @@ export function FinanceDashboardView({ data }: Props) {
               <Wallet size={15} className="text-primary" />
             </div>
             <div className="kpi-value text-xl sm:text-2xl text-primary my-1 flex items-baseline gap-1">
+              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={todayStats.netCash}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-[11px] text-text-muted font-medium">
               Physical drawer verification
@@ -364,14 +354,13 @@ export function FinanceDashboardView({ data }: Props) {
           </h3>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-xs font-mono flex items-center gap-1">
-              <span>Tuition Collected:</span>
+              <span>Tuition Collected: BDT</span>
               <CountUp
                 to={summary?.tuition_collected || 0}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span>BDT</span>
             </Badge>
           </div>
         </div>
@@ -383,13 +372,13 @@ export function FinanceDashboardView({ data }: Props) {
               Total Income
             </span>
             <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1">
+              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={totalMonthIncome}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-xs text-text-muted">
               Tuition + Other Income
@@ -402,13 +391,13 @@ export function FinanceDashboardView({ data }: Props) {
               Total Expenses
             </span>
             <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1">
+              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={totalMonthExpense}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-xs text-text-muted">
               Bills ({formatCurrency(totalMonthExpense - (summary?.salary_paid || 0))}) + Payroll
@@ -426,13 +415,13 @@ export function FinanceDashboardView({ data }: Props) {
               }`}
             >
               {netBalance < 0 && <span className="self-baseline mr-0.5">-</span>}
+              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={Math.abs(netBalance)}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-xs text-text-muted">
               {netBalance >= 0 ? "Surplus operational cash" : "Cash flow deficit"}
@@ -455,13 +444,13 @@ export function FinanceDashboardView({ data }: Props) {
               )}
             </div>
             <div className="kpi-value text-2xl sm:text-3xl text-[var(--warning-text)] my-2 flex items-baseline gap-1">
+              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
               <CountUp
                 to={totalDue}
                 separator=","
                 digitEffect="slide"
                 duration={1.2}
               />
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
             </div>
             <p className="text-xs text-text-muted">
               Unpaid {monthName} tuition across all classes
@@ -818,9 +807,10 @@ export function FinanceDashboardView({ data }: Props) {
                     const method = (p.payment_method || "cash").toUpperCase();
                     const isCash = method === "CASH";
                     const formattedDate = p.payment_date
-                      ? new Date(p.payment_date).toLocaleDateString("en-GB", {
+                      ? formatDhakaDate(p.payment_date, {
                           day: "2-digit",
                           month: "short",
+                          year: "numeric",
                           hour: "2-digit",
                           minute: "2-digit",
                         })

@@ -24,6 +24,8 @@ export type AnimatedDropdownMenuProps = {
   contentClassName?: string;
   buttonVariant?: ButtonProps["variant"];
   buttonSize?: ButtonProps["size"];
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 /**
@@ -39,8 +41,20 @@ function AnimatedDropdownMenu({
   contentClassName,
   buttonVariant = "outline",
   buttonSize = "default",
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
 }: AnimatedDropdownMenuProps) {
-  const [open, setOpen] = React.useState(false);
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      if (controlledOpen === undefined) {
+        setInternalOpen(next);
+      }
+      controlledOnOpenChange?.(next);
+    },
+    [controlledOpen, controlledOnOpenChange]
+  );
   const resolvedAlign = align === "right" || align === "end" ? "end" : "start";
 
   return (

@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { FeeStructure, FeeType } from '@/types/finance';
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign, Printer, Copy } from "lucide-react";
+import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign, Printer, Copy, AlertTriangle } from "lucide-react";
 import { formatTaka, formatFeeLabel } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
 import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
@@ -44,7 +44,9 @@ export default function FeeStructurePage() {
   const [fees, setFees] = useState<FeeStructure[]>([]);
   const [classes, setClasses] = useState<Pick<Class, 'id' | 'name' | 'numeric_value'>[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [cloningYear, setCloningYear] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState('');
@@ -65,26 +67,44 @@ export default function FeeStructurePage() {
 
   const supabase = useMemo(() => createClient(), []);
   const canManage = userRole === 'admin' || userRole === 'super_admin';
+  const isAcademicYearValid = /^\d{4}$/.test(form.academic_year.trim());
 
   const fetchData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const { data: classData } = await supabase.from('classes').select(CLASS_COLUMNS).order('numeric_value');
+      const { data: classData, error: classError } = await supabase.from('classes').select(CLASS_COLUMNS).order('numeric_value');
       if (signal?.aborted) return;
+      if (classError) throw classError;
       if (classData) setClasses(classData);
 
+      if (!/^\d{4}$/.test(form.academic_year.trim())) {
+        setFees([]);
+        setLoading(false);
+        return;
+      }
+
       const res = await fetch(
-        `/api/finance/fee-structure?academic_year=${encodeURIComponent(form.academic_year)}`,
+        `/api/finance/fee-structure?academic_year=${encodeURIComponent(form.academic_year.trim())}`,
         { signal }
       );
-      const data: FeeStructureApiResponse = await res.json();
+      let data: FeeStructureApiResponse = {};
+      try {
+        data = (await res.json()) as FeeStructureApiResponse;
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
       if (signal?.aborted) return;
-      if (data.success && Array.isArray(data.data)) {
+      if (res.ok && data.success && Array.isArray(data.data)) {
         setFees(data.data);
+      } else {
+        throw new Error(data.error || `Failed to load fee structure (${res.status})`);
       }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      toast.error('Failed to load fee structure data.');
+      const msg = err instanceof Error ? err.message : 'Failed to load fee structure data.';
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -100,8 +120,18 @@ export default function FeeStructurePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.class_name || !form.fee_type || !form.amount || !form.academic_year) {
+    if (submitting) return;
+    if (!isAcademicYearValid) {
+      toast.error("Please enter a valid 4-digit academic year (e.g. 2026)");
+      return;
+    }
+    if (!form.class_name || !form.fee_type || !form.amount) {
       toast.error("Please fill all required fields");
+      return;
+    }
+    const parsedAmount = parseFloat(form.amount);
+    if (Number.isNaN(parsedAmount) || parsedAmount < 0) {
+      toast.error("Please enter a valid fee amount");
       return;
     }
     setSubmitting(true);
@@ -109,15 +139,20 @@ export default function FeeStructurePage() {
       const res = await fetch('/api/finance/fee-structure', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, amount: parseFloat(form.amount) })
+        body: JSON.stringify({ ...form, academic_year: form.academic_year.trim(), amount: parsedAmount })
       });
-      const data: { success?: boolean; error?: string } = await res.json();
-      if (data.success) {
+      let data: { success?: boolean; error?: string } = {};
+      try {
+        data = (await res.json()) as { success?: boolean; error?: string };
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (res.ok && data.success) {
         toast.success("Fee structure configuration saved");
         setForm(prev => ({ ...prev, amount: '', description: '', fee_type: '' }));
         void fetchData();
       } else {
-        toast.error(data.error || "Failed to add fee");
+        toast.error(data.error || `Failed to add fee (${res.status})`);
       }
     } catch {
       toast.error("An error occurred");
@@ -131,13 +166,18 @@ export default function FeeStructurePage() {
     setDeleteConfirm(prev => ({ ...prev, loading: true }));
     try {
       const res = await fetch(`/api/finance/fee-structure?id=${encodeURIComponent(deleteConfirm.id)}`, { method: 'DELETE' });
-      const data: { success?: boolean; error?: string } = await res.json();
-      if (data.success) {
+      let data: { success?: boolean; error?: string } = {};
+      try {
+        data = (await res.json()) as { success?: boolean; error?: string };
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (res.ok && data.success) {
         toast.success("Fee structure item deleted");
         setDeleteConfirm({ open: false, id: null, loading: false });
         void fetchData();
       } else {
-        toast.error(data.error || "Failed to delete fee item");
+        toast.error(data.error || `Failed to delete fee item (${res.status})`);
         setDeleteConfirm(prev => ({ ...prev, loading: false }));
       }
     } catch {
@@ -147,26 +187,36 @@ export default function FeeStructurePage() {
   };
 
   const handleSaveEdit = async (id: string) => {
-    if (!editAmount || Number.isNaN(Number(editAmount))) {
+    if (savingEdit) return;
+    const parsed = Number(editAmount);
+    if (!editAmount || Number.isNaN(parsed) || parsed < 0) {
       toast.error("Please enter a valid amount");
       return;
     }
+    setSavingEdit(true);
     try {
       const res = await fetch('/api/finance/fee-structure', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, amount: parseFloat(editAmount) })
+        body: JSON.stringify({ id, amount: parsed })
       });
-      const data: { success?: boolean; error?: string } = await res.json();
-      if (data.success) {
+      let data: { success?: boolean; error?: string } = {};
+      try {
+        data = (await res.json()) as { success?: boolean; error?: string };
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (res.ok && data.success) {
         toast.success("Fee rate updated");
         setEditingId(null);
         void fetchData();
       } else {
-        toast.error(data.error || "Failed to update fee rate");
+        toast.error(data.error || `Failed to update fee rate (${res.status})`);
       }
     } catch {
       toast.error("An error occurred");
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -200,17 +250,26 @@ export default function FeeStructurePage() {
   };
 
   const handleClonePreviousYear = async () => {
-    const curYearNum = parseInt(form.academic_year, 10);
-    if (Number.isNaN(curYearNum)) {
-      toast.error("Enter a valid target Academic Session year (e.g. 2026)");
+    if (!isAcademicYearValid) {
+      toast.error("Enter a valid 4-digit Academic Session year (e.g. 2026)");
       return;
     }
+    const curYearNum = parseInt(form.academic_year.trim(), 10);
     const prevYearStr = String(curYearNum - 1);
     setCloningYear(true);
     try {
       const res = await fetch(`/api/finance/fee-structure?academic_year=${encodeURIComponent(prevYearStr)}`);
-      const json: FeeStructureApiResponse = await res.json();
-      const prevFees = json.success && Array.isArray(json.data) ? json.data : [];
+      let json: FeeStructureApiResponse = {};
+      try {
+        json = (await res.json()) as FeeStructureApiResponse;
+      } catch {
+        json = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (!res.ok || !json.success) {
+        toast.error(json.error || `Failed to load ${prevYearStr} fee schedule (${res.status})`);
+        return;
+      }
+      const prevFees = Array.isArray(json.data) ? json.data : [];
       if (prevFees.length === 0) {
         toast.info(`No active fee items found in ${prevYearStr} to clone.`);
         return;
@@ -280,12 +339,12 @@ export default function FeeStructurePage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={loading || cloningYear}
+                disabled={loading || cloningYear || !isAcademicYearValid}
                 onClick={() => void handleClonePreviousYear()}
                 className="gap-1.5 min-h-[44px] sm:min-h-0"
               >
                 {cloningYear ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
-                Clone From {Number.isNaN(parseInt(form.academic_year, 10)) ? "Prev Year" : parseInt(form.academic_year, 10) - 1}
+                Clone From {isAcademicYearValid ? parseInt(form.academic_year.trim(), 10) - 1 : "Prev Year"}
               </Button>
             )}
             <Button
@@ -314,12 +373,22 @@ export default function FeeStructurePage() {
           <CardContent className="pt-5">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground">Academic Session</Label>
+                <Label htmlFor="fee-academic-year" className="text-xs font-semibold text-muted-foreground">Academic Session (YYYY) *</Label>
                 <Input
+                  id="fee-academic-year"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  pattern="\d{4}"
+                  placeholder="e.g. 2026"
                   value={form.academic_year}
-                  onChange={e => setForm({ ...form, academic_year: e.target.value })}
-                  className="h-11 sm:h-10 bg-background border-border text-xs"
+                  aria-invalid={form.academic_year.length > 0 && !isAcademicYearValid}
+                  onChange={e => setForm({ ...form, academic_year: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                  className="h-11 sm:h-10 bg-background border-border text-xs font-mono"
                 />
+                {!isAcademicYearValid && (
+                  <p className="text-[11px] text-[var(--danger-text)]">Enter a 4-digit year (e.g. 2026).</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground">Class *</Label>
@@ -377,7 +446,7 @@ export default function FeeStructurePage() {
                 />
               </div>
 
-              <Button type="submit" disabled={submitting} className="w-full min-h-[44px] sm:min-h-0 sm:h-10 bg-primary text-primary-foreground text-xs">
+              <Button type="submit" disabled={submitting || !isAcademicYearValid} className="w-full min-h-[44px] sm:min-h-0 sm:h-10 bg-primary text-primary-foreground text-xs">
                 {submitting ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
                 Save Fee Configuration
               </Button>
@@ -403,6 +472,17 @@ export default function FeeStructurePage() {
               {loading ? (
                 <div className="text-center py-12">
                   <Loader2 className="w-5 h-5 animate-spin mx-auto text-primary" />
+                </div>
+              ) : loadError ? (
+                <div className="text-center py-12 px-4 space-y-3">
+                  <AlertTriangle className="w-8 h-8 mx-auto text-[var(--danger-text)] opacity-80" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-foreground">Could not load fee structure</p>
+                    <p className="text-xs text-muted-foreground">{loadError}</p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void fetchData()}>
+                    Retry
+                  </Button>
                 </div>
               ) : Object.keys(grouped).length === 0 ? (
                 <div className="text-center py-12 text-xs font-medium text-muted-foreground">
@@ -444,21 +524,24 @@ export default function FeeStructurePage() {
                                     type="number"
                                     value={editAmount}
                                     onChange={e => setEditAmount(e.target.value)}
+                                    disabled={savingEdit}
                                     className="flex-1 min-h-[44px] text-sm bg-background border-border font-mono font-bold px-3 text-right"
                                     autoFocus
                                   />
                                   <Button
                                     size="icon"
                                     variant="default"
+                                    disabled={savingEdit}
                                     className="min-h-[44px] min-w-[44px] rounded-md shrink-0"
                                     onClick={() => void handleSaveEdit(f.id)}
                                     aria-label="Save rate"
                                   >
-                                    <Check size={16} strokeWidth={2} />
+                                    {savingEdit ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={2} />}
                                   </Button>
                                   <Button
                                     size="icon"
                                     variant="outline"
+                                    disabled={savingEdit}
                                     className="min-h-[44px] min-w-[44px] rounded-md text-destructive shrink-0"
                                     onClick={() => setEditingId(null)}
                                     aria-label="Cancel editing"
@@ -519,6 +602,7 @@ export default function FeeStructurePage() {
                                         type="number"
                                         value={editAmount}
                                         onChange={e => setEditAmount(e.target.value)}
+                                        disabled={savingEdit}
                                         className="w-24 h-7 text-xs bg-background border-border font-mono font-bold px-2 text-right ml-auto"
                                         autoFocus
                                       />
@@ -529,10 +613,10 @@ export default function FeeStructurePage() {
                                   <TableCell className="text-right">
                                     {isEditing ? (
                                       <div className="flex gap-1 justify-end">
-                                        <Button size="icon" variant="ghost" className="h-7 w-7 rounded-md hover:bg-muted" onClick={() => void handleSaveEdit(f.id)} aria-label="Save rate">
-                                          <Check size={13} strokeWidth={2} />
+                                        <Button size="icon" variant="ghost" disabled={savingEdit} className="h-7 w-7 rounded-md hover:bg-muted" onClick={() => void handleSaveEdit(f.id)} aria-label="Save rate">
+                                          {savingEdit ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} strokeWidth={2} />}
                                         </Button>
-                                        <Button size="icon" variant="ghost" className="h-7 w-7 rounded-md hover:bg-destructive/10 text-destructive" onClick={() => setEditingId(null)} aria-label="Cancel editing">
+                                        <Button size="icon" variant="ghost" disabled={savingEdit} className="h-7 w-7 rounded-md hover:bg-destructive/10 text-destructive" onClick={() => setEditingId(null)} aria-label="Cancel editing">
                                           <X size={13} strokeWidth={2} className="transition-colors" />
                                         </Button>
                                       </div>

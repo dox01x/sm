@@ -18,6 +18,28 @@ interface PortalResultsTabProps {
   onPrintMarksheet: (exam: PortalExam) => void;
 }
 
+function resolvePortalMarkRow(m: PortalMark, gradingRules?: GradingRule[]) {
+  const rawFull = Number(m.effective_full_marks ?? m.subjects?.full_marks);
+  const fullM = Number.isFinite(rawFull) && rawFull > 0 ? rawFull : null;
+  const rawPass = Number(m.effective_pass_marks ?? m.subjects?.pass_marks);
+  const tot = Number(m.total) || 0;
+
+  if (fullM === null) {
+    return {
+      fullM: null as number | null,
+      tot,
+      gInfo: null as ReturnType<typeof calculateSubjectGrade> | null,
+      isFailed: false,
+    };
+  }
+
+  const passM =
+    Number.isFinite(rawPass) && rawPass > 0 ? rawPass : Math.round(fullM * 0.33);
+  const gInfo = calculateSubjectGrade(tot, fullM, gradingRules);
+  const isFailed = !gInfo.isPass || tot < passM;
+  return { fullM, tot, gInfo, isFailed };
+}
+
 /**
  * Exam results viewer with >= 44px exam switcher pills, responsive subject ledger,
  * grade calculation, and official marksheet printing.
@@ -39,6 +61,14 @@ export function PortalResultsTab({
   const currentExamMarks = currentExam
     ? marks.filter((m) => m.exam_id === currentExam.id)
     : [];
+  const resolvedTotalFull = (() => {
+    const storedFull = Number(currentExamResult?.total_full_marks);
+    if (Number.isFinite(storedFull) && storedFull > 0) return storedFull;
+    return currentExamMarks.reduce((sum, m) => {
+      const fm = Number(m.effective_full_marks ?? m.subjects?.full_marks);
+      return sum + (Number.isFinite(fm) && fm > 0 ? fm : 0);
+    }, 0);
+  })();
 
   if (publishedExams.length === 0) {
     return (
@@ -118,13 +148,8 @@ export function PortalResultsTab({
                     <>
                       <span className="text-border-strong hidden md:inline">·</span>
                       <span className="hidden md:inline">
-                        {currentExamResult.total_marks} /{" "}
-                        {currentExamResult.total_full_marks ||
-                          currentExamMarks.reduce(
-                            (sum, m) => sum + (Number(m.subjects?.full_marks) || 100),
-                            0
-                          ) ||
-                          100}
+                        {currentExamResult.total_marks}
+                        {resolvedTotalFull > 0 ? ` / ${resolvedTotalFull}` : ""}
                       </span>
                     </>
                   )}
@@ -154,9 +179,10 @@ export function PortalResultsTab({
               {/* Mobile Stacked Subject Ledger (< 640px) */}
               <div className="sm:hidden divide-y divide-border">
                 {currentExamMarks.map((m, idx) => {
-                  const fullM = Number(m.subjects?.full_marks) || 100;
-                  const tot = Number(m.total) || 0;
-                  const gInfo = calculateSubjectGrade(tot, fullM, gradingRules);
+                  const { fullM, tot, gInfo, isFailed } = resolvePortalMarkRow(
+                    m,
+                    gradingRules
+                  );
                   return (
                     <div
                       key={m.id || idx}
@@ -178,16 +204,23 @@ export function PortalResultsTab({
                       </div>
                       <div className="text-right shrink-0">
                         <p className="text-[14px] font-semibold font-mono text-primary tabular-nums">
-                          {tot}{" "}
-                          <span className="text-[11px] text-text-muted font-normal">
-                            / {fullM}
-                          </span>
+                          {tot}
+                          {fullM !== null && (
+                            <span className="text-[11px] text-text-muted font-normal">
+                              {" "}
+                              / {fullM}
+                            </span>
+                          )}
                         </p>
                         <Badge
-                          variant={gInfo.grade === "F" ? "destructive" : "neutral"}
+                          variant={isFailed ? "destructive" : "neutral"}
                           className="text-[10.5px] font-mono mt-1 h-5 px-1.5"
                         >
-                          {gInfo.grade} ({gInfo.gradePoint.toFixed(2)})
+                          {!gInfo
+                            ? "—"
+                            : isFailed
+                              ? "F (0.00)"
+                              : `${gInfo.grade} (${gInfo.gradePoint.toFixed(2)})`}
                         </Badge>
                       </div>
                     </div>
@@ -214,9 +247,10 @@ export function PortalResultsTab({
                   </thead>
                   <tbody className="divide-y divide-border">
                     {currentExamMarks.map((m, idx) => {
-                      const fullM = Number(m.subjects?.full_marks) || 100;
-                      const tot = Number(m.total) || 0;
-                      const gInfo = calculateSubjectGrade(tot, fullM, gradingRules);
+                      const { fullM, tot, gInfo, isFailed } = resolvePortalMarkRow(
+                        m,
+                        gradingRules
+                      );
                       return (
                         <tr key={m.id || idx} className="hover:bg-surface-hover h-11.5">
                           <td className="py-2.5 px-4 text-center text-text-muted font-mono">
@@ -226,7 +260,7 @@ export function PortalResultsTab({
                             {m.subjects?.name || "Subject"}
                           </td>
                           <td className="py-2.5 px-4 text-center font-mono text-text-secondary tabular-nums">
-                            {fullM}
+                            {fullM ?? "—"}
                           </td>
                           <td className="py-2.5 px-4 text-center font-mono tabular-nums">
                             {m.theory ?? "—"}
@@ -242,10 +276,10 @@ export function PortalResultsTab({
                           </td>
                           <td className="py-2.5 px-4 text-center">
                             <Badge
-                              variant={gInfo.grade === "F" ? "destructive" : "neutral"}
+                              variant={isFailed ? "destructive" : "neutral"}
                               className="text-[10.5px] font-mono h-5 px-2"
                             >
-                              {gInfo.grade}
+                              {!gInfo ? "—" : isFailed ? "F" : gInfo.grade}
                             </Badge>
                           </td>
                         </tr>

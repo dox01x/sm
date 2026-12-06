@@ -36,6 +36,7 @@ export type NavItem = {
   href: string;
   exact?: boolean;
   badge?: string;
+  activePrefixes?: string[];
 };
 
 export type NavGroup = {
@@ -64,7 +65,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: ROUTE_TERMINOLOGY["/attendance"].title, icon: CalendarCheck, href: "/attendance" },
       { title: ROUTE_TERMINOLOGY["/classes"].title, icon: School, href: "/classes" },
       { title: ROUTE_TERMINOLOGY["/subjects"].title, icon: BookOpen, href: "/subjects" },
-      { title: ROUTE_TERMINOLOGY["/administration/teachers-rooms"].title, icon: Users, href: "/administration/teachers-rooms" },
+      {
+        title: ROUTE_TERMINOLOGY["/teachers"]?.title ?? ROUTE_TERMINOLOGY["/administration/teachers-rooms"].title,
+        icon: Users,
+        href: "/teachers",
+        activePrefixes: ["/teachers", "/administration/teachers-rooms"],
+      },
       { title: ROUTE_TERMINOLOGY["/administration/routine"].title, icon: CalendarDays, href: "/administration/routine" },
     ],
   },
@@ -95,7 +101,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: ROUTE_TERMINOLOGY["/finance/payroll"].title, icon: Coins, href: "/finance/payroll" },
       { title: ROUTE_TERMINOLOGY["/finance/ledger"].title, icon: TrendingUp, href: "/finance/ledger" },
       { title: ROUTE_TERMINOLOGY["/finance/daily-closing"].title, icon: Sun, href: "/finance/daily-closing" },
-      { title: "Financial Reports", icon: FileText, href: "/finance/report/monthly" },
+      {
+        title: "Financial Reports",
+        icon: FileText,
+        href: "/finance/report/monthly",
+        activePrefixes: ["/finance/report"],
+      },
     ],
   },
   {
@@ -135,9 +146,23 @@ export const NAV_GROUPS: NavGroup[] = [
 
 const ALL_NAV_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
 
-export function isActive(href: string, pathname: string | null, exact?: boolean): boolean {
+export function isActive(
+  href: string,
+  pathname: string | null,
+  exact?: boolean,
+  activePrefixes?: string[]
+): boolean {
   if (!pathname) return false;
   if (href === "/dashboard") return pathname === "/dashboard";
+  if (activePrefixes && activePrefixes.length > 0) {
+    if (
+      activePrefixes.some(
+        (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
+      )
+    ) {
+      return true;
+    }
+  }
   if (exact) return pathname === href;
   if (pathname === href) return true;
 

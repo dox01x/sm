@@ -4,6 +4,7 @@ import '@/styles/print-docs.css';
 import { TuitionReceiptData } from '@/types/finance';
 import { formatCurrency, formatTaka, amountInWords } from '@/lib/finance-utils';
 import { sanitizeLogoUrl } from '@/lib/utils';
+import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import { Scissors } from 'lucide-react';
 import {
     type SchoolInfo,
@@ -23,7 +24,11 @@ interface PrintReceiptProps {
 }
 
 export default function PrintReceipt({ data, format = 'standard', copyLabel, className = '' }: PrintReceiptProps) {
-    const school = (data.school || { name: 'Academic Institution' }) as SchoolInfo;
+    const school = (data.school || {
+        name: INSTITUTION_DEFAULTS.name,
+        address: INSTITUTION_DEFAULTS.address,
+        phone: '',
+    }) as SchoolInfo;
     const rawSafeLogo = sanitizeLogoUrl(school.logo_url);
     const safeLogoUrl = rawSafeLogo && !rawSafeLogo.startsWith('/\\') ? rawSafeLogo : null;
     const contactLine = formatInstitutionContactLine(school);
@@ -117,12 +122,12 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                             src={safeLogoUrl}
-                            alt={`${school.name || 'Institution'} logo`}
+                            alt={`${school.name || INSTITUTION_DEFAULTS.name} logo`}
                             className="h-9 w-9 object-contain mx-auto mb-1"
                         />
                     )}
                     <h2 className="text-base font-bold text-[var(--p-ink)] leading-tight">
-                        {school.name || 'Academic Institution'}
+                        {school.name || INSTITUTION_DEFAULTS.name}
                     </h2>
                     {school.address && <p className="text-[10px] text-[var(--p-ink-3)] mt-0.5">{school.address}</p>}
                     {contactLine && <p className="text-[10px] text-[var(--p-ink-3)] mt-0.5">{contactLine}</p>}
@@ -271,12 +276,12 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                             /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                                 src={safeLogoUrl}
-                                alt={`${school.name || 'Institution'} logo`}
+                                alt={`${school.name || INSTITUTION_DEFAULTS.name} logo`}
                                 className="pd-header-compact-logo absolute left-0 top-1/2 -translate-y-1/2 object-contain"
                             />
                         )}
                         <div className={`pd-header-compact-info text-center w-full ${safeLogoUrl ? 'px-14' : ''}`}>
-                            <h2>{school.name || 'Academic Institution'}</h2>
+                            <h2>{school.name || INSTITUTION_DEFAULTS.name}</h2>
                             {school.address && (
                                 <p className="pd-header-compact-address">{school.address}</p>
                             )}
@@ -304,7 +309,6 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                             <strong>CLASS:</strong> {data.student.class_name}
                             {data.student.section ? <> &nbsp;|&nbsp; <strong>SECTION:</strong> {data.student.section}</> : null}
                         </div>
-                        <div><strong>STATUS:</strong> {statusText}</div>
                     </div>
 
                     {/* Student & Academic Metadata Strip */}

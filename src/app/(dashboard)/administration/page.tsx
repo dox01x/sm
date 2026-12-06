@@ -22,7 +22,7 @@ const primaryOperations = [
 const directoryModules = [
   {
     title: "Faculty & Teachers",
-    href: "/administration/teachers-rooms",
+    href: "/teachers",
   },
   {
     title: "Administrative Staff",

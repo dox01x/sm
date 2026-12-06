@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  UserPlus,
   CalendarCheck,
   Receipt,
   PenLine,
@@ -12,15 +11,19 @@ import {
   Banknote,
   CalendarPlus,
   ArrowUpRight,
+  AlertTriangle,
+  BookOpenCheck,
+  Send,
 } from "lucide-react";
 import { isNavItemVisible, isValidRole, type UserRole } from "@/lib/rbac";
+import { getDashboardPrimaryAction } from "./dashboard-header";
 
 interface ActionItem {
   id: string;
   label: string;
   href: string;
   roles: UserRole[];
-  Icon: typeof UserPlus;
+  Icon: typeof CalendarCheck;
 }
 
 const ALL_ACTIONS: ActionItem[] = [
@@ -35,7 +38,7 @@ const ALL_ACTIONS: ActionItem[] = [
     id: "action-collect-fee",
     label: "Collect Fee",
     href: "/finance/tuition/collect",
-    roles: ["super_admin", "admin", "accountant"],
+    roles: ["super_admin", "admin"],
     Icon: Receipt,
   },
   {
@@ -53,10 +56,17 @@ const ALL_ACTIONS: ActionItem[] = [
     Icon: ClipboardList,
   },
   {
+    id: "action-publish-results",
+    label: "Publish Results",
+    href: "/results/publish",
+    roles: ["exam_controller"],
+    Icon: Send,
+  },
+  {
     id: "action-enter-marks",
     label: "Enter Marks",
     href: "/marks",
-    roles: ["exam_controller", "class_teacher"],
+    roles: ["super_admin", "admin", "exam_controller", "class_teacher"],
     Icon: PenLine,
   },
   {
@@ -64,13 +74,6 @@ const ALL_ACTIONS: ActionItem[] = [
     label: "Attendance Report",
     href: "/attendance?tab=report",
     roles: ["class_teacher"],
-    Icon: BarChart2,
-  },
-  {
-    id: "action-results-summary",
-    label: "Marksheets & Results",
-    href: "/results",
-    roles: ["exam_controller"],
     Icon: BarChart2,
   },
   {
@@ -94,14 +97,57 @@ const ALL_ACTIONS: ActionItem[] = [
     roles: ["accountant"],
     Icon: Banknote,
   },
+  {
+    id: "action-overdue-dues",
+    label: "Overdue Dues",
+    href: "/finance/tuition/overdue",
+    roles: ["accountant"],
+    Icon: AlertTriangle,
+  },
+  {
+    id: "action-income-expense",
+    label: "Income & Expense",
+    href: "/finance/ledger",
+    roles: ["accountant"],
+    Icon: BookOpenCheck,
+  },
 ];
 
-export function QuickActionsWidget({ role }: { role: string }) {
+function normalizeHrefBase(href: string): string {
+  const idx = href.indexOf("?");
+  return idx === -1 ? href : href.slice(0, idx);
+}
+
+export function QuickActionsWidget({
+  role,
+  excludeHref,
+}: {
+  role: string;
+  excludeHref?: string;
+}) {
   if (!isValidRole(role)) return null;
 
-  const visibleActions = ALL_ACTIONS.filter(
-    (a) => a.roles.includes(role) && isNavItemVisible(role, a.href)
-  ).slice(0, 4);
+  const primaryHref =
+    excludeHref ?? getDashboardPrimaryAction(role)?.href ?? null;
+  const primaryBase = primaryHref ? normalizeHrefBase(primaryHref) : null;
+
+  const seenHrefs = new Set<string>();
+  const visibleActions = ALL_ACTIONS.filter((a) => {
+    if (!a.roles.includes(role) || !isNavItemVisible(role, a.href)) {
+      return false;
+    }
+    if (
+      primaryHref &&
+      (a.href === primaryHref ||
+        (!primaryHref.includes("?") &&
+          normalizeHrefBase(a.href) === primaryBase))
+    ) {
+      return false;
+    }
+    if (seenHrefs.has(a.href)) return false;
+    seenHrefs.add(a.href);
+    return true;
+  }).slice(0, 4);
 
   if (visibleActions.length === 0) return null;
 

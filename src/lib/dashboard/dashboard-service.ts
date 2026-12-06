@@ -24,9 +24,9 @@ import {
   type PaymentRecord,
 } from "@/lib/finance/due-calculator";
 
-const SHORT_DATE_FMT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-const DATE_TIME_FMT = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-const ACTIVITY_DATE_FMT = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" });
+const SHORT_DATE_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short" });
+const DATE_TIME_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const ACTIVITY_DATE_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric" });
 
 type NameRelation =
   | { name?: string | null; numeric_value?: number | null }
@@ -1095,7 +1095,7 @@ export async function getFinanceMetrics(
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((item) => ({
       date: item.date,
-      formattedDate: new Date(`${item.date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      formattedDate: SHORT_DATE_FMT.format(new Date(`${item.date}T12:00:00+06:00`)),
       cash: item.cash,
       online: item.online,
       total: item.total,

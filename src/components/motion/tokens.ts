@@ -10,12 +10,6 @@ export const SPRING_GENTLE = {
   damping: 28,
 } as const;
 
-export const SPRING_SNAPPY = {
-  type: "spring",
-  stiffness: 420,
-  damping: 36,
-} as const;
-
 export const DURATIONS = {
   micro: 0.16,
   panel: 0.24,

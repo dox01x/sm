@@ -5,9 +5,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2, TrendingUp, TrendingDown, Filter, Wallet, Receipt, Download, Printer } from "lucide-react";
+import { Loader2, Plus, Trash2, TrendingUp, TrendingDown, Filter, Wallet, Receipt, Download, Printer, AlertTriangle } from "lucide-react";
 import { formatCurrency, formatTaka } from '@/lib/finance-utils';
-import { getDhakaDateString } from '@/lib/date-utils';
+import { getDhakaDateString, formatDhakaDate } from '@/lib/date-utils';
 import { normalizeBengaliDigits, escapeHtml } from '@/lib/utils';
 import { csvRow } from '@/lib/csv';
 import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
@@ -98,6 +98,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
   const { role: userRole, userId } = useUserRole();
   const [records, setRecords] = useState<LedgerTransactionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -118,9 +119,24 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     payment_method: 'cash',
     date: getDhakaDateString(),
   });
+  const [formErrors, setFormErrors] = useState<{
+    description?: string;
+    amount?: string;
+    date?: string;
+  }>({});
+
+  useEffect(() => {
+    setRecords([]);
+    setFormErrors({});
+    setForm((prev) => ({
+      ...prev,
+      category: defaultCategory,
+    }));
+  }, [defaultCategory, transactionType]);
 
   const fetchData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       if (dateFrom) params.set('from', dateFrom);
@@ -128,9 +144,14 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
       const query = params.toString();
       const url = query ? `${apiEndpoint}?${query}` : apiEndpoint;
       const res = await fetch(url, { signal });
-      const data: LedgerApiResponse = await res.json();
+      let data: LedgerApiResponse = {};
+      try {
+        data = (await res.json()) as LedgerApiResponse;
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
       if (signal?.aborted) return;
-      if (data.success && Array.isArray(data.data)) {
+      if (res.ok && data.success && Array.isArray(data.data)) {
         const normalized: LedgerTransactionItem[] = data.data.map((item) => ({
           id: item.id,
           category: item.category || 'other',
@@ -141,10 +162,18 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
           party: isIncome ? item.received_from : item.vendor,
         }));
         setRecords(normalized);
+      } else {
+        const msg = data.error || `Failed to load ${isIncome ? 'income' : 'expense'} records (${res.status})`;
+        setLoadError(msg);
+        setRecords([]);
+        toast.error(msg);
       }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      toast.error(`Failed to load ${isIncome ? 'income' : 'expense'} records`);
+      const msg = `Failed to load ${isIncome ? 'income' : 'expense'} records`;
+      setLoadError(msg);
+      setRecords([]);
+      toast.error(msg);
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -165,15 +194,25 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     const normalizedAmountStr = normalizeBengaliDigits(form.amount.trim());
     const parsedAmount = parseFloat(normalizedAmountStr);
 
-    if (!normalizedAmountStr || !form.description.trim()) {
-      toast.error('Amount and Description are required');
-      return;
+    const nextErrors: { description?: string; amount?: string; date?: string } = {};
+    if (!form.description.trim()) {
+      nextErrors.description = 'Description is required.';
+    }
+    if (!normalizedAmountStr) {
+      nextErrors.amount = 'Amount is required.';
+    } else if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      nextErrors.amount = 'Amount must be greater than zero.';
+    }
+    if (!form.date) {
+      nextErrors.date = 'Date is required.';
     }
 
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      toast.error('Amount must be a valid number greater than zero');
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      toast.error('Please correct the highlighted fields.');
       return;
     }
+    setFormErrors({});
 
     setSubmitting(true);
     try {
@@ -199,14 +238,19 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (data.success) {
+      let data: { success?: boolean; error?: string } = {};
+      try {
+        data = (await res.json()) as { success?: boolean; error?: string };
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (res.ok && data.success) {
         toast.success(`${isIncome ? 'Income' : 'Expense'} entry recorded`);
         setOpen(false);
         setForm((prev) => ({ ...prev, amount: '', description: '', party: '' }));
-        fetchData();
+        void fetchData();
       } else {
-        toast.error(data.error || `Failed to record ${isIncome ? 'income' : 'expense'}`);
+        toast.error(data.error || `Failed to record ${isIncome ? 'income' : 'expense'} (${res.status})`);
       }
     } catch {
       toast.error('An error occurred');
@@ -291,7 +335,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     const tableRows = records
       .map((item, idx) => {
         const amt = formatCurrency(Number(item.amount || 0), false);
-        const dateStr = item.date ? new Date(item.date).toLocaleDateString('en-GB') : '—';
+        const dateStr = item.date ? formatDhakaDate(item.date) : '—';
         return `
           <tr>
             <td class="pd-text-center" style="color: var(--p-ink-3); width: 10mm;">${idx + 1}</td>
@@ -310,7 +354,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
       ${renderDocTitle(docTitle, periodLabel)}
       ${renderMetaRow({
         leftExtra: `<span>Entries:</span> <strong>${records.length}</strong> &nbsp;•&nbsp; <span>Total ${isIncome ? 'Income' : 'Expense'}:</span> <strong>${escapeHtml(formatTaka(totalAmount))}</strong>`,
-        date: new Date().toLocaleDateString('en-GB'),
+        date: formatDhakaDate(new Date()),
       })}
       <table class="pd-table" style="margin-top: 3mm; margin-bottom: 4mm;">
         <thead>
@@ -357,7 +401,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     <div className="space-y-6">
       <PageHeader
         icon={isIncome ? TrendingUp : TrendingDown}
-        title={isIncome ? "Income Records" : "Expense Records"}
+        title={isIncome ? "Income Records" : "Expense Vouchers"}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <Button
@@ -380,7 +424,13 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
             >
               <Printer size={14} strokeWidth={1.75} /> Print
             </Button>
-            <Dialog open={open} onOpenChange={setOpen}>
+            <Dialog
+              open={open}
+              onOpenChange={(nextOpen) => {
+                setOpen(nextOpen);
+                if (!nextOpen) setFormErrors({});
+              }}
+            >
               <DialogTrigger asChild>
                 <Button size="sm" className="rounded-md gap-1.5 font-medium bg-primary text-primary-foreground h-9">
                   <Plus size={15} strokeWidth={2} /> Add {isIncome ? "Income" : "Expense"}
@@ -392,12 +442,12 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                   New {isIncome ? "Income" : "Expense"} Record
                 </DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+              <form noValidate onSubmit={handleSubmit} className="space-y-4 pt-2">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-muted-foreground">Category</Label>
+                    <Label htmlFor="ledger-category" className="text-xs font-semibold text-muted-foreground">Category</Label>
                     <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
-                      <SelectTrigger className="h-9.5 bg-background border-border text-sm font-medium">
+                      <SelectTrigger id="ledger-category" className="h-9.5 bg-background border-border text-sm font-medium">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="border-border rounded-lg">
@@ -410,48 +460,80 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-muted-foreground">Date</Label>
+                    <Label htmlFor="ledger-date" className="text-xs font-semibold text-muted-foreground">Date *</Label>
                     <Input
+                      id="ledger-date"
                       type="date"
                       value={form.date}
-                      onChange={(e) => setForm({ ...form, date: e.target.value })}
-                      className="h-9.5 bg-background border-border text-xs"
+                      aria-invalid={Boolean(formErrors.date)}
+                      className={`h-9.5 bg-background text-xs ${formErrors.date ? 'border-[var(--danger-border)] focus-visible:ring-[var(--danger)]' : 'border-border'}`}
+                      onChange={(e) => {
+                        if (formErrors.date) setFormErrors((p) => ({ ...p, date: undefined }));
+                        setForm({ ...form, date: e.target.value });
+                      }}
                     />
+                    {formErrors.date && (
+                      <p role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.date}</p>
+                    )}
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-muted-foreground">Description *</Label>
+                  <Label htmlFor="ledger-description" className="text-xs font-semibold text-muted-foreground">Description *</Label>
                   <Input
+                    id="ledger-description"
                     value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    aria-invalid={Boolean(formErrors.description)}
+                    aria-describedby={formErrors.description ? 'ledger-description-error' : undefined}
+                    onChange={(e) => {
+                      if (formErrors.description) setFormErrors((p) => ({ ...p, description: undefined }));
+                      setForm({ ...form, description: e.target.value });
+                    }}
                     placeholder={isIncome ? "Purpose or origin of funds" : "Purpose or item purchased"}
-                    className="h-9.5 bg-background border-border text-xs"
+                    className={`h-9.5 bg-background text-xs ${formErrors.description ? 'border-[var(--danger-border)] focus-visible:ring-[var(--danger)]' : 'border-border'}`}
                   />
+                  {formErrors.description && (
+                    <p id="ledger-description-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                      {formErrors.description}
+                    </p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-muted-foreground">Amount (BDT) *</Label>
+                    <Label htmlFor="ledger-amount" className="text-xs font-semibold text-muted-foreground">Amount (BDT) *</Label>
                     <Input
+                      id="ledger-amount"
                       type="number"
+                      min="1"
                       step="1"
+                      placeholder="e.g. 2500"
                       value={form.amount}
-                      onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                      className="h-9.5 bg-background border-border font-mono text-xs font-semibold"
+                      aria-invalid={Boolean(formErrors.amount)}
+                      aria-describedby={formErrors.amount ? 'ledger-amount-error' : undefined}
+                      onChange={(e) => {
+                        if (formErrors.amount) setFormErrors((p) => ({ ...p, amount: undefined }));
+                        setForm({ ...form, amount: e.target.value });
+                      }}
+                      className={`h-9.5 bg-background font-mono text-xs font-semibold ${formErrors.amount ? 'border-[var(--danger-border)] focus-visible:ring-[var(--danger)]' : 'border-border'}`}
                     />
+                    {formErrors.amount && (
+                      <p id="ledger-amount-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                        {formErrors.amount}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
+                    <Label htmlFor="ledger-method" className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
                     <Select
                       value={form.payment_method}
                       onValueChange={(v) => setForm({ ...form, payment_method: v })}
                     >
-                      <SelectTrigger className="h-9.5 bg-background border-border text-sm font-medium">
+                      <SelectTrigger id="ledger-method" className="h-9.5 bg-background border-border text-sm font-medium">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="border-border rounded-lg">
                         <SelectItem value="cash">Cash</SelectItem>
                         <SelectItem value="bank">Bank Transfer</SelectItem>
-                        <SelectItem value="mobile_banking">Mobile Banking (Mobile Banking)</SelectItem>
+                        <SelectItem value="mobile_banking">Mobile Banking</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -552,6 +634,19 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
             <div className="text-center py-12 text-muted-foreground">
               <Loader2 className="w-5 h-5 animate-spin mx-auto text-primary" />
             </div>
+          ) : loadError ? (
+            <div className="text-center py-12 px-4 space-y-3">
+              <AlertTriangle className="w-8 h-8 mx-auto text-[var(--danger-text)] opacity-80" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  Could not load {isIncome ? 'income' : 'expense'} records
+                </p>
+                <p className="text-xs text-muted-foreground">{loadError}</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={() => void fetchData()}>
+                Retry
+              </Button>
+            </div>
           ) : records.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground text-xs font-medium px-4">
               No {isIncome ? 'income' : 'expense'} records found for the selected period.
@@ -576,7 +671,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                       </div>
                       <p
                         className={`font-mono font-bold text-sm tabular-nums shrink-0 ${
-                          isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          isIncome ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
                         }`}
                       >
                         {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}
@@ -585,7 +680,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
 
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground pt-1">
                       <div className="min-w-0 truncate">
-                        <span>{new Date(item.date).toLocaleDateString('en-GB')}</span>
+                        <span>{formatDhakaDate(item.date)}</span>
                         {item.party && (
                           <span className="ml-2">• {isIncome ? 'From' : 'Payee'}: {item.party}</span>
                         )}
@@ -627,7 +722,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                     {records.map((item) => (
                       <TableRow key={item.id} className="border-border hover:bg-muted/30">
                         <TableCell className="text-xs text-muted-foreground font-medium">
-                          {new Date(item.date).toLocaleDateString('en-GB')}
+                          {formatDhakaDate(item.date)}
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className="capitalize text-[10px] font-semibold border-border text-muted-foreground shadow-none px-2 py-0">

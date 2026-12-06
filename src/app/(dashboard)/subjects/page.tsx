@@ -263,10 +263,29 @@ export default function SubjectsPage() {
             }}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>{editingSubject ? "Edit Subject" : "Create New Subject"}</DialogTitle>
+                        <DialogTitle>{editingSubject ? "Edit Subject" : "Add Subject"}</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
                         <div className="space-y-4 py-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="subject-class">Class</Label>
+                                <Select
+                                    value={selectedClass}
+                                    onValueChange={setSelectedClass}
+                                    disabled={Boolean(editingSubject)}
+                                >
+                                    <SelectTrigger id="subject-class">
+                                        <SelectValue placeholder="Choose class" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {classes.map((c) => (
+                                            <SelectItem key={c.id} value={c.id}>
+                                                {c.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="subject-name">Subject Name *</Label>
                                 <Input id="subject-name" placeholder="e.g., Mathematics, General Science" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -381,7 +400,7 @@ export default function SubjectsPage() {
                                 <Button type="button" variant="outline" disabled={saving}>Cancel</Button>
                             </DialogClose>
                             <Button type="submit" disabled={saving}>
-                                {saving ? "Saving..." : editingSubject ? "Update Subject" : "Create Subject"}
+                                {saving ? "Saving..." : editingSubject ? "Save Changes" : "Add Subject"}
                             </Button>
                         </DialogFooter>
                     </form>

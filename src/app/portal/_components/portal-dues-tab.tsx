@@ -1,13 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, CreditCard, Loader2, Printer, Receipt } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Copy, CreditCard, Loader2, Printer, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PartitionBar } from "@/components/ui/stat-card-group";
 import { formatTaka } from "@/lib/finance-utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { generateIdempotencyKey } from "@/lib/payment/idempotency";
 import type { PortalDuesSummary, PortalPayment } from "@/lib/portal/types";
 
@@ -134,7 +141,7 @@ export function PortalDuesTab({
               value={gateway}
               onChange={(e) => setGateway(e.target.value as "sslcommerz" | "bkash")}
               disabled={paying}
-              className="h-9 rounded-lg border border-[var(--danger-border)] bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none"
+              className="min-h-[44px] sm:min-h-0 h-11 sm:h-9 rounded-lg border border-[var(--danger-border)] bg-card px-2.5 text-base sm:text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="sslcommerz">Card</option>
               <option value="bkash">bKash</option>
@@ -365,12 +372,7 @@ export function PortalDuesTab({
                       {pay.receipt_number}
                     </span>
                     <span className="text-xs text-text-muted">
-                      ·{" "}
-                      {new Date(pay.payment_date).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      · {formatDhakaDate(pay.payment_date)}
                     </span>
                   </div>
                   <p className="text-[13.5px] font-semibold text-foreground">
@@ -386,22 +388,30 @@ export function PortalDuesTab({
                   <span className="font-mono font-semibold text-sm text-foreground tabular-nums mr-1">
                     {formatTaka(pay.amount_paid)}
                   </span>
-                  <Button
-                    onClick={() => onPrintReceipt(pay, "standard")}
-                    variant="outline"
-                    size="default"
-                    className="h-10 px-3.5 text-xs font-medium gap-1.5"
-                  >
-                    <Printer className="size-3.5 text-primary" /> Print Receipt
-                  </Button>
-                  <Button
-                    onClick={() => onPrintReceipt(pay, "dual")}
-                    variant="secondary"
-                    size="default"
-                    className="h-10 px-3.5 text-xs font-medium gap-1.5"
-                  >
-                    Dual Copy
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="default"
+                        className="h-10 px-3.5 text-xs font-medium gap-1.5"
+                      >
+                        <Printer className="size-3.5 text-primary" />
+                        <span>Print Receipt</span>
+                        <ChevronDown className="size-3.5 text-text-muted" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => onPrintReceipt(pay, "standard")}>
+                        <Printer className="size-4" />
+                        <span>Standard Receipt</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => onPrintReceipt(pay, "dual")}>
+                        <Copy className="size-4" />
+                        <span>Dual Copy (Student + Office)</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
             ))}

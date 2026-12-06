@@ -248,7 +248,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
         setEditingGrade(null);
         setForm({
             marks_category: cat,
-            min_marks: 80,
+            min_marks: Math.round(cat * 0.8),
             max_marks: cat,
             grade: "",
             grade_point: 5.0,
@@ -294,7 +294,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                     {/* Search */}
                     <div className="relative w-full sm:w-48">
                         <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                        <Input type="search" placeholder="Filter grade..." className="pl-8 h-10 sm:h-9 text-xs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                        <Input type="search" aria-label="Filter grades" placeholder="Filter grade..." className="pl-8 h-10 sm:h-9 text-xs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
                         />
                     </div>
                 </div>
@@ -452,7 +452,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                         className="space-y-4 py-2"
                     >
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold">Marks Category</Label>
+                            <Label htmlFor="grading-marks-category" className="text-xs font-semibold">Marks Category</Label>
                             <Select
                                 value={String(form.marks_category)}
                                 onValueChange={(v) => {
@@ -460,11 +460,12 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                     setForm({
                                         ...form,
                                         marks_category: cat,
+                                        min_marks: form.min_marks > cat ? Math.round(cat * 0.8) : form.min_marks,
                                         max_marks: form.max_marks > cat ? cat : form.max_marks,
                                     });
                                 }}
                             >
-                                <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
+                                <SelectTrigger id="grading-marks-category" className="h-9 bg-muted/40 font-medium text-xs">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -478,8 +479,8 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Min Marks</Label>
-                                <Input type="number" min={0} max={form.marks_category} value={form.min_marks} onChange={(e) => {
+                                <Label htmlFor="grading-min-marks" className="text-xs font-semibold">Min Marks</Label>
+                                <Input id="grading-min-marks" type="number" min={0} max={form.marks_category} value={form.min_marks} onChange={(e) => {
                                     setForm({ ...form, min_marks: parseFloat(e.target.value) || 0 });
                                     if (formError) setFormError("");
                                 }}
@@ -487,8 +488,8 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Max Marks</Label>
-                                <Input type="number" min={0} max={form.marks_category} value={form.max_marks} onChange={(e) => {
+                                <Label htmlFor="grading-max-marks" className="text-xs font-semibold">Max Marks</Label>
+                                <Input id="grading-max-marks" type="number" min={0} max={form.marks_category} value={form.max_marks} onChange={(e) => {
                                     setForm({ ...form, max_marks: parseFloat(e.target.value) || 0 });
                                     if (formError) setFormError("");
                                 }}
@@ -499,8 +500,8 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Letter Grade</Label>
-                                <Input placeholder="A+, A, A-, B, C, D, F" value={form.grade} onChange={(e) => {
+                                <Label htmlFor="grading-letter-grade" className="text-xs font-semibold">Letter Grade</Label>
+                                <Input id="grading-letter-grade" placeholder="A+, A, A-, B, C, D, F" value={form.grade} onChange={(e) => {
                                     setForm({ ...form, grade: e.target.value.toUpperCase() });
                                     if (formError) setFormError("");
                                 }}
@@ -508,8 +509,8 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Grade Point (0.0 - 5.0)</Label>
-                                <Input type="number" step="0.01" min={0} max={5.0} value={form.grade_point} onChange={(e) => {
+                                <Label htmlFor="grading-grade-point" className="text-xs font-semibold">Grade Point (0.0 - 5.0)</Label>
+                                <Input id="grading-grade-point" type="number" step="0.01" min={0} max={5.0} value={form.grade_point} onChange={(e) => {
                                     setForm({ ...form, grade_point: parseFloat(e.target.value) || 0 });
                                     if (formError) setFormError("");
                                 }}

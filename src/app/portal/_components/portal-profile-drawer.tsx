@@ -9,6 +9,8 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import type { PortalSchoolInfo, PortalStudent } from "@/lib/portal/types";
 
 interface PortalProfileDrawerProps {
@@ -187,16 +189,16 @@ export function PortalProfileDrawer({
 
           <div className="p-3.5 rounded-lg bg-surface-sunken border border-border space-y-1">
             <span className="font-semibold text-foreground block">
-              {schoolInfo?.name || "Academic Institution"}
+              {schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
             </span>
             <p className="text-text-secondary">
-              {schoolInfo?.address || "Main Campus Office"}
+              {schoolInfo?.address?.trim() || INSTITUTION_DEFAULTS.address}
             </p>
-            {schoolInfo?.phone && (
+            {sanitizeInstitutionalPhone(schoolInfo?.phone) && (
               <p className="text-text-secondary">
                 Helpline:{" "}
                 <strong className="text-foreground font-mono">
-                  {schoolInfo.phone}
+                  {sanitizeInstitutionalPhone(schoolInfo?.phone)}
                 </strong>
               </p>
             )}

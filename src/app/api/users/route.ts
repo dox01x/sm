@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import type { PostgrestError, User } from "@supabase/supabase-js";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isDevAuthDisabled, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import {
@@ -27,33 +26,6 @@ interface ClassTeacherAssignmentRow {
   sections?: { name: string } | null;
 }
 
-/** Helper: check caller is super_admin (dev-only bypass when AUTH_DISABLED=true) */
-async function requireSuperAdmin(): Promise<{ error: string; status: number } | AuthContext> {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    if (!isDevAuthDisabled()) {
-      return { error: "Unauthorized", status: 401 };
-    }
-    return { user: { id: "00000000-0000-0000-0000-000000000000" }, supabase, synthetic: true };
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profile?.role !== "super_admin") {
-    return { error: "Only super admin can manage users", status: 403 };
-  }
-
-  return { user, supabase };
-}
-
 /** Helper: initialize Supabase admin client with a clear 503 if server credentials are missing */
 function getAdminClient():
   | { admin: ReturnType<typeof createAdminClient> }
@@ -75,8 +47,8 @@ function getAdminClient():
  * GET /api/users — list all users with profiles
  */
 export async function GET() {
-  const check = await requireSuperAdmin();
-  if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
+  const auth = await requireRole(["super_admin"]);
+  if (auth instanceof NextResponse) return auth;
 
   const adminResult = getAdminClient();
   if ("response" in adminResult) return adminResult.response;
@@ -173,11 +145,11 @@ export async function GET() {
  * Body: { email, password, role, full_name, assignments?: [{class_id, section_id}] }
  */
 export async function POST(request: Request) {
-  const check = await requireSuperAdmin();
-  if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
+  const auth = await requireRole(["super_admin"]);
+  if (auth instanceof NextResponse) return auth;
 
   const rl = await checkDistributedRateLimit({
-    key: `users_write:user:${check.user.id}`,
+    key: `users_write:user:${auth.user.id}`,
     maxAttempts: 30,
     windowSeconds: 60,
   });
@@ -268,7 +240,7 @@ export async function POST(request: Request) {
     await (admin as unknown as { from: (t: string) => { insert: (row: unknown) => Promise<unknown> } })
       .from("security_audit_logs")
       .insert({
-        actor_id: check.user.id,
+        actor_id: auth.user.id,
         actor_role: "super_admin",
         action: "CREATE_USER",
         target_table: "profiles",
@@ -295,11 +267,11 @@ export async function POST(request: Request) {
  * Body: { user_id, role?, full_name?, assignments?: [{class_id, section_id}] }
  */
 export async function PATCH(request: Request) {
-  const check = await requireSuperAdmin();
-  if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
+  const auth = await requireRole(["super_admin"]);
+  if (auth instanceof NextResponse) return auth;
 
   const rl = await checkDistributedRateLimit({
-    key: `users_write:user:${check.user.id}`,
+    key: `users_write:user:${auth.user.id}`,
     maxAttempts: 30,
     windowSeconds: 60,
   });
@@ -325,7 +297,7 @@ export async function PATCH(request: Request) {
   const { user_id, role, full_name, assignments } = parsed.data;
 
   // Prevent modifying own role (blocks super_admin self-demotion)
-  if (user_id === check.user.id && role && role !== "super_admin") {
+  if (user_id === auth.user.id && role && role !== "super_admin") {
     return NextResponse.json({ error: "Cannot change your own role" }, { status: 400 });
   }
 
@@ -410,7 +382,7 @@ export async function PATCH(request: Request) {
     await (admin as unknown as { from: (t: string) => { insert: (row: unknown) => Promise<unknown> } })
       .from("security_audit_logs")
       .insert({
-        actor_id: check.user.id,
+        actor_id: auth.user.id,
         actor_role: "super_admin",
         action: "UPDATE_USER",
         target_table: "profiles",
@@ -429,11 +401,11 @@ export async function PATCH(request: Request) {
  * Body: { user_id }
  */
 export async function DELETE(request: Request) {
-  const check = await requireSuperAdmin();
-  if ("error" in check) return NextResponse.json({ error: check.error }, { status: check.status });
+  const auth = await requireRole(["super_admin"]);
+  if (auth instanceof NextResponse) return auth;
 
   const rl = await checkDistributedRateLimit({
-    key: `users_write:user:${check.user.id}`,
+    key: `users_write:user:${auth.user.id}`,
     maxAttempts: 30,
     windowSeconds: 60,
   });
@@ -459,7 +431,7 @@ export async function DELETE(request: Request) {
   const { user_id } = parsed.data;
 
   // Prevent self-deletion
-  if (user_id === check.user.id) {
+  if (user_id === auth.user.id) {
     return NextResponse.json({ error: "Cannot delete your own account" }, { status: 400 });
   }
 
@@ -480,7 +452,7 @@ export async function DELETE(request: Request) {
     await (admin as unknown as { from: (t: string) => { insert: (row: unknown) => Promise<unknown> } })
       .from("security_audit_logs")
       .insert({
-        actor_id: check.user.id,
+        actor_id: auth.user.id,
         actor_role: "super_admin",
         action: "DELETE_USER",
         target_table: "profiles",

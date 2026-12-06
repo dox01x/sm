@@ -504,11 +504,13 @@ export function SubjectConfigTab({
             const upserts = activeIds.map((subId) => {
                 const edit = configEdits[subId];
                 const sub = subjects.find((s) => s.id === subId);
+                const parsedFullMarks = parseInt(edit.full_marks, 10);
+                const parsedWeight = parseFloat(edit.weight_percent);
                 return {
                     exam_id: selectedExamId,
                     subject_id: subId,
-                    full_marks: parseInt(edit.full_marks, 10) || sub?.full_marks || 100,
-                    weight_percent: parseFloat(edit.weight_percent) || 100,
+                    full_marks: Number.isFinite(parsedFullMarks) ? parsedFullMarks : (sub?.full_marks ?? 0),
+                    weight_percent: Number.isFinite(parsedWeight) ? parsedWeight : 0,
                 };
             });
 
@@ -963,6 +965,7 @@ export function SubjectConfigTab({
                                                         </TableCell>
                                                         <TableCell className="p-2 text-center">
                                                             <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20 " onClick={() => handleRemoveSubject(sub.id)}
+ aria-label={`Exclude ${sub.name} from this exam`}
  title="Exclude subject from this exam"
  >
                                                                 <Trash size={14} />

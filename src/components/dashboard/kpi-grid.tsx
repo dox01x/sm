@@ -141,6 +141,7 @@ export function KpiGrid({
           <>
             <StatCardItem
               label="Fee Collection"
+              prefix="BDT"
               value={
                 <AnimatedCounter
                   to={financeMetrics.totalCollection || 0}
@@ -149,7 +150,6 @@ export function KpiGrid({
                   duration={0.6}
                 />
               }
-              unit="BDT"
               delta={
                 financeMetrics.collectionTrendPct?.text ??
                 `Today BDT ${(
@@ -169,12 +169,13 @@ export function KpiGrid({
               }
               goodDirection="up"
               sparkline={collectionSpark}
-              hint={`Cash BDT ${financeMetrics.cashCollection.toLocaleString()} · Online BDT ${financeMetrics.onlineCollection.toLocaleString()}`}
+              hint={`Cash BDT ${financeMetrics.cashCollection.toLocaleString()} · Digital BDT ${financeMetrics.onlineCollection.toLocaleString()}`}
               onClick={() => safeNav("/finance/payments")}
             />
 
             <StatCardItem
               label="Outstanding Dues"
+              prefix="BDT"
               value={
                 <AnimatedCounter
                   to={financeMetrics.totalOutstandingDue || 0}
@@ -183,7 +184,6 @@ export function KpiGrid({
                   duration={0.6}
                 />
               }
-              unit="BDT"
               delta={
                 financeMetrics.totalOutstandingDue > 0 ? "Action needed" : "Settled"
               }
@@ -212,7 +212,7 @@ export function KpiGrid({
               }
               goodDirection="neutral"
               hint="Teachers and support personnel"
-              onClick={() => safeNav("/administration/teachers-rooms")}
+              onClick={() => safeNav("/teachers")}
             />
 
             <StatCardItem

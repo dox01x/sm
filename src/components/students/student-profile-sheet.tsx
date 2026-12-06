@@ -26,6 +26,7 @@ import {
     DropdownMenu,
 } from "@/components/ui/dropdown-menu";
 import { formatTaka, isPaymentVoid } from "@/lib/finance-utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 
 type Props = {
     open: boolean;
@@ -931,16 +932,9 @@ export function StudentProfileSheet({
             scheduleItems = (schedRows || []).map((row) => {
                 const subObj = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
                 const roomObj = Array.isArray(row.rooms) ? row.rooms[0] : row.rooms;
-                const parsedDate = row.exam_date ? new Date(row.exam_date) : null;
-                const d = parsedDate
-                    ? parsedDate.toLocaleDateString("en-GB", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                    })
-                    : "TBA";
-                const day = parsedDate
-                    ? parsedDate.toLocaleDateString("en-GB", { weekday: "short" })
+                const d = row.exam_date ? formatDhakaDate(row.exam_date) : "TBA";
+                const day = row.exam_date
+                    ? formatDhakaDate(row.exam_date, { weekday: "short" })
                     : undefined;
                 const start = row.start_time ? String(row.start_time).slice(0, 5) : "";
                 const end = row.end_time ? String(row.end_time).slice(0, 5) : "";
@@ -1631,14 +1625,14 @@ export function StudentProfileSheet({
                                                             {isVoid ? (
                                                                 <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-semibold px-1.5 h-4">VOIDED</Badge>
                                                             ) : (
-                                                                <Badge className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[9px] font-semibold px-1.5 h-4">PAID</Badge>
+                                                                <Badge className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[10px] font-semibold px-1.5 h-4">PAID</Badge>
                                                             )}
                                                         </div>
                                                         <p className="text-xs text-muted-foreground font-mono mt-0.5">{f.receipt_number}</p>
                                                     </div>
                                                     <div className="text-right text-sm">
                                                         <p className="font-mono font-bold text-foreground">{formatTaka(f.amount_paid)}</p>
-                                                        <p className="text-xs text-muted-foreground mt-0.5">{f.payment_date ? new Date(f.payment_date).toLocaleDateString('en-GB') : "-"}</p>
+                                                        <p className="text-xs text-muted-foreground mt-0.5">{formatDhakaDate(f.payment_date)}</p>
                                                     </div>
                                                 </div>
                                             );

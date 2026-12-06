@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { printHtml } from "@/lib/print-utils";
 import {
     generateOfficialNoticeHtml,
 } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { formatDhakaDate } from "@/lib/date-utils";
 import type { Notice } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,10 +17,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Megaphone, Plus, Trash2 as Trash, Pencil, Printer } from "lucide-react";
+import { Megaphone, Plus, Trash2 as Trash, Pencil, Printer, Search, AlertCircle, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+
+const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
 
 const AUDIENCES = [
     { value: "all", label: "All" },
@@ -38,9 +41,13 @@ const PRIORITIES = [
 export default function NoticeBoardPage() {
     const [notices, setNotices] = useState<Notice[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [filterAudience, setFilterAudience] = useState("all");
+    const [searchQuery, setSearchQuery] = useState("");
+    const [filterPriority, setFilterPriority] = useState("all");
+    const [filterDate, setFilterDate] = useState("");
     const [deleteNoticeConfirm, setDeleteNoticeConfirm] = useState<{ open: boolean; notice: Notice | null; loading: boolean }>({
         open: false,
         notice: null,
@@ -56,15 +63,29 @@ export default function NoticeBoardPage() {
     });
 
     const loadNotices = useCallback(async () => {
+        setLoadError(null);
         try {
             const url = filterAudience !== "all"
                 ? `/api/administration/notice?audience=${filterAudience}`
                 : "/api/administration/notice";
             const res = await fetch(url);
+            if (!res.ok) {
+                let errMsg = `Failed to load notices (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                throw new Error(errMsg);
+            }
             const result = await res.json();
-            if (result.success) setNotices(result.data || []);
-        } catch {
-            toast.error("Failed to load notices");
+            if (!result.success) {
+                throw new Error(result.error || "Failed to load notices");
+            }
+            setNotices(result.data || []);
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "Failed to load notices";
+            setLoadError(msg);
+            toast.error(msg);
         } finally {
             setLoading(false);
         }
@@ -88,11 +109,23 @@ export default function NoticeBoardPage() {
 
     const handleSave = async () => {
         const nextErrors: { title?: string; content?: string } = {};
-        if (!formData.title.trim()) nextErrors.title = "Please enter a notice title.";
-        if (!formData.content.trim()) nextErrors.content = "Please write the notice content.";
+        if (!formData.title.trim()) {
+            nextErrors.title = "Please enter a notice title.";
+        } else if (BENGALI_SCRIPT_REGEX.test(formData.title)) {
+            nextErrors.title = "Notice title must be written in English only (Bengali characters are not allowed).";
+        }
+        if (!formData.content.trim()) {
+            nextErrors.content = "Please write the notice content.";
+        } else if (BENGALI_SCRIPT_REGEX.test(formData.content)) {
+            nextErrors.content = "Notice content must be written in English only (Bengali characters are not allowed).";
+        }
         if (nextErrors.title || nextErrors.content) {
             setFormErrors(nextErrors);
-            toast.error("Title and content are required");
+            toast.error(
+                BENGALI_SCRIPT_REGEX.test(formData.title) || BENGALI_SCRIPT_REGEX.test(formData.content)
+                    ? "Notices must be written strictly in English."
+                    : "Title and content are required"
+            );
             return;
         }
         setFormErrors({});
@@ -104,8 +137,17 @@ export default function NoticeBoardPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(formData),
             });
+            if (!res.ok) {
+                let errMsg = `Failed to save notice (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                toast.error(errMsg);
+                return;
+            }
             const result = await res.json();
-            if (!result.success) { toast.error(result.error); return; }
+            if (!result.success) { toast.error(result.error || "Failed to save notice"); return; }
             toast.success(formData.id ? "Notice updated" : "Notice created");
             setDialogOpen(false);
             loadNotices();
@@ -121,9 +163,19 @@ export default function NoticeBoardPage() {
         setDeleteNoticeConfirm((prev) => ({ ...prev, loading: true }));
         try {
             const res = await fetch(`/api/administration/notice?id=${deleteNoticeConfirm.notice.id}`, { method: "DELETE" });
+            if (!res.ok) {
+                let errMsg = `Failed to delete notice (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                toast.error(errMsg);
+                setDeleteNoticeConfirm((prev) => ({ ...prev, loading: false }));
+                return;
+            }
             const result = await res.json();
             if (!result.success) {
-                toast.error(result.error);
+                toast.error(result.error || "Failed to delete notice");
                 setDeleteNoticeConfirm((prev) => ({ ...prev, loading: false }));
                 return;
             }
@@ -183,6 +235,26 @@ export default function NoticeBoardPage() {
         return map[a] || "";
     };
 
+    const filteredNotices = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return notices.filter((n) => {
+            if (filterPriority !== "all" && n.priority !== filterPriority) return false;
+            if (filterDate) {
+                const noticeIso = n.created_at ? n.created_at.slice(0, 10) : "";
+                if (noticeIso !== filterDate) return false;
+            }
+            if (!q) return true;
+            return (
+                n.title.toLowerCase().includes(q) ||
+                (n.content || "").toLowerCase().includes(q)
+            );
+        });
+    }, [notices, searchQuery, filterPriority, filterDate]);
+
+    const hasActiveFilters = Boolean(
+        searchQuery.trim() || filterAudience !== "all" || filterPriority !== "all" || filterDate
+    );
+
     if (loading) {
         return (
             <div className="space-y-6">
@@ -205,11 +277,24 @@ export default function NoticeBoardPage() {
             />
 
             <div className="bg-card rounded-lg border border-border shadow-none p-3 sm:p-4">
-                <div className="flex items-center gap-3">
-                    <div className="w-full sm:w-auto">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1 mb-1.5">Audience</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                    <div className="lg:col-span-4 space-y-1.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Search</p>
+                        <div className="relative">
+                            <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <Input
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Search title or content..."
+                                aria-label="Search notices"
+                                className="h-10 sm:h-9 pl-8 text-xs"
+                            />
+                        </div>
+                    </div>
+                    <div className="lg:col-span-3 space-y-1.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Audience</p>
                         <Select value={filterAudience} onValueChange={setFilterAudience}>
-                            <SelectTrigger className="w-full sm:w-[160px] h-10 sm:h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
+                            <SelectTrigger className="w-full h-10 sm:h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
                                 <SelectValue placeholder="Filter by audience" />
                             </SelectTrigger>
                             <SelectContent>
@@ -217,30 +302,100 @@ export default function NoticeBoardPage() {
                             </SelectContent>
                         </Select>
                     </div>
+                    <div className="lg:col-span-2 space-y-1.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Priority</p>
+                        <Select value={filterPriority} onValueChange={setFilterPriority}>
+                            <SelectTrigger className="w-full h-10 sm:h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
+                                <SelectValue placeholder="All Priorities" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Priorities</SelectItem>
+                                {PRIORITIES.map((p) => (<SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="lg:col-span-2 space-y-1.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Date</p>
+                        <Input
+                            type="date"
+                            value={filterDate}
+                            onChange={(e) => setFilterDate(e.target.value)}
+                            aria-label="Filter notices by date"
+                            className="h-10 sm:h-9 text-xs"
+                        />
+                    </div>
+                    <div className="lg:col-span-1 flex justify-end">
+                        {hasActiveFilters && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-10 sm:h-9 text-xs w-full lg:w-auto"
+                                onClick={() => {
+                                    setSearchQuery("");
+                                    setFilterAudience("all");
+                                    setFilterPriority("all");
+                                    setFilterDate("");
+                                }}
+                            >
+                                Reset
+                            </Button>
+                        )}
+                    </div>
                 </div>
             </div>
 
-            {notices.length === 0 ? (
+            {loadError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+                        <span>{loadError}</span>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void loadNotices()}
+                        className="shrink-0"
+                    >
+                        <RotateCcw size={14} className="mr-1.5" />
+                        Retry
+                    </Button>
+                </div>
+            )}
+
+            {loadError && notices.length === 0 ? null : filteredNotices.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card shadow-none">
                     <div className="h-10 w-10 rounded-md bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
                         <Megaphone size={20} strokeWidth={1.8} />
                     </div>
-                    <h3 className="font-semibold text-foreground text-base mb-1">No notices published</h3>
-                    <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">Create school-wide or group-specific circulars and announcements.</p>
-                    <Button onClick={openAddDialog} className="gap-1.5 text-xs h-10 sm:h-9 rounded-md ">
-                        <Plus size={14} /> New Notice
-                    </Button>
+                    <h3 className="font-semibold text-foreground text-base mb-1">
+                        {notices.length === 0 ? "No notices published" : "No matching notices"}
+                    </h3>
+                    <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
+                        {notices.length === 0
+                            ? "Create school-wide or group-specific circulars and announcements."
+                            : "Try adjusting your search query, priority, or date filter."}
+                    </p>
+                    {notices.length === 0 && (
+                        <Button onClick={openAddDialog} className="gap-1.5 text-xs h-10 sm:h-9 rounded-md ">
+                            <Plus size={14} /> New Notice
+                        </Button>
+                    )}
                 </div>
             ) : (
                 <div className="space-y-3">
-                    {notices.map((n) => (
+                    {filteredNotices.map((n) => (
                         <Card key={n.id} className="rounded-lg border border-border shadow-none bg-card hover:border-primary/40 transition-all">
                             <CardHeader className="pb-2">
                                 <div className="flex items-start justify-between gap-3 flex-wrap">
                                     <div className="min-w-0 flex-1">
                                         <CardTitle className="text-sm font-semibold text-foreground truncate">{n.title}</CardTitle>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                                            Posted on {(() => { const _d = new Date(n.created_at); return `${_d.getDate().toString().padStart(2,'0')}/${(_d.getMonth()+1).toString().padStart(2,'0')}/${_d.getFullYear()}`; })()}
+                                            Posted on {formatDhakaDate(n.created_at)}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-wrap">

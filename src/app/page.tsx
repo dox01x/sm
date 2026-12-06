@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isDevAuthDisabled } from "@/lib/api-auth";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { getPublicNotices } from "@/lib/supabase/public-notices";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { InstitutionalGateway } from "@/components/landing/institutional-gateway";
 
 export const metadata: Metadata = {
-  title: "Institutional Portal & ERP",
+  title: { absolute: INSTITUTION_DEFAULTS.name },
 };
 
 export const dynamic = "force-dynamic";
-
-const AUTH_DISABLED =
-  process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
 
 export default async function HomePage() {
   const [branding, publicNotices] = await Promise.all([
@@ -20,7 +19,7 @@ export default async function HomePage() {
     getPublicNotices(5),
   ]);
 
-  let isStaffSignedIn = AUTH_DISABLED;
+  let isStaffSignedIn = isDevAuthDisabled();
   if (
     !isStaffSignedIn &&
     process.env.NEXT_PUBLIC_SUPABASE_URL &&

@@ -88,39 +88,40 @@ const PaymentDesktopRow = React.memo(function PaymentDesktopRow({
 
   return (
     <TableRow
-      className={`group transition-colors ${isVoid ? "opacity-60 bg-surface-sunken/50" : ""}`}
+      className={`group transition-colors ${isVoid ? "bg-surface-sunken/50" : ""}`}
     >
-      <TableCell className="font-mono font-medium text-foreground">
+      <TableCell className={`px-2.5 lg:px-3 font-mono font-medium ${isVoid ? "text-muted-foreground" : "text-foreground"}`}>
         {p.receipt_number}
       </TableCell>
-      <TableCell>
-        <div className="font-medium text-foreground group-hover:text-primary transition-colors">
+      <TableCell className="px-2.5 lg:px-3 max-w-[175px]">
+        <div className={`font-medium truncate transition-colors ${isVoid ? "text-muted-foreground" : "text-foreground group-hover:text-primary"}`}>
           {p.student_name || "N/A"}
         </div>
-        <div className="text-xs text-text-muted">
+        <div className="text-xs text-text-muted truncate">
           {p.class_name} {p.section ? `(${p.section})` : ""}{" "}
           {p.roll ? `• Roll: ${p.roll}` : ""}
         </div>
       </TableCell>
-      <TableCell className="capitalize text-text-secondary">
+      <TableCell className={`px-2.5 lg:px-3 capitalize max-w-[140px] truncate ${isVoid ? "text-muted-foreground" : "text-text-secondary"}`}>
         {p.fee_type.replace(/_/g, " ")}
       </TableCell>
-      <TableCell className="text-right font-semibold font-mono tabular-nums text-foreground">
+      <TableCell className={`px-2.5 lg:px-3 text-right font-semibold font-mono tabular-nums ${isVoid ? "text-muted-foreground line-through" : "text-foreground"}`}>
         {formatTaka(p.amount_paid)}
       </TableCell>
-      <TableCell className="capitalize text-xs text-text-muted">
+      <TableCell className="px-2.5 lg:px-3 capitalize text-xs text-text-muted">
         {p.payment_method.replace(/_/g, " ")}
       </TableCell>
-      <TableCell className="text-xs text-text-muted font-mono">
+      <TableCell className="px-2.5 lg:px-3 text-xs text-text-muted font-mono">
         {p.payment_date
           ? new Date(p.payment_date).toLocaleDateString("en-GB", {
             day: "2-digit",
             month: "short",
             year: "numeric",
+            timeZone: "Asia/Dhaka",
           })
           : "N/A"}
       </TableCell>
-      <TableCell className="text-center">
+      <TableCell className={`px-2.5 lg:px-3 text-center ${isVoid ? "opacity-75" : ""}`}>
         {isVoid ? (
           <Badge
             variant="neutral"
@@ -134,7 +135,13 @@ const PaymentDesktopRow = React.memo(function PaymentDesktopRow({
         )}
       </TableCell>
       {showActions && (
-        <TableCell className="text-right sticky right-0 z-10 bg-card group-hover:bg-muted whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+        <TableCell
+          className={`px-2.5 lg:px-3 text-right sticky right-0 z-10 whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)] ${
+            isVoid
+              ? "bg-surface-sunken group-hover:bg-surface-hover"
+              : "bg-card group-hover:bg-surface-hover"
+          }`}
+        >
           <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
             <Button
               size="xs"
@@ -330,17 +337,17 @@ export function PaymentHistoryTable({
         />
       ) : isDesktop ? (
         <Table containerClassName="shadow-none overflow-x-auto">
-          <TableHeader>
+          <TableHeader className="bg-surface-sunken">
             <TableRow>
-              <TableHead className="whitespace-nowrap">Receipt No</TableHead>
-              <TableHead className="whitespace-nowrap">Student</TableHead>
-              <TableHead className="whitespace-nowrap">Fee Category</TableHead>
-              <TableHead className="text-right whitespace-nowrap">Amount (BDT)</TableHead>
-              <TableHead className="whitespace-nowrap">Method</TableHead>
-              <TableHead className="whitespace-nowrap">Date</TableHead>
-              <TableHead className="text-center whitespace-nowrap">Status</TableHead>
+              <TableHead className="px-2.5 lg:px-3 whitespace-nowrap">Receipt No</TableHead>
+              <TableHead className="px-2.5 lg:px-3 whitespace-nowrap">Student</TableHead>
+              <TableHead className="px-2.5 lg:px-3 whitespace-nowrap">Fee Category</TableHead>
+              <TableHead className="px-2.5 lg:px-3 text-right whitespace-nowrap">Amount (BDT)</TableHead>
+              <TableHead className="px-2.5 lg:px-3 whitespace-nowrap">Method</TableHead>
+              <TableHead className="px-2.5 lg:px-3 whitespace-nowrap">Date</TableHead>
+              <TableHead className="px-2.5 lg:px-3 text-center whitespace-nowrap">Status</TableHead>
               {showActions && (
-                <TableHead className="text-right sticky right-0 z-20 bg-[var(--surface-sunken)] whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                <TableHead className="px-2.5 lg:px-3 text-right sticky right-0 z-20 bg-surface-sunken whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
                   Actions
                 </TableHead>
               )}

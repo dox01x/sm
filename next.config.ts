@@ -15,21 +15,6 @@ const nextConfig: NextConfig = {
         hostname: "*.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
-      {
-        protocol: "https",
-        hostname: "mucxebajvuqgjenzzesc.supabase.co",
-        pathname: "/storage/v1/object/public/**",
-      },
-      {
-        protocol: "https",
-        hostname: "cdn.21st.dev",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-        pathname: "/**",
-      },
     ],
   },
   experimental: {
@@ -39,8 +24,6 @@ const nextConfig: NextConfig = {
       "radix-ui",
       "@supabase/supabase-js",
       "papaparse",
-      "clsx",
-      "tailwind-merge",
       "sonner",
       "framer-motion",
     ],

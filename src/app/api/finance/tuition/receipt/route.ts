@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
+import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { getMonthName } from '@/lib/finance-utils';
 import { formatZodError, tuitionReceiptSchema } from '@/lib/schemas/api';
+import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import { ApiResponse, TuitionReceiptData } from '@/types/finance';
 
 interface StudentRelation {
@@ -60,10 +62,11 @@ export async function POST(request: Request) {
       .limit(1)
       .maybeSingle();
 
-    const schoolInfo = schoolData || {
-      name: 'School Name',
-      address: 'School Address',
-      phone: '',
+    const schoolInfo = {
+      ...(schoolData ?? {}),
+      name: schoolData?.name || INSTITUTION_DEFAULTS.name,
+      address: schoolData?.address || INSTITUTION_DEFAULTS.address,
+      phone: sanitizeInstitutionalPhone(schoolData?.phone) || INSTITUTION_DEFAULTS.phone,
     };
 
     // 4. Format Receipt Data

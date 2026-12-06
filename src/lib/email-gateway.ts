@@ -65,9 +65,11 @@ export async function sendEmail(params: EmailSendParams): Promise<EmailSendResul
   if (gateway === "none" || !apiKey) {
     if (env.NODE_ENV === "development" || env.NODE_ENV === "test") {
       const masked = maskEmailAddress(recipient);
-      console.info(
-        `[EMAIL MOCK GATEWAY] Simulated email to ${masked} | Subject: "${params.subject}"`
-      );
+      if (env.NODE_ENV === "development") {
+        console.info(
+          `[EMAIL MOCK GATEWAY] Simulated email to ${masked} | Subject: "${params.subject}"`
+        );
+      }
       return {
         success: true,
         message: `Simulated email to ${masked} (Mock Mode)`,

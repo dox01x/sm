@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { printHtmlDirectly } from '@/lib/print-utils';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,13 +11,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { SCHOOL_INFO_COLUMNS, STAFF_COLUMNS, STAFF_SALARY_CONFIG_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2, Printer, User, Wallet, CheckCircle2, Coins, Download } from "lucide-react";
+import { Loader2, Printer, User, Wallet, CheckCircle2, Download, AlertTriangle } from "lucide-react";
 import { Badge } from '@/components/ui/badge';
 import { csvRow } from '@/lib/csv';
 import { generateIdempotencyKey } from '@/lib/payment/idempotency';
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
-import { PageHeader } from '@/components/layout/page-header';
+import { INSTITUTION_DEFAULTS } from '@/config/terminology';
+import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import PrintSlip from '@/components/finance/PrintSlip';
 import { generateSalarySlipHtml } from '@/lib/finance-receipt-template';
 import type { SalarySlipData } from '@/types/finance';
@@ -96,6 +97,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   const [lastSlip, setLastSlip] = useState<SalarySlipData | null>(null);
   const [lastSalaryId, setLastSalaryId] = useState<string | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const dhakaNow = useMemo(() => getDhakaYearMonth(), []);
 
@@ -109,9 +111,9 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
 
   const supabase = useMemo(() => createClient(), []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const fetchEmployeesAndSchoolInfo = async () => {
+  const fetchInitialData = useCallback(async (isCancelled?: () => boolean) => {
+    setLoadError(null);
+    try {
       const staffQuery = isTeacher
         ? supabase.from('teachers').select('id, name, designation, phone').order('name')
         : supabase.from('staffs').select(STAFF_COLUMNS).order('name');
@@ -121,13 +123,22 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         supabase.from('school_info').select(SCHOOL_INFO_COLUMNS).maybeSingle()
       ]);
 
-      if (cancelled) return;
-      if (empRes.data) setStaffList(empRes.data as PayrollEmployee[]);
-      if (schoolRes.data) {
+      if (isCancelled?.()) return;
+      if (empRes.error) {
+        const msg = empRes.error.message || `Failed to load ${entityLabel.toLowerCase()} directory`;
+        setLoadError(msg);
+        toast.error(msg);
+      } else if (empRes.data) {
+        setStaffList(empRes.data as PayrollEmployee[]);
+      }
+
+      if (schoolRes.error) {
+        toast.error(schoolRes.error.message || 'Failed to load institution info');
+      } else if (schoolRes.data) {
         setSchoolInfo({
-          name: schoolRes.data.name,
-          address: schoolRes.data.address,
-          phone: schoolRes.data.phone,
+          name: schoolRes.data.name || INSTITUTION_DEFAULTS.name,
+          address: schoolRes.data.address || INSTITUTION_DEFAULTS.address,
+          phone: sanitizeInstitutionalPhone(schoolRes.data.phone),
           logo_url: schoolRes.data.logo_url || undefined,
           email: schoolRes.data.email || undefined,
           established_year: schoolRes.data.established_year || undefined,
@@ -135,12 +146,21 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
           principal_name: schoolRes.data.principal_name || undefined,
         });
       }
-    };
-    void fetchEmployeesAndSchoolInfo();
+    } catch (err: unknown) {
+      if (isCancelled?.()) return;
+      const msg = err instanceof Error ? err.message : `Failed to load ${entityLabel.toLowerCase()} directory`;
+      setLoadError(msg);
+      toast.error(msg);
+    }
+  }, [supabase, isTeacher, entityLabel]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchInitialData(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [supabase, isTeacher]);
+  }, [fetchInitialData]);
 
   useEffect(() => {
     let cancelled = false;
@@ -154,7 +174,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         ? STAFF_SALARY_CONFIG_COLUMNS
         : 'id,staff_id,basic_salary,allowances,deductions,effective_from,is_active,created_at';
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from(configTable)
         .select(columns)
         .eq('staff_id', form.staff_id)
@@ -162,7 +182,10 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         .maybeSingle();
 
       if (cancelled) return;
-      if (data) {
+      if (error) {
+        toast.error(error.message || 'Failed to load salary configuration');
+        setSalaryConfig(null);
+      } else if (data) {
         const raw = data as {
           id: string;
           staff_id: string;
@@ -203,11 +226,15 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
 
   const refreshPaidStatus = useMemo(
     () => async (m: number, y: number) => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from(paymentTable)
         .select('staff_id, net_salary, payment_method')
         .eq('month', m)
         .eq('year', y);
+      if (error) {
+        toast.error(error.message || 'Failed to refresh payment status');
+        return {};
+      }
       const next: Record<string, { netSalary: number; method: string }> = {};
       for (const row of (data || []) as Array<{ staff_id: string; net_salary: number | null; payment_method: string | null }>) {
         next[row.staff_id] = {
@@ -235,10 +262,15 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
     setBatchPaying(true);
     try {
       const currentPaid = await refreshPaidStatus(m, y);
-      const { data: configs } = await supabase
+      const { data: configs, error: configsError } = await supabase
         .from(configTable)
         .select('staff_id, basic_salary, allowances, deductions')
         .eq('is_active', true);
+
+      if (configsError) {
+        toast.error(configsError.message || 'Failed to load salary configurations');
+        return;
+      }
 
       const configuredIds = new Set(
         ((configs || []) as Array<{ staff_id: string }>).map(c => c.staff_id)
@@ -270,7 +302,12 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
               note: `Batch payroll (${getMonthName(m)} ${y})`,
             }),
           });
-          const json = (await res.json()) as PaySalaryApiResponse;
+          let json: PaySalaryApiResponse = {};
+          try {
+            json = (await res.json()) as PaySalaryApiResponse;
+          } catch {
+            json = { success: false };
+          }
           if (res.ok && json.success) {
             paidCount++;
           } else {
@@ -295,10 +332,15 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   const handleExportBankCsv = async () => {
     const m = parseInt(form.month, 10);
     const y = parseInt(form.year, 10);
-    const { data: configs } = await supabase
+    const { data: configs, error: configsError } = await supabase
       .from(configTable)
       .select('staff_id, basic_salary, allowances, deductions')
       .eq('is_active', true);
+
+    if (configsError) {
+      toast.error(configsError.message || 'Failed to load salary configurations');
+      return;
+    }
 
     const netByStaff = new Map<string, number>();
     for (const c of (configs || []) as Array<{ staff_id: string; basic_salary: number; allowances: unknown; deductions: unknown }>) {
@@ -374,12 +416,21 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
           note: form.note
         })
       });
-      const data: PaySalaryApiResponse = await res.json();
+      let data: PaySalaryApiResponse = {};
+      try {
+        data = (await res.json()) as PaySalaryApiResponse;
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
 
-      if (data.success && data.data) {
+      if (res.ok && data.success && data.data) {
         toast.success("Salary paid successfully.");
         const slipData: SalarySlipData = {
-          school: schoolInfo || { name: 'School Name', address: '', phone: '' },
+          school: schoolInfo || {
+            name: INSTITUTION_DEFAULTS.name,
+            address: INSTITUTION_DEFAULTS.address,
+            phone: '',
+          },
           slip_number: data.data.slip_number,
           staff: {
             name: selectedStaff?.name || entityLabel,
@@ -402,7 +453,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         setForm(prev => ({ ...prev, note: '' }));
         void refreshPaidStatus(parseInt(form.month, 10), parseInt(form.year, 10));
       } else {
-        toast.error(data.error || "Failed to pay salary");
+        toast.error(data.error || `Failed to pay salary (${res.status})`);
       }
     } catch {
       toast.error("An error occurred");
@@ -468,34 +519,58 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      <PageHeader
-        title={isTeacher ? "Teacher Salary Payment" : "Staff Salary Payment"}
-        icon={Coins}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void handleExportBankCsv()}
-              disabled={staffList.length === 0}
-              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-3 text-xs gap-1.5"
-            >
-              <Download size={14} strokeWidth={1.75} />
-              Export Bank CSV
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void handleBatchPayUnpaid()}
-              disabled={batchPaying || staffList.length === 0}
-              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md shadow-none px-3 text-xs gap-1.5"
-            >
-              {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
-              {batchPaying ? 'Processing Batch...' : 'Batch Pay Unpaid'}
-            </Button>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold tracking-tight text-foreground">
+          {isTeacher ? "Teacher Salary Payment" : "Staff Salary Payment"}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handleExportBankCsv()}
+            disabled={staffList.length === 0}
+            className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-3 text-xs gap-1.5"
+          >
+            <Download size={14} strokeWidth={1.75} />
+            Export Bank CSV
+          </Button>
+          <Button
+            type="button"
+            onClick={() => void handleBatchPayUnpaid()}
+            disabled={batchPaying || staffList.length === 0}
+            className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md shadow-none px-3 text-xs gap-1.5"
+          >
+            {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
+            {batchPaying ? 'Processing Batch...' : 'Batch Pay Unpaid'}
+          </Button>
+        </div>
+      </div>
+
+      {loadError && (
+        <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 flex items-center justify-between gap-3 text-xs text-[var(--danger-text)]">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{loadError}</span>
           </div>
-        }
-      />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void fetchInitialData();
+              const m = parseInt(form.month, 10);
+              const y = parseInt(form.year, 10);
+              if (Number.isFinite(m) && Number.isFinite(y)) {
+                void refreshPaidStatus(m, y);
+              }
+            }}
+            className="h-7 text-xs shrink-0"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7">
@@ -679,7 +754,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                         {Object.entries(salaryConfig.deductions).map(([k, v]) => (
                           <div key={k} className="flex justify-between items-center text-xs pl-2">
                             <span className="text-muted-foreground capitalize">{k}</span>
-                            <span className="font-mono text-rose-600 dark:text-rose-400 tabular-nums">-{formatTaka(Number(v))}</span>
+                            <span className="font-mono text-[var(--danger-text)] tabular-nums">-{formatTaka(Number(v))}</span>
                           </div>
                         ))}
                       </div>

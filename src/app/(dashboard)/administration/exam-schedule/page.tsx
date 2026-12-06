@@ -1,12 +1,14 @@
 // Exam Schedule — Grid layout with Shift management, instructions, print
 "use client";
 
-import { useEffect, useState, useMemo, useCallback, useRef, type MouseEvent } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { escapeHtml } from "@/lib/utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import {
     CLASS_COLUMNS,
     EXAM_COLUMNS,
@@ -20,8 +22,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CalendarCheck, Plus, Trash2 as Trash, Printer, X, CalendarPlus, AlertCircle as WarningCircle, Bold as TextB, Italic as TextItalic, Underline as TextUnderline, Type as TextT, Layers as Stack, Pencil, Copy } from "lucide-react";
+import { CalendarCheck, Plus, Trash2 as Trash, Printer, X, CalendarPlus, AlertCircle as WarningCircle, Bold as TextB, Italic as TextItalic, Underline as TextUnderline, Type as TextT, Layers as Stack, Pencil, Copy, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 
@@ -50,11 +53,8 @@ function formatDateDisplay(dateStr: string) {
     try {
         const d = new Date(dateStr + "T00:00:00");
         const day = DAY_NAMES[d.getDay()] || "";
-        const dd = d.getDate().toString().padStart(2, "0");
-        const mm = (d.getMonth() + 1).toString().padStart(2, "0");
-        const yyyy = d.getFullYear();
         return {
-            date: `${dd}/${mm}/${yyyy}`,
+            date: formatDhakaDate(dateStr),
             day,
         };
     } catch { return { date: dateStr, day: "" }; }
@@ -87,6 +87,7 @@ export default function ExamSchedulePage() {
     const [newInstruction, setNewInstruction] = useState("");
 
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [dateDialogOpen, setDateDialogOpen] = useState(false);
     const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
@@ -115,13 +116,18 @@ export default function ExamSchedulePage() {
     });
 
     // Load initial data
-    useEffect(() => {
-        (async () => {
+    const loadInitialData = useCallback(async () => {
+        setLoading(true);
+        setLoadError(null);
+        try {
             const [cRes, eRes, cachedSchool] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
                 getCachedSchoolInfo(),
             ]);
+            if (cRes.error) throw new Error(cRes.error.message || "Failed to load classes");
+            if (eRes.error) throw new Error(eRes.error.message || "Failed to load exams");
+
             const loadedExams = eRes.data || [];
             setClasses(cRes.data || []);
             setExams(loadedExams);
@@ -138,15 +144,30 @@ export default function ExamSchedulePage() {
             if (defaultExamId) {
                 setSelectedExam((prev) => prev || defaultExamId);
             }
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "Failed to load exam schedule data";
+            setLoadError(msg);
+            toast.error(msg);
+        } finally {
             setLoading(false);
-        })();
+        }
     }, [supabase]);
+
+    useEffect(() => {
+        void loadInitialData();
+    }, [loadInitialData]);
 
     // Load subjects for all classes
     useEffect(() => {
         if (classes.length === 0) return;
         (async () => {
-            const { data } = await supabase.from("subjects").select(SUBJECT_COLUMNS).order("name");
+            const { data, error } = await supabase.from("subjects").select(SUBJECT_COLUMNS).order("name");
+            if (error) {
+                const msg = error.message || "Failed to load subjects";
+                setLoadError(msg);
+                toast.error(msg);
+                return;
+            }
             if (data) {
                 const map: Record<string, Subject[]> = {};
                 for (const s of data) {
@@ -165,11 +186,17 @@ export default function ExamSchedulePage() {
     // Load schedules when exam changes
     const loadSchedules = useCallback(async () => {
         if (!selectedExam) { setSchedules([]); return; }
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from("exam_schedules")
             .select(EXAM_SCHEDULE_COLUMNS)
             .eq("exam_id", selectedExam)
             .order("exam_date");
+        if (error) {
+            const msg = error.message || "Failed to load exam schedules";
+            setLoadError(msg);
+            toast.error(msg);
+            return;
+        }
         setSchedules(data || []);
     }, [selectedExam, supabase]);
 
@@ -191,6 +218,9 @@ export default function ExamSchedulePage() {
         (async () => {
             try {
                 const res = await fetch(`/api/administration/exam-schedule/config?exam_id=${selectedExam}`);
+                if (!res.ok) {
+                    throw new Error(`Failed to load exam config (${res.status})`);
+                }
                 const result = await res.json();
 
                 if (!isCancelled && result.success && result.data) {
@@ -282,19 +312,34 @@ export default function ExamSchedulePage() {
         if (saveTimeoutRef.current) {
             clearTimeout(saveTimeoutRef.current);
         }
-        saveTimeoutRef.current = setTimeout(() => {
-            lastSyncedConfigRef.current = serialized;
-            fetch("/api/administration/exam-schedule/config", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    exam_id: selectedExam,
-                    shifts,
-                    dates: examDates,
-                    instructions,
-                    selectedShiftId,
-                }),
-            }).catch((err) => console.error("Failed to save exam config to database:", err));
+        saveTimeoutRef.current = setTimeout(async () => {
+            try {
+                const res = await fetch("/api/administration/exam-schedule/config", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        exam_id: selectedExam,
+                        shifts,
+                        dates: examDates,
+                        instructions,
+                        selectedShiftId,
+                    }),
+                });
+                if (!res.ok) {
+                    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                    toast.error(errJson.error || `Failed to save exam configuration (${res.status})`);
+                    return;
+                }
+                const result = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+                if (!result.success) {
+                    toast.error(result.error || "Failed to save exam configuration");
+                    return;
+                }
+                lastSyncedConfigRef.current = serialized;
+            } catch (err) {
+                console.error("Failed to save exam config to database:", err);
+                toast.error("Failed to save exam configuration");
+            }
         }, 400);
 
         return () => {
@@ -435,8 +480,13 @@ export default function ExamSchedulePage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(formData.id ? { ...payload, id: formData.id } : payload),
             });
+            if (!res.ok) {
+                const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                toast.error(errJson.error || `Failed to save (${res.status})`);
+                return;
+            }
             const result = await res.json();
-            if (!result.success) { toast.error(result.error); return; }
+            if (!result.success) { toast.error(result.error || "Failed to save"); return; }
             toast.success(formData.id ? "Updated" : "Added");
             setDialogOpen(false);
             loadSchedules();
@@ -594,7 +644,7 @@ export default function ExamSchedulePage() {
                     .select("class_id, subject_id, exam_date, start_time, end_time, room_id")
                     .eq("exam_id", cloneSourceExam)
                     .order("exam_date", { ascending: true }),
-                fetch(`/api/administration/exam-schedule/config?exam_id=${cloneSourceExam}`).then((r) => r.json()).catch(() => ({ success: false })),
+                fetch(`/api/administration/exam-schedule/config?exam_id=${cloneSourceExam}`).then(async (r) => (r.ok ? r.json() : { success: false })).catch(() => ({ success: false })),
             ]);
             if (schedRes.error) throw schedRes.error;
             const sourceRows = schedRes.data || [];
@@ -666,14 +716,21 @@ export default function ExamSchedulePage() {
             if (error) throw error;
             
             // Clean up dependent seat plans and duties since the shifts and dates are gone
-            await supabase.from("exam_seat_plans").delete().eq("exam_id", selectedExam);
-            await supabase.from("exam_duties").delete().eq("exam_id", selectedExam);
-            
+            const [seatRes, dutyRes] = await Promise.all([
+                supabase.from("exam_seat_plans").delete().eq("exam_id", selectedExam),
+                supabase.from("exam_duties").delete().eq("exam_id", selectedExam),
+            ]);
+            if (seatRes.error) throw seatRes.error;
+            if (dutyRes.error) throw dutyRes.error;
+
             // Delete exam config from database and local storage
             try {
-                await fetch(`/api/administration/exam-schedule/config?exam_id=${selectedExam}`, {
+                const delCfgRes = await fetch(`/api/administration/exam-schedule/config?exam_id=${selectedExam}`, {
                     method: "DELETE",
                 });
+                if (!delCfgRes.ok) {
+                    console.error("Failed to delete exam config from database:", delCfgRes.status);
+                }
             } catch (err) {
                 console.error("Failed to delete exam config from database:", err);
             }
@@ -725,6 +782,31 @@ export default function ExamSchedulePage() {
             />
 
             {/* Controls Row */}
+            {loadError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print"
+                >
+                    <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+                        <WarningCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+                        <span>Failed to load exam schedule: {loadError}</span>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            void loadInitialData();
+                            void loadSchedules();
+                        }}
+                        className="shrink-0"
+                    >
+                        <RotateCcw size={14} className="mr-1.5" />
+                        Retry
+                    </Button>
+                </div>
+            )}
+
             <div className="flex items-end gap-3 flex-wrap no-print">
                 <div className="grid gap-1.5 w-full sm:w-auto">
                     <Label className="text-xs text-muted-foreground">Exam</Label>
@@ -746,14 +828,42 @@ export default function ExamSchedulePage() {
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <Button variant="outline" size="icon" aria-label="Add shift" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={openAddShift} title="Add Shift">
-                                    <Plus size={16} strokeWidth={1.5} />
-                                </Button>
-                                {selectedShift && (
-                                    <Button variant="outline" size="icon" aria-label="Edit shift" className="h-10 w-10 sm:h-9 sm:w-9 shrink-0" onClick={() => openEditShift(selectedShift)} title="Edit Shift">
-                                        <Pencil className="h-3.5 w-3.5" />
-                                    </Button>
-                                )}
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                aria-label="Add shift"
+                                                className="h-10 sm:h-9 px-2.5 gap-1.5 shrink-0"
+                                                onClick={openAddShift}
+                                            >
+                                                <Plus size={15} strokeWidth={1.75} />
+                                                <span className="hidden md:inline text-xs">Add Shift</span>
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>Add a new exam shift</TooltipContent>
+                                    </Tooltip>
+                                    {selectedShift && (
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    aria-label="Edit shift"
+                                                    className="h-10 sm:h-9 px-2.5 gap-1.5 shrink-0"
+                                                    onClick={() => openEditShift(selectedShift)}
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                    <span className="hidden md:inline text-xs">Edit Shift</span>
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Edit selected exam shift</TooltipContent>
+                                        </Tooltip>
+                                    )}
+                                </TooltipProvider>
                             </div>
                         </div>
                         <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 h-10 sm:h-9 shrink-0">
@@ -780,7 +890,7 @@ export default function ExamSchedulePage() {
             {/* Print Header */}
             <div className="print-header">
                 <h2 style={{ fontSize: 22, fontWeight: 700, fontVariationSettings: '"GRAD" 200', margin: 0, lineHeight: 1.15 }}>
-                    {schoolInfo?.name || "Academic Institution"}
+                    {schoolInfo?.name || INSTITUTION_DEFAULTS.name}
                 </h2>
                 {schoolInfo?.address && (
                     <p style={{ fontSize: 12, margin: "4px 0 0" }}>{schoolInfo.address}</p>
@@ -871,8 +981,6 @@ export default function ExamSchedulePage() {
                                             <td
                                                 key={date}
                                                 className={`period-cell ${entries.length > 0 ? "filled" : "empty"}`}
-                                                onClick={() => { if (entries.length === 0) openCellDialog(cls.id, date); }}
-                                                style={{ cursor: "pointer" }}
                                             >
                                                 {entries.length > 0 ? (
                                                     <div className="cell-content multi-cell">
@@ -881,14 +989,14 @@ export default function ExamSchedulePage() {
                                                                 <button
                                                                     type="button"
                                                                     className="multi-entry-content text-left w-full"
-                                                                    onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(cls.id, date, entry.id); }}
+                                                                    onClick={() => openCellDialog(cls.id, date, entry.id)}
                                                                 >
                                                                     <div className="subject-name">{getName(subjectsByClass[cls.id] || [], entry.subject_id)}</div>
                                                                 </button>
                                                                 <button
                                                                     type="button"
                                                                     aria-label="Delete schedule item"
-                                                                    onClick={(e: MouseEvent) => { e.stopPropagation(); handleDeleteEntry(entry.id); }}
+                                                                    onClick={() => handleDeleteEntry(entry.id)}
                                                                     className="delete-btn no-print"
                                                                 >
                                                                     <X size={10} strokeWidth={2} className="transition-colors" />
@@ -898,7 +1006,7 @@ export default function ExamSchedulePage() {
                                                         <button
                                                             type="button"
                                                             aria-label="Add another subject"
-                                                            onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(cls.id, date); }}
+                                                            onClick={() => openCellDialog(cls.id, date)}
                                                             className="add-more-btn no-print"
                                                             title="Add another subject"
                                                         >
@@ -906,7 +1014,14 @@ export default function ExamSchedulePage() {
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <div className="empty-cell">—</div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openCellDialog(cls.id, date)}
+                                                        aria-label={`Schedule exam for ${cls.name} on ${formatDateDisplay(date).date}`}
+                                                        className="empty-cell-btn"
+                                                    >
+                                                        —
+                                                    </button>
                                                 )}
                                             </td>
                                         );
@@ -1137,8 +1252,8 @@ export default function ExamSchedulePage() {
                     </DialogHeader>
                     <div className="grid gap-4 py-2">
                         <div className="flex gap-2">
-                            <Input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="flex-1" />
-                            <Button size="sm" onClick={addDate} className="gap-1"><Plus size={12} strokeWidth={1.5} className=".5 .5" /> Add</Button>
+                            <Input type="date" aria-label="New exam date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="flex-1" />
+                            <Button size="sm" onClick={addDate} className="gap-1"><Plus size={12} strokeWidth={1.5} /> Add</Button>
                         </div>
                         {examDates.length > 0 ? (
                             <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
@@ -1150,7 +1265,7 @@ export default function ExamSchedulePage() {
                                                 <span className="font-medium">{formatted}</span>
                                                 <span className="text-muted-foreground ml-2">({day})</span>
                                             </div>
-                                            <Button size="icon" variant="ghost" className="h-10 w-10 sm:h-7 sm:w-7 hover:text-destructive hover:bg-destructive/10" onClick={() => removeDate(date)}>
+                                            <Button size="icon" variant="ghost" aria-label={`Remove exam date ${formatted}`} className="h-10 w-10 sm:h-7 sm:w-7 hover:text-destructive hover:bg-destructive/10" onClick={() => removeDate(date)}>
                                                 <Trash size={12} strokeWidth={1.5} />
                                             </Button>
                                         </div>
@@ -1225,7 +1340,27 @@ export default function ExamSchedulePage() {
                 .period-cell.filled:hover { background: var(--muted); }
                 .cell-content { position: relative; }
                 .subject-name { font-weight: 450; font-size: 12px; line-height: 1.3; color: var(--foreground); }
-                .empty-cell { color: var(--text-muted); opacity: 0.3; font-size: 14px; }
+                .empty-cell-btn {
+                    width: 100%;
+                    min-height: 44px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    background: transparent;
+                    border: none;
+                    border-radius: 4px;
+                    cursor: pointer;
+                    color: var(--text-muted);
+                    opacity: 0.45;
+                    font-size: 14px;
+                    transition: opacity 0.15s ease;
+                }
+                .empty-cell-btn:hover,
+                .empty-cell-btn:focus-visible {
+                    opacity: 0.9;
+                    outline: 2px solid var(--ring);
+                    outline-offset: -2px;
+                }
 
                 /* Multi-subject cell */
                 .multi-cell {

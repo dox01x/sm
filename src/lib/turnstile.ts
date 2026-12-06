@@ -24,12 +24,6 @@ export interface TurnstileVerifyResult {
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const SITEVERIFY_TIMEOUT_MS = 10_000;
 
-export function isTurnstileServerEnabled(): boolean {
-  const secret = (process.env.TURNSTILE_SECRET || "").trim();
-  const required = process.env.TURNSTILE_REQUIRED === "true";
-  return secret.length > 0 || required;
-}
-
 function getExpectedHostnames(): Set<string> {
   return new Set(
     (process.env.TURNSTILE_HOSTNAMES || "")

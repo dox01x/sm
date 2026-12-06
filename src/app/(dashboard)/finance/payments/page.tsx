@@ -11,6 +11,8 @@ import {
 } from "@/components/finance/PaymentHistoryTable";
 import PrintReceipt from "@/components/finance/PrintReceipt";
 import { createClient } from "@/lib/supabase/client";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import { formatTaka, getMonthName, roundCurrency } from "@/lib/finance-utils";
 import {
   type ReceiptFormat,
@@ -190,6 +192,7 @@ export default function PaymentsPage() {
   const supabase = useMemo(() => createClient(), []);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [payments, setPayments] = useState<PaymentHistoryItem[]>([]);
   const [unsettledOrders, setUnsettledOrders] = useState<UnsettledOrderRow[]>([]);
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
@@ -226,6 +229,7 @@ export default function PaymentsPage() {
     async (targetPage: number) => {
       try {
         setLoading(true);
+        setLoadError(null);
         const from = (targetPage - 1) * PAGE_SIZE;
         const to = from + PAGE_SIZE - 1;
 
@@ -255,6 +259,12 @@ export default function PaymentsPage() {
             .maybeSingle(),
           fetchPaymentStats(supabase).catch(() => null),
         ]);
+
+        if (paymentsRes.error) throw paymentsRes.error;
+        if (ordersRes.error) throw ordersRes.error;
+        if (schoolRes.error) {
+          toast.error(schoolRes.error.message || "Failed to load institution metadata.");
+        }
 
         const rawPayments = (paymentsRes.data ?? []) as unknown as RawTuitionPaymentRow[];
         const formattedPayments: PaymentHistoryItem[] = rawPayments.map((p) => ({
@@ -286,9 +296,9 @@ export default function PaymentsPage() {
 
         if (schoolRes.data) {
           setSchoolInfo({
-            name: schoolRes.data.name || "School Name",
-            address: schoolRes.data.address || "",
-            phone: schoolRes.data.phone || "",
+            name: schoolRes.data.name || INSTITUTION_DEFAULTS.name,
+            address: schoolRes.data.address || INSTITUTION_DEFAULTS.address,
+            phone: sanitizeInstitutionalPhone(schoolRes.data.phone),
             email: schoolRes.data.email || undefined,
             established_year: schoolRes.data.established_year || undefined,
             logo_url: schoolRes.data.logo_url || undefined,
@@ -320,7 +330,10 @@ export default function PaymentsPage() {
         });
       } catch (err: unknown) {
         console.error("Error loading payments:", err);
-        toast.error("Failed to load payment records.");
+        const msg =
+          err instanceof Error ? err.message : "Failed to load payment records.";
+        setLoadError(msg);
+        toast.error(msg);
       } finally {
         setLoading(false);
       }
@@ -338,9 +351,9 @@ export default function PaymentsPage() {
       const isVoid = p.status === "void" || p.status === "refunded";
       const receiptData: TuitionReceiptData = {
         school: schoolInfo || {
-          name: "School Name",
-          address: "Address",
-          phone: "Phone",
+          name: INSTITUTION_DEFAULTS.name,
+          address: INSTITUTION_DEFAULTS.address,
+          phone: "",
         },
         receipt_number: p.receipt_number,
         student: {
@@ -415,15 +428,20 @@ export default function PaymentsPage() {
           reason: voidReason.trim(),
         }),
       });
-      const result = (await res.json()) as { success?: boolean; error?: string };
+      let result: { success?: boolean; error?: string } = {};
+      try {
+        result = (await res.json()) as { success?: boolean; error?: string };
+      } catch {
+        result = { success: false, error: `Server returned status ${res.status}` };
+      }
 
-      if (result.success) {
+      if (res.ok && result.success) {
         toast.success("Payment voided successfully.");
         setVoidDialogOpen(false);
         setPaymentToVoid(null);
         void loadData(page);
       } else {
-        toast.error(result.error || "Failed to void payment.");
+        toast.error(result.error || `Failed to void payment (${res.status}).`);
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Network error occurred.");
@@ -441,17 +459,26 @@ export default function PaymentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ older_than_minutes: 0 }),
       });
-      const result = (await res.json()) as {
+      let result: {
         success?: boolean;
         message?: string;
         error?: string;
-      };
+      } = {};
+      try {
+        result = (await res.json()) as {
+          success?: boolean;
+          message?: string;
+          error?: string;
+        };
+      } catch {
+        result = { success: false, error: `Server returned status ${res.status}` };
+      }
 
-      if (result.success) {
+      if (res.ok && result.success) {
         toast.success(result.message || "Reconciliation completed successfully.");
         void loadData(page);
       } else {
-        toast.error(result.error || "Reconciliation failed.");
+        toast.error(result.error || `Reconciliation failed (${res.status}).`);
       }
     } catch (err: unknown) {
       toast.error(
@@ -610,6 +637,24 @@ export default function PaymentsPage() {
         <CardContent className="p-5 pt-0 space-y-4">
           {loading ? (
             <TableSkeleton rows={6} columns={5} />
+          ) : loadError ? (
+            <div className="py-12 px-4 text-center space-y-3">
+              <AlertCircle className="w-8 h-8 mx-auto text-[var(--danger-text)] opacity-80" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  Could not load payment records
+                </p>
+                <p className="text-xs text-muted-foreground">{loadError}</p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void loadData(page)}
+              >
+                Retry
+              </Button>
+            </div>
           ) : (
             <>
               <PaymentHistoryTable

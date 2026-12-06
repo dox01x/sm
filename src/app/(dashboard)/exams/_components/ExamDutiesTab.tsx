@@ -1863,12 +1863,17 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                     return (
                                                         <TableRow 
                                                             key={t.id}
-                                                            onClick={() => setSelectedTeacherForModal(t)}
-                                                            className="cursor-pointer hover:bg-muted/50 transition-colors group"
-                                                            title="Click to view detailed duty schedule"
+                                                            className="hover:bg-muted/50 transition-colors group"
                                                         >
-                                                            <TableCell className="text-xs font-medium group-hover:text-primary transition-colors">
-                                                                {t.name}
+                                                            <TableCell className="text-xs font-medium">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setSelectedTeacherForModal(t)}
+                                                                    className="w-full text-left font-medium text-foreground group-hover:text-primary hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                                                                    title="View detailed duty schedule"
+                                                                >
+                                                                    {t.name}
+                                                                </button>
                                                             </TableCell>
                                                             <TableCell className="text-center font-mono text-xs font-semibold">
                                                                 {count}

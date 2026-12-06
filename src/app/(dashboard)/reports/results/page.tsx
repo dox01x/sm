@@ -261,7 +261,7 @@ export default function ResultsReportsPage() {
   const [computingLongitudinal, setComputingLongitudinal] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useUrlTab(
-    ["subjects", "students", "distribution", "radar", "benchmark", "component", "merit", "longitudinal"] as const,
+    ["subjects", "students", "distribution", "radar", "benchmark", "component", "merit", "growth"] as const,
     "subjects"
   );
   const [subjectSearchQuery, setSubjectSearchQuery] = useState("");
@@ -1700,7 +1700,7 @@ export default function ResultsReportsPage() {
       <div className="bg-card rounded-lg border border-border p-4 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="space-y-1.5">
-            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+            <Label htmlFor="results-report-class" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
               Class
             </Label>
             <Select
@@ -1717,7 +1717,7 @@ export default function ResultsReportsPage() {
                 setLongitudinalGrowth(null);
               }}
             >
-              <SelectTrigger className="w-full text-sm font-medium">
+              <SelectTrigger id="results-report-class" className="w-full text-sm font-medium">
                 <SelectValue placeholder="Select Class" />
               </SelectTrigger>
               <SelectContent>
@@ -1731,7 +1731,7 @@ export default function ResultsReportsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+            <Label htmlFor="results-report-section" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
               Section
             </Label>
             <Select
@@ -1749,7 +1749,7 @@ export default function ResultsReportsPage() {
               }}
               disabled={!selectedClass}
             >
-              <SelectTrigger className="w-full text-sm font-medium">
+              <SelectTrigger id="results-report-section" className="w-full text-sm font-medium">
                 <SelectValue placeholder="All Sections" />
               </SelectTrigger>
               <SelectContent>
@@ -1764,7 +1764,7 @@ export default function ResultsReportsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+            <Label htmlFor="results-report-exam" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
               Examination
             </Label>
             <Select
@@ -1781,7 +1781,7 @@ export default function ResultsReportsPage() {
                 setLongitudinalGrowth(null);
               }}
             >
-              <SelectTrigger className="w-full text-sm font-medium">
+              <SelectTrigger id="results-report-exam" className="w-full text-sm font-medium">
                 <SelectValue placeholder="Select Exam" />
               </SelectTrigger>
               <SelectContent>
@@ -1795,8 +1795,8 @@ export default function ResultsReportsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
-              Academic Year
+            <Label htmlFor="results-report-session" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+              Session
             </Label>
             <Select
               value={selectedAcademicYear}
@@ -1812,7 +1812,7 @@ export default function ResultsReportsPage() {
                 setLongitudinalGrowth(null);
               }}
             >
-              <SelectTrigger className="w-full text-sm font-medium">
+              <SelectTrigger id="results-report-session" className="w-full text-sm font-medium">
                 <SelectValue placeholder="Select Year" />
               </SelectTrigger>
               <SelectContent>
@@ -1864,6 +1864,21 @@ export default function ResultsReportsPage() {
             <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
           </div>
           <div className="h-64 bg-muted/60 rounded-lg animate-pulse" />
+        </div>
+      )}
+
+      {/* Empty Result State after Analyze */}
+      {analyzed && !analyzing && !classOverview && (
+        <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card/50 space-y-2">
+          <div className="w-10 h-10 rounded-lg bg-muted text-muted-foreground border border-border flex items-center justify-center mx-auto">
+            <BarChart2 className="w-5 h-5" />
+          </div>
+          <h3 className="font-semibold text-base text-foreground">
+            No Examination Marks Recorded
+          </h3>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+            No marks or students were found for this class, exam, and session combination.
+          </p>
         </div>
       )}
 
@@ -2020,7 +2035,7 @@ export default function ResultsReportsPage() {
                       <div className="w-full sm:w-64">
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                          <Input placeholder="Search subject..." value={subjectSearchQuery} onChange={(e) => setSubjectSearchQuery(e.target.value)}
+                          <Input aria-label="Search subjects" placeholder="Search subject..." value={subjectSearchQuery} onChange={(e) => setSubjectSearchQuery(e.target.value)}
                             className="pl-8 h-8 text-xs bg-background"
                           />
                         </div>
@@ -2223,7 +2238,7 @@ export default function ResultsReportsPage() {
                       <div className="w-full sm:w-56">
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                          <Input placeholder="Search roll, name, subject..." value={studentSearchQuery} onChange={(e) => setStudentSearchQuery(e.target.value)}
+                          <Input aria-label="Search students by roll, name, or subject" placeholder="Search roll, name, subject..." value={studentSearchQuery} onChange={(e) => setStudentSearchQuery(e.target.value)}
                             className="pl-8 h-8 text-xs bg-background"
                           />
                         </div>
@@ -2315,6 +2330,7 @@ export default function ResultsReportsPage() {
                                   href={`/students/${st.studentId}`}
                                   className="font-semibold text-foreground text-xs sm:text-sm hover:text-primary transition-colors"
                                   target="_blank"
+                                  rel="noopener noreferrer"
                                 >
                                   {st.name}
                                 </Link>
@@ -2529,8 +2545,8 @@ export default function ResultsReportsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="mt-4 border rounded-lg overflow-hidden border-border">
-            <Table>
+          <div className="mt-4 border rounded-lg overflow-x-auto border-border">
+            <Table className="min-w-[560px]">
               <TableHeader className="bg-muted/40">
                 <TableRow>
                   <TableHead className="w-16 font-mono text-center">Roll</TableHead>
@@ -2563,6 +2579,7 @@ export default function ResultsReportsPage() {
                         href={`/students/${st.id}`}
                         className="text-primary hover:opacity-80 transition-opacity"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >
                         {st.name}
                       </Link>

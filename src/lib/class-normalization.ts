@@ -169,3 +169,24 @@ export function compareStudentRoll(aRoll: string | null | undefined, bRoll: stri
   }
   return aStr.localeCompare(bStr, undefined, { numeric: true, sensitivity: "base" });
 }
+
+/**
+ * Suggests the next sequential grade level (numeric_value) for a new class,
+ * ignoring sentinel classes such as "Examinee" (numeric_value >= 99 or 999).
+ */
+export function suggestNextGradeLevel(
+  classes: Array<{ name: string; numeric_value?: number | null }>
+): number {
+  let maxGrade = 0;
+  for (const cls of classes) {
+    const trimmed = (cls.name ?? "").trim().toLowerCase();
+    const nv = typeof cls.numeric_value === "number" ? cls.numeric_value : Number.NaN;
+    if (trimmed === "examinee" || (Number.isFinite(nv) && nv >= 99)) {
+      continue;
+    }
+    if (Number.isFinite(nv) && nv > maxGrade) {
+      maxGrade = nv;
+    }
+  }
+  return maxGrade + 1;
+}

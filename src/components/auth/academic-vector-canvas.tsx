@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 export interface AcademicVectorCanvasProps {
   variant?: "full" | "compact";
+  audience?: "staff" | "portal";
   institutionName?: string;
   institutionLogoUrl?: string | null;
   establishedYear?: string | null;
@@ -61,6 +62,7 @@ function CrestMark({
  */
 export function AcademicVectorCanvas({
   variant = "full",
+  audience = "staff",
   institutionName = INSTITUTION_DEFAULTS.name,
   institutionLogoUrl,
   establishedYear,
@@ -68,7 +70,15 @@ export function AcademicVectorCanvas({
   className,
 }: AcademicVectorCanvasProps) {
   const resolvedMotto =
-    motto?.trim() || "Official administration and guardian access portal";
+    motto?.trim() ||
+    (audience === "portal"
+      ? "Official student and guardian access portal"
+      : "Official staff administration portal");
+
+  const resolvedDescription =
+    audience === "portal"
+      ? "Students and registered guardians can view daily attendance, published marksheets, fee receipts, and official institutional notices."
+      : "Authorized staff can access daily attendance registers, examination marksheets, fee receipts, and institutional administration.";
 
   const formattedEstablishedYear = React.useMemo(() => {
     const trimmed = establishedYear?.trim();
@@ -147,11 +157,11 @@ export function AcademicVectorCanvas({
 
       <div className="my-auto py-12 max-w-md space-y-6">
         <div className="space-y-2">
-          <h2 className="text-2xl font-semibold tracking-[-0.02em] leading-snug text-foreground">
+          <h2 className="text-2xl font-semibold tracking-[-0.02em] leading-snug text-foreground text-balance">
             {resolvedMotto}
           </h2>
           <p className="text-[14px] text-text-secondary leading-relaxed">
-            Authorized staff and parents can access daily attendance registers, examination marksheets, fee receipts, and official institutional notices.
+            {resolvedDescription}
           </p>
         </div>
 

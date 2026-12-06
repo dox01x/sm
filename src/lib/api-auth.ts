@@ -111,7 +111,7 @@ export async function requireAuth(): Promise<AuthContext | NextResponse> {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     return {
-      user: { id: "00000000-0000-0000-0000-000000000000", email: "admin@school.local" },
+      user: { id: "00000000-0000-0000-0000-000000000000" },
       supabase,
       synthetic: true,
     };
@@ -147,9 +147,9 @@ export async function requireRole(
     // profile table query error
   }
 
-  // Dev-only convenience: when auth is fully disabled, treat as admin.
+  // Dev-only convenience: when auth is fully disabled, match SSR super_admin context.
   if (!role && auth.synthetic && isDevAuthDisabled()) {
-    role = "admin";
+    role = "super_admin";
   }
 
   if (!role) {

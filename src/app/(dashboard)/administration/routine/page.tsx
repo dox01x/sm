@@ -1,8 +1,9 @@
 // Class Routine Dashboard — table grid, click-to-edit, print with school info
 "use client";
 
-import { useEffect, useState, useMemo, useCallback, useRef, type MouseEvent } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { createClient } from "@/lib/supabase/client";
 import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
@@ -32,7 +33,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { CalendarCheck, Trash2 as Trash, AlertCircle as WarningCircle, Printer, Users, LayoutGrid as GridFour, AlertTriangle as Warning, Plus, Copy, Settings } from "lucide-react";
+import { CalendarCheck, Trash2 as Trash, AlertCircle as WarningCircle, Printer, Users, LayoutGrid as GridFour, AlertTriangle as Warning, Plus, Copy, Settings, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 
@@ -95,6 +96,7 @@ export default function RoutinePage() {
         return sunBased + 1; // Sun->1..Thu->5
     });
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [conflictWarnings, setConflictWarnings] = useState<string[]>([]);
@@ -130,26 +132,50 @@ export default function RoutinePage() {
     const deepLinkSectionRef = useRef<string | null>(null);
 
     // Load initial data
-    useEffect(() => {
-        (async () => {
+    const loadInitialData = useCallback(async () => {
+        setLoading(true);
+        setLoadError(null);
+        try {
             const [cRes, tRes, rRes, settingsRes, cachedSchool, secRes, subRes] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("teachers").select(TEACHER_COLUMNS).order("name"),
                 supabase.from("rooms").select(ROOM_COLUMNS).order("name"),
-                fetch("/api/administration/routine/settings").then((r) => r.json()),
+                fetch("/api/administration/routine/settings").then(async (r) => {
+                    if (!r.ok) {
+                        const errJson = (await r.json().catch(() => ({}))) as { error?: string };
+                        throw new Error(errJson.error || `Failed to load routine settings (${r.status})`);
+                    }
+                    return r.json();
+                }),
                 getCachedSchoolInfo(),
                 supabase.from("sections").select(SECTION_COLUMNS),
                 supabase.from("subjects").select(SUBJECT_COLUMNS),
             ]);
+
+            if (cRes.error) throw new Error(cRes.error.message || "Failed to load classes");
+            if (tRes.error) throw new Error(tRes.error.message || "Failed to load teachers");
+            if (rRes.error) throw new Error(rRes.error.message || "Failed to load rooms");
+            if (secRes.error) throw new Error(secRes.error.message || "Failed to load sections");
+            if (subRes.error) throw new Error(subRes.error.message || "Failed to load subjects");
+
             const loadedClasses = cRes.data || [];
             const loadedTeachers = tRes.data || [];
+            const loadedAllSections = (secRes.data || []).sort((a, b) => a.name.localeCompare(b.name));
             setClasses(loadedClasses);
             setTeachers(loadedTeachers);
             setRooms(rRes.data || []);
             if (settingsRes.success && settingsRes.data) setSettings(settingsRes.data);
             if (cachedSchool) setSchoolInfo(cachedSchool);
-            setAllSections(secRes.data || []);
+            setAllSections(loadedAllSections);
             setAllSubjects(subRes.data || []);
+
+            const classIdsWithSections = new Set(loadedAllSections.map((s) => s.class_id));
+            const firstPopulatedClass =
+                loadedClasses.find((c) => classIdsWithSections.has(c.id)) ?? loadedClasses[0];
+
+            let targetClassId = firstPopulatedClass?.id ?? "";
+            let targetSectionId = "";
+            let targetTeacherId = loadedTeachers[0]?.id ?? "";
 
             if (typeof window !== "undefined") {
                 const sp = new URLSearchParams(window.location.search);
@@ -160,42 +186,71 @@ export default function RoutinePage() {
                 if (paramMode === "teacher") {
                     setViewMode("teacher");
                 }
+                if (paramClassId && loadedClasses.some((c) => c.id === paramClassId)) {
+                    targetClassId = paramClassId;
+                }
                 if (paramSectionId) {
                     deepLinkSectionRef.current = paramSectionId;
+                    targetSectionId = paramSectionId;
                 }
-                const targetClassId =
-                    paramClassId && loadedClasses.some((c) => c.id === paramClassId)
-                        ? paramClassId
-                        : (loadedClasses[0]?.id ?? "");
-                if (targetClassId) {
-                    setSelectedClass((prev) => prev || targetClassId);
+                if (paramTeacherId && loadedTeachers.some((t) => t.id === paramTeacherId)) {
+                    targetTeacherId = paramTeacherId;
                 }
-                const targetTeacherId =
-                    paramTeacherId && loadedTeachers.some((t) => t.id === paramTeacherId)
-                        ? paramTeacherId
-                        : (loadedTeachers[0]?.id ?? "");
-                if (targetTeacherId) {
-                    setSelectedTeacher((prev) => prev || targetTeacherId);
-                }
-            } else {
-                if (loadedClasses[0]?.id) setSelectedClass((prev) => prev || loadedClasses[0].id);
-                if (loadedTeachers[0]?.id) setSelectedTeacher((prev) => prev || loadedTeachers[0].id);
             }
+
+            if (targetClassId) {
+                const classSections = loadedAllSections.filter((s) => s.class_id === targetClassId);
+                setSelectedClass((prev) => prev || targetClassId);
+                setSections(classSections);
+                const resolvedSecId =
+                    targetSectionId && classSections.some((s) => s.id === targetSectionId)
+                        ? targetSectionId
+                        : (classSections[0]?.id ?? "");
+                if (resolvedSecId) {
+                    setSelectedSection((prev) => prev || resolvedSecId);
+                }
+            }
+            if (targetTeacherId) {
+                setSelectedTeacher((prev) => prev || targetTeacherId);
+            }
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "Failed to load routine data";
+            setLoadError(msg);
+            toast.error(msg);
+        } finally {
             setLoading(false);
-        })();
+        }
     }, [supabase]);
 
     useEffect(() => {
-        (async () => {
-            const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
-            setAllRoutines(data || []);
-        })();
+        void loadInitialData();
+    }, [loadInitialData]);
+
+    const loadAllRoutines = useCallback(async () => {
+        const { data, error } = await supabase
+            .from("class_routines")
+            .select(CLASS_ROUTINE_COLUMNS)
+            .order("day_of_week")
+            .order("start_time");
+        if (error) {
+            toast.error(error.message || "Failed to load routine overview");
+            return;
+        }
+        setAllRoutines(data || []);
     }, [supabase]);
+
+    useEffect(() => {
+        void loadAllRoutines();
+    }, [loadAllRoutines]);
 
     useEffect(() => {
         if (!selectedClass) { setSections([]); setSelectedSection(""); return; }
         (async () => {
-            const { data } = await supabase.from("sections").select(SECTION_COLUMNS).eq("class_id", selectedClass).order("name");
+            const { data, error } = await supabase.from("sections").select(SECTION_COLUMNS).eq("class_id", selectedClass).order("name");
+            if (error) {
+                toast.error(error.message || "Failed to load sections");
+                return;
+            }
             const loadedSecs = data || [];
             setSections(loadedSecs);
             const paramSecId = deepLinkSectionRef.current;
@@ -212,7 +267,11 @@ export default function RoutinePage() {
     useEffect(() => {
         if (!selectedClass) { setSubjects([]); return; }
         (async () => {
-            const { data } = await supabase.from("subjects").select(SUBJECT_COLUMNS).eq("class_id", selectedClass).order("name");
+            const { data, error } = await supabase.from("subjects").select(SUBJECT_COLUMNS).eq("class_id", selectedClass).order("name");
+            if (error) {
+                toast.error(error.message || "Failed to load subjects");
+                return;
+            }
             setSubjects(data || []);
         })();
     }, [selectedClass, supabase]);
@@ -225,8 +284,16 @@ export default function RoutinePage() {
                 supabase.from("sections").select(SECTION_COLUMNS).eq("class_id", dialogClassId).order("name"),
                 supabase.from("subjects").select(SUBJECT_COLUMNS).eq("class_id", dialogClassId).order("name"),
             ]);
-            setDialogSections(secRes.data || []);
-            setDialogSubjects(subRes.data || []);
+            if (secRes.error) {
+                toast.error(secRes.error.message || "Failed to load class sections");
+            } else {
+                setDialogSections(secRes.data || []);
+            }
+            if (subRes.error) {
+                toast.error(subRes.error.message || "Failed to load class subjects");
+            } else {
+                setDialogSubjects(subRes.data || []);
+            }
             setDialogSectionId("");
         })();
     }, [dialogClassId, supabase]);
@@ -234,15 +301,23 @@ export default function RoutinePage() {
     const loadRoutines = useCallback(async () => {
         if (viewMode === "class") {
             if (!selectedClass || !selectedSection) { setRoutines([]); return; }
-            const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS)
+            const { data, error } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS)
                 .eq("class_id", selectedClass).eq("section_id", selectedSection)
                 .order("day_of_week").order("start_time");
+            if (error) {
+                toast.error(error.message || "Failed to load class routine");
+                return;
+            }
             setRoutines(data || []);
         } else {
             if (!selectedTeacher) { setRoutines([]); return; }
-            const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS)
+            const { data, error } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS)
                 .eq("teacher_id", selectedTeacher)
                 .order("day_of_week").order("start_time");
+            if (error) {
+                toast.error(error.message || "Failed to load teacher routine");
+                return;
+            }
             setRoutines(data || []);
         }
     }, [selectedClass, selectedSection, selectedTeacher, viewMode, supabase]);
@@ -265,6 +340,10 @@ export default function RoutinePage() {
                         class_id: classId,
                     }),
                 });
+                if (!res.ok) {
+                    setConflictWarnings([]);
+                    return;
+                }
                 const result = await res.json();
                 if (result.success && result.data.conflicts && result.data.conflicts.length > 0) {
                     setConflictWarnings(result.data.conflicts.map((c: { message: string }) => c.message));
@@ -314,8 +393,7 @@ export default function RoutinePage() {
                 if (error) throw error;
                 toast.success(`Copied ${inserts.length} period(s) from ${DAY_NAMES[srcDay]} to ${DAY_NAMES[dstDay]}`);
                 await loadRoutines();
-                const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
-                setAllRoutines(data || []);
+                await loadAllRoutines();
             } catch {
                 toast.error("Failed to copy day schedule");
             } finally {
@@ -387,13 +465,17 @@ export default function RoutinePage() {
                     section_id: sectionId,
                 }),
             });
+            if (!res.ok) {
+                const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                toast.error(errJson.error || `Failed to save (${res.status})`);
+                return;
+            }
             const result = await res.json();
-            if (!result.success) { toast.error(result.error); return; }
+            if (!result.success) { toast.error(result.error || "Failed to save"); return; }
             toast.success(formData.id ? "Updated" : "Added");
             setDialogOpen(false);
-            loadRoutines();
-            const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
-            setAllRoutines(data || []);
+            await loadRoutines();
+            await loadAllRoutines();
         } catch { toast.error("Failed to save"); }
         finally { setSubmitting(false); }
     };
@@ -407,17 +489,22 @@ export default function RoutinePage() {
         setDeleteRoutineConfirm((prev) => ({ ...prev, loading: true }));
         try {
             const res = await fetch(`/api/administration/routine?id=${deleteRoutineConfirm.id}`, { method: "DELETE" });
+            if (!res.ok) {
+                const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                toast.error(errJson.error || `Failed to delete period (${res.status})`);
+                setDeleteRoutineConfirm((prev) => ({ ...prev, loading: false }));
+                return;
+            }
             const result = await res.json();
             if (!result.success) {
-                toast.error(result.error);
+                toast.error(result.error || "Failed to delete period");
                 setDeleteRoutineConfirm((prev) => ({ ...prev, loading: false }));
                 return;
             }
             toast.success("Period deleted");
             setDeleteRoutineConfirm({ open: false, id: null, loading: false });
-            loadRoutines();
-            const { data } = await supabase.from("class_routines").select(CLASS_ROUTINE_COLUMNS).order("day_of_week").order("start_time");
-            setAllRoutines(data || []);
+            await loadRoutines();
+            await loadAllRoutines();
         } catch {
             toast.error("Failed to delete period");
             setDeleteRoutineConfirm((prev) => ({ ...prev, loading: false }));
@@ -614,7 +701,7 @@ export default function RoutinePage() {
     const activeSubjects = viewMode === "teacher" ? dialogSubjects : subjects;
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-5 min-w-0">
             {/* Header */}
             <PageHeader
                 icon={CalendarCheck}
@@ -637,6 +724,31 @@ export default function RoutinePage() {
             />
 
             {/* Conflict Alerts */}
+            {loadError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print"
+                >
+                    <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+                        <WarningCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+                        <span>Failed to load routine data: {loadError}</span>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            void loadInitialData();
+                            void loadAllRoutines();
+                        }}
+                        className="shrink-0"
+                    >
+                        <RotateCcw size={14} className="mr-1.5" />
+                        Retry
+                    </Button>
+                </div>
+            )}
+
             {globalConflicts.length > 0 && (
                 <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 no-print mb-3">
                     <div className="flex items-start gap-2">
@@ -728,7 +840,7 @@ export default function RoutinePage() {
             {/* Print Header with School Info */}
             <div className="print-header">
                 <h2 style={{ fontSize: 22, fontWeight: 700, fontVariationSettings: '"GRAD" 200', margin: 0, lineHeight: 1.15 }}>
-                    {schoolInfo?.name || "Academic Institution"}
+                    {schoolInfo?.name || INSTITUTION_DEFAULTS.name}
                 </h2>
                 {schoolInfo?.address && (
                     <p style={{ fontSize: 12, margin: "4px 0 0" }}>{schoolInfo.address}</p>
@@ -911,7 +1023,6 @@ export default function RoutinePage() {
                                             <td
                                                 key={slot.period}
                                                 className={`period-cell ${entries.length > 0 ? "filled" : "empty"} ${anyConflict ? "conflict" : ""} ${anyWarning ? "warning" : ""}`}
-                                                onClick={() => { if (entries.length === 0) openCellDialog(dayIndex, slot); }}
                                             >
                                                 {entries.length > 0 ? (
                                                     <div className="cell-content multi-cell">
@@ -926,7 +1037,7 @@ export default function RoutinePage() {
                                                                     <button
                                                                         type="button"
                                                                         className="multi-entry-content text-left w-full"
-                                                                        onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(dayIndex, slot, entry.id); }}
+                                                                        onClick={() => openCellDialog(dayIndex, slot, entry.id)}
                                                                     >
                                                                         {viewMode === "class" ? (
                                                                             <>
@@ -941,7 +1052,7 @@ export default function RoutinePage() {
                                                                             </>
                                                                         )}
                                                                     </button>
-                                                                    <button type="button" onClick={(e: MouseEvent) => { e.stopPropagation(); setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false }); }} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
+                                                                    <button type="button" onClick={() => setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false })} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
                                                                         <Trash size={12} strokeWidth={1.5} />
                                                                     </button>
                                                                 </div>
@@ -949,7 +1060,7 @@ export default function RoutinePage() {
                                                         })}
                                                         <button
                                                             type="button"
-                                                            onClick={(e: MouseEvent) => { e.stopPropagation(); openCellDialog(dayIndex, slot); }}
+                                                            onClick={() => openCellDialog(dayIndex, slot)}
                                                             className="add-more-btn no-print"
                                                             title="Add another subject"
                                                             aria-label="Add another subject"
@@ -958,7 +1069,14 @@ export default function RoutinePage() {
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <div className="empty-cell">—</div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openCellDialog(dayIndex, slot)}
+                                                        aria-label={`Assign period ${slot.period} on ${dayName}`}
+                                                        className="empty-cell-btn"
+                                                    >
+                                                        —
+                                                    </button>
                                                 )}
                                             </td>
                                         );
@@ -1061,6 +1179,8 @@ export default function RoutinePage() {
 
                 /* ── Routine Table — Design System Theme ── */
                 .routine-table-wrapper {
+                    width: 100%;
+                    max-width: 100%;
                     overflow-x: auto;
                     border-radius: 8px;
                     border: 1px solid var(--border);
@@ -1072,6 +1192,7 @@ export default function RoutinePage() {
                 }
                 .routine-table {
                     width: 100%;
+                    min-width: max-content;
                     border-collapse: separate;
                     border-spacing: 0;
                     font-size: 12px;
@@ -1079,7 +1200,7 @@ export default function RoutinePage() {
                 .routine-table th, .routine-table td {
                     border-right: 1px solid var(--border);
                     border-bottom: 1px solid var(--border);
-                    padding: 8px 10px;
+                    padding: 7px 8px;
                     text-align: center;
                     vertical-align: middle;
                 }
@@ -1095,8 +1216,8 @@ export default function RoutinePage() {
                     font-size: 11px;
                     text-transform: uppercase;
                     letter-spacing: 0.06em;
-                    width: 100px;
-                    min-width: 100px;
+                    width: 86px;
+                    min-width: 86px;
                     border-color: var(--border) !important;
                 }
                 .period-header {
@@ -1104,7 +1225,7 @@ export default function RoutinePage() {
                     color: var(--foreground);
                     font-size: 11px;
                     padding: 8px 6px;
-                    min-width: 110px;
+                    min-width: 100px;
                     border-color: var(--border) !important;
                 }
 
@@ -1176,10 +1297,26 @@ export default function RoutinePage() {
                     opacity: 0.65;
                     margin-top: 1px;
                 }
-                .empty-cell {
+                .empty-cell-btn {
+                    width: 100%;
+                    min-height: 44px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    background: transparent;
+                    border: none;
+                    border-radius: 4px;
+                    cursor: pointer;
                     color: var(--text-muted);
-                    opacity: 0.35;
+                    opacity: 0.45;
                     font-size: 14px;
+                    transition: opacity 0.15s ease;
+                }
+                .empty-cell-btn:hover,
+                .empty-cell-btn:focus-visible {
+                    opacity: 0.9;
+                    outline: 2px solid var(--ring);
+                    outline-offset: -2px;
                 }
 
                 /* Multi-subject cell */

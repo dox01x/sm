@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useReducedMotion } from "framer-motion";
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -18,7 +18,6 @@ import { PartitionBar } from "@/components/ui/stat-card-group";
 import { AnimatedCounter } from "@/components/motion";
 import {
   CHART_AXIS_TICK,
-  CHART_LINE_CURSOR,
   CHART_TOOLTIP_STYLE,
   CHART_TOOLTIP_ITEM_STYLE,
   CHART_TOOLTIP_LABEL_STYLE,
@@ -65,26 +64,6 @@ interface Props {
   onDateClick?: (date: string) => void;
 }
 
-function extractClickedDate(
-  state: unknown,
-  trend: CollectionTrendItem[]
-): string | undefined {
-  if (!state || typeof state !== "object") return undefined;
-  if ("activePayload" in state && Array.isArray(state.activePayload)) {
-    const first = state.activePayload[0] as
-      | { payload?: { date?: unknown } }
-      | undefined;
-    if (typeof first?.payload?.date === "string") return first.payload.date;
-  }
-  if ("activeTooltipIndex" in state) {
-    const idx = Number(state.activeTooltipIndex);
-    if (Number.isInteger(idx) && idx >= 0 && idx < trend.length) {
-      return trend[idx]?.date;
-    }
-  }
-  return undefined;
-}
-
 export function FinanceWidgets({
   totalCollection,
   cashCollection,
@@ -94,10 +73,12 @@ export function FinanceWidgets({
   totalOutstandingDue,
   dueByClass,
   onlineGateways,
-  collectionTrend,
+  collectionTrend: _collectionTrend,
   methodDistribution,
-  onDateClick,
+  onDateClick: _onDateClick,
 }: Props) {
+  void _collectionTrend;
+  void _onDateClick;
   const prefersReducedMotion = useReducedMotion();
   const todayCashValue =
     todayCollectionBreakdown?.cash ??
@@ -115,13 +96,13 @@ export function FinanceWidgets({
     <div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section
-          aria-label="Collection Timeline"
+          aria-label="Class-wise Tuition Collection vs Outstanding Dues"
           className="lg:col-span-8 bg-card rounded-xl border border-border p-5 sm:p-6 shadow-[var(--shadow-card)] flex flex-col justify-between"
         >
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
               <h3 className="text-[15px] font-semibold text-foreground">
-                Collection Timeline
+                Collection vs. Outstanding Dues by Class
               </h3>
 
               <div className="flex items-center gap-3">
@@ -131,14 +112,14 @@ export function FinanceWidgets({
                       className="size-2 rounded-full inline-block"
                       style={{ backgroundColor: "var(--chart-1)" }}
                     />
-                    Cash
+                    Collected
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span
                       className="size-2 rounded-full inline-block"
-                      style={{ backgroundColor: "var(--chart-2)" }}
+                      style={{ backgroundColor: "var(--chart-4)" }}
                     />
-                    Online
+                    Outstanding Due
                   </span>
                 </div>
                 <Button variant="outline" size="xs" asChild className="h-8 gap-1.5">
@@ -151,76 +132,60 @@ export function FinanceWidgets({
             </div>
 
             <div className="h-56 sm:h-64 w-full min-w-0 mt-2">
-              {collectionTrend.length === 0 ? (
+              {dueByClass.length === 0 ? (
                 <div className="h-full flex items-center justify-center text-center p-6 text-text-muted text-sm">
-                  No collection records for this period
+                  No class fee breakdown available for this period
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height={240} minWidth={0}>
-                  <AreaChart
-                    data={collectionTrend}
-                    margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                    onClick={(state) => {
-                      const d = extractClickedDate(state, collectionTrend);
-                      if (d && onDateClick) onDateClick(d);
-                    }}
+                  <BarChart
+                    data={dueByClass}
+                    margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
                   >
-                    <defs>
-                      <linearGradient id="cashIndigoGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.22} />
-                        <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.01} />
-                      </linearGradient>
-                      <linearGradient id="onlineTealGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--chart-2)" stopOpacity={0.2} />
-                        <stop offset="95%" stopColor="var(--chart-2)" stopOpacity={0.01} />
-                      </linearGradient>
-                    </defs>
                     <CartesianGrid
                       stroke="var(--border)"
                       strokeDasharray="3 3"
                       vertical={false}
                     />
                     <XAxis
-                      dataKey="formattedDate"
+                      dataKey="className"
                       tick={CHART_AXIS_TICK}
                       tickLine={false}
                       axisLine={false}
+                      minTickGap={16}
                     />
                     <YAxis
                       tick={CHART_AXIS_TICK}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(v) =>
-                        `${v >= 1000 ? `${v / 1000}k` : v}`
+                        `${v >= 1000 ? `${Math.round(v / 1000)}k` : v}`
                       }
                     />
                     <RechartsTooltip
-                      cursor={CHART_LINE_CURSOR}
                       contentStyle={CHART_TOOLTIP_STYLE}
                       itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                       labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                       formatter={(value, name) => [
                         `BDT ${Number(value ?? 0).toLocaleString()}`,
-                        name === "cash" ? "Cash Desk" : "Online Gateway",
+                        name === "collected" ? "Collected" : "Outstanding Due",
                       ]}
                     />
-                    <Area
-                      type="monotone"
-                      dataKey="cash"
-                      stroke="var(--chart-1)"
-                      strokeWidth={2}
-                      fill="url(#cashIndigoGrad)"
+                    <Bar
+                      dataKey="collected"
+                      fill="var(--chart-1)"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={24}
                       isAnimationActive={!prefersReducedMotion}
                     />
-                    <Area
-                      type="monotone"
-                      dataKey="online"
-                      stroke="var(--chart-2)"
-                      strokeWidth={2}
-                      fill="url(#onlineTealGrad)"
+                    <Bar
+                      dataKey="due"
+                      fill="var(--chart-4)"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={24}
                       isAnimationActive={!prefersReducedMotion}
                     />
-                  </AreaChart>
+                  </BarChart>
                 </ResponsiveContainer>
               )}
             </div>
@@ -266,7 +231,7 @@ export function FinanceWidgets({
                   },
                   {
                     id: "online",
-                    label: "Online",
+                    label: "Digital",
                     value: onlineCollection,
                     colorVar: "var(--chart-2)",
                   },
@@ -401,7 +366,7 @@ export function FinanceWidgets({
                 </h4>
               </div>
               <span className="text-[11px] font-medium text-text-muted">
-                Online
+                Digital
               </span>
             </div>
 

@@ -427,11 +427,11 @@ export default function DailyClosingPage() {
                       const qty = denomCounts[noteVal] || 0;
                       return (
                         <div key={noteVal} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-2.5 py-2">
-                          <span className="font-mono text-xs font-bold text-foreground whitespace-nowrap">{noteVal} BDT</span>
+                          <span className="font-mono text-xs font-bold text-foreground whitespace-nowrap">BDT {noteVal}</span>
                           <Input
                             type="number"
                             min={0}
-                            aria-label={`${noteVal} BDT note count`}
+                            aria-label={`BDT ${noteVal} note count`}
                             value={qty || ""}
                             placeholder="0"
                             onChange={(e) => {

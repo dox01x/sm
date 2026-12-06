@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
@@ -17,6 +18,7 @@ import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
 import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
 import { printHtml } from '@/lib/print-utils';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { Class } from '@/lib/database.types';
 import Link from 'next/link';
 
@@ -52,6 +54,7 @@ function OverdueTuitionContent() {
   const [sendingReminders, setSendingReminders] = useState<string[]>([]);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [bulkReminding, setBulkReminding] = useState(false);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
   const searchParams = useSearchParams();
   const currentYear = getDhakaYearMonth().year;
@@ -67,8 +70,13 @@ function OverdueTuitionContent() {
     const supabase = createClient();
     let cancelled = false;
     const fetchClasses = async () => {
-      const { data } = await supabase.from('classes').select(CLASS_COLUMNS).order('numeric_value');
-      if (!cancelled && data) {
+      const { data, error } = await supabase.from('classes').select(CLASS_COLUMNS).order('numeric_value');
+      if (cancelled) return;
+      if (error) {
+        toast.error(error.message || "Failed to load classes");
+        return;
+      }
+      if (data) {
         setClasses(data);
       }
     };
@@ -158,11 +166,16 @@ function OverdueTuitionContent() {
           monthName: month === 'all' ? 'All Months' : getMonthName(Number(month))
         })
       });
-      const data: { success?: boolean; error?: string } = await res.json();
-      if (data.success) {
+      let data: { success?: boolean; error?: string } = {};
+      try {
+        data = (await res.json()) as { success?: boolean; error?: string };
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (res.ok && data.success) {
         toast.success("SMS reminder sent successfully.");
       } else {
-        toast.error(data.error || "Failed to send SMS reminder");
+        toast.error(data.error || `Failed to send SMS reminder (${res.status})`);
       }
     } catch {
       toast.error("Failed to send reminder");
@@ -172,6 +185,19 @@ function OverdueTuitionContent() {
   };
 
   const totalOutstanding = overdueList.reduce((s, item) => s + (item.outstanding || 0), 0);
+
+  const bulkTargetCount = (() => {
+    const targets = overdueList.filter((item) => {
+      const sid = item.student_info?.id || item.student_id || '';
+      if (!sid) return false;
+      return selectedStudentIds.length === 0 || selectedStudentIds.includes(sid);
+    });
+    return Math.min(targets.length, 200);
+  })();
+
+  const totalAllValidTargets = overdueList.filter(
+    (item) => Boolean(item.student_info?.id || item.student_id)
+  ).length;
 
   const handleBulkRemind = async () => {
     const targets = overdueList.filter((item) => {
@@ -183,7 +209,7 @@ function OverdueTuitionContent() {
       toast.info("No students with valid IDs to remind");
       return;
     }
-    const reminders = targets.slice(0, 100).map((item) => ({
+    const reminders = targets.slice(0, 200).map((item) => ({
       studentId: (item.student_info?.id || item.student_id || '') as string,
       outstanding: Number(item.outstanding || 0),
       monthName: month === 'all' ? 'All Months' : (getMonthName(Number(month)) || month),
@@ -195,21 +221,23 @@ function OverdueTuitionContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reminders }),
       });
-      const data = (await res.json()) as {
+      const json = (await res.json()) as {
         success?: boolean;
-        sentCount?: number;
-        skippedCount?: number;
+        data?: { sentCount?: number; skippedCooldown?: number; skippedNoPhone?: number; failedCount?: number };
         message?: string;
         error?: string;
       };
-      if (res.ok && data.success) {
+      if (res.ok && json.success) {
+        const sent = json.data?.sentCount ?? 0;
+        const skipped = (json.data?.skippedCooldown ?? 0) + (json.data?.skippedNoPhone ?? 0);
         toast.success(
-          data.message ||
-            `Sent ${data.sentCount ?? 0} reminder SMS${data.skippedCount ? ` (${data.skippedCount} skipped)` : ''}`
+          json.message ||
+            `Sent ${sent} reminder SMS${skipped ? ` (${skipped} skipped)` : ''}`
         );
         setSelectedStudentIds([]);
+        setBulkConfirmOpen(false);
       } else {
-        toast.error(data.error || "Failed to send bulk reminders");
+        toast.error(json.error || "Failed to send bulk reminders");
       }
     } catch {
       toast.error("Failed to trigger bulk reminders");
@@ -285,23 +313,29 @@ function OverdueTuitionContent() {
         actions={
           overdueList.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                disabled={bulkReminding}
-                onClick={() => void handleBulkRemind()}
-                className="gap-1.5 min-h-[44px] sm:min-h-0"
-              >
-                {bulkReminding ? (
-                  <SpinnerGap className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Bell className="h-4 w-4" />
-                )}
-                {selectedStudentIds.length > 0
-                  ? `Remind Selected (${selectedStudentIds.length})`
-                  : `Remind All (${overdueList.length})`}
-              </Button>
+              <div className="flex flex-col items-end gap-0.5">
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  disabled={bulkReminding || bulkTargetCount === 0}
+                  onClick={() => setBulkConfirmOpen(true)}
+                  title="Sends SMS reminders via the configured SMS gateway (standard SMS charges apply)"
+                  className="gap-1.5 min-h-[44px] sm:min-h-0"
+                >
+                  {bulkReminding ? (
+                    <SpinnerGap className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Bell className="h-4 w-4" />
+                  )}
+                  {selectedStudentIds.length > 0
+                    ? `Remind Selected (${selectedStudentIds.length})`
+                    : `Remind All (${overdueList.length})`}
+                </Button>
+                <span className="text-[10.5px] text-muted-foreground">
+                  Bulk SMS · Gateway charges apply
+                </span>
+              </div>
               <Button
                 type="button"
                 variant="outline"
@@ -460,13 +494,16 @@ function OverdueTuitionContent() {
                   <TableHeader>
                     <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
                       <TableHead className="w-10 text-center">
-                        <input
-                          type="checkbox"
-                          aria-label="Select all overdue students"
-                          checked={overdueList.length > 0 && selectedStudentIds.length === overdueList.filter((i) => i.student_info?.id || i.student_id).length}
-                          onChange={toggleSelectAll}
-                          className="rounded border-border accent-primary cursor-pointer"
-                        />
+                        <div className="flex items-center justify-center">
+                          <Checkbox
+                            aria-label="Select all overdue students"
+                            checked={
+                              overdueList.length > 0 &&
+                              selectedStudentIds.length === overdueList.filter((i) => i.student_info?.id || i.student_id).length
+                            }
+                            onCheckedChange={() => toggleSelectAll()}
+                          />
+                        </div>
                       </TableHead>
                       <TableHead className="tracking-widest">Student</TableHead>
                       <TableHead className="tracking-widest">Class</TableHead>
@@ -483,14 +520,14 @@ function OverdueTuitionContent() {
                       return (
                         <TableRow key={sid || `overdue-row-${idx}`} className="group border-border hover:bg-[var(--surface-hover)]">
                           <TableCell className="text-center">
-                            <input
-                              type="checkbox"
-                              aria-label={`Select ${item.student_info?.name || 'student'}`}
-                              disabled={!sid}
-                              checked={Boolean(sid && selectedStudentIds.includes(sid))}
-                              onChange={() => toggleSelectStudent(sid)}
-                              className="rounded border-border accent-primary cursor-pointer"
-                            />
+                            <div className="flex items-center justify-center">
+                              <Checkbox
+                                aria-label={`Select ${item.student_info?.name || 'student'}`}
+                                disabled={!sid}
+                                checked={Boolean(sid && selectedStudentIds.includes(sid))}
+                                onCheckedChange={() => toggleSelectStudent(sid)}
+                              />
+                            </div>
                           </TableCell>
                           <TableCell>
                             <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">{item.student_info?.name || 'Unknown Student'}</p>
@@ -540,6 +577,25 @@ function OverdueTuitionContent() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={bulkConfirmOpen}
+        onOpenChange={(open) => {
+          if (!bulkReminding) setBulkConfirmOpen(open);
+        }}
+        title={`Send SMS Reminders to ${bulkTargetCount} Guardian${bulkTargetCount === 1 ? "" : "s"}?`}
+        description={
+          `Standard SMS gateway charges apply for each message sent.${
+            selectedStudentIds.length === 0 && totalAllValidTargets > 200
+              ? ` Note: Bulk dispatch is capped at 200 students per batch (${totalAllValidTargets} overdue total).`
+              : ""
+          } Guardians on 24-hour cooldown or without a valid phone number will be skipped automatically.`
+        }
+        confirmLabel="Send SMS Reminders"
+        loading={bulkReminding}
+        onConfirm={() => {
+          void handleBulkRemind();
+        }}
+      />
     </div>
   );
 }

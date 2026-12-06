@@ -9,8 +9,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 import { SPRING_GENTLE } from "@/components/motion";
 import {
   Tooltip,
@@ -23,10 +22,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
 
 /* ─── Types ─────────────────────────────────────────────────── */
 
@@ -110,15 +105,6 @@ function useSidebarContext() {
   if (!ctx)
     throw new Error("Sidebar compound components must be used within <Sidebar>");
   return ctx;
-}
-
-export function useSidebar(): {
-  variant: SidebarVariant;
-  collapsed: boolean;
-  toggleCollapsed: () => void;
-} {
-  const { variant, collapsed, toggleCollapsed } = useSidebarContext();
-  return { variant, collapsed, toggleCollapsed };
 }
 
 /* ─── Resizable width hook ──────────────────────────────────── */

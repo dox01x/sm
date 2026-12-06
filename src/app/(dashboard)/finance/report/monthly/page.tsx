@@ -10,9 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Search, Printer, TrendingUp, TrendingDown, BarChart2 } from "lucide-react";
+import { Loader2, Search, Printer, TrendingUp, TrendingDown, BarChart2, AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
+import { INSTITUTION_DEFAULTS } from '@/config/terminology';
+import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import { generateMonthlyReportHtml } from '@/lib/finance-receipt-template';
 import { MonthlyReport } from '@/types/finance';
 import { createClient } from '@/lib/supabase/client';
@@ -20,6 +22,7 @@ import { createClient } from '@/lib/supabase/client';
 export default function MonthlyReportPage() {
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<{
     name: string;
     address: string;
@@ -40,13 +43,28 @@ export default function MonthlyReportPage() {
   const loadReport = async () => {
     if (!month || !year) return;
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch(`/api/finance/report/monthly?month=${month}&year=${year}`);
-      const data = await res.json();
-      if (data.success) setReport(data.data);
-      else toast.error(data.error || "Failed to fetch report");
+      const res = await fetch(`/api/finance/report/monthly?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`);
+      let data: { success?: boolean; data?: MonthlyReport; error?: string } = {};
+      try {
+        data = (await res.json()) as { success?: boolean; data?: MonthlyReport; error?: string };
+      } catch {
+        data = { success: false, error: `Server returned status ${res.status}` };
+      }
+      if (res.ok && data.success && data.data) {
+        setReport(data.data);
+      } else {
+        const msg = data.error || `Failed to fetch monthly report (${res.status})`;
+        setLoadError(msg);
+        setReport(null);
+        toast.error(msg);
+      }
     } catch {
-      toast.error("An error occurred");
+      const msg = "Unable to load monthly report. Please check your connection and try again.";
+      setLoadError(msg);
+      setReport(null);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -55,14 +73,25 @@ export default function MonthlyReportPage() {
   useEffect(() => {
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('school_info')
         .select('name, address, phone, email, established_year, logo_url, website, principal_name')
         .limit(1)
         .maybeSingle();
-      if (data) setSchoolInfo(data);
+      if (error) {
+        toast.error(error.message || "Failed to load institution metadata");
+        return;
+      }
+      if (data) {
+        setSchoolInfo({
+          ...data,
+          name: data.name || INSTITUTION_DEFAULTS.name,
+          address: data.address || INSTITUTION_DEFAULTS.address,
+          phone: sanitizeInstitutionalPhone(data.phone),
+        });
+      }
     };
-    fetchSchoolInfo();
+    void fetchSchoolInfo();
   }, []);
 
   useEffect(() => {
@@ -140,6 +169,19 @@ export default function MonthlyReportPage() {
       {/* Report */}
       {loading ? (
         <div className="flex justify-center p-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
+      ) : loadError ? (
+        <Card className="bg-card rounded-lg border border-[var(--danger-border)] shadow-none">
+          <CardContent className="py-12 px-4 text-center space-y-3">
+            <AlertTriangle className="w-8 h-8 mx-auto text-[var(--danger-text)] opacity-80" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-foreground">Could not load monthly financial report</p>
+              <p className="text-xs text-muted-foreground">{loadError}</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadReport()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       ) : report ? (
         <div className="space-y-6">
           <div className="text-center border-b border-border pb-4">

@@ -14,12 +14,14 @@ import type { Class, Exam, SchoolInfo } from "@/lib/database.types";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { safeAssetUrlSchema, safeHttpUrlSchema } from "@/lib/schemas/api";
 import { DEFAULT_BOARD_SUBJECT_PAIRS, type SubjectPairConfig } from "@/lib/academic-calculator";
+import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Select,
     SelectContent,
@@ -101,6 +103,7 @@ export default function SettingsPage() {
         last_promotion_year: "",
     });
     const [savingSchoolInfo, setSavingSchoolInfo] = useState(false);
+    const [savedSchoolSnapshot, setSavedSchoolSnapshot] = useState<string>("");
     const [logoImgError, setLogoImgError] = useState(false);
 
     // Academic & System Preferences State
@@ -109,7 +112,10 @@ export default function SettingsPage() {
     const [genderSplitClassId, setGenderSplitClassId] = useState<string>("_none");
     const [detectedSegregatedClasses, setDetectedSegregatedClasses] = useState<Class[]>([]);
     const [genderSplitInferred, setGenderSplitInferred] = useState(false);
-    const [_savingPrefs, setSavingPrefs] = useState(false);
+    const [savingPrefs, setSavingPrefs] = useState(false);
+    const [savedBoardSnapshot, setSavedBoardSnapshot] = useState<string>("");
+    const [savedDutySnapshot, setSavedDutySnapshot] = useState<string>("");
+    const [savedClassRatesSnapshot, setSavedClassRatesSnapshot] = useState<string>("");
 
     // Board Standard (Dakhil) Result Evaluation State
     const [examsList, setExamsList] = useState<Exam[]>([]);
@@ -196,11 +202,11 @@ export default function SettingsPage() {
                 if (schoolData) {
                     const resolvedAcademicYear =
                         schoolData.current_academic_year || schoolData.last_promotion_year || currentYearStr;
-                    setSchoolInfo({
+                    const loadedSchoolState = {
                         id: schoolData.id || "",
                         name: schoolData.name || "",
                         address: schoolData.address || "",
-                        phone: schoolData.phone || "",
+                        phone: sanitizeInstitutionalPhone(schoolData.phone),
                         email: schoolData.email || "",
                         logo_url: schoolData.logo_url || "",
                         eiin: schoolData.eiin || "",
@@ -212,7 +218,9 @@ export default function SettingsPage() {
                         established_year: schoolData.established_year || "",
                         current_academic_year: resolvedAcademicYear,
                         last_promotion_year: schoolData.last_promotion_year || "",
-                    });
+                    };
+                    setSchoolInfo(loadedSchoolState);
+                    setSavedSchoolSnapshot(JSON.stringify(loadedSchoolState));
 
                     if (!schoolData.current_academic_year && schoolData.id) {
                         await supabase
@@ -223,27 +231,45 @@ export default function SettingsPage() {
 
                     if (schoolData.detailed_marks !== undefined) setDetailedMarks(schoolData.detailed_marks);
                     if (schoolData.gender_split_class_id) setGenderSplitClassId(schoolData.gender_split_class_id);
-                    if (schoolData.exam_duty_rate !== undefined && schoolData.exam_duty_rate !== null) {
-                        setExamDutyRate(String(schoolData.exam_duty_rate));
-                    }
-                    if (schoolData.guest_invigilators && Array.isArray(schoolData.guest_invigilators)) {
-                        setGuestInvigilators(schoolData.guest_invigilators as GuestInvigilatorConfig[]);
-                    }
-                    if (schoolData.board_evaluation_mode) {
-                        setBoardEvalMode(schoolData.board_evaluation_mode);
-                    }
-                    if (Array.isArray(schoolData.board_evaluation_classes) && schoolData.board_evaluation_classes.length > 0) {
-                        setBoardClasses(schoolData.board_evaluation_classes);
-                    }
-                    if (schoolData.board_evaluation_exam_scope) {
-                        setBoardExamScope(schoolData.board_evaluation_exam_scope);
-                    }
-                    if (Array.isArray(schoolData.board_evaluation_exam_ids)) {
-                        setBoardExamIds(schoolData.board_evaluation_exam_ids);
-                    }
-                    if (Array.isArray(schoolData.board_subject_pairs) && schoolData.board_subject_pairs.length > 0) {
-                        setBoardSubjectPairs(schoolData.board_subject_pairs as SubjectPairConfig[]);
-                    }
+                    const loadedDutyRate =
+                        schoolData.exam_duty_rate !== undefined && schoolData.exam_duty_rate !== null
+                            ? String(schoolData.exam_duty_rate)
+                            : "0";
+                    const loadedGuests =
+                        schoolData.guest_invigilators && Array.isArray(schoolData.guest_invigilators)
+                            ? (schoolData.guest_invigilators as GuestInvigilatorConfig[])
+                            : [];
+                    setExamDutyRate(loadedDutyRate);
+                    setGuestInvigilators(loadedGuests);
+                    setSavedDutySnapshot(JSON.stringify({ rate: loadedDutyRate, guests: loadedGuests }));
+
+                    const loadedBoardMode = schoolData.board_evaluation_mode || "normal";
+                    const loadedBoardClasses =
+                        Array.isArray(schoolData.board_evaluation_classes) && schoolData.board_evaluation_classes.length > 0
+                            ? schoolData.board_evaluation_classes
+                            : ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10"];
+                    const loadedBoardScope = schoolData.board_evaluation_exam_scope || "all";
+                    const loadedBoardExamIds = Array.isArray(schoolData.board_evaluation_exam_ids)
+                        ? schoolData.board_evaluation_exam_ids
+                        : [];
+                    const loadedBoardPairs =
+                        Array.isArray(schoolData.board_subject_pairs) && schoolData.board_subject_pairs.length > 0
+                            ? (schoolData.board_subject_pairs as SubjectPairConfig[])
+                            : DEFAULT_BOARD_SUBJECT_PAIRS;
+                    setBoardEvalMode(loadedBoardMode);
+                    setBoardClasses(loadedBoardClasses);
+                    setBoardExamScope(loadedBoardScope);
+                    setBoardExamIds(loadedBoardExamIds);
+                    setBoardSubjectPairs(loadedBoardPairs);
+                    setSavedBoardSnapshot(
+                        JSON.stringify({
+                            mode: loadedBoardMode,
+                            classes: loadedBoardClasses,
+                            scope: loadedBoardScope,
+                            examIds: loadedBoardExamIds,
+                            pairs: loadedBoardPairs,
+                        })
+                    );
                 }
 
                 // Load promotion check preference from localStorage
@@ -332,6 +358,9 @@ export default function SettingsPage() {
                 });
                 setClassRates(initialRates);
                 setClassRecheckRates(initialRecheckRates);
+                setSavedClassRatesSnapshot(
+                    JSON.stringify({ main: initialRates, recheck: initialRecheckRates })
+                );
 
                 // Load oral bill preferences (DB takes priority over localStorage)
                 if (schoolData?.include_oral_in_bill !== undefined && schoolData?.include_oral_in_bill !== null) {
@@ -394,10 +423,36 @@ export default function SettingsPage() {
     const { shouldShow: shouldShowPromotionReminder, currentYear: promotionCurrentYear, dismiss: dismissReminder } =
         usePromotionReminder(schoolInfo.current_academic_year);
 
+    const hasDummyPhone = Boolean(
+        schoolInfo.phone.trim() && !sanitizeInstitutionalPhone(schoolInfo.phone)
+    );
+    const isSchoolInfoDirty =
+        savedSchoolSnapshot !== "" && JSON.stringify(schoolInfo) !== savedSchoolSnapshot;
+    const isBoardDirty =
+        savedBoardSnapshot !== "" &&
+        JSON.stringify({
+            mode: boardEvalMode,
+            classes: boardClasses,
+            scope: boardExamScope,
+            examIds: boardExamIds,
+            pairs: boardSubjectPairs,
+        }) !== savedBoardSnapshot;
+    const isDutyDirty =
+        savedDutySnapshot !== "" &&
+        JSON.stringify({ rate: examDutyRate, guests: guestInvigilators }) !== savedDutySnapshot;
+    const isClassRatesDirty =
+        savedClassRatesSnapshot !== "" &&
+        JSON.stringify({ main: classRates, recheck: classRecheckRates }) !== savedClassRatesSnapshot;
+
     // Save School Information Handler
     const handleSaveSchoolInfo = async () => {
         if (!schoolInfo.name.trim()) {
             toast.error("Institution name is required");
+            return;
+        }
+        const sanitizedPhone = schoolInfo.phone.trim() ? sanitizeInstitutionalPhone(schoolInfo.phone) : "";
+        if (schoolInfo.phone.trim() && !sanitizedPhone) {
+            toast.error("Please replace the placeholder phone number with the official madrasah contact number (or leave it empty).");
             return;
         }
         if (schoolInfo.logo_url.trim()) {
@@ -427,7 +482,7 @@ export default function SettingsPage() {
             const basePayload = {
                 name: schoolInfo.name.trim(),
                 address: schoolInfo.address.trim(),
-                phone: schoolInfo.phone.trim(),
+                phone: sanitizedPhone,
                 email: schoolInfo.email.trim(),
                 logo_url: schoolInfo.logo_url.trim(),
                 principal_name: schoolInfo.principal_name.trim(),
@@ -493,6 +548,7 @@ export default function SettingsPage() {
                 }
             }
             invalidateMasterCache("schoolInfo");
+            setSavedSchoolSnapshot(JSON.stringify(schoolInfo));
             toast.success("School profile updated successfully");
         } catch (err: unknown) {
             toast.error(err instanceof Error ? err.message : "Failed to update school information");
@@ -529,6 +585,15 @@ export default function SettingsPage() {
                 if (data) setSchoolInfo((prev) => ({ ...prev, id: data.id }));
             }
             invalidateMasterCache("schoolInfo");
+            setSavedBoardSnapshot(
+                JSON.stringify({
+                    mode: overrides?.mode ?? boardEvalMode,
+                    classes: overrides?.classes ?? boardClasses,
+                    scope: overrides?.scope ?? boardExamScope,
+                    examIds: overrides?.examIds ?? boardExamIds,
+                    pairs: overrides?.pairs ?? boardSubjectPairs,
+                })
+            );
             toast.success("Result evaluation policy updated successfully");
         } catch (err: unknown) {
             console.error("Failed to save board evaluation settings:", err);
@@ -540,93 +605,123 @@ export default function SettingsPage() {
 
     // Toggle Oral in Bill
     const handleToggleOralInBill = async (checked: boolean) => {
+        const prevChecked = includeOralInBill;
         setIncludeOralInBill(checked);
-        if (typeof window !== "undefined") {
-            localStorage.setItem("include_oral_in_paper_bill", JSON.stringify(checked));
-            window.dispatchEvent(new Event("storage"));
-        }
         try {
             if (schoolInfo.id) {
-                await supabase.from("school_info").update({ include_oral_in_bill: checked }).eq("id", schoolInfo.id);
+                const { error } = await supabase.from("school_info").update({ include_oral_in_bill: checked }).eq("id", schoolInfo.id);
+                if (error) throw error;
             }
+            if (typeof window !== "undefined") {
+                localStorage.setItem("include_oral_in_paper_bill", JSON.stringify(checked));
+                window.dispatchEvent(new Event("storage"));
+            }
+            invalidateMasterCache("schoolInfo");
+            toast.success(checked ? "Oral subjects included in Checking & Recheck bills" : "Oral subjects excluded from Checking & Recheck bills");
         } catch (err) {
+            setIncludeOralInBill(prevChecked);
             console.warn("[SettingsPage] Failed to persist include_oral_in_bill:", err);
+            toast.error("Failed to save oral billing preference");
         }
-        toast.success(checked ? "Oral subjects included in Checking & Recheck bills" : "Oral subjects excluded from Checking & Recheck bills");
     };
 
     // Toggle Single Oral Subject
     const handleToggleOralSubject = async (subjectName: string) => {
+        const prevList = oralSubjectNames;
         const isCurrentlySelected = oralSubjectNames.includes(subjectName);
         const updated = isCurrentlySelected
             ? oralSubjectNames.filter((name) => name !== subjectName)
             : [...oralSubjectNames, subjectName];
 
         setOralSubjectNames(updated);
-        if (typeof window !== "undefined") {
-            localStorage.setItem("oral_subject_names", JSON.stringify(updated));
-            window.dispatchEvent(new Event("storage"));
-        }
         try {
             if (schoolInfo.id) {
-                await supabase.from("school_info").update({ oral_subject_names: updated }).eq("id", schoolInfo.id);
+                const { error } = await supabase.from("school_info").update({ oral_subject_names: updated }).eq("id", schoolInfo.id);
+                if (error) throw error;
             }
+            if (typeof window !== "undefined") {
+                localStorage.setItem("oral_subject_names", JSON.stringify(updated));
+                window.dispatchEvent(new Event("storage"));
+            }
+            invalidateMasterCache("schoolInfo");
+            toast.success(isCurrentlySelected ? `Removed "${subjectName}" from oral list` : `Added "${subjectName}" to oral list`);
         } catch (err) {
+            setOralSubjectNames(prevList);
             console.warn("[SettingsPage] Failed to persist oral_subject_names:", err);
+            toast.error("Failed to update oral subjects list");
         }
-        toast.success(isCurrentlySelected ? `Removed "${subjectName}" from oral list` : `Added "${subjectName}" to oral list`);
     };
 
     // Auto-detect Oral Subjects
     const handleAutoDetectOralSubjects = async () => {
+        const prevList = oralSubjectNames;
         const detected = allUniqueSubjectNames.filter((name) =>
             /\b(oral|viva|viva-voce)\b/i.test(name)
         );
         const finalSelection = detected.length > 0 ? detected : ["Noorani Oral", "Quran Oral"];
         setOralSubjectNames(finalSelection);
-        if (typeof window !== "undefined") {
-            localStorage.setItem("oral_subject_names", JSON.stringify(finalSelection));
-            window.dispatchEvent(new Event("storage"));
-        }
         try {
             if (schoolInfo.id) {
-                await supabase.from("school_info").update({ oral_subject_names: finalSelection }).eq("id", schoolInfo.id);
+                const { error } = await supabase.from("school_info").update({ oral_subject_names: finalSelection }).eq("id", schoolInfo.id);
+                if (error) throw error;
             }
+            if (typeof window !== "undefined") {
+                localStorage.setItem("oral_subject_names", JSON.stringify(finalSelection));
+                window.dispatchEvent(new Event("storage"));
+            }
+            invalidateMasterCache("schoolInfo");
+            toast.success(`Auto-detected ${finalSelection.length} oral subjects`);
         } catch (err) {
+            setOralSubjectNames(prevList);
             console.warn("[SettingsPage] Failed to persist auto-detected oral_subject_names:", err);
+            toast.error("Failed to save oral subjects list");
         }
-        toast.success(`Auto-detected ${finalSelection.length} oral subjects`);
     };
 
     // Clear All Oral Subjects
     const handleClearOralSubjects = async () => {
+        const prevList = oralSubjectNames;
         setOralSubjectNames([]);
-        if (typeof window !== "undefined") {
-            localStorage.setItem("oral_subject_names", JSON.stringify([]));
-            window.dispatchEvent(new Event("storage"));
-        }
         try {
             if (schoolInfo.id) {
-                await supabase.from("school_info").update({ oral_subject_names: [] }).eq("id", schoolInfo.id);
+                const { error } = await supabase.from("school_info").update({ oral_subject_names: [] }).eq("id", schoolInfo.id);
+                if (error) throw error;
             }
+            if (typeof window !== "undefined") {
+                localStorage.setItem("oral_subject_names", JSON.stringify([]));
+                window.dispatchEvent(new Event("storage"));
+            }
+            invalidateMasterCache("schoolInfo");
+            toast.info("Oral subjects list cleared");
         } catch (err) {
+            setOralSubjectNames(prevList);
             console.warn("[SettingsPage] Failed to clear oral_subject_names:", err);
+            toast.error("Failed to clear oral subjects list");
         }
-        toast.info("Oral subjects list cleared");
     };
 
     // Guest Invigilator Handlers (auto-persisted to database)
-    const persistGuestInvigilators = async (updatedList: GuestInvigilatorConfig[]) => {
-        if (!schoolInfo.id) return;
-        const { error } = await supabase
-            .from("school_info")
-            .update({ guest_invigilators: updatedList })
-            .eq("id", schoolInfo.id);
-        if (error) {
-            console.error("Failed to auto-save guest invigilators:", error);
-            toast.error("Failed to save guest invigilator change");
-        } else {
+    const persistGuestInvigilators = async (updatedList: GuestInvigilatorConfig[]): Promise<boolean> => {
+        if (!schoolInfo.id) {
+            toast.error("Please save institution info before updating guest invigilators");
+            return false;
+        }
+        try {
+            const { error } = await supabase
+                .from("school_info")
+                .update({ guest_invigilators: updatedList })
+                .eq("id", schoolInfo.id);
+            if (error) {
+                console.error("Failed to auto-save guest invigilators:", error);
+                toast.error("Failed to save guest invigilator change");
+                return false;
+            }
             invalidateMasterCache("schoolInfo");
+            return true;
+        } catch (err) {
+            console.error("Failed to auto-save guest invigilators:", err);
+            toast.error("Failed to save guest invigilator change");
+            return false;
         }
     };
 
@@ -635,6 +730,7 @@ export default function SettingsPage() {
             toast.error("Please enter guest teacher name");
             return;
         }
+        const prevList = guestInvigilators;
         const newGuest: GuestInvigilatorConfig = {
             id: `guest_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
             name: newGuestName.trim(),
@@ -644,19 +740,28 @@ export default function SettingsPage() {
         };
         const updatedList = [...guestInvigilators, newGuest];
         setGuestInvigilators(updatedList);
-        setNewGuestName("");
-        setNewGuestDesignation("Guest Invigilator");
-        setNewGuestPhone("");
-        setNewGuestDuties("1");
-        await persistGuestInvigilators(updatedList);
-        toast.success("Guest invigilator added & saved");
+        const saved = await persistGuestInvigilators(updatedList);
+        if (saved) {
+            setNewGuestName("");
+            setNewGuestDesignation("Guest Invigilator");
+            setNewGuestPhone("");
+            setNewGuestDuties("1");
+            toast.success("Guest invigilator added & saved");
+        } else {
+            setGuestInvigilators(prevList);
+        }
     };
 
     const handleRemoveGuestInvigilator = async (id: string) => {
+        const prevList = guestInvigilators;
         const updatedList = guestInvigilators.filter((g) => g.id !== id);
         setGuestInvigilators(updatedList);
-        await persistGuestInvigilators(updatedList);
-        toast.info("Guest invigilator removed");
+        const saved = await persistGuestInvigilators(updatedList);
+        if (saved) {
+            toast.info("Guest invigilator removed");
+        } else {
+            setGuestInvigilators(prevList);
+        }
     };
 
     const handleUpdateGuestDuties = (id: string, duties: number) => {
@@ -674,12 +779,17 @@ export default function SettingsPage() {
                 guest_invigilators: guestInvigilators,
             };
             if (schoolInfo.id) {
-                await supabase.from("school_info").update(payload).eq("id", schoolInfo.id);
+                const { error } = await supabase.from("school_info").update(payload).eq("id", schoolInfo.id);
+                if (error) throw error;
             } else {
-                const { data } = await supabase.from("school_info").insert(payload).select().single();
+                const { data, error } = await supabase.from("school_info").insert(payload).select().single();
+                if (error) throw error;
                 if (data) setSchoolInfo((prev) => ({ ...prev, id: data.id }));
             }
             invalidateMasterCache("schoolInfo");
+            setSavedDutySnapshot(
+                JSON.stringify({ rate: examDutyRate, guests: guestInvigilators })
+            );
             toast.success("Exam duty rates & guest invigilators saved successfully");
         } catch (err) {
             console.error("Failed to save duty rate:", err);
@@ -700,7 +810,7 @@ export default function SettingsPage() {
             updated[c.id] = batchMainRate;
         });
         setClassRates(updated);
-        toast.success(`Applied ${batchMainRate} BDT main check rate to all classes`);
+        toast.success(`Applied BDT ${batchMainRate} main check rate to all classes`);
     };
 
     const handleApplyBatchRecheckRate = () => {
@@ -713,7 +823,7 @@ export default function SettingsPage() {
             updated[c.id] = batchRecheckRate;
         });
         setClassRecheckRates(updated);
-        toast.success(`Applied ${batchRecheckRate} BDT recheck rate to all classes`);
+        toast.success(`Applied BDT ${batchRecheckRate} recheck rate to all classes`);
     };
 
     const handleSaveClassRates = async () => {
@@ -730,13 +840,18 @@ export default function SettingsPage() {
                     })
                     .eq("id", c.id);
             });
-            await Promise.all(updatePromises);
+            const rateResults = await Promise.all(updatePromises);
+            const rateError = rateResults.find((r) => r.error)?.error;
+            if (rateError) throw rateError;
             setClasses((prev) =>
                 prev.map((c) => ({
                     ...c,
                     paper_checking_rate: parseFloat(classRates[c.id]) || 0,
                     paper_recheck_rate: parseFloat(classRecheckRates[c.id]) || 0,
                 }))
+            );
+            setSavedClassRatesSnapshot(
+                JSON.stringify({ main: classRates, recheck: classRecheckRates })
             );
             toast.success("Class evaluation and recheck rates saved successfully");
         } catch (err) {
@@ -849,7 +964,7 @@ export default function SettingsPage() {
                                     <div className="grid gap-4 md:grid-cols-2">
                                         <div className="space-y-1.5">
                                             <Label htmlFor="schoolName">
-                                                School Name *
+                                                Institution Name *
                                             </Label>
                                             <Input id="schoolName" name="school_name" autoComplete="organization" placeholder="Enter institution name" value={schoolInfo.name} onChange={(e) => setSchoolInfo({ ...schoolInfo, name: e.target.value })}
                                             />
@@ -879,8 +994,22 @@ export default function SettingsPage() {
                                             <Label htmlFor="phone">
                                                 Contact Phone
                                             </Label>
-                                            <Input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+880 1XXX-XXXXXX" value={schoolInfo.phone} onChange={(e) => setSchoolInfo({ ...schoolInfo, phone: e.target.value })}
+                                            <Input
+                                                id="phone"
+                                                name="phone"
+                                                type="tel"
+                                                autoComplete="tel"
+                                                placeholder="Enter official contact number"
+                                                value={schoolInfo.phone}
+                                                aria-invalid={hasDummyPhone}
+                                                className={hasDummyPhone ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                                onChange={(e) => setSchoolInfo({ ...schoolInfo, phone: e.target.value })}
                                             />
+                                            {hasDummyPhone && (
+                                                <p role="alert" className="text-[11px] text-[var(--danger-text)] leading-snug">
+                                                    Placeholder phone number detected. Replace with the official madrasah contact number before saving.
+                                                </p>
+                                            )}
                                         </div>
 
                                         <div className="space-y-1.5">
@@ -958,7 +1087,7 @@ export default function SettingsPage() {
                                             name="admission_url"
                                             type="url"
                                             autoComplete="url"
-                                            placeholder="https://your-institution-website.com/admission"
+                                            placeholder="Enter admission portal URL"
                                             value={schoolInfo.admission_url}
                                             onChange={(e) => setSchoolInfo({ ...schoolInfo, admission_url: e.target.value })}
                                         />
@@ -1012,11 +1141,18 @@ export default function SettingsPage() {
                                         </p>
                                     </div>
 
-                                    <div className="pt-2">
-                                        <Button onClick={handleSaveSchoolInfo} disabled={savingSchoolInfo || dbConnected === false} className="gap-1.5" >
+                                    <div className="pt-2 flex items-center gap-3">
+                                        <Button
+                                            onClick={handleSaveSchoolInfo}
+                                            disabled={!isSchoolInfoDirty || savingSchoolInfo || dbConnected === false || hasDummyPhone}
+                                            className="gap-1.5"
+                                        >
                                             <Save className="h-4 w-4" />
                                             {savingSchoolInfo ? "Saving Changes..." : "Save School Information"}
                                         </Button>
+                                        {!isSchoolInfoDirty && !savingSchoolInfo && savedSchoolSnapshot && (
+                                            <span className="text-xs text-muted-foreground">No unsaved changes</span>
+                                        )}
                                     </div>
                                 </CardContent>
                             </Card>
@@ -1047,19 +1183,24 @@ export default function SettingsPage() {
                                 <Switch
                                     aria-label="Detailed Marks Entry"
                                     checked={detailedMarks}
+                                    disabled={savingPrefs}
                                     onCheckedChange={async (checked) => {
+                                        const prevValue = detailedMarks;
                                         setDetailedMarks(checked);
                                         setSavingPrefs(true);
                                         try {
                                             if (schoolInfo.id) {
-                                                await supabase.from("school_info").update({ detailed_marks: checked }).eq("id", schoolInfo.id);
+                                                const { error } = await supabase.from("school_info").update({ detailed_marks: checked }).eq("id", schoolInfo.id);
+                                                if (error) throw error;
                                             } else {
-                                                const { data } = await supabase.from("school_info").insert({ detailed_marks: checked }).select().single();
+                                                const { data, error } = await supabase.from("school_info").insert({ detailed_marks: checked }).select().single();
+                                                if (error) throw error;
                                                 if (data) setSchoolInfo((prev) => ({ ...prev, id: data.id }));
                                             }
                                             invalidateMasterCache("schoolInfo");
                                             toast.success(checked ? "Detailed marks entry mode enabled" : "Simple total marks mode enabled");
                                         } catch (err) {
+                                            setDetailedMarks(prevValue);
                                             console.error("Failed to save detailed marks preference:", err);
                                             toast.error("Failed to save preference");
                                         } finally {
@@ -1077,7 +1218,7 @@ export default function SettingsPage() {
                                     <div className="flex items-center gap-2">
                                         <Label className="text-sm font-bold text-foreground">Promotion Eligibility Validation</Label>
                                         <Badge variant={promotionCheckEnabled ? "default" : "secondary"} className="text-[10px] font-semibold">
-                                            {promotionCheckEnabled ? "Active" : "Bypassed"}
+                                            {promotionCheckEnabled ? "Enabled" : "Bypassed"}
                                         </Badge>
                                     </div>
                                     <p className="text-xs text-muted-foreground leading-relaxed">
@@ -1115,16 +1256,21 @@ export default function SettingsPage() {
                                 </div>
                                 <Select
                                     value={genderSplitClassId}
+                                    disabled={savingPrefs}
                                     onValueChange={async (v) => {
+                                        const prevClassId = genderSplitClassId;
+                                        const prevInferred = genderSplitInferred;
                                         const newVal = v === "_none" ? null : v;
                                         setGenderSplitClassId(v);
                                         setGenderSplitInferred(false);
                                         setSavingPrefs(true);
                                         try {
                                             if (schoolInfo.id) {
-                                                await supabase.from("school_info").update({ gender_split_class_id: newVal }).eq("id", schoolInfo.id);
+                                                const { error } = await supabase.from("school_info").update({ gender_split_class_id: newVal }).eq("id", schoolInfo.id);
+                                                if (error) throw error;
                                             } else {
-                                                const { data } = await supabase.from("school_info").insert({ gender_split_class_id: newVal }).select().single();
+                                                const { data, error } = await supabase.from("school_info").insert({ gender_split_class_id: newVal }).select().single();
+                                                if (error) throw error;
                                                 if (data) setSchoolInfo((prev) => ({ ...prev, id: data.id }));
                                             }
                                             invalidateMasterCache("schoolInfo");
@@ -1134,6 +1280,8 @@ export default function SettingsPage() {
                                                     : "Gender-based splitting disabled"
                                             );
                                         } catch (err) {
+                                            setGenderSplitClassId(prevClassId);
+                                            setGenderSplitInferred(prevInferred);
                                             console.error("Failed to save gender split preference:", err);
                                             toast.error("Failed to save preference");
                                         } finally {
@@ -1168,15 +1316,18 @@ export default function SettingsPage() {
                                             type="button"
                                             size="sm"
                                             variant="outline"
+                                            disabled={savingPrefs || !schoolInfo.id}
                                             className="h-7 text-xs"
                                             onClick={async () => {
                                                 const firstId = detectedSegregatedClasses[0]?.id;
-                                                if (!firstId) return;
+                                                if (!firstId || !schoolInfo.id) return;
                                                 setSavingPrefs(true);
                                                 try {
-                                                    if (schoolInfo.id) {
-                                                        await supabase.from("school_info").update({ gender_split_class_id: firstId }).eq("id", schoolInfo.id);
-                                                    }
+                                                    const { error } = await supabase
+                                                        .from("school_info")
+                                                        .update({ gender_split_class_id: firstId })
+                                                        .eq("id", schoolInfo.id);
+                                                    if (error) throw error;
                                                     invalidateMasterCache("schoolInfo");
                                                     setGenderSplitInferred(false);
                                                     toast.success(`Saved starting class: ${detectedSegregatedClasses[0].name}`);
@@ -1187,7 +1338,7 @@ export default function SettingsPage() {
                                                 }
                                             }}
                                         >
-                                            Confirm &amp; Save
+                                            {savingPrefs ? "Saving..." : "Confirm & Save"}
                                         </Button>
                                     )}
                                 </div>
@@ -1216,7 +1367,7 @@ export default function SettingsPage() {
                                 <Button
                                     size="sm"
                                     onClick={() => handleSaveBoardSettings()}
-                                    disabled={savingBoardSettings}
+                                    disabled={!isBoardDirty || savingBoardSettings}
                                     className="h-8 px-3 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary/90"
                                 >
                                     <Save className="h-3.5 w-3.5" />
@@ -1401,19 +1552,21 @@ export default function SettingsPage() {
                                                                         : "bg-card/50 border-border/40 text-muted-foreground hover:text-foreground"
                                                                         }`}
                                                                 >
-                                                                    <input
-                                                                        type="checkbox"
+                                                                    <Checkbox
                                                                         checked={isChecked}
-                                                                        onChange={(e) => {
-                                                                            if (e.target.checked) {
-                                                                                setBoardExamIds([...boardExamIds, ex.id]);
+                                                                        onCheckedChange={(checked) => {
+                                                                            if (checked === true) {
+                                                                                setBoardExamIds((prev) =>
+                                                                                    prev.includes(ex.id) ? prev : [...prev, ex.id]
+                                                                                );
                                                                             } else {
-                                                                                setBoardExamIds(boardExamIds.filter((id) => id !== ex.id));
+                                                                                setBoardExamIds((prev) =>
+                                                                                    prev.filter((id) => id !== ex.id)
+                                                                                );
                                                                             }
                                                                         }}
-                                                                        className="rounded border-border text-primary"
                                                                     />
-                                                                    <span className="truncate">{ex.name}</span>
+                                                                    <span className="truncate">{ex.name.replace(/\bSEMESTER\b/g, "Semester")}</span>
                                                                 </label>
                                                             );
                                                         })}
@@ -1535,7 +1688,7 @@ export default function SettingsPage() {
                                         <div className="space-y-1">
                                             <Label className="text-[11px] font-bold text-muted-foreground">Contact Phone</Label>
                                             <Input value={newGuestPhone} onChange={(e) => setNewGuestPhone(e.target.value)}
-                                                placeholder="017XXXXXXXX"
+                                                placeholder="Enter 11-digit mobile number"
                                                 className="h-9 text-xs bg-card border-border "
                                             />
                                         </div>
@@ -1599,7 +1752,7 @@ export default function SettingsPage() {
                             </div>
 
                             <div className="pt-2">
-                                <Button onClick={handleSaveExamDutyRate} disabled={savingDutyRate} className="h-10 px-5 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary/90">
+                                <Button onClick={handleSaveExamDutyRate} disabled={!isDutyDirty || savingDutyRate} className="h-10 px-5 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary/90">
                                     <Save className="h-4 w-4" />
                                     {savingDutyRate ? "Saving..." : "Save Duty Rate & Guests"}
                                 </Button>
@@ -1816,7 +1969,7 @@ export default function SettingsPage() {
                             )}
 
                             <div className="pt-2">
-                                <Button size="sm" onClick={handleSaveClassRates} disabled={savingClassRates} className=" h-10 px-6 text-xs bg-primary text-primary-foreground shadow-none hover:bg-primary/90" >
+                                <Button size="sm" onClick={handleSaveClassRates} disabled={!isClassRatesDirty || savingClassRates} className=" h-10 px-6 text-xs bg-primary text-primary-foreground shadow-none hover:bg-primary/90" >
                                     <Save className="h-4 w-4 mr-1.5" />
                                     {savingClassRates ? "Saving Changes..." : "Save Class Evaluation Rates"}
                                 </Button>

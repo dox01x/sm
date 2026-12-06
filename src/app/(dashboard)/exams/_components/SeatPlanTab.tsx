@@ -1628,7 +1628,7 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                                     <span className="text-[10px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
                                                         DB Count: {d.db_count}
                                                         {isScheduled && (
-                                                            <Badge variant="outline" className="text-[8px] h-4 px-1 rounded bg-primary/10 text-primary border-0 font-medium uppercase tracking-wider scale-90 origin-left">
+                                                            <Badge variant="outline" className="text-[10px] h-4 px-1.5 rounded bg-primary/10 text-primary border-0 font-medium uppercase tracking-wider">
                                                                 Scheduled
                                                             </Badge>
                                                         )}
@@ -1700,13 +1700,13 @@ export function SeatPlanTab({ exams }: { exams: { id: string; name: string }[] }
                                                         <div key={idx} className="flex items-center justify-between gap-2 text-sm bg-muted/50 pl-3 pr-2 py-1.5 rounded-lg border border-border/30 min-w-0">
                                                             <span className="font-semibold text-foreground truncate">{s.name}</span>
                                                             <div className="flex items-center gap-1.5 shrink-0">
-                                                                <Input type="number" min="0" value={s.count} onChange={(e) => {
+                                                                <Input type="number" min="0" aria-label={`Seat count for ${s.name} in ${room.name}`} value={s.count} onChange={(e) => {
  const count = parseInt(e.target.value) || 0;
  handleUpdateAllocationCount(room.id, s.class_id, s.section_id, count);
  }}
  className="w-16 h-10 sm:h-8 text-center font-sans tabular-nums font-bold border-border bg-background text-foreground"
  />
-                                                                <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleRemoveAllocation(room.id, s.class_id, s.section_id)}
+                                                                <Button variant="ghost" size="icon" aria-label={`Remove ${s.name} from ${room.name}`} title="Remove room allocation" className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => handleRemoveAllocation(room.id, s.class_id, s.section_id)}
  >
                                                                     <Trash2 className="h-4 w-4" />
                                                                 </Button>

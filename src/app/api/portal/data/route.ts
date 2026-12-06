@@ -19,6 +19,7 @@ import {
   isPortalSessionVersionValid,
   verifyPortalSessionPayload,
 } from "@/lib/portal-session";
+import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import { matchesClassName } from "@/lib/class-normalization";
 import {
   computeStudentPaymentSummary,
@@ -240,16 +241,47 @@ export async function GET(request: NextRequest) {
         .limit(20),
     ]);
 
+    const coreStage2Queries: Array<[string, unknown]> = [
+      ["publishedExams", publishedExamsRes.error],
+      ["attendance", attendanceRes.error],
+      ["tuitionPayments", tuitionPaymentsRes.error],
+      ["feeStructures", feeStructuresRes.error],
+    ];
+    for (const [label, queryError] of coreStage2Queries) {
+      if (queryError) {
+        console.error(`[Portal Data] Core query failed (${label}):`, queryError);
+        return NextResponse.json(
+          { error: sanitizeApiError(queryError, "Failed to load portal data") },
+          { status: 500 }
+        );
+      }
+    }
+
+    const optionalStage2Queries: Array<[string, unknown]> = [
+      ["schoolInfo", schoolInfoRes.error],
+      ["gradingRules", gradingRulesRes.error],
+      ["classRoutines", crRes.error],
+      ["routineSettings", setRes.error],
+      ["examSchedules", examSchedulesRes.error],
+      ["notices", noticesRes.error],
+    ];
+    for (const [label, queryError] of optionalStage2Queries) {
+      if (queryError) {
+        console.warn(`[Portal Data] Optional query failed (${label}):`, queryError);
+      }
+    }
+
     const schoolInfo = (schoolInfoRes.data as unknown as PortalSchoolInfo | null) ?? null;
     const gradingRules = gradingRulesRes.data || [];
     const publishedExams = (publishedExamsRes.data || []) as unknown as PortalExamRow[];
     const publishedExamIds = publishedExams.map((e) => e.id);
 
-    // 3. Fetch Marks and Summary Results for Published Exams in parallel
+    // 3. Fetch Marks, Summary Results, and per-exam subject configs for Published Exams in parallel
     let marks: PortalMarkRow[] = [];
     let results: PortalResultRow[] = [];
+    const examConfigMap = new Map<string, { full_marks: number; weight_percent: number }>();
     if (publishedExamIds.length > 0) {
-      const [marksRes, resultsRes] = await Promise.all([
+      const [marksRes, resultsRes, configsRes] = await Promise.all([
         supabase
           .from("marks")
           .select(
@@ -263,8 +295,56 @@ export async function GET(request: NextRequest) {
           .eq("student_id", studentId)
           .in("exam_id", publishedExamIds)
           .order("created_at", { ascending: false }),
+        supabase
+          .from("exam_subject_config")
+          .select("exam_id, subject_id, full_marks, weight_percent")
+          .in("exam_id", publishedExamIds),
       ]);
-      marks = (marksRes.data || []) as unknown as PortalMarkRow[];
+      const coreStage3Queries: Array<[string, unknown]> = [
+        ["marks", marksRes.error],
+        ["results", resultsRes.error],
+      ];
+      for (const [label, queryError] of coreStage3Queries) {
+        if (queryError) {
+          console.error(`[Portal Data] Core query failed (${label}):`, queryError);
+          return NextResponse.json(
+            { error: sanitizeApiError(queryError, "Failed to load portal data") },
+            { status: 500 }
+          );
+        }
+      }
+      if (configsRes.error) {
+        console.warn("[Portal Data] Optional query failed (examSubjectConfig):", configsRes.error);
+      }
+
+      for (const cfg of configsRes.data || []) {
+        examConfigMap.set(`${cfg.exam_id}:${cfg.subject_id}`, {
+          full_marks: Number(cfg.full_marks || 0),
+          weight_percent: Number(cfg.weight_percent ?? 100),
+        });
+      }
+      marks = ((marksRes.data || []) as unknown as PortalMarkRow[]).map((m) => {
+        const subjectId = m.subjects?.id || (m as unknown as { subject_id?: string }).subject_id || "";
+        const cfg = examConfigMap.get(`${m.exam_id}:${subjectId}`) ?? null;
+        const subjectFull = Number(m.subjects?.full_marks ?? 0);
+        const subjectPass = Number(m.subjects?.pass_marks ?? 0);
+        const hasConfiguredFull = (cfg !== null && cfg.full_marks > 0) || subjectFull > 0;
+        const resolved = hasConfiguredFull
+          ? resolveEffectiveExamSubjectMarks({
+              subject: {
+                full_marks: subjectFull,
+                pass_marks: subjectPass,
+              },
+              exam: m.exams ? { exam_type: m.exams.exam_type || "standalone" } : null,
+              examConfig: cfg,
+            })
+          : null;
+        return {
+          ...m,
+          effective_full_marks: resolved && resolved.fullMarks > 0 ? resolved.fullMarks : null,
+          effective_pass_marks: resolved && resolved.passMarks > 0 ? resolved.passMarks : null,
+        };
+      });
       results = (resultsRes.data || []) as unknown as PortalResultRow[];
     }
 
@@ -511,13 +591,44 @@ export async function GET(request: NextRequest) {
     }
 
     // 7. Exam Schedules for Student's Class — only expose schedules for published exams (hide drafts)
-    const examSchedules = (examSchedulesRes.data || []).filter((sched) => {
-      const examRel = (sched as unknown as {
-        exams?: { is_published?: boolean | null } | Array<{ is_published?: boolean | null }> | null;
-      }).exams;
-      const examObj = Array.isArray(examRel) ? examRel[0] : examRel;
-      return examObj ? examObj.is_published === true : false;
-    });
+    const examSchedules = (examSchedulesRes.data || [])
+      .filter((sched) => {
+        const examRel = (sched as unknown as {
+          exams?: { is_published?: boolean | null } | Array<{ is_published?: boolean | null }> | null;
+        }).exams;
+        const examObj = Array.isArray(examRel) ? examRel[0] : examRel;
+        return examObj ? examObj.is_published === true : false;
+      })
+      .map((sched) => {
+        const raw = sched as unknown as {
+          exam_id?: string;
+          subject_id?: string;
+          exams?: { exam_type?: string | null } | Array<{ exam_type?: string | null }> | null;
+          subjects?: { id?: string; full_marks?: number | null; pass_marks?: number | null } | Array<{ id?: string; full_marks?: number | null; pass_marks?: number | null }> | null;
+        };
+        const subObj = Array.isArray(raw.subjects) ? raw.subjects[0] : raw.subjects;
+        const exObj = Array.isArray(raw.exams) ? raw.exams[0] : raw.exams;
+        const sid = subObj?.id || raw.subject_id || "";
+        const cfg = raw.exam_id && sid ? examConfigMap.get(`${raw.exam_id}:${sid}`) ?? null : null;
+        const subFull = Number(subObj?.full_marks ?? 0);
+        const subPass = Number(subObj?.pass_marks ?? 0);
+        const hasConfiguredFull = (cfg !== null && cfg.full_marks > 0) || subFull > 0;
+        const resolved = hasConfiguredFull
+          ? resolveEffectiveExamSubjectMarks({
+              subject: {
+                full_marks: subFull,
+                pass_marks: subPass,
+              },
+              exam: exObj ? { exam_type: exObj.exam_type || "standalone" } : null,
+              examConfig: cfg,
+            })
+          : null;
+        return {
+          ...sched,
+          effective_full_marks: resolved && resolved.fullMarks > 0 ? resolved.fullMarks : null,
+          effective_pass_marks: resolved && resolved.passMarks > 0 ? resolved.passMarks : null,
+        };
+      });
 
     // 10. Compute Performance Analytics
     const gpaProgression = results.map((r) => ({
@@ -541,7 +652,12 @@ export async function GET(request: NextRequest) {
     for (const m of marks) {
       const sName = m.subjects?.name || "Subject";
       const total = Number(m.total || 0);
-      const full = Number(m.subjects?.full_marks || 100);
+      const full = Number(
+        (m as unknown as { effective_full_marks?: number | null }).effective_full_marks ??
+          m.subjects?.full_marks ??
+          0
+      );
+      if (full <= 0) continue;
       const existing = subjectMap.get(sName) || { name: sName, marks: 0, fullMarks: 0, count: 0 };
       existing.marks += total;
       existing.fullMarks += full;

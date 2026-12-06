@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +10,7 @@ import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { STAFF_COLUMNS, STAFF_SALARY_CONFIG_COLUMNS } from '@/lib/supabase/select-columns';
 import { useUserRole } from "@/lib/hooks/use-user-role";
-import { PageHeader } from "@/components/layout/page-header";
-import { Loader2, Plus, Trash, CheckCircle2 } from "lucide-react";
+import { Loader2, Plus, Trash, CheckCircle2, AlertTriangle } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
 import { getDhakaDateString } from '@/lib/date-utils';
 import type { PayrollEmployee } from './payroll-payment-workspace';
@@ -50,6 +49,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
   const [selectedStaffId, setSelectedStaffId] = useState("");
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [basicSalary, setBasicSalary] = useState("0");
   const [allowances, setAllowances] = useState<SalaryComponentItem[]>([]);
@@ -57,32 +57,37 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
 
   const supabase = useMemo(() => createClient(), []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const fetchStaff = async () => {
-      const query = isTeacher
-        ? supabase.from('teachers').select('id, name, designation, phone').order('name')
-        : supabase.from('staffs').select(STAFF_COLUMNS).order('name');
+  const fetchStaff = useCallback(async () => {
+    setLoadError(null);
+    const query = isTeacher
+      ? supabase.from('teachers').select('id, name, designation, phone').order('name')
+      : supabase.from('staffs').select(STAFF_COLUMNS).order('name');
 
-      const { data } = await query;
-      if (!cancelled && data) setStaffList(data as PayrollEmployee[]);
-    };
+    const { data, error } = await query;
+    if (error) {
+      const msg = error.message || `Failed to load ${entityLabel.toLowerCase()} list`;
+      setLoadError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (data) setStaffList(data as PayrollEmployee[]);
+  }, [supabase, isTeacher, entityLabel]);
+
+  useEffect(() => {
     void fetchStaff();
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase, isTeacher]);
+  }, [fetchStaff]);
 
   useEffect(() => {
     let cancelled = false;
     if (!selectedStaffId) return;
     const loadConfig = async () => {
       setLoadingConfig(true);
+      setLoadError(null);
       const columns = isTeacher
         ? STAFF_SALARY_CONFIG_COLUMNS
         : 'id,staff_id,basic_salary,allowances,deductions,effective_from,is_active,created_at';
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from(tableName)
         .select(columns)
         .eq('staff_id', selectedStaffId)
@@ -90,6 +95,13 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
         .maybeSingle();
 
       if (cancelled) return;
+      if (error) {
+        const msg = error.message || 'Failed to load salary configuration';
+        setLoadError(msg);
+        toast.error(msg);
+        setLoadingConfig(false);
+        return;
+      }
       if (data) {
         const raw = data as {
           basic_salary?: number | null;
@@ -148,11 +160,13 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
     }, {});
 
     try {
-      const { data: existing } = await supabase
+      const { data: existing, error: existingError } = await supabase
         .from(tableName)
         .select('id')
         .eq('staff_id', selectedStaffId)
         .maybeSingle();
+
+      if (existingError) throw existingError;
 
       const payload = {
         basic_salary: Number(basicSalary),
@@ -190,9 +204,27 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={isTeacher ? "Teacher Salary Configuration" : "Staff Salary Configuration"}
-      />
+      <h2 className="text-base font-semibold tracking-tight text-foreground">
+        {isTeacher ? "Teacher Salary Configuration" : "Staff Salary Configuration"}
+      </h2>
+
+      {loadError && (
+        <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 flex items-center justify-between gap-3 text-xs text-[var(--danger-text)]">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void fetchStaff()}
+            className="h-7 text-xs shrink-0"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-8 shadow-none border border-border rounded-lg overflow-hidden">
@@ -338,7 +370,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
               <span>Total Allowances:</span>
               <span className="font-mono font-semibold tabular-nums">+{formatTaka(totalAllowances)}</span>
             </div>
-            <div className="flex justify-between items-center text-sm text-rose-600 dark:text-rose-400">
+            <div className="flex justify-between items-center text-sm text-[var(--danger-text)]">
               <span>Total Deductions:</span>
               <span className="font-mono font-semibold tabular-nums">-{formatTaka(totalDed)}</span>
             </div>

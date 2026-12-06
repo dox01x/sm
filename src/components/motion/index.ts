@@ -1,7 +1,6 @@
 export {
   EASE_SOFT,
   SPRING_GENTLE,
-  SPRING_SNAPPY,
   DURATIONS,
   STAGGER_DELAY,
 } from "./tokens";

@@ -50,6 +50,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
     const [importing, setImporting] = useState(false);
     const [lastImport, setLastImport] = useState<PreviewInfo | null>(null);
     const [configLoaded, setConfigLoaded] = useState(false);
+    const [configError, setConfigError] = useState<string | null>(null);
 
     // Auto-sync
     const [autoSyncEnabled, setAutoSyncEnabled] = useState(false);
@@ -58,34 +59,44 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
     const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
     const autoSyncRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-    // Load saved config from DB
-    useEffect(() => {
+    const loadSheetConfig = useCallback(async () => {
         if (!selectedClass || !selectedSection) {
             setSheetId("");
             setRange("");
             setConfigLoaded(false);
+            setConfigError(null);
             return;
         }
         setConfigLoaded(false);
-        void (async () => {
-            const { data } = await supabase
-                .from("sheet_configs")
-                .select(SHEET_CONFIG_COLUMNS)
-                .eq("type", "attendance")
-                .eq("class_id", selectedClass)
-                .eq("section_id", selectedSection)
-                .maybeSingle();
-            if (data) {
-                const cfg = data as unknown as SheetConfig;
-                setSheetId(cfg.sheet_id);
-                setRange(cfg.sheet_range);
-            } else {
-                setSheetId("");
-                setRange("");
-            }
-            setConfigLoaded(true);
-        })();
+        setConfigError(null);
+        const { data, error } = await supabase
+            .from("sheet_configs")
+            .select(SHEET_CONFIG_COLUMNS)
+            .eq("type", "attendance")
+            .eq("class_id", selectedClass)
+            .eq("section_id", selectedSection)
+            .maybeSingle();
+        if (error) {
+            const msg = `Failed to load saved sheet configuration: ${error.message}`;
+            setConfigError(msg);
+            toast.error(msg);
+            return;
+        }
+        if (data) {
+            const cfg = data as unknown as SheetConfig;
+            setSheetId(cfg.sheet_id);
+            setRange(cfg.sheet_range);
+        } else {
+            setSheetId("");
+            setRange("");
+        }
+        setConfigLoaded(true);
     }, [supabase, selectedClass, selectedSection]);
+
+    // Load saved config from DB
+    useEffect(() => {
+        void loadSheetConfig();
+    }, [loadSheetConfig]);
 
     // Stop auto-sync when filters change
     useEffect(() => {
@@ -125,8 +136,28 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                     month,
                 }),
             });
+            if (!res.ok) {
+                let errMsg = `Import failed (${res.status})`;
+                let errPreview: PreviewInfo | null = null;
+                try {
+                    const errJson = (await res.json()) as { error?: string; data?: PreviewInfo };
+                    if (errJson?.error) errMsg = errJson.error;
+                    if (errJson?.data && Array.isArray(errJson.data.detected_dates)) {
+                        errPreview = errJson.data;
+                    }
+                } catch {
+                    // Non-JSON error body
+                }
+                if (!silent) {
+                    toast.error(errMsg);
+                    if (errPreview) setLastImport(errPreview);
+                } else {
+                    setSyncStatus("error");
+                }
+                return;
+            }
             const json = await res.json();
-            if (!res.ok || !json.success) {
+            if (!json.success) {
                 if (!silent) {
                     toast.error(json.error || `Import failed (${res.status})`);
                     if (json?.data && Array.isArray(json.data.detected_dates)) {
@@ -148,7 +179,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
             }
 
             // Save config — UPSERT pattern (fix race condition)
-            await supabase
+            const { error: upsertErr } = await supabase
                 .from("sheet_configs")
                 .upsert(
                     {
@@ -162,6 +193,9 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                     },
                     { onConflict: "type,class_id,section_id,subject_id,exam_id" }
                 );
+            if (upsertErr && !silent) {
+                toast.warning(`Attendance imported, but saving sheet configuration failed: ${upsertErr.message}`);
+            }
         } catch (err: unknown) {
             if (!silent) toast.error(err instanceof Error ? err.message : "Import failed");
             else setSyncStatus("error");
@@ -199,6 +233,21 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
 
     return (
         <div className="space-y-5">
+            {configError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-start sm:items-center gap-2 text-sm text-destructive">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+                        <span>{configError}</span>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void loadSheetConfig()} className="shrink-0">
+                        <RefreshCw size={14} className="mr-1.5" />
+                        Retry
+                    </Button>
+                </div>
+            )}
             {/* Sheet Format Guide */}
             <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
                 <div className="flex items-center justify-between gap-3 flex-wrap">

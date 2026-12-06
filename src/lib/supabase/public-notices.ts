@@ -10,8 +10,13 @@ export interface PublicNoticeItem {
   created_at: string;
 }
 
+const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
-let cachedNotices: { data: PublicNoticeItem[]; expiresAt: number } | null = null;
+let cachedNotices: {
+  data: PublicNoticeItem[];
+  queryLimit: number;
+  expiresAt: number;
+} | null = null;
 
 export function invalidatePublicNoticesCache(): void {
   cachedNotices = null;
@@ -22,7 +27,11 @@ export function invalidatePublicNoticesCache(): void {
  * for unauthenticated institutional landing pages.
  */
 export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
-  if (cachedNotices && Date.now() < cachedNotices.expiresAt) {
+  if (
+    cachedNotices &&
+    Date.now() < cachedNotices.expiresAt &&
+    limit <= cachedNotices.queryLimit
+  ) {
     return cachedNotices.data.slice(0, limit);
   }
 
@@ -36,28 +45,39 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
       client = await createServerSupabaseClient();
     }
 
+    const queryLimit = Math.max(limit * 2, 60);
     const { data, error } = await client
       .from("notices")
       .select("id, title, content, audience, priority, created_at")
       .eq("is_published", true)
       .in("audience", ["all", "parents", "students"])
       .order("created_at", { ascending: false })
-      .limit(Math.max(limit, 10));
+      .limit(queryLimit);
 
     if (error || !Array.isArray(data)) {
       return cachedNotices?.data.slice(0, limit) ?? [];
     }
 
-    const normalized: PublicNoticeItem[] = data.map((row) => ({
-      id: String(row.id),
-      title: String(row.title ?? ""),
-      content: String(row.content ?? ""),
-      audience: String(row.audience ?? "all"),
-      priority: String(row.priority ?? "normal"),
-      created_at: String(row.created_at ?? ""),
-    }));
+    const normalized: PublicNoticeItem[] = data
+      .map((row) => ({
+        id: String(row.id),
+        title: String(row.title ?? ""),
+        content: String(row.content ?? ""),
+        audience: String(row.audience ?? "all"),
+        priority: String(row.priority ?? "normal"),
+        created_at: String(row.created_at ?? ""),
+      }))
+      .filter(
+        (item) =>
+          !BENGALI_SCRIPT_REGEX.test(item.title) &&
+          !BENGALI_SCRIPT_REGEX.test(item.content)
+      );
 
-    cachedNotices = { data: normalized, expiresAt: Date.now() + CACHE_TTL_MS };
+    cachedNotices = {
+      data: normalized,
+      queryLimit,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    };
     return normalized.slice(0, limit);
   } catch {
     return cachedNotices?.data.slice(0, limit) ?? [];

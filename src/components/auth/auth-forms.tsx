@@ -566,6 +566,7 @@ export function InteractiveAuthShell({
       institutionName={institutionName}
       institutionLogoUrl={institutionLogoUrl}
       establishedYear={establishedYear}
+      audience={mode}
       canvasMotto={
         mode === "staff"
           ? "Faculty and administration office portal"
@@ -930,7 +931,7 @@ export function InteractiveAuthShell({
                     type="button"
                     disabled={resendCooldown > 0 || resendingOtp}
                     onClick={() => void handleResendOtp()}
-                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--link)] hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
                   >
                     <RefreshCw
                       className={cn("size-3", resendingOtp && "animate-spin")}
@@ -972,7 +973,7 @@ export function InteractiveAuthShell({
                       <button
                         type="button"
                         onClick={() => setClassesRetryToken((n) => n + 1)}
-                        className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                        className="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer"
                       >
                         Retry
                       </button>
@@ -1044,7 +1045,7 @@ export function InteractiveAuthShell({
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
-                    placeholder="01XXXXXXXXX"
+                    placeholder="Enter 11-digit mobile number"
                     disabled={portalBusy}
                     aria-invalid={Boolean(portalForm.formState.errors.phone)}
                     aria-describedby={
@@ -1066,12 +1067,12 @@ export function InteractiveAuthShell({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-1.5">
                     <Label htmlFor="portal-guardian-email">
                       Registered Guardian Email
                     </Label>
                     <span className="font-normal text-xs text-text-muted">
-                      (Optional)
+                      Auto-used if left blank
                     </span>
                   </div>
                   <Input
@@ -1079,13 +1080,13 @@ export function InteractiveAuthShell({
                     type="email"
                     inputMode="email"
                     autoComplete="email"
-                    placeholder="guardian@email.com"
+                    placeholder="guardian@email.com (optional confirmation)"
                     disabled={portalBusy}
                     aria-invalid={Boolean(portalForm.formState.errors.guardianEmail)}
                     {...portalForm.register("guardianEmail")}
                   />
-                  <p className="text-[11.5px] text-text-muted leading-snug">
-                    Optional — OTP will be sent to the student&apos;s registered email
+                  <p className="text-xs text-text-muted leading-snug">
+                    A 6-digit OTP goes to the guardian email on file. Leave blank to auto-detect or enter to verify.
                   </p>
                   {portalForm.formState.errors.guardianEmail && (
                     <p

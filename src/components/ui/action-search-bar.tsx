@@ -266,6 +266,13 @@ function ActionSearchBar({
           ref={listRef}
           className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain thin-scrollbar p-2"
         >
+          {loading && filteredActions.length === 0 && (
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-text-muted">
+              <Loader2 className="size-3.5 animate-spin text-primary" />
+              <span>Searching records...</span>
+            </div>
+          )}
+
           {filteredActions.length === 0 && !loading && (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
               <div className="rounded-xl border border-border bg-surface-sunken p-2.5">
@@ -280,11 +287,7 @@ function ActionSearchBar({
             </div>
           )}
 
-          <AnimatePresence mode="wait">
-            <m.div
-              key={activeQuery ? "filtered" : "initial"}
-              {...containerMotion}
-            >
+          <div>
               {groupedActions.map((group) => (
                 <div key={group.group} className="mb-2 last:mb-0">
                   <p className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-medium uppercase tracking-wider text-text-muted">
@@ -340,8 +343,7 @@ function ActionSearchBar({
                   </ul>
                 </div>
               ))}
-            </m.div>
-          </AnimatePresence>
+          </div>
         </div>
 
         <div className="hidden sm:flex items-center justify-between border-t border-border bg-surface-sunken/50 px-4 py-2 text-[11px] text-text-muted">

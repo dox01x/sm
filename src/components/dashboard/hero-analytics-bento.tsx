@@ -181,7 +181,7 @@ export function HeroAnalyticsBento({
                       className="size-2 rounded-full"
                       style={{ backgroundColor: "var(--chart-2)" }}
                     />
-                    Online
+                    Digital
                   </button>
                 </div>
               )}
@@ -304,6 +304,8 @@ export function HeroAnalyticsBento({
                         tick={CHART_AXIS_TICK}
                         tickLine={false}
                         axisLine={false}
+                        minTickGap={32}
+                        interval="preserveStartEnd"
                       />
                       <YAxis
                         domain={[0, (dataMax: number) => Math.max(dataMax || 0, 100)]}
@@ -386,6 +388,8 @@ export function HeroAnalyticsBento({
                       tick={CHART_AXIS_TICK}
                       tickLine={false}
                       axisLine={false}
+                      minTickGap={32}
+                      interval="preserveStartEnd"
                     />
                     <YAxis
                       domain={[0, 100]}
@@ -418,12 +422,12 @@ export function HeroAnalyticsBento({
               </div>
             )
           ) : effectiveMode === "finance" ? (
-            <Table variant="plain">
+            <Table variant="plain" stickyHeader maxHeight="268px" density="compact">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Cash (BDT)</TableHead>
-                  <TableHead className="text-right">Online (BDT)</TableHead>
+                  <TableHead className="text-right">Digital (BDT)</TableHead>
                   <TableHead className="text-right">Total (BDT)</TableHead>
                 </TableRow>
               </TableHeader>
@@ -455,7 +459,7 @@ export function HeroAnalyticsBento({
               </TableBody>
             </Table>
           ) : (
-            <Table variant="plain">
+            <Table variant="plain" stickyHeader maxHeight="268px" density="compact">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>

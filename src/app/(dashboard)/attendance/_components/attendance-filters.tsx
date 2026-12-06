@@ -50,9 +50,9 @@ export function AttendanceFilters({
     return (
         <div className={`grid gap-3 ${compact ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1 sm:grid-cols-2 md:grid-cols-4"}`}>
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Class</Label>
+                <Label htmlFor="attendance-filter-class" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Class</Label>
                 <Select value={filters.selectedClass} onValueChange={onClassChange} disabled={loading}>
-                    <SelectTrigger className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-class" className="w-full text-xs sm:text-sm">
                         <SelectValue placeholder="Select class" />
                     </SelectTrigger>
                     <SelectContent>
@@ -65,9 +65,9 @@ export function AttendanceFilters({
                 </Select>
             </div>
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Section</Label>
+                <Label htmlFor="attendance-filter-section" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Section</Label>
                 <Select value={filters.selectedSection} onValueChange={onSectionChange} disabled={!filters.selectedClass || loading}>
-                    <SelectTrigger className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-section" className="w-full text-xs sm:text-sm">
                         <SelectValue placeholder={filters.selectedClass ? "Select section" : "Select class first"} />
                     </SelectTrigger>
                     <SelectContent>
@@ -83,9 +83,9 @@ export function AttendanceFilters({
                 )}
             </div>
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Year</Label>
+                <Label htmlFor="attendance-filter-year" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Year</Label>
                 <Select value={String(filters.year)} onValueChange={(v) => onYearChange(Number(v))}>
-                    <SelectTrigger className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-year" className="w-full text-xs sm:text-sm">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -96,9 +96,9 @@ export function AttendanceFilters({
                 </Select>
             </div>
             <div className="space-y-1.5">
-                <Label className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Month</Label>
+                <Label htmlFor="attendance-filter-month" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Month</Label>
                 <Select value={String(filters.month)} onValueChange={(v) => onMonthChange(Number(v))}>
-                    <SelectTrigger className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-month" className="w-full text-xs sm:text-sm">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

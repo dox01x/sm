@@ -151,32 +151,31 @@ export function AcademicWidgets({
                           : UserPlus;
 
                     const inner = (
-                      <div className="flex items-center justify-between gap-3 py-2.5 min-w-0">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <ItemIcon
-                            className="size-4 shrink-0 text-text-muted"
-                            strokeWidth={1.75}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-medium text-foreground truncate">
-                              {item.description || item.title}
-                            </p>
-                            <div className="flex items-center gap-1.5 mt-0.5 text-[11.5px] text-text-muted">
-                              <span className="truncate">{item.title}</span>
-                              <span>·</span>
-                              <span className="tabular-nums shrink-0 font-mono">
+                      <div className="flex items-start gap-2.5 py-2.5 min-w-0">
+                        <ItemIcon
+                          className="size-4 shrink-0 text-text-muted mt-0.5"
+                          strokeWidth={1.75}
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-[13px] font-medium text-foreground leading-snug line-clamp-2">
+                            {item.description || item.title}
+                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] text-text-muted">
+                            <span className="truncate">{item.title}</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="tabular-nums font-mono">
                                 {item.formattedTime}
                               </span>
+                              <Badge
+                                variant={item.badgeVariant ?? "default"}
+                                dot
+                                className="text-[10.5px] px-1.5 py-0 h-5"
+                              >
+                                {getActivityTypeLabel(item.type)}
+                              </Badge>
                             </div>
                           </div>
                         </div>
-                        <Badge
-                          variant={item.badgeVariant ?? "default"}
-                          dot
-                          className="text-[11px] shrink-0"
-                        >
-                          {getActivityTypeLabel(item.type)}
-                        </Badge>
                       </div>
                     );
 
@@ -250,17 +249,17 @@ export function AcademicWidgets({
               )}
             </div>
 
-            <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-[12.5px] text-text-muted tabular-nums">
-              <span>
+            <div className="pt-3 mt-3 border-t border-border flex items-center justify-between gap-2 text-[12.5px] text-text-muted tabular-nums">
+              <span className="truncate">
                 {totalExams} Exams · {configuredSubjectsCount} Subjects
               </span>
               {canViewMarks && (
                 <Link
                   href="/marks"
-                  className="font-medium text-primary hover:underline inline-flex items-center gap-1"
+                  className="font-medium text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   Marks Entry{" "}
-                  <ArrowRight className="size-3.5" strokeWidth={1.75} />
+                  <ArrowRight className="size-3.5 shrink-0" strokeWidth={1.75} />
                 </Link>
               )}
             </div>

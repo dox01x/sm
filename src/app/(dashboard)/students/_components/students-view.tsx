@@ -85,6 +85,15 @@ const StudentProfileSheet = dynamic(
     { ssr: false }
 );
 
+const BLOOD_GROUP_OPTIONS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
+
+function inferGenderFromSectionName(sectionName?: string | null): "" | "Male" | "Female" {
+    if (!sectionName) return "";
+    if (/\b(girls?|female)\b/i.test(sectionName)) return "Female";
+    if (/\b(boys?|male)\b/i.test(sectionName)) return "Male";
+    return "";
+}
+
 const EMPTY_FORM = {
     roll: "",
     name: "",
@@ -184,6 +193,7 @@ export function StudentsView({
     const [profileDialogOpen, setProfileDialogOpen] = useState(
         Boolean(initialProfileStudentId)
     );
+    const [printMenuOpen, setPrintMenuOpen] = useState(false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
     const rollManualEditRef = useRef(false);
     const [admitExamDialogOpen, setAdmitExamDialogOpen] = useState(false);
@@ -217,31 +227,46 @@ export function StudentsView({
     const [formSectionId, setFormSectionId] = useState<string>(defaultWriteSectionId);
     const modalSections = allSections.filter((s) => s.class_id === formClassId);
     const [form, setForm] = useState({ ...EMPTY_FORM });
+    const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
     const rollInputRef = useRef<HTMLInputElement>(null);
     const [formState, formAction, savePending] = useActionState(saveStudentAction, null);
+
+    const openStudentProfile = useCallback((studentId: string) => {
+        setPrintMenuOpen(false);
+        setProfileStudentId(studentId);
+        setProfileDialogOpen(true);
+    }, []);
 
     useEffect(() => {
         if (!formState) return;
         if (formState.success) {
             toast.success(formState.message ?? "Saved");
             setForm({ ...EMPTY_FORM });
+            setClientErrors({});
             setEditingStudent(null);
             setDialogOpen(false);
         } else {
+            if (formState.errors) {
+                setClientErrors(formState.errors);
+            }
             toast.error(formState.message ?? "Failed to save student");
         }
     }, [formState]);
 
     const openCreateDialog = useCallback(() => {
+        setPrintMenuOpen(false);
+        setClientErrors({});
         rollManualEditRef.current = false;
         const suggestedRoll = getNextSuggestedRoll(defaultWriteSectionId);
-        setForm({ ...EMPTY_FORM, roll: suggestedRoll });
+        const defaultSectionObj = allSections.find((s) => s.id === defaultWriteSectionId);
+        const inferredGender = inferGenderFromSectionName(defaultSectionObj?.name);
+        setForm({ ...EMPTY_FORM, roll: suggestedRoll, gender: inferredGender });
         setEditingStudent(null);
         setFormClassId(selectedClassId);
         setFormSectionId(defaultWriteSectionId);
         setDialogOpen(true);
         setTimeout(() => rollInputRef.current?.focus(), 100);
-    }, [selectedClassId, defaultWriteSectionId, getNextSuggestedRoll]);
+    }, [selectedClassId, defaultWriteSectionId, getNextSuggestedRoll, allSections]);
 
     useEffect(() => {
         const sp = new URLSearchParams(window.location.search);
@@ -266,6 +291,8 @@ export function StudentsView({
     }, [initialProfileStudentId, router, defaultWriteSectionId, openCreateDialog]);
 
     const openEditDialog = useCallback((student: Student) => {
+        setPrintMenuOpen(false);
+        setClientErrors({});
         setEditingStudent(student);
         setFormClassId(student.class_id || selectedClassId);
         setFormSectionId(student.section_id || defaultWriteSectionId);
@@ -437,8 +464,11 @@ export function StudentsView({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ sheetId, range }),
             });
+            if (!res.ok) {
+                const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                throw new Error(errJson.error || `Failed to fetch sheet (${res.status})`);
+            }
             const json = await res.json();
-            if (!res.ok) throw new Error(json.error || "Failed to fetch sheet");
 
             const rows2d: string[][] = json.data || [];
             if (rows2d.length < 2) return 0;
@@ -911,8 +941,45 @@ export function StudentsView({
         });
     };
 
-    const fieldError = (key: string): string | undefined =>
-        formState?.errors?.[key];
+    const fieldError = (key: string): string | undefined => clientErrors[key];
+
+    const clearFieldError = (key: string) => {
+        setClientErrors((prev) => {
+            if (!prev[key]) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+    };
+
+    const handleStudentFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+        const nextErrors: Record<string, string> = {};
+        if (!form.roll.trim()) {
+            nextErrors.roll = "Roll number is required.";
+        }
+        if (form.name.trim().length < 2) {
+            nextErrors.name = "Student full name must be at least 2 characters.";
+        }
+        const phone = form.phone.trim();
+        if (phone) {
+            const normalized = phone.replace(/[\s\-().]/g, "");
+            const isValidBd =
+                /^(\+?880|0)1[3-9]\d{8}$/.test(normalized) ||
+                /^0\d{10}$/.test(normalized);
+            if (!isValidBd) {
+                nextErrors.phone = "Enter a valid Bangladeshi phone number.";
+            }
+        }
+        const email = form.guardian_email.trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            nextErrors.guardian_email = "Enter a valid guardian email address.";
+        }
+        if (Object.keys(nextErrors).length > 0) {
+            e.preventDefault();
+            setClientErrors(nextErrors);
+            toast.error("Please correct the highlighted fields.");
+        }
+    };
 
     return (
         <>
@@ -928,6 +995,8 @@ export function StudentsView({
                                 </span>
                             )}
                             <DropdownMenu
+                                open={printMenuOpen}
+                                onOpenChange={setPrintMenuOpen}
                                 align="end"
                                 triggerClassName="gap-2"
                                 options={[
@@ -1086,16 +1155,26 @@ export function StudentsView({
                 )}
 
                 {/* Add / Edit Student Modal Dialog */}
-                <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditingStudent(null); if (open) setTimeout(() => rollInputRef.current?.focus(), 100); }}>
-                    <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
-                        <DialogHeader>
+                <Dialog
+                    open={dialogOpen}
+                    onOpenChange={(open) => {
+                        setDialogOpen(open);
+                        if (!open) {
+                            setEditingStudent(null);
+                            setClientErrors({});
+                        }
+                        if (open) setTimeout(() => rollInputRef.current?.focus(), 100);
+                    }}
+                >
+                    <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[92vh] flex flex-col overflow-hidden p-0 gap-0">
+                        <DialogHeader className="shrink-0 px-4 sm:px-6 py-4 border-b border-border bg-card pr-12">
                             <DialogTitle className="text-lg sm:text-xl font-bold">{editingStudent ? "Edit Student Profile" : "Register New Student"}</DialogTitle>
                         </DialogHeader>
-                        <form action={formAction}>
+                        <form noValidate action={formAction} onSubmit={handleStudentFormSubmit} className="flex flex-col flex-1 min-h-0">
                             <input type="hidden" name="class_id" value={formClassId} />
                             <input type="hidden" name="section_id" value={formSectionId} />
                             <input type="hidden" name="id" value={editingStudent?.id ?? ""} />
-                            <div className="space-y-4 py-2">
+                            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
                                         <Label htmlFor="student-modal-class">Class *</Label>
@@ -1104,8 +1183,15 @@ export function StudentsView({
                                             onValueChange={(nextClassId) => {
                                                 setFormClassId(nextClassId);
                                                 const nextSections = allSections.filter((s) => s.class_id === nextClassId);
-                                                const nextSecId = nextSections[0]?.id ?? "";
+                                                const nextSec = nextSections[0];
+                                                const nextSecId = nextSec?.id ?? "";
                                                 setFormSectionId(nextSecId);
+                                                if (!editingStudent) {
+                                                    const inferred = inferGenderFromSectionName(nextSec?.name);
+                                                    if (inferred) {
+                                                        setForm((prev) => ({ ...prev, gender: inferred }));
+                                                    }
+                                                }
                                             }}
                                         >
                                             <SelectTrigger id="student-modal-class" className="h-10">
@@ -1127,12 +1213,19 @@ export function StudentsView({
                                                 value={formSectionId}
                                                 onValueChange={(v) => {
                                                     setFormSectionId(v);
-                                                    if (!editingStudent && !rollManualEditRef.current && formClassId === selectedClassId) {
-                                                        setForm((prev) => ({
-                                                            ...prev,
-                                                            roll: getNextSuggestedRoll(v),
-                                                        }));
-                                                    }
+                                                    const chosenSection = modalSections.find((s) => s.id === v);
+                                                    const inferred = inferGenderFromSectionName(chosenSection?.name);
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        roll:
+                                                            !editingStudent && !rollManualEditRef.current && formClassId === selectedClassId
+                                                                ? getNextSuggestedRoll(v)
+                                                                : prev.roll,
+                                                        gender:
+                                                            (!editingStudent || !prev.gender) && inferred
+                                                                ? inferred
+                                                                : prev.gender,
+                                                    }));
                                                 }}
                                             >
                                                 <SelectTrigger id="student-modal-section" className="h-10">
@@ -1160,11 +1253,23 @@ export function StudentsView({
                                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-12">
                                     <div className="space-y-1.5 sm:col-span-3">
                                         <Label htmlFor="student-roll">Roll Number *</Label>
-                                        <Input ref={rollInputRef} id="student-roll" name="roll" placeholder="e.g., 01" value={form.roll} onChange={(e) => { rollManualEditRef.current = true; setForm({ ...form, roll: e.target.value }); }}
-                                            required
+                                        <Input
+                                            ref={rollInputRef}
+                                            id="student-roll"
+                                            name="roll"
+                                            placeholder="e.g., 01"
+                                            value={form.roll}
+                                            aria-invalid={Boolean(fieldError("roll"))}
+                                            aria-describedby={fieldError("roll") ? "student-roll-error" : undefined}
+                                            className={fieldError("roll") ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                            onChange={(e) => {
+                                                rollManualEditRef.current = true;
+                                                clearFieldError("roll");
+                                                setForm({ ...form, roll: e.target.value });
+                                            }}
                                         />
                                         {fieldError("roll") && (
-                                            <p className="text-[11px] font-semibold text-destructive">{fieldError("roll")}</p>
+                                            <p id="student-roll-error" role="alert" className="text-xs text-[var(--danger-text)]">{fieldError("roll")}</p>
                                         )}
                                     </div>
                                     <div className="space-y-1.5 sm:col-span-3">
@@ -1174,11 +1279,21 @@ export function StudentsView({
                                     </div>
                                     <div className="space-y-1.5 sm:col-span-6">
                                         <Label htmlFor="student-name">Student Full Name *</Label>
-                                        <Input id="student-name" name="name" placeholder="Enter full legal name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                                            required
+                                        <Input
+                                            id="student-name"
+                                            name="name"
+                                            placeholder="Enter full legal name"
+                                            value={form.name}
+                                            aria-invalid={Boolean(fieldError("name"))}
+                                            aria-describedby={fieldError("name") ? "student-name-error" : undefined}
+                                            className={fieldError("name") ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                            onChange={(e) => {
+                                                clearFieldError("name");
+                                                setForm({ ...form, name: e.target.value });
+                                            }}
                                         />
                                         {fieldError("name") && (
-                                            <p className="text-[11px] font-semibold text-destructive">{fieldError("name")}</p>
+                                            <p id="student-name-error" role="alert" className="text-xs text-[var(--danger-text)]">{fieldError("name")}</p>
                                         )}
                                     </div>
                                 </div>
@@ -1186,9 +1301,9 @@ export function StudentsView({
                                 {/* Demographics & Contact */}
                                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4">
                                     <div className="space-y-1.5">
-                                        <Label>Gender</Label>
+                                        <Label htmlFor="student-gender">Gender</Label>
                                         <Select value={form.gender || "_none"} onValueChange={(v) => setForm({ ...form, gender: v === "_none" ? "" : v })}>
-                                            <SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger>
+                                            <SelectTrigger id="student-gender"><SelectValue placeholder="Select gender" /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="_none">Not specified</SelectItem>
                                                 <SelectItem value="Male">Male</SelectItem>
@@ -1198,32 +1313,67 @@ export function StudentsView({
                                         <input type="hidden" name="gender" value={form.gender} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label>Date of Birth</Label>
-                                        <Input type="date" name="date_of_birth" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} />
+                                        <Label htmlFor="student-dob">Date of Birth</Label>
+                                        <Input id="student-dob" type="date" name="date_of_birth" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label>Contact Phone</Label>
-                                        <Input name="phone" placeholder="+880 1XXX XXXXXX" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                                        <Label htmlFor="student-phone">Contact Phone</Label>
+                                        <Input
+                                            id="student-phone"
+                                            name="phone"
+                                            placeholder="+880 1XXX XXXXXX"
+                                            value={form.phone}
+                                            aria-invalid={Boolean(fieldError("phone"))}
+                                            aria-describedby={fieldError("phone") ? "student-phone-error" : undefined}
+                                            className={fieldError("phone") ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                            onChange={(e) => {
+                                                clearFieldError("phone");
+                                                setForm({ ...form, phone: e.target.value });
+                                            }}
+                                        />
                                         {fieldError("phone") && (
-                                            <p className="text-[11px] font-semibold text-destructive">{fieldError("phone")}</p>
+                                            <p id="student-phone-error" role="alert" className="text-xs text-[var(--danger-text)]">{fieldError("phone")}</p>
                                         )}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label>Guardian Email (Portal OTP)</Label>
+                                        <Label htmlFor="student-guardian-email">Guardian Email (Portal OTP)</Label>
                                         <Input
+                                            id="student-guardian-email"
                                             type="email"
                                             name="guardian_email"
                                             placeholder="guardian@email.com"
                                             value={form.guardian_email}
-                                            onChange={(e) => setForm({ ...form, guardian_email: e.target.value })}
+                                            aria-invalid={Boolean(fieldError("guardian_email"))}
+                                            aria-describedby={fieldError("guardian_email") ? "student-email-error" : undefined}
+                                            className={fieldError("guardian_email") ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                            onChange={(e) => {
+                                                clearFieldError("guardian_email");
+                                                setForm({ ...form, guardian_email: e.target.value });
+                                            }}
                                         />
                                         {fieldError("guardian_email") && (
-                                            <p className="text-[11px] font-semibold text-destructive">{fieldError("guardian_email")}</p>
+                                            <p id="student-email-error" role="alert" className="text-xs text-[var(--danger-text)]">{fieldError("guardian_email")}</p>
                                         )}
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label>Blood Group</Label>
-                                        <Input name="blood_group" placeholder="e.g., A+, B+, O+" value={form.blood_group} onChange={(e) => setForm({ ...form, blood_group: e.target.value })} />
+                                        <Label htmlFor="student-blood-group">Blood Group</Label>
+                                        <Select
+                                            value={form.blood_group || "_none"}
+                                            onValueChange={(v) => setForm({ ...form, blood_group: v === "_none" ? "" : v })}
+                                        >
+                                            <SelectTrigger id="student-blood-group">
+                                                <SelectValue placeholder="Select blood group" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="_none">Not specified</SelectItem>
+                                                {BLOOD_GROUP_OPTIONS.map((bg) => (
+                                                    <SelectItem key={bg} value={bg}>
+                                                        {bg}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <input type="hidden" name="blood_group" value={form.blood_group} />
                                     </div>
                                 </div>
 
@@ -1321,20 +1471,20 @@ export function StudentsView({
                                             {form.uses_transport && (
                                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 animate-in fade-in-50 duration-200">
                                                     <div className="space-y-1">
-                                                        <Label className="text-[11px] text-muted-foreground font-medium">Transport Route</Label>
-                                                        <Input name="transport_route" placeholder="e.g. Route 4 (Agrabad - Campus)" value={form.transport_route} onChange={(e) => setForm({ ...form, transport_route: e.target.value })}
+                                                        <Label htmlFor="student-transport-route" className="text-[11px] text-muted-foreground font-medium">Transport Route</Label>
+                                                        <Input id="student-transport-route" name="transport_route" placeholder="e.g. Route 1 (Basurhat Bazar - Campus)" value={form.transport_route} onChange={(e) => setForm({ ...form, transport_route: e.target.value })}
                                                             className="h-8.5 text-xs"
                                                         />
                                                     </div>
                                                     <div className="space-y-1">
-                                                        <Label className="text-[11px] text-muted-foreground font-medium">Pickup Point</Label>
-                                                        <Input name="pickup_point" placeholder="Main Gate" value={form.pickup_point} onChange={(e) => setForm({ ...form, pickup_point: e.target.value })}
+                                                        <Label htmlFor="student-pickup-point" className="text-[11px] text-muted-foreground font-medium">Pickup Point</Label>
+                                                        <Input id="student-pickup-point" name="pickup_point" placeholder="Main Gate" value={form.pickup_point} onChange={(e) => setForm({ ...form, pickup_point: e.target.value })}
                                                             className="h-8.5 text-xs"
                                                         />
                                                     </div>
                                                     <div className="space-y-1">
-                                                        <Label className="text-[11px] text-muted-foreground font-medium">Vehicle No</Label>
-                                                        <Input name="vehicle_no" placeholder="Bus-05" value={form.vehicle_no} onChange={(e) => setForm({ ...form, vehicle_no: e.target.value })}
+                                                        <Label htmlFor="student-vehicle-no" className="text-[11px] text-muted-foreground font-medium">Vehicle No</Label>
+                                                        <Input id="student-vehicle-no" name="vehicle_no" placeholder="Bus-05" value={form.vehicle_no} onChange={(e) => setForm({ ...form, vehicle_no: e.target.value })}
                                                             className="h-8.5 text-xs"
                                                         />
                                                     </div>
@@ -1383,7 +1533,7 @@ export function StudentsView({
                                 </div>
                             </div>
 
-                            <DialogFooter>
+                            <DialogFooter className="shrink-0 px-4 sm:px-6 py-3.5 border-t border-border bg-card">
                                 <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
                                 <Button type="submit" disabled={savePending || !formClassId || !formSectionId}>
                                     {savePending ? "Saving..." : editingStudent ? "Update Record" : "Save Student"}
@@ -1583,40 +1733,42 @@ export function StudentsView({
                             {sortedStudents.map((student) => (
                                 <div
                                     key={student.id}
-                                    className="group flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors duration-150"
+                                    className="group flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] transition-colors duration-150"
                                     onMouseEnter={() => prefetchStudentProfile(student.id)}
-                                    onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                 >
-                                    <div
-                                        className="shrink-0 flex items-center"
-                                        onClick={(e) => e.stopPropagation()}
-                                    >
+                                    <div className="shrink-0 flex items-center">
                                         <Checkbox
                                             checked={selectedIds.has(student.id)}
                                             onCheckedChange={() => toggleSelectStudent(student.id)}
                                             aria-label={`Select ${student.name}`}
                                         />
                                     </div>
-                                    <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
-                                        {student.name.charAt(0).toUpperCase()}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="font-semibold text-base text-foreground group-hover:text-primary transition-colors truncate">
-                                            {student.name}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground truncate">
-                                            Roll {student.roll} {student.student_id ? `· ID: ${student.student_id}` : ""}
-                                        </p>
-                                    </div>
-                                    {student.group_name && student.group_name !== "None" ? (
-                                        <span className="text-xs text-muted-foreground shrink-0">
-                                            {student.group_name}
-                                        </span>
-                                    ) : (
-                                        <span className="text-xs text-muted-foreground shrink-0">
-                                            General
-                                        </span>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => openStudentProfile(student.id)}
+                                        className="flex flex-1 items-center gap-3 min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                                    >
+                                        <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
+                                            {student.name.charAt(0).toUpperCase()}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="font-semibold text-base text-foreground group-hover:text-primary transition-colors truncate">
+                                                {student.name}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground truncate">
+                                                Roll {student.roll} {student.student_id ? `· ID: ${student.student_id}` : ""}
+                                            </p>
+                                        </div>
+                                        {student.group_name && student.group_name !== "None" ? (
+                                            <span className="text-xs text-muted-foreground shrink-0">
+                                                {student.group_name}
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs text-muted-foreground shrink-0">
+                                                General
+                                            </span>
+                                        )}
+                                    </button>
                                 </div>
                             ))}
                         </div>
@@ -1642,21 +1794,17 @@ export function StudentsView({
                                         <TableHead>Gender</TableHead>
                                         <TableHead>Contact Phone</TableHead>
                                         <TableHead>Group</TableHead>
-                                        <TableHead className="text-right whitespace-nowrap w-32">Actions</TableHead>
+                                        <TableHead className="text-center whitespace-nowrap w-36">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {sortedStudents.map((student) => (
                                         <TableRow
                                             key={student.id}
-                                            className="h-[50px] cursor-pointer hover:bg-[var(--surface-hover)] transition-colors duration-150 group border-b border-border"
+                                            className="h-[50px] hover:bg-[var(--surface-hover)] transition-colors duration-150 group border-b border-border"
                                             onMouseEnter={() => prefetchStudentProfile(student.id)}
-                                            onClick={() => { setProfileStudentId(student.id); setProfileDialogOpen(true); }}
                                         >
-                                            <TableCell
-                                                className="text-center"
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
+                                            <TableCell className="text-center">
                                                 <Checkbox
                                                     checked={selectedIds.has(student.id)}
                                                     onCheckedChange={() => toggleSelectStudent(student.id)}
@@ -1667,7 +1815,11 @@ export function StudentsView({
                                                 {student.roll}
                                             </TableCell>
                                             <TableCell>
-                                                <div className="flex items-center gap-2.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openStudentProfile(student.id)}
+                                                    className="flex items-center gap-2.5 text-left w-full min-w-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                >
                                                     <div className="h-7 w-7 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-semibold text-xs shrink-0 transition-colors duration-150">
                                                         {student.name.charAt(0).toUpperCase()}
                                                     </div>
@@ -1681,7 +1833,7 @@ export function StudentsView({
                                                             </p>
                                                         )}
                                                     </div>
-                                                </div>
+                                                </button>
                                             </TableCell>
                                             <TableCell className="font-mono text-sm text-muted-foreground">
                                                 {student.student_id || "—"}
@@ -1699,20 +1851,14 @@ export function StudentsView({
                                             <TableCell className="text-sm text-muted-foreground">
                                                 {student.group_name && student.group_name !== "None" ? student.group_name : "General"}
                                             </TableCell>
-                                            <TableCell
-                                                className="text-right whitespace-nowrap"
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
-                                                <div className="inline-flex items-center justify-end gap-1">
+                                            <TableCell className="text-center whitespace-nowrap">
+                                                <div className="inline-flex items-center justify-center gap-1">
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
                                                         size="xs"
                                                         className="gap-1 text-muted-foreground hover:text-foreground"
-                                                        onClick={() => {
-                                                            setProfileStudentId(student.id);
-                                                            setProfileDialogOpen(true);
-                                                        }}
+                                                        onClick={() => openStudentProfile(student.id)}
                                                     >
                                                         <Eye className="h-3.5 w-3.5" />
                                                         <span>View</span>

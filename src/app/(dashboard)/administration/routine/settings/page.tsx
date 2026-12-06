@@ -1,7 +1,7 @@
 // Routine Settings page — admin can configure working days, periods, etc.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { RoutineSettings } from "@/types/routine";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/layout/page-header";
-import { Settings as Gear, ArrowLeft, Save as FloppyDisk, Clock, CalendarDays as CalendarBlank } from "lucide-react";
+import { Settings as Gear, ArrowLeft, Save as FloppyDisk, Clock, CalendarDays as CalendarBlank, AlertCircle, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 
@@ -28,6 +28,7 @@ function formatSlotTime12(totalMinutes: number): string {
 export default function RoutineSettingsPage() {
     const [, setSettings] = useState<RoutineSettings | null>(null);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
     // Local form state
@@ -39,29 +40,46 @@ export default function RoutineSettingsPage() {
     const [breakDuration, setBreakDuration] = useState(20);
     const [classStartTime, setClassStartTime] = useState("08:00");
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const res = await fetch("/api/administration/routine/settings");
-                const result = await res.json();
-                if (result.success && result.data) {
-                    const d = result.data;
-                    setSettings(d);
-                    setWorkingDays(d.working_days || ALL_DAYS.slice(0, 6));
-                    setPeriodsPerDay(d.periods_per_day || 7);
-                    setPeriodDuration(d.period_duration_minutes || 45);
-                    setPeriodDurations(d.period_durations || []);
-                    setBreakAfterPeriod(d.break_after_period || 3);
-                    setBreakDuration(d.break_duration_minutes || 20);
-                    setClassStartTime(d.class_start_time || "08:00");
-                }
-            } catch {
-                toast.error("Failed to load settings");
-            } finally {
-                setLoading(false);
+    const loadSettings = useCallback(async () => {
+        setLoading(true);
+        setLoadError(null);
+        try {
+            const res = await fetch("/api/administration/routine/settings");
+            if (!res.ok) {
+                let errMsg = `Failed to load routine settings (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                throw new Error(errMsg);
             }
-        })();
+            const result = await res.json();
+            if (!result.success) {
+                throw new Error(result.error || "Failed to load routine settings");
+            }
+            if (result.data) {
+                const d = result.data;
+                setSettings(d);
+                setWorkingDays(d.working_days || ALL_DAYS.slice(0, 6));
+                setPeriodsPerDay(d.periods_per_day || 7);
+                setPeriodDuration(d.period_duration_minutes || 45);
+                setPeriodDurations(d.period_durations || []);
+                setBreakAfterPeriod(d.break_after_period || 3);
+                setBreakDuration(d.break_duration_minutes || 20);
+                setClassStartTime(d.class_start_time || "08:00");
+            }
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : "Failed to load settings";
+            setLoadError(msg);
+            toast.error(msg);
+        } finally {
+            setLoading(false);
+        }
     }, []);
+
+    useEffect(() => {
+        void loadSettings();
+    }, [loadSettings]);
 
     const toggleDay = (day: string) => {
         setWorkingDays((prev) =>
@@ -111,6 +129,15 @@ export default function RoutineSettingsPage() {
                     class_start_time: classStartTime,
                 }),
             });
+            if (!res.ok) {
+                let errMsg = `Failed to save settings (${res.status})`;
+                try {
+                    const errJson = (await res.json()) as { error?: string };
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch { /* non-JSON */ }
+                toast.error(errMsg);
+                return;
+            }
             const result = await res.json();
             if (result.success) {
                 toast.success("Settings saved successfully");
@@ -179,6 +206,28 @@ export default function RoutineSettingsPage() {
                     </Button>
                 }
             />
+
+            {loadError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+                        <span>{loadError}</span>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void loadSettings()}
+                        className="shrink-0"
+                    >
+                        <RotateCcw size={14} className="mr-1.5" />
+                        Retry
+                    </Button>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                 {/* Working Days */}

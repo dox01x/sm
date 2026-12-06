@@ -30,6 +30,8 @@ import {
   Pencil,
   Trash2,
   Printer,
+  AlertCircle,
+  RotateCcw,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -71,8 +73,10 @@ export default function StaffPage() {
 
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [staffDialogOpen, setStaffDialogOpen] = useState(false);
+  const [formErrors, setFormErrors] = useState<{ name?: string; phone?: string; email?: string }>({});
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -87,11 +91,18 @@ export default function StaffPage() {
   const [staffForm, setStaffForm] = useState<StaffFormState>(EMPTY_STAFF_FORM);
 
   const loadData = useCallback(async () => {
-    const { data } = await supabase
+    setLoadError(null);
+    const { data, error } = await supabase
       .from("staffs")
       .select("id,name,phone,email,designation,address,created_at")
       .order("name");
-    setStaffList((data as Staff[] | null) ?? []);
+    if (error) {
+      const msg = error.message || "Failed to load staff list.";
+      setLoadError(msg);
+      toast.error(msg);
+    } else {
+      setStaffList((data as Staff[] | null) ?? []);
+    }
     setLoading(false);
   }, [supabase]);
 
@@ -110,6 +121,7 @@ export default function StaffPage() {
   }, [staffList, searchQuery]);
 
   const openEditStaff = useCallback((s: Staff) => {
+    setFormErrors({});
     setStaffForm({
       id: s.id,
       name: s.name || "",
@@ -122,10 +134,27 @@ export default function StaffPage() {
   }, []);
 
   const handleSaveStaff = async () => {
+    const nextErrors: { name?: string; phone?: string; email?: string } = {};
     if (!staffForm.name.trim()) {
-      toast.error("Staff name is required");
+      nextErrors.name = "Staff name is required.";
+    }
+    const trimmedPhone = staffForm.phone.trim();
+    if (trimmedPhone) {
+      const normalized = trimmedPhone.replace(/[\s\-().]/g, "");
+      if (!/^(\+?880|0)1[3-9]\d{8}$/.test(normalized) && !/^0\d{10}$/.test(normalized)) {
+        nextErrors.phone = "Enter a valid Bangladeshi phone number.";
+      }
+    }
+    const trimmedEmail = staffForm.email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = "Enter a valid email address.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      toast.error("Please correct the highlighted fields.");
       return;
     }
+    setFormErrors({});
     setSubmitting(true);
     try {
       const payload = {
@@ -254,7 +283,29 @@ export default function StaffPage() {
         </div>
       </div>
 
-      {filteredStaff.length === 0 ? (
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+            <span>Failed to load administrative staff: {loadError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void loadData()}
+            className="shrink-0"
+          >
+            <RotateCcw size={14} className="mr-1.5" />
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {loadError && staffList.length === 0 ? null : filteredStaff.length === 0 ? (
         <EmptyState
           icon={Briefcase}
           title={searchQuery ? "No Matching Staff" : "No Staff Added"}
@@ -333,49 +384,32 @@ export default function StaffPage() {
                   {filteredStaff.map((s) => (
                     <TableRow
                       key={s.id}
-                      className="h-[50px] cursor-pointer hover:bg-[var(--surface-hover)] transition-colors duration-150 group border-b border-border"
+                      className="h-[50px] hover:bg-[var(--surface-hover)] transition-colors duration-150 group border-b border-border"
                     >
-                      <TableCell
-                        className="relative cursor-pointer before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary before:opacity-0 group-hover:before:opacity-100 before:transition-opacity"
-                        onClick={() => {
-                          setSelectedStaffId(s.id);
-                          setProfileDialogOpen(true);
-                        }}
-                      >
-                        <div className="flex items-center gap-2.5">
+                      <TableCell className="relative before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary before:opacity-0 group-hover:before:opacity-100 before:transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStaffId(s.id);
+                            setProfileDialogOpen(true);
+                          }}
+                          className="flex items-center gap-2.5 text-left w-full min-w-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
                           <div className="h-7 w-7 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-semibold text-xs shrink-0 transition-colors duration-150">
                             {(s.name || "S").charAt(0).toUpperCase()}
                           </div>
                           <span className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors">
                             {s.name}
                           </span>
-                        </div>
+                        </button>
                       </TableCell>
-                      <TableCell
-                        className="text-muted-foreground text-xs cursor-pointer"
-                        onClick={() => {
-                          setSelectedStaffId(s.id);
-                          setProfileDialogOpen(true);
-                        }}
-                      >
+                      <TableCell className="text-muted-foreground text-xs">
                         {s.designation || "—"}
                       </TableCell>
-                      <TableCell
-                        className="text-muted-foreground tabular-nums text-xs cursor-pointer"
-                        onClick={() => {
-                          setSelectedStaffId(s.id);
-                          setProfileDialogOpen(true);
-                        }}
-                      >
+                      <TableCell className="text-muted-foreground tabular-nums text-xs">
                         {s.phone || "—"}
                       </TableCell>
-                      <TableCell
-                        className="text-muted-foreground text-xs cursor-pointer"
-                        onClick={() => {
-                          setSelectedStaffId(s.id);
-                          setProfileDialogOpen(true);
-                        }}
-                      >
+                      <TableCell className="text-muted-foreground text-xs">
                         {s.email || "—"}
                       </TableCell>
                       <TableCell className="text-right">
@@ -412,28 +446,52 @@ export default function StaffPage() {
       )}
 
       {/* Staff Dialog */}
-      <Dialog open={staffDialogOpen} onOpenChange={setStaffDialogOpen}>
+      <Dialog
+        open={staffDialogOpen}
+        onOpenChange={(open) => {
+          setStaffDialogOpen(open);
+          if (!open) setFormErrors({});
+        }}
+      >
         <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-lg sm:text-xl font-bold">
               {staffForm.id ? "Edit" : "Add"} Staff
             </DialogTitle>
           </DialogHeader>
-          <div className="grid gap-4 py-2 min-w-0">
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveStaff();
+            }}
+            className="grid gap-4 py-2 min-w-0"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label>Name *</Label>
+                <Label htmlFor="staff-name">Name *</Label>
                 <Input
+                  id="staff-name"
                   value={staffForm.name}
-                  onChange={(e) =>
-                    setStaffForm((p) => ({ ...p, name: e.target.value }))
-                  }
+                  aria-invalid={Boolean(formErrors.name)}
+                  aria-describedby={formErrors.name ? "staff-name-error" : undefined}
+                  className={formErrors.name ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                  onChange={(e) => {
+                    if (formErrors.name) setFormErrors((p) => ({ ...p, name: undefined }));
+                    setStaffForm((p) => ({ ...p, name: e.target.value }));
+                  }}
                   placeholder="Staff member name"
                 />
+                {formErrors.name && (
+                  <p id="staff-name-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                    {formErrors.name}
+                  </p>
+                )}
               </div>
               <div className="grid gap-1.5">
-                <Label>Designation</Label>
+                <Label htmlFor="staff-designation">Designation</Label>
                 <Input
+                  id="staff-designation"
                   value={staffForm.designation}
                   onChange={(e) =>
                     setStaffForm((p) => ({
@@ -447,24 +505,45 @@ export default function StaffPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label>Phone</Label>
+                <Label htmlFor="staff-phone">Phone</Label>
                 <Input
+                  id="staff-phone"
                   value={staffForm.phone}
-                  onChange={(e) =>
-                    setStaffForm((p) => ({ ...p, phone: e.target.value }))
-                  }
-                  placeholder="01XXXXXXXXX"
+                  aria-invalid={Boolean(formErrors.phone)}
+                  aria-describedby={formErrors.phone ? "staff-phone-error" : undefined}
+                  className={formErrors.phone ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                  onChange={(e) => {
+                    if (formErrors.phone) setFormErrors((p) => ({ ...p, phone: undefined }));
+                    setStaffForm((p) => ({ ...p, phone: e.target.value }));
+                  }}
+                  placeholder="Enter 11-digit mobile number"
                 />
+                {formErrors.phone && (
+                  <p id="staff-phone-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                    {formErrors.phone}
+                  </p>
+                )}
               </div>
               <div className="grid gap-1.5">
-                <Label>Email</Label>
+                <Label htmlFor="staff-email">Email</Label>
                 <Input
+                  id="staff-email"
+                  type="email"
                   value={staffForm.email}
-                  onChange={(e) =>
-                    setStaffForm((p) => ({ ...p, email: e.target.value }))
-                  }
+                  aria-invalid={Boolean(formErrors.email)}
+                  aria-describedby={formErrors.email ? "staff-email-error" : undefined}
+                  className={formErrors.email ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                  onChange={(e) => {
+                    if (formErrors.email) setFormErrors((p) => ({ ...p, email: undefined }));
+                    setStaffForm((p) => ({ ...p, email: e.target.value }));
+                  }}
                   placeholder="Enter staff email address"
                 />
+                {formErrors.email && (
+                  <p id="staff-email-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                    {formErrors.email}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -486,13 +565,13 @@ export default function StaffPage() {
                 Cancel
               </Button>
               <Button
-                onClick={handleSaveStaff}
+                type="submit"
                 disabled={submitting}
               >
                 {submitting ? "Saving..." : staffForm.id ? "Update" : "Save"}
               </Button>
             </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
 

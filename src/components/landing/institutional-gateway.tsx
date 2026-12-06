@@ -21,9 +21,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ThemeToggleButton } from "@/components/layout/header";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { sanitizeInstitutionalPhone } from "@/lib/utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import type { PublicNoticeItem } from "@/lib/supabase/public-notices";
 
@@ -47,17 +54,8 @@ function sanitizeUrl(raw: string | null | undefined): string | null {
 }
 
 function formatNoticeDate(raw: string): string {
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return "";
-  try {
-    return d.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return d.toISOString().slice(0, 10);
-  }
+  const formatted = formatDhakaDate(raw);
+  return formatted === "-" ? "" : formatted;
 }
 
 export function InstitutionalGateway({
@@ -69,6 +67,7 @@ export function InstitutionalGateway({
   const [serial, setSerial] = useState("");
   const [serialError, setSerialError] = useState<string | null>(null);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const [activeNotice, setActiveNotice] = useState<PublicNoticeItem | null>(null);
 
   const schoolName = branding.name?.trim() || INSTITUTION_DEFAULTS.name;
   const logoUrl = sanitizeUrl(branding.logo_url);
@@ -118,7 +117,7 @@ export function InstitutionalGateway({
                 {schoolName}
               </p>
               {branding.established_year && (
-                <p className="text-[11px] text-text-muted leading-none mt-0.5 font-mono">
+                <p className="text-xs text-text-muted leading-none mt-0.5 font-mono">
                   Est. {branding.established_year}
                 </p>
               )}
@@ -141,12 +140,12 @@ export function InstitutionalGateway({
             >
               Verify Document
             </Link>
-            <a
-              href="#notices"
-              className="hidden lg:inline-flex text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
+            <Link
+              href="/notices"
+              className="hidden md:inline-flex text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
             >
               Notices
-            </a>
+            </Link>
             {admissionUrl && (
               <a
                 href={admissionUrl}
@@ -185,13 +184,13 @@ export function InstitutionalGateway({
               <FileSearch className="size-3.5 text-primary" />
               <span>Verify Document</span>
             </Link>
-            <a
-              href="#notices"
+            <Link
+              href="/notices"
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-foreground"
             >
               <Bell className="size-3.5 text-primary" />
               <span>Notices</span>
-            </a>
+            </Link>
             {admissionUrl && (
               <a
                 href={admissionUrl}
@@ -213,12 +212,6 @@ export function InstitutionalGateway({
           <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-7">
-                <p className="text-xs font-medium text-text-muted tabular-nums mb-3">
-                  Academic Session {academicYear}
-                  {branding.eiin ? ` · EIIN ${branding.eiin}` : ""}
-                  {branding.school_code ? ` · Code ${branding.school_code}` : ""}
-                </p>
-
                 <h1 className="text-[clamp(2rem,4vw,3rem)] font-semibold text-foreground leading-[1.12] tracking-[-0.025em]">
                   Academic records, attendance, and fee accounts for {schoolName}
                 </h1>
@@ -226,6 +219,12 @@ export function InstitutionalGateway({
                 <p className="mt-4 text-[15.5px] sm:text-[16.5px] text-text-secondary leading-relaxed max-w-2xl">
                   {branding.government_text ? `${branding.government_text}. ` : ""}
                   Sign in to the staff office portal, check student attendance and published marksheets, or verify official certificates and fee receipts.
+                </p>
+
+                <p className="mt-3 text-xs font-medium text-text-muted tabular-nums">
+                  Academic Session {academicYear}
+                  {branding.eiin ? ` · EIIN ${branding.eiin}` : ""}
+                  {branding.school_code ? ` · Code ${branding.school_code}` : ""}
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -275,21 +274,21 @@ export function InstitutionalGateway({
               <div className="lg:col-span-5">
                 <div className="rounded-2xl border border-border bg-card p-6 sm:p-7 shadow-[var(--shadow-card)]">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-surface-sunken text-primary">
+                    <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-surface-sunken text-primary shrink-0">
                       <FileSearch className="size-5" strokeWidth={1.75} />
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-text-muted">
-                        Public Registry
-                      </p>
                       <h2 className="text-[17px] font-semibold text-foreground leading-snug">
                         Verify a Certificate or Receipt
                       </h2>
+                      <p className="text-xs font-medium text-text-muted mt-0.5">
+                        Public Verification Registry
+                      </p>
                     </div>
                   </div>
 
-                  <p className="text-[13.5px] text-text-secondary leading-relaxed">
-                    Confirm the authenticity of any Transfer Certificate, Testimonial, Marksheet, Fee Receipt, or Payslip issued by {schoolName}.
+                  <p className="text-[13.5px] text-text-secondary leading-relaxed text-pretty">
+                    Verify certificates, marksheets, fee receipts, or payslips issued by {schoolName}.
                   </p>
 
                   <form
@@ -355,7 +354,7 @@ export function InstitutionalGateway({
               <div className="pt-4 mt-5 border-t border-border">
                 <Link
                   href={staffHref}
-                  className="text-[13.5px] font-medium text-primary hover:underline"
+                  className="text-[13.5px] font-medium text-[var(--link)] hover:underline"
                 >
                   {isStaffSignedIn ? "Go to Administration Dashboard" : "Go to Staff Sign In"}
                 </Link>
@@ -377,7 +376,7 @@ export function InstitutionalGateway({
               <div className="pt-4 mt-5 border-t border-border">
                 <Link
                   href="/portal/login"
-                  className="text-[13.5px] font-medium text-primary hover:underline"
+                  className="text-[13.5px] font-medium text-[var(--link)] hover:underline"
                 >
                   Open Student &amp; Guardian Sign In
                 </Link>
@@ -402,49 +401,71 @@ export function InstitutionalGateway({
                   Official announcements for students and guardians
                 </p>
               </div>
-              {admissionUrl && (
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link href="/notices">
+                    <span>All Notices</span>
+                  </Link>
+                </Button>
+                {admissionUrl && (
                   <Button asChild variant="outline" size="sm" className="gap-1.5">
                     <a href={admissionUrl} target="_blank" rel="noopener noreferrer">
                       <span>Online Admission</span>
                       <ExternalLink className="size-3.5" aria-hidden="true" />
                     </a>
                   </Button>
-                  {mainWebsiteUrl && mainWebsiteUrl !== admissionUrl && (
-                    <Button asChild variant="ghost" size="sm" className="gap-1.5">
-                      <a href={mainWebsiteUrl} target="_blank" rel="noopener noreferrer">
-                        <Globe className="size-3.5" aria-hidden="true" />
-                        <span>Main Website</span>
-                      </a>
-                    </Button>
-                  )}
-                </div>
-              )}
+                )}
+                {mainWebsiteUrl && mainWebsiteUrl !== admissionUrl && (
+                  <Button asChild variant="ghost" size="sm" className="gap-1.5">
+                    <a href={mainWebsiteUrl} target="_blank" rel="noopener noreferrer">
+                      <Globe className="size-3.5" aria-hidden="true" />
+                      <span>Main Website</span>
+                    </a>
+                  </Button>
+                )}
+              </div>
             </div>
 
             {publicNotices.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div
+                className={
+                  publicNotices.length === 1
+                    ? "grid grid-cols-1 max-w-2xl"
+                    : "grid grid-cols-1 md:grid-cols-2 gap-4"
+                }
+              >
                 {publicNotices.map((notice) => (
                   <article
                     key={notice.id}
-                    className="rounded-xl border border-border bg-card p-5 space-y-2 shadow-xs"
+                    className="rounded-xl border border-border bg-card shadow-xs hover:border-border-strong transition-colors"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-[15px] font-semibold text-foreground leading-snug">
-                        {notice.title}
-                      </h3>
-                      {notice.priority === "urgent" || notice.priority === "high" ? (
-                        <Badge variant="destructive" className="text-[10.5px] shrink-0">
-                          {notice.priority === "urgent" ? "Urgent" : "Important"}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <p className="text-[13px] text-text-secondary leading-relaxed line-clamp-3 whitespace-pre-line">
-                      {notice.content}
-                    </p>
-                    <p className="text-[11.5px] text-text-muted pt-1 font-mono">
-                      {formatNoticeDate(notice.created_at)}
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNotice(notice)}
+                      className="w-full h-full text-left p-5 space-y-2 rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="text-[15px] font-semibold text-foreground leading-snug">
+                          {notice.title}
+                        </h3>
+                        {notice.priority === "urgent" || notice.priority === "high" ? (
+                          <Badge variant="destructive" className="text-[10.5px] shrink-0">
+                            {notice.priority === "urgent" ? "Urgent" : "Important"}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="text-[13px] text-text-secondary leading-relaxed line-clamp-3 whitespace-pre-line">
+                        {notice.content}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11.5px] text-text-muted font-mono">
+                          {formatNoticeDate(notice.created_at)}
+                        </span>
+                        <span className="text-[12px] font-medium text-[var(--link)]">
+                          Read notice
+                        </span>
+                      </div>
+                    </button>
                   </article>
                 ))}
               </div>
@@ -453,6 +474,38 @@ export function InstitutionalGateway({
                 No public notices have been published yet.
               </div>
             )}
+
+            <Dialog
+              open={activeNotice !== null}
+              onOpenChange={(open) => {
+                if (!open) setActiveNotice(null);
+              }}
+            >
+              <DialogContent className="max-w-xl">
+                {activeNotice && (
+                  <>
+                    <DialogHeader className="pr-8">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className="text-xs font-mono text-text-muted">
+                          {formatNoticeDate(activeNotice.created_at)}
+                        </span>
+                        {(activeNotice.priority === "urgent" || activeNotice.priority === "high") && (
+                          <Badge variant="destructive" className="text-[10.5px]">
+                            {activeNotice.priority === "urgent" ? "Urgent" : "Important"}
+                          </Badge>
+                        )}
+                      </div>
+                      <DialogTitle className="text-lg font-bold leading-snug">
+                        {activeNotice.title}
+                      </DialogTitle>
+                    </DialogHeader>
+                    <div className="text-sm text-text-secondary leading-relaxed whitespace-pre-line max-h-[60vh] overflow-y-auto py-2">
+                      {activeNotice.content}
+                    </div>
+                  </>
+                )}
+              </DialogContent>
+            </Dialog>
           </div>
         </section>
       </main>

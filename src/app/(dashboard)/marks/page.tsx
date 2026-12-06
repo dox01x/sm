@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { compareStudentRoll, filterDisplayClasses } from "@/lib/class-normalization";
+import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import { getDhakaYearMonth } from "@/lib/date-utils";
 import {
     CLASS_COLUMNS,
@@ -187,7 +188,28 @@ export default function MarksPage() {
     const currentConfig = examSubjectConfigs.find(
         (c) => c.exam_id === selectedExam && c.subject_id === selectedSubject
     );
-    const effectiveFullMarks = currentConfig?.full_marks ?? currentSubject?.full_marks ?? 100;
+    const rawSubjectFullMarks = Number(currentSubject?.full_marks ?? 0);
+    const rawSubjectPassMarks = Number(currentSubject?.pass_marks ?? 0);
+    const rawConfigFullMarks = Number(currentConfig?.full_marks ?? 0);
+    const hasConfiguredFullMarks = rawSubjectFullMarks > 0 || rawConfigFullMarks > 0;
+    const resolvedMarksConfig = resolveEffectiveExamSubjectMarks({
+        subject: {
+            full_marks: rawSubjectFullMarks,
+            pass_marks: rawSubjectPassMarks,
+        },
+        exam: currentExam ?? null,
+        examConfig: currentConfig ?? null,
+        isCombinedWithMct: false,
+    });
+    const effectiveFullMarks = hasConfiguredFullMarks
+        ? (currentSubject ? resolvedMarksConfig.fullMarks : rawConfigFullMarks)
+        : 0;
+    const effectivePassMarks = hasConfiguredFullMarks
+        ? (currentSubject
+            ? resolvedMarksConfig.passMarks
+            : Math.round(effectiveFullMarks * 0.33 * 100) / 100)
+        : 0;
+    const isMctUsingDefault = Boolean(isMCT && currentSubject && !currentConfig);
     const scaleFactor =
         currentSubject && currentSubject.full_marks > 0
             ? effectiveFullMarks / currentSubject.full_marks
@@ -241,7 +263,16 @@ export default function MarksPage() {
             const [classesRes, examsRes, configsRes, schoolRes, countsRes] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
-                supabase.from("exam_subject_config").select(EXAM_SUBJECT_CONFIG_COLUMNS),
+                fetchAllPages<ExamSubjectConfig>((from, to) =>
+                    supabase
+                        .from("exam_subject_config")
+                        .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: ExamSubjectConfig[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
                 supabase.from("school_info").select("detailed_marks,current_academic_year").limit(1).maybeSingle(),
                 fetchAllPages<StudentCountRow>((from, to) =>
                     supabase
@@ -983,8 +1014,11 @@ export default function MarksPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ sheetId, range }),
             });
+            if (!res.ok) {
+                const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                throw new Error(errJson.error || `Failed to fetch sheet (${res.status})`);
+            }
             const json = await res.json();
-            if (!res.ok) throw new Error(json.error || "Failed to fetch sheet");
 
             const rows: string[][] = json.data || [];
             if (rows.length < 2) {
@@ -1324,18 +1358,6 @@ export default function MarksPage() {
                 title="Marks Tabulation"
                 actions={
                     <div className="flex items-center gap-2 flex-wrap">
-                        {(saving || autoSaving) && (
-                            <span className="text-muted-foreground font-medium text-xs flex items-center gap-1.5">
-                                <RefreshCw size={12} className="animate-spin text-primary" />
-                                (Saving…)
-                            </span>
-                        )}
-                        {!saving && !autoSaving && hasUnsaved && (
-                            <span className="text-[var(--warning-text)] font-medium text-xs">(Unsaved)</span>
-                        )}
-                        {!saving && !autoSaving && !hasUnsaved && hasSavedOnce && loaded && students.length > 0 && (
-                            <span className="text-[var(--success-text)] font-medium text-xs">(Saved)</span>
-                        )}
                         {lastSyncTime && (
                             <span className="text-muted-foreground text-xs font-medium">
                                 Synced: {lastSyncTime.toLocaleTimeString()}
@@ -1492,6 +1514,8 @@ export default function MarksPage() {
                             subjectName={currentSubject.name}
                             examName={currentExam?.name || ""}
                             fullMarks={effectiveFullMarks}
+                            passMarks={effectivePassMarks}
+                            isMctUsingDefault={isMctUsingDefault}
                             studentCount={students.length}
                             enteredCount={enteredCount}
                             saving={saving}
@@ -1504,6 +1528,18 @@ export default function MarksPage() {
                             onSave={() => void handleSave(false)}
                             onNextSubject={() => void handleNextSubject()}
                         />
+
+                        {effectiveFullMarks <= 0 && (
+                            <div
+                                role="alert"
+                                className="mx-4 sm:mx-5 mt-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300"
+                            >
+                                <AlertCircle className="h-4 w-4 shrink-0" />
+                                <span>
+                                    Full marks is not configured (0) for {currentSubject.name}. Configure full marks in Subjects or Exam Config before entering marks.
+                                </span>
+                            </div>
+                        )}
 
                         <MarksTable
                             students={students}

@@ -1,6 +1,8 @@
 import { printHtml } from "@/lib/print-utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { getMonthName } from "@/lib/finance-utils";
-import { escapeHtml } from "@/lib/utils";
+import { escapeHtml, sanitizeInstitutionalPhone } from "@/lib/utils";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { calculateSubjectGrade } from "@/lib/academic-calculator";
 import { generateTuitionReceiptHtml } from "@/lib/finance-receipt-template";
 import type { PaymentStatus } from "@/types/finance";
@@ -32,35 +34,51 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
   const examMarks = marks.filter((m) => m.exam_id === exam.id);
 
   const totalMarks = examMarks.reduce((sum, m) => sum + (Number(m.total) || 0), 0);
-  const totalFullMarks = examMarks.reduce(
-    (sum, m) => sum + (Number(m.subjects?.full_marks) || 100),
-    0
-  );
+  const hasConfiguredFullMarks =
+    examMarks.length > 0 &&
+    examMarks.every((m) => {
+      const fm = Number(m.effective_full_marks ?? m.subjects?.full_marks ?? 0);
+      return Number.isFinite(fm) && fm > 0;
+    });
+  const totalFullMarksSum = examMarks.reduce((sum, m) => {
+    const fm = Number(m.effective_full_marks ?? m.subjects?.full_marks ?? 0);
+    return sum + (Number.isFinite(fm) && fm > 0 ? fm : 0);
+  }, 0);
   const percentage =
     examResult?.percentage !== null && examResult?.percentage !== undefined
       ? Number(examResult.percentage)
-      : totalFullMarks > 0
-        ? (totalMarks / totalFullMarks) * 100
+      : totalFullMarksSum > 0
+        ? (totalMarks / totalFullMarksSum) * 100
         : 0;
   const gpa =
     examResult?.gpa !== null && examResult?.gpa !== undefined ? Number(examResult.gpa) : 0;
   const overallGrade = examResult?.grade || (gpa > 0 ? "PASS" : "F");
 
   const subjectRows = examMarks.map((m) => {
-    const fullM = Number(m.subjects?.full_marks) || 100;
-    const passM = Number(m.subjects?.pass_marks) || Math.round(fullM * 0.33);
+    const rawFull = Number(m.effective_full_marks ?? m.subjects?.full_marks ?? 0);
+    const fullM = Number.isFinite(rawFull) && rawFull > 0 ? rawFull : null;
+    const rawPass = Number(m.effective_pass_marks ?? m.subjects?.pass_marks ?? 0);
+    const passM =
+      Number.isFinite(rawPass) && rawPass > 0
+        ? rawPass
+        : fullM !== null
+          ? Math.round(fullM * 0.33)
+          : null;
     const tot = Number(m.total) || 0;
-    const gradeInfo = calculateSubjectGrade(tot, fullM, data.grading_rules);
-    const isPassed = gradeInfo.isPass && tot >= passM;
+    const gradeInfo =
+      fullM !== null ? calculateSubjectGrade(tot, fullM, data.grading_rules) : null;
+    const isPassed = gradeInfo
+      ? gradeInfo.isPass && (passM === null || tot >= passM)
+      : true;
 
     return {
       subjectName: m.subjects?.name || "Subject",
       fullMarks: fullM,
       passMarks: passM,
       obtainedMarks: tot,
-      percentage: gradeInfo.percentage,
-      grade: isPassed ? gradeInfo.grade : "F",
-      gradePoint: isPassed ? gradeInfo.gradePoint : 0,
+      percentage: gradeInfo ? gradeInfo.percentage : null,
+      grade: gradeInfo ? (isPassed ? gradeInfo.grade : "F") : "—",
+      gradePoint: gradeInfo ? (isPassed ? gradeInfo.gradePoint : 0) : 0,
       isPassed,
     };
   });
@@ -102,7 +120,7 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
       dateOfBirth: student.date_of_birth || null,
       examName: exam.name,
       totalObtained: totalMarks,
-      totalFullMarks,
+      totalFullMarks: hasConfiguredFullMarks && totalFullMarksSum > 0 ? totalFullMarksSum : null,
       percentage,
       gpa,
       overallGrade,
@@ -162,9 +180,9 @@ export function printPortalPaymentReceipt(
       collected_by: "Accounts Office",
       is_computer_generated: true,
       school: {
-        name: schoolInfo?.name || "Academic Institution",
-        address: schoolInfo?.address || "",
-        phone: schoolInfo?.phone || "",
+        name: schoolInfo?.name || INSTITUTION_DEFAULTS.name,
+        address: schoolInfo?.address || INSTITUTION_DEFAULTS.address,
+        phone: sanitizeInstitutionalPhone(schoolInfo?.phone),
         email: schoolInfo?.email || undefined,
         established_year: schoolInfo?.established_year || undefined,
         logo_url: schoolInfo?.logo_url,
@@ -185,7 +203,7 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
   const { student, schoolInfo, classRoutine } = data;
   const yearStr = String(schoolInfo?.current_academic_year || new Date().getFullYear());
   const serialNo = `ROUTINE-${(student.classes?.name || "CLASS").toUpperCase()}-${String(student.roll || "01").padStart(4, "0")}`;
-  const dateStr = new Date().toLocaleDateString("en-GB", {
+  const dateStr = formatDhakaDate(new Date(), {
     day: "2-digit",
     month: "long",
     year: "numeric",
@@ -334,15 +352,15 @@ export function printPortalExamRoutine(
 
   const rowsFormattedHtml = relevantSchedules
     .map((s, idx) => {
-      const d = s.exam_date ? new Date(s.exam_date) : null;
-      const examDateStr = d
-        ? d.toLocaleDateString("en-GB", {
+      const examDateStr = s.exam_date
+        ? formatDhakaDate(s.exam_date, {
             weekday: "short",
             day: "2-digit",
             month: "short",
             year: "numeric",
           })
         : "TBA";
+      const resolvedFullMarks = s.effective_full_marks ?? s.subjects?.full_marks ?? "—";
       return `
         <tr>
           <td class="pd-text-center pd-num">${idx + 1}</td>
@@ -350,7 +368,7 @@ export function printPortalExamRoutine(
           <td>${escapeHtml(examDateStr)}</td>
           <td class="pd-text-center pd-num">${escapeHtml(s.start_time)} - ${escapeHtml(s.end_time)}</td>
           <td style="color: var(--p-ink);">${escapeHtml(s.subjects?.name || "Subject")}</td>
-          <td class="pd-num">${s.subjects?.full_marks || 100}</td>
+          <td class="pd-num">${escapeHtml(String(resolvedFullMarks))}</td>
           <td class="pd-text-center pd-mono">${escapeHtml(s.rooms?.name || "Assigned Hall")}</td>
         </tr>
       `;
@@ -446,13 +464,7 @@ export function printPortalAdmitCard(
   const yearStr = String(schoolInfo?.current_academic_year || new Date().getFullYear());
 
   const scheduleItems = relevantSchedules.map((s) => {
-    const d = s.exam_date
-      ? new Date(s.exam_date).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-      : "TBA";
+    const d = s.exam_date ? formatDhakaDate(s.exam_date) : "TBA";
     const start = s.start_time ? String(s.start_time).slice(0, 5) : "";
     const end = s.end_time ? String(s.end_time).slice(0, 5) : "";
     return {

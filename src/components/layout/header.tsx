@@ -39,6 +39,7 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible, ROLE_LABELS_EN } from "@/lib/rbac";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import Link from "next/link";
 import type { SidebarSchoolInfo } from "@/components/layout/sidebar";
 import { INSTITUTION_DEFAULTS, ROUTE_TERMINOLOGY } from "@/config/terminology";
@@ -68,6 +69,15 @@ interface NoticeData {
   content: string | null;
   created_at: string;
   priority: string | null;
+}
+
+interface ActionAlertItem {
+  id: string;
+  priority: "critical" | "warning" | "info";
+  title: string;
+  description: string;
+  actionLabel: string;
+  actionHref: string;
 }
 
 const THEME_OPTIONS = [
@@ -121,12 +131,16 @@ function NotificationPopover({
 }) {
   const supabase = useMemo(() => createClient(), []);
   const { role } = useUserRole();
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const [noticeCount, setNoticeCount] = useState<number>(
     initialNoticeCount ?? 0
   );
   const [recentNoticeIds, setRecentNoticeIds] = useState<string[] | null>(null);
   const [noticesList, setNoticesList] = useState<NoticeData[]>([]);
   const [noticesLoaded, setNoticesLoaded] = useState(false);
+  const [noticesError, setNoticesError] = useState<string | null>(null);
+  const [actionAlerts, setActionAlerts] = useState<ActionAlertItem[]>([]);
+  const [alertsLoaded, setAlertsLoaded] = useState(false);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [filterTab, setFilterTab] = useState<"all" | "unread">("all");
 
@@ -159,19 +173,39 @@ function NotificationPopover({
   }, []);
 
   useEffect(() => {
-    if (initialNoticeCount !== undefined) return;
     let cancelled = false;
     void (async () => {
-      const { data, count } = await supabase
-        .from("notices")
-        .select("id", { count: "exact" })
-        .eq("is_published", true)
-        .order("created_at", { ascending: false })
-        .limit(10);
+      const [noticeRes, alertsRes] = await Promise.all([
+        supabase
+          .from("notices")
+          .select("id", { count: initialNoticeCount === undefined ? "exact" : undefined })
+          .eq("is_published", true)
+          .order("created_at", { ascending: false })
+          .limit(10),
+        fetch("/api/notifications/alerts").catch(() => null),
+      ]);
       if (!cancelled) {
-        setNoticeCount(count ?? 0);
-        if (Array.isArray(data)) {
-          setRecentNoticeIds(data.map((row) => String(row.id)));
+        if (noticeRes.error) {
+          setNoticesError("Unable to load notices. Please try again.");
+        } else {
+          setNoticesError(null);
+          if (initialNoticeCount === undefined && typeof noticeRes.count === "number") {
+            setNoticeCount(noticeRes.count);
+          }
+          if (Array.isArray(noticeRes.data)) {
+            setRecentNoticeIds(noticeRes.data.map((row) => String(row.id)));
+          }
+        }
+        if (alertsRes && alertsRes.ok) {
+          try {
+            const payload = (await alertsRes.json()) as { alerts?: ActionAlertItem[] };
+            if (!cancelled && Array.isArray(payload.alerts)) {
+              setActionAlerts(payload.alerts);
+              setAlertsLoaded(true);
+            }
+          } catch {
+            // Ignore malformed JSON
+          }
         }
       }
     })();
@@ -180,30 +214,71 @@ function NotificationPopover({
     };
   }, [supabase, initialNoticeCount]);
 
+  const fetchNoticesList = useCallback(async () => {
+    setNoticesError(null);
+    try {
+      const { data, error } = await supabase
+        .from("notices")
+        .select("id, title, content, created_at, priority")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(8);
+      if (error) {
+        setNoticesError("Unable to load notices. Please try again.");
+        setNoticesLoaded(true);
+        return;
+      }
+      const rows = (data as NoticeData[] | null) ?? [];
+      setNoticesList(rows);
+      setRecentNoticeIds(rows.map((r) => r.id));
+      if (rows.length > 0 && noticeCount === 0) {
+        setNoticeCount(rows.length);
+      }
+      setNoticesLoaded(true);
+    } catch {
+      setNoticesError("Unable to load notices. Please try again.");
+      setNoticesLoaded(true);
+    }
+  }, [supabase, noticeCount]);
+
   const handlePopoverOpen = useCallback(
     async (open: boolean) => {
-      if (open && !noticesLoaded) {
-        const { data } = await supabase
-          .from("notices")
-          .select("id, title, content, created_at, priority")
-          .eq("is_published", true)
-          .order("created_at", { ascending: false })
-          .limit(8);
-        const rows = (data as NoticeData[] | null) ?? [];
-        setNoticesList(rows);
-        setRecentNoticeIds(rows.map((r) => r.id));
-        if (rows.length > 0 && noticeCount === 0) {
-          setNoticeCount(rows.length);
-        }
-        setNoticesLoaded(true);
+      setPopoverOpen(open);
+      if (!open) return;
+
+      const jobs: Promise<void>[] = [];
+      if (!noticesLoaded || noticesError) {
+        jobs.push(fetchNoticesList());
+      }
+      if (!alertsLoaded) {
+        jobs.push(
+          (async () => {
+            try {
+              const res = await fetch("/api/notifications/alerts");
+              if (res.ok) {
+                const payload = (await res.json()) as { alerts?: ActionAlertItem[] };
+                if (Array.isArray(payload.alerts)) {
+                  setActionAlerts(payload.alerts);
+                }
+              }
+            } catch {
+              // Ignore network failures for optional alert feed
+            } finally {
+              setAlertsLoaded(true);
+            }
+          })()
+        );
+      }
+      if (jobs.length > 0) {
+        await Promise.all(jobs);
       }
     },
-    [supabase, noticesLoaded, noticeCount]
+    [noticesLoaded, noticesError, fetchNoticesList, alertsLoaded]
   );
 
   const readSet = useMemo(() => new Set(readIds), [readIds]);
 
-  const unreadCount = useMemo(() => {
+  const unreadNoticeCount = useMemo(() => {
     if (noticesLoaded) {
       return noticesList.filter((n) => !readSet.has(n.id)).length;
     }
@@ -212,6 +287,8 @@ function NotificationPopover({
     }
     return noticeCount;
   }, [noticesLoaded, noticesList, recentNoticeIds, readSet, noticeCount]);
+
+  const unreadCount = unreadNoticeCount + actionAlerts.length;
 
   const visibleNotices = useMemo(() => {
     if (filterTab === "unread") {
@@ -239,7 +316,7 @@ function NotificationPopover({
   }, [noticesLoaded, noticesList, recentNoticeIds, readIds, persistReadIds]);
 
   return (
-    <Popover onOpenChange={handlePopoverOpen}>
+    <Popover open={popoverOpen} onOpenChange={handlePopoverOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -297,6 +374,7 @@ function NotificationPopover({
               {canViewNoticeBoard && (
                 <Link
                   href="/administration/notice"
+                  onClick={() => setPopoverOpen(false)}
                   className="text-[12px] font-medium text-primary hover:underline py-0.5"
                 >
                   View all
@@ -322,7 +400,7 @@ function NotificationPopover({
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              All ({noticesLoaded ? noticesList.length : noticeCount})
+              All ({(noticesLoaded ? noticesList.length : noticeCount) + actionAlerts.length})
             </button>
             <button
               type="button"
@@ -340,12 +418,74 @@ function NotificationPopover({
             </button>
           </div>
         </div>
-        <div className="max-h-[320px] overflow-y-auto thin-scrollbar bg-card">
+        <div className="max-h-[340px] overflow-y-auto thin-scrollbar bg-card">
+          {actionAlerts.length > 0 && (
+            <div className="border-b border-border bg-surface-sunken/35">
+              <div className="px-4 pt-2.5 pb-1 flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                  Action Alerts ({actionAlerts.length})
+                </span>
+              </div>
+              <div className="divide-y divide-border/70">
+                {actionAlerts.map((alert) => (
+                  <Link
+                    key={alert.id}
+                    href={alert.actionHref}
+                    onClick={() => setPopoverOpen(false)}
+                    className="block px-4 py-2.5 hover:bg-surface-hover transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-1.5 rounded-full shrink-0",
+                            alert.priority === "critical"
+                              ? "bg-[var(--danger)]"
+                              : alert.priority === "warning"
+                                ? "bg-amber-500"
+                                : "bg-primary"
+                          )}
+                        />
+                        <span className="text-[12.5px] font-semibold text-foreground line-clamp-1">
+                          {alert.title}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-medium text-primary shrink-0 whitespace-nowrap">
+                        {alert.actionLabel}
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] text-text-muted line-clamp-1 pl-3.5 mt-0.5">
+                      {alert.description}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
           {!noticesLoaded ? (
             <div className="p-8 text-center text-sm text-text-muted">
               Checking notices...
             </div>
-          ) : visibleNotices.length === 0 ? (
+          ) : noticesError ? (
+            <div role="alert" className="p-6 text-center space-y-2.5">
+              <p className="text-sm font-medium text-[var(--danger-text)]">
+                Could not load notices
+              </p>
+              <p className="text-xs text-text-muted">{noticesError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setNoticesLoaded(false);
+                  void fetchNoticesList();
+                }}
+                className="inline-flex items-center justify-center rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
+              >
+                Try again
+              </button>
+            </div>
+          ) : visibleNotices.length === 0 && actionAlerts.length === 0 ? (
             <div className="p-8 text-center space-y-1">
               <p className="text-sm font-medium text-foreground">
                 {filterTab === "unread" && noticesList.length > 0
@@ -357,6 +497,12 @@ function NotificationPopover({
                   ? "Switch to All to review recent notices."
                   : "Published notices will appear here."}
               </p>
+            </div>
+          ) : visibleNotices.length === 0 ? (
+            <div className="px-4 py-5 text-center text-xs text-text-muted">
+              {filterTab === "unread" && noticesList.length > 0
+                ? "All recent notices have been read."
+                : "No published notices."}
             </div>
           ) : (
             <div className="divide-y divide-border">
@@ -404,11 +550,7 @@ function NotificationPopover({
                         )}
                       </div>
                       <span className="text-[11px] font-mono text-text-muted whitespace-nowrap shrink-0 tabular-nums">
-                        {new Date(n.created_at).toLocaleDateString("en-GB", {
-                          day: "2-digit",
-                          month: "short",
-                          timeZone: "Asia/Dhaka",
-                        })}
+                        {formatDhakaDate(n.created_at)}
                       </span>
                     </div>
                     {n.content && (
@@ -652,13 +794,13 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
         <Link
           href="/dashboard"
           className="lg:hidden size-8.5 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0"
-          aria-label={schoolInfo?.name || "School Management Home"}
+          aria-label={schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
         >
           {schoolInfo?.logo_url && schoolInfo.logo_url !== failedLogoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={schoolInfo.logo_url}
-              alt={schoolInfo.name}
+              alt={schoolInfo.name?.trim() || INSTITUTION_DEFAULTS.name}
               onError={() => setFailedLogoUrl(schoolInfo.logo_url ?? null)}
               className="size-8.5 rounded-lg object-cover"
             />

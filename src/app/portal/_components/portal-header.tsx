@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ThemeToggleButton } from "@/components/layout/header";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import type { PortalSchoolInfo, PortalStudent } from "@/lib/portal/types";
 
 export interface PortalSiblingSummary {
@@ -58,7 +59,7 @@ export function PortalHeader({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={schoolInfo?.logo_url ?? ""}
-                alt={schoolInfo?.name || "Institution emblem"}
+                alt={schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
                 onError={() => setFailedLogoUrl(schoolInfo?.logo_url ?? null)}
                 className="size-full object-contain p-1"
               />
@@ -70,7 +71,7 @@ export function PortalHeader({
           )}
           <div className="min-w-0">
             <h1 className="text-sm sm:text-base font-semibold text-foreground leading-tight truncate">
-              {schoolInfo?.name || "Academic Institution"}
+              {schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
             </h1>
             <p className="text-[11px] text-text-muted leading-tight truncate">
               Student &amp; Guardian Portal

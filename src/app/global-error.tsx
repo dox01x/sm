@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 
 export default function GlobalError({
   error,
@@ -30,7 +31,7 @@ export default function GlobalError({
     <html lang="en" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" />
-        <title>Application Error — School Management</title>
+        <title>{`Application Error — ${INSTITUTION_DEFAULTS.name}`}</title>
         <style>{`
           :root {
             color-scheme: light;

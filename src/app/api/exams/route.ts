@@ -128,10 +128,21 @@ export async function POST(request: Request) {
     }
 
     if (clone_from_exam_id && copy_subject_config) {
-      const { data: sourceConfigs, error: cfgError } = await supabase
-        .from("exam_subject_config")
-        .select("subject_id, full_marks, weight_percent")
-        .eq("exam_id", clone_from_exam_id);
+      const { data: sourceConfigs, error: cfgError } = await fetchAllPages<{
+        subject_id: string;
+        full_marks: number;
+        weight_percent: number;
+      }>((from, to) =>
+        supabase
+          .from("exam_subject_config")
+          .select("subject_id, full_marks, weight_percent")
+          .eq("exam_id", clone_from_exam_id)
+          .order("subject_id", { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: { subject_id: string; full_marks: number; weight_percent: number }[] | null;
+          error: PostgrestError | null;
+        }>
+      );
 
       if (!cfgError && sourceConfigs && sourceConfigs.length > 0) {
         const clonedConfigs = sourceConfigs.map((c) => ({

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Briefcase, Coins, Settings2, Users } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PayrollPaymentWorkspace } from "@/components/finance/payroll-payment-workspace";
 import { PayrollConfigWorkspace } from "@/components/finance/payroll-config-workspace";
@@ -51,7 +52,12 @@ export default function UnifiedPayrollPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 pb-12">
+      <PageHeader
+        icon={Coins}
+        title="Payroll"
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl<EmployeeType>
           ariaLabel="Payroll employee type"

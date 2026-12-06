@@ -4,6 +4,7 @@ import '@/styles/print-docs.css';
 import { SalarySlipData } from '@/types/finance';
 import { formatTaka, amountInWords } from '@/lib/finance-utils';
 import { sanitizeLogoUrl } from '@/lib/utils';
+import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import {
   type SchoolInfo,
   formatInstitutionContactLine,
@@ -19,7 +20,11 @@ interface PrintSlipProps {
 }
 
 export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
-  const school = (data.school || { name: 'Academic Institution' }) as SchoolInfo;
+  const school = (data.school || {
+    name: INSTITUTION_DEFAULTS.name,
+    address: INSTITUTION_DEFAULTS.address,
+    phone: '',
+  }) as SchoolInfo;
   const safeLogoUrl = sanitizeLogoUrl(school.logo_url);
   const contactLine = formatInstitutionContactLine(school);
   const totalDeductions = (data.deductions || []).reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
@@ -47,14 +52,14 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={safeLogoUrl}
-                  alt={`${school.name || 'Institution'} logo`}
+                  alt={`${school.name || INSTITUTION_DEFAULTS.name} logo`}
                   className="pd-header-logo"
                 />
               </div>
             )}
             <div className={`pd-header-center ${safeLogoUrl ? 'px-20' : ''}`}>
               <div className="pd-header-school-name">
-                {school.name || 'Academic Institution'}
+                {school.name || INSTITUTION_DEFAULTS.name}
               </div>
               {school.address && (
                 <div className="pd-header-address-line">{school.address}</div>

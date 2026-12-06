@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import type { PostgrestError } from "@supabase/supabase-js";
 import type { Exam } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -130,8 +132,26 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
         void (async () => {
             try {
                 const [cfgRes, schedRes] = await Promise.all([
-                    supabase.from("exam_subject_config").select("exam_id"),
-                    supabase.from("exam_schedules").select("exam_id"),
+                    fetchAllPages<{ exam_id: string }>((from, to) =>
+                        supabase
+                            .from("exam_subject_config")
+                            .select("exam_id")
+                            .order("exam_id", { ascending: true })
+                            .range(from, to) as unknown as PromiseLike<{
+                            data: { exam_id: string }[] | null;
+                            error: PostgrestError | null;
+                        }>
+                    ),
+                    fetchAllPages<{ exam_id: string }>((from, to) =>
+                        supabase
+                            .from("exam_schedules")
+                            .select("exam_id")
+                            .order("exam_id", { ascending: true })
+                            .range(from, to) as unknown as PromiseLike<{
+                            data: { exam_id: string }[] | null;
+                            error: PostgrestError | null;
+                        }>
+                    ),
                 ]);
 
                 const stats: Record<
@@ -407,7 +427,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                         {getTypeLabel(exam.exam_type)}
                     </Badge>
                     <div>
-                        <span className="font-bold text-sm text-foreground block">{exam.name}</span>
+                        <span className="font-bold text-sm text-foreground block">{exam.name.replace(/\bSEMESTER\b/g, "Semester")}</span>
                         <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
                             {exam.term && <span>Term {exam.term}</span>}
                             {stats && stats.subjectConfigsCount > 0 && (
@@ -475,7 +495,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     {/* Search */}
                     <div className="relative w-full sm:w-56">
                         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <Input type="search" placeholder="Search exams..." className="pl-9 h-10 sm:h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                        <Input type="search" aria-label="Search exams" placeholder="Search exams..." className="pl-9 h-10 sm:h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
  />
                     </div>
 

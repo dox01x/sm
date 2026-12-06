@@ -20,9 +20,9 @@ import {
 import { Plus, Pencil, Trash2 as Trash, Building2 as Buildings, Layers as Stack, School, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
-import { ConnectionBanner } from "@/components/connection-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
+import { suggestNextGradeLevel } from "@/lib/class-normalization";
 
 export default function ClassesPage() {
     const [classes, setClasses] = useState<(Class & { sections: Section[] })[]>([]);
@@ -198,13 +198,13 @@ export default function ClassesPage() {
                     <Button onClick={() => {
                         setEditingClass(null);
                         setClassName("");
-                        setClassNumericValue(classes.length + 1);
+                        setClassNumericValue(suggestNextGradeLevel(classes));
                         setDialogOpen(true);
                     }}
                         className="gap-2 shadow-xs"
                     >
                         <Plus size={16} strokeWidth={2} />
-                        Add New Class
+                        Add Class
                     </Button>
                 }
             />
@@ -217,7 +217,7 @@ export default function ClassesPage() {
             }}>
                 <DialogContent className="max-w-md">
                     <DialogHeader>
-                        <DialogTitle>{editingClass ? "Edit Class" : "Create New Class"}</DialogTitle>
+                        <DialogTitle>{editingClass ? "Edit Class" : "Add Class"}</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); if (editingClass) { handleUpdateClass(); } else { handleCreateClass(); } }}>
                         <div className="space-y-4 py-2">
@@ -228,7 +228,7 @@ export default function ClassesPage() {
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <Label htmlFor="numericValue">Numeric Value</Label>
+                                <Label htmlFor="numericValue">Grade Level</Label>
                                 <Input id="numericValue" type="number" placeholder="e.g., 10" value={classNumericValue} onChange={(e) => setClassNumericValue(parseInt(e.target.value) || 0)}
                                 />
                             </div>
@@ -238,7 +238,7 @@ export default function ClassesPage() {
                                 <Button type="button" variant="outline" disabled={saving}>Cancel</Button>
                             </DialogClose>
                             <Button type="submit" disabled={saving}>
-                                {saving ? "Saving..." : editingClass ? "Update Class" : "Create Class"}
+                                {saving ? "Saving..." : editingClass ? "Save Changes" : "Add Class"}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -276,8 +276,6 @@ export default function ClassesPage() {
                 </DialogContent>
             </Dialog>
 
-            <ConnectionBanner />
-
             {/* Empty State */}
             {!loading && classes.length === 0 && (
                 <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-card">
@@ -288,7 +286,12 @@ export default function ClassesPage() {
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                         Add your institution&apos;s grades or classes to begin registering students.
                     </p>
-                    <Button onClick={() => setDialogOpen(true)} size="default" className="gap-2">
+                    <Button onClick={() => {
+                        setEditingClass(null);
+                        setClassName("");
+                        setClassNumericValue(suggestNextGradeLevel(classes));
+                        setDialogOpen(true);
+                    }} size="default" className="gap-2">
                         <Plus size={16} /> Add First Class
                     </Button>
                 </div>
@@ -356,7 +359,7 @@ export default function ClassesPage() {
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-1">
                                             <Button asChild variant="ghost" size="icon-xs" title="View Class Roster">
-                                                <Link href={`/students?classId=${cls.id}`}>
+                                                <Link href={`/students?classId=${cls.id}`} aria-label={`View ${cls.name} roster`}>
                                                     <Users className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.75} />
                                                 </Link>
                                             </Button>

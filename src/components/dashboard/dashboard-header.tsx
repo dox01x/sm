@@ -7,6 +7,7 @@ import {
   UserPlus,
   Receipt,
   ClipboardList,
+  PenLine,
   Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { isNavItemVisible, isValidRole } from "@/lib/rbac";
 import type { DateRangePreset } from "@/lib/dashboard/dashboard-service";
 
@@ -54,6 +56,49 @@ const RANGE_LABELS: Record<DateRangePreset, string> = {
   custom: "Custom Range",
 };
 
+export interface DashboardPrimaryAction {
+  label: string;
+  href: string;
+  Icon: typeof UserPlus;
+}
+
+export function getDashboardPrimaryAction(
+  role: string
+): DashboardPrimaryAction | null {
+  const validRole = isValidRole(role) ? role : null;
+  if (!validRole) return null;
+
+  if (isNavItemVisible(validRole, "/students")) {
+    return {
+      label: "Add Student",
+      href: "/students?action=new",
+      Icon: UserPlus,
+    };
+  }
+  if (isNavItemVisible(validRole, "/finance/tuition/collect")) {
+    return {
+      label: "Collect Fee",
+      href: "/finance/tuition/collect",
+      Icon: Receipt,
+    };
+  }
+  if (isNavItemVisible(validRole, "/marks")) {
+    return {
+      label: "Enter Marks",
+      href: "/marks",
+      Icon: PenLine,
+    };
+  }
+  if (isNavItemVisible(validRole, "/exams")) {
+    return {
+      label: "Examinations",
+      href: "/exams",
+      Icon: ClipboardList,
+    };
+  }
+  return null;
+}
+
 export function DashboardHeader({
   role,
   userName: _userName,
@@ -69,7 +114,7 @@ export function DashboardHeader({
   onExport,
 }: Props) {
   const sessionYear = academicYear?.trim() || "2026";
-  const displaySchoolName = schoolName?.trim() || "Basurhat Model Madrasah";
+  const displaySchoolName = schoolName?.trim() || INSTITUTION_DEFAULTS.name;
   const validRole = isValidRole(role) ? role : null;
   const canExportFinance = Boolean(
     validRole && isNavItemVisible(validRole, "/finance")
@@ -97,34 +142,7 @@ export function DashboardHeader({
       : []),
   ];
 
-  let primaryAction: {
-    label: string;
-    href: string;
-    Icon: typeof UserPlus;
-  } | null = null;
-
-  if (validRole && isNavItemVisible(validRole, "/students")) {
-    primaryAction = {
-      label: "Add Student",
-      href: "/students?action=new",
-      Icon: UserPlus,
-    };
-  } else if (
-    validRole &&
-    isNavItemVisible(validRole, "/finance/tuition/collect")
-  ) {
-    primaryAction = {
-      label: "Collect Fee",
-      href: "/finance/tuition/collect",
-      Icon: Receipt,
-    };
-  } else if (validRole && isNavItemVisible(validRole, "/exams")) {
-    primaryAction = {
-      label: "Examinations",
-      href: "/exams",
-      Icon: ClipboardList,
-    };
-  }
+  const primaryAction = getDashboardPrimaryAction(role);
 
   return (
     <header className="pb-5 border-b border-border">

@@ -6,6 +6,7 @@
  */
 
 import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import type {
   TuitionReceiptData,
   SalarySlipData,
@@ -136,7 +137,11 @@ export function generateTuitionReceiptHtml(
 ): string {
   const format = options.format || "standard";
   const school = (data.school ||
-    options.school || { name: "Academic Institution", address: "", phone: "" }) as SchoolInfo;
+    options.school || {
+      name: INSTITUTION_DEFAULTS.name,
+      address: INSTITUTION_DEFAULTS.address,
+      phone: "",
+    }) as SchoolInfo;
 
   const netPayable =
     Number(data.amount_due) + Number(data.fine || 0) - Number(data.discount || 0);
@@ -193,7 +198,7 @@ export function generateTuitionReceiptHtml(
       <div style="width: 100%; margin: 0 auto; padding: 1mm 1mm; font-family: var(--p-font-sans); font-size: 8.8pt; color: var(--p-ink); background: transparent; font-variant-numeric: tabular-nums;">
         <div style="text-align: center; border-bottom: 0.75pt dashed var(--p-rule); padding-bottom: 2.5mm; margin-bottom: 2.5mm;">
           ${posLogoUrl ? `<img src="${escapeHtml(posLogoUrl)}" alt="" style="width: 10mm; height: 10mm; object-fit: contain; margin: 0 auto 1.2mm; display: block;" />` : ""}
-          <h2 style="font-family: var(--p-font-sans); font-size: 13pt; font-weight: 700; margin: 0 0 1mm; line-height: 1.15; color: var(--p-ink);">${escapeHtml(school.name || "Academic Institution")}</h2>
+          <h2 style="font-family: var(--p-font-sans); font-size: 13pt; font-weight: 700; margin: 0 0 1mm; line-height: 1.15; color: var(--p-ink);">${escapeHtml(school.name || INSTITUTION_DEFAULTS.name)}</h2>
           ${school.address ? `<p style="font-size: 7.4pt; color: var(--p-ink-2); margin: 0; line-height: 1.3;">${escapeHtml(school.address)}</p>` : ""}
           ${posContactLine ? `<p style="font-size: 7pt; color: var(--p-ink-2); margin: 0.6mm 0 0; line-height: 1.3;">${escapeHtml(posContactLine)}</p>` : ""}
           <div class="pd-section-title" style="font-size: 9pt; margin-top: 1.8mm; text-transform: uppercase; letter-spacing: 0.06em; color: var(--p-ink);">
@@ -338,7 +343,6 @@ export function generateTuitionReceiptHtml(
             <div><strong>RECEIPT NO:</strong> ${escapeHtml(data.receipt_number)}${copyLabel ? ` &nbsp;|&nbsp; <strong>COPY:</strong> ${escapeHtml(options.isReprint ? `${copyLabel} (REPRINT)` : copyLabel)}` : options.isReprint ? " &nbsp;|&nbsp; <strong>REPRINT</strong>" : ""}</div>
             <div><strong>DATE:</strong> ${escapeHtml(formattedDate)}</div>
             <div><strong>CLASS:</strong> ${escapeHtml(data.student?.class_name || "—")}${data.student?.section ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.student.section)}` : ""}</div>
-            <div><strong>STATUS:</strong> ${escapeHtml(statusText)}</div>
           </div>
 
           <div class="pd-info-grid pd-info-grid-3 pd-minimal-strip" style="margin-bottom: ${isCompactDual ? "1.6mm" : "3.5mm"}; padding: ${isCompactDual ? "1.2mm 0" : "2mm 0"};">
@@ -491,7 +495,11 @@ export function generateSalarySlipHtml(
   options: RenderReceiptOptions = {}
 ): string {
   const school = (data.school ||
-    options.school || { name: "Academic Institution", address: "", phone: "" }) as SchoolInfo;
+    options.school || {
+      name: INSTITUTION_DEFAULTS.name,
+      address: INSTITUTION_DEFAULTS.address,
+      phone: "",
+    }) as SchoolInfo;
 
   const allowancesRows = (data.allowances || [])
     .map(
@@ -708,7 +716,11 @@ export function generateDailyClosingHtml(
   options: RenderReceiptOptions = {}
 ): string {
   const school = (data.school ||
-    options.school || { name: "Academic Institution", address: "", phone: "" }) as SchoolInfo;
+    options.school || {
+      name: INSTITUTION_DEFAULTS.name,
+      address: INSTITUTION_DEFAULTS.address,
+      phone: "",
+    }) as SchoolInfo;
 
   const tuitionRows = (data.tuition_payments || [])
     .map(
@@ -938,7 +950,11 @@ export function generateMonthlyReportHtml(
   options: RenderReceiptOptions = {}
 ): string {
   const school = (data.school ||
-    options.school || { name: "Academic Institution", address: "", phone: "" }) as SchoolInfo;
+    options.school || {
+      name: INSTITUTION_DEFAULTS.name,
+      address: INSTITUTION_DEFAULTS.address,
+      phone: "",
+    }) as SchoolInfo;
 
   const incomeRows = (data.income_breakdown || [])
     .map(
@@ -1087,7 +1103,11 @@ export function generateYearlyReportHtml(
   options: RenderReceiptOptions = {}
 ): string {
   const school = (data.school ||
-    options.school || { name: "Academic Institution", address: "", phone: "" }) as SchoolInfo;
+    options.school || {
+      name: INSTITUTION_DEFAULTS.name,
+      address: INSTITUTION_DEFAULTS.address,
+      phone: "",
+    }) as SchoolInfo;
 
   const monthRows = (data.monthly_summary || [])
     .map(

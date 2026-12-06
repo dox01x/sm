@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { formatDhakaDate } from "@/lib/date-utils";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { ThemeToggleButton } from "@/components/layout/header";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,7 +84,7 @@ export default async function VerifyDocumentPage({
   let result: VerificationPayload | null = null;
   let verificationUnavailable = false;
   let rateLimited = false;
-  let fallbackInstitutionName = "Institutional Verification Registry";
+  let fallbackInstitutionName: string = INSTITUTION_DEFAULTS.name;
 
   const reqHeaders = await headers();
   const clientIp = extractClientIp(reqHeaders);
@@ -167,17 +168,17 @@ export default async function VerifyDocumentPage({
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-10">
         <div className="w-full max-w-xl">
           <div className="flex items-center justify-center gap-3 mb-6">
-            <div className="size-9 rounded-xl border border-border bg-card shadow-xs flex items-center justify-center text-primary">
+            <div className="size-10 rounded-xl border border-border bg-card shadow-xs flex items-center justify-center text-primary shrink-0">
               <ShieldCheck className="size-5" />
             </div>
             <div className="text-left">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+              <h1 className="text-lg font-semibold text-foreground tracking-[-0.015em] leading-tight">
                 Official Document Verification
-              </p>
-              <h1 className="text-base font-semibold text-foreground leading-tight flex items-center gap-1.5">
+              </h1>
+              <p className="text-xs font-medium text-text-muted mt-0.5 flex items-center gap-1.5">
                 <Building2 className="size-3.5 text-text-muted shrink-0" />
                 <span>{institutionName}</span>
-              </h1>
+              </p>
             </div>
           </div>
 

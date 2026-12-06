@@ -2,6 +2,7 @@ import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import type { z } from "zod"
 import { dispatchPrintPreview } from "@/lib/print-preview-bus"
+import { formatDhakaDate } from "@/lib/date-utils"
 
 const DUMMY_PHONE_DIGITS = new Set([
   "0123456789",
@@ -70,13 +71,12 @@ export function escapeLikePattern(value: string): string {
 
 export function formatDate(dateString: string | Date | null | undefined): string {
   if (!dateString) return "—";
-  const date = typeof dateString === "string" ? new Date(dateString) : dateString;
-  if (isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", {
+  const formatted = formatDhakaDate(dateString, {
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).format(date);
+  });
+  return formatted === "-" ? "—" : formatted;
 }
 
 /**

@@ -61,9 +61,9 @@ export function AddressPicker({
 
   // Filter districts based on selected division
   const availableDistricts = useMemo(() => {
-    if (!address.division) return DISTRICTS;
+    if (!address.division) return [];
     const div = DIVISIONS.find((d) => d.name.toLowerCase() === address.division?.toLowerCase());
-    if (!div) return DISTRICTS;
+    if (!div) return [];
     return DISTRICTS.filter((d) => d.divisionId === div.id);
   }, [address.division]);
 
@@ -101,15 +101,21 @@ export function AddressPicker({
   const handleDivisionChange = (newDivision: string) => {
     const divVal = newDivision === "_none" ? "" : newDivision;
     updateAddress((prev) => {
+      if (!divVal) {
+        return {
+          ...prev,
+          division: "",
+          district: "",
+          upazila: "",
+        };
+      }
       let newDistrict = prev.district;
       let newUpazila = prev.upazila;
-      if (divVal) {
-        const divItem = DIVISIONS.find((d) => d.name === divVal);
-        const currentDist = DISTRICTS.find((d) => d.name === prev.district);
-        if (divItem && currentDist && currentDist.divisionId !== divItem.id) {
-          newDistrict = "";
-          newUpazila = "";
-        }
+      const divItem = DIVISIONS.find((d) => d.name === divVal);
+      const currentDist = DISTRICTS.find((d) => d.name === prev.district);
+      if (divItem && currentDist && currentDist.divisionId !== divItem.id) {
+        newDistrict = "";
+        newUpazila = "";
       }
       return {
         ...prev,
@@ -233,13 +239,17 @@ export function AddressPicker({
             <Label htmlFor={`${idPrefix}-district`} className="text-[11px] font-medium text-muted-foreground">
               District
             </Label>
-            <Select value={address.district || "_none"} onValueChange={handleDistrictChange}>
+            <Select
+              value={address.division ? address.district || "_none" : "_none"}
+              onValueChange={handleDistrictChange}
+              disabled={!address.division}
+            >
               <SelectTrigger id={`${idPrefix}-district`} className="h-8.5 text-xs">
-                <SelectValue placeholder="Select District" />
+                <SelectValue placeholder={address.division ? "Select District" : "Select Division first"} />
               </SelectTrigger>
               <SelectContent className="max-h-56">
                 <SelectItem value="_none" className="text-xs text-muted-foreground">
-                  -- Select District --
+                  {address.division ? "-- Select District --" : "Select Division first"}
                 </SelectItem>
                 {availableDistricts.map((d) => (
                   <SelectItem key={d.id} value={d.name} className="text-xs">
@@ -271,9 +281,14 @@ export function AddressPicker({
                 </SelectContent>
               </Select>
             ) : (
-              <Input id={`${idPrefix}-upazila-manual`} placeholder={address.district ? "Enter Upazila name" : "Select District first"} value={address.upazila || ""} onChange={(e) => updateAddress((p) => ({ ...p, upazila: e.target.value }))}
- className="h-8.5 text-xs"
- />
+              <Input
+                id={`${idPrefix}-upazila-manual`}
+                disabled={!address.district}
+                placeholder={address.district ? "Enter Upazila name" : "Select District first"}
+                value={address.upazila || ""}
+                onChange={(e) => updateAddress((p) => ({ ...p, upazila: e.target.value }))}
+                className="h-8.5 text-xs"
+              />
             )}
           </div>
         </div>

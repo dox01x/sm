@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { Pencil, Shield, Trash2, MapPin, CreditCard, Printer, Loader2 } from "lucide-react";
 import { AddressPicker } from "@/components/common/address-picker";
 import { formatTaka, getMonthName } from "@/lib/finance-utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { printStaffIdCardDocument, reprintSalarySlipDocument } from "@/lib/print-staff-docs";
 
 type StaffSalaryConfigItem = Pick<
@@ -228,7 +229,7 @@ export function StaffProfileSheet({
                                             <div className="min-w-0">
                                                 <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Joined</p>
                                                 <p className="font-medium text-foreground tabular-nums">
-                                                    {staff.created_at ? new Date(staff.created_at).toLocaleDateString("en-GB") : "—"}
+                                                    {staff.created_at ? formatDhakaDate(staff.created_at) : "—"}
                                                 </p>
                                             </div>
                                             <div className="sm:col-span-2 pt-3 border-t border-border min-w-0">

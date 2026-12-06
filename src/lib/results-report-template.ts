@@ -1,4 +1,5 @@
 import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import {
   formatInstitutionContactLine,
   PRINT_MINIMAL_CSS,
@@ -431,8 +432,8 @@ function wrapResultsMinimalHtml(options: {
  * Institutional Header HTML - Clean, zero boxes, single crisp rule, centered title, borderless metadata row
  */
 function renderHeader(meta: PrintReportMeta, title: string): string {
-  const schoolName = (meta.schoolInfo?.name || "Academic Institution").trim();
-  const schoolAddress = (meta.schoolInfo?.address || "").trim();
+  const schoolName = (meta.schoolInfo?.name || INSTITUTION_DEFAULTS.name).trim();
+  const schoolAddress = (meta.schoolInfo?.address || (!meta.schoolInfo ? INSTITUTION_DEFAULTS.address : "")).trim();
   const contactLine = formatInstitutionContactLine(
     meta.schoolInfo as unknown as PrintSchoolInfo | null
   );

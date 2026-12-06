@@ -6,6 +6,7 @@
  */
 
 import { escapeHtml, sanitizeInstitutionalPhone, sanitizeLogoUrl } from "@/lib/utils";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import QRCode from "qrcode";
 
 export interface SchoolInfo {
@@ -3019,8 +3020,8 @@ function getSafeHeaderLogoUrl(school: SchoolInfo | null | undefined): string | n
  * Renders the Full Official Institutional Header
  */
 export function renderFullHeader(school: SchoolInfo | null, options: HeaderOptions = {}): string {
-  const name = (school?.name || "Academic Institution").trim();
-  const address = (school?.address || "").trim();
+  const name = (school?.name || INSTITUTION_DEFAULTS.name).trim();
+  const address = (school?.address || (!school ? INSTITUTION_DEFAULTS.address : "")).trim();
   const govText = options.showGovLine !== false ? (school?.government_text || "").trim() : "";
   const codeLine = formatInstitutionCodeLine(school, options.code);
   const contactLine = formatInstitutionContactLine(school, options.estd);
@@ -3070,8 +3071,8 @@ export function renderFullHeader(school: SchoolInfo | null, options: HeaderOptio
  * Renders the Compact Header for receipts, rosters, and routines
  */
 export function renderCompactHeader(school: SchoolInfo | null, options: CompactHeaderOptions = {}): string {
-  const name = (school?.name || "Academic Institution").trim();
-  const address = (school?.address || "").trim();
+  const name = (school?.name || INSTITUTION_DEFAULTS.name).trim();
+  const address = (school?.address || (!school ? INSTITUTION_DEFAULTS.address : "")).trim();
   const govText = options.showGovLine ? (school?.government_text || "").trim() : "";
   const codeLine = formatInstitutionCodeLine(school);
   const contactLine = formatInstitutionContactLine(school);
@@ -3134,7 +3135,7 @@ export function renderWatermark(school: SchoolInfo | null, options?: WatermarkOp
       </div>
     `;
   }
-  const schoolName = school?.name || "ACADEMIC INSTITUTION";
+  const schoolName = school?.name || INSTITUTION_DEFAULTS.name.toUpperCase();
   const initials = schoolName
     .split(/\s+/)
     .filter(Boolean)

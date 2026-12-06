@@ -22,6 +22,39 @@ import {
   isTurnstileClientEnabled,
 } from "@/components/security/turnstile-widget";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { formatDhakaDate } from "@/lib/date-utils";
+
+const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+  TC: "Transfer Certificate (TC)",
+  TESTIMONIAL: "Official Testimonial",
+  MERIT: "Merit Certificate",
+  CHARACTER: "Character Certificate",
+  ADMIT: "Examination Admit Card",
+  tuition_receipt: "Tuition Fee Payment Receipt",
+  salary_slip: "Teacher Salary Payslip",
+  staff_salary_slip: "Staff Salary Payslip",
+};
+
+function formatDocumentType(rawType?: string | null): string {
+  if (!rawType) return "Official Record";
+  return (
+    DOCUMENT_TYPE_LABELS[rawType] ??
+    rawType
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
+function formatIssuedDate(raw?: string | null): string {
+  if (!raw) return "Not specified";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return formatDhakaDate(parsed, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 interface VerifyResultPayload {
   valid?: boolean;
@@ -96,6 +129,7 @@ export default function VerifyIndexPage() {
 
   const isValid = Boolean(inlineResult?.valid) && !inlineResult?.revoked;
   const isRevoked = Boolean(inlineResult?.revoked);
+  const isFound = Boolean(inlineResult?.document_type);
 
   return (
     <main className="min-h-dvh bg-background text-foreground flex flex-col">
@@ -115,16 +149,16 @@ export default function VerifyIndexPage() {
       <div className="flex-1 flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md space-y-6">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-card shadow-xs text-primary">
+            <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-card shadow-xs text-primary shrink-0">
               <ShieldCheck className="size-5" />
             </div>
             <div>
-              <p className="text-xs font-medium text-text-muted">
-                {INSTITUTION_DEFAULTS.name} · Public Verification Registry
-              </p>
-              <h1 className="text-lg font-semibold text-foreground tracking-[-0.015em]">
-                Verify Institutional Document
+              <h1 className="text-lg font-semibold text-foreground tracking-[-0.015em] leading-tight">
+                Document Verification Registry
               </h1>
+              <p className="text-xs font-medium text-text-muted mt-0.5">
+                {INSTITUTION_DEFAULTS.name}
+              </p>
             </div>
           </div>
 
@@ -223,23 +257,39 @@ export default function VerifyIndexPage() {
                     {inlineResult.serial_number || serial}
                   </dd>
                 </div>
-                {inlineResult.holder_name && (
-                  <div className="py-2 flex justify-between gap-4">
-                    <dt className="text-xs text-text-muted">Holder Name</dt>
-                    <dd className="font-semibold text-right">{inlineResult.holder_name}</dd>
-                  </div>
-                )}
-                {inlineResult.class_name && (
-                  <div className="py-2 flex justify-between gap-4">
-                    <dt className="text-xs text-text-muted">Class</dt>
-                    <dd className="font-medium text-right">{inlineResult.class_name}</dd>
-                  </div>
-                )}
-                {inlineResult.academic_year && (
-                  <div className="py-2 flex justify-between gap-4 last:pb-0">
-                    <dt className="text-xs text-text-muted">Academic Year</dt>
-                    <dd className="font-mono text-right">{inlineResult.academic_year}</dd>
-                  </div>
+                {isFound && (
+                  <>
+                    <div className="py-2 flex justify-between gap-4">
+                      <dt className="text-xs text-text-muted">Document Type</dt>
+                      <dd className="font-semibold text-right">
+                        {formatDocumentType(inlineResult.document_type)}
+                      </dd>
+                    </div>
+                    <div className="py-2 flex justify-between gap-4">
+                      <dt className="text-xs text-text-muted">Holder Name</dt>
+                      <dd className="font-semibold text-right">
+                        {inlineResult.holder_name || "—"}
+                      </dd>
+                    </div>
+                    {inlineResult.class_name && (
+                      <div className="py-2 flex justify-between gap-4">
+                        <dt className="text-xs text-text-muted">Class</dt>
+                        <dd className="font-medium text-right">{inlineResult.class_name}</dd>
+                      </div>
+                    )}
+                    {inlineResult.academic_year && (
+                      <div className="py-2 flex justify-between gap-4">
+                        <dt className="text-xs text-text-muted">Academic Year</dt>
+                        <dd className="font-mono text-right">{inlineResult.academic_year}</dd>
+                      </div>
+                    )}
+                    <div className="py-2 flex justify-between gap-4 last:pb-0">
+                      <dt className="text-xs text-text-muted">Issued Date</dt>
+                      <dd className="font-mono text-right tabular-nums">
+                        {formatIssuedDate(inlineResult.issued_at)}
+                      </dd>
+                    </div>
+                  </>
                 )}
               </dl>
             </section>

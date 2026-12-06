@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Megaphone } from "lucide-react";
+import { AlertCircle, ArrowLeft, Megaphone, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -20,10 +21,14 @@ export default function PublishResultsPage() {
   const [exams, setExams] = useState<Exam[]>([]);
   const [resultCounts, setResultCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
   const [confirmExam, setConfirmExam] = useState<Exam | null>(null);
-  const [autoPostNotice, setAutoPostNotice] = useState(true);
-  const [sendResultSms, setSendResultSms] = useState(false);
+  const [autoPostNoticeByExam, setAutoPostNoticeByExam] = useState<Record<string, boolean>>({});
+  const [sendResultSmsByExam, setSendResultSmsByExam] = useState<Record<string, boolean>>({});
+
+  const isAutoPostEnabled = (examId: string) => autoPostNoticeByExam[examId] ?? true;
+  const isSmsEnabled = (examId: string) => sendResultSmsByExam[examId] ?? false;
 
   useEffect(() => {
     loadExams();
@@ -32,25 +37,36 @@ export default function PublishResultsPage() {
   async function loadExams() {
     try {
       setLoading(true);
+      setLoadError(null);
       const supabase = createClient();
       const examRes = await supabase
         .from("exams")
         .select(EXAM_COLUMNS)
         .order("created_at", { ascending: false });
+      if (examRes.error) {
+        throw new Error(examRes.error.message || "Failed to load exams.");
+      }
       const loadedExams = (examRes.data as unknown as Exam[]) || [];
       setExams(loadedExams);
 
       // Query exact per-exam result counts (head-only, immune to PostgREST 1,000-row cap)
       const countEntries = await Promise.all(
         loadedExams.map(async (exam) => {
-          const { count } = await supabase
+          const { count, error: countErr } = await supabase
             .from("results")
             .select("id", { count: "exact", head: true })
             .eq("exam_id", exam.id);
+          if (countErr) {
+            throw new Error(countErr.message || `Failed to load result count for ${exam.name}.`);
+          }
           return [exam.id, count ?? 0] as const;
         })
       );
       setResultCounts(Object.fromEntries(countEntries));
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load examination data.";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -75,12 +91,22 @@ export default function PublishResultsPage() {
         body: JSON.stringify({
           exam_id: exam.id,
           is_published: nextStatus,
-          autoPostNotice: nextStatus ? autoPostNotice : false,
-          sendResultSms: nextStatus ? sendResultSms : false,
+          autoPostNotice: nextStatus ? isAutoPostEnabled(exam.id) : false,
+          sendResultSms: nextStatus ? isSmsEnabled(exam.id) : false,
         }),
       });
+      if (!res.ok) {
+        let errorMsg = `Failed to update publication status (${res.status}).`;
+        try {
+          const errJson = (await res.json()) as { error?: string };
+          if (errJson?.error) errorMsg = errJson.error;
+        } catch {
+          // Ignore non-JSON error body
+        }
+        throw new Error(errorMsg);
+      }
       const json = (await res.json()) as { success?: boolean; noticeCreated?: boolean; smsQueued?: boolean; error?: string };
-      if (!res.ok || !json.success) {
+      if (!json.success) {
         throw new Error(json.error || "Failed to update publication status.");
       }
 
@@ -119,12 +145,28 @@ export default function PublishResultsPage() {
         }
       />
 
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+            <span>{loadError}</span>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => void loadExams()} className="shrink-0">
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Retry
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {loading ? (
           <div className="col-span-full">
             <TableSkeleton rows={4} columns={3} />
           </div>
-        ) : exams.length === 0 ? (
+        ) : loadError && exams.length === 0 ? null : exams.length === 0 ? (
           <div className="col-span-full py-16 text-center text-muted-foreground">No exams found.</div>
         ) : (
           exams.map((exam) => (
@@ -153,26 +195,52 @@ export default function PublishResultsPage() {
               </CardHeader>
               <CardContent className="pt-2 flex items-center justify-between gap-3 flex-wrap">
                 {!exam.is_published ? (
-                  <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={autoPostNotice}
-                        onChange={(e) => setAutoPostNotice(e.target.checked)}
-                        className="rounded border-border accent-primary"
-                      />
-                      Auto-post announcement notice
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={sendResultSms}
-                        onChange={(e) => setSendResultSms(e.target.checked)}
-                        className="rounded border-border accent-primary"
-                      />
-                      Send Guardian SMS alert
-                    </label>
-                  </div>
+                  (() => {
+                    const isPublishDisabled =
+                      toggling === exam.id || !(resultCounts[exam.id] > 0);
+                    return (
+                      <div
+                        className={`flex flex-col gap-1 text-xs text-muted-foreground ${
+                          isPublishDisabled ? "opacity-50" : ""
+                        }`}
+                      >
+                        <label
+                          className={`inline-flex items-center gap-2 ${
+                            isPublishDisabled ? "cursor-not-allowed" : "cursor-pointer"
+                          }`}
+                        >
+                          <Checkbox
+                            disabled={isPublishDisabled}
+                            checked={isAutoPostEnabled(exam.id)}
+                            onCheckedChange={(checked) =>
+                              setAutoPostNoticeByExam((prev) => ({
+                                ...prev,
+                                [exam.id]: Boolean(checked),
+                              }))
+                            }
+                          />
+                          <span>Auto-post announcement notice</span>
+                        </label>
+                        <label
+                          className={`inline-flex items-center gap-2 ${
+                            isPublishDisabled ? "cursor-not-allowed" : "cursor-pointer"
+                          }`}
+                        >
+                          <Checkbox
+                            disabled={isPublishDisabled}
+                            checked={isSmsEnabled(exam.id)}
+                            onCheckedChange={(checked) =>
+                              setSendResultSmsByExam((prev) => ({
+                                ...prev,
+                                [exam.id]: Boolean(checked),
+                              }))
+                            }
+                          />
+                          <span>Send Guardian SMS alert</span>
+                        </label>
+                      </div>
+                    );
+                  })()
                 ) : (
                   <span className="text-xs text-muted-foreground">Visible in Student Portal</span>
                 )}

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { BookOpen, Clock, GraduationCap, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getDhakaDayIndex } from "@/lib/date-utils";
+import { formatDhakaDate, getDhakaDayIndex } from "@/lib/date-utils";
 import {
   getPortalSchoolDayIndex,
   PORTAL_DAY_NAMES,
@@ -240,12 +240,11 @@ export function PortalExamRoutineTab({
       ) : (
         <div className="divide-y divide-border">
           {filteredSchedules.map((schedule, idx) => {
-            const d = schedule.exam_date ? new Date(schedule.exam_date) : null;
-            const dateFormatted = d
-              ? d.toLocaleDateString("en-US", {
+            const dateFormatted = schedule.exam_date
+              ? formatDhakaDate(schedule.exam_date, {
                   weekday: "short",
+                  day: "2-digit",
                   month: "short",
-                  day: "numeric",
                   year: "numeric",
                 })
               : "TBA";
@@ -267,7 +266,7 @@ export function PortalExamRoutineTab({
                       <strong className="font-medium text-foreground">
                         {schedule.exams?.name || "Examination"}
                       </strong>{" "}
-                      · Full Marks: {schedule.subjects?.full_marks || 100}
+                      · Full Marks: {schedule.effective_full_marks ?? schedule.subjects?.full_marks ?? "—"}
                       {schedule.rooms?.name ? ` · Room: ${schedule.rooms.name}` : ""}
                     </span>
                   </div>

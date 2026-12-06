@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible } from "@/lib/rbac";
 import { NAV_GROUPS, isActive } from "@/config/navigation";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { SlideDrawer } from "@/components/motion";
 import {
   Sidebar as BaseSidebar,
@@ -40,7 +41,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const { role, loading } = useUserRole();
 
-  const schoolName = schoolInfo?.name || "School Management";
+  const schoolName = schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name;
   const academicYear = schoolInfo?.current_academic_year || null;
 
   // Hydrate persisted sidebar collapsed preference after mount.
@@ -76,7 +77,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
     const activeGroup = filteredNavGroups.find(
       (g) =>
         g.id !== "main" &&
-        g.items.some((item) => isActive(item.href, pathname, item.exact))
+        g.items.some((item) => isActive(item.href, pathname, item.exact, item.activePrefixes))
     );
     if (activeGroup) {
       queueMicrotask(() => {
@@ -206,7 +207,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
           {filteredNavGroups.map((group) => {
             const isMain = group.id === "main";
             const hasActiveChild = group.items.some((item) =>
-              isActive(item.href, pathname, item.exact)
+              isActive(item.href, pathname, item.exact, item.activePrefixes)
             );
             const isGroupOpen = !!openGroups[group.id];
             const GroupIcon = group.icon;
@@ -215,7 +216,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
               return (
                 <SidebarSection key={group.id} label={group.label}>
                   {group.items.map((item) => {
-                    const active = isActive(item.href, pathname, item.exact);
+                    const active = isActive(item.href, pathname, item.exact, item.activePrefixes);
                     const ItemIcon = item.icon;
                     return (
                       <SidebarItem
@@ -253,7 +254,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
                   onOpenChange={(next) => handleGroupOpenChange(group.id, next)}
                 >
                   {group.items.map((item) => {
-                    const active = isActive(item.href, pathname, item.exact);
+                    const active = isActive(item.href, pathname, item.exact, item.activePrefixes);
                     const ItemIcon = item.icon;
                     return (
                       <SidebarItem

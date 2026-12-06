@@ -1,10 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { isDevAuthDisabled } from "@/lib/api-auth";
 import { canAccessRoute, type UserRole } from "@/lib/rbac";
-
-// Dev-only escape hatch — must NEVER disable auth in production builds.
-const AUTH_DISABLED =
-  process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
 
 function redirectWithCookies(
   request: NextRequest,
@@ -31,13 +28,13 @@ function redirectWithCookies(
 const PROTECTED_PREFIXES = [
   "/dashboard",
   "/students",
+  "/teachers",
   "/classes",
   "/subjects",
   "/exams",
   "/marks",
   "/results",
   "/finance",
-  "/exam-configuration",
   "/reports",
   "/settings",
   "/attendance",
@@ -48,11 +45,19 @@ const PROTECTED_PREFIXES = [
 function isPublicNonStaffPath(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/notices" ||
+    pathname.startsWith("/notices/") ||
     pathname === "/portal" ||
     pathname.startsWith("/portal/") ||
     pathname === "/verify" ||
     pathname.startsWith("/verify/")
   );
+}
+
+function hasSupabaseAuthCookie(request: NextRequest): boolean {
+  return request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-") && Boolean(cookie.value));
 }
 
 export async function proxy(request: NextRequest) {
@@ -61,7 +66,10 @@ export async function proxy(request: NextRequest) {
   try {
     // Public landing page, student portal routes, and document verification routes
     // do not require a Supabase staff session — skip updateSession/auth.getUser().
-    if (isPublicNonStaffPath(pathname)) {
+    if (
+      isPublicNonStaffPath(pathname) ||
+      (pathname === "/login" && !hasSupabaseAuthCookie(request))
+    ) {
       const response = NextResponse.next({ request });
       response.headers.set("X-Frame-Options", "DENY");
       response.headers.set("X-Content-Type-Options", "nosniff");
@@ -86,7 +94,7 @@ export async function proxy(request: NextRequest) {
     const { supabaseResponse, user, supabase } = await updateSession(request);
 
     // If auth is disabled (dev-only), skip all checks
-    if (AUTH_DISABLED) {
+    if (isDevAuthDisabled()) {
       return supabaseResponse;
     }
 

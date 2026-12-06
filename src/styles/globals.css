@@ -141,6 +141,7 @@
   --popover-foreground: #141416;
   --primary: #3B49DF;
   --primary-foreground: #FFFFFF;
+  --link: #3B49DF;
   --secondary: #F2F2F0;
   --secondary-foreground: #141416;
   --secondary-brand: #2C2F3A;
@@ -305,8 +306,9 @@
   --card-foreground: #EDEDEF;
   --popover: #18191D;
   --popover-foreground: #EDEDEF;
-  --primary: #4B58E8;
-  --primary-foreground: #FFFFFF;
+  --primary: #7C8BFF;
+  --primary-foreground: #0F1014;
+  --link: #9AA6FF;
   --secondary: #202227;
   --secondary-foreground: #EDEDEF;
   --secondary-brand: #C4C6CE;
@@ -332,8 +334,8 @@
 
   --sidebar: #141518;
   --sidebar-foreground: #EDEDEF;
-  --sidebar-primary: #4B58E8;
-  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-primary: #7C8BFF;
+  --sidebar-primary-foreground: #0F1014;
   --sidebar-accent: rgba(124, 139, 255, 0.14);
   --sidebar-accent-foreground: #A5B0FF;
   --sidebar-border: #23252B;
