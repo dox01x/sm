@@ -93,6 +93,7 @@ export default function SettingsPage() {
         eiin: "",
         school_code: "",
         website: "",
+        admission_url: "",
         government_text: "",
         principal_name: "",
         established_year: "",
@@ -205,6 +206,7 @@ export default function SettingsPage() {
                         eiin: schoolData.eiin || "",
                         school_code: schoolData.school_code || "",
                         website: schoolData.website || "",
+                        admission_url: (schoolData as { admission_url?: string | null }).admission_url || "",
                         government_text: schoolData.government_text || "",
                         principal_name: schoolData.principal_name || "",
                         established_year: schoolData.established_year || "",
@@ -412,6 +414,13 @@ export default function SettingsPage() {
                 return;
             }
         }
+        if (schoolInfo.admission_url.trim()) {
+            const admCheck = safeHttpUrlSchema.safeParse(schoolInfo.admission_url);
+            if (!admCheck.success) {
+                toast.error(admCheck.error.issues[0]?.message || "Admission URL must use http:// or https://");
+                return;
+            }
+        }
 
         setSavingSchoolInfo(true);
         try {
@@ -430,6 +439,7 @@ export default function SettingsPage() {
                 eiin: schoolInfo.eiin.trim(),
                 school_code: schoolInfo.school_code.trim(),
                 website: schoolInfo.website.trim(),
+                admission_url: schoolInfo.admission_url.trim(),
                 government_text: schoolInfo.government_text.trim(),
             };
 
@@ -879,6 +889,11 @@ export default function SettingsPage() {
                                             </Label>
                                             <Input id="email" name="email" type="email" autoComplete="email" placeholder="Enter institutional email address" value={schoolInfo.email} onChange={(e) => setSchoolInfo({ ...schoolInfo, email: e.target.value })}
                                             />
+                                            {/@(gmail|yahoo|hotmail|outlook|live)\./i.test(schoolInfo.email.trim()) && (
+                                                <p className="text-[11px] text-[var(--warning-text)] leading-snug">
+                                                    Security tip: Avoid publishing a personal webmail address on the public footer. Use an official domain email (e.g. office@your-domain.com) and keep your admin login email separate.
+                                                </p>
+                                            )}
                                         </div>
 
                                         <div className="space-y-1.5">
@@ -932,6 +947,24 @@ export default function SettingsPage() {
                                                 onChange={(e) => setSchoolInfo({ ...schoolInfo, website: e.target.value })}
                                             />
                                         </div>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="admissionUrl">
+                                            Online Admission Portal URL (Optional)
+                                        </Label>
+                                        <Input
+                                            id="admissionUrl"
+                                            name="admission_url"
+                                            type="url"
+                                            autoComplete="url"
+                                            placeholder="https://your-institution-website.com/admission"
+                                            value={schoolInfo.admission_url}
+                                            onChange={(e) => setSchoolInfo({ ...schoolInfo, admission_url: e.target.value })}
+                                        />
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Shown on the public gateway page for prospective students and guardians.
+                                        </p>
                                     </div>
 
                                     <div className="space-y-1.5">

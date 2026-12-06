@@ -48,16 +48,16 @@ const nextConfig: NextConfig = {
   async headers() {
     const isDev = process.env.NODE_ENV !== "production";
     const devHmrDirective = isDev ? ` ${["'unsafe", "eval'"].join("-")}` : "";
-    const scriptSrc = `'self'${devHmrDirective} 'unsafe-inline'`;
+    const scriptSrc = `'self'${devHmrDirective} 'unsafe-inline' https://challenges.cloudflare.com`;
     const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-    let connectSrc = "'self' https:";
+    let connectSrc = "'self' https: https://challenges.cloudflare.com";
     if (rawSupabaseUrl) {
       try {
         const parsedUrl = new URL(rawSupabaseUrl);
         const wsProto = parsedUrl.protocol === "https:" ? "wss:" : "ws:";
-        connectSrc = `'self' ${parsedUrl.origin} ${wsProto}//${parsedUrl.host}`;
+        connectSrc = `'self' ${parsedUrl.origin} ${wsProto}//${parsedUrl.host} https://challenges.cloudflare.com`;
       } catch {
-        connectSrc = "'self' https://*.supabase.co wss://*.supabase.co";
+        connectSrc = "'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com";
       }
     }
     return [
@@ -75,12 +75,12 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`,
+            value: `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data: https:; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' https://challenges.cloudflare.com; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`,
           },
         ],
       },
       {
-        source: "/api/(.*)",
+        source: "/api/((?!portal/classes$).*)",
         headers: [
           { key: "Cache-Control", value: "no-store, private" },
         ],

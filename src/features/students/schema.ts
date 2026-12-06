@@ -50,6 +50,13 @@ export const saveStudentSchema = z
         father_name: optionalText(120),
         mother_name: optionalText(120),
         phone: z.string().max(24).optional().transform((v) => v ? normalizeBengaliDigits(v.trim()) : undefined),
+        guardian_email: z
+            .union([z.email("Invalid guardian email address"), z.literal("")])
+            .optional()
+            .transform((v) => {
+                const t = v?.trim().toLowerCase();
+                return t && t.length > 0 ? t : undefined;
+            }),
         address: optionalText(500),
         blood_group: optionalText(5),
         group_name: groupField,

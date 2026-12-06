@@ -24,6 +24,10 @@ import {
   type InstitutionBrandingProps,
 } from "@/components/auth/auth-shell";
 import { EASE_CALM } from "@/components/auth/password-strength";
+import {
+  TurnstileWidget,
+  isTurnstileClientEnabled,
+} from "@/components/security/turnstile-widget";
 
 const forgotPasswordSchema = z.object({
   email: z
@@ -45,6 +49,9 @@ export function ForgotPasswordShell({
 
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+  const turnstileEnabled = isTurnstileClientEnabled();
 
   const prefersReduced = useReducedMotion();
   const supabase = useMemo(() => createClient(), []);
@@ -66,7 +73,32 @@ export function ForgotPasswordShell({
 
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
+    if (turnstileEnabled && !turnstileToken) {
+      const msg = "Please complete the security verification check.";
+      setServerError(msg);
+      toast.error(msg);
+      return;
+    }
+
     try {
+      const guardRes = await fetch("/api/auth/login-guard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "forgot_password",
+          email: values.email,
+          turnstile_token: turnstileToken,
+        }),
+      });
+      if (!guardRes.ok) {
+        const guardJson = (await guardRes.json().catch(() => ({}))) as { error?: string };
+        const guardMsg = guardJson.error || "Too many requests. Please try again later.";
+        setServerError(guardMsg);
+        toast.error(guardMsg);
+        setTurnstileResetSignal((n) => n + 1);
+        return;
+      }
+
       const origin = window.location.origin;
       const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
         redirectTo: `${origin}/auth/callback?next=/reset-password`,
@@ -75,6 +107,7 @@ export function ForgotPasswordShell({
       if (error) {
         setServerError(error.message);
         toast.error(error.message);
+        setTurnstileResetSignal((n) => n + 1);
         return;
       }
 
@@ -84,6 +117,7 @@ export function ForgotPasswordShell({
       const fallbackMsg = "Unable to send the reset link. Please try again.";
       setServerError(fallbackMsg);
       toast.error(fallbackMsg);
+      setTurnstileResetSignal((n) => n + 1);
     }
   });
 
@@ -200,6 +234,12 @@ export function ForgotPasswordShell({
                   </p>
                 )}
               </div>
+
+              <TurnstileWidget
+                action="forgot_password"
+                onTokenChange={setTurnstileToken}
+                resetSignal={turnstileResetSignal}
+              />
 
               <Button
                 type="submit"

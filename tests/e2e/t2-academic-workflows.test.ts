@@ -1214,12 +1214,19 @@ registerE2ETest({
     const { POST: postMarks } = await loadAppModule<{ POST: (r: Request) => Promise<Response> }>(
       "src/app/api/marks/batch/route.ts"
     );
+    const { POST: requestOtp } = await loadAppModule<{ POST: (r: Request) => Promise<Response> }>(
+      "src/app/api/portal/auth/request-otp/route.ts"
+    );
     const { POST: portalAuth } = await loadAppModule<{ POST: (r: Request) => Promise<Response> }>(
       "src/app/api/portal/auth/route.ts"
     );
     const { GET: portalData } = await loadAppModule<{ GET: (r: Request) => Promise<Response> }>(
       "src/app/api/portal/data/route.ts"
     );
+
+    // Ensure seeded student has guardian_email & OTP table exists
+    getHarnessState().tables.students[0].guardian_email = "guardian1@school.test";
+    getHarnessState().tables.portal_otp_challenges = [];
 
     await postMarks(
       makeNextRequest("/api/marks/batch", {
@@ -1233,11 +1240,22 @@ registerE2ETest({
       })
     );
 
+    const ip = nextUniqueTestIp();
+    const otpRes = await requestOtp(
+      makeNextRequest("/api/portal/auth/request-otp", {
+        method: "POST",
+        headers: { "x-forwarded-for": ip },
+        body: { identifier: "10", phone: "01711111111" },
+      })
+    );
+    assert.equal(otpRes.status, 200);
+    const otpJson = (await otpRes.json()) as { challenge_id: string; dev_mock_otp: string };
+
     const authRes = await portalAuth(
       makeNextRequest("/api/portal/auth", {
         method: "POST",
-        headers: { "x-forwarded-for": nextUniqueTestIp() },
-        body: { identifier: "10", phone: "01711111111" },
+        headers: { "x-forwarded-for": ip },
+        body: { challenge_id: otpJson.challenge_id, otp: otpJson.dev_mock_otp },
       })
     );
     assert.equal(authRes.status, 200);

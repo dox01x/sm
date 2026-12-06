@@ -1,13 +1,17 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isDevAuthDisabled, requireRole, sanitizeApiError } from "@/lib/api-auth";
-import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
+import {
+    getPublicSchoolBranding,
+    invalidatePublicBrandingCache,
+} from "@/lib/supabase/public-branding";
+import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
 import { formatZodError, schoolInfoUpdateSchema } from "@/lib/schemas/api";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
     try {
         const supabase = await createServerSupabaseClient();
         const {
@@ -15,6 +19,20 @@ export async function GET() {
         } = await supabase.auth.getUser();
 
         if (!user && !isDevAuthDisabled()) {
+            if (request?.headers) {
+                const ip = extractClientIp(request.headers);
+                const limit = await checkDistributedRateLimit({
+                    key: `public_school_info:ip:${ip}`,
+                    maxAttempts: 60,
+                    windowSeconds: 60,
+                });
+                if (!limit.allowed) {
+                    return NextResponse.json(
+                        { success: false, error: "Too many requests. Please try again later." },
+                        { status: 429, headers: { "Retry-After": String(limit.retryAfter || 60) } }
+                    );
+                }
+            }
             const branding = await getPublicSchoolBranding();
             return NextResponse.json({ success: true, data: branding });
         }
@@ -100,6 +118,7 @@ export async function PUT(request: Request) {
             email,
             logo_url,
             website,
+            admission_url,
             eiin,
             school_code,
             government_text,
@@ -126,6 +145,7 @@ export async function PUT(request: Request) {
             ...(email !== undefined ? { email: email ?? "" } : {}),
             ...(logo_url !== undefined ? { logo_url: logo_url ?? "" } : {}),
             ...(website !== undefined ? { website: website || null } : {}),
+            ...(admission_url !== undefined ? { admission_url: admission_url || null } : {}),
             ...(eiin !== undefined ? { eiin: eiin || null } : {}),
             ...(school_code !== undefined ? { school_code: school_code || null } : {}),
             ...(government_text !== undefined ? { government_text: government_text || null } : {}),
@@ -167,6 +187,7 @@ export async function PUT(request: Request) {
             result = data;
         }
 
+        invalidatePublicBrandingCache();
         return NextResponse.json({ success: true, data: result });
     } catch (error: unknown) {
         return NextResponse.json(

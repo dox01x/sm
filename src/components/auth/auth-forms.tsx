@@ -29,6 +29,9 @@ import {
   CheckCircle2,
   Shield,
   Users,
+  MailCheck,
+  ArrowLeft,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -36,6 +39,11 @@ import {
   type InstitutionBrandingProps,
 } from "@/components/auth/auth-shell";
 import { EASE_CALM, GoogleIcon } from "@/components/auth/password-strength";
+import {
+  TurnstileWidget,
+  isTurnstileClientEnabled,
+} from "@/components/security/turnstile-widget";
+import type { PortalClassOption } from "@/lib/portal/classes";
 
 const REMEMBER_EMAIL_STORAGE_KEY = "auth_remembered_staff_email";
 
@@ -51,7 +59,7 @@ const staffLoginSchema = z.object({
 
 type StaffLoginValues = z.infer<typeof staffLoginSchema>;
 
-const portalLoginSchema = z.object({
+const portalOtpRequestFormSchema = z.object({
   classId: z.string(),
   identifier: z
     .string()
@@ -67,14 +75,21 @@ const portalLoginSchema = z.object({
     .trim()
     .min(6, "Enter the registered guardian phone number.")
     .max(32, "Phone number is too long."),
+  guardianEmail: z
+    .union([z.email("Enter a valid email address."), z.literal("")])
+    .optional(),
 });
 
-type PortalLoginValues = z.infer<typeof portalLoginSchema>;
+type PortalOtpRequestValues = z.infer<typeof portalOtpRequestFormSchema>;
 
-interface PortalClassOption {
-  id: string;
-  name: string;
-  numeric_value: number | null;
+interface PortalOtpRequestResponse {
+  success?: boolean;
+  error?: string;
+  challenge_id?: string;
+  masked_email?: string;
+  expires_in?: number;
+  resend_after?: number;
+  dev_mock_otp?: string;
 }
 
 interface PortalAuthApiResponse {
@@ -89,10 +104,12 @@ export type AuthMode = "staff" | "portal";
 
 export interface InteractiveAuthShellProps extends InstitutionBrandingProps {
   initialMode?: AuthMode;
+  initialClasses?: PortalClassOption[];
 }
 
 export function InteractiveAuthShell({
   initialMode = "staff",
+  initialClasses = [],
   institutionName,
   institutionLogoUrl,
   establishedYear,
@@ -100,6 +117,7 @@ export function InteractiveAuthShell({
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefersReduced = useReducedMotion();
+  const turnstileEnabled = isTurnstileClientEnabled();
 
   const rawNext = searchParams.get("next") ?? "/dashboard";
   const nextPath =
@@ -117,11 +135,28 @@ export function InteractiveAuthShell({
   const [showPassword, setShowPassword] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const [classes, setClasses] = useState<PortalClassOption[]>([]);
+  // Turnstile state per mode
+  const [staffTurnstileToken, setStaffTurnstileToken] = useState<string | null>(null);
+  const [staffTurnstileReset, setStaffTurnstileReset] = useState(0);
+  const [portalTurnstileToken, setPortalTurnstileToken] = useState<string | null>(null);
+  const [portalTurnstileReset, setPortalTurnstileReset] = useState(0);
+
+  // Preloaded classes (only fallback-fetch if server did not provide any)
+  const [classes, setClasses] = useState<PortalClassOption[]>(initialClasses);
   const [fetchingClasses, setFetchingClasses] = useState(false);
   const [classesFetchFailed, setClassesFetchFailed] = useState(false);
   const [classesRetryToken, setClassesRetryToken] = useState(0);
-  const hasLoadedClassesRef = useRef(false);
+  const hasLoadedClassesRef = useRef(initialClasses.length > 0);
+
+  // Email OTP 2-step state for Guardian Portal
+  const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
+  const [otpMaskedEmail, setOtpMaskedEmail] = useState<string>("");
+  const [otpCode, setOtpCode] = useState<string>("");
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const lastOtpPayloadRef = useRef<PortalOtpRequestValues | null>(null);
 
   const supabase = useMemo(() => createClient(), []);
   const showedNoticeRef = useRef(false);
@@ -129,6 +164,14 @@ export function InteractiveAuthShell({
   useEffect(() => {
     setMode(initialMode);
   }, [initialMode]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const staffForm = useForm<StaffLoginValues>({
     resolver: zodResolver(staffLoginSchema),
@@ -153,12 +196,13 @@ export function InteractiveAuthShell({
     }
   }, [staffForm]);
 
-  const portalForm = useForm<PortalLoginValues>({
-    resolver: zodResolver(portalLoginSchema),
+  const portalForm = useForm<PortalOtpRequestValues>({
+    resolver: zodResolver(portalOtpRequestFormSchema),
     defaultValues: {
       classId: "",
       identifier: "",
       phone: "",
+      guardianEmail: "",
     },
     mode: "onSubmit",
     reValidateMode: "onChange",
@@ -181,6 +225,7 @@ export function InteractiveAuthShell({
     }
   }, [authError, reason, resetStatus]);
 
+  // Only fetch classes client-side if SSR did not already preload them
   useEffect(() => {
     if (mode !== "portal" || hasLoadedClassesRef.current) {
       return;
@@ -291,7 +336,28 @@ export function InteractiveAuthShell({
   }, [watchedEmail]);
 
   const onStaffSubmit = staffForm.handleSubmit(async (values) => {
+    if (turnstileEnabled && !staffTurnstileToken) {
+      toast.error("Please complete the security verification check.");
+      return;
+    }
+
     try {
+      const guardRes = await fetch("/api/auth/login-guard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "staff_login",
+          email: values.email,
+          turnstile_token: staffTurnstileToken,
+        }),
+      });
+      if (!guardRes.ok) {
+        const guardJson = (await guardRes.json().catch(() => ({}))) as { error?: string };
+        toast.error(guardJson.error || "Too many login attempts. Please try again later.");
+        setStaffTurnstileReset((n) => n + 1);
+        return;
+      }
+
       try {
         if (values.rememberMe) {
           window.localStorage.setItem(REMEMBER_EMAIL_STORAGE_KEY, values.email);
@@ -309,6 +375,7 @@ export function InteractiveAuthShell({
 
       if (error) {
         toast.error(error.message);
+        setStaffTurnstileReset((n) => n + 1);
         return;
       }
 
@@ -317,6 +384,7 @@ export function InteractiveAuthShell({
       router.refresh();
     } catch {
       toast.error("An unexpected error occurred. Please try again.");
+      setStaffTurnstileReset((n) => n + 1);
     }
   });
 
@@ -339,27 +407,101 @@ export function InteractiveAuthShell({
     }
   }
 
-  const onPortalSubmit = portalForm.handleSubmit(async (values) => {
+  async function requestPortalOtp(values: PortalOtpRequestValues, token: string | null) {
+    const response = await fetch("/api/portal/auth/request-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        class_id:
+          values.classId && values.classId !== "_all" ? values.classId : undefined,
+        identifier: values.identifier,
+        phone: values.phone,
+        guardian_email: values.guardianEmail?.trim() || undefined,
+        turnstile_token: token,
+      }),
+    });
+
+    const payload = (await response.json().catch(() => ({}))) as PortalOtpRequestResponse;
+
+    if (!response.ok || !payload.challenge_id) {
+      toast.error(
+        payload.error || "Unable to send verification code. Please check your details."
+      );
+      setPortalTurnstileReset((n) => n + 1);
+      return false;
+    }
+
+    lastOtpPayloadRef.current = values;
+    setOtpChallengeId(payload.challenge_id);
+    setOtpMaskedEmail(payload.masked_email || "");
+    setOtpCode("");
+    setOtpError(null);
+    setResendCooldown(payload.resend_after ?? 60);
+
+    if (payload.dev_mock_otp) {
+      toast.info(`Dev Mode OTP: ${payload.dev_mock_otp}`, { duration: 15000 });
+    } else {
+      toast.success(`Verification code sent to ${payload.masked_email || "your email"}.`);
+    }
+    return true;
+  }
+
+  const onPortalRequestOtp = portalForm.handleSubmit(async (values) => {
+    if (turnstileEnabled && !portalTurnstileToken) {
+      toast.error("Please complete the security verification check.");
+      return;
+    }
+
+    try {
+      await requestPortalOtp(values, portalTurnstileToken);
+    } catch {
+      toast.error("An unexpected error occurred. Please try again.");
+      setPortalTurnstileReset((n) => n + 1);
+    }
+  });
+
+  async function handleResendOtp() {
+    if (resendingOtp || resendCooldown > 0 || !lastOtpPayloadRef.current) return;
+    if (turnstileEnabled && !portalTurnstileToken) {
+      toast.error("Please complete the security verification check to resend.");
+      return;
+    }
+    setResendingOtp(true);
+    try {
+      await requestPortalOtp(lastOtpPayloadRef.current, portalTurnstileToken);
+    } finally {
+      setResendingOtp(false);
+    }
+  }
+
+  async function handleVerifyOtpSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!otpChallengeId || verifyingOtp) return;
+
+    const cleanedOtp = otpCode.replace(/\D/g, "").slice(0, 6);
+    if (cleanedOtp.length !== 6) {
+      setOtpError("Enter the 6-digit verification code from your email.");
+      return;
+    }
+
+    setOtpError(null);
+    setVerifyingOtp(true);
     try {
       const response = await fetch("/api/portal/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          class_id:
-            values.classId && values.classId !== "_all"
-              ? values.classId
-              : undefined,
-          identifier: values.identifier,
-          phone: values.phone,
+          challenge_id: otpChallengeId,
+          otp: cleanedOtp,
         }),
       });
 
-      const payload = (await response.json()) as PortalAuthApiResponse;
+      const payload = (await response.json().catch(() => ({}))) as PortalAuthApiResponse;
 
       if (!response.ok) {
-        toast.error(
-          payload.error || "Authentication failed. Please verify your credentials."
-        );
+        const errMsg = payload.error || "Invalid or expired verification code.";
+        setOtpError(errMsg);
+        toast.error(errMsg);
         return;
       }
 
@@ -368,11 +510,13 @@ export function InteractiveAuthShell({
       router.refresh();
     } catch {
       toast.error("An unexpected error occurred. Please try again.");
+    } finally {
+      setVerifyingOtp(false);
     }
-  });
+  }
 
   const staffBusy = staffForm.formState.isSubmitting || googleLoading;
-  const portalBusy = portalForm.formState.isSubmitting;
+  const portalBusy = portalForm.formState.isSubmitting || verifyingOtp || resendingOtp;
 
   const panelInitial = prefersReduced ? { opacity: 1 } : { opacity: 0, y: 6 };
   const panelAnimate = { opacity: 1, y: 0 };
@@ -410,11 +554,11 @@ export function InteractiveAuthShell({
   }, [authError, reason, resetStatus]);
 
   const classSelectPlaceholder = fetchingClasses
-    ? "Loading classes..."
+    ? "Loading..."
     : classes.length === 0
       ? classesFetchFailed
         ? "Classes unavailable (Optional)"
-        : "No classes available (Optional)"
+        : "All Classes (Optional)"
       : "All Classes (Optional)";
 
   return (
@@ -643,6 +787,12 @@ export function InteractiveAuthShell({
                 </Link>
               </div>
 
+              <TurnstileWidget
+                action="staff_login"
+                onTokenChange={setStaffTurnstileToken}
+                resetSignal={staffTurnstileReset}
+              />
+
               <Button
                 type="submit"
                 disabled={staffBusy}
@@ -702,142 +852,275 @@ export function InteractiveAuthShell({
                 Student &amp; Guardian Portal
               </h1>
               <p className="mt-1 text-[13.5px] text-text-muted">
-                View attendance logs, published report cards, and fee receipts.
+                Verify with a 6-digit email OTP to view attendance, published report cards, and fee receipts.
               </p>
             </div>
 
-            <form onSubmit={onPortalSubmit} method="post" noValidate className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label
-                    htmlFor="portal-class"
-                    className="flex items-center gap-1.5"
+            {otpChallengeId ? (
+              <form onSubmit={handleVerifyOtpSubmit} noValidate className="space-y-4">
+                <div className="flex items-start gap-2.5 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] p-3.5 text-[13px] text-[var(--success-text)]">
+                  <MailCheck className="size-4.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="leading-snug">
+                      A 6-digit verification code has been sent to
+                    </p>
+                    <p className="font-mono font-semibold mt-0.5 break-all">
+                      {otpMaskedEmail}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="portal-otp">6-Digit Email Verification Code (OTP)</Label>
+                  <Input
+                    id="portal-otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    autoFocus
+                    value={otpCode}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setOtpCode(digits);
+                      if (otpError) setOtpError(null);
+                    }}
+                    placeholder="Enter 6-digit code"
+                    disabled={verifyingOtp}
+                    className="font-mono text-center text-lg tracking-[0.4em] h-11"
+                  />
+                  {otpError && (
+                    <p role="alert" className="text-xs font-medium text-[var(--danger-text)]">
+                      {otpError}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={verifyingOtp || otpCode.length !== 6}
+                  className="w-full h-10"
+                >
+                  {verifyingOtp ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      <span>Verifying code...</span>
+                    </>
+                  ) : (
+                    <span>Verify &amp; Open Portal</span>
+                  )}
+                </Button>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpChallengeId(null);
+                      setOtpCode("");
+                      setOtpError(null);
+                      setPortalTurnstileReset((n) => n + 1);
+                    }}
+                    className="inline-flex items-center gap-1 font-medium text-text-muted hover:text-foreground cursor-pointer"
                   >
-                    <span>Class</span>
+                    <ArrowLeft className="size-3.5" aria-hidden="true" />
+                    <span>Edit student details</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={resendCooldown > 0 || resendingOtp}
+                    onClick={() => void handleResendOtp()}
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={cn("size-3", resendingOtp && "animate-spin")}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {resendCooldown > 0
+                        ? `Resend in ${resendCooldown}s`
+                        : "Resend code"}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form
+                onSubmit={onPortalRequestOtp}
+                method="post"
+                noValidate
+                className="space-y-4"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor="portal-class"
+                      className="flex items-center gap-1.5"
+                    >
+                      <span>Class</span>
+                      <span className="font-normal text-xs text-text-muted">
+                        (Optional)
+                      </span>
+                      {fetchingClasses && (
+                        <Loader2
+                          className="size-3.5 animate-spin text-primary"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </Label>
+                    {classesFetchFailed && !fetchingClasses && (
+                      <button
+                        type="button"
+                        onClick={() => setClassesRetryToken((n) => n + 1)}
+                        className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                  <Controller
+                    control={portalForm.control}
+                    name="classId"
+                    render={({ field }) => (
+                      <Select
+                        name="classId"
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={fetchingClasses || portalBusy || classes.length === 0}
+                      >
+                        <SelectTrigger
+                          id="portal-class"
+                          aria-busy={fetchingClasses}
+                          className="w-full"
+                        >
+                          <SelectValue placeholder={classSelectPlaceholder} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="_all">All Classes</SelectItem>
+                          {classes.map((cls) => (
+                            <SelectItem key={cls.id} value={cls.id}>
+                              {cls.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="portal-identifier">
+                    Roll Number or Student ID
+                  </Label>
+                  <Input
+                    id="portal-identifier"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="e.g. 12 or STU-2026-014"
+                    disabled={portalBusy}
+                    aria-invalid={Boolean(portalForm.formState.errors.identifier)}
+                    aria-describedby={
+                      portalForm.formState.errors.identifier
+                        ? "portal-identifier-error"
+                        : undefined
+                    }
+                    {...portalForm.register("identifier")}
+                  />
+                  {portalForm.formState.errors.identifier && (
+                    <p
+                      id="portal-identifier-error"
+                      role="alert"
+                      className="text-xs font-medium text-[var(--danger-text)]"
+                    >
+                      {portalForm.formState.errors.identifier.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="portal-phone">Registered Guardian Phone</Label>
+                  <Input
+                    id="portal-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="01XXXXXXXXX"
+                    disabled={portalBusy}
+                    aria-invalid={Boolean(portalForm.formState.errors.phone)}
+                    aria-describedby={
+                      portalForm.formState.errors.phone
+                        ? "portal-phone-error"
+                        : undefined
+                    }
+                    {...portalForm.register("phone")}
+                  />
+                  {portalForm.formState.errors.phone && (
+                    <p
+                      id="portal-phone-error"
+                      role="alert"
+                      className="text-xs font-medium text-[var(--danger-text)]"
+                    >
+                      {portalForm.formState.errors.phone.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="portal-guardian-email">
+                      Registered Guardian Email
+                    </Label>
                     <span className="font-normal text-xs text-text-muted">
                       (Optional)
                     </span>
-                    {fetchingClasses && (
-                      <Loader2
-                        className="size-3.5 animate-spin text-primary"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </Label>
-                  {classesFetchFailed && !fetchingClasses && (
-                    <button
-                      type="button"
-                      onClick={() => setClassesRetryToken((n) => n + 1)}
-                      className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                  </div>
+                  <Input
+                    id="portal-guardian-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="guardian@email.com"
+                    disabled={portalBusy}
+                    aria-invalid={Boolean(portalForm.formState.errors.guardianEmail)}
+                    {...portalForm.register("guardianEmail")}
+                  />
+                  <p className="text-[11.5px] text-text-muted leading-snug">
+                    Optional — OTP will be sent to the student&apos;s registered email
+                  </p>
+                  {portalForm.formState.errors.guardianEmail && (
+                    <p
+                      role="alert"
+                      className="text-xs font-medium text-[var(--danger-text)]"
                     >
-                      Retry
-                    </button>
+                      {portalForm.formState.errors.guardianEmail.message}
+                    </p>
                   )}
                 </div>
-                <Controller
-                  control={portalForm.control}
-                  name="classId"
-                  render={({ field }) => (
-                    <Select
-                      name="classId"
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={fetchingClasses || portalBusy || classes.length === 0}
-                    >
-                      <SelectTrigger
-                        id="portal-class"
-                        aria-busy={fetchingClasses}
-                        className="w-full"
-                      >
-                        <SelectValue placeholder={classSelectPlaceholder} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="_all">All Classes</SelectItem>
-                        {classes.map((cls) => (
-                          <SelectItem key={cls.id} value={cls.id}>
-                            {cls.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="portal-identifier">
-                  Roll Number or Student ID
-                </Label>
-                <Input
-                  id="portal-identifier"
-                  type="text"
-                  autoComplete="username"
-                  placeholder="e.g. 12 or STU-2026-014"
-                  disabled={portalBusy}
-                  aria-invalid={Boolean(portalForm.formState.errors.identifier)}
-                  aria-describedby={
-                    portalForm.formState.errors.identifier
-                      ? "portal-identifier-error"
-                      : undefined
-                  }
-                  {...portalForm.register("identifier")}
+                <TurnstileWidget
+                  action="portal_otp_request"
+                  onTokenChange={setPortalTurnstileToken}
+                  resetSignal={portalTurnstileReset}
                 />
-                {portalForm.formState.errors.identifier && (
-                  <p
-                    id="portal-identifier-error"
-                    role="alert"
-                    className="text-xs font-medium text-[var(--danger-text)]"
+
+                <div className="pt-1">
+                  <Button
+                    type="submit"
+                    disabled={portalBusy}
+                    className="group w-full h-10"
                   >
-                    {portalForm.formState.errors.identifier.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="portal-phone">Registered Guardian Phone</Label>
-                <Input
-                  id="portal-phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="01XXXXXXXXX"
-                  disabled={portalBusy}
-                  aria-invalid={Boolean(portalForm.formState.errors.phone)}
-                  aria-describedby={
-                    portalForm.formState.errors.phone
-                      ? "portal-phone-error"
-                      : undefined
-                  }
-                  {...portalForm.register("phone")}
-                />
-                {portalForm.formState.errors.phone && (
-                  <p
-                    id="portal-phone-error"
-                    role="alert"
-                    className="text-xs font-medium text-[var(--danger-text)]"
-                  >
-                    {portalForm.formState.errors.phone.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="pt-1">
-                <Button
-                  type="submit"
-                  disabled={portalBusy}
-                  className="group w-full h-10"
-                >
-                  {portalBusy ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                      <span>Verifying...</span>
-                    </>
-                  ) : (
-                    <span>Open Student Portal</span>
-                  )}
-                </Button>
-              </div>
-            </form>
+                    {portalForm.formState.isSubmitting ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                        <span>Sending verification code...</span>
+                      </>
+                    ) : (
+                      <span>Send Verification Code to Email</span>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            )}
           </m.div>
         )}
       </AnimatePresence>

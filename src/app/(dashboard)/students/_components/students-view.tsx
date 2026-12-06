@@ -95,6 +95,7 @@ const EMPTY_FORM = {
     mother_name: "",
     date_of_birth: "",
     phone: "",
+    guardian_email: "",
     address: "",
     blood_group: "",
     residence_type: "non_residential",
@@ -278,6 +279,7 @@ export function StudentsView({
             mother_name: student.mother_name || "",
             date_of_birth: student.date_of_birth || "",
             phone: student.phone || "",
+            guardian_email: student.guardian_email || "",
             address: student.address || "",
             blood_group: student.blood_group || "",
             residence_type: student.residence_type || "non_residential",
@@ -1204,6 +1206,19 @@ export function StudentsView({
                                         <Input name="phone" placeholder="+880 1XXX XXXXXX" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                                         {fieldError("phone") && (
                                             <p className="text-[11px] font-semibold text-destructive">{fieldError("phone")}</p>
+                                        )}
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label>Guardian Email (Portal OTP)</Label>
+                                        <Input
+                                            type="email"
+                                            name="guardian_email"
+                                            placeholder="guardian@email.com"
+                                            value={form.guardian_email}
+                                            onChange={(e) => setForm({ ...form, guardian_email: e.target.value })}
+                                        />
+                                        {fieldError("guardian_email") && (
+                                            <p className="text-[11px] font-semibold text-destructive">{fieldError("guardian_email")}</p>
                                         )}
                                     </div>
                                     <div className="space-y-1.5">

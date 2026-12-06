@@ -11,6 +11,13 @@ const serverEnvSchema = z.object({
   SMS_GATEWAY: z.enum(["bulksmsbd", "sslwireless", "greenweb", "none"]).optional().default("none"),
   SMS_API_KEY: z.string().trim().optional(),
   SMS_SENDER_ID: z.string().trim().optional(),
+  EMAIL_GATEWAY: z.enum(["resend", "brevo", "mailgun", "none"]).optional().default("none"),
+  EMAIL_API_KEY: z.string().trim().optional(),
+  EMAIL_FROM: z.string().trim().optional(),
+  EMAIL_DOMAIN: z.string().trim().optional(),
+  TURNSTILE_SECRET: z.string().trim().optional(),
+  TURNSTILE_HOSTNAMES: z.string().trim().optional(),
+  TURNSTILE_REQUIRED: z.string().trim().optional(),
   PAYMENT_MOCK_ENABLED: z.string().trim().optional(),
 });
 
@@ -38,6 +45,13 @@ export function getValidatedEnv(): ServerEnv {
         SMS_GATEWAY: "none" as const,
         SMS_API_KEY: process.env.SMS_API_KEY,
         SMS_SENDER_ID: process.env.SMS_SENDER_ID,
+        EMAIL_GATEWAY: "none" as const,
+        EMAIL_API_KEY: process.env.EMAIL_API_KEY,
+        EMAIL_FROM: process.env.EMAIL_FROM,
+        EMAIL_DOMAIN: process.env.EMAIL_DOMAIN,
+        TURNSTILE_SECRET: process.env.TURNSTILE_SECRET,
+        TURNSTILE_HOSTNAMES: process.env.TURNSTILE_HOSTNAMES,
+        TURNSTILE_REQUIRED: process.env.TURNSTILE_REQUIRED,
         PAYMENT_MOCK_ENABLED: process.env.PAYMENT_MOCK_ENABLED,
       };
 

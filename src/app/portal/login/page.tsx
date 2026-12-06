@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
+import { getPortalClasses } from "@/lib/portal/classes";
 import {
   PORTAL_SESSION_COOKIE,
   verifyPortalSessionToken,
@@ -67,12 +68,16 @@ export default async function PortalLoginPage() {
     redirect("/portal");
   }
 
-  const branding = await getPublicSchoolBranding();
+  const [branding, initialClasses] = await Promise.all([
+    getPublicSchoolBranding(),
+    getPortalClasses().catch(() => []),
+  ]);
 
   return (
     <Suspense fallback={<PortalAuthSplitFallback />}>
       <InteractiveAuthShell
         initialMode="portal"
+        initialClasses={initialClasses}
         institutionName={branding.name?.trim() || null}
         institutionLogoUrl={sanitizeLogoUrl(branding.logo_url)}
         establishedYear={branding.established_year?.trim() || null}

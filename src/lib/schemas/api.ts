@@ -288,18 +288,31 @@ export const yearlyPromotionSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Portal Authentication (/api/portal/auth)
+// Portal Authentication (/api/portal/auth & /api/portal/auth/request-otp)
 // ---------------------------------------------------------------------------
 
-export const portalAuthSchema = z.object({
+export const portalOtpRequestSchema = z.object({
   class_id: z.string().trim().max(64).optional().nullable(),
   identifier: z
     .string()
     .trim()
-    .min(1, "Student ID is required")
+    .min(1, "Student ID or Roll Number is required")
     .max(64, "Identifier is too long")
     .regex(/^[A-Za-z0-9_-]{1,64}$/, "Invalid Student ID format"),
   phone: z.string().trim().min(6, "Phone number is required").max(32, "Phone number is too long"),
+  guardian_email: z
+    .union([z.email("Invalid guardian email address"), z.literal(""), z.null()])
+    .optional(),
+  turnstile_token: z.string().trim().max(2048).optional().nullable(),
+});
+
+export const portalAuthSchema = z.object({
+  challenge_id: z.uuid("Valid verification session is required"),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit verification code sent to your email"),
+  turnstile_token: z.string().trim().max(2048).optional().nullable(),
 });
 
 // ---------------------------------------------------------------------------
@@ -320,6 +333,7 @@ export const schoolInfoUpdateSchema = z.object({
     .optional(),
   logo_url: z.union([safeAssetUrlSchema, z.literal(""), z.null()]).optional(),
   website: z.union([safeHttpUrlSchema, z.literal(""), z.null()]).optional(),
+  admission_url: z.union([safeHttpUrlSchema, z.literal(""), z.null()]).optional(),
   eiin: optionalTrimmedString(50),
   school_code: optionalTrimmedString(50),
   government_text: optionalTrimmedString(300),

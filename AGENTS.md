@@ -14,7 +14,7 @@
    - Any fallback or auto-parsed address must resolve to standard English names.
 
 4. **Code & Comments**:
-   - All code, variable names, functions, comments, SQL migrations, commit messages, and PR descriptions must be written in English.
+   - All code, variable names, functions, comments, SQL migrations, commit messages, and PR descriptions must always be written in English.
 
 ## Institutional Brand & Anti-Slop Engineering Contract
 

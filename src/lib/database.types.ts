@@ -14,6 +14,7 @@ export type Database = {
                     eiin?: string;
                     school_code?: string;
                     website?: string;
+                    admission_url?: string | null;
                     government_text?: string;
                     current_academic_year: string;
                     last_promotion_year: string;
@@ -44,6 +45,7 @@ export type Database = {
                     eiin?: string | null;
                     school_code?: string | null;
                     website?: string | null;
+                    admission_url?: string | null;
                     government_text?: string | null;
                     current_academic_year?: string;
                     last_promotion_year?: string;
@@ -74,6 +76,7 @@ export type Database = {
                     eiin?: string | null;
                     school_code?: string | null;
                     website?: string | null;
+                    admission_url?: string | null;
                     government_text?: string | null;
                     current_academic_year?: string;
                     last_promotion_year?: string;
@@ -222,6 +225,8 @@ export type Database = {
                     mother_name: string;
                     date_of_birth: string;
                     phone: string;
+                    guardian_email?: string | null;
+                    portal_token_version?: number | null;
                     address: string;
                     blood_group: string;
                     group_name: string | null;
@@ -247,6 +252,8 @@ export type Database = {
                     mother_name?: string;
                     date_of_birth?: string;
                     phone?: string;
+                    guardian_email?: string | null;
+                    portal_token_version?: number | null;
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;
@@ -272,6 +279,8 @@ export type Database = {
                     mother_name?: string;
                     date_of_birth?: string;
                     phone?: string;
+                    guardian_email?: string | null;
+                    portal_token_version?: number | null;
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;
@@ -2305,6 +2314,8 @@ export type Database = {
                     mother_name: string;
                     date_of_birth: string;
                     phone: string;
+                    guardian_email?: string | null;
+                    portal_token_version?: number | null;
                     address: string;
                     blood_group: string;
                     group_name: string | null;
@@ -2332,6 +2343,8 @@ export type Database = {
                     mother_name?: string;
                     date_of_birth?: string;
                     phone?: string;
+                    guardian_email?: string | null;
+                    portal_token_version?: number | null;
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;
@@ -2359,6 +2372,8 @@ export type Database = {
                     mother_name?: string;
                     date_of_birth?: string;
                     phone?: string;
+                    guardian_email?: string | null;
+                    portal_token_version?: number | null;
                     address?: string;
                     blood_group?: string;
                     group_name?: string | null;

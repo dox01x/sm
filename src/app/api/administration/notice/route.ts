@@ -3,6 +3,7 @@ import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { NOTICE_COLUMNS } from "@/lib/supabase/select-columns";
 import { formatZodError, noticeUpsertSchema } from "@/lib/schemas/api";
+import { invalidatePublicNoticesCache } from "@/lib/supabase/public-notices";
 import { isUuid } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
                     { status: 500 }
                 );
             }
+            invalidatePublicNoticesCache();
             return NextResponse.json({ success: true, data });
         } else {
             const { data, error } = await supabase
@@ -126,6 +128,7 @@ export async function POST(request: NextRequest) {
                     { status: 500 }
                 );
             }
+            invalidatePublicNoticesCache();
             return NextResponse.json({ success: true, data }, { status: 201 });
         }
     } catch (err: unknown) {
@@ -157,6 +160,7 @@ export async function DELETE(request: NextRequest) {
                 { status: 500 }
             );
         }
+        invalidatePublicNoticesCache();
         return NextResponse.json({ success: true, data: { id } });
     } catch (err: unknown) {
         return NextResponse.json(

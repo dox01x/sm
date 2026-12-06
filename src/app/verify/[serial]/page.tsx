@@ -89,7 +89,7 @@ export default async function VerifyDocumentPage({
   const clientIp = extractClientIp(reqHeaders);
   const limitStatus = await checkDistributedRateLimit({
     key: `verify_doc:ip:${clientIp}`,
-    maxAttempts: 20,
+    maxAttempts: 10,
     windowSeconds: 60,
   });
 
@@ -99,31 +99,35 @@ export default async function VerifyDocumentPage({
     try {
       let client;
       try {
-        client = process.env.SUPABASE_SERVICE_ROLE_KEY
-          ? createAdminClient()
-          : await createServerSupabaseClient();
+        client = createAdminClient();
       } catch {
-        client = await createServerSupabaseClient();
+        if (process.env.NODE_ENV === "production") {
+          verificationUnavailable = true;
+        } else {
+          client = await createServerSupabaseClient();
+        }
       }
 
-      const { data, error } = await client.rpc("verify_document_by_serial", {
-        p_serial: decodedSerial,
-      });
+      if (client) {
+        const { data, error } = await client.rpc("verify_document_by_serial", {
+          p_serial: decodedSerial,
+        });
 
-      if (error) {
-        verificationUnavailable = true;
-        try {
-          const { data: school } = await client
-            .from("school_info")
-            .select("name")
-            .limit(1)
-            .maybeSingle();
-          if (school?.name) fallbackInstitutionName = school.name;
-        } catch {
-          // Ignore secondary school lookup errors
+        if (error) {
+          verificationUnavailable = true;
+          try {
+            const { data: school } = await client
+              .from("school_info")
+              .select("name")
+              .limit(1)
+              .maybeSingle();
+            if (school?.name) fallbackInstitutionName = school.name;
+          } catch {
+            // Ignore secondary school lookup errors
+          }
+        } else if (data && typeof data === "object") {
+          result = data as VerificationPayload;
         }
-      } else if (data && typeof data === "object") {
-        result = data as VerificationPayload;
       }
     } catch {
       verificationUnavailable = true;

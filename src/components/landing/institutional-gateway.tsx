@@ -5,8 +5,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Bell,
   Building2,
+  ExternalLink,
   FileSearch,
+  Globe,
   GraduationCap,
   LayoutGrid,
   Mail,
@@ -17,13 +20,16 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { ThemeToggleButton } from "@/components/layout/header";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
+import type { PublicNoticeItem } from "@/lib/supabase/public-notices";
 
 interface InstitutionalGatewayProps {
   branding: PublicSchoolBranding;
+  publicNotices?: PublicNoticeItem[];
   isStaffSignedIn: boolean;
 }
 
@@ -40,8 +46,23 @@ function sanitizeUrl(raw: string | null | undefined): string | null {
   return null;
 }
 
+function formatNoticeDate(raw: string): string {
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return "";
+  try {
+    return d.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
 export function InstitutionalGateway({
   branding,
+  publicNotices = [],
   isStaffSignedIn,
 }: InstitutionalGatewayProps) {
   const router = useRouter();
@@ -54,6 +75,8 @@ export function InstitutionalGateway({
   const showLogo = Boolean(logoUrl && logoUrl !== failedLogoUrl);
   const academicYear = branding.current_academic_year?.trim() || "2026";
   const safePhone = sanitizeInstitutionalPhone(branding.phone);
+  const mainWebsiteUrl = sanitizeUrl(branding.website);
+  const admissionUrl = sanitizeUrl(branding.admission_url) || mainWebsiteUrl;
   const staffHref = isStaffSignedIn ? "/dashboard" : "/login";
   const staffLabel = isStaffSignedIn ? "Open Dashboard" : "Staff Sign In";
 
@@ -72,7 +95,7 @@ export function InstitutionalGateway({
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       {/* Quiet Sticky Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-border bg-background">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5 min-w-0">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card overflow-hidden">
               {showLogo ? (
@@ -104,20 +127,37 @@ export function InstitutionalGateway({
 
           <nav
             aria-label="Gateway navigation"
-            className="flex items-center gap-2 sm:gap-3 shrink-0"
+            className="flex items-center gap-1.5 sm:gap-2.5 shrink-0"
           >
             <Link
               href="/portal/login"
-              className="hidden sm:inline-flex text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
+              className="hidden md:inline-flex text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
             >
               Guardian Portal
             </Link>
             <Link
               href="/verify"
-              className="hidden sm:inline-flex text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
+              className="hidden md:inline-flex text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
             >
               Verify Document
             </Link>
+            <a
+              href="#notices"
+              className="hidden lg:inline-flex text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
+            >
+              Notices
+            </a>
+            {admissionUrl && (
+              <a
+                href={admissionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden lg:inline-flex items-center gap-1 text-[13px] font-medium text-text-secondary hover:text-foreground px-2.5 py-1.5 rounded-md transition-colors"
+              >
+                <span>Online Admission</span>
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            )}
             <ThemeToggleButton />
             <Button asChild size="sm" className="gap-1.5">
               <Link href={staffHref}>
@@ -126,6 +166,44 @@ export function InstitutionalGateway({
               </Link>
             </Button>
           </nav>
+        </div>
+
+        {/* Mobile Quick Links Bar */}
+        <div className="md:hidden border-t border-border/60 bg-surface-sunken/50 px-4 py-2 overflow-x-auto">
+          <div className="flex items-center gap-2 min-w-max text-xs font-medium">
+            <Link
+              href="/portal/login"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-foreground"
+            >
+              <Users className="size-3.5 text-primary" />
+              <span>Guardian Portal</span>
+            </Link>
+            <Link
+              href="/verify"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-foreground"
+            >
+              <FileSearch className="size-3.5 text-primary" />
+              <span>Verify Document</span>
+            </Link>
+            <a
+              href="#notices"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-foreground"
+            >
+              <Bell className="size-3.5 text-primary" />
+              <span>Notices</span>
+            </a>
+            {admissionUrl && (
+              <a
+                href={admissionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-foreground"
+              >
+                <Globe className="size-3.5 text-primary" />
+                <span>Online Admission</span>
+              </a>
+            )}
+          </div>
         </div>
       </header>
 
@@ -146,9 +224,7 @@ export function InstitutionalGateway({
                 </h1>
 
                 <p className="mt-4 text-[15.5px] sm:text-[16.5px] text-text-secondary leading-relaxed max-w-2xl">
-                  {branding.government_text
-                    ? `${branding.government_text}. `
-                    : ""}
+                  {branding.government_text ? `${branding.government_text}. ` : ""}
                   Sign in to the staff office portal, check student attendance and published marksheets, or verify official certificates and fee receipts.
                 </p>
 
@@ -235,7 +311,7 @@ export function InstitutionalGateway({
                           setSerial(e.target.value);
                           if (serialError) setSerialError(null);
                         }}
-                        placeholder="TC-2026-0042"
+                        placeholder="TC-2026-000042-A1B2C3D4"
                         className="font-mono text-[13px]"
                       />
                       <Button type="submit" variant="secondary" className="shrink-0">
@@ -252,7 +328,7 @@ export function InstitutionalGateway({
           </div>
         </section>
 
-        {/* Institutional Services Overview (No Duplicate CTA Buttons) */}
+        {/* Institutional Services Overview */}
         <section id="portals" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="mb-6">
             <h2 className="text-xl font-semibold text-foreground tracking-[-0.02em]">
@@ -295,7 +371,7 @@ export function InstitutionalGateway({
                   </h3>
                 </div>
                 <p className="text-[13.5px] text-text-secondary leading-relaxed">
-                  Sign in with Student Roll or ID and registered guardian mobile number to view daily attendance, published marksheets, admit cards, tuition dues, and notices.
+                  Sign in with Student Roll or ID, registered guardian phone, and a 6-digit email OTP to view daily attendance, published marksheets, admit cards, tuition dues, and notices.
                 </p>
               </div>
               <div className="pt-4 mt-5 border-t border-border">
@@ -307,6 +383,76 @@ export function InstitutionalGateway({
                 </Link>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Public Notice Board & Online Admission Section */}
+        <section
+          id="notices"
+          className="border-t border-border bg-surface-sunken/30"
+        >
+          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold text-foreground tracking-[-0.02em] flex items-center gap-2">
+                  <Bell className="size-5 text-primary" aria-hidden="true" />
+                  <span>Latest Institutional Notices</span>
+                </h2>
+                <p className="mt-1 text-[13.5px] text-text-muted">
+                  Official announcements for students and guardians
+                </p>
+              </div>
+              {admissionUrl && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button asChild variant="outline" size="sm" className="gap-1.5">
+                    <a href={admissionUrl} target="_blank" rel="noopener noreferrer">
+                      <span>Online Admission</span>
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  </Button>
+                  {mainWebsiteUrl && mainWebsiteUrl !== admissionUrl && (
+                    <Button asChild variant="ghost" size="sm" className="gap-1.5">
+                      <a href={mainWebsiteUrl} target="_blank" rel="noopener noreferrer">
+                        <Globe className="size-3.5" aria-hidden="true" />
+                        <span>Main Website</span>
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {publicNotices.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {publicNotices.map((notice) => (
+                  <article
+                    key={notice.id}
+                    className="rounded-xl border border-border bg-card p-5 space-y-2 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="text-[15px] font-semibold text-foreground leading-snug">
+                        {notice.title}
+                      </h3>
+                      {notice.priority === "urgent" || notice.priority === "high" ? (
+                        <Badge variant="destructive" className="text-[10.5px] shrink-0">
+                          {notice.priority === "urgent" ? "Urgent" : "Important"}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-[13px] text-text-secondary leading-relaxed line-clamp-3 whitespace-pre-line">
+                      {notice.content}
+                    </p>
+                    <p className="text-[11.5px] text-text-muted pt-1 font-mono">
+                      {formatNoticeDate(notice.created_at)}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border bg-card/60 p-6 text-center text-[13.5px] text-text-muted">
+                No public notices have been published yet.
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -342,10 +488,23 @@ export function InstitutionalGateway({
             {branding.school_code && (
               <span className="font-mono">Code: {branding.school_code}</span>
             )}
+            {mainWebsiteUrl && (
+              <a
+                href={mainWebsiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+              >
+                <span>Main Website</span>
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            )}
             <Link href="/verify" className="hover:text-foreground transition-colors">
               Document Verification
             </Link>
-            <span>&copy; {new Date().getFullYear()} {schoolName}</span>
+            <span>
+              &copy; {new Date().getFullYear()} {schoolName}
+            </span>
           </div>
         </div>
       </footer>

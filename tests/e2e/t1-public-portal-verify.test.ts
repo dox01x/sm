@@ -111,6 +111,7 @@ function seedPortalWorld(): void {
           roll: "1",
           name: "Amina Khatun",
           phone: "01711000001",
+          guardian_email: "amina.guardian@modelacademy.edu",
           class_id: CLASS_6_ID,
           section_id: SEC_A_ID,
         },
@@ -120,10 +121,12 @@ function seedPortalWorld(): void {
           roll: "2",
           name: "Bilal Hossain",
           phone: "01722000002",
+          guardian_email: "bilal.guardian@modelacademy.edu",
           class_id: CLASS_6_ID,
           section_id: SEC_A_ID,
         },
       ],
+      portal_otp_challenges: [],
       teachers: [
         {
           id: TEACHER_1_ID,
@@ -301,20 +304,45 @@ registerE2ETest({
 // T1-F1-03
 registerE2ETest({
   id: "T1-F1-03",
-  name: "POST /api/portal/auth signs in with roll + normalized BD phone and sets HttpOnly cookie",
+  name: "Portal Email OTP flow (request-otp -> verify /api/portal/auth) sets HttpOnly cookie",
   tier: 1,
   feature: "F1",
   suite: SUITE,
   kind: "baseline",
   async run() {
     seedPortalWorld();
-    const { POST } = await loadAppModule<PortalAuthRoute>("src/app/api/portal/auth/route.ts");
-    const req = makeNextRequest("/api/portal/auth", {
+    const { POST: requestOtp } = await loadAppModule<{ POST: (req: Request) => Promise<Response> }>(
+      "src/app/api/portal/auth/request-otp/route.ts"
+    );
+    const { POST: verifyOtp } = await loadAppModule<PortalAuthRoute>(
+      "src/app/api/portal/auth/route.ts"
+    );
+
+    const ip = nextUniqueTestIp();
+    const otpReq = makeNextRequest("/api/portal/auth/request-otp", {
       method: "POST",
-      headers: { "x-forwarded-for": nextUniqueTestIp() },
+      headers: { "x-forwarded-for": ip },
       body: { identifier: "1", phone: "+8801711-000001" },
     });
-    const res = await POST(req);
+    const otpRes = await requestOtp(otpReq);
+    assert.equal(otpRes.status, 200);
+    const otpJson = (await otpRes.json()) as {
+      success: boolean;
+      challenge_id: string;
+      masked_email: string;
+      dev_mock_otp?: string;
+    };
+    assert.equal(otpJson.success, true);
+    assert.ok(otpJson.challenge_id);
+    assert.ok(otpJson.masked_email.includes("@modelacademy.edu"));
+    assert.ok(otpJson.dev_mock_otp && /^\d{6}$/.test(otpJson.dev_mock_otp));
+
+    const verifyReq = makeNextRequest("/api/portal/auth", {
+      method: "POST",
+      headers: { "x-forwarded-for": ip },
+      body: { challenge_id: otpJson.challenge_id, otp: otpJson.dev_mock_otp },
+    });
+    const res = await verifyOtp(verifyReq);
     assert.equal(res.status, 200);
     const json = (await res.json()) as { success: boolean; student: { id: string } };
     assert.equal(json.success, true);
@@ -471,14 +499,16 @@ registerE2ETest({
 // T2-F1-03
 registerE2ETest({
   id: "T2-F1-03",
-  name: "POST /api/portal/auth enforces rate limit, blocks LIKE wildcards, and /portal/data ignores query student_id",
+  name: "POST /api/portal/auth/request-otp enforces rate limit, blocks LIKE wildcards, and /portal/data ignores query student_id",
   tier: 2,
   feature: "F1",
   suite: SUITE,
   kind: "baseline",
   async run() {
     seedPortalWorld();
-    const { POST } = await loadAppModule<PortalAuthRoute>("src/app/api/portal/auth/route.ts");
+    const { POST } = await loadAppModule<{ POST: (req: Request) => Promise<Response> }>(
+      "src/app/api/portal/auth/request-otp/route.ts"
+    );
     const { createPortalSessionToken, PORTAL_SESSION_COOKIE } =
       await loadAppModule<PortalSessionModule>("src/lib/portal-session.ts");
     const { GET } = await loadAppModule<PortalDataRoute>("src/app/api/portal/data/route.ts");
@@ -486,7 +516,7 @@ registerE2ETest({
     const ip = nextUniqueTestIp();
     for (let i = 0; i < 5; i++) {
       const r = await POST(
-        makeNextRequest("/api/portal/auth", {
+        makeNextRequest("/api/portal/auth/request-otp", {
           method: "POST",
           headers: { "x-forwarded-for": ip },
           body: { identifier: "1", phone: "01999999999" },
@@ -495,7 +525,7 @@ registerE2ETest({
       assert.equal(r.status, 401);
     }
     const sixth = await POST(
-      makeNextRequest("/api/portal/auth", {
+      makeNextRequest("/api/portal/auth/request-otp", {
         method: "POST",
         headers: { "x-forwarded-for": ip },
         body: { identifier: "1", phone: "01999999999" },
@@ -505,7 +535,7 @@ registerE2ETest({
 
     // Wildcard % attempt from clean IP
     const wildcardRes = await POST(
-      makeNextRequest("/api/portal/auth", {
+      makeNextRequest("/api/portal/auth/request-otp", {
         method: "POST",
         headers: { "x-forwarded-for": nextUniqueTestIp() },
         body: { identifier: "%", phone: "01711000001" },
@@ -559,7 +589,7 @@ registerE2ETest({
 // T2-F1-05 (REMEDIATION M1)
 registerE2ETest({
   id: "T2-F1-05",
-  name: "POST /api/portal/auth keys rate limit on cf-connecting-ip so rotating x-forwarded-for cannot bypass",
+  name: "POST /api/portal/auth/request-otp keys rate limit on cf-connecting-ip so rotating x-forwarded-for cannot bypass",
   tier: 2,
   feature: "F1",
   suite: SUITE,
@@ -567,12 +597,14 @@ registerE2ETest({
   milestone: "M1",
   async run() {
     seedPortalWorld();
-    const { POST } = await loadAppModule<PortalAuthRoute>("src/app/api/portal/auth/route.ts");
+    const { POST } = await loadAppModule<{ POST: (req: Request) => Promise<Response> }>(
+      "src/app/api/portal/auth/request-otp/route.ts"
+    );
     const cfIp = nextUniqueTestIp();
 
     for (let i = 0; i < 5; i++) {
       const r = await POST(
-        makeNextRequest("/api/portal/auth", {
+        makeNextRequest("/api/portal/auth/request-otp", {
           method: "POST",
           headers: {
             "cf-connecting-ip": cfIp,
@@ -585,7 +617,7 @@ registerE2ETest({
     }
 
     const sixth = await POST(
-      makeNextRequest("/api/portal/auth", {
+      makeNextRequest("/api/portal/auth/request-otp", {
         method: "POST",
         headers: {
           "cf-connecting-ip": cfIp,

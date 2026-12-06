@@ -31,6 +31,7 @@ function toInsertPayload(input: SaveStudentInput): StudentInsert {
     mother_name: input.mother_name || "",
     date_of_birth: input.date_of_birth || "",
     phone: input.phone?.trim() || "",
+    guardian_email: input.guardian_email?.trim().toLowerCase() || null,
     address: input.address || "",
     blood_group: input.blood_group || "",
     group_name: input.group_name,
@@ -100,6 +101,9 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
   if (input.mother_name !== undefined) dbPayload.mother_name = input.mother_name || "";
   if (input.date_of_birth !== undefined) dbPayload.date_of_birth = input.date_of_birth || "";
   if (input.phone !== undefined) dbPayload.phone = input.phone?.trim() || "";
+  if (input.guardian_email !== undefined) {
+    dbPayload.guardian_email = input.guardian_email?.trim().toLowerCase() || null;
+  }
   if (input.address !== undefined) dbPayload.address = input.address || "";
   if (input.blood_group !== undefined) dbPayload.blood_group = input.blood_group || "";
   if (input.group_name !== undefined) dbPayload.group_name = input.group_name;
@@ -111,13 +115,15 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
   if (input.dormitory_info !== undefined) dbPayload.dormitory_info = input.dormitory_info || "";
 
   let previousPhone: string | null | undefined;
-  if (input.phone !== undefined) {
-    const { data: existingPhoneRow } = await supabase
+  let previousEmail: string | null | undefined;
+  if (input.phone !== undefined || input.guardian_email !== undefined) {
+    const { data: existingContactRow } = await supabase
       .from("students")
-      .select("phone")
+      .select("phone, guardian_email")
       .eq("id", id)
       .maybeSingle();
-    previousPhone = existingPhoneRow?.phone ?? "";
+    previousPhone = existingContactRow?.phone ?? "";
+    previousEmail = (existingContactRow?.guardian_email ?? "").trim().toLowerCase();
   }
 
   const { data, error } = await supabase
@@ -129,14 +135,19 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
 
   if (error) throw error;
 
-  // Revoke existing portal sessions if normalized guardian phone changed (migration-safe).
+  // Revoke existing portal sessions if normalized guardian phone or email changed (migration-safe).
   const prevNormPhone = normalizePhoneNumber(previousPhone || "");
   const nextNormPhone = normalizePhoneNumber(dbPayload.phone || "");
-  if (
+  const phoneChanged =
     input.phone !== undefined &&
     previousPhone !== undefined &&
-    prevNormPhone !== nextNormPhone
-  ) {
+    prevNormPhone !== nextNormPhone;
+  const emailChanged =
+    input.guardian_email !== undefined &&
+    previousEmail !== undefined &&
+    previousEmail !== (dbPayload.guardian_email || "");
+
+  if (phoneChanged || emailChanged) {
     try {
       let versionClient: unknown = supabase;
       try {

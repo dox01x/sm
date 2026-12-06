@@ -4,8 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { sanitizeApiError } from "@/lib/api-auth";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
-import { normalizePhoneNumber } from "@/lib/portal-utils";
-import { escapeLikePattern } from "@/lib/utils";
+import { verifyPortalOtpHash } from "@/lib/portal-otp";
 import {
   PORTAL_SESSION_COOKIE,
   PORTAL_SESSION_MAX_AGE,
@@ -16,9 +15,7 @@ import { formatZodError, portalAuthSchema } from "@/lib/schemas/api";
 import type { Database } from "@/lib/database.types";
 
 const RATE_LIMIT_WINDOW_SECONDS = 60;
-const RATE_LIMIT_MAX = 5;
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RATE_LIMIT_MAX = 10;
 
 interface PortalStudentRow {
   id: string;
@@ -27,14 +24,48 @@ interface PortalStudentRow {
   section_id: string;
   roll: string;
   name: string;
-  phone: string | null;
   portal_token_version?: number | null;
   classes: { id: string; name: string } | null;
   sections: { id: string; name: string } | null;
 }
 
+interface PortalOtpChallengeRow {
+  id: string;
+  student_id: string;
+  email: string;
+  code_hash: string;
+  attempts: number;
+  max_attempts: number;
+  expires_at: string;
+  consumed_at: string | null;
+}
+
+interface OtpChallengeTableClient {
+  from: (table: string) => {
+    select: (cols: string) => {
+      eq: (col: string, val: string) => {
+        maybeSingle: () => Promise<{
+          data: PortalOtpChallengeRow | null;
+          error: { message?: string } | null;
+        }>;
+      };
+    };
+    update: (vals: Record<string, unknown>) => {
+      eq: (col: string, val: string) => {
+        is: (col: string, val: null) => {
+          select: (cols: string) => {
+            maybeSingle: () => Promise<{
+              data: { id: string } | null;
+              error: { message?: string } | null;
+            }>;
+          };
+        };
+      };
+    };
+  };
+}
+
 export async function POST(request: NextRequest) {
-  // Distributed rate limiting keyed by authoritative client IP (cf-connecting-ip first)
   const ip = extractClientIp(request.headers);
   const rateLimit = await checkDistributedRateLimit({
     key: `portal_auth:ip:${ip}`,
@@ -45,7 +76,10 @@ export async function POST(request: NextRequest) {
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { error: "Too many attempts. Please try again later." },
-      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfter || RATE_LIMIT_WINDOW_SECONDS) } }
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfter || RATE_LIMIT_WINDOW_SECONDS) },
+      }
     );
   }
 
@@ -62,18 +96,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
     }
 
-    const { class_id, identifier: trimmedId, phone } = parsed.data;
+    const { challenge_id, otp } = parsed.data;
 
-    // Secondary rate-limit bucket keyed by student identifier to prevent distributed brute-force
-    const idRateLimit = await checkDistributedRateLimit({
-      key: `portal_auth:id:${trimmedId.toLowerCase()}`,
-      maxAttempts: 12,
-      windowSeconds: 900,
+    // Secondary rate limit per challenge ID
+    const challengeRateLimit = await checkDistributedRateLimit({
+      key: `portal_auth:challenge:${challenge_id}`,
+      maxAttempts: 6,
+      windowSeconds: 600,
     });
-    if (!idRateLimit.allowed) {
+    if (!challengeRateLimit.allowed) {
       return NextResponse.json(
-        { error: "Too many login attempts for this student ID. Please try again later." },
-        { status: 429, headers: { "Retry-After": String(idRateLimit.retryAfter || 900) } }
+        { error: "Too many failed OTP attempts. Please request a new verification code." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(challengeRateLimit.retryAfter || 600) },
+        }
       );
     }
 
@@ -81,59 +118,113 @@ export async function POST(request: NextRequest) {
     try {
       supabase = createAdminClient();
     } catch {
+      if (process.env.NODE_ENV === "production") {
+        console.error("[PortalAuth] SUPABASE_SERVICE_ROLE_KEY is missing in production.");
+        return NextResponse.json(
+          { error: "Authentication service is temporarily unavailable." },
+          { status: 503 }
+        );
+      }
       supabase = await createServerSupabaseClient();
     }
 
-    const cleanPhone = normalizePhoneNumber(phone);
-    if (!cleanPhone || cleanPhone.length < 6) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    const otpDb = supabase as unknown as OtpChallengeTableClient;
+    const { data: challenge, error: challengeErr } = await otpDb
+      .from("portal_otp_challenges")
+      .select("id, student_id, email, code_hash, attempts, max_attempts, expires_at, consumed_at")
+      .eq("id", challenge_id)
+      .maybeSingle();
+
+    if (challengeErr) {
+      console.error("[PortalAuth] OTP challenge lookup failed:", challengeErr.message);
+      return NextResponse.json({ error: "Verification failed." }, { status: 500 });
     }
 
-    // Build explicit column select — escape LIKE wildcards (% and _) to prevent wildcard matching.
-    const baseSelect = "id, student_id, class_id, section_id, roll, name, phone, classes(id, name), sections(id, name)";
-    const escapedId = escapeLikePattern(trimmedId);
-    let queryById = supabase.from("students").select(baseSelect).ilike("student_id", escapedId);
-    let queryByRoll = supabase.from("students").select(baseSelect).eq("roll", trimmedId);
-
-    if (class_id && class_id !== "_all" && class_id !== "all" && UUID_RE.test(class_id)) {
-      queryById = queryById.eq("class_id", class_id);
-      queryByRoll = queryByRoll.eq("class_id", class_id);
+    if (!challenge || challenge.consumed_at) {
+      return NextResponse.json(
+        { error: "Verification code is invalid or already used. Please request a new code." },
+        { status: 401 }
+      );
     }
 
-    // Query by student_id and roll separately to prevent PostgREST filter injection
-    const [byIdRes, byRollRes] = await Promise.all([queryById, queryByRoll]);
-
-    const error = byIdRes.error || byRollRes.error;
-    if (error) {
-      console.error("Portal auth lookup failed:", error.message);
-      return NextResponse.json({ error: "Authentication failed." }, { status: 500 });
+    if (new Date(challenge.expires_at).getTime() <= Date.now()) {
+      return NextResponse.json(
+        { error: "Verification code has expired. Please request a new code." },
+        { status: 401 }
+      );
     }
 
-    const allResults = [
-      ...((byIdRes.data || []) as unknown as PortalStudentRow[]),
-      ...((byRollRes.data || []) as unknown as PortalStudentRow[]),
-    ];
-    const students = [...new Map(allResults.map((s) => [s.id, s])).values()];
-
-    // Verify exact normalized phone match. Unify missing student & wrong phone into
-    // a single generic 401 Invalid credentials response to prevent student enumeration.
-    const matchingStudent = students.find((s) => {
-      if (!s.phone) return false;
-      return normalizePhoneNumber(s.phone) === cleanPhone;
-    });
-
-    if (!matchingStudent) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    if (challenge.attempts >= challenge.max_attempts) {
+      return NextResponse.json(
+        { error: "Maximum OTP attempts reached. Please request a new verification code." },
+        { status: 429 }
+      );
     }
 
-    const { phone: _redactedPhone, ...safeStudent } = matchingStudent;
+    const isValidOtp = verifyPortalOtpHash(challenge.id, otp, challenge.code_hash);
+    if (!isValidOtp) {
+      const nextAttempts = challenge.attempts + 1;
+      await otpDb
+        .from("portal_otp_challenges")
+        .update({
+          attempts: nextAttempts,
+          ...(nextAttempts >= challenge.max_attempts
+            ? { consumed_at: new Date().toISOString() }
+            : {}),
+        })
+        .eq("id", challenge.id)
+        .is("consumed_at", null)
+        .select("id")
+        .maybeSingle();
+
+      const remaining = Math.max(0, challenge.max_attempts - nextAttempts);
+      return NextResponse.json(
+        {
+          error:
+            remaining > 0
+              ? `Incorrect verification code. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`
+              : "Incorrect verification code. Please request a new code.",
+        },
+        { status: 401 }
+      );
+    }
+
+    // Atomically consume the OTP challenge to prevent concurrent replay
+    const { data: consumedRow, error: consumeErr } = await otpDb
+      .from("portal_otp_challenges")
+      .update({
+        consumed_at: new Date().toISOString(),
+        attempts: challenge.attempts + 1,
+      })
+      .eq("id", challenge.id)
+      .is("consumed_at", null)
+      .select("id")
+      .maybeSingle();
+
+    if (consumeErr || !consumedRow) {
+      return NextResponse.json(
+        { error: "Verification code has already been used. Please request a new code." },
+        { status: 401 }
+      );
+    }
+
+    const { data: rawStudent, error: studentErr } = await supabase
+      .from("students")
+      .select("id, student_id, class_id, section_id, roll, name, classes(id, name), sections(id, name)")
+      .eq("id", challenge.student_id)
+      .maybeSingle();
+
+    if (studentErr || !rawStudent) {
+      return NextResponse.json({ error: "Student record not found." }, { status: 404 });
+    }
+
+    const matchingStudent = rawStudent as unknown as PortalStudentRow;
 
     const response = NextResponse.json({
       success: true,
-      student: safeStudent,
+      student: matchingStudent,
     });
 
-    // Signed HttpOnly session cookie — identity is derived server-side from it.
     const resolvedVersion = await resolveStudentPortalTokenVersion(supabase, matchingStudent.id);
     const tokenVersion = resolvedVersion ?? Number(matchingStudent.portal_token_version ?? 1);
     response.cookies.set(

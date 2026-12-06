@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
+import { getPublicNotices } from "@/lib/supabase/public-notices";
 import { InstitutionalGateway } from "@/components/landing/institutional-gateway";
 
 export const metadata: Metadata = {
@@ -14,7 +15,10 @@ const AUTH_DISABLED =
   process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
 
 export default async function HomePage() {
-  const branding = await getPublicSchoolBranding();
+  const [branding, publicNotices] = await Promise.all([
+    getPublicSchoolBranding(),
+    getPublicNotices(5),
+  ]);
 
   let isStaffSignedIn = AUTH_DISABLED;
   if (
@@ -42,6 +46,7 @@ export default async function HomePage() {
   return (
     <InstitutionalGateway
       branding={branding}
+      publicNotices={publicNotices}
       isStaffSignedIn={isStaffSignedIn}
     />
   );

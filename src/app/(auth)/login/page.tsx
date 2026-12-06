@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
+import { getPortalClasses } from "@/lib/portal/classes";
 import { InteractiveAuthShell } from "@/components/auth/interactive-auth-shell";
 import { sanitizeLogoUrl } from "@/lib/utils";
 
@@ -45,12 +46,16 @@ function AuthSplitFallback() {
 }
 
 export default async function LoginPage() {
-  const branding = await getPublicSchoolBranding();
+  const [branding, initialClasses] = await Promise.all([
+    getPublicSchoolBranding(),
+    getPortalClasses().catch(() => []),
+  ]);
 
   return (
     <Suspense fallback={<AuthSplitFallback />}>
       <InteractiveAuthShell
         initialMode="staff"
+        initialClasses={initialClasses}
         institutionName={branding.name?.trim() || null}
         institutionLogoUrl={sanitizeLogoUrl(branding.logo_url)}
         establishedYear={branding.established_year?.trim() || null}
