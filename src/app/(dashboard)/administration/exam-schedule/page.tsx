@@ -87,6 +87,8 @@ export default function ExamSchedulePage() {
     const [newInstruction, setNewInstruction] = useState("");
 
     const [loading, setLoading] = useState(true);
+    const [schedulesLoading, setSchedulesLoading] = useState(false);
+    const [configLoading, setConfigLoading] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [dateDialogOpen, setDateDialogOpen] = useState(false);
@@ -182,25 +184,39 @@ export default function ExamSchedulePage() {
     const loadedExamRef = useRef<string>("");
     const lastSyncedConfigRef = useRef<string>("");
     const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const scheduleReqIdRef = useRef(0);
 
     // Load schedules when exam changes
     const loadSchedules = useCallback(async () => {
-        if (!selectedExam) { setSchedules([]); return; }
-        const { data, error } = await supabase
-            .from("exam_schedules")
-            .select(EXAM_SCHEDULE_COLUMNS)
-            .eq("exam_id", selectedExam)
-            .order("exam_date");
-        if (error) {
-            const msg = error.message || "Failed to load exam schedules";
-            setLoadError(msg);
-            toast.error(msg);
+        if (!selectedExam) {
+            setSchedules([]);
+            setSchedulesLoading(false);
             return;
         }
-        setSchedules(data || []);
+        const reqId = ++scheduleReqIdRef.current;
+        setSchedulesLoading(true);
+        try {
+            const { data, error } = await supabase
+                .from("exam_schedules")
+                .select(EXAM_SCHEDULE_COLUMNS)
+                .eq("exam_id", selectedExam)
+                .order("exam_date");
+            if (reqId !== scheduleReqIdRef.current) return;
+            if (error) {
+                const msg = error.message || "Failed to load exam schedules";
+                setLoadError(msg);
+                toast.error(msg);
+                return;
+            }
+            setSchedules(data || []);
+        } finally {
+            if (reqId === scheduleReqIdRef.current) {
+                setSchedulesLoading(false);
+            }
+        }
     }, [selectedExam, supabase]);
 
-    useEffect(() => { loadSchedules(); }, [loadSchedules]);
+    useEffect(() => { void loadSchedules(); }, [loadSchedules]);
 
     // When exam changes, load saved config from backend API (database), fallback to localStorage
     useEffect(() => {
@@ -210,10 +226,12 @@ export default function ExamSchedulePage() {
             setExamDates([]);
             setInstructions([]);
             setSelectedShiftId("");
+            setConfigLoading(false);
             return;
         }
 
         let isCancelled = false;
+        setConfigLoading(true);
 
         (async () => {
             try {
@@ -250,6 +268,7 @@ export default function ExamSchedulePage() {
                     }
 
                     loadedExamRef.current = selectedExam;
+                    setConfigLoading(false);
                     return;
                 }
             } catch (err) {
@@ -285,6 +304,7 @@ export default function ExamSchedulePage() {
                 setSelectedShiftId(fallbackConfig.selectedShiftId);
                 lastSyncedConfigRef.current = JSON.stringify(fallbackConfig);
                 loadedExamRef.current = selectedExam;
+                setConfigLoading(false);
             }
         })();
 
@@ -530,7 +550,7 @@ export default function ExamSchedulePage() {
     };
 
     const handlePrint = () => {
-        if (!selectedShift) return;
+        if (!selectedShift || loading || schedulesLoading || configLoading) return;
 
         // Exclude trailing dates that have no scheduled exams for any class in this shift
         let lastActiveIdx = -1;
@@ -773,7 +793,14 @@ export default function ExamSchedulePage() {
                             </Button>
                         )}
                         {hasGrid && (
-                            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5 bg-background hover:bg-muted">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={loading || schedulesLoading || configLoading}
+                                onClick={handlePrint}
+                                className="gap-1.5 bg-background hover:bg-muted"
+                            >
                                 <Printer size={15} strokeWidth={1.5} /> Print
                             </Button>
                         )}
@@ -809,19 +836,19 @@ export default function ExamSchedulePage() {
 
             <div className="flex items-end gap-3 flex-wrap no-print">
                 <div className="grid gap-1.5 w-full sm:w-auto">
-                    <Label className="text-xs text-muted-foreground">Exam</Label>
-                    <Select value={selectedExam} onValueChange={(v) => setSelectedExam(v)}>
-                        <SelectTrigger className="w-full sm:w-[200px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Exam" /></SelectTrigger>
+                    <Label htmlFor="exam-schedule-exam" className="text-xs text-muted-foreground">Exam</Label>
+                    <Select name="exam_id" value={selectedExam} onValueChange={(v) => setSelectedExam(v)}>
+                        <SelectTrigger id="exam-schedule-exam" className="w-full sm:w-[200px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Exam" /></SelectTrigger>
                         <SelectContent>{exams.map((e) => (<SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>))}</SelectContent>
                     </Select>
                 </div>
                 {selectedExam && (
                     <>
                         <div className="grid gap-1.5 w-full sm:w-auto">
-                            <Label className="text-xs text-muted-foreground">Shift</Label>
+                            <Label htmlFor="exam-schedule-shift" className="text-xs text-muted-foreground">Shift</Label>
                             <div className="flex items-center gap-1.5">
-                                <Select value={selectedShiftId} onValueChange={setSelectedShiftId}>
-                                    <SelectTrigger className="w-full sm:w-[180px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Shift" /></SelectTrigger>
+                                <Select name="shift_id" value={selectedShiftId} onValueChange={setSelectedShiftId}>
+                                    <SelectTrigger id="exam-schedule-shift" className="w-full sm:w-[180px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Shift" /></SelectTrigger>
                                     <SelectContent>
                                         {shifts.map((s) => (
                                             <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
@@ -1093,12 +1120,17 @@ export default function ExamSchedulePage() {
 
                     {/* Add instruction - no-print */}
                     <div className="flex gap-2 mb-3 no-print">
-                        <Input value={newInstruction} onChange={(e) => setNewInstruction(e.target.value)}
- placeholder="Add an instruction..."
- onKeyDown={(e) => { if (e.key === "Enter") addInstruction(); }}
- className="flex-1"
- />
-                        <Button size="sm" onClick={addInstruction} className="gap-1">
+                        <Input
+                            id="exam-schedule-new-instruction"
+                            name="new_instruction"
+                            aria-label="Add exam instruction"
+                            value={newInstruction}
+                            onChange={(e) => setNewInstruction(e.target.value)}
+                            placeholder="Add an instruction..."
+                            onKeyDown={(e) => { if (e.key === "Enter") addInstruction(); }}
+                            className="flex-1"
+                        />
+                        <Button type="button" size="sm" onClick={addInstruction} className="gap-1">
                             <Plus size={12} strokeWidth={1.5} className=".5 .5" /> Add
                         </Button>
                     </div>
@@ -1154,9 +1186,9 @@ export default function ExamSchedulePage() {
                     </DialogHeader>
                     <div className="space-y-4 py-2">
                         <div className="grid gap-1.5">
-                            <Label>Source Exam</Label>
-                            <Select value={cloneSourceExam} onValueChange={setCloneSourceExam}>
-                                <SelectTrigger><SelectValue placeholder="Choose source exam" /></SelectTrigger>
+                            <Label htmlFor="exam-schedule-clone-source">Source Exam</Label>
+                            <Select name="clone_source_exam" value={cloneSourceExam} onValueChange={setCloneSourceExam}>
+                                <SelectTrigger id="exam-schedule-clone-source"><SelectValue placeholder="Choose source exam" /></SelectTrigger>
                                 <SelectContent>
                                     {exams.filter((e) => e.id !== selectedExam).map((e) => (
                                         <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
@@ -1168,8 +1200,8 @@ export default function ExamSchedulePage() {
                             </p>
                         </div>
                         <div className="flex justify-end gap-2">
-                            <Button variant="outline" onClick={() => setCloneDialogOpen(false)}>Cancel</Button>
-                            <Button onClick={handleCloneFromExam} disabled={!cloneSourceExam || cloning}>
+                            <Button type="button" variant="outline" onClick={() => setCloneDialogOpen(false)}>Cancel</Button>
+                            <Button type="button" onClick={handleCloneFromExam} disabled={!cloneSourceExam || cloning}>
                                 {cloning ? "Cloning..." : "Clone Schedule"}
                             </Button>
                         </div>
@@ -1188,27 +1220,33 @@ export default function ExamSchedulePage() {
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); saveShift(); }} className="grid gap-4 py-2">
                         <div className="grid gap-1.5">
-                            <Label>Shift Name *</Label>
-                            <Input value={shiftForm.name} onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
- placeholder="e.g. Morning Shift"
- />
+                            <Label htmlFor="exam-shift-name">Shift Name *</Label>
+                            <Input
+                                id="exam-shift-name"
+                                name="shift_name"
+                                value={shiftForm.name}
+                                onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
+                                placeholder="e.g. Morning Shift"
+                            />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="grid gap-1.5">
-                                <Label>Start Time</Label>
-                                <Input type="time" value={shiftForm.start_time} onChange={(e) => setShiftForm((p) => ({ ...p, start_time: e.target.value }))} />
+                                <Label htmlFor="exam-shift-start-time">Start Time</Label>
+                                <Input id="exam-shift-start-time" name="shift_start_time" type="time" value={shiftForm.start_time} onChange={(e) => setShiftForm((p) => ({ ...p, start_time: e.target.value }))} />
                             </div>
                             <div className="grid gap-1.5">
-                                <Label>End Time</Label>
-                                <Input type="time" value={shiftForm.end_time} onChange={(e) => setShiftForm((p) => ({ ...p, end_time: e.target.value }))} />
+                                <Label htmlFor="exam-shift-end-time">End Time</Label>
+                                <Input id="exam-shift-end-time" name="shift_end_time" type="time" value={shiftForm.end_time} onChange={(e) => setShiftForm((p) => ({ ...p, end_time: e.target.value }))} />
                             </div>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label>Classes in this Shift *</Label>
-                            <div className="flex flex-wrap gap-2 p-3 border rounded-md max-h-[200px] overflow-y-auto">
+                            <p id="exam-shift-classes-label" className="text-sm font-medium leading-none">Classes in this Shift *</p>
+                            <div role="group" aria-labelledby="exam-shift-classes-label" className="flex flex-wrap gap-2 p-3 border rounded-md max-h-[200px] overflow-y-auto">
                                 {classes.map((c) => (
-                                    <label key={c.id} className="flex items-center gap-1.5 text-sm cursor-pointer select-none min-w-[100px]">
+                                    <label key={c.id} htmlFor={`exam-shift-class-${c.id}`} className="flex items-center gap-1.5 text-sm cursor-pointer select-none min-w-[100px]">
                                         <input
+                                            id={`exam-shift-class-${c.id}`}
+                                            name="shift_class_ids"
                                             type="checkbox"
                                             checked={shiftForm.class_ids.includes(c.id)}
                                             onChange={() => toggleShiftClass(c.id)}
@@ -1252,8 +1290,8 @@ export default function ExamSchedulePage() {
                     </DialogHeader>
                     <div className="grid gap-4 py-2">
                         <div className="flex gap-2">
-                            <Input type="date" aria-label="New exam date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="flex-1" />
-                            <Button size="sm" onClick={addDate} className="gap-1"><Plus size={12} strokeWidth={1.5} /> Add</Button>
+                            <Input id="exam-schedule-new-date" name="new_exam_date" type="date" aria-label="New exam date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="flex-1" />
+                            <Button type="button" size="sm" onClick={addDate} className="gap-1"><Plus size={12} strokeWidth={1.5} /> Add</Button>
                         </div>
                         {examDates.length > 0 ? (
                             <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
@@ -1265,7 +1303,7 @@ export default function ExamSchedulePage() {
                                                 <span className="font-medium">{formatted}</span>
                                                 <span className="text-muted-foreground ml-2">({day})</span>
                                             </div>
-                                            <Button size="icon" variant="ghost" aria-label={`Remove exam date ${formatted}`} className="h-10 w-10 sm:h-7 sm:w-7 hover:text-destructive hover:bg-destructive/10" onClick={() => removeDate(date)}>
+                                            <Button type="button" size="icon" variant="ghost" aria-label={`Remove exam date ${formatted}`} className="h-10 w-10 sm:h-7 sm:w-7 hover:text-destructive hover:bg-destructive/10" onClick={() => removeDate(date)}>
                                                 <Trash size={12} strokeWidth={1.5} />
                                             </Button>
                                         </div>
@@ -1292,9 +1330,9 @@ export default function ExamSchedulePage() {
                             Date: <strong>{formatDateDisplay(formData.exam_date).date}</strong> ({formatDateDisplay(formData.exam_date).day})
                         </div>
                         <div className="grid gap-1.5">
-                            <Label>Subject *</Label>
-                            <Select value={formData.subject_id} onValueChange={(v) => setFormData((p) => ({ ...p, subject_id: v }))}>
-                                <SelectTrigger><SelectValue placeholder="Select Subject" /></SelectTrigger>
+                            <Label htmlFor="exam-cell-subject">Subject *</Label>
+                            <Select name="subject_id" value={formData.subject_id} onValueChange={(v) => setFormData((p) => ({ ...p, subject_id: v }))}>
+                                <SelectTrigger id="exam-cell-subject"><SelectValue placeholder="Select Subject" /></SelectTrigger>
                                 <SelectContent>
                                     {activeSubjects.map((s) => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}
                                 </SelectContent>

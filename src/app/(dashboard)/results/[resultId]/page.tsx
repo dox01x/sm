@@ -3,7 +3,7 @@
 import { Suspense, use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowLeft, Printer, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowLeft, GraduationCap, Printer, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -14,20 +14,27 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createClient } from "@/lib/supabase/client";
-import type { ExamSubjectConfig, GradingRule, SchoolInfo } from "@/lib/database.types";
+import type { ExamSubjectConfig, GradingRule, Mark, SchoolInfo, Student, Subject } from "@/lib/database.types";
 import { getCachedGradingRules, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { isBoardEvaluationClass } from "@/lib/class-normalization";
 import {
+  calculateBoardStandardSemesterSummary,
   calculateSubjectGrade,
+  DEFAULT_BOARD_SUBJECT_PAIRS,
   getGradeFromGpa,
   resolveEffectiveExamSubjectMarks,
+  type PairedSubjectGroup,
+  type StudentSubjectCalculation,
+  type SubjectPairConfig,
 } from "@/lib/academic-calculator";
 import { ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
 import { printHtml } from "@/lib/print-utils";
-import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
+import type { MarksheetSubjectRow, SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
 
 interface StudentWithClassSection {
   id: string;
   student_id: string | null;
+  class_id: string | null;
   name: string;
   roll: string;
   father_name: string | null;
@@ -35,7 +42,7 @@ interface StudentWithClassSection {
   date_of_birth?: string | null;
   group_name?: string | null;
   photo_url?: string | null;
-  classes: { name: string } | null;
+  classes: { name: string; numeric_value?: number | null } | null;
   sections: { name: string } | null;
 }
 
@@ -69,6 +76,8 @@ interface ExamCohortOption {
   key: string;
   examId: string;
   examName: string;
+  examType: string;
+  term: number | null;
   academicYear: string;
   createdAt: string;
 }
@@ -98,7 +107,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         const [{ data: st, error: stErr }, sData, gData] = await Promise.all([
           supabase
             .from("students")
-            .select("id, student_id, name, roll, father_name, mother_name, date_of_birth, group_name, photo_url, classes(name), sections(name)")
+            .select("id, student_id, class_id, name, roll, father_name, mother_name, date_of_birth, group_name, photo_url, classes(name, numeric_value), sections(name)")
             .eq("id", resultId)
             .maybeSingle(),
           getCachedSchoolInfo(),
@@ -177,6 +186,8 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
           key,
           examId: m.exam_id,
           examName: m.exams?.name || "Academic Examination",
+          examType: m.exams?.exam_type || "standalone",
+          term: m.exams?.term ?? null,
           academicYear: year,
           createdAt: m.exams?.created_at || m.created_at || "",
         });
@@ -241,9 +252,33 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     return map;
   }, [examConfigs]);
 
+  const pairedMctMarksBySubject = useMemo(() => {
+    const map = new Map<string, MarkWithRelations>();
+    if (!activeCohort || activeCohort.examType !== "semester" || activeCohort.term == null) {
+      return map;
+    }
+    for (const m of marks) {
+      const mYear = m.academic_year || schoolInfo?.current_academic_year || String(new Date().getFullYear());
+      if (
+        m.exams?.exam_type === "mct" &&
+        m.exams?.term === activeCohort.term &&
+        mYear === activeCohort.academicYear &&
+        !map.has(m.subject_id)
+      ) {
+        map.set(m.subject_id, m);
+      }
+    }
+    return map;
+  }, [marks, activeCohort, schoolInfo?.current_academic_year]);
+
   const computedSubjects = useMemo(() => {
     return filteredMarks.map((m) => {
       const cfg = examConfigMap.get(`${m.exam_id}::${m.subject_id}`) || null;
+      const mctMark = pairedMctMarksBySubject.get(m.subject_id) || null;
+      const mctCfg = mctMark ? examConfigMap.get(`${mctMark.exam_id}::${m.subject_id}`) || null : null;
+      const isCombinedWithMct = Boolean(
+        activeCohort?.examType === "semester" && (mctMark || mctCfg)
+      );
       const rawFullMarks = Number(m.subjects?.full_marks ?? 0);
       const rawPassMarks = Number(m.subjects?.pass_marks ?? 0);
       const hasConfiguredFullMarks =
@@ -255,10 +290,20 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         },
         exam: m.exams ? { exam_type: m.exams.exam_type as "mct" | "semester" | "final" } : null,
         examConfig: cfg,
+        pairedMctConfig: mctCfg,
+        isCombinedWithMct,
       });
       const fullMarks = hasConfiguredFullMarks ? effective.fullMarks : 0;
       const passMarks = hasConfiguredFullMarks ? effective.passMarks : 0;
-      const obtainedMarks = Number(m.total) || 0;
+      let obtainedMarks = Number(m.total) || 0;
+      if (isCombinedWithMct) {
+        const mctW = mctCfg?.weight_percent ?? 100;
+        const semW = cfg?.weight_percent ?? 100;
+        const mctTotal = Number(mctMark?.total ?? 0);
+        obtainedMarks = Math.round(((mctTotal * (mctW / 100)) + (obtainedMarks * (semW / 100))) * 100 + 0.0001) / 100;
+      } else {
+        obtainedMarks = Math.round(obtainedMarks * (effective.weightPercent / 100) * 100 + 0.0001) / 100;
+      }
       const gradeRes =
         fullMarks > 0
           ? calculateSubjectGrade(obtainedMarks, fullMarks, activeRules)
@@ -267,6 +312,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
       return {
         raw: m,
+        subjectId: m.subject_id,
         subjectName: m.subjects?.name || "Subject",
         fullMarks,
         passMarks,
@@ -281,7 +327,76 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         percentage: gradeRes.percentage,
       };
     });
-  }, [filteredMarks, examConfigMap, activeRules]);
+  }, [filteredMarks, examConfigMap, activeRules, pairedMctMarksBySubject, activeCohort]);
+
+  const isBoardStandardActive = useMemo(() => {
+    if (!schoolInfo || schoolInfo.board_evaluation_mode !== "board_standard") return false;
+    if (!student?.classes?.name || !activeCohort) return false;
+    const classMatches = isBoardEvaluationClass(
+      student.classes.name,
+      schoolInfo.board_evaluation_classes,
+      student.classes.numeric_value
+    );
+    if (!classMatches) return false;
+    if (schoolInfo.board_evaluation_exam_scope === "specific") {
+      const allowedExamIds = schoolInfo.board_evaluation_exam_ids || [];
+      return allowedExamIds.includes(activeCohort.examId);
+    }
+    return true;
+  }, [schoolInfo, student, activeCohort]);
+
+  const boardSummary = useMemo(() => {
+    if (!isBoardStandardActive || !student || computedSubjects.length === 0) return null;
+
+    const applicableSubjects: Subject[] = computedSubjects.map((s) => ({
+      id: s.subjectId,
+      class_id: student.class_id || "",
+      name: s.subjectName,
+      full_marks: s.fullMarks,
+      pass_marks: s.passMarks,
+      has_theory: s.theory !== null,
+      has_mcq: s.mcq !== null,
+      has_practical: s.practical !== null,
+      theory_marks: 0,
+      mcq_marks: 0,
+      practical_marks: 0,
+      is_optional: s.isOptional,
+      group_name: student.group_name || null,
+      created_at: "",
+    }));
+
+    const subjectCalcs: StudentSubjectCalculation[] = computedSubjects.map((s, idx) => ({
+      subject: applicableSubjects[idx],
+      mark: {
+        id: s.raw.id,
+        student_id: s.raw.student_id,
+        subject_id: s.raw.subject_id,
+        exam_id: s.raw.exam_id,
+        academic_year: s.raw.academic_year,
+        theory: s.theory,
+        mcq: s.mcq,
+        practical: s.practical,
+        total: s.obtainedMarks,
+        created_at: s.raw.created_at,
+      } as Mark,
+      grade: s.grade,
+      gradePoint: s.gradePoint,
+      effectiveFullMarks: s.fullMarks,
+      weightedObtained: s.obtainedMarks,
+      weightedFull: s.fullMarks,
+    }));
+
+    const pairs =
+      (schoolInfo?.board_subject_pairs as SubjectPairConfig[]) || DEFAULT_BOARD_SUBJECT_PAIRS;
+
+    return calculateBoardStandardSemesterSummary(
+      student as unknown as Student,
+      subjectCalcs,
+      applicableSubjects,
+      pairs,
+      activeRules
+    );
+  }, [isBoardStandardActive, student, computedSubjects, schoolInfo?.board_subject_pairs, activeRules]);
 
   if (loading) {
     return <div className="py-16 text-center text-muted-foreground">Loading marksheet...</div>;
@@ -321,25 +436,34 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     );
   }
 
-  const totalMarks = computedSubjects.reduce((acc, s) => acc + s.obtainedMarks, 0);
-  const totalMax = computedSubjects.reduce((acc, s) => acc + s.fullMarks, 0);
-  const percentage = totalMax > 0 ? (totalMarks / totalMax) * 100 : 0;
+  const rawTotalMarks = computedSubjects.reduce((acc, s) => acc + s.obtainedMarks, 0);
+  const rawTotalMax = computedSubjects.reduce((acc, s) => acc + s.fullMarks, 0);
+  const rawPercentage = rawTotalMax > 0 ? (rawTotalMarks / rawTotalMax) * 100 : 0;
 
   const mandatorySubjects = computedSubjects.filter((s) => !s.isOptional);
   const optionalSubjects = computedSubjects.filter((s) => s.isOptional);
   const hasMandatoryFail = mandatorySubjects.some((s) => !s.isPassed);
 
-  let gpa = 0;
+  let rawGpa = 0;
   if (!hasMandatoryFail && mandatorySubjects.length > 0) {
     const baseTotalGp = mandatorySubjects.reduce((sum, s) => sum + s.gradePoint, 0);
     const optionalBonus = optionalSubjects.reduce(
       (sum, s) => sum + Math.max(0, s.gradePoint - 2),
       0
     );
-    gpa = Math.min(5, Math.round(((baseTotalGp + optionalBonus) / mandatorySubjects.length) * 100) / 100);
+    rawGpa = Math.min(5, Math.round(((baseTotalGp + optionalBonus) / mandatorySubjects.length) * 100) / 100);
   }
-  const overallGrade = hasMandatoryFail ? "F" : getGradeFromGpa(gpa);
-  const isPassed = !hasMandatoryFail && computedSubjects.length > 0 && overallGrade !== "F";
+  const rawOverallGrade = hasMandatoryFail ? "F" : getGradeFromGpa(rawGpa);
+
+  const totalMarks = boardSummary ? boardSummary.totalMarks : rawTotalMarks;
+  const totalMax = boardSummary ? boardSummary.totalFullMarks : rawTotalMax;
+  const percentage = boardSummary ? boardSummary.percentage : rawPercentage;
+  const gpa = boardSummary ? boardSummary.displayGpa : rawGpa;
+  const overallGrade = boardSummary ? boardSummary.grade : rawOverallGrade;
+  const isPassed = boardSummary
+    ? boardSummary.grade !== "F" && computedSubjects.length > 0
+    : !hasMandatoryFail && computedSubjects.length > 0 && overallGrade !== "F";
+  const pairedSubjects: PairedSubjectGroup[] = boardSummary?.pairedSubjects ?? [];
 
   const handlePrintMarksheet = async () => {
     const grading100Map = new Map<string, GradingRule>();
@@ -364,6 +488,59 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       schoolInfo?.current_academic_year ||
       String(new Date().getFullYear());
 
+    const subjectRows: MarksheetSubjectRow[] = [];
+    const usePairs = Boolean(boardSummary && pairedSubjects.length > 0);
+    const handledIds = new Set<string>();
+
+    computedSubjects.forEach((s) => {
+      if (handledIds.has(s.subjectId)) return;
+      const pair = usePairs
+        ? pairedSubjects.find(
+            (p) => p.paper1Subject.id === s.subjectId || p.paper2Subject.id === s.subjectId
+          )
+        : undefined;
+
+      if (pair) {
+        const p1 = computedSubjects.find((sub) => sub.subjectId === pair.paper1Subject.id);
+        const p2 = computedSubjects.find((sub) => sub.subjectId === pair.paper2Subject.id);
+        const papers = [p1, p2].filter((p): p is (typeof computedSubjects)[number] => Boolean(p));
+        papers.forEach((paper, pIdx) => {
+          handledIds.add(paper.subjectId);
+          subjectRows.push({
+            subjectName: paper.subjectName,
+            fullMarks: paper.fullMarks,
+            passMarks: paper.passMarks,
+            obtainedMarks: paper.obtainedMarks,
+            grade: paper.grade,
+            gradePoint: paper.gradePoint,
+            isPassed: paper.isPassed,
+            isOptional: paper.isOptional,
+            isPaired: true,
+            pairedGroupName: pair.name,
+            pairedRowSpan: pIdx === 0 ? papers.length : 0,
+            pairedCombinedObtained: pair.totalObtained,
+            pairedCombinedFullMarks: pair.totalFullMarks,
+            pairedCombinedGrade: pair.grade,
+            pairedCombinedGradePoint: pair.gradePoint,
+            pairedCombinedPassed: pair.grade !== "F",
+          });
+        });
+      } else {
+        handledIds.add(s.subjectId);
+        subjectRows.push({
+          subjectName: s.subjectName,
+          fullMarks: s.fullMarks,
+          passMarks: s.passMarks,
+          obtainedMarks: s.obtainedMarks,
+          grade: s.grade,
+          gradePoint: s.gradePoint,
+          isPassed: s.isPassed,
+          isOptional: s.isOptional,
+          isPaired: false,
+        });
+      }
+    });
+
     const { generateMarksheetHtml } = await import("@/lib/print-document-builder");
     const html = generateMarksheetHtml(
       schoolInfo as unknown as PrintSchoolInfo,
@@ -386,20 +563,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         gpa,
         overallGrade,
         isPassed,
-        subjects: computedSubjects.map((s) => ({
-          subjectName: s.subjectName,
-          fullMarks: s.fullMarks,
-          passMarks: s.passMarks,
-          obtainedMarks: s.obtainedMarks,
-          theoryMarks: s.theory,
-          mcqMarks: s.mcq,
-          practicalMarks: s.practical,
-          percentage: s.percentage,
-          grade: s.grade,
-          gradePoint: s.gradePoint,
-          isPassed: s.isPassed,
-          isOptional: s.isOptional,
-        })),
+        subjects: subjectRows,
         gradingScale,
         verificationCode: `MR-${sessionYear}-${student.roll || student.id.slice(0, 6).toUpperCase()}`,
       }
@@ -444,6 +608,18 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
           </Button>
         </div>
       </div>
+
+      {boardSummary && (
+        <div className="max-w-3xl mx-auto flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs no-print">
+          <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <div>
+            <span className="font-bold">Board Standard Active (Dakhil):</span>{" "}
+            <span>
+              Paired subjects are evaluated jointly (Full 200 / Pass 66). Overall GPA and Grade reflect combined board courses.
+            </span>
+          </div>
+        </div>
+      )}
 
       <Card className="w-full max-w-3xl mx-auto min-w-0 overflow-hidden border border-border p-4 sm:p-8 bg-card">
         <div className="text-center pb-5 sm:pb-6 border-b border-border/60">

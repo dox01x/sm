@@ -451,13 +451,20 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                 </div>
 
                 <div className="flex items-center gap-1 self-end sm:self-center opacity-100">
-                    <Button variant="ghost" size="sm" className="h-10 sm:h-8 px-3 sm:px-2 text-xs gap-1 text-muted-foreground hover:text-foreground " onClick={() => openClone(exam)}
- title="Duplicate this exam configuration"
- >
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-10 sm:h-8 px-3 sm:px-2 text-xs gap-1 text-muted-foreground hover:text-foreground "
+                        onClick={() => openClone(exam)}
+                        title="Duplicate this exam configuration"
+                        aria-label={`Duplicate ${exam.name}`}
+                    >
                         <Copy size={13} />
                         <span className="hidden md:inline">Duplicate</span>
                     </Button>
                     <Button
+                        type="button"
                         variant="ghost"
                         size="icon"
                         className="h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -468,6 +475,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                         <Pencil size={13} strokeWidth={1.5} />
                     </Button>
                     <Button
+                        type="button"
                         variant="ghost"
                         size="icon"
                         className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
@@ -495,13 +503,13 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     {/* Search */}
                     <div className="relative w-full sm:w-56">
                         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <Input type="search" aria-label="Search exams" placeholder="Search exams..." className="pl-9 h-10 sm:h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                        <Input id="exam-terms-search" name="exam_search" type="search" aria-label="Search exams" placeholder="Search exams..." className="pl-9 h-10 sm:h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
  />
                     </div>
 
                     {/* Type Filter */}
-                    <Select value={typeFilter} onValueChange={setTypeFilter}>
-                        <SelectTrigger className="h-10 sm:h-9 w-full sm:w-[140px] text-xs">
+                    <Select name="exam_type_filter" value={typeFilter} onValueChange={setTypeFilter}>
+                        <SelectTrigger id="exam-terms-type-filter" aria-label="Filter by exam type" className="h-10 sm:h-9 w-full sm:w-[140px] text-xs">
                             <SelectValue placeholder="Exam Type" />
                         </SelectTrigger>
                         <SelectContent>
@@ -513,8 +521,8 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                     </Select>
 
                     {/* Term Filter */}
-                    <Select value={termFilter} onValueChange={setTermFilter}>
-                        <SelectTrigger className="h-10 sm:h-9 w-full sm:w-[130px] text-xs">
+                    <Select name="exam_term_filter" value={termFilter} onValueChange={setTermFilter}>
+                        <SelectTrigger id="exam-terms-term-filter" aria-label="Filter by academic term" className="h-10 sm:h-9 w-full sm:w-[130px] text-xs">
                             <SelectValue placeholder="Term" />
                         </SelectTrigger>
                         <SelectContent>
@@ -543,7 +551,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
             {exams.length === 0 && !loading ? (
                 <Card className="bg-transparent rounded-lg border-2 border-dashed border-border p-10 text-center shadow-none">
                     <CardContent className="py-6 space-y-3">
-                        <div className="h-10 w-10 rounded-md flex items-center justify-center mx-auto text-muted-foreground/40 bg-muted">
+                        <div className="h-10 w-10 rounded-md flex items-center justify-center mx-auto text-text-muted bg-muted">
                             <ClipboardText size={24} strokeWidth={1.2} />
                         </div>
                         <h3 className="font-semibold text-base text-foreground">No exams configured</h3>
@@ -555,7 +563,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
             ) : filteredExams.length === 0 ? (
                 <Card className="bg-transparent rounded-lg border-2 border-dashed border-border p-10 text-center shadow-none">
                     <CardContent className="py-6 space-y-2">
-                        <Filter size={24} strokeWidth={1.2} className="text-muted-foreground/40 mx-auto" />
+                        <Filter size={24} strokeWidth={1.2} className="text-text-muted mx-auto" />
                         <h3 className="font-semibold text-sm text-foreground">No matching exams</h3>
                         <p className="text-xs text-muted-foreground">Try adjusting your search query or filter criteria.</p>
                     </CardContent>
@@ -637,8 +645,8 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                         className="space-y-4 py-2"
                     >
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold">Exam Name *</Label>
-                            <Input id="exam-name-input" placeholder='e.g., "1st Semester Exam", "1st MCT", "Pre-Test"' value={form.name} onChange={(e) => {
+                            <Label htmlFor="exam-name-input" className="text-xs font-semibold">Exam Name *</Label>
+                            <Input id="exam-name-input" name="exam_name" placeholder='e.g., "1st Semester Exam", "1st MCT", "Pre-Test"' value={form.name} onChange={(e) => {
  setForm({ ...form, name: e.target.value });
  if (nameError) setNameError("");
  }}
@@ -651,12 +659,13 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Exam Type</Label>
+                                <Label htmlFor="exam-type-select" className="text-xs font-semibold">Exam Type</Label>
                                 <Select
+                                    name="exam_type"
                                     value={form.exam_type}
                                     onValueChange={(v) => setForm({ ...form, exam_type: v })}
                                 >
-                                    <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
+                                    <SelectTrigger id="exam-type-select" className="h-9 bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -669,12 +678,13 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                             {form.exam_type !== "standalone" ? (
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-semibold">Academic Term</Label>
+                                    <Label htmlFor="exam-term-select" className="text-xs font-semibold">Academic Term</Label>
                                     <Select
+                                        name="exam_term"
                                         value={(form.term || 1).toString()}
                                         onValueChange={(v) => setForm({ ...form, term: parseInt(v, 10) })}
                                     >
-                                        <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
+                                        <SelectTrigger id="exam-term-select" className="h-9 bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -686,7 +696,7 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
                                 </div>
                             ) : (
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-semibold text-muted-foreground">Scope</Label>
+                                    <p className="text-xs font-semibold text-text-muted">Scope</p>
                                     <div className="h-9 rounded-md bg-muted/40 border border-border flex items-center px-3 text-xs text-muted-foreground font-medium">
                                         Independent Exam
                                     </div>
@@ -722,20 +732,21 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                     <div className="space-y-4 py-2">
                         <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold">New Exam Name *</Label>
-                            <Input placeholder='e.g., "2nd MCT", "2nd Semester Exam"' value={cloneForm.name} onChange={(e) => setCloneForm({ ...cloneForm, name: e.target.value })}
+                            <Label htmlFor="clone-exam-name-input" className="text-xs font-semibold">New Exam Name *</Label>
+                            <Input id="clone-exam-name-input" name="clone_exam_name" placeholder='e.g., "2nd MCT", "2nd Semester Exam"' value={cloneForm.name} onChange={(e) => setCloneForm({ ...cloneForm, name: e.target.value })}
  className="h-9 text-xs font-medium"
  />
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Exam Type</Label>
+                                <Label htmlFor="clone-exam-type-select" className="text-xs font-semibold">Exam Type</Label>
                                 <Select
+                                    name="clone_exam_type"
                                     value={cloneForm.exam_type}
                                     onValueChange={(v) => setCloneForm({ ...cloneForm, exam_type: v })}
                                 >
-                                    <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
+                                    <SelectTrigger id="clone-exam-type-select" className="h-9 bg-muted/40 font-medium text-xs">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -748,14 +759,15 @@ export function ExamTermsTab({ exams, loading, supabase, onRefresh }: ExamTermsT
 
                             {cloneForm.exam_type !== "standalone" && (
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs font-semibold">Target Term</Label>
+                                    <Label htmlFor="clone-exam-term-select" className="text-xs font-semibold">Target Term</Label>
                                     <Select
+                                        name="clone_exam_term"
                                         value={cloneForm.term.toString()}
                                         onValueChange={(v) =>
                                             setCloneForm({ ...cloneForm, term: parseInt(v, 10) })
                                         }
                                     >
-                                        <SelectTrigger className="h-9 bg-muted/40 font-medium text-xs">
+                                        <SelectTrigger id="clone-exam-term-select" className="h-9 bg-muted/40 font-medium text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>

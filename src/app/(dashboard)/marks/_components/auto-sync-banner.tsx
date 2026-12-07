@@ -26,14 +26,14 @@ const AutoSyncBanner = React.memo(function AutoSyncBanner({
     if (!enabled) return null;
 
     return (
-        <Card className="border-0 bg-emerald-50 shadow-none rounded-lg">
-            <CardContent className="flex items-center justify-between py-3">
-                <div className="flex items-center gap-2">
-                    <span className="relative flex h-3 w-3">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
+        <Card className="border-[var(--success-border)] bg-[var(--success-bg)] shadow-none rounded-xl">
+            <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--success)] opacity-60" />
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--success)]" />
                     </span>
-                    <p className="text-sm text-primary dark:text-emerald-400 font-medium">
+                    <p className="text-[13px] text-[var(--success-text)] font-medium">
                         Auto-Sync ON — every {intervalSec}s
                         {syncStatus === "syncing" && " (syncing…)"}
                         {syncStatus === "error" && " (error, retrying…)"}
@@ -41,7 +41,7 @@ const AutoSyncBanner = React.memo(function AutoSyncBanner({
                             ` — last: ${lastSyncTime.toLocaleTimeString()}`}
                     </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={onStop} className="h-7 text-xs">
+                <Button variant="outline" size="sm" onClick={onStop} className="h-8.5 sm:h-8 text-xs">
                     Stop Sync
                 </Button>
             </CardContent>

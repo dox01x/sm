@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronRight,
   GraduationCap,
+  Keyboard,
   LogOut,
   Menu,
   Monitor,
@@ -30,6 +31,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
   SearchTrigger,
@@ -38,7 +46,7 @@ import {
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible, ROLE_LABELS_EN } from "@/lib/rbac";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, formatInstitutionName } from "@/lib/utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import Link from "next/link";
 import type { SidebarSchoolInfo } from "@/components/layout/sidebar";
@@ -569,7 +577,116 @@ function NotificationPopover({
   );
 }
 
-function UserDropdown() {
+const KEYBOARD_SHORTCUT_GROUPS = [
+  {
+    title: "Navigation & Search",
+    items: [
+      { keys: ["⌘K", "Ctrl+K"], description: "Open Command Palette" },
+      { keys: ["/"], description: "Quick-open search" },
+      { keys: ["?"], description: "Open Keyboard Shortcuts & Guide" },
+      { keys: ["Esc"], description: "Close open dialogs or drawers" },
+    ],
+  },
+  {
+    title: "Daily Attendance Register",
+    items: [
+      { keys: ["↑", "↓"], description: "Move between student rows" },
+      { keys: ["P"], description: "Mark selected student Present" },
+      { keys: ["A"], description: "Mark selected student Absent" },
+    ],
+  },
+  {
+    title: "Marks Tabulation",
+    items: [
+      {
+        keys: ["Ctrl+V", "⌘V"],
+        description: "Paste marks directly from Excel or Google Sheets",
+      },
+      {
+        keys: ["Tab", "Enter"],
+        description: "Move to next cell (changes auto-save)",
+      },
+    ],
+  },
+] as const;
+
+function KeyboardShortcutsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isTyping) return;
+      e.preventDefault();
+      onOpenChange(!open);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onOpenChange]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg border-border bg-card">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Keyboard className="size-4 text-primary" aria-hidden="true" />
+            Keyboard Shortcuts &amp; Guide
+          </DialogTitle>
+          <DialogDescription>
+            Quick keys for navigation, attendance entry, and marks tabulation.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-1">
+          {KEYBOARD_SHORTCUT_GROUPS.map((group) => (
+            <section key={group.title} className="space-y-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                {group.title}
+              </h3>
+              <div className="divide-y divide-border rounded-lg border border-border bg-surface-sunken/40">
+                {group.items.map((item) => (
+                  <div
+                    key={item.description}
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]"
+                  >
+                    <span className="text-foreground">{item.description}</span>
+                    <span className="flex items-center gap-1 shrink-0">
+                      {item.keys.map((keyLabel) => (
+                        <kbd
+                          key={keyLabel}
+                          className="inline-flex items-center justify-center rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground shadow-2xs"
+                        >
+                          {keyLabel}
+                        </kbd>
+                      ))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function UserDropdown({
+  onOpenShortcuts,
+}: {
+  onOpenShortcuts: () => void;
+}) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const { email, fullName, role } = useUserRole();
@@ -735,17 +852,27 @@ function UserDropdown() {
 
         <DropdownMenuSeparator />
 
+        <DropdownMenuItem
+          onSelect={() => onOpenShortcuts()}
+          className="gap-2 min-h-[36px]"
+        >
+          <Keyboard size={15} strokeWidth={1.65} />
+          <span>Keyboard Shortcuts</span>
+          <kbd className="ml-auto rounded border border-border bg-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+            ?
+          </kbd>
+        </DropdownMenuItem>
+
         {canOpenSettings && (
-          <>
-            <DropdownMenuItem asChild className="min-h-[36px]">
-              <Link href="/settings" className="flex items-center gap-2">
-                <Settings size={15} strokeWidth={1.65} />
-                Settings &amp; Preferences
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
+          <DropdownMenuItem asChild className="min-h-[36px]">
+            <Link href="/settings" className="flex items-center gap-2">
+              <Settings size={15} strokeWidth={1.65} />
+              Settings &amp; Preferences
+            </Link>
+          </DropdownMenuItem>
         )}
+
+        <DropdownMenuSeparator />
 
         <DropdownMenuItem
           onClick={() => void handleSignOut()}
@@ -769,11 +896,16 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
   const pathname = usePathname();
   const meta = getPageMeta(pathname);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const formattedSchoolName = formatInstitutionName(
+    schoolInfo?.name,
+    INSTITUTION_DEFAULTS.name
+  );
 
   useEffect(() => {
-    const baseName = schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name;
-    document.title = `${meta.title} — ${baseName}`;
-  }, [meta.title, schoolInfo?.name]);
+    document.title = `${meta.title} — ${formattedSchoolName}`;
+  }, [meta.title, formattedSchoolName]);
 
   const openMobileSidebar = useCallback(() => {
     window.dispatchEvent(new CustomEvent("open-mobile-sidebar"));
@@ -785,7 +917,7 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
         <button
           type="button"
           onClick={openMobileSidebar}
-          className="lg:hidden size-9.5 -ml-1 flex items-center justify-center rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
+          className="lg:hidden size-10 -ml-1 flex items-center justify-center rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
           aria-label="Open navigation menu"
         >
           <Menu size={19} strokeWidth={1.8} />
@@ -793,19 +925,19 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
 
         <Link
           href="/dashboard"
-          className="lg:hidden size-8.5 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0"
-          aria-label={schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
+          className="lg:hidden size-8.5 rounded-lg border border-border bg-card text-primary flex items-center justify-center shrink-0 overflow-hidden"
+          aria-label={formattedSchoolName}
         >
           {schoolInfo?.logo_url && schoolInfo.logo_url !== failedLogoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={schoolInfo.logo_url}
-              alt={schoolInfo.name?.trim() || INSTITUTION_DEFAULTS.name}
+              alt={formattedSchoolName}
               onError={() => setFailedLogoUrl(schoolInfo.logo_url ?? null)}
-              className="size-8.5 rounded-lg object-cover"
+              className="size-full object-contain p-0.5"
             />
           ) : (
-            <GraduationCap size={17} strokeWidth={1.8} />
+            <GraduationCap size={17} strokeWidth={1.75} />
           )}
         </Link>
 
@@ -841,8 +973,12 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
           <MobileSearchTrigger />
         </div>
         <NotificationPopover initialNoticeCount={initialNoticeCount} />
-        <UserDropdown />
+        <UserDropdown onOpenShortcuts={() => setShortcutsOpen(true)} />
       </div>
+      <KeyboardShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+      />
     </header>
   );
 }

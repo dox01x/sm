@@ -72,15 +72,15 @@
   --font-display: var(--font-sans-stack);
   --font-heading: var(--font-sans-stack);
 
-  --font-weight-thin: 450;
-  --font-weight-extralight: 450;
-  --font-weight-light: 450;
-  --font-weight-normal: 450;
-  --font-weight-medium: 450;
-  --font-weight-semibold: 450;
-  --font-weight-bold: 450;
-  --font-weight-extrabold: 450;
-  --font-weight-black: 450;
+  --font-weight-thin: 400;
+  --font-weight-extralight: 400;
+  --font-weight-light: 400;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 700;
+  --font-weight-black: 700;
 
   --radius-xs: var(--r-xs);
   --radius-sm: var(--r-sm);
@@ -151,9 +151,9 @@
   --accent-foreground: #313DC4;
   --destructive: #C83232;
   --destructive-foreground: #FFFFFF;
-  --border: #E6E6E3;
-  --border-strong: #D4D4CF;
-  --input: #D8D8D3;
+  --border: #E2E2DE;
+  --border-strong: #C9C9C3;
+  --input: #C4C5BE;
   --ring: #3B49DF;
 
   --chart-1: #3B49DF;
@@ -318,9 +318,9 @@
   --accent-foreground: #A5B0FF;
   --destructive: #F87171;
   --destructive-foreground: #0F1014;
-  --border: #26282E;
-  --border-strong: #343740;
-  --input: #2E313A;
+  --border: #2F323B;
+  --border-strong: #434754;
+  --input: #3E424E;
   --ring: #7C8BFF;
 
   --chart-1: #7C8BFF;
@@ -338,7 +338,7 @@
   --sidebar-primary-foreground: #0F1014;
   --sidebar-accent: rgba(124, 139, 255, 0.14);
   --sidebar-accent-foreground: #A5B0FF;
-  --sidebar-border: #23252B;
+  --sidebar-border: #2A2D36;
   --sidebar-ring: #7C8BFF;
   --sidebar-text: #B4B7C2;
   --sidebar-icons: #8A8D99;
@@ -447,9 +447,24 @@
     padding: 0;
   }
 
+  ::selection {
+    background-color: var(--primary-soft);
+    color: var(--foreground);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+
+  a {
+    text-underline-offset: 0.22em;
+    text-decoration-thickness: from-font;
+  }
+
   strong,
   b {
-    font-weight: 450;
+    font-weight: 600;
   }
 
   h1,
@@ -458,6 +473,7 @@
     font-weight: 700;
     font-variation-settings: var(--font-heading-variation);
     letter-spacing: -0.025em;
+    text-wrap: balance;
   }
 
   h2 {
@@ -465,6 +481,7 @@
     font-weight: 700;
     font-variation-settings: var(--font-heading-variation);
     letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
   .kpi-value,
@@ -738,8 +755,7 @@ html[data-density="compact"] [data-slot="table-cell"] {
   .stagger-6 { animation-delay: 180ms; }
 }
 
-/* Strict two-weight typography hierarchy (Google Sans):
-   Headings and titles stay bold (700); all other UI text stays regular (400). */
+/* Multi-weight Google Sans hierarchy (400 / 500 / 600 / 700) */
 [data-sonner-toaster],
 [data-sonner-toast],
 [data-sonner-toast] * {
@@ -748,7 +764,7 @@ html[data-density="compact"] [data-slot="table-cell"] {
 
 [data-sonner-toast][data-styled="true"] [data-button],
 [data-sonner-toast] [data-button] {
-  font-weight: 450 !important;
+  font-weight: 500 !important;
 }
 
 .pd-header-address-line,
@@ -817,10 +833,14 @@ h2,
 }
 
 [data-slot="badge"],
-[data-slot="badge"] *,
+[data-slot="badge"] * {
+  font-weight: 500;
+  font-variation-settings: var(--font-body-variation);
+}
+
 [data-regular="true"],
 [data-regular="true"] * {
-  font-weight: 450 !important;
+  font-weight: 400 !important;
   font-variation-settings: var(--font-body-variation) !important;
 }
 

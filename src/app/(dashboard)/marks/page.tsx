@@ -21,7 +21,9 @@ import {
 import type { Class, Section, Subject, Exam, Student, ExamSubjectConfig, Mark } from "@/lib/database.types";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PenLine, AlertCircle, Upload, RefreshCw, Info, RotateCcw } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TableSkeleton } from "@/components/feedback/table-skeleton";
+import { PenLine, AlertCircle, Upload, Info, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import { toast } from "sonner";
@@ -903,7 +905,8 @@ export default function MarksPage() {
 
             const nextEntries: Record<string, MarkEntryData> = { ...markEntriesRef.current };
             let updatedCells = 0;
-            let clampedCells = 0;
+            let clampedMaxCells = 0;
+            let clampedMinCells = 0;
 
             const normalizePastedCell = (raw: string): string => {
                 let ascii = "";
@@ -915,7 +918,10 @@ export default function MarksPage() {
                         ascii += raw[i];
                     }
                 }
-                return ascii.replace(/[^0-9.]/g, "").trim();
+                const trimmed = ascii.trim();
+                const isNegative = trimmed.startsWith("-");
+                const digits = trimmed.replace(/[^0-9.]/g, "");
+                return digits ? (isNegative ? `-${digits}` : digits) : "";
             };
 
             for (let r = 0; r < matrix.length; r++) {
@@ -936,11 +942,14 @@ export default function MarksPage() {
                     const clean = normalizePastedCell(rowValues[c] ?? "");
                     if (clean === "") continue;
                     const num = Number(clean);
-                    if (!Number.isFinite(num) || num < 0) continue;
+                    if (!Number.isFinite(num)) continue;
                     let finalNum = num;
-                    if (finalNum > colDef.max) {
+                    if (finalNum < 0) {
+                        finalNum = 0;
+                        clampedMinCells++;
+                    } else if (finalNum > colDef.max) {
                         finalNum = colDef.max;
-                        clampedCells++;
+                        clampedMaxCells++;
                     }
                     const finalStr = String(finalNum);
                     if (patched[colDef.field] !== finalStr) {
@@ -977,8 +986,13 @@ export default function MarksPage() {
                 void handleSaveRef.current(true);
             }, 600);
 
-            if (clampedCells > 0) {
-                toast.success(`Pasted ${updatedCells} mark(s) (${clampedCells} clamped to max)`);
+            if (clampedMinCells > 0) {
+                toast.warning("Minimum mark is 0. Input clamped to 0.", {
+                    id: "marks-min-clamp",
+                });
+            }
+            if (clampedMaxCells > 0) {
+                toast.success(`Pasted ${updatedCells} mark(s) (${clampedMaxCells} clamped to max)`);
             } else {
                 toast.success(`Pasted ${updatedCells} mark(s) from spreadsheet`);
             }
@@ -1489,24 +1503,19 @@ export default function MarksPage() {
 
             {/* ── Empty states / Loading ── */}
             {isFetchingMarks ? (
-                <div className="bg-transparent rounded-lg border-2 border-dashed border-border shadow-none p-12 text-center flex flex-col items-center justify-center">
-                    <RefreshCw size={32} strokeWidth={1.75} className="text-muted-foreground/60 animate-spin mb-4" />
-                    <h3 className="font-semibold text-lg text-foreground mb-4">Loading Marks...</h3>
-                </div>
+                <TableSkeleton rows={8} columns={useDetailed ? 5 : 3} />
             ) : !loaded ? (
-                <div className="bg-transparent rounded-lg border-2 border-dashed border-border p-12 text-center shadow-none">
-                    <div className="h-12 w-12 rounded-lg flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
-                        <PenLine size={32} strokeWidth={1.5} />
-                    </div>
-                    <h3 className="font-semibold text-lg text-foreground mb-4">Select filters above</h3>
-                </div>
+                <EmptyState
+                    icon={PenLine}
+                    title="Select filters above"
+                    description="Choose an examination, class, section, and subject to load the marks tabulation sheet."
+                />
             ) : loaded && students.length === 0 ? (
-                <div className="bg-transparent rounded-lg border-2 border-dashed border-border p-12 text-center shadow-none">
-                    <div className="h-12 w-12 rounded-lg flex items-center justify-center mb-4 mx-auto text-muted-foreground/40">
-                        <AlertCircle size={32} strokeWidth={1.5} />
-                    </div>
-                    <h3 className="font-semibold text-lg text-foreground mb-4">No students found</h3>
-                </div>
+                <EmptyState
+                    icon={AlertCircle}
+                    title="No students found"
+                    description="No enrolled students match the selected class, section, and subject group."
+                />
             ) : (
                 loaded && students.length > 0 && currentSubject && (
                     <Card className="bg-card rounded-lg border border-border overflow-hidden">
@@ -1520,7 +1529,7 @@ export default function MarksPage() {
                             enteredCount={enteredCount}
                             saving={saving}
                             autoSaving={autoSaving}
-                            hasErrors={false}
+                            hasErrors={!hasUnsaved}
                             hasUnsaved={hasUnsaved}
                             hasSaved={hasSavedOnce}
                             hasNextSubject={Boolean(nextSubject)}

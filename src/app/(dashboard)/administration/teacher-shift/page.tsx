@@ -536,6 +536,9 @@ export default function TeacherShiftPage() {
                             <div className="relative flex-1 min-w-[180px] sm:max-w-[240px]">
                                 <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <Input
+                                    id="shift-search"
+                                    name="shift_search"
+                                    type="search"
                                     value={shiftSearch}
                                     onChange={(e) => setShiftSearch(e.target.value)}
                                     placeholder="Search teacher or notes..."
@@ -543,8 +546,8 @@ export default function TeacherShiftPage() {
                                     className="h-9 pl-8 text-xs"
                                 />
                             </div>
-                            <Select value={shiftTypeFilter} onValueChange={setShiftTypeFilter}>
-                                <SelectTrigger className="h-9 w-[140px] text-xs">
+                            <Select name="shift_type_filter" value={shiftTypeFilter} onValueChange={setShiftTypeFilter}>
+                                <SelectTrigger id="shift-type-filter" aria-label="Filter shifts by duty type" className="h-9 w-[140px] text-xs">
                                     <SelectValue placeholder="All Types" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -555,6 +558,8 @@ export default function TeacherShiftPage() {
                                 </SelectContent>
                             </Select>
                             <Input
+                                id="shift-date-filter"
+                                name="shift_date_filter"
                                 type="date"
                                 value={shiftDateFilter}
                                 onChange={(e) => setShiftDateFilter(e.target.value)}
@@ -578,6 +583,7 @@ export default function TeacherShiftPage() {
                             )}
                         </div>
                         <Button
+                            type="button"
                             className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-200 shrink-0"
                             onClick={() => {
                                 setShiftErrors({});
@@ -592,7 +598,7 @@ export default function TeacherShiftPage() {
                     {filteredShifts.length === 0 ? (
                         <Card className="border-dashed border-2 border-border bg-transparent shadow-none">
                             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                                <UserCog className="h-12 w-12 text-muted-foreground/40 mb-4" strokeWidth={1.75} />
+                                <UserCog className="h-12 w-12 text-text-muted mb-4" strokeWidth={1.75} />
                                 <h3 className="font-semibold text-lg text-foreground mb-1">
                                     {shifts.length === 0 ? "No Shifts Assigned" : "No Matching Shifts"}
                                 </h3>
@@ -636,7 +642,14 @@ export default function TeacherShiftPage() {
                                                     </TableCell>
                                                     <TableCell className="text-muted-foreground text-sm max-w-[150px] truncate">{s.notes || "—"}</TableCell>
                                                     <TableCell>
-                                                        <Button size="icon-xs" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors" onClick={() => setDeleteShiftConfirm({ open: true, id: s.id, loading: false })} aria-label="Delete Shift">
+                                                        <Button
+                                                            type="button"
+                                                            size="icon-xs"
+                                                            variant="ghost"
+                                                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                                                            onClick={() => setDeleteShiftConfirm({ open: true, id: s.id, loading: false })}
+                                                            aria-label={`Delete shift for ${getTeacherName(s.teacher_id)} on ${formatDhakaDate(s.shift_date)}`}
+                                                        >
                                                             <Trash2 size={14} strokeWidth={1.75} />
                                                         </Button>
                                                     </TableCell>
@@ -656,6 +669,9 @@ export default function TeacherShiftPage() {
                             <div className="relative flex-1 min-w-[180px] sm:max-w-[240px]">
                                 <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <Input
+                                    id="leave-search"
+                                    name="leave_search"
+                                    type="search"
                                     value={leaveSearch}
                                     onChange={(e) => setLeaveSearch(e.target.value)}
                                     placeholder="Search teacher or reason..."
@@ -663,8 +679,8 @@ export default function TeacherShiftPage() {
                                     className="h-9 pl-8 text-xs"
                                 />
                             </div>
-                            <Select value={leaveStatusFilter} onValueChange={setLeaveStatusFilter}>
-                                <SelectTrigger className="h-9 w-[140px] text-xs">
+                            <Select name="leave_status_filter" value={leaveStatusFilter} onValueChange={setLeaveStatusFilter}>
+                                <SelectTrigger id="leave-status-filter" aria-label="Filter leave requests by status" className="h-9 w-[140px] text-xs">
                                     <SelectValue placeholder="All Statuses" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -675,6 +691,8 @@ export default function TeacherShiftPage() {
                                 </SelectContent>
                             </Select>
                             <Input
+                                id="leave-date-filter"
+                                name="leave_date_filter"
                                 type="date"
                                 value={leaveDateFilter}
                                 onChange={(e) => setLeaveDateFilter(e.target.value)}
@@ -698,6 +716,7 @@ export default function TeacherShiftPage() {
                             )}
                         </div>
                         <Button
+                            type="button"
                             className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-200 shrink-0"
                             onClick={() => {
                                 setLeaveErrors({});
@@ -713,7 +732,7 @@ export default function TeacherShiftPage() {
                     {filteredLeaves.length === 0 ? (
                         <Card className="border-dashed border-2 border-border bg-transparent shadow-none">
                             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                                <UserCog className="h-12 w-12 text-muted-foreground/40 mb-4" strokeWidth={1.75} />
+                                <UserCog className="h-12 w-12 text-text-muted mb-4" strokeWidth={1.75} />
                                 <h3 className="font-semibold text-lg text-foreground mb-1">
                                     {leaveRequests.length === 0 ? "No Leave Requests" : "No Matching Leave Requests"}
                                 </h3>
@@ -753,6 +772,7 @@ export default function TeacherShiftPage() {
                                                         {l.status === "pending" && (
                                                             <div className="flex items-center gap-1">
                                                                 <Button
+                                                                    type="button"
                                                                     size="icon-xs"
                                                                     variant="ghost"
                                                                     aria-label={`Approve leave request for ${getTeacherName(l.teacher_id)}`}
@@ -763,6 +783,7 @@ export default function TeacherShiftPage() {
                                                                     <CheckCircle className="h-4 w-4" strokeWidth={1.5} />
                                                                 </Button>
                                                                 <Button
+                                                                    type="button"
                                                                     size="icon-xs"
                                                                     variant="ghost"
                                                                     aria-label={`Reject leave request for ${getTeacherName(l.teacher_id)}`}
@@ -819,6 +840,7 @@ export default function TeacherShiftPage() {
                             <Label htmlFor="shift-date">Date *</Label>
                             <Input
                                 id="shift-date"
+                                name="shift_date"
                                 type="date"
                                 value={shiftForm.shift_date}
                                 aria-invalid={Boolean(shiftErrors.shift_date)}
@@ -837,6 +859,7 @@ export default function TeacherShiftPage() {
                                 <Label htmlFor="shift-start-time">Start Time *</Label>
                                 <Input
                                     id="shift-start-time"
+                                    name="start_time"
                                     type="time"
                                     value={shiftForm.start_time}
                                     aria-invalid={Boolean(shiftErrors.start_time)}
@@ -854,6 +877,7 @@ export default function TeacherShiftPage() {
                                 <Label htmlFor="shift-end-time">End Time *</Label>
                                 <Input
                                     id="shift-end-time"
+                                    name="end_time"
                                     type="time"
                                     value={shiftForm.end_time}
                                     aria-invalid={Boolean(shiftErrors.end_time)}
@@ -869,9 +893,9 @@ export default function TeacherShiftPage() {
                             </div>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label>Duty Type</Label>
-                            <Select value={shiftForm.duty_type} onValueChange={(v) => setShiftForm((p) => ({ ...p, duty_type: v }))}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
+                            <Label htmlFor="shift-duty-type">Duty Type</Label>
+                            <Select name="duty_type" value={shiftForm.duty_type} onValueChange={(v) => setShiftForm((p) => ({ ...p, duty_type: v }))}>
+                                <SelectTrigger id="shift-duty-type"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="regular">Regular</SelectItem>
                                     <SelectItem value="exam_duty">Exam Duty</SelectItem>
@@ -880,8 +904,8 @@ export default function TeacherShiftPage() {
                             </Select>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label>Notes</Label>
-                            <Textarea value={shiftForm.notes} onChange={(e) => setShiftForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Optional notes..." rows={2} />
+                            <Label htmlFor="shift-notes">Notes</Label>
+                            <Textarea id="shift-notes" name="notes" value={shiftForm.notes} onChange={(e) => setShiftForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Optional notes..." rows={2} />
                         </div>
                         <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-border/50">
                             <Button type="button" variant="outline" onClick={() => setShiftDialogOpen(false)}>
@@ -929,6 +953,7 @@ export default function TeacherShiftPage() {
                                 <Label htmlFor="leave-start-date">From Date *</Label>
                                 <Input
                                     id="leave-start-date"
+                                    name="start_date"
                                     type="date"
                                     value={leaveForm.start_date}
                                     aria-invalid={Boolean(leaveErrors.start_date)}
@@ -946,6 +971,7 @@ export default function TeacherShiftPage() {
                                 <Label htmlFor="leave-end-date">To Date *</Label>
                                 <Input
                                     id="leave-end-date"
+                                    name="end_date"
                                     type="date"
                                     value={leaveForm.end_date}
                                     aria-invalid={Boolean(leaveErrors.end_date)}
@@ -961,14 +987,14 @@ export default function TeacherShiftPage() {
                             </div>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label>Reason</Label>
-                            <Textarea value={leaveForm.reason} onChange={(e) => setLeaveForm((p) => ({ ...p, reason: e.target.value }))} placeholder="Reason for leave..." rows={2} />
+                            <Label htmlFor="leave-reason">Reason</Label>
+                            <Textarea id="leave-reason" name="reason" value={leaveForm.reason} onChange={(e) => setLeaveForm((p) => ({ ...p, reason: e.target.value }))} placeholder="Reason for leave..." rows={2} />
                         </div>
 
                         {classesToCover.length > 0 && (
                             <div className="grid gap-2 border-t border-border pt-3 mt-2 max-h-[250px] overflow-y-auto pr-2">
                                 <div className="flex items-center justify-between gap-2 mb-1">
-                                    <Label className="text-sm font-semibold text-foreground">Proxy Assignments</Label>
+                                    <p className="text-sm font-semibold text-foreground">Proxy Assignments</p>
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -995,8 +1021,8 @@ export default function TeacherShiftPage() {
                                                 <span>{c.date} ({c.routine.start_time} - {c.routine.end_time})</span>
                                                 <Badge variant="outline" className="text-[10px] bg-card border border-border text-foreground">{classItem} - {subjectItem}</Badge>
                                             </div>
-                                            <Select value={proxyAssignments[key] || "unassigned"} onValueChange={(v) => setProxyAssignments(p => ({ ...p, [key]: v }))}>
-                                                <SelectTrigger className="h-9 text-xs border border-border bg-card shadow-xs font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
+                                            <Select name={`proxy_${key}`} value={proxyAssignments[key] || "unassigned"} onValueChange={(v) => setProxyAssignments(p => ({ ...p, [key]: v }))}>
+                                                <SelectTrigger id={`proxy-teacher-${key}`} aria-label={`Select proxy teacher for ${classItem} ${subjectItem} on ${c.date}`} className="h-9 text-xs border border-border bg-card shadow-xs font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="unassigned" disabled>Select Proxy Teacher</SelectItem>
                                                     {rankedSubs.map(({ teacher: t, isFree, subjectMatch, proxyCount }) => (

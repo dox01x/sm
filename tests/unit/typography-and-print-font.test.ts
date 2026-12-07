@@ -61,9 +61,10 @@ function readSrc(relPath: string): string {
   assert.ok(globalsCss.includes('--font-heading-variation: "GRAD" 200;'), "globals.css must define GRAD 200 heading variation");
   assert.ok(globalsCss.includes('--font-kpi-variation: "GRAD" 50;'), "globals.css must define GRAD 50 KPI variation");
   assert.ok(globalsCss.includes('--font-body-variation: "GRAD" 0;'), "globals.css must define GRAD 0 body variation");
-  assert.ok(globalsCss.includes("--font-weight-medium: 450;"), "globals.css must map medium weight to 450");
-  assert.ok(globalsCss.includes("--font-weight-semibold: 450;"), "globals.css must map semibold weight to 450");
-  assert.ok(globalsCss.includes("--font-weight-bold: 450;"), "globals.css must map non-heading bold utility to 450");
+  assert.ok(globalsCss.includes("--font-weight-normal: 400;"), "globals.css must map normal weight to 400");
+  assert.ok(globalsCss.includes("--font-weight-medium: 500;"), "globals.css must map medium weight to 500");
+  assert.ok(globalsCss.includes("--font-weight-semibold: 600;"), "globals.css must map semibold weight to 600");
+  assert.ok(globalsCss.includes("--font-weight-bold: 700;"), "globals.css must map bold weight to 700");
   assert.ok(
     globalsCss.includes('[data-slot="card-title"]') &&
       globalsCss.includes("font-weight: 700;") &&

@@ -82,6 +82,7 @@ function ActionSearchBar({
   disableClientFilter = false,
 }: ActionSearchBarProps) {
   const prefersReducedMotion = useReducedMotion();
+  const reactId = React.useId();
   const isControlled = controlledQuery !== undefined;
   const [internalQuery, setInternalQuery] = useState("");
   const activeQuery = isControlled ? controlledQuery : internalQuery;
@@ -136,6 +137,16 @@ function ActionSearchBar({
     filteredActions.length === 0
       ? 0
       : Math.min(activeIndex, filteredActions.length - 1);
+
+  const listboxId = embedded
+    ? "command-palette-listbox"
+    : `command-palette-listbox-${reactId}`;
+  const isOpen = embedded ? true : isFocused && !selectedAction;
+  const getOptionId = (index: number) => `${listboxId}-option-${index}`;
+  const activeOptionId =
+    isOpen && filteredActions.length > 0
+      ? getOptionId(safeActiveIndex)
+      : undefined;
 
   useEffect(() => {
     const activeEl = listRef.current?.querySelector<HTMLElement>(
@@ -236,6 +247,12 @@ function ActionSearchBar({
             <Input
               autoFocus={autoFocus}
               type="text"
+              role="combobox"
+              aria-label={label}
+              aria-autocomplete="list"
+              aria-expanded={isOpen}
+              aria-controls={listboxId}
+              aria-activedescendant={activeOptionId}
               placeholder={placeholder}
               value={activeQuery}
               onChange={handleInputChange}
@@ -287,62 +304,80 @@ function ActionSearchBar({
             </div>
           )}
 
-          <div>
-              {groupedActions.map((group) => (
-                <div key={group.group} className="mb-2 last:mb-0">
-                  <p className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-medium uppercase tracking-wider text-text-muted">
+          <div id={listboxId} role="listbox" aria-label={label}>
+              {groupedActions.map((group, groupIdx) => {
+                const groupLabelId = `${listboxId}-group-${groupIdx}`;
+                return (
+                <div
+                  key={group.group}
+                  role="group"
+                  aria-labelledby={groupLabelId}
+                  className="mb-2 last:mb-0"
+                >
+                  <p
+                    id={groupLabelId}
+                    className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-medium uppercase tracking-wider text-text-muted"
+                  >
                     {group.group}
                   </p>
-                  <ul className="space-y-0.5">
+                  <ul role="presentation" className="space-y-0.5">
                     {group.items.map((action) => {
                       flatIndexCounter += 1;
                       const index = flatIndexCounter;
                       const isActive = index === safeActiveIndex;
+                      const optionId = getOptionId(index);
 
                       return (
-                        <li
-                          key={action.id}
-                          data-active={isActive || undefined}
-                          onMouseMove={() => setActiveIndex(index)}
-                          onClick={() => handleSelectAction(action)}
-                          className={cn(
-                            "group px-2.5 py-2 flex items-center justify-between gap-3 rounded-lg cursor-pointer transition-colors duration-100 select-none min-h-[42px]",
-                            isActive
-                              ? "bg-surface-sunken text-foreground"
-                              : "hover:bg-surface-hover text-foreground"
-                          )}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <span
-                              className={cn(
-                                "flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors duration-100",
-                                isActive
-                                  ? "border-primary/30 bg-[var(--primary-tint)] text-primary"
-                                  : "border-border bg-card text-text-muted"
-                              )}
-                            >
-                              {action.icon}
-                            </span>
-                            <div className="min-w-0 flex flex-col">
-                              <span className="text-[13.5px] truncate leading-tight font-medium">
-                                {action.label}
+                        <li key={action.id} role="presentation">
+                          <button
+                            type="button"
+                            id={optionId}
+                            role="option"
+                            aria-selected={isActive}
+                            tabIndex={-1}
+                            data-active={isActive || undefined}
+                            onMouseMove={() => setActiveIndex(index)}
+                            onClick={() => handleSelectAction(action)}
+                            className={cn(
+                              "w-full text-left group px-2.5 py-2 flex items-center justify-between gap-3 rounded-lg cursor-pointer transition-colors duration-100 select-none min-h-[42px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              isActive
+                                ? "bg-surface-sunken text-foreground"
+                                : "hover:bg-surface-hover text-foreground"
+                            )}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  "flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors duration-100",
+                                  isActive
+                                    ? "border-primary/30 bg-[var(--primary-tint)] text-primary"
+                                    : "border-border bg-card text-text-muted"
+                                )}
+                              >
+                                {action.icon}
                               </span>
-                              {action.description && (
-                                <span className="text-[11.5px] text-text-muted truncate leading-tight mt-0.5">
-                                  {action.description}
+                              <div className="min-w-0 flex flex-col">
+                                <span className="text-[13.5px] truncate leading-tight font-medium">
+                                  {action.label}
                                 </span>
-                              )}
+                                {action.description && (
+                                  <span className="text-[11.5px] text-text-muted truncate leading-tight mt-0.5">
+                                    {action.description}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                          {isActive && (
-                            <CornerDownLeft className="size-3.5 text-text-muted shrink-0" />
-                          )}
+                            {isActive && (
+                              <CornerDownLeft className="size-3.5 text-text-muted shrink-0" aria-hidden="true" />
+                            )}
+                          </button>
                         </li>
                       );
                     })}
                   </ul>
                 </div>
-              ))}
+                );
+              })}
           </div>
         </div>
 
@@ -386,6 +421,11 @@ function ActionSearchBar({
             <Input
               id="search-commands-input"
               type="text"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={isOpen}
+              aria-controls={listboxId}
+              aria-activedescendant={activeOptionId}
               placeholder={placeholder}
               value={activeQuery}
               onChange={handleInputChange}
@@ -411,34 +451,60 @@ function ActionSearchBar({
                 {...containerMotion}
               >
                 {filteredActions.length > 0 ? (
-                  <ul className="p-1 space-y-0.5">
-                    {filteredActions.map((action) => (
-                      <li
-                        key={action.id}
-                        className="px-3 py-2 min-h-[40px] flex items-center justify-between hover:bg-surface-hover cursor-pointer rounded-lg transition-colors"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          handleSelectAction(action);
-                        }}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <span className="shrink-0 text-text-muted">
-                            {action.icon}
-                          </span>
-                          <span className="text-sm font-medium text-foreground truncate">
-                            {action.label}
-                          </span>
-                          {action.description && (
-                            <span className="text-xs text-text-muted truncate">
-                              {action.description}
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    ))}
+                  <ul
+                    id={listboxId}
+                    role="listbox"
+                    aria-label={label}
+                    className="p-1 space-y-0.5"
+                  >
+                    {filteredActions.map((action, index) => {
+                      const isActive = index === safeActiveIndex;
+                      return (
+                        <li key={action.id} role="presentation">
+                          <button
+                            type="button"
+                            id={getOptionId(index)}
+                            role="option"
+                            aria-selected={isActive}
+                            tabIndex={-1}
+                            data-active={isActive || undefined}
+                            onMouseMove={() => setActiveIndex(index)}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectAction(action);
+                            }}
+                            className={cn(
+                              "w-full text-left px-3 py-2 min-h-[40px] flex items-center justify-between cursor-pointer rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              isActive
+                                ? "bg-surface-sunken"
+                                : "hover:bg-surface-hover"
+                            )}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <span className="shrink-0 text-text-muted">
+                                {action.icon}
+                              </span>
+                              <span className="text-sm font-medium text-foreground truncate">
+                                {action.label}
+                              </span>
+                              {action.description && (
+                                <span className="text-xs text-text-muted truncate">
+                                  {action.description}
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
-                  <div className="px-4 py-6 text-center text-xs text-text-muted">
+                  <div
+                    id={listboxId}
+                    role="listbox"
+                    aria-label={label}
+                    className="px-4 py-6 text-center text-xs text-text-muted"
+                  >
                     {emptyMessage}
                   </div>
                 )}

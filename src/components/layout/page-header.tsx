@@ -36,7 +36,7 @@ export function PageHeader({
                 strokeWidth={1.75}
               />
             )}
-            <h1 className="text-[clamp(1.25rem,1.8vw,1.55rem)] font-bold text-foreground leading-[1.2] tracking-[-0.025em]">
+            <h1 className="text-xl sm:text-[1.375rem] font-bold text-foreground leading-[1.2] tracking-[-0.025em]">
               {title}
             </h1>
             {badge}

@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/page-header";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { CANONICAL_PERMISSION_MATRIX } from "@/lib/rbac/permissions-map";
 import type { UserRole } from "@/lib/rbac";
 
@@ -44,7 +45,7 @@ export default function PermissionsMatrixPage() {
     <div className="space-y-6">
       <PageHeader
         icon={SlidersHorizontal}
-        title="Role-Based Permissions Matrix"
+        title={ROUTE_TERMINOLOGY["/settings/permissions"].title}
         actions={
           <Button
             asChild
@@ -138,9 +139,9 @@ export default function PermissionsMatrixPage() {
           <Table containerClassName="border-0 rounded-none bg-transparent">
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
-                <TableHead className="p-3.5">Module</TableHead>
+                <TableHead>Module</TableHead>
                 {ROLE_COLUMNS.map((col) => (
-                  <TableHead key={col.key} className="text-center p-3.5">
+                  <TableHead key={col.key} className="text-center">
                     {col.label}
                   </TableHead>
                 ))}
@@ -152,7 +153,7 @@ export default function PermissionsMatrixPage() {
                   key={row.module}
                   className="border-border hover:bg-muted/30"
                 >
-                  <TableCell className="p-3.5">
+                  <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-foreground text-xs">
                         {row.module}
@@ -165,7 +166,7 @@ export default function PermissionsMatrixPage() {
                     </div>
                   </TableCell>
                   {ROLE_COLUMNS.map((col) => (
-                    <TableCell key={col.key} className="p-3.5 text-center">
+                    <TableCell key={col.key} className="text-center">
                       {row[col.key] ? (
                         <Check
                           className="w-4 h-4 text-[var(--success-text)] mx-auto"

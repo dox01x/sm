@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Teacher } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -84,6 +84,14 @@ export default function TeachersPage() {
 
   const [teacherForm, setTeacherForm] =
     useState<TeacherFormState>(EMPTY_TEACHER_FORM);
+  const [formErrors, setFormErrors] = useState<{
+    name?: string;
+    email?: string;
+    phone?: string;
+  }>({});
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   const loadData = useCallback(async () => {
     setLoadError(null);
@@ -119,6 +127,7 @@ export default function TeachersPage() {
   }, [teachers, searchQuery]);
 
   const openEditTeacher = useCallback((t: Teacher) => {
+    setFormErrors({});
     setTeacherForm({
       id: t.id,
       name: t.name || "",
@@ -132,18 +141,42 @@ export default function TeachersPage() {
   }, []);
 
   const handleSaveTeacher = async () => {
-    if (!teacherForm.name.trim()) {
-      toast.error("Teacher name is required");
+    const errors: { name?: string; email?: string; phone?: string } = {};
+    const trimmedName = teacherForm.name.trim();
+    const trimmedPhone = teacherForm.phone.trim();
+    const trimmedEmail = teacherForm.email.trim();
+
+    if (!trimmedName) {
+      errors.name = "Teacher name is required.";
+    }
+    if (trimmedPhone && !/^[+\d\s\-().]{7,20}$/.test(trimmedPhone)) {
+      errors.phone = "Enter a valid phone number.";
+    }
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = "Enter a valid email address.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      if (errors.name) {
+        nameInputRef.current?.focus();
+      } else if (errors.phone) {
+        phoneInputRef.current?.focus();
+      } else if (errors.email) {
+        emailInputRef.current?.focus();
+      }
       return;
     }
+
+    setFormErrors({});
     setSubmitting(true);
     try {
       const payload = {
-        name: teacherForm.name,
-        phone: teacherForm.phone,
-        email: teacherForm.email,
-        subject_specialty: teacherForm.subject_specialty,
-        designation: teacherForm.designation,
+        name: trimmedName,
+        phone: trimmedPhone,
+        email: trimmedEmail,
+        subject_specialty: teacherForm.subject_specialty.trim(),
+        designation: teacherForm.designation.trim(),
         address: teacherForm.address,
       };
       if (teacherForm.id) {
@@ -238,6 +271,7 @@ export default function TeachersPage() {
             <Button
               size="sm"
               onClick={() => {
+                setFormErrors({});
                 setTeacherForm(EMPTY_TEACHER_FORM);
                 setTeacherDialogOpen(true);
               }}
@@ -432,28 +466,57 @@ export default function TeachersPage() {
       )}
 
       {/* Teacher Dialog */}
-      <Dialog open={teacherDialogOpen} onOpenChange={setTeacherDialogOpen}>
+      <Dialog
+        open={teacherDialogOpen}
+        onOpenChange={(open) => {
+          setTeacherDialogOpen(open);
+          if (!open) setFormErrors({});
+        }}
+      >
         <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-lg sm:text-xl font-bold">
               {teacherForm.id ? "Edit" : "Add"} Teacher
             </DialogTitle>
           </DialogHeader>
-          <div className="grid gap-4 py-2 min-w-0">
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveTeacher();
+            }}
+            className="grid gap-4 py-2 min-w-0"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label>Name *</Label>
+                <Label htmlFor="teacher-name">Name *</Label>
                 <Input
+                  ref={nameInputRef}
+                  id="teacher-name"
+                  name="name"
+                  required
+                  aria-invalid={Boolean(formErrors.name)}
+                  aria-describedby={formErrors.name ? "teacher-name-error" : undefined}
                   value={teacherForm.name}
-                  onChange={(e) =>
-                    setTeacherForm((p) => ({ ...p, name: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setTeacherForm((p) => ({ ...p, name: e.target.value }));
+                    if (formErrors.name) {
+                      setFormErrors((prev) => ({ ...prev, name: undefined }));
+                    }
+                  }}
                   placeholder="Teacher name"
                 />
+                {formErrors.name && (
+                  <p id="teacher-name-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                    {formErrors.name}
+                  </p>
+                )}
               </div>
               <div className="grid gap-1.5">
-                <Label>Designation</Label>
+                <Label htmlFor="teacher-designation">Designation</Label>
                 <Input
+                  id="teacher-designation"
+                  name="designation"
                   value={teacherForm.designation}
                   onChange={(e) =>
                     setTeacherForm((p) => ({
@@ -467,8 +530,10 @@ export default function TeachersPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="grid gap-1.5">
-                <Label>Subject Specialty</Label>
+                <Label htmlFor="teacher-specialty">Subject Specialty</Label>
                 <Input
+                  id="teacher-specialty"
+                  name="subject_specialty"
                   value={teacherForm.subject_specialty}
                   onChange={(e) =>
                     setTeacherForm((p) => ({
@@ -480,24 +545,52 @@ export default function TeachersPage() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>Phone</Label>
+                <Label htmlFor="teacher-phone">Phone</Label>
                 <Input
+                  ref={phoneInputRef}
+                  id="teacher-phone"
+                  name="phone"
+                  type="tel"
+                  aria-invalid={Boolean(formErrors.phone)}
+                  aria-describedby={formErrors.phone ? "teacher-phone-error" : undefined}
                   value={teacherForm.phone}
-                  onChange={(e) =>
-                    setTeacherForm((p) => ({ ...p, phone: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setTeacherForm((p) => ({ ...p, phone: e.target.value }));
+                    if (formErrors.phone) {
+                      setFormErrors((prev) => ({ ...prev, phone: undefined }));
+                    }
+                  }}
                   placeholder="Enter 11-digit mobile number"
                 />
+                {formErrors.phone && (
+                  <p id="teacher-phone-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                    {formErrors.phone}
+                  </p>
+                )}
               </div>
               <div className="grid gap-1.5">
-                <Label>Email</Label>
+                <Label htmlFor="teacher-email">Email</Label>
                 <Input
+                  ref={emailInputRef}
+                  id="teacher-email"
+                  name="email"
+                  type="email"
+                  aria-invalid={Boolean(formErrors.email)}
+                  aria-describedby={formErrors.email ? "teacher-email-error" : undefined}
                   value={teacherForm.email}
-                  onChange={(e) =>
-                    setTeacherForm((p) => ({ ...p, email: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setTeacherForm((p) => ({ ...p, email: e.target.value }));
+                    if (formErrors.email) {
+                      setFormErrors((prev) => ({ ...prev, email: undefined }));
+                    }
+                  }}
                   placeholder="Enter teacher email address"
                 />
+                {formErrors.email && (
+                  <p id="teacher-email-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                    {formErrors.email}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -519,13 +612,13 @@ export default function TeachersPage() {
                 Cancel
               </Button>
               <Button
-                onClick={handleSaveTeacher}
+                type="submit"
                 disabled={submitting}
               >
                 {submitting ? "Saving..." : teacherForm.id ? "Update" : "Save"}
               </Button>
             </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
 

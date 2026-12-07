@@ -215,26 +215,6 @@ export default function NoticeBoardPage() {
         })();
     };
 
-    const _priorityColor = (p: string) => {
-        const map: Record<string, string> = {
-            low: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-            normal: "bg-muted text-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-            high: "bg-muted text-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-            urgent: "bg-red-100 text-red-700 border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-        };
-        return map[p] || "";
-    };
-
-    const _audienceColor = (a: string) => {
-        const map: Record<string, string> = {
-            all: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-            students: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-            parents: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-            teachers: "bg-muted text-muted-foreground border-0 rounded-md px-2 py-0.5 font-bold text-[10px] uppercase tracking-widest",
-        };
-        return map[a] || "";
-    };
-
     const filteredNotices = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return notices.filter((n) => {
@@ -276,13 +256,14 @@ export default function NoticeBoardPage() {
                 }
             />
 
-            <div className="bg-card rounded-lg border border-border shadow-none p-3 sm:p-4">
+            <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-3.5 sm:p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
                     <div className="lg:col-span-4 space-y-1.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Search</p>
+                        <label htmlFor="admin-notice-search" className="block text-[12px] text-text-muted font-medium">Search</label>
                         <div className="relative">
                             <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <Input
+                                id="admin-notice-search"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search title or content..."
@@ -292,7 +273,7 @@ export default function NoticeBoardPage() {
                         </div>
                     </div>
                     <div className="lg:col-span-3 space-y-1.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Audience</p>
+                        <span className="block text-[12px] text-text-muted font-medium">Audience</span>
                         <Select value={filterAudience} onValueChange={setFilterAudience}>
                             <SelectTrigger className="w-full h-10 sm:h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
                                 <SelectValue placeholder="Filter by audience" />
@@ -303,7 +284,7 @@ export default function NoticeBoardPage() {
                         </Select>
                     </div>
                     <div className="lg:col-span-2 space-y-1.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Priority</p>
+                        <span className="block text-[12px] text-text-muted font-medium">Priority</span>
                         <Select value={filterPriority} onValueChange={setFilterPriority}>
                             <SelectTrigger className="w-full h-10 sm:h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
                                 <SelectValue placeholder="All Priorities" />
@@ -315,8 +296,9 @@ export default function NoticeBoardPage() {
                         </Select>
                     </div>
                     <div className="lg:col-span-2 space-y-1.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-1">Date</p>
+                        <label htmlFor="admin-notice-date" className="block text-[12px] text-text-muted font-medium">Date</label>
                         <Input
+                            id="admin-notice-date"
                             type="date"
                             value={filterDate}
                             onChange={(e) => setFilterDate(e.target.value)}

@@ -20,12 +20,17 @@ import {
   GraduationCap,
   AlertCircle,
   RotateCcw,
+  CalendarCheck,
+  BarChart3,
+  Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
+import { StatCardGroup, StatCardItem } from "@/components/ui/stat-card-group";
 import {
   Credenza,
   CredenzaContent,
@@ -45,8 +50,9 @@ import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { createClient } from "@/lib/supabase/client";
 import { getCachedExams, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
-import type { Exam, SchoolInfo } from "@/lib/database.types";
+import type { AttendanceRecord, Exam, Result, SchoolInfo } from "@/lib/database.types";
 import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { issueCertificateSerial } from "@/lib/certificates";
 import { matchesClassName } from "@/lib/class-normalization";
 import {
@@ -61,7 +67,7 @@ import {
   roundCurrency,
 } from "@/lib/finance-utils";
 import { useUserRole } from "@/lib/hooks/use-user-role";
-import { formatDate } from "@/lib/utils";
+import { escapeHtml, formatDate } from "@/lib/utils";
 import type { Student } from "@/types/student";
 import { toast } from "sonner";
 
@@ -108,6 +114,8 @@ export default function StudentDetailPage({
   const [retryKey, setRetryKey] = useState(0);
   const [payments, setPayments] = useState<StudentPaymentRow[]>([]);
   const [marks, setMarks] = useState<StudentMarkRow[]>([]);
+  const [results, setResults] = useState<Result[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructureRow[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
 
@@ -165,7 +173,13 @@ export default function StudentDetailPage({
             sInfo?.current_academic_year || String(new Date().getFullYear());
           const className = (s.classes as { name?: string } | null)?.name || "";
 
-          const [{ data: p, error: payErr }, { data: m, error: marksErr }, feeRes] = await Promise.all([
+          const [
+            { data: p, error: payErr },
+            { data: m, error: marksErr },
+            { data: att, error: attErr },
+            { data: resRows, error: resErr },
+            feeRes,
+          ] = await Promise.all([
             supabase
               .from("tuition_payments")
               .select("id, receipt_number, year, month, fee_details, amount_due, amount_paid, discount, fine, payment_date, fee_type, status, void_reason, note")
@@ -174,6 +188,17 @@ export default function StudentDetailPage({
             supabase
               .from("marks")
               .select("id, total, exam_id, subjects(name), exams(name)")
+              .eq("student_id", studentId)
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("attendance_records")
+              .select("id, student_id, class_id, section_id, att_date, status, source, created_at, updated_at")
+              .eq("student_id", studentId)
+              .order("att_date", { ascending: false })
+              .limit(300),
+            supabase
+              .from("results")
+              .select("id, student_id, exam_id, academic_year, total_marks, total_full_marks, percentage, gpa, grade, created_at")
               .eq("student_id", studentId)
               .order("created_at", { ascending: false }),
             className
@@ -189,6 +214,8 @@ export default function StudentDetailPage({
           const errs = [
             payErr ? `Payments: ${payErr.message}` : null,
             marksErr ? `Marks: ${marksErr.message}` : null,
+            attErr ? `Attendance: ${attErr.message}` : null,
+            resErr ? `Results: ${resErr.message}` : null,
             feeRes.error ? `Fee structure: ${feeRes.error.message}` : null,
           ].filter(Boolean);
           if (errs.length > 0) {
@@ -206,6 +233,8 @@ export default function StudentDetailPage({
 
           setPayments((p || []) as StudentPaymentRow[]);
           setMarks((m || []) as unknown as StudentMarkRow[]);
+          setAttendance((att || []) as AttendanceRecord[]);
+          setResults((resRows || []) as Result[]);
           setFeeStructures(matchedClassFees);
         }
       } catch (err: unknown) {
@@ -222,7 +251,7 @@ export default function StudentDetailPage({
     };
   }, [studentId, retryKey]);
 
-  const pendingDue = useMemo(() => {
+  const feeStatus = useMemo(() => {
     const activePayments = payments.filter((p) => !isPaymentVoid(p));
     const bdToday = getBangladeshLocalDateString();
     const [bdYearStr, bdMonthStr] = bdToday.split("-");
@@ -265,20 +294,93 @@ export default function StudentDetailPage({
       }
     }
 
-    const nonMonthlyDue = feeStructures
-      .filter((fs) => !isMonthlyFee(fs.fee_type))
-      .reduce((sum, fs) => {
-        const fType = (fs.fee_type || "").toLowerCase().trim();
-        const isPaid =
-          summary.paidYearlyFees.includes(fType) ||
-          summary.paidExamFees.some((k) => k.startsWith(fType));
-        return sum + (isPaid ? 0 : Number(fs.amount || 0));
-      }, 0);
+    const nonMonthlyFees = feeStructures.filter((fs) => !isMonthlyFee(fs.fee_type));
+    const totalNonMonthlyBilled = roundCurrency(
+      nonMonthlyFees.reduce((sum, fs) => sum + Number(fs.amount || 0), 0)
+    );
+    const nonMonthlyDue = nonMonthlyFees.reduce((sum, fs) => {
+      const fType = (fs.fee_type || "").toLowerCase().trim();
+      const isPaid =
+        summary.paidYearlyFees.includes(fType) ||
+        summary.paidExamFees.some((k) => k.startsWith(fType));
+      return sum + (isPaid ? 0 : Number(fs.amount || 0));
+    }, 0);
 
-    return roundCurrency(
+    const totalExpected = roundCurrency(monthlyDueToDate + summary.totalArrears + totalNonMonthlyBilled);
+    const pendingDue = roundCurrency(
       Math.max(0, monthlyDueToDate - monthlyPaidToDate + summary.totalArrears + nonMonthlyDue)
     );
+
+    return {
+      pendingDue,
+      totalExpected,
+      hasConfiguredFees: feeStructures.length > 0,
+      activePaymentsCount: activePayments.length,
+    };
   }, [payments, feeStructures, schoolInfo, student]);
+
+  const pendingDue = feeStatus.pendingDue;
+
+  const attendanceSummary = useMemo(() => {
+    let present = 0;
+    let absent = 0;
+    let late = 0;
+    const monthly: Record<string, { present: number; absent: number; late: number }> = {};
+    for (const row of attendance) {
+      const raw = (row.status || "").toUpperCase().trim();
+      const month = (row.att_date || "").slice(0, 7);
+      if (month && !monthly[month]) monthly[month] = { present: 0, absent: 0, late: 0 };
+      if (raw === "P" || raw === "PRESENT") {
+        present += 1;
+        if (month) monthly[month].present += 1;
+      } else if (raw === "A" || raw === "ABSENT") {
+        absent += 1;
+        if (month) monthly[month].absent += 1;
+      } else if (raw === "L" || raw === "LATE") {
+        late += 1;
+        if (month) monthly[month].late += 1;
+      }
+    }
+    const total = present + absent + late;
+    return {
+      present,
+      absent,
+      late,
+      total,
+      percentage: total ? Math.round(((present + late) / total) * 100) : 0,
+      monthly,
+    };
+  }, [attendance]);
+
+  const attendanceHeatmapData: HeatCalendarDatum[] = useMemo(() => {
+    return attendance.map((row) => {
+      const raw = (row.status || "").toUpperCase().trim();
+      let status: HeatCalendarDatum["status"] = "none";
+      let label = "No record";
+      let value = 0;
+
+      if (raw === "P" || raw === "PRESENT") {
+        status = "present";
+        label = "Present";
+        value = 100;
+      } else if (raw === "L" || raw === "LATE") {
+        status = "late";
+        label = "Late";
+        value = 50;
+      } else if (raw === "A" || raw === "ABSENT") {
+        status = "absent";
+        label = "Absent";
+        value = 0;
+      }
+
+      return {
+        date: (row.att_date || "").slice(0, 10),
+        value,
+        status,
+        label,
+      };
+    });
+  }, [attendance]);
 
   if (loading || roleLoading) {
     return (
@@ -578,6 +680,117 @@ export default function StudentDetailPage({
     });
   };
 
+  const handlePrintProgressReport = async () => {
+    const {
+      renderCompactHeader,
+      renderDocTitle,
+      renderSignatureBlocks,
+      renderDocFooter,
+      wrapInPrintHtml,
+    } = await import("@/lib/print-document-builder");
+
+    const resultsRowsHtml = results
+      .map((r) => {
+        const examName = exams.find((e) => e.id === r.exam_id)?.name || "Examination";
+        return `
+          <tr>
+            <td style="font-weight: 600;">${escapeHtml(examName)}</td>
+            <td class="pd-text-center pd-mono">${escapeHtml(r.academic_year || currentYear)}</td>
+            <td class="pd-text-center pd-mono">${Number(r.total_marks || 0)} / ${Number(r.total_full_marks || 0)}</td>
+            <td class="pd-text-center pd-mono">${Number(r.percentage || 0).toFixed(2)}%</td>
+            <td class="pd-text-center pd-mono" style="font-weight: 700;">${Number(r.gpa || 0).toFixed(2)}</td>
+            <td class="pd-text-center" style="font-weight: 700;">${escapeHtml(r.grade || "—")}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const marksRowsHtml = marks
+      .map(
+        (m) => `
+          <tr>
+            <td style="font-weight: 600;">${escapeHtml(m.subjects?.name || "Subject")}</td>
+            <td>${escapeHtml(m.exams?.name || "Examination")}</td>
+            <td class="pd-text-center pd-mono" style="font-weight: 700;">${m.total ?? "—"}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const body = `
+      <div style="position: relative;">
+        <div class="pd-doc-content">
+          ${renderCompactHeader(printSchool)}
+          ${renderDocTitle("STUDENT ACADEMIC PROGRESS REPORT")}
+
+          <div class="pd-meta-row">
+            <div><strong>STUDENT:</strong> ${escapeHtml(student.name)} &nbsp;|&nbsp; <strong>ROLL:</strong> ${escapeHtml(student.roll || "—")}</div>
+            <div><strong>CLASS:</strong> ${escapeHtml(student.classes?.name || "—")} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(student.sections?.name || "—")}</div>
+            <div><strong>ATTENDANCE:</strong> ${attendanceSummary.total > 0 ? `${attendanceSummary.percentage}% (${attendanceSummary.present}P / ${attendanceSummary.absent}A)` : "No records"}</div>
+            <div><strong>SESSION:</strong> ${escapeHtml(currentYear)}</div>
+          </div>
+
+          <div class="pd-section-title" style="font-size: 10pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase;">Examination Summary</div>
+          <table class="pd-table" style="margin-bottom: 5mm;">
+            <thead>
+              <tr>
+                <th>Examination</th>
+                <th class="pd-text-center">Session</th>
+                <th class="pd-text-center">Marks</th>
+                <th class="pd-text-center">Percentage</th>
+                <th class="pd-text-center">GPA</th>
+                <th class="pd-text-center">Grade</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${resultsRowsHtml || `<tr><td colspan="6" class="pd-text-center" style="padding: 4mm; color: var(--p-ink-3);">No computed examination results recorded yet.</td></tr>`}
+            </tbody>
+          </table>
+
+          <div class="pd-section-title" style="font-size: 10pt; font-weight: 700; margin: 4mm 0 2mm; text-transform: uppercase;">Subject Marks History</div>
+          <table class="pd-table" style="margin-bottom: 6mm;">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Examination</th>
+                <th class="pd-text-center">Obtained Marks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${marksRowsHtml || `<tr><td colspan="3" class="pd-text-center" style="padding: 4mm; color: var(--p-ink-3);">No subject marks recorded yet.</td></tr>`}
+            </tbody>
+          </table>
+
+          ${renderSignatureBlocks([
+            { title: "Class Teacher" },
+            { title: "Principal", name: printSchool?.principal_name || undefined },
+          ])}
+
+          ${renderDocFooter({
+            docNo: `Progress-${currentYear}-${student.roll || student.id.slice(0, 6).toUpperCase()}`,
+            website: printSchool?.website || undefined,
+          })}
+        </div>
+      </div>
+    `;
+
+    const html = wrapInPrintHtml({
+      title: `Academic_Progress_Report_${student.name.replace(/\s+/g, "_")}`,
+      body,
+      orientation: "portrait",
+      theme: "minimal",
+      minimalVariant: "flow",
+      school: printSchool,
+    });
+
+    setPrintPreview({
+      open: true,
+      title: `Academic Progress Report — ${student.name}`,
+      html,
+      landscape: false,
+    });
+  };
+
   const handlePrintHonorCertificate = async () => {
     if (issuingCert) return;
     setIssuingCert(true);
@@ -692,6 +905,11 @@ export default function StudentDetailPage({
             triggerClassName="gap-1.5"
             options={[
               {
+                label: "Academic Progress Report",
+                onClick: () => void handlePrintProgressReport(),
+                Icon: <BarChart3 className="h-4 w-4" />,
+              },
+              {
                 label: "Examination Admit Card",
                 onClick: handleOpenAdmitModal,
                 Icon: <GraduationCap className="h-4 w-4" />,
@@ -732,6 +950,13 @@ export default function StudentDetailPage({
             </span>
           </DropdownMenu>
           <Button asChild variant="outline" size="sm">
+            <Link
+              href={`/students?classId=${encodeURIComponent(student.class_id || "")}&search=${encodeURIComponent(student.roll || student.name || "")}`}
+            >
+              <Pencil className="w-4 h-4 mr-1.5" /> Edit in Directory
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
             <Link href="/students">
               <ArrowLeft className="w-4 h-4 mr-1.5" /> All Students
             </Link>
@@ -747,6 +972,9 @@ export default function StudentDetailPage({
             </TabsTrigger>
             <TabsTrigger value="academic" className="gap-2">
               <Award className="h-4 w-4" strokeWidth={1.5} /> Academic & Marks
+            </TabsTrigger>
+            <TabsTrigger value="attendance" className="gap-2">
+              <CalendarCheck className="h-4 w-4" strokeWidth={1.5} /> Attendance
             </TabsTrigger>
             <TabsTrigger value="finance" className="gap-2">
               <Receipt className="h-4 w-4" strokeWidth={1.5} /> Tuition & Fees
@@ -766,7 +994,7 @@ export default function StudentDetailPage({
                   <span className="font-medium">{student.father_name || student.guardian_name || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground text-xs block">Mother Name</span>
+                  <span className="text-muted-foreground text-xs block">Mother&apos;s Name</span>
                   <span className="font-medium">{student.mother_name || "—"}</span>
                 </div>
                 <div>
@@ -879,13 +1107,171 @@ export default function StudentDetailPage({
           </Card>
         </TabsContent>
 
+        <TabsContent value="attendance" className="space-y-4">
+          <StatCardGroup columns={3}>
+            <StatCardItem
+              label="Present"
+              value={attendanceSummary.present}
+              goodDirection="up"
+              deltaDirection={attendanceSummary.present > 0 ? "up" : "flat"}
+              delta="Days attended"
+            />
+            <StatCardItem
+              label="Absent"
+              value={attendanceSummary.absent}
+              goodDirection="down"
+              deltaDirection={
+                attendanceSummary.total === 0
+                  ? "flat"
+                  : attendanceSummary.absent > 0
+                    ? "up"
+                    : "down"
+              }
+              delta={
+                attendanceSummary.total === 0
+                  ? "No records yet"
+                  : attendanceSummary.absent > 0
+                    ? "Missed days"
+                    : "Zero absences"
+              }
+            />
+            <StatCardItem
+              label="Attendance Rate"
+              value={attendanceSummary.total === 0 ? "—" : attendanceSummary.percentage}
+              unit={attendanceSummary.total === 0 ? undefined : "%"}
+              goodDirection="up"
+              deltaDirection={
+                attendanceSummary.total === 0
+                  ? "flat"
+                  : attendanceSummary.percentage >= 75
+                    ? "up"
+                    : "down"
+              }
+              delta={
+                attendanceSummary.total === 0
+                  ? "No records yet"
+                  : attendanceSummary.percentage >= 75
+                    ? "On track"
+                    : "Low"
+              }
+            />
+          </StatCardGroup>
+
+          <Card>
+            <CardContent className="p-5">
+              <HeatCalendar
+                data={attendanceHeatmapData}
+                mode="status"
+                weeks={16}
+                title="Attendance Activity"
+                subtitle="Daily presence across the last 16 weeks"
+              />
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Monthly Breakdown</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {Object.keys(attendanceSummary.monthly).length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-4 text-center">
+                    No attendance records found for this student.
+                  </p>
+                ) : (
+                  Object.entries(attendanceSummary.monthly)
+                    .sort((a, b) => b[0].localeCompare(a[0]))
+                    .map(([month, v]) => (
+                      <div
+                        key={month}
+                        className="flex items-center justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0 text-sm"
+                      >
+                        <span className="font-medium text-foreground font-mono tabular-nums">{month}</span>
+                        <span className="font-medium tabular-nums">
+                          <span className="text-[var(--success-text)]">P: {v.present}</span>
+                          <span className="text-border-strong mx-2">|</span>
+                          <span className="text-[var(--danger-text)]">A: {v.absent}</span>
+                          {v.late > 0 && (
+                            <>
+                              <span className="text-border-strong mx-2">|</span>
+                              <span className="text-[var(--warning-text)]">L: {v.late}</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    ))
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Recent Attendance Records</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {attendance.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-4 text-center">
+                    No daily attendance entries recorded yet.
+                  </p>
+                ) : (
+                  attendance.slice(0, 15).map((rec) => {
+                    const st = (rec.status || "").toUpperCase().trim();
+                    const isPresent = st === "P" || st === "PRESENT";
+                    const isLate = st === "L" || st === "LATE";
+                    return (
+                      <div
+                        key={rec.id}
+                        className="flex items-center justify-between border-b border-border/50 pb-2.5 last:border-0 last:pb-0 text-sm"
+                      >
+                        <span className="font-mono tabular-nums text-foreground">
+                          {formatDhakaDate(rec.att_date)}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={
+                            isPresent
+                              ? "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)] text-xs"
+                              : isLate
+                                ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)] text-xs"
+                                : "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-xs"
+                          }
+                        >
+                          {isPresent ? "Present" : isLate ? "Late" : "Absent"}
+                        </Badge>
+                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
         <TabsContent value="finance">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Fee & Tuition Payment History</CardTitle>
-              <Badge variant={pendingDue > 0 ? "destructive" : "secondary"} className="font-mono tabular-nums text-xs">
-                {pendingDue > 0 ? `Pending Due: ${formatCurrency(pendingDue)}` : "Dues Cleared"}
-              </Badge>
+              {pendingDue > 0 ? (
+                <Badge variant="destructive" className="font-mono tabular-nums text-xs">
+                  Pending Due: {formatCurrency(pendingDue)}
+                </Badge>
+              ) : !feeStatus.hasConfiguredFees && feeStatus.activePaymentsCount === 0 ? (
+                <Badge variant="outline" className="text-muted-foreground text-xs">
+                  No Fee Configured
+                </Badge>
+              ) : feeStatus.totalExpected <= 0 && feeStatus.activePaymentsCount === 0 ? (
+                <Badge variant="outline" className="text-muted-foreground text-xs">
+                  No Invoices
+                </Badge>
+              ) : (
+                <Badge
+                  variant="secondary"
+                  className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-xs"
+                >
+                  Dues Cleared
+                </Badge>
+              )}
             </CardHeader>
             <CardContent>
               {payments.length === 0 ? (

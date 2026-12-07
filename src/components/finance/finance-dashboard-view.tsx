@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useReducedMotion } from "framer-motion";
@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CountUp } from "@/components/motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PartitionBar } from "@/components/ui/stat-card-group";
@@ -36,6 +35,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/page-header";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { formatCurrency, formatTaka } from "@/lib/finance-utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import type { FinanceDashboardData } from "@/features/finance/queries";
@@ -137,6 +137,7 @@ export function FinanceDashboardView({ data }: Props) {
   const {
     monthName,
     year,
+    todayDateStr,
     todayFormatted,
     summary,
     todayStats,
@@ -148,6 +149,16 @@ export function FinanceDashboardView({ data }: Props) {
   } = data;
 
   const [activeTab, setActiveTab] = useState<"collections" | "expenses">("collections");
+  const [isRegisterClosed, setIsRegisterClosed] = useState(false);
+
+  useEffect(() => {
+    try {
+      const signoff = window.localStorage.getItem(`daily-closing-signoff:${todayDateStr}`);
+      setIsRegisterClosed(Boolean(signoff));
+    } catch {
+      setIsRegisterClosed(false);
+    }
+  }, [todayDateStr]);
 
   const cashPct = todayStats.total > 0
     ? Math.round((todayStats.cash / todayStats.total) * 100)
@@ -162,11 +173,11 @@ export function FinanceDashboardView({ data }: Props) {
   const expectedTuition = summary?.expected_tuition || 0;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6">
       {/* 1. Header with Cashier Actions */}
       <PageHeader
         icon={Wallet}
-        title="Finance & Accounts"
+        title={ROUTE_TERMINOLOGY["/finance"].title}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <Badge
@@ -205,15 +216,34 @@ export function FinanceDashboardView({ data }: Props) {
       <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex rounded-full h-2.5 w-2.5 bg-[var(--success)] shrink-0" aria-hidden="true" />
+            <span
+              className={`inline-flex rounded-full h-2.5 w-2.5 shrink-0 ${
+                isRegisterClosed
+                  ? "bg-text-muted"
+                  : todayStats.receiptsCount > 0
+                    ? "bg-[var(--success)]"
+                    : "bg-[var(--warning)]"
+              }`}
+              aria-hidden="true"
+            />
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm font-semibold text-foreground tracking-tight">
                   Cashier Counter Status
                 </h3>
-                <Badge variant="success" dot className="text-[11px]">
-                  Register Open
-                </Badge>
+                {isRegisterClosed ? (
+                  <Badge variant="neutral" dot className="text-[11px]">
+                    Register Closed
+                  </Badge>
+                ) : todayStats.receiptsCount > 0 ? (
+                  <Badge variant="success" dot className="text-[11px]">
+                    Active · {todayStats.receiptsCount} {todayStats.receiptsCount === 1 ? "Receipt" : "Receipts"}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" dot className="text-[11px]">
+                    Open · No Receipts Yet
+                  </Badge>
+                )}
               </div>
               <p className="text-xs text-text-muted mt-0.5">
                 {todayFormatted}
@@ -245,14 +275,9 @@ export function FinanceDashboardView({ data }: Props) {
               <span className="text-[11px] font-semibold uppercase tracking-wider">Today Collection</span>
               <Receipt size={15} />
             </div>
-            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1">
+            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1 tabular-nums">
               <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={todayStats.total}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(todayStats.total, false)}</span>
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-text-muted whitespace-nowrap">
               <Badge variant="outline" className="px-1.5 py-0 h-5 text-[10px] font-mono font-medium shrink-0">
@@ -268,14 +293,9 @@ export function FinanceDashboardView({ data }: Props) {
               <span className="text-[11px] font-semibold uppercase tracking-wider">Cash Desk</span>
               <Banknote size={15} className="text-[var(--success)]" />
             </div>
-            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1">
+            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1 tabular-nums">
               <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={todayStats.cash}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(todayStats.cash, false)}</span>
             </div>
             <p className="text-[11px] text-text-muted">
               Physical cash received ({cashPct}%)
@@ -288,14 +308,9 @@ export function FinanceDashboardView({ data }: Props) {
               <span className="text-[11px] font-semibold uppercase tracking-wider">Digital</span>
               <Smartphone size={15} className="text-primary" />
             </div>
-            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1">
+            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1 tabular-nums">
               <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={todayStats.online}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(todayStats.online, false)}</span>
             </div>
             <p className="text-[11px] text-text-muted">
               Mobile Banking / Bank ({onlinePct}%)
@@ -308,14 +323,9 @@ export function FinanceDashboardView({ data }: Props) {
               <span className="text-[11px] font-semibold uppercase tracking-wider">Paid Out Today</span>
               <TrendingDown size={15} className="text-[var(--danger)]" />
             </div>
-            <div className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] my-1 flex items-baseline gap-1">
+            <div className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] my-1 flex items-baseline gap-1 tabular-nums">
               <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={todayStats.expense}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(todayStats.expense, false)}</span>
             </div>
             <p className="text-[11px] text-text-muted">
               Cash vouchers paid today
@@ -330,14 +340,9 @@ export function FinanceDashboardView({ data }: Props) {
               </span>
               <Wallet size={15} className="text-primary" />
             </div>
-            <div className="kpi-value text-xl sm:text-2xl text-primary my-1 flex items-baseline gap-1">
+            <div className="kpi-value text-xl sm:text-2xl text-primary my-1 flex items-baseline gap-1 tabular-nums">
               <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={todayStats.netCash}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(todayStats.netCash, false)}</span>
             </div>
             <p className="text-[11px] text-text-muted font-medium">
               Physical drawer verification
@@ -353,14 +358,9 @@ export function FinanceDashboardView({ data }: Props) {
             {monthName} {year} Financial Ledger
           </h3>
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-xs font-mono flex items-center gap-1">
+            <Badge variant="outline" className="text-xs font-mono flex items-center gap-1 tabular-nums">
               <span>Tuition Collected: BDT</span>
-              <CountUp
-                to={summary?.tuition_collected || 0}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(summary?.tuition_collected || 0, false)}</span>
             </Badge>
           </div>
         </div>
@@ -371,14 +371,9 @@ export function FinanceDashboardView({ data }: Props) {
             <span className="text-[11.5px] font-medium uppercase tracking-[0.045em] text-text-muted">
               Total Income
             </span>
-            <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1">
+            <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1 tabular-nums">
               <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={totalMonthIncome}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(totalMonthIncome, false)}</span>
             </div>
             <p className="text-xs text-text-muted">
               Tuition + Other Income
@@ -390,14 +385,9 @@ export function FinanceDashboardView({ data }: Props) {
             <span className="text-[11.5px] font-medium uppercase tracking-[0.045em] text-text-muted">
               Total Expenses
             </span>
-            <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1">
+            <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1 tabular-nums">
               <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={totalMonthExpense}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(totalMonthExpense, false)}</span>
             </div>
             <p className="text-xs text-text-muted">
               Bills ({formatCurrency(totalMonthExpense - (summary?.salary_paid || 0))}) + Payroll
@@ -410,21 +400,20 @@ export function FinanceDashboardView({ data }: Props) {
               Net Balance
             </span>
             <div
-              className={`kpi-value text-2xl sm:text-3xl my-2 flex items-baseline gap-1 ${
+              className={`kpi-value text-2xl sm:text-3xl my-2 flex items-baseline gap-1 tabular-nums ${
                 netBalance >= 0 ? "text-foreground" : "text-[var(--danger-text)]"
               }`}
             >
               {netBalance < 0 && <span className="self-baseline mr-0.5">-</span>}
               <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={Math.abs(netBalance)}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(Math.abs(netBalance), false)}</span>
             </div>
             <p className="text-xs text-text-muted">
-              {netBalance >= 0 ? "Surplus operational cash" : "Cash flow deficit"}
+              {netBalance > 0
+                ? "Surplus operational cash"
+                : netBalance === 0
+                  ? "Balanced operational cash"
+                  : "Cash flow deficit"}
             </p>
           </div>
 
@@ -443,14 +432,9 @@ export function FinanceDashboardView({ data }: Props) {
                 </Link>
               )}
             </div>
-            <div className="kpi-value text-2xl sm:text-3xl text-[var(--warning-text)] my-2 flex items-baseline gap-1">
+            <div className="kpi-value text-2xl sm:text-3xl text-[var(--warning-text)] my-2 flex items-baseline gap-1 tabular-nums">
               <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <CountUp
-                to={totalDue}
-                separator=","
-                digitEffect="slide"
-                duration={1.2}
-              />
+              <span>{formatCurrency(totalDue, false)}</span>
             </div>
             <p className="text-xs text-text-muted">
               Unpaid {monthName} tuition across all classes
@@ -462,12 +446,8 @@ export function FinanceDashboardView({ data }: Props) {
             <span className="text-[11.5px] font-medium uppercase tracking-[0.045em] text-text-muted">
               Collection Rate
             </span>
-            <div className="kpi-value text-2xl sm:text-3xl text-primary my-2 flex items-baseline gap-1">
-              <CountUp
-                to={collectionRate}
-                digitEffect="slide"
-                duration={1.2}
-              />
+            <div className="kpi-value text-2xl sm:text-3xl text-primary my-2 flex items-baseline gap-1 tabular-nums">
+              <span>{collectionRate}</span>
               <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">%</span>
             </div>
             <div>
@@ -539,7 +519,7 @@ export function FinanceDashboardView({ data }: Props) {
             <span>Aggregated from verified tuition payments</span>
             <div className="flex items-center gap-4">
               <Link
-                href={`/finance/daily-closing?date=${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date())}`}
+                href={`/finance/daily-closing?date=${todayDateStr}`}
                 className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
               >
                 Today&apos;s Daily Closing <ArrowRight size={12} />

@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GraduationCap, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible } from "@/lib/rbac";
 import { NAV_GROUPS, isActive } from "@/config/navigation";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { formatInstitutionName } from "@/lib/utils";
+import { InstitutionCrest } from "@/components/layout/public-shell";
 import { SlideDrawer } from "@/components/motion";
 import {
   Sidebar as BaseSidebar,
@@ -38,10 +40,9 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
   const [collapsed, setCollapsed] = useState<boolean>(false);
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
-  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const { role, loading } = useUserRole();
 
-  const schoolName = schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name;
+  const schoolName = formatInstitutionName(schoolInfo?.name, INSTITUTION_DEFAULTS.name);
   const academicYear = schoolInfo?.current_academic_year || null;
 
   // Hydrate persisted sidebar collapsed preference after mount.
@@ -142,29 +143,21 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
     const showLogoOnlyInHeader = collapsed && !isMobileView;
     const brandContent = (
       <>
-        {schoolInfo?.logo_url && schoolInfo.logo_url !== failedLogoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={schoolInfo.logo_url}
-            alt={schoolName}
-            onError={() => setFailedLogoUrl(schoolInfo.logo_url ?? null)}
-            className="size-8 shrink-0 rounded-lg object-cover border border-border bg-card"
-          />
-        ) : (
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <GraduationCap className="size-4" strokeWidth={1.8} />
-          </div>
-        )}
+        <InstitutionCrest
+          logoUrl={schoolInfo?.logo_url}
+          institutionName={schoolName}
+          size="sm"
+        />
         {(!collapsed || isMobileView) && (
           <div className="flex flex-col min-w-0">
             <span
               data-heading="true"
-              className="line-clamp-2 text-[13px] font-bold leading-snug text-foreground tracking-[-0.01em]"
+              className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-foreground tracking-[-0.015em]"
             >
               {schoolName}
             </span>
             {academicYear && (
-              <span className="truncate text-[11px] leading-tight text-text-muted mt-0.5 font-mono">
+              <span className="truncate text-[11px] leading-tight text-text-muted mt-0.5 tabular-nums">
                 Session {academicYear}
               </span>
             )}
@@ -303,14 +296,14 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
         </BaseSidebar>
       </SlideDrawer>
 
-      <div className="hidden lg:block shrink-0 sticky top-0 h-screen z-30">
+      <div className="hidden lg:block shrink-0 sticky top-0 h-dvh z-30">
         <BaseSidebar
           variant="collapsible"
           collapsed={collapsed}
           onCollapsedChange={handleCollapsedChange}
           width={248}
           collapsedWidth={64}
-          className="h-screen bg-sidebar"
+          className="h-dvh bg-sidebar"
         >
           {renderNavContent(false)}
         </BaseSidebar>

@@ -22,10 +22,12 @@ import { cn } from "@/lib/utils";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible } from "@/lib/rbac";
 import { isActive } from "@/config/navigation";
+import { NAV_GROUP_LABELS, ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { SPRING_GENTLE } from "@/components/motion";
 
 interface MobileNavCandidate {
   label: string;
+  fullTitle?: string;
   icon: LucideIcon;
   href: string;
   exact?: boolean;
@@ -42,26 +44,67 @@ interface MobileNavCandidate {
  * - accountant: Dashboard, Finance, Collect, Ledger (+ More)
  */
 const PRIMARY_CANDIDATES: MobileNavCandidate[] = [
-  { label: "Dashboard", icon: LayoutGrid, href: "/dashboard", exact: true },
-  { label: "Students", icon: GraduationCap, href: "/students" },
+  {
+    label: ROUTE_TERMINOLOGY["/dashboard"].title,
+    icon: LayoutGrid,
+    href: "/dashboard",
+    exact: true,
+  },
+  {
+    label: ROUTE_TERMINOLOGY["/students"].title,
+    icon: GraduationCap,
+    href: "/students",
+  },
   {
     label: "Exams",
+    fullTitle: ROUTE_TERMINOLOGY["/exams"].title,
     icon: ClipboardList,
     href: "/exams",
     matchPrefixes: ["/exams", "/marks", "/results", "/administration/exam-schedule"],
   },
   {
-    label: "Finance",
+    label: NAV_GROUP_LABELS.finance,
+    fullTitle: ROUTE_TERMINOLOGY["/finance"].title,
     icon: Wallet,
     href: "/finance",
     matchPrefixes: ["/finance"],
   },
-  { label: "Attendance", icon: CalendarCheck, href: "/attendance" },
-  { label: "Marks", icon: PenLine, href: "/marks" },
-  { label: "Results", icon: BarChart2, href: "/results" },
-  { label: "Collect", icon: Receipt, href: "/finance/tuition/collect" },
-  { label: "Ledger", icon: Banknote, href: "/finance/payments", matchPrefixes: ["/finance/payments", "/finance/ledger"] },
-  { label: "Reports", icon: FileText, href: "/reports" },
+  {
+    label: "Attendance",
+    fullTitle: ROUTE_TERMINOLOGY["/attendance"].title,
+    icon: CalendarCheck,
+    href: "/attendance",
+  },
+  {
+    label: "Marks",
+    fullTitle: ROUTE_TERMINOLOGY["/marks"].title,
+    icon: PenLine,
+    href: "/marks",
+  },
+  {
+    label: "Results",
+    fullTitle: ROUTE_TERMINOLOGY["/results"].title,
+    icon: BarChart2,
+    href: "/results",
+  },
+  {
+    label: "Collect",
+    fullTitle: ROUTE_TERMINOLOGY["/finance/tuition/collect"].title,
+    icon: Receipt,
+    href: "/finance/tuition/collect",
+  },
+  {
+    label: "Ledger",
+    fullTitle: ROUTE_TERMINOLOGY["/finance/ledger"].title,
+    icon: Banknote,
+    href: "/finance/ledger",
+  },
+  {
+    label: "Reports",
+    fullTitle: ROUTE_TERMINOLOGY["/reports"].title,
+    icon: FileText,
+    href: "/reports",
+  },
 ];
 
 export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
@@ -120,6 +163,8 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
               <Link
                 key={item.href}
                 href={item.href}
+                title={item.fullTitle ?? item.label}
+                aria-label={item.fullTitle ?? item.label}
                 aria-current={item.active ? "page" : undefined}
                 className={cn(
                   "relative flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] py-1 text-[11px] font-medium transition-colors select-none",

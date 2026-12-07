@@ -225,7 +225,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
     if (!selectedClass || !selectedSection) {
         return (
             <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
-                <FileSpreadsheet className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+                <FileSpreadsheet className="h-10 w-10 text-text-muted mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground font-medium">Select a class and section to import attendance</p>
             </div>
         );
@@ -271,15 +271,23 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
             {/* Sheet Config */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Google Sheet ID or URL</Label>
-                    <Input value={sheetId} onChange={(e) => setSheetId(extractGoogleSheetId(e.target.value))}
+                    <Label htmlFor="attendance-sheet-id" className="text-xs uppercase font-bold text-text-muted tracking-wider px-1">Google Sheet ID or URL</Label>
+                    <Input
+                        id="attendance-sheet-id"
+                        name="sheet_id"
+                        value={sheetId}
+                        onChange={(e) => setSheetId(extractGoogleSheetId(e.target.value))}
                         placeholder="Paste Sheet URL or ID..."
                         className="h-9 bg-background border border-input text-sm text-foreground shadow-xs"
                     />
                 </div>
                 <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Range</Label>
-                    <Input value={range} onChange={(e) => setRange(e.target.value)}
+                    <Label htmlFor="attendance-sheet-range" className="text-xs uppercase font-bold text-text-muted tracking-wider px-1">Range</Label>
+                    <Input
+                        id="attendance-sheet-range"
+                        name="sheet_range"
+                        value={range}
+                        onChange={(e) => setRange(e.target.value)}
                         placeholder="e.g. Sheet1!A1:AG60"
                         className="h-9 bg-background border border-input text-sm text-foreground shadow-xs"
                     />
@@ -288,7 +296,9 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
 
             {/* Import Button */}
             <div className="flex items-center gap-3">
-                <Button onClick={() => void handleImport(false)}
+                <Button
+                    type="button"
+                    onClick={() => void handleImport(false)}
                     disabled={importing || !sheetId.trim() || !range.trim()}
                     className="h-9 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs px-5"
                 >
@@ -305,8 +315,8 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                     )}
                 </Button>
                 {configLoaded && sheetId && (
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest flex items-center gap-1 bg-muted px-3 py-1.5 rounded-md">
-                        <Check size={14} strokeWidth={2} className="text-muted-foreground" />
+                    <span className="text-xs text-text-muted font-bold uppercase tracking-wider flex items-center gap-1 bg-muted px-3 py-1.5 rounded-md">
+                        <Check size={14} strokeWidth={2} className="text-text-muted" />
                         Config loaded
                     </span>
                 )}
@@ -321,10 +331,11 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                     <button
                         type="button"
                         onClick={() => setAutoSyncEnabled((v) => !v)}
-                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-ring/30 ${autoSyncEnabled ? "bg-primary" : "bg-muted"
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${autoSyncEnabled ? "bg-primary" : "bg-muted"
                             }`}
                         role="switch"
                         aria-checked={autoSyncEnabled}
+                        aria-label="Toggle auto sync"
                     >
                         <span
                             className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 shadow-xs ${autoSyncEnabled ? "translate-x-6" : "translate-x-1"
@@ -336,14 +347,19 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                 {autoSyncEnabled && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                         <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Interval (sec)</Label>
-                            <Input type="number" value={syncIntervalSec} onChange={(e) => setSyncIntervalSec(Math.max(10, Number(e.target.value)))}
+                            <Label htmlFor="attendance-sync-interval" className="text-xs uppercase font-bold text-text-muted tracking-wider px-1">Interval (sec)</Label>
+                            <Input
+                                id="attendance-sync-interval"
+                                name="sync_interval_sec"
+                                type="number"
+                                value={syncIntervalSec}
+                                onChange={(e) => setSyncIntervalSec(Math.max(10, Number(e.target.value)))}
                                 min={10}
                                 className="h-9 bg-background border border-input text-sm text-foreground shadow-xs"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Status</Label>
+                            <p className="text-xs uppercase font-bold text-text-muted tracking-wider px-1">Status</p>
                             <div className="h-9 rounded-md border-0 bg-muted px-3 flex items-center gap-2 text-xs font-semibold">
                                 {syncStatus === "syncing" ? (
                                     <>
@@ -367,8 +383,8 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                             </div>
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest px-1">Last Sync</Label>
-                            <div className="h-9 rounded-md border-0 bg-muted px-3 flex items-center text-xs font-medium text-muted-foreground">
+                            <p className="text-xs uppercase font-bold text-text-muted tracking-wider px-1">Last Sync</p>
+                            <div className="h-9 rounded-md border-0 bg-muted px-3 flex items-center text-xs font-medium text-text-muted">
                                 {lastSyncTime ? lastSyncTime.toLocaleTimeString() : "—"}
                             </div>
                         </div>
@@ -383,15 +399,15 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                     <div className="grid grid-cols-3 gap-3">
                         <div className="rounded-md border border-border bg-muted/40 p-3 text-center">
                             <p className="kpi-value text-xl font-sans font-semibold text-foreground tabular-nums">{lastImport.imported_records}</p>
-                            <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">Imported</p>
+                            <p className="text-xs text-text-muted font-semibold uppercase tracking-wider mt-0.5">Imported</p>
                         </div>
                         <div className="rounded-md border border-border bg-muted/40 p-3 text-center">
                             <p className="kpi-value text-xl font-sans font-semibold text-foreground tabular-nums">{lastImport.matched_students_rows}</p>
-                            <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">Matched</p>
+                            <p className="text-xs text-text-muted font-semibold uppercase tracking-wider mt-0.5">Matched</p>
                         </div>
                         <div className="rounded-md border border-border bg-muted/40 p-3 text-center">
-                            <p className="kpi-value text-xl font-sans font-semibold text-muted-foreground/60 tabular-nums">{lastImport.skipped_rows}</p>
-                            <p className="text-[11px] text-muted-foreground/60 font-semibold uppercase tracking-wider mt-0.5">Skipped</p>
+                            <p className="kpi-value text-xl font-sans font-semibold text-text-muted tabular-nums">{lastImport.skipped_rows}</p>
+                            <p className="text-xs text-text-muted font-semibold uppercase tracking-wider mt-0.5">Skipped</p>
                         </div>
                     </div>
                     <div className="text-xs font-bold text-muted-foreground px-1">
@@ -404,7 +420,7 @@ export function AttendanceImportTab({ filters, onImportComplete }: Props) {
                                 <AlertCircle size={16} strokeWidth={2} className="text-red-600 dark:text-red-400" />
                                 Warnings ({lastImport.warnings.length})
                             </p>
-                            <ul className="space-y-1 text-[11px] font-bold text-red-700/80 dark:text-red-300/90 max-h-32 overflow-y-auto pl-1">
+                            <ul className="space-y-1 text-xs font-bold text-red-700 dark:text-red-300 max-h-32 overflow-y-auto pl-1">
                                 {lastImport.warnings.slice(0, 10).map((w, i) => (
                                     <li key={i}>
                                         {w.row ? `Row ${w.row}: ` : ""}

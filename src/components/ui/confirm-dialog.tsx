@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -35,7 +36,14 @@ export function ConfirmDialog({
     loading = false,
 }: ConfirmDialogProps) {
     return (
-        <AlertDialog open={open} onOpenChange={onOpenChange}>
+        <AlertDialog
+            open={open}
+            onOpenChange={(nextOpen) => {
+                if (!loading) {
+                    onOpenChange(nextOpen);
+                }
+            }}
+        >
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -44,11 +52,21 @@ export function ConfirmDialog({
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={loading}>{cancelLabel}</AlertDialogCancel>
                     <AlertDialogAction
-                        onClick={onConfirm}
+                        onClick={(e) => {
+                            e.preventDefault();
+                            onConfirm();
+                        }}
                         disabled={loading}
                         variant={variant}
                     >
-                        {loading ? "Please wait..." : confirmLabel}
+                        {loading ? (
+                            <>
+                                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                                Please wait...
+                            </>
+                        ) : (
+                            confirmLabel
+                        )}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

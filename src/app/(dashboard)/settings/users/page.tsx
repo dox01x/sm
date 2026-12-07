@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
 import {
     Shield, Plus, Trash2, UserCog, Loader2, Mail, KeyRound,
-    Users, AlertTriangle, CheckCircle2
+    Users, AlertTriangle, CheckCircle2, Search
 } from "lucide-react";
 
 type UserData = {
@@ -55,6 +55,8 @@ export default function UsersPage() {
     const [deleteUser, setDeleteUser] = useState<UserData | null>(null);
     const [classSections, setClassSections] = useState<ClassSection[]>([]);
     const [actionLoading, setActionLoading] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [roleFilter, setRoleFilter] = useState<string>("all");
 
     // Create form state
     const [createEmail, setCreateEmail] = useState("");
@@ -69,6 +71,18 @@ export default function UsersPage() {
     const [editAssignments, setEditAssignments] = useState<{ class_id: string; section_id: string }[]>([]);
 
     const supabase = useMemo(() => createClient(), []);
+
+    const filteredUsers = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return users.filter((u) => {
+            if (roleFilter !== "all" && u.role !== roleFilter) return false;
+            if (!q) return true;
+            return (
+                (u.full_name || "").toLowerCase().includes(q) ||
+                (u.email || "").toLowerCase().includes(q)
+            );
+        });
+    }, [users, searchQuery, roleFilter]);
 
     const fetchUsers = useCallback(async () => {
         setLoading(true);
@@ -238,16 +252,74 @@ export default function UsersPage() {
             <PageHeader
                 icon={Shield}
                 title="User Management"
-                badge={<Badge variant="secondary" className="tabular-nums">{users.length} users</Badge>}
+                badge={
+                    <Badge variant="secondary" className="tabular-nums">
+                        {filteredUsers.length === users.length
+                            ? `${users.length} users`
+                            : `${filteredUsers.length} of ${users.length} users`}
+                    </Badge>
+                }
                 actions={
-                    <Button onClick={() => { resetCreateForm(); setShowCreateDialog(true); }}
- className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200 "
- >
+                    <Button
+                        type="button"
+                        onClick={() => { resetCreateForm(); setShowCreateDialog(true); }}
+                        className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200 "
+                    >
                         <Plus size={16} strokeWidth={2} className="mr-1.5" />
                         Add User
                     </Button>
                 }
             />
+
+            {/* Search & Role Filter */}
+            {!loading && !loadError && users.length > 0 && (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-wrap">
+                    <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+                        <Search className="size-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Input
+                            id="users-search"
+                            name="users_search"
+                            type="search"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search by name or email..."
+                            aria-label="Search users by name or email"
+                            className="h-9 pl-9 text-sm"
+                        />
+                    </div>
+                    <Select name="users_role_filter" value={roleFilter} onValueChange={setRoleFilter}>
+                        <SelectTrigger
+                            id="users-role-filter"
+                            aria-label="Filter users by role"
+                            className="h-9 w-full sm:w-[190px] text-xs"
+                        >
+                            <SelectValue placeholder="All Roles" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Roles</SelectItem>
+                            {ALL_ROLES.map((r) => (
+                                <SelectItem key={r} value={r}>
+                                    {ROLE_LABELS_EN[r]}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {(searchQuery || roleFilter !== "all") && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-9 text-xs self-start sm:self-auto"
+                            onClick={() => {
+                                setSearchQuery("");
+                                setRoleFilter("all");
+                            }}
+                        >
+                            Reset
+                        </Button>
+                    )}
+                </div>
+            )}
 
             {/* Users Table */}
             {loading ? (
@@ -258,14 +330,31 @@ export default function UsersPage() {
                 <div className="bg-card rounded-[var(--r-lg)] border border-border flex flex-col items-center justify-center py-20 gap-3 px-4 text-center">
                     <AlertTriangle size={36} strokeWidth={1.5} className="text-destructive" />
                     <p className="text-sm font-medium text-foreground">{loadError}</p>
-                    <Button variant="outline" size="sm" onClick={() => void fetchUsers()}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void fetchUsers()}>
                         Retry
                     </Button>
                 </div>
             ) : users.length === 0 ? (
                 <div className="bg-card rounded-[var(--r-lg)] border border-border flex flex-col items-center justify-center py-20 gap-3">
-                    <Users size={40} strokeWidth={1.5} className="text-muted-foreground/40" />
+                    <Users size={40} strokeWidth={1.5} className="text-text-muted" />
                     <p className="text-sm text-muted-foreground">No users found</p>
+                </div>
+            ) : filteredUsers.length === 0 ? (
+                <div className="bg-card rounded-[var(--r-lg)] border border-border flex flex-col items-center justify-center py-16 gap-3 px-4 text-center">
+                    <Users size={36} strokeWidth={1.5} className="text-text-muted" />
+                    <p className="text-sm font-medium text-foreground">No matching users</p>
+                    <p className="text-xs text-muted-foreground">Try adjusting your search query or role filter.</p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            setSearchQuery("");
+                            setRoleFilter("all");
+                        }}
+                    >
+                        Reset Filters
+                    </Button>
                 </div>
             ) : (
                 <Table>
@@ -279,7 +368,7 @@ export default function UsersPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {users.map(user => (
+                        {filteredUsers.map(user => (
                             <TableRow key={user.id} className="group">
                                 <TableCell>
                                     <div className="flex items-center gap-3">
@@ -322,12 +411,13 @@ export default function UsersPage() {
                                             ))}
                                         </div>
                                     ) : (
-                                        <span className="text-xs text-muted-foreground/50">—</span>
+                                        <span className="text-xs text-text-muted">—</span>
                                     )}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex items-center justify-end gap-1">
                                         <Button
+                                            type="button"
                                             variant="ghost"
                                             size="icon-xs"
                                             onClick={() => openEdit(user)}
@@ -338,6 +428,7 @@ export default function UsersPage() {
                                         </Button>
                                         {user.role !== "super_admin" && (
                                             <Button
+                                                type="button"
                                                 variant="ghost"
                                                 size="icon-xs"
                                                 className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
@@ -416,7 +507,7 @@ export default function UsersPage() {
 
                         {createRole === "class_teacher" && (
                             <div className="space-y-2">
-                                <Label>Class Assignments</Label>
+                                <p className="text-sm font-medium leading-none">Class Assignments</p>
                                 <p className="text-xs text-muted-foreground">Select which class/section this teacher manages</p>
                                 <div className="max-h-[200px] overflow-y-auto border border-border rounded-lg p-2 space-y-1">
                                     {classSections.length === 0 ? (
@@ -472,7 +563,7 @@ export default function UsersPage() {
                     <form onSubmit={handleUpdateUser} className="space-y-4 mt-2">
                         <div className="space-y-2">
                             <Label htmlFor="edit-name">Full Name</Label>
-                            <Input id="edit-name" value={editFullName} onChange={(e) => setEditFullName(e.target.value)}
+                            <Input id="edit-name" name="edit-user-name" value={editFullName} onChange={(e) => setEditFullName(e.target.value)}
  className="h-10"
  />
                         </div>
@@ -498,7 +589,7 @@ export default function UsersPage() {
 
                         {editRole === "class_teacher" && (
                             <div className="space-y-2">
-                                <Label>Class Assignments</Label>
+                                <p className="text-sm font-medium leading-none">Class Assignments</p>
                                 <div className="max-h-[200px] overflow-y-auto border border-border rounded-lg p-2 space-y-1">
                                     {classSections.map(cs => {
                                         const selected = editAssignments.some(a => a.class_id === cs.class_id && a.section_id === cs.section_id);
@@ -553,7 +644,7 @@ export default function UsersPage() {
                         <Button type="button" variant="outline" onClick={() => setShowDeleteDialog(false)}>
                             Cancel
                         </Button>
-                        <Button variant="destructive" onClick={() => void handleDeleteUser()}
+                        <Button type="button" variant="destructive" onClick={() => void handleDeleteUser()}
  disabled={actionLoading}
  className="gap-2"
  >

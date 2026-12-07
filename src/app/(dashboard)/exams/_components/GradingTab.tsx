@@ -294,7 +294,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                     {/* Search */}
                     <div className="relative w-full sm:w-48">
                         <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                        <Input type="search" aria-label="Filter grades" placeholder="Filter grade..." className="pl-8 h-10 sm:h-9 text-xs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                        <Input id="grading-rules-search" name="grading_search" type="search" aria-label="Filter grades" placeholder="Filter grade..." className="pl-8 h-10 sm:h-9 text-xs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
                         />
                     </div>
                 </div>
@@ -315,7 +315,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
             {dedupedGradingRules.length === 0 && !loading ? (
                 <Card className="bg-transparent rounded-lg border-2 border-dashed border-border shadow-none">
                     <CardContent className="flex flex-col items-center justify-center py-12 text-center space-y-3">
-                        <Medal size={32} strokeWidth={1.2} className="text-muted-foreground/40" />
+                        <Medal size={32} strokeWidth={1.2} className="text-text-muted" />
                         <h3 className="font-semibold text-base text-foreground">No grading rules defined</h3>
                         <p className="text-xs text-muted-foreground max-w-sm">
                             Click &quot;Reset Defaults&quot; to load standard Bangladesh NCTB grading scales or &quot;Add Rule&quot; to create custom ranges.
@@ -397,22 +397,24 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                                                                 <TableCell className="text-right">
                                                                     <div className="flex justify-end gap-1">
                                                                         <Button
+                                                                            type="button"
                                                                             variant="ghost"
                                                                             size="icon"
                                                                             className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground"
                                                                             onClick={() => openEdit(rule)}
                                                                             title="Edit grading rule"
-                                                                            aria-label={`Edit grade ${rule.grade}`}
+                                                                            aria-label={`Edit grade ${rule.grade} (${rule.marks_category} marks scale)`}
                                                                         >
                                                                             <Pencil size={13} />
                                                                         </Button>
                                                                         <Button
+                                                                            type="button"
                                                                             variant="ghost"
                                                                             size="icon"
                                                                             className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
                                                                             onClick={() => handleDelete(rule)}
                                                                             title="Delete grading rule"
-                                                                            aria-label={`Delete grade ${rule.grade}`}
+                                                                            aria-label={`Delete grade ${rule.grade} (${rule.marks_category} marks scale)`}
                                                                         >
                                                                             <Trash size={13} />
                                                                         </Button>
@@ -480,7 +482,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label htmlFor="grading-min-marks" className="text-xs font-semibold">Min Marks</Label>
-                                <Input id="grading-min-marks" type="number" min={0} max={form.marks_category} value={form.min_marks} onChange={(e) => {
+                                <Input id="grading-min-marks" name="min_marks" type="number" min={0} max={form.marks_category} value={form.min_marks} onChange={(e) => {
                                     setForm({ ...form, min_marks: parseFloat(e.target.value) || 0 });
                                     if (formError) setFormError("");
                                 }}
@@ -489,7 +491,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="grading-max-marks" className="text-xs font-semibold">Max Marks</Label>
-                                <Input id="grading-max-marks" type="number" min={0} max={form.marks_category} value={form.max_marks} onChange={(e) => {
+                                <Input id="grading-max-marks" name="max_marks" type="number" min={0} max={form.marks_category} value={form.max_marks} onChange={(e) => {
                                     setForm({ ...form, max_marks: parseFloat(e.target.value) || 0 });
                                     if (formError) setFormError("");
                                 }}
@@ -501,7 +503,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label htmlFor="grading-letter-grade" className="text-xs font-semibold">Letter Grade</Label>
-                                <Input id="grading-letter-grade" placeholder="A+, A, A-, B, C, D, F" value={form.grade} onChange={(e) => {
+                                <Input id="grading-letter-grade" name="grade" placeholder="A+, A, A-, B, C, D, F" value={form.grade} onChange={(e) => {
                                     setForm({ ...form, grade: e.target.value.toUpperCase() });
                                     if (formError) setFormError("");
                                 }}
@@ -510,7 +512,7 @@ export function GradingTab({ gradingRules, loading, supabase, onRefresh }: Gradi
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="grading-grade-point" className="text-xs font-semibold">Grade Point (0.0 - 5.0)</Label>
-                                <Input id="grading-grade-point" type="number" step="0.01" min={0} max={5.0} value={form.grade_point} onChange={(e) => {
+                                <Input id="grading-grade-point" name="grade_point" type="number" step="0.01" min={0} max={5.0} value={form.grade_point} onChange={(e) => {
                                     setForm({ ...form, grade_point: parseFloat(e.target.value) || 0 });
                                     if (formError) setFormError("");
                                 }}

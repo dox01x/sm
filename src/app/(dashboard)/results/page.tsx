@@ -61,6 +61,19 @@ import { SEMESTER_WEIGHTS, ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defa
 const FINAL_RESULT_ID = "__final_result__";
 const STUDENT_CHUNK_SIZE = 200;
 
+function getActiveSubjectsForExam(
+    classSubjects: Subject[],
+    examId: string,
+    configs: ExamSubjectConfig[]
+): Subject[] {
+    if (!examId) return classSubjects;
+    const configsForExam = configs.filter((c) => c.exam_id === examId);
+    if (configsForExam.length === 0) return classSubjects;
+    const configuredIds = new Set(configsForExam.map((c) => c.subject_id));
+    const matched = classSubjects.filter((s) => configuredIds.has(s.id));
+    return matched.length > 0 ? matched : classSubjects;
+}
+
 export default function ResultsPage() {
     const [classes, setClasses] = useState<Class[]>([]);
     const [sections, setSections] = useState<Section[]>([]);
@@ -151,10 +164,13 @@ export default function ResultsPage() {
             }
             setExamSubjectConfigs(cfgData);
 
+            const firstPopulatedClass =
+                filteredClasses.find((c) => (classCountMap.get(c.id) ?? 0) > 0) ??
+                filteredClasses[0];
             const targetClassId =
                 deepLinkRef.current.classId && filteredClasses.some((c) => c.id === deepLinkRef.current.classId)
                     ? deepLinkRef.current.classId
-                    : (filteredClasses[0]?.id ?? "");
+                    : (firstPopulatedClass?.id ?? "");
             deepLinkRef.current.classId = null;
             if (targetClassId) {
                 setSelectedClass((prev) => prev || targetClassId);
@@ -224,9 +240,10 @@ export default function ResultsPage() {
 
     // ── Check if Board Standard evaluation is active for exam & class ──
     const isBoardStandardForExam = useCallback(
-        (targetExamId: string): boolean => {
+        (targetExamId: string, classIdOverride?: string): boolean => {
             if (!schoolInfo || schoolInfo.board_evaluation_mode !== "board_standard") return false;
-            const currentCls = classes.find((c) => c.id === selectedClass);
+            const resolvedClassId = classIdOverride || selectedClass;
+            const currentCls = classes.find((c) => c.id === resolvedClassId);
             if (!currentCls) return false;
 
             const classMatches = isBoardEvaluationClass(
@@ -305,10 +322,12 @@ export default function ResultsPage() {
             students: Student[],
             subjects: Subject[],
             academicYearOverride?: string | null,
-            prefetchedMarksByExam?: Map<string, Mark[]>
+            prefetchedMarksByExam?: Map<string, Mark[]>,
+            classIdOverride?: string
         ): Promise<StudentRankedResult[]> => {
             const exam = exams.find((e) => e.id === examId);
             if (!exam) return [];
+            const activeExamSubjects = getActiveSubjectsForExam(subjects, examId, examSubjectConfigs);
             const yearFilter =
                 academicYearOverride !== undefined ? academicYearOverride : selectedAcademicYear;
             const studentIds = students.map((s) => s.id);
@@ -350,7 +369,7 @@ export default function ResultsPage() {
 
             return students.map((student) => {
                 const studentGroup = student.group_name || "None";
-                const applicableSubjects = subjects.filter(
+                const applicableSubjects = activeExamSubjects.filter(
                     (s) => !s.group_name || s.group_name === "Common" || s.group_name === studentGroup
                 );
 
@@ -403,11 +422,12 @@ export default function ResultsPage() {
 
                     wO = Math.round(wO * 100 + 0.0001) / 100;
                     const gradeInfo = calculateSubjectGrade(wO, wF, gradingRules);
+                    const passedSubject = gradeInfo.isPass && wO >= effectiveConfig.passMarks;
                     return {
                         subject,
                         mark,
-                        grade: gradeInfo.grade,
-                        gradePoint: gradeInfo.gradePoint,
+                        grade: passedSubject ? gradeInfo.grade : "F",
+                        gradePoint: passedSubject ? gradeInfo.gradePoint : 0,
                         effectiveFullMarks: wF,
                         weightedObtained: wO,
                         weightedFull: wF,
@@ -416,14 +436,26 @@ export default function ResultsPage() {
                     };
                 });
 
-                if (isBoardStandardForExam(examId)) {
+                const effectiveApplicableSubjects = applicableSubjects.map((subj, idx) => ({
+                    ...subj,
+                    full_marks: subjectResults[idx]?.weightedFull ?? subj.full_marks,
+                }));
+
+                const resolvedClassId = classIdOverride || student.class_id || selectedClass;
+                if (isBoardStandardForExam(examId, resolvedClassId)) {
                     const pairs = (schoolInfo?.board_subject_pairs as SubjectPairConfig[]) || DEFAULT_BOARD_SUBJECT_PAIRS;
-                    return calculateBoardStandardSemesterSummary(student, subjectResults, applicableSubjects, pairs, gradingRules);
+                    return calculateBoardStandardSemesterSummary(
+                        student,
+                        subjectResults,
+                        effectiveApplicableSubjects,
+                        pairs,
+                        gradingRules
+                    );
                 }
-                return calculateStudentSemesterSummary(student, subjectResults, applicableSubjects);
+                return calculateStudentSemesterSummary(student, subjectResults, effectiveApplicableSubjects);
             });
         },
-        [exams, fetchMarksForExams, examConfigMap, selectedAcademicYear, gradingRules, isBoardStandardForExam, schoolInfo]
+        [exams, examSubjectConfigs, fetchMarksForExams, examConfigMap, selectedAcademicYear, gradingRules, isBoardStandardForExam, schoolInfo, selectedClass]
     );
 
     // ── Generate Final (Annual) Result ──
@@ -433,7 +465,8 @@ export default function ResultsPage() {
             subjects: Subject[],
             academicYearOverride?: string | null,
             persistAcademicYear?: string,
-            prefetchedMarksByExam?: Map<string, Mark[]>
+            prefetchedMarksByExam?: Map<string, Mark[]>,
+            classIdOverride?: string
         ): Promise<StudentRankedResult[]> => {
             const semExams = exams.filter((e) => e.exam_type === "semester");
             if (semExams.length === 0) {
@@ -458,7 +491,7 @@ export default function ResultsPage() {
 
             const semResultsArr = await Promise.all(
                 semExams.map((sem) =>
-                    generateSemesterResult(sem.id, students, subjects, academicYearOverride, marksMap)
+                    generateSemesterResult(sem.id, students, subjects, academicYearOverride, marksMap, classIdOverride)
                 )
             );
 
@@ -486,7 +519,7 @@ export default function ResultsPage() {
                         total_marks: r.totalMarks,
                         total_full_marks: r.totalFullMarks,
                         percentage: r.percentage,
-                        gpa: r.gpa,
+                        gpa: r.displayGpa,
                         grade: r.grade,
                     }));
                     return supabase.from("results").upsert(upserts, { onConflict: "student_id,exam_id,academic_year" });
@@ -639,7 +672,9 @@ export default function ResultsPage() {
                 setProcessing(false);
                 return;
             }
-            setCurrentClassSubjects(subjects || []);
+            setCurrentClassSubjects(
+                isFinal ? subjects || [] : getActiveSubjectsForExam(subjects || [], selectedExam, examSubjectConfigs)
+            );
 
             // Single-pass batch fetch: marks + attendance tie-breaker in parallel (no duplicate marks round-trips)
             const studentIds = studentsToUse.map((s) => s.id);
@@ -761,7 +796,8 @@ export default function ResultsPage() {
                     subjects || [],
                     yearFilterForCompute,
                     activeAcademicYear,
-                    prefetchedMarksByExam
+                    prefetchedMarksByExam,
+                    selectedClass
                 );
                 studentResults.forEach((r) => {
                     r.attendanceCount = attendanceMap[r.student.id] || 0;
@@ -776,7 +812,7 @@ export default function ResultsPage() {
                     total_marks: r.totalMarks,
                     total_full_marks: r.totalFullMarks,
                     percentage: r.percentage,
-                    gpa: r.gpa,
+                    gpa: r.displayGpa,
                     grade: r.grade,
                     position: r.position ?? null,
                 }));
@@ -801,7 +837,7 @@ export default function ResultsPage() {
                             marks_obtained: b.totalMarks,
                             full_marks: b.totalFullMarks,
                             percentage: b.percentage,
-                            gpa: b.gpa,
+                            gpa: b.displayGpa,
                             grade: b.grade,
                         }));
                     });
@@ -821,7 +857,8 @@ export default function ResultsPage() {
                     studentsToUse,
                     subjects || [],
                     yearFilterForCompute,
-                    prefetchedMarksByExam
+                    prefetchedMarksByExam,
+                    selectedClass
                 );
                 const upserts = studentResults.map((r) => ({
                     student_id: r.student.id,
@@ -830,7 +867,7 @@ export default function ResultsPage() {
                     total_marks: r.totalMarks,
                     total_full_marks: r.totalFullMarks,
                     percentage: r.percentage,
-                    gpa: r.gpa,
+                    gpa: r.displayGpa,
                     grade: r.grade,
                 }));
                 const { error: upsertErr } = await supabase
@@ -922,7 +959,7 @@ export default function ResultsPage() {
 
                 if (isFinal) {
                     const ranked = sortAndRankStudentResults(
-                        await generateFinalResult(studentsList, subjectsList, yearFilter, activeAcademicYear),
+                        await generateFinalResult(studentsList, subjectsList, yearFilter, activeAcademicYear, undefined, cls.id),
                         true
                     );
                     if (ranked.length > 0) {
@@ -934,7 +971,7 @@ export default function ResultsPage() {
                                 total_marks: r.totalMarks,
                                 total_full_marks: r.totalFullMarks,
                                 percentage: r.percentage,
-                                gpa: r.gpa,
+                                gpa: r.displayGpa,
                                 grade: r.grade,
                                 position: r.position ?? null,
                             })),
@@ -945,7 +982,7 @@ export default function ResultsPage() {
                         computedStudents += ranked.length;
                     }
                 } else {
-                    const computed = await generateSemesterResult(selectedExam, studentsList, subjectsList, yearFilter);
+                    const computed = await generateSemesterResult(selectedExam, studentsList, subjectsList, yearFilter, undefined, cls.id);
                     if (computed.length > 0) {
                         const { error: batchResErr } = await supabase.from("results").upsert(
                             computed.map((r) => ({
@@ -955,7 +992,7 @@ export default function ResultsPage() {
                                 total_marks: r.totalMarks,
                                 total_full_marks: r.totalFullMarks,
                                 percentage: r.percentage,
-                                gpa: r.gpa,
+                                gpa: r.displayGpa,
                                 grade: r.grade,
                             })),
                             { onConflict: "student_id,exam_id,academic_year" }
@@ -1329,7 +1366,7 @@ export default function ResultsPage() {
                 <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs animate-in fade-in-50 duration-150">
                     <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <div>
-                        <span className="font-bold mr-1">Board Standard Active (Dakhil):</span>
+                        <span className="font-bold">Board Standard Active (Dakhil):</span>{" "}
                         <span>
                             Paired subjects are evaluated jointly (Full 200 / Pass 66). Divisor reflects combined courses.
                         </span>
@@ -1340,9 +1377,9 @@ export default function ResultsPage() {
             <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="space-y-1.5">
-                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
+                        <Label htmlFor="results-filter-class" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
                         <Select value={selectedClass} onValueChange={(v) => { setSelectedClass(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
-                            <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-class" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Class" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1354,9 +1391,9 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Section</Label>
+                        <Label htmlFor="results-filter-section" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Section</Label>
                         <Select value={selectedSection} onValueChange={(v) => { setSelectedSection(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
-                            <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-section" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="All Sections" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1369,9 +1406,9 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
+                        <Label htmlFor="results-filter-exam" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
                         <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setResolvedAcademicYear(""); setGenerated(false); setEmptyReason(null); setResults([]); }}>
-                            <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-exam" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Exam" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1386,9 +1423,9 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session</Label>
+                        <Label htmlFor="results-filter-session" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session</Label>
                         <Select value={selectedAcademicYear} onValueChange={(v) => { setSelectedAcademicYear(v); setResolvedAcademicYear(""); setGenerated(false); setEmptyReason(null); setResults([]); }}>
-                            <SelectTrigger className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-session" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Session" />
                             </SelectTrigger>
                             <SelectContent>

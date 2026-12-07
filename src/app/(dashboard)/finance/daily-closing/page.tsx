@@ -12,9 +12,10 @@ import { toast } from "sonner";
 import { formatTaka, formatCurrency } from '@/lib/finance-utils';
 import { formatDhakaDate, getDhakaDateString } from '@/lib/date-utils';
 import { generateDailyClosingHtml } from '@/lib/finance-receipt-template';
-import { Loader2, RefreshCw, Printer, Banknote, CreditCard, Smartphone, Receipt, TrendingDown, Users, CalendarDays, Sun } from "lucide-react";
+import { Loader2, RefreshCw, Printer, Banknote, CreditCard, Smartphone, Receipt, TrendingDown, Users, CalendarDays, Sun, Lock, Unlock } from "lucide-react";
 import { createClient } from '@/lib/supabase/client';
 import { PageHeader } from "@/components/layout/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface MethodBreakdownBucket {
   income?: number;
@@ -75,7 +76,79 @@ interface SchoolHeaderInfo {
   principal_name?: string;
 }
 
+interface DailyClosingSignoff {
+  signedAt: string;
+  physicalCash: number;
+  variance: number;
+  systemNetCash: number;
+}
+
 const BDT_DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1] as const;
+
+function loadDenomCountsForDate(targetDate: string): Record<number, number> {
+  if (typeof window === 'undefined' || !targetDate) return {};
+  try {
+    const raw = window.sessionStorage.getItem(`daily-closing:${targetDate}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const next: Record<number, number> = {};
+    for (const noteVal of BDT_DENOMINATIONS) {
+      const val = Number(parsed[String(noteVal)] ?? 0);
+      if (Number.isFinite(val) && val > 0) {
+        next[noteVal] = Math.floor(val);
+      }
+    }
+    return next;
+  } catch {
+    return {};
+  }
+}
+
+function saveDenomCountsForDate(targetDate: string, counts: Record<number, number>): void {
+  if (typeof window === 'undefined' || !targetDate) return;
+  try {
+    const hasAny = Object.values(counts).some((v) => Number(v) > 0);
+    if (!hasAny) {
+      window.sessionStorage.removeItem(`daily-closing:${targetDate}`);
+    } else {
+      window.sessionStorage.setItem(`daily-closing:${targetDate}`, JSON.stringify(counts));
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function loadSignoffForDate(targetDate: string): DailyClosingSignoff | null {
+  if (typeof window === 'undefined' || !targetDate) return null;
+  try {
+    const raw = window.localStorage.getItem(`daily-closing-signoff:${targetDate}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DailyClosingSignoff>;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.signedAt !== 'string') return null;
+    return {
+      signedAt: parsed.signedAt,
+      physicalCash: Number(parsed.physicalCash) || 0,
+      variance: Number(parsed.variance) || 0,
+      systemNetCash: Number(parsed.systemNetCash) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveSignoffForDate(targetDate: string, record: DailyClosingSignoff | null): void {
+  if (typeof window === 'undefined' || !targetDate) return;
+  try {
+    if (!record) {
+      window.localStorage.removeItem(`daily-closing-signoff:${targetDate}`);
+    } else {
+      window.localStorage.setItem(`daily-closing-signoff:${targetDate}`, JSON.stringify(record));
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
 
 export default function DailyClosingPage() {
   const [date, setDate] = useState(() => getDhakaDateString());
@@ -84,8 +157,49 @@ export default function DailyClosingPage() {
   const [data, setData] = useState<DailyClosingData | null>(null);
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
   const [denomCounts, setDenomCounts] = useState<Record<number, number>>({});
+  const [signoff, setSignoff] = useState<DailyClosingSignoff | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
+  const todayStr = getDhakaDateString();
+
+  // Synchronize persisted denomination counts and signoff status whenever active date changes
+  useEffect(() => {
+    setDenomCounts(loadDenomCountsForDate(date));
+    setSignoff(loadSignoffForDate(date));
+  }, [date]);
+
+  const updateDenomCount = (noteVal: number, parsed: number) => {
+    if (signoff) return;
+    setDenomCounts((prev) => {
+      const next = { ...prev, [noteVal]: parsed };
+      saveDenomCountsForDate(date, next);
+      return next;
+    });
+  };
+
+  const clearDenomCounts = () => {
+    if (signoff) return;
+    setDenomCounts({});
+    saveDenomCountsForDate(date, {});
+  };
+
+  const handleSignOff = (physicalCash: number, systemNetCash: number, variance: number) => {
+    const record: DailyClosingSignoff = {
+      signedAt: new Date().toISOString(),
+      physicalCash,
+      variance,
+      systemNetCash,
+    };
+    saveSignoffForDate(date, record);
+    setSignoff(record);
+    toast.success("Daily cash closing signed off and locked.");
+  };
+
+  const handleUnlockSignOff = () => {
+    saveSignoffForDate(date, null);
+    setSignoff(null);
+    toast.info("Daily closing unlocked for editing.");
+  };
 
   const loadData = useCallback(async (targetDate: string) => {
     if (!targetDate) {
@@ -228,13 +342,18 @@ export default function DailyClosingPage() {
       <Card className="bg-card rounded-lg border border-border shadow-none">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:max-w-xs">
-            <Label className="text-xs font-semibold text-muted-foreground px-0.5">Select Date</Label>
+            <Label htmlFor="daily-closing-date" className="text-xs font-semibold text-muted-foreground px-0.5">Select Date</Label>
             <Input
+              id="daily-closing-date"
+              name="daily_closing_date"
+              aria-label="Select closing date"
               type="date"
               value={date}
               onChange={(e) => {
                 const nextDate = e.target.value;
                 setDate(nextDate);
+                setDenomCounts(loadDenomCountsForDate(nextDate));
+                setSignoff(loadSignoffForDate(nextDate));
                 if (nextDate && /^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
                   void loadData(nextDate);
                 }
@@ -265,7 +384,48 @@ export default function DailyClosingPage() {
       </Card>
 
       {loading && (
-        <div className="flex justify-center py-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
+        <div className="space-y-6" aria-busy="true">
+          <div className="flex justify-center">
+            <Skeleton className="h-7 w-56 rounded-full" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Card key={i} className="bg-card rounded-lg p-5 border border-border shadow-none">
+                <CardContent className="p-0 space-y-3">
+                  <Skeleton className="h-10 w-10 rounded-md" />
+                  <Skeleton className="h-7 w-32" />
+                  <Skeleton className="h-3.5 w-24" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <Card className="bg-card rounded-lg border border-border shadow-none">
+            <CardHeader className="pb-3 border-b border-border">
+              <Skeleton className="h-4 w-48" />
+            </CardHeader>
+            <CardContent className="pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-16 w-full rounded-lg" />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-card rounded-lg border border-border shadow-none">
+            <CardHeader className="pb-3 border-b border-border">
+              <Skeleton className="h-4 w-64" />
+            </CardHeader>
+            <CardContent className="pt-4 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {Array.from({ length: 10 }).map((_, i) => (
+                  <Skeleton key={i} className="h-11 w-full rounded-lg" />
+                ))}
+              </div>
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </CardContent>
+          </Card>
+          <span className="sr-only">Loading daily cash closing statement…</span>
+        </div>
       )}
 
       {!loading && loadError && (
@@ -294,11 +454,16 @@ export default function DailyClosingPage() {
       {!loading && data && (
         <div className="space-y-6">
           {/* Date Header */}
-          <div className="text-center">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <Badge variant="outline" className="px-3 py-1.5 text-xs font-semibold border-border text-muted-foreground shadow-none">
-              <CalendarDays size={14} strokeWidth={2} className="mr-1.5 text-muted-foreground/60" />
+              <CalendarDays size={14} strokeWidth={2} className="mr-1.5 text-text-muted" />
               {formatDhakaDate(data.date, { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
             </Badge>
+            {signoff && (
+              <Badge variant="success" dot className="px-3 py-1.5 text-xs font-semibold">
+                Signed Off · {formatDhakaDate(signoff.signedAt, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </Badge>
+            )}
           </div>
 
           {/* Summary Cards */}
@@ -312,7 +477,9 @@ export default function DailyClosingPage() {
                 </div>
                 <div className="kpi-value text-2xl font-bold tracking-tight text-foreground tabular-nums">{formatCurrency(data.tuition_collected)}</div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Total Collection</p>
-                <p className="text-xs text-muted-foreground/70 mt-0.5">{data.tuition_count} {data.tuition_count === 1 ? "receipt" : "receipts"} today</p>
+                <p className="text-xs text-text-muted mt-0.5">
+                  {data.tuition_count} {data.tuition_count === 1 ? "receipt" : "receipts"} {data.date === todayStr ? "today" : "on this date"}
+                </p>
               </CardContent>
             </Card>
 
@@ -351,7 +518,7 @@ export default function DailyClosingPage() {
                   {formatCurrency(data.net_cash_in_hand)}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Net Cash In Hand</p>
-                <p className="text-xs text-muted-foreground/70 mt-0.5">Cash payments only</p>
+                <p className="text-xs text-text-muted mt-0.5">Cash payments only</p>
               </CardContent>
             </Card>
           </div>
@@ -406,37 +573,75 @@ export default function DailyClosingPage() {
             return (
               <Card className="bg-card rounded-lg border border-border shadow-none">
                 <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between gap-2 flex-wrap">
-                  <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Banknote size={15} className="text-primary" /> Cash Drawer Denomination Counter (BDT)
-                  </CardTitle>
-                  {hasCount && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => setDenomCounts({})}
-                      className="text-xs h-7"
-                    >
-                      Clear Counter
-                    </Button>
-                  )}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <Banknote size={15} className="text-primary" /> Cash Drawer Denomination Counter (BDT)
+                    </CardTitle>
+                    {signoff && (
+                      <Badge variant="success" dot className="text-[11px]">
+                        Locked · {formatDhakaDate(signoff.signedAt, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!signoff && hasCount && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={clearDenomCounts}
+                        className="text-xs h-7"
+                      >
+                        Clear Counter
+                      </Button>
+                    )}
+                    {signoff ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleUnlockSignOff}
+                        className="h-8 text-xs gap-1.5"
+                      >
+                        <Unlock size={13} strokeWidth={2} />
+                        Unlock
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="sm"
+                        onClick={() => handleSignOff(countedTotal, expectedCash, variance)}
+                        className="h-8 text-xs gap-1.5"
+                      >
+                        <Lock size={13} strokeWidth={2} />
+                        Sign Off &amp; Lock Closing
+                      </Button>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                     {BDT_DENOMINATIONS.map((noteVal) => {
                       const qty = denomCounts[noteVal] || 0;
+                      const inputId = `denom-${noteVal}`;
                       return (
                         <div key={noteVal} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-2.5 py-2">
-                          <span className="font-mono text-xs font-bold text-foreground whitespace-nowrap">BDT {noteVal}</span>
+                          <label htmlFor={inputId} className="font-mono text-xs font-bold text-foreground whitespace-nowrap">
+                            BDT {noteVal}
+                          </label>
                           <Input
+                            id={inputId}
+                            name={`denom_${noteVal}`}
                             type="number"
                             min={0}
+                            disabled={Boolean(signoff)}
                             aria-label={`BDT ${noteVal} note count`}
                             value={qty || ""}
                             placeholder="0"
                             onChange={(e) => {
                               const parsed = Math.max(0, parseInt(e.target.value || "0", 10) || 0);
-                              setDenomCounts((prev) => ({ ...prev, [noteVal]: parsed }));
+                              updateDenomCount(noteVal, parsed);
                             }}
                             className="h-7 w-16 text-right font-mono text-xs px-1.5"
                           />
@@ -508,7 +713,7 @@ export default function DailyClosingPage() {
                     <TableBody>
                       {data.tuition_payments.map((p, i) => (
                         <TableRow key={p.receipt || i} className="border-border">
-                          <TableCell className="text-xs font-medium text-muted-foreground/70">{i + 1}</TableCell>
+                          <TableCell className="text-xs font-medium text-text-muted">{i + 1}</TableCell>
                           <TableCell className="text-xs font-semibold text-foreground">{p.student}</TableCell>
                           <TableCell><Badge variant="outline" className="text-[10px] font-medium border-border text-muted-foreground uppercase tracking-wider shadow-none px-1.5 py-0">{p.class}</Badge></TableCell>
                           <TableCell className="font-mono text-xs font-medium text-muted-foreground">{p.receipt}</TableCell>
@@ -562,7 +767,7 @@ export default function DailyClosingPage() {
                     <TableBody>
                       {data.expenses.map((e, i) => (
                         <TableRow key={i} className="border-border">
-                          <TableCell className="text-xs font-medium text-muted-foreground/70">{i + 1}</TableCell>
+                          <TableCell className="text-xs font-medium text-text-muted">{i + 1}</TableCell>
                           <TableCell><Badge variant="outline" className="text-[10px] font-medium border-border text-muted-foreground uppercase tracking-wider shadow-none px-1.5 py-0">{e.category.replace('_', ' ')}</Badge></TableCell>
                           <TableCell className="text-xs font-medium text-muted-foreground">{e.description}</TableCell>
                           <TableCell className="text-right font-mono font-semibold text-destructive tabular-nums">-{formatTaka(Number(e.amount))}</TableCell>
@@ -610,7 +815,7 @@ export default function DailyClosingPage() {
                     <TableBody>
                       {data.salary_payments.map((s, i) => (
                         <TableRow key={s.slip || i} className="border-border">
-                          <TableCell className="text-xs font-medium text-muted-foreground/70">{i + 1}</TableCell>
+                          <TableCell className="text-xs font-medium text-text-muted">{i + 1}</TableCell>
                           <TableCell className="text-xs font-semibold text-foreground">{s.staff}</TableCell>
                           <TableCell className="font-mono text-xs font-medium text-muted-foreground">{s.slip}</TableCell>
                           <TableCell className="text-right font-mono font-semibold text-foreground tabular-nums">{formatTaka(Number(s.amount))}</TableCell>

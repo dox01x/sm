@@ -553,4 +553,56 @@ export function sanitizeLogoUrl(raw: string | null | undefined): string | null {
   return null;
 }
 
+const PRESERVED_ACRONYMS = new Set([
+  "KG",
+  "SSC",
+  "HSC",
+  "DPE",
+  "EIIN",
+  "BMM",
+  "BDT",
+  "ERP",
+  "ICT",
+  "II",
+  "III",
+  "IV",
+]);
+
+const LOWERCASE_CONNECTORS = new Set(["of", "and", "the", "for", "in", "at", "to"]);
+
+/**
+ * Formats an institution name for dignified UI display.
+ * When database settings store an institution name in ALL CAPS (e.g. "BASURHAT MODEL MADRASAH"),
+ * converts it to clean Title Case ("Basurhat Model Madrasah") while preserving mixed-case inputs
+ * and recognized short acronyms.
+ */
+export function formatInstitutionName(
+  raw: string | null | undefined,
+  fallback = "Basurhat Model Madrasah"
+): string {
+  const trimmed = (raw ?? "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return fallback;
+
+  const hasLowercase = /[a-z]/.test(trimmed);
+  const hasUppercase = /[A-Z]/.test(trimmed);
+  if (hasLowercase || !hasUppercase || trimmed.length <= 5) {
+    return trimmed;
+  }
+
+  return trimmed
+    .split(" ")
+    .map((word, index) => {
+      const bare = word.replace(/[^A-Za-z0-9]/g, "");
+      if (PRESERVED_ACRONYMS.has(bare.toUpperCase())) {
+        return word.toUpperCase();
+      }
+      const lower = word.toLowerCase();
+      if (index > 0 && LOWERCASE_CONNECTORS.has(lower)) {
+        return lower;
+      }
+      return lower.replace(/(^|[-/(])([a-z])/g, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+    })
+    .join(" ");
+}
+
 

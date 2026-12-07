@@ -95,31 +95,31 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
   return (
     <div className="space-y-6">
       {/* 4-Tier Risk Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <button
           type="button"
           aria-pressed={riskTierFilter === "HIGH"}
           onClick={() => setRiskTierFilter(riskTierFilter === "HIGH" ? "all" : "HIGH")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            riskTierFilter === "HIGH" ? "ring-2 ring-rose-500 bg-rose-50/20 dark:bg-rose-950/20" : "hover:border-rose-300"
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            riskTierFilter === "HIGH"
+              ? "border-[var(--danger-border)] bg-[var(--danger-bg)]"
+              : "border-border hover:border-border-strong hover:bg-surface-hover/50"
           }`}
         >
           <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-[var(--danger-text)]">
                 High Risk (Tier 1)
               </span>
-              <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                <AlertCircle className="w-4 h-4" />
-              </div>
+              <AlertCircle className="size-4 text-[var(--danger-text)] shrink-0" aria-hidden="true" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+              <span className="kpi-value text-2xl font-semibold font-mono text-[var(--danger-text)]">
                 {radar.highRiskCount}
               </span>
-              <span className="text-xs text-muted-foreground">Students</span>
+              <span className="text-xs text-text-muted">Students</span>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
+            <p className="text-[12px] text-text-muted mt-1">
               Failed in 2+ subjects or GPA &lt; 2.00
             </p>
           </div>
@@ -129,26 +129,26 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           type="button"
           aria-pressed={riskTierFilter === "MODERATE"}
           onClick={() => setRiskTierFilter(riskTierFilter === "MODERATE" ? "all" : "MODERATE")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            riskTierFilter === "MODERATE" ? "ring-2 ring-amber-500 bg-amber-50/20 dark:bg-amber-950/20" : "hover:border-amber-300"
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            riskTierFilter === "MODERATE"
+              ? "border-[var(--warning-border)] bg-[var(--warning-bg)]"
+              : "border-border hover:border-border-strong hover:bg-surface-hover/50"
           }`}
         >
           <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-[var(--warning-text)]">
                 Moderate Risk (Tier 2)
               </span>
-              <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <AlertTriangle className="w-4 h-4" />
-              </div>
+              <AlertTriangle className="size-4 text-[var(--warning-text)] shrink-0" aria-hidden="true" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+              <span className="kpi-value text-2xl font-semibold font-mono text-[var(--warning-text)]">
                 {radar.moderateRiskCount}
               </span>
-              <span className="text-xs text-muted-foreground">Students</span>
+              <span className="text-xs text-text-muted">Students</span>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
+            <p className="text-[12px] text-text-muted mt-1">
               Failed in 1 subject or 2+ borderline subjects
             </p>
           </div>
@@ -158,26 +158,26 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           type="button"
           aria-pressed={riskTierFilter === "STABLE"}
           onClick={() => setRiskTierFilter(riskTierFilter === "STABLE" ? "all" : "STABLE")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            riskTierFilter === "STABLE" ? "ring-2 ring-blue-500 bg-blue-50/20 dark:bg-blue-950/20" : "hover:border-blue-300"
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            riskTierFilter === "STABLE"
+              ? "border-[var(--info-border)] bg-[var(--info-bg)]"
+              : "border-border hover:border-border-strong hover:bg-surface-hover/50"
           }`}
         >
           <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-[var(--info-text)]">
                 Stable (Tier 3)
               </span>
-              <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
+              <CheckCircle2 className="size-4 text-[var(--info-text)] shrink-0" aria-hidden="true" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
+              <span className="kpi-value text-2xl font-semibold font-mono text-[var(--info-text)]">
                 {radar.stableCount}
               </span>
-              <span className="text-xs text-muted-foreground">Students</span>
+              <span className="text-xs text-text-muted">Students</span>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
+            <p className="text-[12px] text-text-muted mt-1">
               Consistent passing record (GPA 2.00 to 3.49)
             </p>
           </div>
@@ -187,26 +187,26 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           type="button"
           aria-pressed={riskTierFilter === "HIGH_ACHIEVER"}
           onClick={() => setRiskTierFilter(riskTierFilter === "HIGH_ACHIEVER" ? "all" : "HIGH_ACHIEVER")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border shadow-xs cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            riskTierFilter === "HIGH_ACHIEVER" ? "ring-2 ring-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/20" : "hover:border-emerald-300"
+          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            riskTierFilter === "HIGH_ACHIEVER"
+              ? "border-[var(--success-border)] bg-[var(--success-bg)]"
+              : "border-border hover:border-border-strong hover:bg-surface-hover/50"
           }`}
         >
           <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-[var(--success-text)]">
                 High Achievers (Tier 4)
               </span>
-              <div className="w-7 h-7 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <Award className="w-4 h-4" />
-              </div>
+              <Award className="size-4 text-[var(--success-text)] shrink-0" aria-hidden="true" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+              <span className="kpi-value text-2xl font-semibold font-mono text-[var(--success-text)]">
                 {radar.highAchieverCount}
               </span>
-              <span className="text-xs text-muted-foreground">Students</span>
+              <span className="text-xs text-text-muted">Students</span>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
+            <p className="text-[12px] text-text-muted mt-1">
               Passed with GPA 3.50+ and 0 borderline subjects
             </p>
           </div>
@@ -230,9 +230,9 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <Select value={subjectFilter} onValueChange={setSubjectFilter}>
-              <SelectTrigger className="w-48 h-8 text-xs bg-background">
+              <SelectTrigger className="w-full sm:w-48 h-9 text-xs bg-background">
                 <SelectValue placeholder="Filter Subject" />
               </SelectTrigger>
               <SelectContent>
@@ -271,14 +271,14 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center border border-border rounded-lg p-0.5 bg-muted/40">
+              <div className="flex items-center border border-border rounded-lg p-0.5 bg-surface-sunken">
                 <button
                   type="button"
                   onClick={() => setTypeFilter("all")}
-                  className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${
+                  className={`h-8 sm:h-7.5 text-xs font-medium px-2.5 rounded-md transition-colors cursor-pointer ${
                     typeFilter === "all"
-                      ? "bg-background text-foreground shadow-xs border border-border font-bold"
-                      : "text-muted-foreground hover:text-foreground hover:bg-background/40"
+                      ? "bg-card text-foreground shadow-xs border border-border font-semibold"
+                      : "text-text-secondary hover:text-foreground"
                   }`}
                 >
                   All ({radar.borderlineRecords.length})
@@ -286,10 +286,10 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                 <button
                   type="button"
                   onClick={() => setTypeFilter("near_fail")}
-                  className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${
+                  className={`h-8 sm:h-7.5 text-xs font-medium px-2.5 rounded-md transition-colors cursor-pointer ${
                     typeFilter === "near_fail"
-                      ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 shadow-xs font-bold"
-                      : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      ? "bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)] shadow-xs font-semibold"
+                      : "text-[var(--danger-text)] hover:bg-[var(--danger-bg)]/60"
                   }`}
                 >
                   Near Fail ({radar.nearFailCount})
@@ -297,10 +297,10 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
                 <button
                   type="button"
                   onClick={() => setTypeFilter("marginal_pass")}
-                  className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${
+                  className={`h-8 sm:h-7.5 text-xs font-medium px-2.5 rounded-md transition-colors cursor-pointer ${
                     typeFilter === "marginal_pass"
-                      ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800 shadow-xs font-bold"
-                      : "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                      ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border border-[var(--warning-border)] shadow-xs font-semibold"
+                      : "text-[var(--warning-text)] hover:bg-[var(--warning-bg)]/60"
                   }`}
                 >
                   Marginal Pass ({radar.marginalPassCount})

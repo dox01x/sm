@@ -35,30 +35,10 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
     return cachedNotices.data.slice(0, limit);
   }
 
-  try {
-    let client;
-    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      client = createAdminClient();
-    } else if (process.env.NODE_ENV === "production") {
-      return cachedNotices?.data.slice(0, limit) ?? [];
-    } else {
-      client = await createServerSupabaseClient();
-    }
+  const queryLimit = Math.max(limit * 2, 60);
 
-    const queryLimit = Math.max(limit * 2, 60);
-    const { data, error } = await client
-      .from("notices")
-      .select("id, title, content, audience, priority, created_at")
-      .eq("is_published", true)
-      .in("audience", ["all", "parents", "students"])
-      .order("created_at", { ascending: false })
-      .limit(queryLimit);
-
-    if (error || !Array.isArray(data)) {
-      return cachedNotices?.data.slice(0, limit) ?? [];
-    }
-
-    const normalized: PublicNoticeItem[] = data
+  const mapRows = (rows: Array<Record<string, unknown>>): PublicNoticeItem[] =>
+    rows
       .map((row) => ({
         id: String(row.id),
         title: String(row.title ?? ""),
@@ -73,6 +53,46 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
           !BENGALI_SCRIPT_REGEX.test(item.content)
       );
 
+  try {
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const admin = createAdminClient();
+      const { data, error } = await admin
+        .from("notices")
+        .select("id, title, content, audience, priority, created_at")
+        .eq("is_published", true)
+        .in("audience", ["all", "parents", "students"])
+        .order("created_at", { ascending: false })
+        .limit(queryLimit);
+
+      if (!error && Array.isArray(data)) {
+        const normalized = mapRows(data as Array<Record<string, unknown>>);
+        cachedNotices = {
+          data: normalized,
+          queryLimit,
+          expiresAt: Date.now() + CACHE_TTL_MS,
+        };
+        return normalized.slice(0, limit);
+      }
+    }
+  } catch (err) {
+    console.warn("[PublicNotices] admin lookup fallback:", err);
+  }
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("notices")
+      .select("id, title, content, audience, priority, created_at")
+      .eq("is_published", true)
+      .in("audience", ["all", "parents", "students"])
+      .order("created_at", { ascending: false })
+      .limit(queryLimit);
+
+    if (error || !Array.isArray(data)) {
+      return cachedNotices?.data.slice(0, limit) ?? [];
+    }
+
+    const normalized = mapRows(data as Array<Record<string, unknown>>);
     cachedNotices = {
       data: normalized,
       queryLimit,

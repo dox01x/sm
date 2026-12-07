@@ -89,6 +89,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   const paymentTable = isTeacher ? 'salary_payments' : 'staff_salary_payments';
 
   const [staffList, setStaffList] = useState<PayrollEmployee[]>([]);
+  const [configuredCount, setConfiguredCount] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const [batchPaying, setBatchPaying] = useState(false);
   const [paidMap, setPaidMap] = useState<Record<string, { netSalary: number; method: string }>>({});
@@ -118,18 +119,33 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         ? supabase.from('teachers').select('id, name, designation, phone').order('name')
         : supabase.from('staffs').select(STAFF_COLUMNS).order('name');
 
-      const [empRes, schoolRes] = await Promise.all([
+      const [empRes, schoolRes, configRes] = await Promise.all([
         staffQuery,
-        supabase.from('school_info').select(SCHOOL_INFO_COLUMNS).maybeSingle()
+        supabase.from('school_info').select(SCHOOL_INFO_COLUMNS).maybeSingle(),
+        supabase.from(configTable).select('staff_id').eq('is_active', true),
       ]);
 
       if (isCancelled?.()) return;
+      let loadedStaff: PayrollEmployee[] = [];
       if (empRes.error) {
         const msg = empRes.error.message || `Failed to load ${entityLabel.toLowerCase()} directory`;
         setLoadError(msg);
         toast.error(msg);
       } else if (empRes.data) {
-        setStaffList(empRes.data as PayrollEmployee[]);
+        loadedStaff = empRes.data as PayrollEmployee[];
+        setStaffList(loadedStaff);
+      }
+
+      if (!configRes.error && configRes.data) {
+        const empIdSet = new Set(loadedStaff.map((s) => s.id));
+        const activeConfigured = new Set(
+          (configRes.data as Array<{ staff_id: string }>)
+            .map((c) => c.staff_id)
+            .filter((id) => empIdSet.has(id))
+        );
+        setConfiguredCount(activeConfigured.size);
+      } else {
+        setConfiguredCount(0);
       }
 
       if (schoolRes.error) {
@@ -152,7 +168,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
       setLoadError(msg);
       toast.error(msg);
     }
-  }, [supabase, isTeacher, entityLabel]);
+  }, [supabase, isTeacher, entityLabel, configTable]);
 
   useEffect(() => {
     let cancelled = false;
@@ -275,6 +291,15 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
       const configuredIds = new Set(
         ((configs || []) as Array<{ staff_id: string }>).map(c => c.staff_id)
       );
+      const staffIdSet = new Set(staffList.map(s => s.id));
+      const activeTabConfiguredCount = Array.from(configuredIds).filter(id => staffIdSet.has(id)).length;
+      setConfiguredCount(activeTabConfiguredCount);
+
+      if (configuredIds.size === 0 || activeTabConfiguredCount === 0) {
+        toast.info("No salary structures configured yet. Configure salaries in Salary Structure first.");
+        return;
+      }
+
       const targets = staffList.filter(s => !currentPaid[s.id] && configuredIds.has(s.id));
       if (targets.length === 0) {
         toast.info(`All configured ${entityLabel.toLowerCase()}s are already paid for ${getMonthName(m)} ${y}`);
@@ -535,15 +560,23 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
             <Download size={14} strokeWidth={1.75} />
             Export Bank CSV
           </Button>
-          <Button
-            type="button"
-            onClick={() => void handleBatchPayUnpaid()}
-            disabled={batchPaying || staffList.length === 0}
-            className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md shadow-none px-3 text-xs gap-1.5"
-          >
-            {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
-            {batchPaying ? 'Processing Batch...' : 'Batch Pay Unpaid'}
-          </Button>
+          <div className="flex flex-col items-end gap-0.5">
+            <Button
+              type="button"
+              onClick={() => void handleBatchPayUnpaid()}
+              disabled={batchPaying || staffList.length === 0 || configuredCount === 0}
+              title={configuredCount === 0 ? "Configure at least one salary structure first" : undefined}
+              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md shadow-none px-3 text-xs gap-1.5"
+            >
+              {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
+              {batchPaying ? 'Processing Batch...' : 'Batch Pay Unpaid'}
+            </Button>
+            {staffList.length > 0 && configuredCount === 0 && (
+              <span className="text-[11px] text-text-muted">
+                Configure at least one salary structure first
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -584,14 +617,15 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
             <CardContent className="p-4 sm:p-5">
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-foreground/80">
+                  <Label htmlFor={`payroll-${employeeType}-staff`} className="text-xs font-semibold text-foreground/80">
                     {entityLabel} <span className="text-destructive">*</span>
                   </Label>
                   <Select
+                    name="staff_id"
                     value={form.staff_id}
                     onValueChange={(val) => setForm((prev) => ({ ...prev, staff_id: val }))}
                   >
-                    <SelectTrigger className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
+                    <SelectTrigger id={`payroll-${employeeType}-staff`} className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
                       <SelectValue placeholder={`Select ${entityLabel.toLowerCase()}...`} />
                     </SelectTrigger>
                     <SelectContent>
@@ -613,12 +647,13 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-foreground/80">Month</Label>
+                    <Label htmlFor={`payroll-${employeeType}-month`} className="text-xs font-semibold text-foreground/80">Month</Label>
                     <Select
+                      name="month"
                       value={form.month}
                       onValueChange={(val) => setForm((prev) => ({ ...prev, month: val }))}
                     >
-                      <SelectTrigger className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
+                      <SelectTrigger id={`payroll-${employeeType}-month`} className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -632,8 +667,10 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-foreground/80">Year</Label>
+                    <Label htmlFor={`payroll-${employeeType}-year`} className="text-xs font-semibold text-foreground/80">Year</Label>
                     <Input
+                      id={`payroll-${employeeType}-year`}
+                      name="year"
                       type="number"
                       value={form.year}
                       onChange={(e) => setForm((prev) => ({ ...prev, year: e.target.value }))}
@@ -643,12 +680,13 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-foreground/80">Payment Method</Label>
+                  <Label htmlFor={`payroll-${employeeType}-method`} className="text-xs font-semibold text-foreground/80">Payment Method</Label>
                   <Select
+                    name="payment_method"
                     value={form.payment_method}
                     onValueChange={(val) => setForm((prev) => ({ ...prev, payment_method: val }))}
                   >
-                    <SelectTrigger className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
+                    <SelectTrigger id={`payroll-${employeeType}-method`} className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -660,8 +698,10 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-foreground/80">Notes (Optional)</Label>
+                  <Label htmlFor={`payroll-${employeeType}-note`} className="text-xs font-semibold text-foreground/80">Notes (Optional)</Label>
                   <Input
+                    id={`payroll-${employeeType}-note`}
+                    name="note"
                     placeholder="e.g. Paid via direct transfer"
                     value={form.note}
                     onChange={(e) => setForm((prev) => ({ ...prev, note: e.target.value }))}

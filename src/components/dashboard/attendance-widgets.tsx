@@ -112,7 +112,8 @@ export function AttendanceWidgets({
                 <span className="kpi-value text-2xl sm:text-3xl text-foreground">
                   {today.present}
                 </span>
-                <span className="text-xs text-text-muted ml-1.5 tabular-nums">
+                {" "}
+                <span className="text-xs text-text-muted ml-1 tabular-nums">
                   / {today.total} present
                 </span>
               </div>

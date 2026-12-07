@@ -13,12 +13,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle, ExternalLink as ArrowSquareOut, Bell, Printer } from "lucide-react";
+import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle, CheckCircle2, ExternalLink as ArrowSquareOut, Bell, Printer } from "lucide-react";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
 import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
 import { printHtml } from '@/lib/print-utils';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { TableSkeleton } from '@/components/feedback/table-skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { Class } from '@/lib/database.types';
 import Link from 'next/link';
 
@@ -55,6 +58,12 @@ function OverdueTuitionContent() {
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [bulkReminding, setBulkReminding] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [singleRemindTarget, setSingleRemindTarget] = useState<{
+    studentId: string;
+    studentName: string;
+    guardianPhone: string | null;
+    outstanding: number;
+  } | null>(null);
 
   const searchParams = useSearchParams();
   const currentYear = getDhakaYearMonth().year;
@@ -329,8 +338,12 @@ function OverdueTuitionContent() {
                     <Bell className="h-4 w-4" />
                   )}
                   {selectedStudentIds.length > 0
-                    ? `Remind Selected (${selectedStudentIds.length})`
-                    : `Remind All (${overdueList.length})`}
+                    ? selectedStudentIds.length > 200
+                      ? `Remind First 200 of ${selectedStudentIds.length}`
+                      : `Remind Selected (${selectedStudentIds.length})`
+                    : overdueList.length > 200
+                      ? `Remind First 200 of ${overdueList.length}`
+                      : `Remind All (${overdueList.length})`}
                 </Button>
                 <span className="text-[10.5px] text-muted-foreground">
                   Bulk SMS · Gateway charges apply
@@ -355,9 +368,9 @@ function OverdueTuitionContent() {
       <Card className="bg-card rounded-lg border border-border shadow-none">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:w-48">
-            <Label className="text-xs font-semibold text-muted-foreground px-0.5">Class</Label>
-            <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+            <Label htmlFor="overdue-filter-class" className="text-xs font-semibold text-muted-foreground px-0.5">Class</Label>
+            <Select name="class_name" value={selectedClass} onValueChange={setSelectedClass}>
+              <SelectTrigger id="overdue-filter-class" className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Classes</SelectItem>
                 {classes.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
@@ -365,9 +378,9 @@ function OverdueTuitionContent() {
             </Select>
           </div>
           <div className="space-y-1.5 w-full md:w-48">
-            <Label className="text-xs font-semibold text-muted-foreground px-0.5">Month</Label>
-            <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+            <Label htmlFor="overdue-filter-month" className="text-xs font-semibold text-muted-foreground px-0.5">Month</Label>
+            <Select name="month" value={month} onValueChange={setMonth}>
+              <SelectTrigger id="overdue-filter-month" className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Months (All-Time)</SelectItem>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
@@ -377,9 +390,9 @@ function OverdueTuitionContent() {
             </Select>
           </div>
           <div className="space-y-1.5 w-full md:w-32">
-            <Label className="text-xs font-semibold text-muted-foreground px-0.5">Year</Label>
-            <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+            <Label htmlFor="overdue-filter-year" className="text-xs font-semibold text-muted-foreground px-0.5">Year</Label>
+            <Select name="year" value={year} onValueChange={setYear}>
+              <SelectTrigger id="overdue-filter-year" className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[currentYear - 1, currentYear, currentYear + 1].map(y => (
                   <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
@@ -406,7 +419,34 @@ function OverdueTuitionContent() {
       <Card className="bg-card rounded-lg border border-border shadow-none overflow-hidden">
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex justify-center p-12"><SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" /></div>
+            <>
+              <div className="md:hidden divide-y divide-border" aria-busy="true">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1.5 flex-1">
+                        <Skeleton className="h-4 w-40" />
+                        <Skeleton className="h-3 w-28" />
+                      </div>
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <Skeleton className="h-12 w-full rounded-md" />
+                      <Skeleton className="h-12 w-full rounded-md" />
+                      <Skeleton className="h-12 w-full rounded-md" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Skeleton className="h-10 w-full rounded-md" />
+                      <Skeleton className="h-10 w-full rounded-md" />
+                    </div>
+                  </div>
+                ))}
+                <span className="sr-only">Loading overdue students…</span>
+              </div>
+              <div className="hidden md:block p-4">
+                <TableSkeleton rows={6} columns={7} className="border-0 shadow-none" />
+              </div>
+            </>
           ) : loadError ? (
             <div className="text-center py-14 px-4 text-muted-foreground space-y-3">
               <AlertTriangle size={40} strokeWidth={1.5} className="mx-auto text-destructive/70" />
@@ -419,10 +459,12 @@ function OverdueTuitionContent() {
               </Button>
             </div>
           ) : overdueList.length === 0 ? (
-            <div className="text-center py-16 text-muted-foreground">
-              <AlertTriangle size={48} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
-              <p className="font-bold">No overdue students found</p>
-              <p className="text-xs text-muted-foreground mt-1">All student accounts are currently up to date for this selection.</p>
+            <div className="p-6">
+              <EmptyState
+                icon={CheckCircle2}
+                title="No overdue students found"
+                description="All student accounts are currently up to date for this selection."
+              />
             </div>
           ) : (
             <>
@@ -464,9 +506,18 @@ function OverdueTuitionContent() {
 
                       <div className="grid grid-cols-2 gap-2">
                         <Button
+                          type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => void sendReminder(sid || undefined, item.outstanding)}
+                          onClick={() => {
+                            if (!sid) return;
+                            setSingleRemindTarget({
+                              studentId: sid,
+                              studentName: item.student_info?.name || 'Unknown Student',
+                              guardianPhone: item.student_info?.phone || null,
+                              outstanding: Number(item.outstanding || 0),
+                            });
+                          }}
                           disabled={!sid || sendingReminders.includes(sid)}
                           className="min-h-[44px] px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-xs gap-1.5"
                         >
@@ -531,7 +582,7 @@ function OverdueTuitionContent() {
                           </TableCell>
                           <TableCell>
                             <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">{item.student_info?.name || 'Unknown Student'}</p>
-                            <p className="text-[10px] font-bold text-muted-foreground/60">Roll: {item.student_info?.roll || 'N/A'}</p>
+                            <p className="text-[10px] font-bold text-text-muted">Roll: {item.student_info?.roll || 'N/A'}</p>
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 shadow-none">{item.class_name}</Badge>
@@ -547,9 +598,18 @@ function OverdueTuitionContent() {
                           <TableCell className="text-right">
                             <div className="flex items-center gap-2 justify-end">
                               <Button
+                                type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => void sendReminder(sid || undefined, item.outstanding)}
+                                onClick={() => {
+                                  if (!sid) return;
+                                  setSingleRemindTarget({
+                                    studentId: sid,
+                                    studentName: item.student_info?.name || 'Unknown Student',
+                                    guardianPhone: item.student_info?.phone || null,
+                                    outstanding: Number(item.outstanding || 0),
+                                  });
+                                }}
                                 disabled={!sid || sendingReminders.includes(sid)}
                                 className="h-8 px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5"
                               >
@@ -585,15 +645,45 @@ function OverdueTuitionContent() {
         title={`Send SMS Reminders to ${bulkTargetCount} Guardian${bulkTargetCount === 1 ? "" : "s"}?`}
         description={
           `Standard SMS gateway charges apply for each message sent.${
-            selectedStudentIds.length === 0 && totalAllValidTargets > 200
-              ? ` Note: Bulk dispatch is capped at 200 students per batch (${totalAllValidTargets} overdue total).`
-              : ""
+            selectedStudentIds.length > 200
+              ? ` Note: Bulk dispatch is capped at 200 students per batch (${selectedStudentIds.length} selected).`
+              : selectedStudentIds.length === 0 && totalAllValidTargets > 200
+                ? ` Note: Bulk dispatch is capped at 200 students per batch (${totalAllValidTargets} overdue total).`
+                : ""
           } Guardians on 24-hour cooldown or without a valid phone number will be skipped automatically.`
         }
         confirmLabel="Send SMS Reminders"
         loading={bulkReminding}
         onConfirm={() => {
           void handleBulkRemind();
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(singleRemindTarget)}
+        onOpenChange={(open) => {
+          const isSendingCurrent = Boolean(
+            singleRemindTarget && sendingReminders.includes(singleRemindTarget.studentId)
+          );
+          if (!open && !isSendingCurrent) {
+            setSingleRemindTarget(null);
+          }
+        }}
+        title="Send SMS Payment Reminder?"
+        description={
+          singleRemindTarget
+            ? `Send an overdue fee reminder SMS for ${singleRemindTarget.studentName} (${singleRemindTarget.guardianPhone ? `Guardian phone: ${singleRemindTarget.guardianPhone}` : "No guardian phone on file"}) with an overdue balance of ${formatTaka(singleRemindTarget.outstanding)}. Standard SMS gateway charges apply.`
+            : ""
+        }
+        confirmLabel="Send SMS Reminder"
+        loading={Boolean(
+          singleRemindTarget && sendingReminders.includes(singleRemindTarget.studentId)
+        )}
+        onConfirm={() => {
+          if (!singleRemindTarget) return;
+          const target = singleRemindTarget;
+          void sendReminder(target.studentId, target.outstanding).finally(() => {
+            setSingleRemindTarget(null);
+          });
         }}
       />
     </div>
@@ -604,8 +694,9 @@ export default function OverdueTuitionPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex justify-center py-16">
-          <SpinnerGap size={24} strokeWidth={2} className="animate-spin text-muted-foreground/40" />
+        <div className="space-y-4">
+          <Skeleton className="h-14 w-full rounded-lg" />
+          <TableSkeleton rows={6} columns={7} />
         </div>
       }
     >

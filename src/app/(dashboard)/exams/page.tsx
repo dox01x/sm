@@ -22,6 +22,7 @@ import type {
 } from "@/lib/database.types";
 import { deduplicateGradingRules } from "@/lib/class-normalization";
 import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
+import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
@@ -44,6 +45,21 @@ const EXAM_TAB_IDS = [
   "paperChecking",
 ] as const;
 type ExamTabId = (typeof EXAM_TAB_IDS)[number];
+
+type ExamSectionId = "overview" | "terms" | "logistics" | "paperChecking";
+type TermsSubTabId = "exams" | "subjectConfig" | "grading";
+type LogisticsSubTabId = "rooms" | "seatPlan" | "examDuties";
+
+function getSectionForTab(tab: ExamTabId): ExamSectionId {
+  if (tab === "dashboard") return "overview";
+  if (tab === "exams" || tab === "subjectConfig" || tab === "grading") {
+    return "terms";
+  }
+  if (tab === "rooms" || tab === "seatPlan" || tab === "examDuties") {
+    return "logistics";
+  }
+  return "paperChecking";
+}
 
 function TabPanelSkeleton() {
   return (
@@ -97,6 +113,8 @@ const PaperCheckingTab = dynamic(
 
 export default function ExamsPage() {
   const [activeTab, setActiveTab] = useUrlTab(EXAM_TAB_IDS, "dashboard");
+  const [lastTermsTab, setLastTermsTab] = useState<TermsSubTabId>("exams");
+  const [lastLogisticsTab, setLastLogisticsTab] = useState<LogisticsSubTabId>("rooms");
   const [exams, setExams] = useState<Exam[]>([]);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -104,6 +122,44 @@ export default function ExamsPage() {
   const [loading, setLoading] = useState(true);
 
   const supabase = useMemo(() => createClient(), []);
+
+  const activeSection = getSectionForTab(activeTab);
+
+  const selectTab = useCallback(
+    (nextTab: ExamTabId) => {
+      if (nextTab === "exams" || nextTab === "subjectConfig" || nextTab === "grading") {
+        setLastTermsTab(nextTab);
+      } else if (nextTab === "rooms" || nextTab === "seatPlan" || nextTab === "examDuties") {
+        setLastLogisticsTab(nextTab);
+      }
+      setActiveTab(nextTab);
+    },
+    [setActiveTab]
+  );
+
+  const handleSectionChange = useCallback(
+    (sectionId: string) => {
+      const next = sectionId as ExamSectionId;
+      if (next === "overview") {
+        selectTab("dashboard");
+      } else if (next === "terms") {
+        selectTab(
+          activeTab === "exams" || activeTab === "subjectConfig" || activeTab === "grading"
+            ? activeTab
+            : lastTermsTab
+        );
+      } else if (next === "logistics") {
+        selectTab(
+          activeTab === "rooms" || activeTab === "seatPlan" || activeTab === "examDuties"
+            ? activeTab
+            : lastLogisticsTab
+        );
+      } else {
+        selectTab("paperChecking");
+      }
+    },
+    [activeTab, lastTermsTab, lastLogisticsTab, selectTab]
+  );
 
   const loadData = useCallback(async (forceRefresh = false) => {
     try {
@@ -142,42 +198,22 @@ export default function ExamsPage() {
     void loadData(false);
   }, [loadData]);
 
-  const examTabs: Tab[] = useMemo(
+  const examSectionTabs: Tab[] = useMemo(
     () => [
       {
-        id: "dashboard",
-        label: "Dashboard",
+        id: "overview",
+        label: "Overview",
         icon: <LayoutDashboard className="size-4" strokeWidth={1.75} />,
       },
       {
-        id: "exams",
-        label: "Exam Terms",
+        id: "terms",
+        label: "Terms & Grading",
         icon: <ClipboardList className="size-4" strokeWidth={1.75} />,
       },
       {
-        id: "subjectConfig",
-        label: "Subject Config",
-        icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "grading",
-        label: "Grading System",
-        icon: <Medal className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "rooms",
-        label: "Rooms",
+        id: "logistics",
+        label: "Rooms & Duties",
         icon: <Building2 className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "seatPlan",
-        label: "Seat Plan",
-        icon: <Users className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "examDuties",
-        label: "Duties",
-        icon: <Briefcase className="size-4" strokeWidth={1.75} />,
       },
       {
         id: "paperChecking",
@@ -188,23 +224,103 @@ export default function ExamsPage() {
     []
   );
 
+  const termsSubOptions: SegmentedOption<TermsSubTabId>[] = useMemo(
+    () => [
+      {
+        value: "exams",
+        label: "Exam Terms",
+        icon: <ClipboardList className="size-3.5" strokeWidth={1.75} />,
+      },
+      {
+        value: "subjectConfig",
+        label: "Subject Config",
+        icon: <SlidersHorizontal className="size-3.5" strokeWidth={1.75} />,
+      },
+      {
+        value: "grading",
+        label: "Grading System",
+        icon: <Medal className="size-3.5" strokeWidth={1.75} />,
+      },
+    ],
+    []
+  );
+
+  const logisticsSubOptions: SegmentedOption<LogisticsSubTabId>[] = useMemo(
+    () => [
+      {
+        value: "rooms",
+        label: "Rooms",
+        icon: <Building2 className="size-3.5" strokeWidth={1.75} />,
+      },
+      {
+        value: "seatPlan",
+        label: "Seat Plan",
+        icon: <Users className="size-3.5" strokeWidth={1.75} />,
+      },
+      {
+        value: "examDuties",
+        label: "Duties",
+        icon: <Briefcase className="size-3.5" strokeWidth={1.75} />,
+      },
+    ],
+    []
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader icon={ClipboardList} title="Examinations" />
 
       <VercelTabs
-        tabs={examTabs}
-        activeTab={activeTab}
-        onTabChange={(t) => setActiveTab(t as ExamTabId)}
-        className="mb-6"
+        tabs={examSectionTabs}
+        activeTab={activeSection}
+        onTabChange={handleSectionChange}
+        panelIdPrefix="exam-panel"
+        className="mb-4"
       />
 
-      <div className="space-y-4">
+      <div
+        role="tabpanel"
+        id={`exam-panel-${activeSection}`}
+        aria-labelledby={`tab-${activeSection}`}
+        className="space-y-4"
+      >
+        {activeSection === "terms" && (
+          <div className="flex items-center overflow-x-auto no-scrollbar">
+            <SegmentedControl<TermsSubTabId>
+              ariaLabel="Terms and grading views"
+              size="sm"
+              options={termsSubOptions}
+              value={
+                activeTab === "subjectConfig" || activeTab === "grading"
+                  ? activeTab
+                  : "exams"
+              }
+              onValueChange={(next) => selectTab(next)}
+            />
+          </div>
+        )}
+
+        {activeSection === "logistics" && (
+          <div className="flex items-center overflow-x-auto no-scrollbar">
+            <SegmentedControl<LogisticsSubTabId>
+              ariaLabel="Rooms and duties views"
+              size="sm"
+              options={logisticsSubOptions}
+              value={
+                activeTab === "seatPlan" || activeTab === "examDuties"
+                  ? activeTab
+                  : "rooms"
+              }
+              onValueChange={(next) => selectTab(next)}
+            />
+          </div>
+        )}
+
         {activeTab === "dashboard" && (
           <ExamDashboardTab
             exams={exams}
             loading={loading}
-            onSelectTab={(t) => setActiveTab(t as ExamTabId)}
+            onSelectTab={(t) => selectTab(t as ExamTabId)}
           />
         )}
 

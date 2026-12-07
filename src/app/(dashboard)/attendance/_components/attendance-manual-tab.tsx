@@ -586,7 +586,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     if (!selectedClass || !selectedSection) {
         return (
             <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
-                <Pencil size={40} strokeWidth={1.5} className="text-muted-foreground/40 mx-auto mb-3" />
+                <Pencil size={40} strokeWidth={1.5} className="text-text-muted mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground font-medium">Select a class and section to enter attendance manually</p>
             </div>
         );
@@ -654,8 +654,11 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2.5 flex-1 min-w-[220px] flex-wrap">
                     <div className="relative flex-1 min-w-[180px] max-w-xs">
-                        <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                        <Search size={16} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                         <Input
+                            id="attendance-manual-search"
+                            name="attendance_student_search"
+                            type="search"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search student..."
@@ -687,7 +690,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
                 <div className="flex items-center gap-2">
                     {hasChanges && (
-                        <span className="text-[10px] text-[var(--warning-text)] font-bold uppercase tracking-widest flex items-center gap-1.5 mr-2">
+                        <span className="text-xs text-[var(--warning-text)] font-bold uppercase tracking-wider flex items-center gap-1.5 mr-2">
                             <span className="h-2 w-2 rounded-full bg-[var(--warning)]" />
                             Unsaved changes
                         </span>
@@ -740,10 +743,11 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             <ChevronLeft className="h-3.5 w-3.5" />
                         </Button>
                         <Select
+                            name="attendance_action_day"
                             value={String(effectiveActionDay)}
                             onValueChange={(val) => setSelectedActionDay(Number(val))}
                         >
-                            <SelectTrigger className="h-8 w-[125px] bg-card border-border text-xs font-semibold px-2.5">
+                            <SelectTrigger id="attendance-action-day" aria-label="Select attendance day" className="h-8 w-[125px] bg-card border-border text-xs font-semibold px-2.5">
                                 <SelectValue placeholder={`Day ${effectiveActionDay}`} />
                             </SelectTrigger>
                             <SelectContent className="max-h-60">
@@ -815,31 +819,33 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border/60">
-                    <label className="inline-flex items-center gap-2 text-xs text-muted-foreground px-2.5 py-1 rounded bg-card border border-border cursor-pointer select-none">
+                    <label htmlFor="attendance-send-absence-sms" className="inline-flex items-center gap-2 text-xs text-text-muted px-2.5 py-1 rounded bg-card border border-border cursor-pointer select-none">
                         <input
+                            id="attendance-send-absence-sms"
+                            name="send_absence_sms"
                             type="checkbox"
                             checked={sendAbsenceSms}
                             onChange={(e) => setSendAbsenceSms(e.target.checked)}
                             className="rounded border-border accent-primary"
                         />
                         <span className="font-medium text-foreground">Absence SMS Alerts</span>
-                        <span className="text-[10.5px] text-muted-foreground">(Opt-in · SMS charges apply)</span>
+                        <span className="text-xs text-text-muted">(Opt-in · SMS charges apply)</span>
                     </label>
 
                     {entryMode === "daily" ? (
-                        <div className="flex items-center gap-2 text-[11px] font-semibold">
+                        <div className="flex items-center gap-2 text-xs font-semibold">
                             <span className="text-[var(--success-text)]">
                                 Present: {dailyStats.present}
                             </span>
                             <span className="text-destructive">
                                 Absent: {dailyStats.absent}
                             </span>
-                            <span className="text-muted-foreground">
+                            <span className="text-text-muted">
                                 Unmarked: {dailyStats.unmarked}
                             </span>
                         </div>
                     ) : (
-                        <span className="hidden md:inline text-[11px] text-muted-foreground">
+                        <span className="hidden md:inline text-xs text-text-muted">
                             Click day column header to mark all Present (Ctrl+Click for Absent)
                         </span>
                     )}
@@ -862,12 +868,12 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                 Day {effectiveActionDay} ({activeDayLabel})
                             </span>
                             {isActiveDayFriday && (
-                                <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-destructive/10 text-destructive">
+                                <span className="rounded px-1.5 py-0.5 text-xs font-bold bg-destructive/10 text-destructive">
                                     Friday Off
                                 </span>
                             )}
                         </div>
-                        <span className="hidden md:inline text-[11px] text-muted-foreground">
+                        <span className="hidden md:inline text-xs text-text-muted">
                             Shortcuts: ArrowUp/ArrowDown move row • P Present • A Absent
                         </span>
                     </div>
@@ -906,7 +912,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                 {student.name}
                                             </p>
                                             {isChanged && (
-                                                <p className="text-[10px] font-semibold text-[var(--warning-text)]">
+                                                <p className="text-xs font-semibold text-[var(--warning-text)]">
                                                     Modified
                                                 </p>
                                             )}
@@ -964,7 +970,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         })}
                     </div>
 
-                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-xs font-bold text-text-muted">
                         <span>
                             {filtered.length} student{filtered.length !== 1 ? "s" : ""}
                         </span>
@@ -980,10 +986,10 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         <table className="min-w-max w-full text-xs border-collapse">
                             <thead>
                                 <tr className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
-                                    <th className="sticky left-0 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
+                                    <th className="sticky left-0 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-text-muted text-xs w-14 min-w-[56px] max-w-[56px] border-r border-border">
                                         Roll
                                     </th>
-                                    <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-muted-foreground text-[11px] min-w-[160px] max-w-[200px] border-r border-border shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+                                    <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-text-muted text-xs min-w-[160px] max-w-[200px] border-r border-border shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
                                         Name
                                     </th>
                                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
@@ -1005,7 +1011,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                 }}
                                             >
                                                 <div>{d}</div>
-                                                <div className={`text-[8.5px] ${isFriday ? "font-bold text-destructive" : "font-medium text-muted-foreground/70"}`}>
+                                                <div className={`text-[11px] leading-tight ${isFriday ? "font-bold text-destructive" : "font-medium text-text-muted"}`}>
                                                     {dayName}
                                                 </div>
                                             </th>
@@ -1021,7 +1027,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                             key={student.id}
                                             className="group border-b border-border hover:bg-[var(--surface-hover)] transition-colors bg-surface"
                                         >
-                                            <td className="sticky left-0 z-10 bg-surface group-hover:bg-[var(--surface-hover)] py-2 px-3 font-mono font-semibold text-muted-foreground group-hover:text-primary transition-colors border-r border-border text-[11px] w-14 min-w-[56px] max-w-[56px]">
+                                            <td className="sticky left-0 z-10 bg-surface group-hover:bg-[var(--surface-hover)] py-2 px-3 font-mono font-semibold text-text-muted group-hover:text-primary transition-colors border-r border-border text-xs w-14 min-w-[56px] max-w-[56px]">
                                                 {student.roll}
                                             </td>
                                             <td
@@ -1055,15 +1061,15 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                             className="inline-flex h-6 w-6 items-center justify-center rounded-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                         >
                                                             {status === "P" ? (
-                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[10px]">
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[11px]">
                                                                     P
                                                                 </span>
                                                             ) : status === "A" ? (
-                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[10px]">
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[11px]">
                                                                     A
                                                                 </span>
                                                             ) : (
-                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm text-muted-foreground/40 text-xs">
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm text-text-muted text-xs">
                                                                     ·
                                                                 </span>
                                                             )}
@@ -1077,7 +1083,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             </tbody>
                         </table>
                     </div>
-                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-xs font-bold text-text-muted">
                         <span>{filtered.length} student{filtered.length !== 1 ? "s" : ""}</span>
                     </div>
                 </div>

@@ -228,6 +228,7 @@ export default function StaffPage() {
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <Button
+              type="button"
               variant="outline"
               size="sm"
               disabled={filteredStaff.length === 0}
@@ -253,6 +254,7 @@ export default function StaffPage() {
               <Printer size={15} strokeWidth={1.75} className="mr-1.5" /> Print ID Cards
             </Button>
             <Button
+              type="button"
               size="sm"
               onClick={() => {
                 setStaffForm(EMPTY_STAFF_FORM);
@@ -273,6 +275,8 @@ export default function StaffPage() {
             className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
           />
           <Input
+            id="staff-search"
+            name="staff_search"
             type="search"
             aria-label="Search staff"
             placeholder="Search staff..."
@@ -415,6 +419,7 @@ export default function StaffPage() {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
+                            type="button"
                             variant="ghost"
                             size="icon-xs"
                             onClick={() => openEditStaff(s)}
@@ -426,6 +431,7 @@ export default function StaffPage() {
                             />
                           </Button>
                           <Button
+                            type="button"
                             variant="ghost"
                             size="icon-xs"
                             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
@@ -472,6 +478,7 @@ export default function StaffPage() {
                 <Label htmlFor="staff-name">Name *</Label>
                 <Input
                   id="staff-name"
+                  name="name"
                   value={staffForm.name}
                   aria-invalid={Boolean(formErrors.name)}
                   aria-describedby={formErrors.name ? "staff-name-error" : undefined}
@@ -492,6 +499,7 @@ export default function StaffPage() {
                 <Label htmlFor="staff-designation">Designation</Label>
                 <Input
                   id="staff-designation"
+                  name="designation"
                   value={staffForm.designation}
                   onChange={(e) =>
                     setStaffForm((p) => ({
@@ -508,6 +516,7 @@ export default function StaffPage() {
                 <Label htmlFor="staff-phone">Phone</Label>
                 <Input
                   id="staff-phone"
+                  name="phone"
                   value={staffForm.phone}
                   aria-invalid={Boolean(formErrors.phone)}
                   aria-describedby={formErrors.phone ? "staff-phone-error" : undefined}
@@ -528,6 +537,7 @@ export default function StaffPage() {
                 <Label htmlFor="staff-email">Email</Label>
                 <Input
                   id="staff-email"
+                  name="email"
                   type="email"
                   value={staffForm.email}
                   aria-invalid={Boolean(formErrors.email)}

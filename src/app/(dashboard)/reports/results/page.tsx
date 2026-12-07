@@ -10,7 +10,9 @@ import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import {
   filterDisplayClasses,
   deduplicateGradingRules,
+  isBoardEvaluationClass,
 } from "@/lib/class-normalization";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ArrowLeft,
@@ -81,7 +83,15 @@ import {
 import { PageHeader } from "@/components/layout/page-header";
 import { createClient } from "@/lib/supabase/client";
 import { printHtml } from "@/lib/print-utils";
-import { calculateSubjectGrade, getGradeFromGpa, resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
+import {
+  calculateBoardStandardSemesterSummary,
+  calculateSubjectGrade,
+  DEFAULT_BOARD_SUBJECT_PAIRS,
+  getGradeFromGpa,
+  resolveEffectiveExamSubjectMarks,
+  type StudentSubjectCalculation,
+  type SubjectPairConfig,
+} from "@/lib/academic-calculator";
 import type { PrintReportMeta } from "@/lib/results-report-template";
 import {
   computeComprehensiveAnalytics,
@@ -126,7 +136,7 @@ import {
   getCachedGradingRules,
   getCachedExamConfigs,
 } from "@/lib/cache/master-data-cache";
-import type { Class, Exam, Section, GradingRule, SchoolInfo, ExamSubjectConfig, Subject } from "@/lib/database.types";
+import type { Class, Exam, Section, GradingRule, SchoolInfo, ExamSubjectConfig, Subject, Student, Mark } from "@/lib/database.types";
 import { toast } from "sonner";
 
 interface FailedStudentRecord {
@@ -222,6 +232,19 @@ interface StudentCohortRow {
 
 const STUDENT_CHUNK_SIZE = 200;
 
+function getActiveSubjectsForExam(
+  classSubjects: Subject[],
+  examId: string,
+  configs: ExamSubjectConfig[]
+): Subject[] {
+  if (!examId) return classSubjects;
+  const configsForExam = configs.filter((c) => c.exam_id === examId);
+  if (configsForExam.length === 0) return classSubjects;
+  const configuredIds = new Set(configsForExam.map((c) => c.subject_id));
+  const matched = classSubjects.filter((s) => configuredIds.has(s.id));
+  return matched.length > 0 ? matched : classSubjects;
+}
+
 export default function ResultsReportsPage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -254,6 +277,7 @@ export default function ResultsReportsPage() {
   const [studentFailureList, setStudentFailureList] = useState<StudentFailureSummary[]>([]);
   const [classOverview, setClassOverview] = useState<ClassFailureOverview | null>(null);
   const [activeSubjects, setActiveSubjects] = useState<Subject[]>([]);
+  const [allClassSubjects, setAllClassSubjects] = useState<Subject[]>([]);
   const [comprehensiveAnalytics, setComprehensiveAnalytics] = useState<ReturnType<typeof computeComprehensiveAnalytics> | null>(null);
   const [evaluatedStudentsState, setEvaluatedStudentsState] = useState<StudentEvaluatedRecord[]>([]);
   const [comparativeExamId, setComparativeExamId] = useState<string>("");
@@ -288,6 +312,33 @@ export default function ResultsReportsPage() {
       ) || null
     );
   }, [isSemester, selectedExamObj, exams]);
+
+  const isBoardStandardForExam = useCallback(
+    (targetExamId: string): boolean => {
+      if (!schoolInfo || schoolInfo.board_evaluation_mode !== "board_standard") return false;
+      const currentCls = classes.find((c) => c.id === selectedClass);
+      if (!currentCls) return false;
+
+      const classMatches = isBoardEvaluationClass(
+        currentCls.name,
+        schoolInfo.board_evaluation_classes,
+        currentCls.numeric_value
+      );
+      if (!classMatches) return false;
+
+      if (schoolInfo.board_evaluation_exam_scope === "specific") {
+        const allowedExamIds = schoolInfo.board_evaluation_exam_ids || [];
+        return allowedExamIds.includes(targetExamId);
+      }
+      return true;
+    },
+    [schoolInfo, classes, selectedClass]
+  );
+
+  const isCurrentExamBoardStandard = useMemo(() => {
+    if (!selectedExam) return false;
+    return isBoardStandardForExam(selectedExam);
+  }, [selectedExam, isBoardStandardForExam]);
 
   const academicYearOptions = useMemo(() => {
     const current = new Date().getFullYear();
@@ -353,10 +404,13 @@ export default function ResultsReportsPage() {
             setSelectedAcademicYear(sData.current_academic_year);
           }
         }
+        const firstPopulatedClass =
+          filteredClasses.find((c) => (classCountMap.get(c.id) ?? 0) > 0) ??
+          filteredClasses[0];
         const targetClassId =
           deepLinkRef.current.classId && filteredClasses.some((c) => c.id === deepLinkRef.current.classId)
             ? deepLinkRef.current.classId
-            : (filteredClasses[0]?.id ?? "");
+            : (firstPopulatedClass?.id ?? "");
         deepLinkRef.current.classId = null;
         if (targetClassId) {
           setSelectedClass((prev) => prev || targetClassId);
@@ -504,15 +558,32 @@ export default function ResultsReportsPage() {
         return;
       }
 
-      // 2. Fetch subjects for this class
-      const { data: subjectsData, error: subErr } = await supabase
-        .from("subjects")
-        .select("id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical, theory_marks, mcq_marks, practical_marks, is_optional, class_id, group_name")
-        .eq("class_id", selectedClass)
-        .order("name");
-      if (subErr) throw subErr;
+      // 2. Fetch subjects for this class and fresh exam_subject_config rows for target exam(s)
+      const isCombined = isSemester && Boolean(pairedMctExam);
+      const targetExamIds = isCombined && pairedMctExam ? [selectedExam, pairedMctExam.id] : [selectedExam];
 
-      const subjects = (subjectsData || []) as Subject[];
+      const [{ data: subjectsData, error: subErr }, { data: freshConfigsData, error: cfgErr }] = await Promise.all([
+        supabase
+          .from("subjects")
+          .select("id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical, theory_marks, mcq_marks, practical_marks, is_optional, class_id, group_name")
+          .eq("class_id", selectedClass)
+          .order("name"),
+        supabase
+          .from("exam_subject_config")
+          .select("*")
+          .in("exam_id", targetExamIds),
+      ]);
+      if (subErr) throw subErr;
+      if (cfgErr) throw cfgErr;
+
+      const freshExamConfigs =
+        freshConfigsData && freshConfigsData.length > 0
+          ? (freshConfigsData as ExamSubjectConfig[])
+          : examSubjectConfigs;
+
+      const classSubjects = (subjectsData || []) as Subject[];
+      setAllClassSubjects(classSubjects);
+      const subjects = getActiveSubjectsForExam(classSubjects, selectedExam, freshExamConfigs);
       setActiveSubjects(subjects);
 
       if (subjects.length === 0) {
@@ -525,9 +596,6 @@ export default function ResultsReportsPage() {
         setAnalyzed(true);
         return;
       }
-
-      const isCombined = isSemester && Boolean(pairedMctExam);
-      const targetExamIds = isCombined && pairedMctExam ? [selectedExam, pairedMctExam.id] : [selectedExam];
 
       const studentIds = students.map((s) => s.id);
 
@@ -593,9 +661,9 @@ export default function ResultsReportsPage() {
       // 4. Calculate stats for each subject
       const calculatedStats: SubjectFailureStat[] = subjects.map((subj) => {
         const mC = isCombined && pairedMctExam
-          ? examSubjectConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
+          ? freshExamConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
           : null;
-        const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
+        const sC = freshExamConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
         const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
         const hasMctConfig = Boolean(mC);
         const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
@@ -646,8 +714,9 @@ export default function ResultsReportsPage() {
           if (wO < lowest) lowest = wO;
 
           const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
+          const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks;
 
-          if (!gradeRes.isPass) {
+          if (!isSubjectPass) {
             failedStudents.push({
               id: student.id,
               name: student.name,
@@ -656,8 +725,8 @@ export default function ResultsReportsPage() {
               marksObtained: wO,
               fullMarks,
               percentage: gradeRes.percentage,
-              grade: gradeRes.grade,
-              gradePoint: gradeRes.gradePoint,
+              grade: "F",
+              gradePoint: 0,
               mctMarks: isCombined && (hasMctConfig || hasMctMarks) ? mctO : undefined,
               semesterMarks: semO,
             });
@@ -709,13 +778,21 @@ export default function ResultsReportsPage() {
       // Find the most failed subject (subject with highest fail count > 0)
       const mostFailed = activeStats.find((s) => s.failedCount > 0) || null;
 
-      // 5. Calculate student-wise failure breakdown
-      const studentSummaries: StudentFailureSummary[] = students.map((st) => {
+      // 5 & 6. Calculate unified student summaries & deep analytics (Board Standard aware)
+      const useBoardStandard = isBoardStandardForExam(selectedExam);
+      const boardPairs =
+        (schoolInfo?.board_subject_pairs as SubjectPairConfig[]) || DEFAULT_BOARD_SUBJECT_PAIRS;
+
+      const evaluatedByStudentId = new Map<string, StudentEvaluatedRecord>();
+      const evaluatedRecords: StudentEvaluatedRecord[] = [];
+      const studentSummaries: StudentFailureSummary[] = [];
+
+      students.forEach((st) => {
         const secName = sectionMap.get(st.section_id || "") || "-";
         const isAssessed = assessedStudentIds.has(st.id);
 
         if (!isAssessed) {
-          return {
+          studentSummaries.push({
             studentId: st.id,
             name: st.name,
             roll: st.roll,
@@ -730,7 +807,8 @@ export default function ResultsReportsPage() {
             totalFullMarks: 0,
             percentage: 0,
             status: "UNASSESSED" as const,
-          };
+          });
+          return;
         }
 
         const studentGroup = st.group_name || "None";
@@ -738,23 +816,27 @@ export default function ResultsReportsPage() {
           (s) => !s.group_name || s.group_name === "Common" || s.group_name === studentGroup
         );
 
-        const failedSubjs: { name: string; isOptional: boolean }[] = [];
-        let failedMandatoryCount = 0;
-        let failedOptionalCount = 0;
-        let passedSubjs = 0;
         let totalObt = 0;
         let totalFull = 0;
         let mctSum = 0;
         let semSum = 0;
+        let mandatoryGpSum = 0;
+        let mandatoryCount = 0;
+        let optionalBonusPoints = 0;
+        let rawFailedMandatoryCount = 0;
+        let rawFailedOptionalCount = 0;
+        const rawFailedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
+        const studentSubResults: StudentEvaluatedRecord["subjectResults"] = [];
+        const subjectCalcs: StudentSubjectCalculation[] = [];
 
         applicableSubjects.forEach((subj) => {
           const sM = semMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id);
           const mM = isCombined ? mctMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id) : undefined;
 
           const mC = isCombined && pairedMctExam
-            ? examSubjectConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
+            ? freshExamConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
             : null;
-          const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
+          const sC = freshExamConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
           const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
           const hasMctConfig = Boolean(mC);
           const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
@@ -771,7 +853,7 @@ export default function ResultsReportsPage() {
           const semW = effectiveConfig.weightPercent;
 
           let wO = 0;
-          let mctO = 0;
+          let mctO: number | undefined = undefined;
           let semO = 0;
 
           if (isCombinedSubj) {
@@ -790,42 +872,175 @@ export default function ResultsReportsPage() {
           totalObt += wO;
 
           const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
-          if (!gradeRes.isPass) {
-            failedSubjs.push({ name: subj.name, isOptional: Boolean(subj.is_optional) });
+          const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks;
+          const finalSubjGrade = isSubjectPass ? gradeRes.grade : "F";
+          const finalSubjGp = isSubjectPass ? gradeRes.gradePoint : 0;
+
+          if (!isSubjectPass) {
+            rawFailedSubjs.push({ id: subj.id, name: subj.name, isOptional: Boolean(subj.is_optional) });
             if (subj.is_optional) {
-              failedOptionalCount++;
+              rawFailedOptionalCount++;
             } else {
-              failedMandatoryCount++;
+              rawFailedMandatoryCount++;
+            }
+          }
+
+          if (subj.is_optional) {
+            if (finalSubjGp > 2.0) {
+              optionalBonusPoints += finalSubjGp - 2.0;
             }
           } else {
-            passedSubjs++;
+            mandatoryCount++;
+            mandatoryGpSum += finalSubjGp;
           }
+
+          studentSubResults.push({
+            subjectId: subj.id,
+            subjectName: subj.name,
+            isOptional: Boolean(subj.is_optional),
+            marksObtained: wO,
+            fullMarks,
+            passMarks: effectiveConfig.passMarks,
+            percentage: gradeRes.percentage,
+            grade: finalSubjGrade,
+            gradePoint: finalSubjGp,
+            isPass: isSubjectPass,
+            theory: sM?.theory,
+            mcq: sM?.mcq,
+            practical: sM?.practical,
+          });
+
+          subjectCalcs.push({
+            subject: subj,
+            mark: (sM as unknown as Mark) || null,
+            grade: finalSubjGrade,
+            gradePoint: finalSubjGp,
+            effectiveFullMarks: fullMarks,
+            weightedObtained: wO,
+            weightedFull: fullMarks,
+            mctObtained: mctO,
+            semesterObtained: semO,
+          });
         });
 
-        const pct = totalFull > 0 ? (totalObt / totalFull) * 100 : 0;
-        const failedCount = failedSubjs.length;
-        // In the academic system, failing an optional subject does not fail the student overall
-        const status: "PASSED" | "FAILED" | "UNASSESSED" =
-          failedMandatoryCount > 0 ? "FAILED" : "PASSED";
+        let finalTotalObt = Math.round(totalObt * 100) / 100;
+        let finalTotalFull = totalFull;
+        let finalPercentage = totalFull > 0 ? Math.round((totalObt / totalFull) * 1000) / 10 : 0;
+        let finalGpa = 0;
+        let finalGrade = "F";
+        let finalIsPassed = rawFailedMandatoryCount === 0;
+        let finalFailedMandatoryCount = rawFailedMandatoryCount;
+        let finalFailedOptionalCount = rawFailedOptionalCount;
+        let finalFailedSubjs = rawFailedSubjs;
+        let totalAssessedUnits = applicableSubjects.length;
 
-        return {
+        if (useBoardStandard) {
+          const effectiveApplicableSubjects = applicableSubjects.map((subj, idx) => ({
+            ...subj,
+            full_marks: subjectCalcs[idx]?.weightedFull ?? subj.full_marks,
+          }));
+          const boardSummary = calculateBoardStandardSemesterSummary(
+            st as unknown as Student,
+            subjectCalcs,
+            effectiveApplicableSubjects,
+            boardPairs,
+            gradingRules
+          );
+
+          finalTotalObt = boardSummary.totalMarks;
+          finalTotalFull = boardSummary.totalFullMarks;
+          finalPercentage = Math.round(boardSummary.percentage * 10) / 10;
+          finalGpa = boardSummary.displayGpa;
+          finalGrade = boardSummary.grade;
+          finalIsPassed = boardSummary.grade !== "F";
+          finalFailedMandatoryCount = boardSummary.failedSubjectCount ?? 0;
+
+          const pairedGroups = boardSummary.pairedSubjects ?? [];
+          const pairedSubjectIdSet = new Set<string>();
+          const boardFailedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
+          let boardFailedOpt = 0;
+
+          for (const pair of pairedGroups) {
+            pairedSubjectIdSet.add(pair.paper1Subject.id);
+            pairedSubjectIdSet.add(pair.paper2Subject.id);
+            if (!pair.isPass || pair.grade === "F") {
+              boardFailedSubjs.push({
+                id: pair.paper1Subject.id,
+                name: `${pair.name} (Combined)`,
+                isOptional: Boolean(pair.isOptional),
+              });
+              if (pair.isOptional) boardFailedOpt++;
+            }
+          }
+
+          for (const sc of subjectCalcs) {
+            if (pairedSubjectIdSet.has(sc.subject.id)) continue;
+            if (sc.grade === "F" || sc.gradePoint === 0) {
+              boardFailedSubjs.push({
+                id: sc.subject.id,
+                name: sc.subject.name,
+                isOptional: Boolean(sc.subject.is_optional),
+              });
+              if (sc.subject.is_optional) boardFailedOpt++;
+            }
+          }
+
+          finalFailedOptionalCount = boardFailedOpt;
+          finalFailedSubjs = boardFailedSubjs;
+          totalAssessedUnits =
+            pairedGroups.length +
+            subjectCalcs.filter((sc) => !pairedSubjectIdSet.has(sc.subject.id)).length;
+        } else {
+          if (finalIsPassed && mandatoryCount > 0) {
+            finalGpa = Math.min(
+              5.0,
+              Math.round(((mandatoryGpSum + optionalBonusPoints) / mandatoryCount) * 100 + 0.0001) / 100
+            );
+          }
+          finalGrade = finalIsPassed ? getGradeFromGpa(finalGpa) : "F";
+        }
+
+        const evalRecord: StudentEvaluatedRecord = {
+          studentId: st.id,
+          name: st.name,
+          roll: st.roll,
+          sectionId: st.section_id || "",
+          sectionName: secName,
+          gender: (st as { gender?: string }).gender || "Not Specified",
+          groupName: studentGroup,
+          totalMarks: finalTotalObt,
+          totalFullMarks: finalTotalFull,
+          percentage: finalPercentage,
+          gpa: finalGpa,
+          grade: finalGrade,
+          isPassed: finalIsPassed,
+          failedSubjectCount: finalFailedSubjs.length,
+          failedMandatoryCount: finalFailedMandatoryCount,
+          failedOptionalCount: finalFailedOptionalCount,
+          failedSubjects: finalFailedSubjs,
+          subjectResults: studentSubResults,
+        };
+        evaluatedByStudentId.set(st.id, evalRecord);
+        evaluatedRecords.push(evalRecord);
+
+        studentSummaries.push({
           studentId: st.id,
           name: st.name,
           roll: st.roll,
           sectionName: secName,
-          totalSubjectsAssessed: applicableSubjects.length,
-          passedCount: passedSubjs,
-          failedCount,
-          failedMandatoryCount,
-          failedOptionalCount,
-          failedSubjects: failedSubjs,
-          totalMarks: Math.round(totalObt * 100) / 100,
-          totalFullMarks: totalFull,
-          percentage: Math.round(pct * 10) / 10,
+          totalSubjectsAssessed: totalAssessedUnits,
+          passedCount: Math.max(0, totalAssessedUnits - finalFailedSubjs.length),
+          failedCount: finalFailedSubjs.length,
+          failedMandatoryCount: finalFailedMandatoryCount,
+          failedOptionalCount: finalFailedOptionalCount,
+          failedSubjects: finalFailedSubjs.map((f) => ({ name: f.name, isOptional: f.isOptional })),
+          totalMarks: finalTotalObt,
+          totalFullMarks: finalTotalFull,
+          percentage: finalPercentage,
           mctTotal: isCombined ? Math.round(mctSum * 100) / 100 : undefined,
           semesterTotal: Math.round(semSum * 100) / 100,
-          status,
-        };
+          status: finalIsPassed ? "PASSED" : "FAILED",
+        });
       });
 
       // Sort students: higher failed count first, then by Roll
@@ -887,126 +1102,6 @@ export default function ResultsReportsPage() {
       setSubjectStats(activeStats);
       setStudentFailureList(studentSummaries);
 
-      // 6. Construct complete evaluated records for deep analytics
-      const evaluatedRecords: StudentEvaluatedRecord[] = [];
-
-      assessedStudents.forEach((st) => {
-        const secName = sectionMap.get(st.section_id || "") || "-";
-        const studentGroup = st.group_name || "None";
-        const applicableSubjects = subjects.filter(
-          (s) => !s.group_name || s.group_name === "Common" || s.group_name === studentGroup
-        );
-
-        let totalObt = 0;
-        let totalFull = 0;
-        let mandatoryGpSum = 0;
-        let mandatoryCount = 0;
-        let optionalGp = 0;
-        let failedMandatoryCount = 0;
-        let failedOptionalCount = 0;
-        const failedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
-        const studentSubResults: StudentEvaluatedRecord["subjectResults"] = [];
-
-        applicableSubjects.forEach((subj) => {
-          const sM = semMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id);
-          const mM = isCombined ? mctMarks.find((m) => m.student_id === st.id && m.subject_id === subj.id) : undefined;
-
-          const mC = isCombined && pairedMctExam
-            ? examSubjectConfigs.find((c) => c.exam_id === pairedMctExam.id && c.subject_id === subj.id)
-            : null;
-          const sC = examSubjectConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
-          const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
-          const hasMctConfig = Boolean(mC);
-          const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
-          const effectiveConfig = resolveEffectiveExamSubjectMarks({
-            subject: subj,
-            exam: selectedExamObj,
-            examConfig: sC,
-            pairedMctConfig: mC,
-            isCombinedWithMct: isCombinedSubj,
-          });
-          const fullMarks = effectiveConfig.fullMarks;
-          totalFull += fullMarks;
-          const mctW = mC?.weight_percent ?? 100;
-          const semW = effectiveConfig.weightPercent;
-
-          let wO = 0;
-          if (isCombinedSubj) {
-            const mctO = Number(mM?.total ?? 0);
-            const semO = Number(sM?.total ?? 0);
-            wO = (mctO * (mctW / 100)) + (semO * (semW / 100));
-          } else {
-            const semO = Number(sM?.total ?? 0);
-            wO = semO * (semW / 100);
-          }
-
-          wO = Math.round(wO * 100 + 0.0001) / 100;
-          totalObt += wO;
-
-          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
-          if (!gradeRes.isPass) {
-            failedSubjs.push({ id: subj.id, name: subj.name, isOptional: Boolean(subj.is_optional) });
-            if (subj.is_optional) {
-              failedOptionalCount++;
-            } else {
-              failedMandatoryCount++;
-            }
-          }
-
-          if (subj.is_optional) {
-            optionalGp = gradeRes.gradePoint;
-          } else {
-            mandatoryCount++;
-            mandatoryGpSum += gradeRes.gradePoint;
-          }
-
-          studentSubResults.push({
-            subjectId: subj.id,
-            subjectName: subj.name,
-            isOptional: Boolean(subj.is_optional),
-            marksObtained: wO,
-            fullMarks,
-            passMarks: effectiveConfig.passMarks,
-            percentage: gradeRes.percentage,
-            grade: gradeRes.grade,
-            gradePoint: gradeRes.gradePoint,
-            isPass: gradeRes.isPass,
-            theory: sM?.theory,
-            mcq: sM?.mcq,
-            practical: sM?.practical,
-          });
-        });
-
-        const isPassed = failedMandatoryCount === 0;
-        let gpa = 0;
-        if (isPassed && mandatoryCount > 0) {
-          const optBonus = optionalGp > 2.0 ? optionalGp - 2.0 : 0;
-          gpa = Math.min(5.0, Math.round(((mandatoryGpSum + optBonus) / mandatoryCount) * 100) / 100);
-        }
-        const grade = getGradeFromGpa(gpa);
-
-        evaluatedRecords.push({
-          studentId: st.id,
-          name: st.name,
-          roll: st.roll,
-          sectionId: st.section_id || "",
-          sectionName: secName,
-          gender: (st as { gender?: string }).gender || "Not Specified",
-          groupName: studentGroup,
-          totalMarks: Math.round(totalObt * 100) / 100,
-          totalFullMarks: totalFull,
-          percentage: totalFull > 0 ? Math.round((totalObt / totalFull) * 1000) / 10 : 0,
-          gpa,
-          grade,
-          isPassed,
-          failedSubjectCount: failedSubjs.length,
-          failedMandatoryCount,
-          failedOptionalCount,
-          failedSubjects: failedSubjs,
-          subjectResults: studentSubResults,
-        });
-      });
-
       const comprehensive = computeComprehensiveAnalytics(evaluatedRecords, subjects, sections);
       setComprehensiveAnalytics(comprehensive);
       setEvaluatedStudentsState(evaluatedRecords);
@@ -1032,6 +1127,8 @@ export default function ResultsReportsPage() {
     sections,
     gradingRules,
     fetchMarksForCohort,
+    isBoardStandardForExam,
+    schoolInfo,
   ]);
 
   useEffect(() => {
@@ -1419,7 +1516,20 @@ export default function ResultsReportsPage() {
             ? null
             : selectedAcademicYear;
 
-      let compMarks = await fetchMarksForCohort(targetCompExamIds, studentIds, yearFilterToUse);
+      const [{ data: freshCompCfgs }, fetchedCompMarks] = await Promise.all([
+        supabase
+          .from("exam_subject_config")
+          .select("*")
+          .in("exam_id", targetCompExamIds),
+        fetchMarksForCohort(targetCompExamIds, studentIds, yearFilterToUse),
+      ]);
+
+      const compConfigs =
+        freshCompCfgs && freshCompCfgs.length > 0
+          ? (freshCompCfgs as ExamSubjectConfig[])
+          : examSubjectConfigs;
+
+      let compMarks = fetchedCompMarks;
       if (compMarks.length === 0 && yearFilterToUse) {
         const fallbackCompMarks = await fetchMarksForCohort(targetCompExamIds, studentIds, null);
         if (fallbackCompMarks.length > 0) {
@@ -1443,11 +1553,17 @@ export default function ResultsReportsPage() {
       const compMctMarks =
         isCompCombined && compPairedMct ? compMarks.filter((m) => m.exam_id === compPairedMct.id) : [];
 
+      const compBaseSubjects = allClassSubjects.length > 0 ? allClassSubjects : activeSubjects;
+      const compActiveSubjects = getActiveSubjectsForExam(compBaseSubjects, comparativeExamId, compConfigs);
+      const useCompBoardStandard = isBoardStandardForExam(comparativeExamId);
+      const compBoardPairs =
+        (schoolInfo?.board_subject_pairs as SubjectPairConfig[]) || DEFAULT_BOARD_SUBJECT_PAIRS;
+
       const compEvaluated: StudentEvaluatedRecord[] = [];
 
       evaluatedStudentsState.forEach((st) => {
         const studentGroup = st.groupName || "None";
-        const applicableSubjects = activeSubjects.filter(
+        const applicableSubjects = compActiveSubjects.filter(
           (s) => !s.group_name || s.group_name === "Common" || s.group_name === studentGroup
         );
 
@@ -1455,11 +1571,12 @@ export default function ResultsReportsPage() {
         let totalFull = 0;
         let mandatoryGpSum = 0;
         let mandatoryCount = 0;
-        let optionalGp = 0;
+        let optionalBonus = 0;
         let failedMandatoryCount = 0;
         let failedOptionalCount = 0;
         const failedSubjs: { id: string; name: string; isOptional: boolean }[] = [];
         const subResults: StudentEvaluatedRecord["subjectResults"] = [];
+        const compSubjectCalcs: StudentSubjectCalculation[] = [];
 
         const compExamObj = exams.find((e) => e.id === comparativeExamId) || null;
         applicableSubjects.forEach((subj) => {
@@ -1470,9 +1587,9 @@ export default function ResultsReportsPage() {
 
           const mC =
             isCompCombined && compPairedMct
-              ? examSubjectConfigs.find((c) => c.exam_id === compPairedMct.id && c.subject_id === subj.id)
+              ? compConfigs.find((c) => c.exam_id === compPairedMct.id && c.subject_id === subj.id)
               : null;
-          const sC = examSubjectConfigs.find((c) => c.exam_id === comparativeExamId && c.subject_id === subj.id);
+          const sC = compConfigs.find((c) => c.exam_id === comparativeExamId && c.subject_id === subj.id);
           const hasMctMarks = isCompCombined && compMctMarks.some((m) => m.subject_id === subj.id);
           const hasMctConfig = Boolean(mC);
           const isCompCombinedSubj = Boolean(isCompCombined && (hasMctConfig || hasMctMarks));
@@ -1502,17 +1619,21 @@ export default function ResultsReportsPage() {
           totalObt += wO;
 
           const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
-          if (!gradeRes.isPass) {
+          const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks;
+          const finalSubjGrade = isSubjectPass ? gradeRes.grade : "F";
+          const finalSubjGp = isSubjectPass ? gradeRes.gradePoint : 0;
+
+          if (!isSubjectPass) {
             failedSubjs.push({ id: subj.id, name: subj.name, isOptional: Boolean(subj.is_optional) });
             if (subj.is_optional) failedOptionalCount++;
             else failedMandatoryCount++;
           }
 
           if (subj.is_optional) {
-            optionalGp = gradeRes.gradePoint;
+            if (finalSubjGp > 2.0) optionalBonus += finalSubjGp - 2.0;
           } else {
             mandatoryCount++;
-            mandatoryGpSum += gradeRes.gradePoint;
+            mandatoryGpSum += finalSubjGp;
           }
 
           subResults.push({
@@ -1523,21 +1644,63 @@ export default function ResultsReportsPage() {
             fullMarks,
             passMarks: effectiveConfig.passMarks,
             percentage: gradeRes.percentage,
-            grade: gradeRes.grade,
-            gradePoint: gradeRes.gradePoint,
-            isPass: gradeRes.isPass,
+            grade: finalSubjGrade,
+            gradePoint: finalSubjGp,
+            isPass: isSubjectPass,
             theory: sM?.theory,
             mcq: sM?.mcq,
             practical: sM?.practical,
           });
+
+          compSubjectCalcs.push({
+            subject: subj,
+            mark: (sM as unknown as Mark) || null,
+            grade: finalSubjGrade,
+            gradePoint: finalSubjGp,
+            effectiveFullMarks: fullMarks,
+            weightedObtained: wO,
+            weightedFull: fullMarks,
+          });
         });
 
         let gpa = 0;
-        if (failedMandatoryCount === 0 && mandatoryCount > 0) {
-          const optBonus = optionalGp > 2.0 ? optionalGp - 2.0 : 0;
-          gpa = Math.min(5.0, Math.round(((mandatoryGpSum + optBonus) / mandatoryCount) * 100) / 100);
+        let grade = "F";
+        let isPassed = failedMandatoryCount === 0;
+        let finalTotalObt = Math.round(totalObt * 100) / 100;
+        let finalTotalFull = totalFull;
+        let finalPct = totalFull > 0 ? Math.round((totalObt / totalFull) * 1000) / 10 : 0;
+
+        if (useCompBoardStandard) {
+          const effectiveApplicableSubjects = applicableSubjects.map((subj, idx) => ({
+            ...subj,
+            full_marks: compSubjectCalcs[idx]?.weightedFull ?? subj.full_marks,
+          }));
+          const compBoardSummary = calculateBoardStandardSemesterSummary(
+            {
+              id: st.studentId,
+              name: st.name,
+              roll: st.roll,
+              class_id: selectedClass,
+              section_id: st.sectionId || null,
+            } as unknown as Student,
+            compSubjectCalcs,
+            effectiveApplicableSubjects,
+            compBoardPairs,
+            gradingRules
+          );
+          gpa = compBoardSummary.displayGpa;
+          grade = compBoardSummary.grade;
+          isPassed = compBoardSummary.grade !== "F";
+          finalTotalObt = compBoardSummary.totalMarks;
+          finalTotalFull = compBoardSummary.totalFullMarks;
+          finalPct = Math.round(compBoardSummary.percentage * 10) / 10;
+          failedMandatoryCount = compBoardSummary.failedSubjectCount ?? 0;
+        } else {
+          if (isPassed && mandatoryCount > 0) {
+            gpa = Math.min(5.0, Math.round(((mandatoryGpSum + optionalBonus) / mandatoryCount) * 100 + 0.0001) / 100);
+          }
+          grade = isPassed ? getGradeFromGpa(gpa) : "F";
         }
-        const grade = getGradeFromGpa(gpa);
 
         compEvaluated.push({
           studentId: st.studentId,
@@ -1547,12 +1710,12 @@ export default function ResultsReportsPage() {
           sectionName: st.sectionName,
           gender: st.gender,
           groupName: st.groupName,
-          totalMarks: Math.round(totalObt * 100) / 100,
-          totalFullMarks: totalFull,
-          percentage: totalFull > 0 ? Math.round((totalObt / totalFull) * 1000) / 10 : 0,
+          totalMarks: finalTotalObt,
+          totalFullMarks: finalTotalFull,
+          percentage: finalPct,
           gpa,
           grade,
-          isPassed: failedMandatoryCount === 0,
+          isPassed,
           failedSubjectCount: failedSubjs.length,
           failedMandatoryCount,
           failedOptionalCount,
@@ -1606,19 +1769,24 @@ export default function ResultsReportsPage() {
     selectedAcademicYear,
     analyzedAcademicYear,
     activeSubjects,
+    allClassSubjects,
     gradingRules,
     examSubjectConfigs,
     exams,
+    selectedClass,
     selectedExam,
     selectedExamObj,
     fetchMarksForCohort,
+    isBoardStandardForExam,
+    schoolInfo,
+    supabase,
   ]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         icon={BarChart2}
-        title="Examination Result & Failure Analytics"
+        title={ROUTE_TERMINOLOGY["/reports/results"].title}
         actions={
           <div className="flex items-center gap-2">
             <Button asChild variant="outline" size="sm" className="gap-1.5">
@@ -1695,6 +1863,18 @@ export default function ResultsReportsPage() {
           </div>
         }
       />
+
+      {isCurrentExamBoardStandard && (
+        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs">
+          <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <div>
+            <span className="font-bold">Board Standard Active (Dakhil):</span>{" "}
+            <span>
+              Paired subjects are evaluated jointly (Full 200 / Pass 66). GPAs, grades, and merit ranks reflect Board Standard courses.
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Cohort Selector Card */}
       <div className="bg-card rounded-lg border border-border p-4 sm:p-5">

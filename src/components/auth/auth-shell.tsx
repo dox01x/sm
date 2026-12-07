@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, GraduationCap } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { ThemeToggleButton } from "@/components/layout/header";
+import { InstitutionCrest } from "@/components/layout/public-shell";
 import { AcademicVectorCanvas } from "@/components/auth/academic-vector-canvas";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { cn, sanitizeLogoUrl } from "@/lib/utils";
+import { cn, formatInstitutionName, sanitizeLogoUrl } from "@/lib/utils";
 
 export const DEFAULT_INSTITUTION_NAME = INSTITUTION_DEFAULTS.name;
 
@@ -26,30 +26,20 @@ export function AuthInstitutionHeader({
   institutionLogoUrl?: string | null;
   className?: string;
 }) {
-  const safeLogoUrl = sanitizeLogoUrl(institutionLogoUrl);
-  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
-  const showLogo = Boolean(safeLogoUrl && failedLogoUrl !== safeLogoUrl);
+  const formattedName = formatInstitutionName(institutionName, DEFAULT_INSTITUTION_NAME);
 
   return (
-    <div className={cn("flex items-center gap-3 min-w-0", className)}>
-      <div className="size-9.5 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 border border-primary/20 shadow-xs overflow-hidden">
-        {showLogo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={safeLogoUrl ?? ""}
-            alt={`${institutionName} crest`}
-            onError={() => setFailedLogoUrl(safeLogoUrl)}
-            className="size-full object-contain bg-white p-1"
-          />
-        ) : (
-          <GraduationCap className="size-4.5" strokeWidth={1.8} aria-hidden="true" />
-        )}
-      </div>
+    <div className={cn("flex items-center gap-2.5 min-w-0", className)}>
+      <InstitutionCrest
+        logoUrl={institutionLogoUrl}
+        institutionName={formattedName}
+        size="sm"
+      />
       <p
         data-heading="true"
-        className="text-sm font-bold tracking-tight text-foreground leading-tight truncate"
+        className="text-[14px] font-semibold tracking-[-0.015em] text-foreground leading-tight truncate"
       >
-        {institutionName}
+        {formattedName}
       </p>
     </div>
   );
@@ -62,8 +52,8 @@ export interface AuthSplitLayoutProps extends InstitutionBrandingProps {
 }
 
 /**
- * Seamless split-screen auth frame (`@isaiahbjork/app-sign-in` pattern):
- * eliminates nested card-in-a-box chrome while adding quick Home & Theme controls.
+ * Calm split-screen authentication frame with unified mobile masthead
+ * and zero duplicate institution branding across columns.
  */
 export function AuthSplitLayout({
   institutionName,
@@ -73,25 +63,35 @@ export function AuthSplitLayout({
   audience = "staff",
   children,
 }: AuthSplitLayoutProps) {
-  const resolvedName =
-    institutionName && institutionName.trim().length > 0
-      ? institutionName.trim()
-      : DEFAULT_INSTITUTION_NAME;
+  const resolvedName = formatInstitutionName(
+    institutionName,
+    DEFAULT_INSTITUTION_NAME
+  );
 
   const safeLogoUrl = sanitizeLogoUrl(institutionLogoUrl);
 
   return (
     <main
       id="main-content"
-      className="flex min-h-dvh w-full flex-col overflow-x-hidden bg-background text-foreground lg:grid lg:grid-cols-[1.08fr_0.92fr]"
+      className="flex min-h-dvh w-full flex-col overflow-x-hidden bg-background text-foreground lg:grid lg:grid-cols-[1.05fr_0.95fr]"
     >
-      {/* Compact mobile institution bar */}
-      <div className="lg:hidden border-b border-border bg-sidebar px-5 py-3.5">
-        <AuthInstitutionHeader
-          institutionName={resolvedName}
-          institutionLogoUrl={safeLogoUrl}
-        />
-      </div>
+      {/* Single unified mobile header bar */}
+      <header className="lg:hidden sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-border bg-background px-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <Link
+            href="/"
+            aria-label="Back to home"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover hover:text-foreground transition-colors -ml-1"
+          >
+            <ArrowLeft className="size-4.5" strokeWidth={1.8} />
+          </Link>
+          <AuthInstitutionHeader
+            institutionName={resolvedName}
+            institutionLogoUrl={safeLogoUrl}
+          />
+        </div>
+        <ThemeToggleButton className="size-9.5" />
+      </header>
 
       <div className="hidden lg:block lg:min-h-dvh">
         <AcademicVectorCanvas
@@ -104,32 +104,27 @@ export function AuthSplitLayout({
         />
       </div>
 
-      <section className="flex flex-1 lg:min-h-dvh w-full flex-col justify-between bg-background px-5 py-4 sm:px-8 sm:py-6 lg:px-10 xl:px-14">
-        <div className="mx-auto flex w-full max-w-[400px] items-center justify-between gap-2 pt-1">
+      <section className="flex flex-1 lg:min-h-dvh w-full flex-col justify-between bg-background px-5 py-6 sm:px-8 sm:py-8 lg:px-12 xl:px-16">
+        <div className="hidden lg:flex mx-auto w-full max-w-[400px] items-center justify-between gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-text-muted hover:text-foreground transition-colors"
+            className="inline-flex min-h-[36px] items-center gap-1.5 text-[13px] font-medium text-text-secondary hover:text-foreground transition-colors"
           >
-            <ArrowLeft className="size-3.5" />
-            <span>Home</span>
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            <span>Back to Home</span>
           </Link>
           <ThemeToggleButton />
         </div>
 
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-6">
-          <AuthInstitutionHeader
-            institutionName={resolvedName}
-            institutionLogoUrl={safeLogoUrl}
-            className="hidden lg:flex mb-6"
-          />
+        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-start pt-2 sm:pt-6 lg:justify-center lg:pt-0 lg:py-8">
           {children}
         </div>
 
-        <footer className="mx-auto flex w-full max-w-[400px] flex-wrap items-center justify-between gap-2 pb-2 text-xs text-text-muted">
+        <footer className="mx-auto flex w-full max-w-[400px] flex-wrap items-center justify-between gap-2 pt-8 pb-1 text-[12.5px] text-text-muted">
           <span className="truncate">{resolvedName}</span>
           <Link
             href="/verify"
-            className="hover:text-foreground transition-colors underline-offset-2 hover:underline"
+            className="hover:text-foreground transition-colors hover:underline"
           >
             Verify Document
           </Link>

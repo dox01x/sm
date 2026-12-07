@@ -28,8 +28,7 @@ export interface EmptyStateProps {
 }
 
 /**
- * Restrained dashed-border empty state with subtle 3-card fanning icon stack
- * inspired by `@serafimcloud/empty-state`.
+ * Calm institutional empty state with clean border framing and clear recovery action.
  */
 export function EmptyState({
   title,
@@ -44,48 +43,27 @@ export function EmptyState({
   compact = false,
 }: EmptyStateProps) {
   const resolvedIcons = icons ?? (icon ? [icon] : [Inbox]);
-  const stackIcons = resolvedIcons.slice(0, 3);
   const resolvedAction =
     action ?? (actionLabel && onAction ? { label: actionLabel, onClick: onAction } : undefined);
-  const CenterIcon = stackIcons[0] ?? Inbox;
-  const LeftIcon = stackIcons[1] ?? CenterIcon;
-  const RightIcon = stackIcons[2] ?? CenterIcon;
+  const CenterIcon = resolvedIcons[0] ?? Inbox;
 
   return (
     <div
       className={cn(
-        "group/empty flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-border-strong/80 bg-surface-sunken/35 transition-colors duration-200 hover:bg-surface-sunken/55",
+        "flex flex-col items-center justify-center text-center rounded-xl border border-border bg-card/70",
         compact ? "px-5 py-8" : "px-6 py-12",
         className
       )}
     >
-      <div className="relative flex items-center justify-center mb-4 h-12 w-24">
-        {stackIcons.length > 1 && (
-          <>
-            <div
-              aria-hidden="true"
-              className="absolute left-3 size-10 rounded-xl border border-border bg-card shadow-xs flex items-center justify-center text-text-muted -rotate-6 transition-transform duration-200 group-hover/empty:-translate-x-2 group-hover/empty:-rotate-12"
-            >
-              <LeftIcon className="size-4.5" strokeWidth={1.7} />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute right-3 size-10 rounded-xl border border-border bg-card shadow-xs flex items-center justify-center text-text-muted rotate-6 transition-transform duration-200 group-hover/empty:translate-x-2 group-hover/empty:rotate-12"
-            >
-              <RightIcon className="size-4.5" strokeWidth={1.7} />
-            </div>
-          </>
-        )}
-        <div className="relative z-10 size-11 rounded-xl border border-border-strong bg-card shadow-xs flex items-center justify-center text-foreground transition-transform duration-200 group-hover/empty:-translate-y-0.5">
-          <CenterIcon className="size-5" strokeWidth={1.75} />
-        </div>
+      <div className="mb-3.5 size-10 rounded-lg border border-border bg-surface-sunken flex items-center justify-center text-text-secondary">
+        <CenterIcon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
       </div>
 
       <h3 className="text-[15px] font-semibold text-foreground tracking-[-0.01em] max-w-md">
         {title}
       </h3>
       {description && (
-        <p className="mt-1.5 text-[13.5px] text-text-muted leading-relaxed max-w-md">
+        <p className="mt-1.5 text-[13.5px] text-text-muted leading-relaxed max-w-md text-pretty">
           {description}
         </p>
       )}

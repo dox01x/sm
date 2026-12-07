@@ -298,8 +298,7 @@ export function CommandPalette() {
           id: `nav-${item.href}`,
           label: item.title,
           icon: <Icon className="h-4 w-4" strokeWidth={1.75} />,
-          description:
-            group.label.charAt(0) + group.label.slice(1).toLowerCase(),
+          description: group.label,
           group: group.label,
           onClick: () => {
             handleOpenChange(false);

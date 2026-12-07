@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { CLASS_COLUMNS, SECTION_COLUMNS } from "@/lib/supabase/select-columns";
 import type { Class, Section } from "@/lib/database.types";
 import { Button } from "@/components/ui/button";
@@ -24,8 +26,17 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { suggestNextGradeLevel } from "@/lib/class-normalization";
 
+function formatGradeLevel(numericValue: number | null | undefined): string {
+    if (numericValue === null || numericValue === undefined) return "—";
+    if (numericValue === -1) return "Pre-Primary (Play)";
+    if (numericValue === 0) return "Pre-Primary (Nursery)";
+    if (numericValue < -1) return "Pre-Primary";
+    return `Grade ${numericValue}`;
+}
+
 export default function ClassesPage() {
     const [classes, setClasses] = useState<(Class & { sections: Section[] })[]>([]);
+    const [studentCounts, setStudentCounts] = useState<Record<string, number>>({});
     const [loading, setLoading] = useState(true);
     const [className, setClassName] = useState("");
     const [classNumericValue, setClassNumericValue] = useState(0);
@@ -40,26 +51,46 @@ export default function ClassesPage() {
 
     const fetchClasses = useCallback(async () => {
         try {
-            const { data: classData, error: classError } = await supabase
-                .from("classes")
-                .select(CLASS_COLUMNS)
-                .order("numeric_value", { ascending: true });
+            const [classRes, sectionRes, studentRowsRes] = await Promise.all([
+                supabase
+                    .from("classes")
+                    .select(CLASS_COLUMNS)
+                    .order("numeric_value", { ascending: true }),
+                supabase
+                    .from("sections")
+                    .select(SECTION_COLUMNS)
+                    .order("name", { ascending: true }),
+                fetchAllPages<{ class_id: string | null }>((from, to) =>
+                    supabase
+                        .from("students")
+                        .select("class_id")
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: { class_id: string | null }[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
+            ]);
 
-            if (classError) throw classError;
+            if (classRes.error) throw classRes.error;
+            if (sectionRes.error) throw sectionRes.error;
 
-            const { data: sectionData, error: sectionError } = await supabase
-                .from("sections")
-                .select(SECTION_COLUMNS)
-                .order("name", { ascending: true });
+            const counts: Record<string, number> = {};
+            if (!studentRowsRes.error) {
+                for (const row of studentRowsRes.data ?? []) {
+                    if (row.class_id) {
+                        counts[row.class_id] = (counts[row.class_id] ?? 0) + 1;
+                    }
+                }
+            }
 
-            if (sectionError) throw sectionError;
-
-            const classesWithSections: (Class & { sections: Section[] })[] = (classData ?? []).map((cls) => ({
+            const classesWithSections: (Class & { sections: Section[] })[] = (classRes.data ?? []).map((cls) => ({
                 ...cls,
-                sections: (sectionData ?? []).filter((s) => s.class_id === cls.id),
+                sections: (sectionRes.data ?? []).filter((s) => s.class_id === cls.id),
             }));
 
             setClasses(classesWithSections);
+            setStudentCounts(counts);
         } catch {
             toast.error("Failed to load classes");
         } finally {
@@ -303,10 +334,11 @@ export default function ClassesPage() {
                     <Table containerClassName="border-0 rounded-none bg-transparent">
                         <TableHeader>
                             <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
-                                <TableHead className="w-48 ">Class Name</TableHead>
-                                <TableHead className="w-28 text-center ">Grade Level</TableHead>
+                                <TableHead className="w-44 ">Class Name</TableHead>
+                                <TableHead className="w-44 ">Grade Level</TableHead>
                                 <TableHead>Configured Sections</TableHead>
                                 <TableHead className="w-24 text-center ">Sections</TableHead>
+                                <TableHead className="w-24 text-center ">Students</TableHead>
                                 <TableHead className="w-36 text-right ">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -321,8 +353,8 @@ export default function ClassesPage() {
                                             </Link>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center font-mono text-sm text-muted-foreground">
-                                        {cls.numeric_value ?? "—"}
+                                    <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                                        {formatGradeLevel(cls.numeric_value)}
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -344,7 +376,7 @@ export default function ClassesPage() {
                                                     </button>
                                                 </span>
                                             ))}
-                                            <Button variant="ghost" size="xs" className="h-6 px-2 text-[11px] gap-1 text-primary hover:text-primary-hover hover:bg-primary-soft" onClick={() => {
+                                            <Button variant="ghost" size="xs" className="h-8 sm:h-7 px-2.5 text-xs gap-1 text-primary hover:text-primary-hover hover:bg-primary-soft" onClick={() => {
                                                 setAddingSectionTo(cls.id);
                                                 setSectionDialogOpen(true);
                                             }}
@@ -353,8 +385,17 @@ export default function ClassesPage() {
                                             </Button>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                                    <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                                         {cls.sections.length}
+                                    </TableCell>
+                                    <TableCell className="text-center font-mono text-xs tabular-nums">
+                                        <Link
+                                            href={`/students?classId=${cls.id}`}
+                                            className="font-semibold text-foreground hover:text-primary transition-colors"
+                                            title={`View enrolled students in ${cls.name}`}
+                                        >
+                                            {studentCounts[cls.id] ?? 0}
+                                        </Link>
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-1">

@@ -198,11 +198,14 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 return;
             }
 
-            // Auto-clamp to 0
+            // Auto-clamp to 0 with clear feedback toast
             if (num < 0) {
                 raw = "0";
                 setLocalValue(raw);
                 setHasError(false);
+                toast.warning("Minimum mark is 0. Input clamped to 0.", {
+                    id: "marks-min-clamp",
+                });
                 return;
             }
 
@@ -250,7 +253,7 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 className={`
                     w-full h-9 sm:h-8 px-2 text-center text-base sm:text-[13px] font-mono
                     rounded-md border transition-colors duration-150 text-foreground font-medium
-                    outline-none
+                    outline-none focus-visible:ring-2 focus-visible:ring-primary
                     ${isFocused
                         ? "bg-background border-primary ring-2 ring-primary/30 shadow-xs z-10 relative"
                         : hasError

@@ -12,8 +12,10 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import type { Class, Section, Student } from "@/lib/database.types";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import {
     Dialog,
     DialogContent,
@@ -323,7 +325,17 @@ export function StudentsView({
     const quickAddRollRef = useRef<HTMLInputElement>(null);
     const quickAddFormRef = useRef<HTMLFormElement>(null);
     const [quickAdd, setQuickAdd] = useState({ roll: "", name: "" });
+    const [quickAddSectionOverride, setQuickAddSectionOverride] = useState<string>("");
     const [qaState, qaAction, qaPending] = useActionState(quickAddStudentAction, null);
+
+    const effectiveQuickAddSectionId =
+        selectedSectionId && selectedSectionId !== "all"
+            ? selectedSectionId
+            : sections.some((s) => s.id === quickAddSectionOverride)
+              ? quickAddSectionOverride
+              : defaultWriteSectionId;
+    const targetQuickAddSectionName =
+        sections.find((s) => s.id === effectiveQuickAddSectionId)?.name ?? "";
 
     useEffect(() => {
         if (!qaState) return;
@@ -986,7 +998,7 @@ export function StudentsView({
             <div className="space-y-6">
                 <PageHeader
                     icon={GraduationCap}
-                    title="Student Directory"
+                    title={ROUTE_TERMINOLOGY["/students"].title}
                     actions={
                         <div className="flex items-center gap-2 flex-wrap">
                             {bgSyncing && (
@@ -1882,16 +1894,51 @@ export function StudentsView({
                         </div>
 
                         {/* Quick-Add Row */}
-                        {defaultWriteSectionId && (
+                        {effectiveQuickAddSectionId && (
                             <form
                                 ref={quickAddFormRef}
                                 action={qaAction}
-                                className="flex items-center gap-2 p-3 bg-[var(--surface-sunken)] border-t border-border"
+                                className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-3 bg-[var(--surface-sunken)] border-t border-border"
                             >
                                 <input type="hidden" name="class_id" value={selectedClassId} />
-                                <input type="hidden" name="section_id" value={defaultWriteSectionId} />
-                                <Input ref={quickAddRollRef} name="roll" placeholder="Roll" value={quickAdd.roll} onChange={(e) => setQuickAdd({ ...quickAdd, roll: e.target.value })}
-                                    className="w-20 h-10 text-sm text-center font-mono font-bold"
+                                <input type="hidden" name="section_id" value={effectiveQuickAddSectionId} />
+                                {selectedSectionId === "all" && targetQuickAddSectionName && (
+                                    sections.length > 1 ? (
+                                        <Select
+                                            value={effectiveQuickAddSectionId}
+                                            onValueChange={setQuickAddSectionOverride}
+                                        >
+                                            <SelectTrigger
+                                                aria-label="Target section for quick add"
+                                                className="h-10 w-auto min-w-[148px] text-xs font-medium bg-card shrink-0"
+                                            >
+                                                <SelectValue>
+                                                    Adding to: {targetQuickAddSectionName}
+                                                </SelectValue>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {sections.map((sec) => (
+                                                    <SelectItem key={sec.id} value={sec.id}>
+                                                        Adding to: {sec.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    ) : (
+                                        <Badge variant="secondary" className="h-7 px-2.5 text-xs shrink-0">
+                                            Adding to: {targetQuickAddSectionName}
+                                        </Badge>
+                                    )
+                                )}
+                                <Input
+                                    ref={quickAddRollRef}
+                                    id="quick-add-roll"
+                                    name="roll"
+                                    aria-label="Roll number"
+                                    placeholder="Roll"
+                                    value={quickAdd.roll}
+                                    onChange={(e) => setQuickAdd({ ...quickAdd, roll: e.target.value })}
+                                    className="w-20 h-10 text-sm text-center font-mono font-bold shrink-0"
                                     onKeyDown={(e) => {
                                         if (e.key === "Enter") {
                                             e.preventDefault();
@@ -1899,8 +1946,14 @@ export function StudentsView({
                                         }
                                     }}
                                 />
-                                <Input id="quick-add-name" name="name" placeholder={qaPending ? "Adding..." : "Student name (Press Enter to add)"} value={quickAdd.name} onChange={(e) => setQuickAdd({ ...quickAdd, name: e.target.value })}
-                                    className="flex-1 h-10 text-sm"
+                                <Input
+                                    id="quick-add-name"
+                                    name="name"
+                                    aria-label="Student full name"
+                                    placeholder={qaPending ? "Adding..." : "Student full name"}
+                                    value={quickAdd.name}
+                                    onChange={(e) => setQuickAdd({ ...quickAdd, name: e.target.value })}
+                                    className="flex-1 min-w-[160px] h-10 text-sm"
                                     onKeyDown={(e) => {
                                         if (e.key === "Enter") {
                                             e.preventDefault();
@@ -1908,9 +1961,14 @@ export function StudentsView({
                                         }
                                     }}
                                 />
-                                <span className="text-xs text-muted-foreground font-semibold px-2 hidden sm:inline select-none">
-                                    Press ↵
-                                </span>
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    disabled={qaPending || !quickAdd.roll.trim() || !quickAdd.name.trim()}
+                                    className="h-10 px-3.5 shrink-0"
+                                >
+                                    {qaPending ? "Adding..." : "Add"}
+                                </Button>
                             </form>
                         )}
                     </div>

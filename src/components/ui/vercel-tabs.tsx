@@ -19,6 +19,8 @@ export interface TabsProps extends React.HTMLAttributes<HTMLDivElement> {
   defaultTab?: string;
   onTabChange?: (tabId: string) => void;
   variant?: "underline" | "pill";
+  /** Optional ID prefix for matching `role="tabpanel"` elements; omit to avoid dangling `aria-controls`. */
+  panelIdPrefix?: string;
 }
 
 const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
@@ -30,6 +32,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       defaultTab,
       onTabChange,
       variant = "underline",
+      panelIdPrefix,
       ...props
     },
     ref
@@ -197,7 +200,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                   type="button"
                   role="tab"
                   id={`tab-${tab.id}`}
-                  aria-controls={`panel-${tab.id}`}
+                  aria-controls={panelIdPrefix ? `${panelIdPrefix}-${tab.id}` : undefined}
                   aria-selected={isActive}
                   aria-disabled={tab.disabled}
                   disabled={tab.disabled}
@@ -206,7 +209,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                     tabRefs.current[index] = el;
                   }}
                   className={cn(
-                    "relative flex shrink-0 whitespace-nowrap items-center gap-1.5 h-full px-2.5 text-[13px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
+                    "group relative flex shrink-0 whitespace-nowrap items-center gap-1.5 h-full px-2.5 text-[13px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
                     isActive
                       ? "text-foreground font-semibold"
                       : "text-text-secondary hover:text-foreground",
@@ -243,7 +246,14 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                     ))}
 
                   {tab.icon && (
-                    <span className="relative z-10 shrink-0 size-4 flex items-center justify-center text-text-muted group-aria-selected:text-primary">
+                    <span
+                      className={cn(
+                        "relative z-10 shrink-0 size-4 flex items-center justify-center transition-colors",
+                        isActive
+                          ? "text-primary"
+                          : "text-text-muted group-hover:text-foreground"
+                      )}
+                    >
                       {tab.icon}
                     </span>
                   )}

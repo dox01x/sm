@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Megaphone, RotateCcw } from "lucide-react";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { AlertCircle, ArrowLeft, Loader2, Megaphone, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,10 +11,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { EXAM_COLUMNS } from "@/lib/supabase/select-columns";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { TableSkeleton } from "@/components/feedback/table-skeleton";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { validatePublishPayload } from "@/features/results/validation";
 import type { Exam } from "@/types/exam";
 
@@ -49,20 +61,39 @@ export default function PublishResultsPage() {
       const loadedExams = (examRes.data as unknown as Exam[]) || [];
       setExams(loadedExams);
 
-      // Query exact per-exam result counts (head-only, immune to PostgREST 1,000-row cap)
-      const countEntries = await Promise.all(
-        loadedExams.map(async (exam) => {
-          const { count, error: countErr } = await supabase
+      const examIds = loadedExams.map((exam) => exam.id);
+      if (examIds.length === 0) {
+        setResultCounts({});
+        return;
+      }
+
+      // Single batched query across all loaded exams (paginated safely for >1,000 rows)
+      const { data: resultRows, error: countErr } = await fetchAllPages<{ exam_id: string }>(
+        (from, to) =>
+          supabase
             .from("results")
-            .select("id", { count: "exact", head: true })
-            .eq("exam_id", exam.id);
-          if (countErr) {
-            throw new Error(countErr.message || `Failed to load result count for ${exam.name}.`);
-          }
-          return [exam.id, count ?? 0] as const;
-        })
+            .select("exam_id")
+            .in("exam_id", examIds)
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{
+            data: { exam_id: string }[] | null;
+            error: PostgrestError | null;
+          }>
       );
-      setResultCounts(Object.fromEntries(countEntries));
+      if (countErr) {
+        throw new Error(countErr.message || "Failed to load exam result counts.");
+      }
+
+      const counts: Record<string, number> = {};
+      for (const id of examIds) {
+        counts[id] = 0;
+      }
+      for (const row of resultRows ?? []) {
+        if (row.exam_id) {
+          counts[row.exam_id] = (counts[row.exam_id] ?? 0) + 1;
+        }
+      }
+      setResultCounts(counts);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to load examination data.";
       setLoadError(message);
@@ -135,7 +166,7 @@ export default function PublishResultsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Megaphone}
-        title="Publish Exam Results"
+        title={ROUTE_TERMINOLOGY["/results/publish"].title}
         actions={
           <Button asChild variant="outline" size="sm">
             <Link href="/results">
@@ -259,25 +290,90 @@ export default function PublishResultsPage() {
         )}
       </div>
 
-      <ConfirmDialog
+      <AlertDialog
         open={confirmExam !== null}
-        onOpenChange={(open) => { if (!open) setConfirmExam(null); }}
-        title={confirmExam?.is_published ? `Unpublish "${confirmExam?.name}"?` : `Publish "${confirmExam?.name}" Live?`}
-        description={
-          confirmExam?.is_published
-            ? "Scorecards, transcripts, and merit lists will be hidden from students and parents."
-            : "This will make all computed grades, GPA, and student report cards immediately accessible to students and parents."
-        }
-        confirmLabel={confirmExam?.is_published ? "Unpublish" : "Publish Live"}
-        variant={confirmExam?.is_published ? "destructive" : "default"}
-        loading={toggling !== null}
-        onConfirm={async () => {
-          if (!confirmExam) return;
-          const target = confirmExam;
-          setConfirmExam(null);
-          await handleTogglePublish(target);
+        onOpenChange={(open) => {
+          if (!open && toggling === null) {
+            setConfirmExam(null);
+          }
         }}
-      />
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmExam?.is_published
+                ? `Unpublish "${confirmExam?.name}"?`
+                : `Publish "${confirmExam?.name}" Live?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmExam?.is_published
+                ? "Scorecards, transcripts, and merit lists will be hidden from students and parents."
+                : "This will make all computed grades, GPA, and student report cards immediately accessible to students and parents."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {confirmExam && (
+            <div className="rounded-lg border border-border bg-muted/40 p-3.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground font-medium">Computed Results</span>
+                <Badge variant="outline" className="font-mono font-semibold tabular-nums">
+                  {resultCounts[confirmExam.id] ?? 0}{" "}
+                  {(resultCounts[confirmExam.id] ?? 0) === 1 ? "result" : "results"}
+                </Badge>
+              </div>
+              {!confirmExam.is_published && (
+                <>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                    <span className="text-muted-foreground font-medium">
+                      Auto-post announcement notice
+                    </span>
+                    <Badge variant={isAutoPostEnabled(confirmExam.id) ? "success" : "secondary"}>
+                      {isAutoPostEnabled(confirmExam.id) ? "Enabled" : "Off"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                    <span className="text-muted-foreground font-medium">
+                      Send Guardian SMS alert (Paid SMS)
+                    </span>
+                    <Badge variant={isSmsEnabled(confirmExam.id) ? "warning" : "secondary"}>
+                      {isSmsEnabled(confirmExam.id) ? "Enabled (Charges apply)" : "Off"}
+                    </Badge>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={toggling !== null}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant={confirmExam?.is_published ? "destructive" : "default"}
+              disabled={toggling !== null}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!confirmExam || toggling !== null) return;
+                const target = confirmExam;
+                try {
+                  await handleTogglePublish(target);
+                } finally {
+                  setConfirmExam(null);
+                }
+              }}
+            >
+              {toggling !== null ? (
+                <>
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  {confirmExam?.is_published ? "Unpublishing..." : "Publishing..."}
+                </>
+              ) : confirmExam?.is_published ? (
+                "Unpublish"
+              ) : (
+                "Publish Live"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

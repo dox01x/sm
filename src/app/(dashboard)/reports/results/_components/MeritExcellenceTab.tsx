@@ -168,7 +168,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
                           className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${st.rank === 1
                             ? "bg-amber-500 text-white"
                             : st.rank === 2
-                              ? "bg-slate-400 text-white"
+                              ? "bg-slate-600 text-white dark:bg-slate-500 dark:text-white"
                               : st.rank === 3
                                 ? "bg-amber-700 text-white"
                                 : "text-muted-foreground"

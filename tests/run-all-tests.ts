@@ -40,6 +40,7 @@ async function runAll() {
     { name: "Security (Email OTP + Turnstile) & 3-Mode Bilingual Print Tests", path: "./unit/security-otp-turnstile-i18n.test.ts" },
     { name: "Live Audit (2026-12) Regression Suite", path: "./unit/live-audit-2026-12.test.ts" },
     { name: "Production Readiness Audit Regression Suite (M5)", path: "./unit/production-readiness-audit.test.ts" },
+    { name: "Paper Recheck Accounting & Policy Unit Tests", path: "./unit/paper-recheck.test.ts" },
   ];
 
   for (const suite of testSuites) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePromotionReminder } from "@/lib/hooks/usePromotionReminder";
 import { useUserRole } from "@/lib/hooks/use-user-role";
@@ -65,6 +65,7 @@ import {
     Award,
     CheckSquare,
     Square,
+    RotateCcw,
 } from "lucide-react";
 
 interface GuestInvigilatorConfig {
@@ -169,11 +170,12 @@ export default function SettingsPage() {
     }, []);
 
     const supabase = useMemo(() => createClient(), []);
+    const [retryingSettings, setRetryingSettings] = useState(false);
 
     // Initial Data Fetching
-    useEffect(() => {
-        (async () => {
-            try {
+    const loadSettingsData = useCallback(async () => {
+        setRetryingSettings(true);
+        try {
                 // Fetch school info
                 let schoolData: Partial<SchoolInfo> | null = null;
                 const { data: primaryData, error: primaryErr } = await supabase
@@ -416,9 +418,14 @@ export default function SettingsPage() {
             } catch (err) {
                 console.error("Settings data fetch failed:", err);
                 setDbConnected(false);
+            } finally {
+                setRetryingSettings(false);
             }
-        })();
     }, [supabase, currentYearStr]);
+
+    useEffect(() => {
+        void loadSettingsData();
+    }, [loadSettingsData]);
 
     const { shouldShow: shouldShowPromotionReminder, currentYear: promotionCurrentYear, dismiss: dismissReminder } =
         usePromotionReminder(schoolInfo.current_academic_year);
@@ -873,7 +880,7 @@ export default function SettingsPage() {
                         {dbConnected === false && (
                             <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--badge-error-bg)] border border-[var(--badge-error-border)] text-[var(--badge-error-text)] gap-1">
                                 <AlertCircle className="h-3.5 w-3.5" />
-                                Database Offline
+                                Settings Unavailable
                             </span>
                         )}
                         <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground font-mono">
@@ -885,14 +892,30 @@ export default function SettingsPage() {
 
             {/* Connection Warning Banner */}
             {dbConnected === false && (
-                <div className="border border-[var(--badge-error-border)] bg-[var(--badge-error-bg)] rounded-lg p-4 flex items-start gap-3">
-                    <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
-                    <div>
-                        <p className="text-sm font-semibold text-destructive">Database Connection Failed</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Please check your Supabase credentials in <code className="bg-surface px-1 py-0.5 rounded border border-border font-mono">.env.local</code> and make sure the database is running properly.
-                        </p>
+                <div
+                    role="alert"
+                    className="border border-[var(--badge-error-border)] bg-[var(--badge-error-bg)] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <div className="flex items-start gap-3">
+                        <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
+                        <div>
+                            <p className="text-sm font-semibold text-destructive">Unable to Load Settings</p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                                Unable to load institution settings right now. Please check your connection and try reloading.
+                            </p>
+                        </div>
                     </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={retryingSettings}
+                        onClick={() => void loadSettingsData()}
+                        className="shrink-0 bg-card"
+                    >
+                        <RotateCcw className={`h-3.5 w-3.5 mr-1.5 ${retryingSettings ? "animate-spin" : ""}`} />
+                        {retryingSettings ? "Retrying..." : "Retry"}
+                    </Button>
                 </div>
             )}
 

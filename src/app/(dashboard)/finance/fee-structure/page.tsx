@@ -20,6 +20,7 @@ import { printHtml } from '@/lib/print-utils';
 import { useUserRole } from '@/lib/hooks/use-user-role';
 import { PageHeader } from '@/components/layout/page-header';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ROUTE_TERMINOLOGY } from '@/config/terminology';
 import type { Class } from '@/lib/database.types';
 
 const MONTHLY_TYPES = ['tuition', 'hostel', 'transport', 'boarding'];
@@ -331,7 +332,7 @@ export default function FeeStructurePage() {
     <div className="space-y-6">
       <PageHeader
         icon={CircleDollarSign}
-        title="Fee Structure Management"
+        title={ROUTE_TERMINOLOGY["/finance/fee-structure"].title}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canManage && (
@@ -376,6 +377,7 @@ export default function FeeStructurePage() {
                 <Label htmlFor="fee-academic-year" className="text-xs font-semibold text-muted-foreground">Academic Session (YYYY) *</Label>
                 <Input
                   id="fee-academic-year"
+                  name="academic_year"
                   type="text"
                   inputMode="numeric"
                   maxLength={4}
@@ -391,9 +393,9 @@ export default function FeeStructurePage() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground">Class *</Label>
-                <Select value={form.class_name} onValueChange={v => setForm({ ...form, class_name: v })}>
-                  <SelectTrigger className="h-11 sm:h-10 bg-background border-border text-sm font-medium">
+                <Label htmlFor="fee-class-name" className="text-xs font-semibold text-muted-foreground">Class *</Label>
+                <Select name="class_name" value={form.class_name} onValueChange={v => setForm({ ...form, class_name: v })}>
+                  <SelectTrigger id="fee-class-name" className="h-11 sm:h-10 bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select class" />
                   </SelectTrigger>
                   <SelectContent className="border-border rounded-lg">
@@ -404,9 +406,9 @@ export default function FeeStructurePage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground">Fee Type *</Label>
-                <Select value={form.fee_type} onValueChange={v => setForm({ ...form, fee_type: v as FeeType })}>
-                  <SelectTrigger className="h-11 sm:h-10 bg-background border-border text-sm font-medium">
+                <Label htmlFor="fee-type" className="text-xs font-semibold text-muted-foreground">Fee Type *</Label>
+                <Select name="fee_type" value={form.fee_type} onValueChange={v => setForm({ ...form, fee_type: v as FeeType })}>
+                  <SelectTrigger id="fee-type" className="h-11 sm:h-10 bg-background border-border text-sm font-medium">
                     <SelectValue placeholder="Select fee type" />
                   </SelectTrigger>
                   <SelectContent className="border-border rounded-lg">
@@ -424,8 +426,10 @@ export default function FeeStructurePage() {
 
               {form.fee_type === 'other' && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-muted-foreground">Custom Fee Name *</Label>
+                  <Label htmlFor="fee-custom-description" className="text-xs font-semibold text-muted-foreground">Custom Fee Name *</Label>
                   <Input
+                    id="fee-custom-description"
+                    name="description"
                     value={form.description}
                     onChange={e => setForm({ ...form, description: e.target.value })}
                     placeholder="e.g., Computer Lab Fee"
@@ -435,9 +439,12 @@ export default function FeeStructurePage() {
               )}
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground">Rate Amount (BDT) *</Label>
+                <Label htmlFor="fee-rate-amount" className="text-xs font-semibold text-muted-foreground">Rate Amount (BDT) *</Label>
                 <Input
+                  id="fee-rate-amount"
+                  name="amount"
                   type="number"
+                  min="0"
                   step="1"
                   value={form.amount}
                   onChange={e => setForm({ ...form, amount: e.target.value })}
@@ -521,7 +528,11 @@ export default function FeeStructurePage() {
                               {isEditing ? (
                                 <div className="flex items-center gap-2">
                                   <Input
+                                    id={`edit-fee-mobile-${f.id}`}
+                                    name={`edit_fee_${f.id}`}
                                     type="number"
+                                    min="0"
+                                    aria-label={`Edit ${feeLabel} rate amount`}
                                     value={editAmount}
                                     onChange={e => setEditAmount(e.target.value)}
                                     disabled={savingEdit}
@@ -529,22 +540,24 @@ export default function FeeStructurePage() {
                                     autoFocus
                                   />
                                   <Button
+                                    type="button"
                                     size="icon"
                                     variant="default"
                                     disabled={savingEdit}
                                     className="min-h-[44px] min-w-[44px] rounded-md shrink-0"
                                     onClick={() => void handleSaveEdit(f.id)}
-                                    aria-label="Save rate"
+                                    aria-label={`Save rate for ${feeLabel}`}
                                   >
                                     {savingEdit ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={2} />}
                                   </Button>
                                   <Button
+                                    type="button"
                                     size="icon"
                                     variant="outline"
                                     disabled={savingEdit}
                                     className="min-h-[44px] min-w-[44px] rounded-md text-destructive shrink-0"
                                     onClick={() => setEditingId(null)}
-                                    aria-label="Cancel editing"
+                                    aria-label={`Cancel editing ${feeLabel}`}
                                   >
                                     <X size={16} strokeWidth={2} />
                                   </Button>
@@ -588,10 +601,11 @@ export default function FeeStructurePage() {
                           <TableBody>
                             {items.map(f => {
                               const isEditing = editingId === f.id;
+                              const feeLabel = formatFeeLabel(f.fee_type, f.description);
                               return (
                                 <TableRow key={f.id} className="group border-border hover:bg-muted/30">
                                   <TableCell className="font-medium text-foreground text-xs">
-                                    {formatFeeLabel(f.fee_type, f.description)}
+                                    {feeLabel}
                                   </TableCell>
                                   <TableCell>
                                     {renderFrequencyBadge(f.fee_type)}
@@ -599,7 +613,11 @@ export default function FeeStructurePage() {
                                   <TableCell className="text-right">
                                     {isEditing ? (
                                       <Input
+                                        id={`edit-fee-desktop-${f.id}`}
+                                        name={`edit_fee_${f.id}`}
                                         type="number"
+                                        min="0"
+                                        aria-label={`Edit ${feeLabel} rate amount`}
                                         value={editAmount}
                                         onChange={e => setEditAmount(e.target.value)}
                                         disabled={savingEdit}
@@ -613,35 +631,37 @@ export default function FeeStructurePage() {
                                   <TableCell className="text-right">
                                     {isEditing ? (
                                       <div className="flex gap-1 justify-end">
-                                        <Button size="icon" variant="ghost" disabled={savingEdit} className="h-7 w-7 rounded-md hover:bg-muted" onClick={() => void handleSaveEdit(f.id)} aria-label="Save rate">
-                                          {savingEdit ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} strokeWidth={2} />}
+                                        <Button type="button" size="icon" variant="ghost" disabled={savingEdit} className="h-9 w-9 sm:h-8 sm:w-8 rounded-md hover:bg-muted" onClick={() => void handleSaveEdit(f.id)} aria-label={`Save rate for ${feeLabel}`}>
+                                          {savingEdit ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} strokeWidth={2} />}
                                         </Button>
-                                        <Button size="icon" variant="ghost" disabled={savingEdit} className="h-7 w-7 rounded-md hover:bg-destructive/10 text-destructive" onClick={() => setEditingId(null)} aria-label="Cancel editing">
-                                          <X size={13} strokeWidth={2} className="transition-colors" />
+                                        <Button type="button" size="icon" variant="ghost" disabled={savingEdit} className="h-9 w-9 sm:h-8 sm:w-8 rounded-md hover:bg-destructive/10 text-destructive" onClick={() => setEditingId(null)} aria-label={`Cancel editing ${feeLabel}`}>
+                                          <X size={14} strokeWidth={2} className="transition-colors" />
                                         </Button>
                                       </div>
                                     ) : (
                                       <div className="flex gap-1 justify-end">
                                         {canManage && (
                                           <Button
+                                            type="button"
                                             size="icon"
                                             variant="ghost"
-                                            className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+                                            className="h-9 w-9 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
                                             onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
                                             title="Edit Rate"
-                                            aria-label="Edit Rate"
+                                            aria-label={`Edit Rate (${feeLabel})`}
                                           >
                                             <Pencil className="w-3 h-3" />
                                           </Button>
                                         )}
                                         {canManage && (
                                           <Button
+                                            type="button"
                                             size="icon"
                                             variant="ghost"
                                             className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                                             onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
                                             title="Delete Component"
-                                            aria-label="Delete Component"
+                                            aria-label={`Delete Component (${feeLabel})`}
                                           >
                                             <Trash2 size={13} strokeWidth={1.8} />
                                           </Button>

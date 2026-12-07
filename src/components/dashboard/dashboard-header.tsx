@@ -8,10 +8,8 @@ import {
   Receipt,
   ClipboardList,
   PenLine,
-  Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import {
   Select,
@@ -20,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, formatInstitutionName } from "@/lib/utils";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { isNavItemVisible, isValidRole } from "@/lib/rbac";
 import type { DateRangePreset } from "@/lib/dashboard/dashboard-service";
@@ -113,8 +111,11 @@ export function DashboardHeader({
   onRefresh,
   onExport,
 }: Props) {
-  const sessionYear = academicYear?.trim() || "2026";
-  const displaySchoolName = schoolName?.trim() || INSTITUTION_DEFAULTS.name;
+  const sessionYear = academicYear?.trim() || String(new Date().getFullYear());
+  const displaySchoolName = formatInstitutionName(
+    schoolName,
+    INSTITUTION_DEFAULTS.name
+  );
   const validRole = isValidRole(role) ? role : null;
   const canExportFinance = Boolean(
     validRole && isNavItemVisible(validRole, "/finance")
@@ -143,30 +144,22 @@ export function DashboardHeader({
   ];
 
   const primaryAction = getDashboardPrimaryAction(role);
+  const showClassFilter = role !== "class_teacher" && classes && classes.length > 0;
 
   return (
     <header className="pb-5 border-b border-border">
       <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4">
-        <div className="min-w-0 flex flex-col gap-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge
-              variant="secondary"
-              className="gap-1.5 px-2.5 h-6 text-[11.5px] font-medium tabular-nums"
-            >
-              <Calendar className="size-3 text-text-muted" strokeWidth={1.75} />
-              Session {sessionYear}
-            </Badge>
-            <span className="text-[12px] font-medium text-text-muted truncate max-w-[280px]">
-              {displaySchoolName}
-            </span>
-          </div>
-          <h1 className="text-[clamp(1.375rem,2.1vw,1.75rem)] font-semibold text-foreground tracking-[-0.025em] leading-tight mt-0.5">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-xl sm:text-[1.5rem] font-semibold text-foreground tracking-[-0.025em] leading-tight">
             Academic &amp; Administrative Overview
           </h1>
+          <p className="text-[13px] text-text-muted tabular-nums truncate">
+            {displaySchoolName} · Session {sessionYear}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {role !== "class_teacher" && classes && classes.length > 0 && (
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+          {showClassFilter && (
             <Select
               value={selectedClassId || "all"}
               onValueChange={(val) =>
@@ -176,7 +169,7 @@ export function DashboardHeader({
               <SelectTrigger
                 size="sm"
                 aria-label="Filter by class"
-                className="h-9 text-[12.5px] w-[140px] bg-card"
+                className="h-9.5 sm:h-9 text-[12.5px] w-full sm:w-[144px] bg-card"
               >
                 <SelectValue placeholder="All Classes" />
               </SelectTrigger>
@@ -198,7 +191,10 @@ export function DashboardHeader({
             <SelectTrigger
               size="sm"
               aria-label="Select date range"
-              className="h-9 text-[12.5px] w-[140px] bg-card"
+              className={cn(
+                "h-9.5 sm:h-9 text-[12.5px] w-full sm:w-[144px] bg-card",
+                !showClassFilter && "col-span-2 sm:col-span-1"
+              )}
             >
               <SelectValue>{RANGE_LABELS[range]}</SelectValue>
             </SelectTrigger>
@@ -214,45 +210,51 @@ export function DashboardHeader({
             </SelectContent>
           </Select>
 
-          {role !== "class_teacher" && (
-            <DropdownMenu
-              align="end"
-              buttonSize="sm"
-              triggerClassName="h-9 px-3 text-[12.5px]"
-              options={exportOptions}
+          <div className="col-span-2 sm:col-span-1 flex items-center gap-2">
+            {role !== "class_teacher" && (
+              <DropdownMenu
+                align="end"
+                buttonSize="sm"
+                triggerClassName="h-9.5 sm:h-9 px-3 text-[12.5px]"
+                options={exportOptions}
+              >
+                <span>Export</span>
+              </DropdownMenu>
+            )}
+
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              aria-label="Refresh dashboard"
+              title="Refresh dashboard"
+              className="size-9.5 sm:size-9 shrink-0"
             >
-              <span>Export</span>
-            </DropdownMenu>
-          )}
-
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            aria-label="Refresh dashboard"
-            title="Refresh dashboard"
-            className="size-9"
-          >
-            <RotateCw
-              className={cn(
-                "size-4",
-                isRefreshing
-                  ? "animate-spin text-primary"
-                  : "text-text-secondary"
-              )}
-              strokeWidth={1.75}
-            />
-          </Button>
-
-          {primaryAction && (
-            <Button asChild size="sm" className="h-9 px-3.5 gap-1.5">
-              <Link href={primaryAction.href}>
-                <primaryAction.Icon className="size-4" strokeWidth={1.75} />
-                <span>{primaryAction.label}</span>
-              </Link>
+              <RotateCw
+                className={cn(
+                  "size-4",
+                  isRefreshing
+                    ? "animate-spin text-primary"
+                    : "text-text-secondary"
+                )}
+                strokeWidth={1.75}
+              />
             </Button>
-          )}
+
+            {primaryAction && (
+              <Button
+                asChild
+                size="sm"
+                className="flex-1 sm:flex-initial h-9.5 sm:h-9 px-3.5 gap-1.5"
+              >
+                <Link href={primaryAction.href}>
+                  <primaryAction.Icon className="size-4" strokeWidth={1.75} />
+                  <span>{primaryAction.label}</span>
+                </Link>
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </header>

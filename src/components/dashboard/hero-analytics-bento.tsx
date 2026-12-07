@@ -684,7 +684,7 @@ export function HeroAnalyticsBento({
               ? `${visibleAlerts.length} active alert${visibleAlerts.length === 1 ? "" : "s"}`
               : recentTransactions.length > 0
                 ? "Click any receipt to inspect"
-                : "No recent receipts"}
+                : "0 receipts recorded in selected range"}
           </span>
           {canViewFinance && (
             <Link

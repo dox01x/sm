@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { csvRow } from "@/lib/csv";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS, EXAM_COLUMNS, EXAM_SUBJECT_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
 import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import { formatDhakaDate } from "@/lib/date-utils";
@@ -18,10 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
-import { ArrowUpCircle, CheckCircle2, AlertTriangle, Users, Archive, GraduationCap, ArrowRight, RotateCcw, Download, Shield, Loader2, ChevronRight, Info, Clock, Search, PauseCircle } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, AlertTriangle, Users, Archive, GraduationCap, ArrowLeft, ArrowRight, RotateCcw, Download, Shield, Loader2, ChevronDown, ChevronRight, Info, Clock, Search, PauseCircle } from "lucide-react";
 
 /* ────── Types ────── */
 type PreviewData = PromotionPreviewPayload;
@@ -32,6 +34,15 @@ type PromotionResult = {
 type FailingStudent = {
     id: string; name: string; roll: string;
     className: string; failedCount: number;
+};
+type TransitionStudent = {
+    id: string; name: string; roll: string; gender: string | null;
+};
+type UndoTarget = {
+    id: string;
+    academic_year_from: string;
+    academic_year_to: string;
+    total_affected: number;
 };
 
 const STEPS = ["Configure", "Preview", "Confirm", "Report"];
@@ -50,6 +61,8 @@ export default function PromotionPage() {
     const [result, setResult] = useState<PromotionResult | null>(null);
     const [undoing, setUndoing] = useState(false);
     const [undone, setUndone] = useState(false);
+    const [confirmUndoLog, setConfirmUndoLog] = useState<UndoTarget | null>(null);
+    const undoInFlightRef = useRef(false);
     const [recentLogs, setRecentLogs] = useState<Array<{
         id: string; academic_year_from: string; academic_year_to: string;
         promoted_count: number; archived_count: number; examinee_count: number;
@@ -61,6 +74,9 @@ export default function PromotionPage() {
     const [failingSearch, setFailingSearch] = useState("");
     const [failingClassFilter, setFailingClassFilter] = useState("all");
     const [holdbackIds, setHoldbackIds] = useState<Set<string>>(() => new Set());
+    const [expandedTransitions, setExpandedTransitions] = useState<Set<string>>(() => new Set());
+    const [transitionStudentsByKey, setTransitionStudentsByKey] = useState<Record<string, TransitionStudent[]>>({});
+    const [loadingTransitionKeys, setLoadingTransitionKeys] = useState<Set<string>>(() => new Set());
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const toggleHoldbackStudent = useCallback((studentId: string) => {
@@ -268,9 +284,71 @@ export default function PromotionPage() {
             const json = await res.json();
             if (!json.success) { toast.error(json.error || "Preview failed"); return; }
             setPreview(json.data as PreviewData);
+            setExpandedTransitions(new Set());
+            setTransitionStudentsByKey({});
             setStep(1);
         } catch { toast.error("Failed to load preview"); } finally { setLoadingPreview(false); }
     }, []);
+
+    const toggleTransitionExpand = useCallback(async (fromClass: string, fromSection: string) => {
+        const key = `${fromClass}::${fromSection}`;
+        const shouldExpand = !expandedTransitions.has(key);
+        setExpandedTransitions((prev) => {
+            const next = new Set(prev);
+            if (shouldExpand) {
+                next.add(key);
+            } else {
+                next.delete(key);
+            }
+            return next;
+        });
+
+        if (!shouldExpand || transitionStudentsByKey[key] !== undefined || !preview?.student_locations) {
+            return;
+        }
+
+        const matchingIds = Object.entries(preview.student_locations)
+            .filter(([, loc]) => loc.from_class === fromClass && loc.from_section === fromSection)
+            .map(([id]) => id);
+
+        if (matchingIds.length === 0) {
+            setTransitionStudentsByKey((prev) => ({ ...prev, [key]: [] }));
+            return;
+        }
+
+        setLoadingTransitionKeys((prev) => {
+            const next = new Set(prev);
+            next.add(key);
+            return next;
+        });
+
+        try {
+            const fetched: TransitionStudent[] = [];
+            const CHUNK_SIZE = 200;
+            for (let i = 0; i < matchingIds.length; i += CHUNK_SIZE) {
+                const chunk = matchingIds.slice(i, i + CHUNK_SIZE);
+                const { data, error } = await supabase
+                    .from("students")
+                    .select("id, name, roll, gender")
+                    .in("id", chunk);
+                if (error) throw error;
+                if (data) {
+                    fetched.push(...(data as TransitionStudent[]));
+                }
+            }
+            fetched.sort((a, b) => compareStudentRoll(a.roll, b.roll));
+            setTransitionStudentsByKey((prev) => ({ ...prev, [key]: fetched }));
+        } catch (err) {
+            console.error("Failed to load class students for promotion preview:", err);
+            toast.error("Failed to load students for this class.");
+        } finally {
+            setLoadingTransitionKeys((prev) => {
+                const next = new Set(prev);
+                next.delete(key);
+                return next;
+            });
+        }
+    }, [expandedTransitions, preview, supabase, transitionStudentsByKey]);
 
     const executePromotion = useCallback(async () => {
         setPromoting(true);
@@ -300,6 +378,7 @@ export default function PromotionPage() {
     }, [targetYear, holdbackIds]);
 
     const handleUndo = useCallback(async (logId: string) => {
+        undoInFlightRef.current = true;
         setUndoing(true);
         try {
             const res = await fetch("/api/promotion/undo", {
@@ -319,8 +398,33 @@ export default function PromotionPage() {
             if (!json.success) { toast.error(json.error || "Undo failed"); return; }
             setUndone(true);
             toast.success(`Promotion undone. Restored to year ${json.data.academic_year_restored}`);
-        } catch { toast.error("Undo failed"); } finally { setUndoing(false); }
-    }, []);
+            const { data: refreshedLogs } = await supabase
+                .from("promotion_logs")
+                .select(PROMOTION_LOG_COLUMNS)
+                .order("performed_at", { ascending: false })
+                .limit(5);
+            if (refreshedLogs) {
+                setRecentLogs(refreshedLogs as typeof recentLogs);
+            }
+            if (json.data?.academic_year_restored) {
+                setSchoolInfo((prev) => ({
+                    ...prev,
+                    current_academic_year: String(json.data.academic_year_restored),
+                }));
+            }
+        } catch {
+            toast.error("Undo failed");
+        } finally {
+            undoInFlightRef.current = false;
+            setUndoing(false);
+            setConfirmUndoLog(null);
+        }
+    }, [supabase]);
+
+    const failingCountById = useMemo(
+        () => new Map(failingStudents.map((s) => [s.id, s.failedCount])),
+        [failingStudents]
+    );
 
     const adjustedPreview = useMemo(() => {
         if (!preview) return null;
@@ -413,19 +517,19 @@ export default function PromotionPage() {
             {step === 0 && (
                 <div className="space-y-4">
                     {currentYear.toString() !== schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
-                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-lg">
+                        <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)] shadow-none rounded-lg">
                             <CardContent className="py-4 flex items-start gap-3">
-                                <AlertTriangle size={20} strokeWidth={2} className="text-red-500 mt-0.5 shrink-0" />
+                                <AlertTriangle size={20} strokeWidth={2} className="text-[var(--danger-text)] mt-0.5 shrink-0" />
                                 <div>
-                                    <p className="text-sm font-bold text-red-900 dark:text-red-300 tracking-tight">Promotion Required</p>
-                                    <p className="text-xs text-red-700/80 dark:text-red-400 mt-1 font-medium">Current calendar year ({currentYear}) does not match the academic year ({schoolInfo.current_academic_year}). Please run the promotion.</p>
+                                    <p className="text-sm font-bold text-[var(--danger-text)] tracking-tight">Promotion Required</p>
+                                    <p className="text-xs text-[var(--danger-text)]/85 mt-1 font-medium">Current calendar year ({currentYear}) does not match the academic year ({schoolInfo.current_academic_year}). Please run the promotion.</p>
                                 </div>
                             </CardContent>
                         </Card>
                     )}
 
                     {currentYear.toString() === schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
-                        <div className="flex items-center gap-2 bg-muted/50 px-3 py-2 rounded-lg border border-border inline-flex">
+                        <div className="inline-flex items-center gap-2 bg-muted/50 px-3 py-2 rounded-lg border border-border">
                             <CheckCircle2 size={16} strokeWidth={2} className="text-muted-foreground" />
                             <p className="text-xs font-bold text-muted-foreground tracking-tight">Calendar year and active academic year are in sync ({currentYear}). Everything is up to date.</p>
                         </div>
@@ -464,13 +568,13 @@ export default function PromotionPage() {
                     )}
 
                     {promotionCheckEnabled && !checkingEligibility && failingStudents.length > 0 && (
-                        <Card className="border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 shadow-none rounded-lg">
+                        <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)] shadow-none rounded-lg">
                             <CardContent className="py-5">
                                 <div className="flex items-start gap-3">
-                                    <AlertTriangle size={20} strokeWidth={2.2} className="text-red-500 mt-0.5 shrink-0" />
+                                    <AlertTriangle size={20} strokeWidth={2.2} className="text-[var(--danger-text)] mt-0.5 shrink-0" />
                                     <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <p className="text-sm font-bold text-red-900 dark:text-red-300 tracking-tight">Failing Students Detected</p>
+                                            <p className="text-sm font-bold text-[var(--danger-text)] tracking-tight">Failing Students Detected</p>
                                             <Button
                                                 type="button"
                                                 size="sm"
@@ -494,7 +598,7 @@ export default function PromotionPage() {
                                                     : "Hold Back All Failing"}
                                             </Button>
                                         </div>
-                                        <p className="text-xs text-red-700/80 dark:text-red-400 mt-1 font-medium">
+                                        <p className="text-xs text-[var(--danger-text)]/85 mt-1 font-medium">
                                             {failingStudents.length} student(s) scored below passing marks in one or more subjects this academic year.
                                             Check &quot;Hold back&quot; on any student to keep them in their current class during promotion.
                                         </p>
@@ -540,10 +644,10 @@ export default function PromotionPage() {
                                                             <span className="font-bold text-foreground truncate">{s.name} (Roll: {s.roll || "N/A"})</span>
                                                         </div>
                                                         <div className="flex items-center gap-2 shrink-0">
-                                                            <Badge variant="outline" className="bg-amber-100/60 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60 text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 shadow-none">{s.className}</Badge>
-                                                            <span className="text-[10px] font-bold text-red-600 dark:text-red-400">{s.failedCount} Failed</span>
+                                                            <Badge variant="warning" className="text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 shadow-none">{s.className}</Badge>
+                                                            <span className="text-[10px] font-bold text-[var(--danger-text)]">{s.failedCount} Failed</span>
                                                             {isHeld ? (
-                                                                <Badge variant="outline" className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                                                <Badge variant="warning" className="text-[10px]">
                                                                     Hold Back
                                                                 </Badge>
                                                             ) : (
@@ -571,18 +675,35 @@ export default function PromotionPage() {
                             <CardContent>
                                 <div className="space-y-2">
                                     {recentLogs.map((log) => (
-                                        <div key={log.id} className="flex items-center justify-between rounded-lg border-0 bg-muted p-3 text-sm">
+                                        <div key={log.id} className="flex items-center justify-between rounded-lg border border-border/60 bg-muted p-3 text-sm">
                                             <div className="flex items-center gap-3">
-                                                <Badge className={`border-0 shadow-none font-bold px-2 py-0.5 ${log.is_undone ? "bg-muted/80 text-muted-foreground" : "bg-muted text-foreground hover:bg-muted/80"}`}>
+                                                <Badge variant={log.is_undone ? "secondary" : "success"} className="font-bold px-2 py-0.5 shadow-none">
                                                     {log.is_undone ? "Undone" : "Active"}
                                                 </Badge>
                                                 <span className="font-bold text-foreground">{log.academic_year_from} → {log.academic_year_to}</span>
                                                 <span className="font-bold text-muted-foreground">({log.promoted_count} promoted)</span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-bold text-muted-foreground/60">{formatDhakaDate(log.performed_at)}</span>
+                                                <span className="text-xs font-bold text-text-muted">{formatDhakaDate(log.performed_at)}</span>
                                                 {!log.is_undone && (new Date().getTime() - new Date(log.performed_at).getTime()) < 86400000 && (
-                                                    <Button variant="outline" size="sm" onClick={() => handleUndo(log.id)} disabled={undoing} className="h-8 rounded-lg border-0 bg-card shadow-sm hover:bg-muted/50 text-foreground">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setConfirmUndoLog({
+                                                                id: log.id,
+                                                                academic_year_from: log.academic_year_from,
+                                                                academic_year_to: log.academic_year_to,
+                                                                total_affected:
+                                                                    (log.promoted_count || 0) +
+                                                                    (log.archived_count || 0) +
+                                                                    (log.examinee_count || 0),
+                                                            })
+                                                        }
+                                                        disabled={undoing}
+                                                        className="h-8 rounded-lg border-border bg-card shadow-sm hover:bg-muted/50 text-foreground"
+                                                    >
                                                         <RotateCcw size={14} strokeWidth={2} className="mr-1" />{undoing ? "..." : "Undo"}
                                                     </Button>
                                                 )}
@@ -613,10 +734,10 @@ export default function PromotionPage() {
                                 label: "Held Back",
                                 value: adjustedPreview.heldBack,
                                 icon: PauseCircle,
-                                color: adjustedPreview.heldBack > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+                                color: adjustedPreview.heldBack > 0 ? "text-[var(--warning-text)]" : "text-muted-foreground",
                             },
                         ].map((s) => (
-                            <Card key={s.label} className={`border shadow-none rounded-lg ${s.label === "Held Back" && adjustedPreview.heldBack > 0 ? "border-amber-500/40 bg-amber-500/5" : "border-border bg-card"}`}>
+                            <Card key={s.label} className={`border shadow-none rounded-lg ${s.label === "Held Back" && adjustedPreview.heldBack > 0 ? "border-[var(--warning-border)] bg-[var(--warning-bg)]" : "border-border bg-card"}`}>
                                 <CardContent className="py-4 flex items-center gap-3">
                                     <s.icon size={20} strokeWidth={1.5} className={`${s.color} shrink-0`} />
                                     <div>
@@ -629,36 +750,111 @@ export default function PromotionPage() {
                     </div>
 
                     <Card className="border border-border shadow-none bg-card rounded-lg">
-                        <CardHeader><CardTitle className="text-base font-bold tracking-tight text-foreground">Class Transitions</CardTitle></CardHeader>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-base font-bold tracking-tight text-foreground">Class Transitions</CardTitle>
+                            <p className="text-xs text-text-muted">Click any class transition to review enrolled students and mark individual holdbacks.</p>
+                        </CardHeader>
                         <CardContent>
                             <div className="space-y-2">
-                                {adjustedPreview.transitions.map((t, i) => (
-                                    <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-0 bg-muted p-3 hover:bg-muted/80 transition-colors">
-                                        <div className="flex flex-wrap items-center gap-2 text-sm">
-                                            <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.from_class} {t.from_section}</Badge>
-                                            <ArrowRight size={14} strokeWidth={2} className="text-muted-foreground/60" />
-                                            {t.gender_split ? (
-                                                <div className="flex flex-wrap items-center gap-1">
-                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Boys ({t.boys_count})</Badge>
-                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Girls ({t.girls_count})</Badge>
-                                                    {(t.unset_count ?? 0) > 0 && <Badge className="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-0 font-bold">Unset ({t.unset_count})</Badge>}
+                                {adjustedPreview.transitions.map((t, i) => {
+                                    const transitionKey = `${t.from_class}::${t.from_section}`;
+                                    const isExpanded = expandedTransitions.has(transitionKey);
+                                    const isLoadingRow = loadingTransitionKeys.has(transitionKey);
+                                    const rowStudents = transitionStudentsByKey[transitionKey];
+                                    return (
+                                        <div key={`${transitionKey}-${i}`} className="rounded-lg border border-border/70 bg-muted overflow-hidden">
+                                            <button
+                                                type="button"
+                                                aria-expanded={isExpanded}
+                                                onClick={() => void toggleTransitionExpand(t.from_class, t.from_section)}
+                                                className="w-full text-left flex flex-wrap items-center justify-between gap-2 p-3 hover:bg-muted/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                                            >
+                                                <div className="flex flex-wrap items-center gap-2 text-sm">
+                                                    <ChevronDown
+                                                        size={15}
+                                                        className={`text-text-muted transition-transform duration-150 shrink-0 ${isExpanded ? "rotate-0" : "-rotate-90"}`}
+                                                    />
+                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.from_class} {t.from_section}</Badge>
+                                                    <ArrowRight size={14} strokeWidth={2} className="text-text-muted" />
+                                                    {t.gender_split ? (
+                                                        <div className="flex flex-wrap items-center gap-1">
+                                                            <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Boys ({t.boys_count})</Badge>
+                                                            <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Girls ({t.girls_count})</Badge>
+                                                            {(t.unset_count ?? 0) > 0 && <Badge variant="danger" className="font-bold">Unset ({t.unset_count})</Badge>}
+                                                        </div>
+                                                    ) : (
+                                                        <Badge className="bg-primary text-primary-foreground hover:bg-primary/90 border-0 font-bold shadow-none">{t.to_class} {t.to_section}</Badge>
+                                                    )}
                                                 </div>
-                                            ) : (
-                                                <Badge className="bg-primary text-primary-foreground hover:bg-primary/90 border-0 font-bold shadow-none">{t.to_class} {t.to_section}</Badge>
+                                                <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
+                                                    <span>{t.total_students} students</span>
+                                                    {(t.held_back_count ?? 0) > 0 && (
+                                                        <Badge variant="warning" className="text-[10px]">
+                                                            {t.held_back_count} held back
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                            </button>
+
+                                            {isExpanded && (
+                                                <div className="border-t border-border bg-card">
+                                                    {isLoadingRow ? (
+                                                        <div className="flex items-center gap-2 px-4 py-3 text-xs text-text-muted">
+                                                            <Loader2 className="size-3.5 animate-spin text-primary" />
+                                                            <span>Loading students in {t.from_class} {t.from_section}...</span>
+                                                        </div>
+                                                    ) : !rowStudents || rowStudents.length === 0 ? (
+                                                        <p className="px-4 py-3 text-xs text-text-muted">
+                                                            No individual student records available for this transition.
+                                                        </p>
+                                                    ) : (
+                                                        <div className="max-h-60 overflow-y-auto divide-y divide-border">
+                                                            {rowStudents.map((stu) => {
+                                                                const isHeld = holdbackIds.has(stu.id);
+                                                                const failedCount = failingCountById.get(stu.id);
+                                                                return (
+                                                                    <label
+                                                                        key={stu.id}
+                                                                        className="flex items-center justify-between gap-2 px-4 py-2 text-xs cursor-pointer hover:bg-muted/40 transition-colors"
+                                                                    >
+                                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                                            <Checkbox
+                                                                                checked={isHeld}
+                                                                                onCheckedChange={() => toggleHoldbackStudent(stu.id)}
+                                                                                aria-label={`Hold back ${stu.name}`}
+                                                                            />
+                                                                            <span className="font-mono text-text-muted shrink-0">Roll {stu.roll || "N/A"}</span>
+                                                                            <span className="font-semibold text-foreground truncate">{stu.name}</span>
+                                                                            {stu.gender && (
+                                                                                <span className="text-[11px] text-text-muted hidden sm:inline">({stu.gender})</span>
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="flex items-center gap-2 shrink-0">
+                                                                            {failedCount ? (
+                                                                                <Badge variant="danger" className="text-[10px]">
+                                                                                    {failedCount} Failed
+                                                                                </Badge>
+                                                                            ) : null}
+                                                                            {isHeld ? (
+                                                                                <Badge variant="warning" className="text-[10px]">
+                                                                                    Hold Back
+                                                                                </Badge>
+                                                                            ) : (
+                                                                                <span className="text-[11px] font-medium text-text-muted">Promote</span>
+                                                                            )}
+                                                                        </div>
+                                                                    </label>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    )}
+                                                </div>
                                             )}
                                         </div>
-                                        <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
-                                            <span>{t.total_students} students</span>
-                                            {(t.held_back_count ?? 0) > 0 && (
-                                                <Badge variant="outline" className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                                                    {t.held_back_count} held back
-                                                </Badge>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                                 {adjustedPreview.transitions.length === 0 && (
-                                    <p className="text-sm font-bold text-muted-foreground/60 text-center py-6">No eligible students found for promotion.</p>
+                                    <p className="text-sm font-bold text-text-muted text-center py-6">No eligible students found for promotion.</p>
                                 )}
                             </div>
                         </CardContent>
@@ -686,9 +882,9 @@ export default function PromotionPage() {
                     )}
 
                     {adjustedPreview.heldBack > 0 && (
-                        <Card className="border border-amber-500/30 bg-amber-500/5 shadow-none rounded-lg">
+                        <Card className="border border-[var(--warning-border)] bg-[var(--warning-bg)] shadow-none rounded-lg">
                             <CardContent className="py-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span className="font-semibold text-amber-800 dark:text-amber-300">
+                                <span className="font-semibold text-[var(--warning-text)]">
                                     {adjustedPreview.heldBack} student(s) marked as Hold Back and will remain in their current class/section.
                                 </span>
                                 <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setHoldbackIds(new Set())}>
@@ -699,8 +895,10 @@ export default function PromotionPage() {
                     )}
 
                     <div className="flex gap-3">
-                        <Button variant="outline" onClick={() => setStep(0)} className="h-11 border-border shadow-none hover:bg-muted/50 text-foreground px-6">← Back</Button>
-                        <Button onClick={() => setStep(2)} disabled={adjustedPreview.transitions.length === 0 && adjustedPreview.toArchive === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6">
+                        <Button type="button" variant="outline" onClick={() => setStep(0)} className="h-11 border-border shadow-none hover:bg-muted/50 text-foreground px-6">
+                            <ArrowLeft className="size-4 mr-1.5" />Back
+                        </Button>
+                        <Button type="button" onClick={() => setStep(2)} disabled={adjustedPreview.transitions.length === 0 && adjustedPreview.toArchive === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6">
                             Continue to Confirm <ArrowRight size={16} strokeWidth={2} className="ml-2" />
                         </Button>
                     </div>
@@ -710,25 +908,27 @@ export default function PromotionPage() {
             {/* ─── STEP 2: Confirm ─── */}
             {step === 2 && preview && adjustedPreview && (
                 <div className="space-y-4">
-                    <Card className="border border-red-500/30 bg-red-500/5 shadow-none rounded-lg">
-                        <CardHeader><CardTitle className="text-base flex items-center gap-2 text-red-600 dark:text-red-400 font-bold tracking-tight"><Shield size={18} strokeWidth={2} className="text-red-500" />Final Confirmation Required</CardTitle></CardHeader>
+                    <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)] shadow-none rounded-lg">
+                        <CardHeader><CardTitle className="text-base flex items-center gap-2 text-[var(--danger-text)] font-bold tracking-tight"><Shield size={18} strokeWidth={2} className="text-[var(--danger-text)]" />Final Confirmation Required</CardTitle></CardHeader>
                         <CardContent className="space-y-4">
-                            <div className="rounded-lg bg-card border border-red-500/20 p-4 space-y-2 text-sm font-medium text-foreground">
+                            <div className="rounded-lg bg-card border border-[var(--danger-border)] p-4 space-y-2 text-sm font-medium text-foreground">
                                 <p><strong className="font-bold text-foreground">Active Academic Year:</strong> {preview.current_academic_year} → {preview.next_academic_year}</p>
                                 <p><strong className="font-bold text-foreground">Students to promote:</strong> {adjustedPreview.promoted}</p>
                                 <p><strong className="font-bold text-foreground">New Examinee:</strong> {adjustedPreview.newExaminee}</p>
                                 <p><strong className="font-bold text-foreground">Students to archive:</strong> {adjustedPreview.toArchive}</p>
                                 {adjustedPreview.heldBack > 0 && (
-                                    <p className="text-amber-700 dark:text-amber-300"><strong className="font-bold">Held Back (Retained in Current Class):</strong> {adjustedPreview.heldBack}</p>
+                                    <p className="text-[var(--warning-text)]"><strong className="font-bold">Held Back (Retained in Current Class):</strong> {adjustedPreview.heldBack}</p>
                                 )}
                             </div>
                             <div className="space-y-2">
-                                <p className="text-sm text-destructive font-bold">Type &quot;PROMOTE&quot; to confirm this action:</p>
+                                <p className="text-sm text-[var(--danger-text)] font-bold">Type &quot;PROMOTE&quot; to confirm this action:</p>
                                 <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-bold tracking-widest h-11" />
                             </div>
                             <div className="flex gap-3">
-                                <Button variant="outline" size="lg" onClick={() => { setStep(1); setConfirmText(""); }} className="px-6">← Back</Button>
-                                <Button variant="destructive" size="lg" onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="px-6">
+                                <Button type="button" variant="outline" size="lg" onClick={() => { setStep(1); setConfirmText(""); }} className="px-6">
+                                    <ArrowLeft className="size-4 mr-1.5" />Back
+                                </Button>
+                                <Button type="button" variant="destructive" size="lg" onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="px-6">
                                     {promoting ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Promoting...</> : <>Execute Promotion</>}
                                 </Button>
                             </div>
@@ -740,34 +940,70 @@ export default function PromotionPage() {
             {/* ─── STEP 3: Report ─── */}
             {step === 3 && result && (
                 <div className="space-y-4">
-                    <Card className="border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-none rounded-lg">
+                    <Card className="border border-[var(--success-border)] bg-[var(--success-bg)] shadow-none rounded-lg">
                         <CardContent className="py-8 text-center space-y-4">
-                            <div className="h-20 w-20 rounded-full bg-emerald-100/80 dark:bg-emerald-900/40 flex items-center justify-center mx-auto mb-2">
-                                <CheckCircle2 size={40} strokeWidth={2} className="text-emerald-600 dark:text-emerald-400" />
+                            <div className="h-20 w-20 rounded-full bg-[var(--success-bg)] border border-[var(--success-border)] flex items-center justify-center mx-auto mb-2">
+                                <CheckCircle2 size={40} strokeWidth={2} className="text-[var(--success-text)]" />
                             </div>
                             <h2 className="text-2xl font-semibold text-foreground tracking-tight">Promotion Completed Successfully</h2>
-                            <p className="text-sm font-medium text-emerald-700/80 dark:text-emerald-400">{result.academic_year_from} → {result.academic_year_to}</p>
+                            <p className="text-sm font-medium text-[var(--success-text)]">{result.academic_year_from} → {result.academic_year_to}</p>
                         </CardContent>
                     </Card>
 
                     <div className="grid gap-3 md:grid-cols-4">
                         <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-foreground tabular-nums">{result.promoted}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Students Promoted</p></CardContent></Card>
                         <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-foreground tabular-nums">{result.new_examinee}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">New Examinee</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">{result.held_back ?? holdbackIds.size}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Held Back</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-muted-foreground/60 tabular-nums">{result.archived}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground/60 mt-2">Archived</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-[var(--warning-text)] tabular-nums">{result.held_back ?? holdbackIds.size}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Held Back</p></CardContent></Card>
+                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-text-muted tabular-nums">{result.archived}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-text-muted mt-2">Archived</p></CardContent></Card>
                     </div>
 
                     <div className="flex gap-3">
-                        <Button variant="outline" onClick={downloadCSV} className="h-11 border border-border shadow-none hover:bg-muted/50 text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
+                        <Button type="button" variant="outline" onClick={downloadCSV} className="h-11 border border-border shadow-none hover:bg-muted/50 text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
                         {!undone && (
-                            <Button variant="outline" onClick={() => handleUndo(result.promotion_log_id)} disabled={undoing} className="h-11 border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/50 shadow-none px-6">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() =>
+                                    setConfirmUndoLog({
+                                        id: result.promotion_log_id,
+                                        academic_year_from: result.academic_year_from,
+                                        academic_year_to: result.academic_year_to,
+                                        total_affected:
+                                            (result.promoted || 0) +
+                                            (result.archived || 0) +
+                                            (result.new_examinee || 0),
+                                    })
+                                }
+                                disabled={undoing}
+                                className="h-11 border border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]/80 shadow-none px-6"
+                            >
                                 <RotateCcw size={18} strokeWidth={2} className="mr-2" />{undoing ? "Undoing..." : "Undo Promotion (24h)"}
                             </Button>
                         )}
-                        {undone && <Badge className="bg-red-100 dark:bg-red-950/50 text-red-800 dark:text-red-300 font-bold border-0 shadow-none h-11 px-6 text-sm flex items-center">Promotion Undone</Badge>}
+                        {undone && <Badge variant="danger" className="font-bold shadow-none h-11 px-6 text-sm flex items-center">Promotion Undone</Badge>}
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={confirmUndoLog !== null}
+                onOpenChange={(open) => {
+                    if (!open && !undoInFlightRef.current) setConfirmUndoLog(null);
+                }}
+                title="Undo Student Promotion?"
+                description={
+                    confirmUndoLog
+                        ? `This will revert the ${confirmUndoLog.academic_year_from} → ${confirmUndoLog.academic_year_to} academic year promotion affecting ${confirmUndoLog.total_affected} student(s) and restore their previous classes, sections, and archived records.`
+                        : ""
+                }
+                confirmLabel="Undo Promotion"
+                variant="destructive"
+                loading={undoing}
+                onConfirm={() => {
+                    if (!confirmUndoLog || undoInFlightRef.current) return;
+                    void handleUndo(confirmUndoLog.id);
+                }}
+            />
         </div>
     );
 }

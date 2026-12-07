@@ -559,8 +559,6 @@ export function DashboardView({ initialData, role, userName }: Props) {
               <TabsTrigger value="overview">Overview</TabsTrigger>
               {canViewFinance && <TabsTrigger value="finance">Finance</TabsTrigger>}
               <TabsTrigger value="attendance">Attendance</TabsTrigger>
-              <TabsTrigger value="academics">Academics &amp; Schedule</TabsTrigger>
-              <TabsTrigger value="students">Students</TabsTrigger>
             </TabsList>
           </div>
 
@@ -756,27 +754,6 @@ export function DashboardView({ initialData, role, userName }: Props) {
                 }}
               />
             </WidgetErrorBoundary>
-          </TabsContent>
-
-          <TabsContent value="academics">
-            <AcademicWidgets
-              role={role}
-              totalExams={data.academic.totalExams}
-              upcomingExams={data.academic.upcomingExams}
-              totalResultsPublished={data.academic.totalResultsPublished}
-              gpaDistribution={data.academic.gpaDistribution}
-              configuredSubjectsCount={data.academic.configuredSubjectsCount}
-              activity={data.activity}
-            />
-          </TabsContent>
-
-          <TabsContent value="students">
-            <StudentWidgets
-              role={role}
-              totalStudents={data.students.totalStudents}
-              classDistribution={data.students.classDistribution}
-              genderDistribution={data.students.genderDistribution}
-            />
           </TabsContent>
         </Tabs>
       )}

@@ -22,6 +22,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TableSkeleton } from "@/components/feedback/table-skeleton";
 import {
     Dialog,
     DialogContent,
@@ -34,12 +36,18 @@ import { toast } from "sonner";
 import { 
     Plus, Pencil, Trash2, CheckCircle, Printer, FileText, 
     Clock, Filter, Search, X, Coins, Receipt, 
-    SlidersHorizontal, Send, UserCheck
+    SlidersHorizontal, Send, UserCheck, FileCheck2
 } from "lucide-react";
 import {
     DropdownMenu,
 } from "@/components/ui/dropdown-menu";
 import type { Exam, SchoolInfo } from "@/lib/database.types";
+import {
+    resolveRecheckState,
+    normalizePaperDate,
+    computeRecheckStats,
+} from "@/lib/exams/paper-recheck";
+import { RecheckPapersSection } from "./RecheckPapersSection";
 
 interface ClassInfo {
     id: string;
@@ -131,8 +139,16 @@ const emptyForm: PaperDistFormData = {
     notes: "",
 };
 
+function formatBillCurrency(amount: number): string {
+    return amount.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
 export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
     const [selectedExam, setSelectedExam] = useState("");
+    const [loadedExamId, setLoadedExamId] = useState("");
     const [distributions, setDistributions] = useState<Distribution[]>([]);
     const [classes, setClasses] = useState<ClassInfo[]>([]);
     const [sections, setSections] = useState<SectionInfo[]>([]);
@@ -155,7 +171,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
 
     // Remuneration & Class Rates State
     const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
-    const [activeSubTab, setActiveSubTab] = useState<"distributions" | "remuneration">("distributions");
+    const [activeSubTab, setActiveSubTab] = useState<"distributions" | "recheck" | "remuneration">("distributions");
     const [remunerationStatusFilter, setRemunerationStatusFilter] = useState<"all" | "returned">("all");
     const [classRatesModalOpen, setClassRatesModalOpen] = useState<boolean>(false);
     const [editingClassRates, setEditingClassRates] = useState<Record<string, string>>({});
@@ -393,6 +409,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             setDistributions(data || []);
         }
         if (!silent) setLoading(false);
+        setLoadedExamId(examId);
     }, [supabase]);
 
     const loadSchedules = useCallback(async (examId: string) => {
@@ -422,9 +439,12 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             Promise.resolve().then(() => {
                 setDistributions([]);
                 setSchedules([]);
+                setLoadedExamId("");
             });
         }
     }, [selectedExam, loadDistributions, loadSchedules]);
+
+    const isExamDataLoading = Boolean(selectedExam) && (loading || loadedExamId !== selectedExam);
 
     // Derived unique exam dates from schedules
     const availableDates = useMemo(() => {
@@ -806,13 +826,45 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             return;
         }
         setSaving(true);
+        const existingRecord = editingId
+            ? distributions.find(d => d.id === editingId)
+            : distributions.find(d =>
+                d.class_id === form.class_id &&
+                d.section_id === (form.section_id || null) &&
+                d.subject_id === form.subject_id
+            );
+        const recheckTeacherId = form.recheck_teacher_id || null;
+        const recheckTeacherChanged = Boolean(
+            recheckTeacherId &&
+            existingRecord?.recheck_teacher_id &&
+            existingRecord.recheck_teacher_id !== recheckTeacherId
+        );
+        const recheckFields = !recheckTeacherId
+            ? {
+                recheck_teacher_id: null,
+                date_recheck_given: null,
+                date_recheck_returned: null,
+                recheck_status: null,
+            }
+            : recheckTeacherChanged
+            ? {
+                recheck_teacher_id: recheckTeacherId,
+                date_recheck_given: null,
+                date_recheck_returned: null,
+                recheck_status: "pending",
+            }
+            : {
+                recheck_teacher_id: recheckTeacherId,
+                recheck_status: existingRecord?.recheck_status || "pending",
+            };
+
         const record = {
             exam_id: selectedExam,
             class_id: form.class_id,
             section_id: form.section_id || null,
             subject_id: form.subject_id,
             teacher_id: form.teacher_id,
-            recheck_teacher_id: form.recheck_teacher_id || null,
+            ...recheckFields,
             total_copies: parseInt(form.total_copies),
             date_given: form.date_given || "1970-01-01",
             date_returned: form.date_returned || null,
@@ -940,15 +992,17 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
         return { total, pending, returned, unassigned, totalCopies, pendingCopies, returnedCopies };
     }, [displayRows]);
 
+    // Recheck badge summary for sub-tab header
+    const recheckTabStats = useMemo(
+        () => computeRecheckStats(distributions),
+        [distributions]
+    );
+
     // Remuneration Calculation per Teacher (Class-Based Rates with Rechecking)
     const teacherRemunerationList = useMemo(() => {
         if (!selectedExam) return [];
 
-        const activeDists = distributions.filter(d => {
-            if (d.status === "pending_distribution") return false;
-            if (remunerationStatusFilter === "returned" && d.status !== "returned") return false;
-            return true;
-        });
+        const activeDists = distributions.filter(d => d.status !== "pending_distribution");
 
         // Group by teacher (both Main Examiner & Recheck Teacher)
         const map = new Map<string, {
@@ -1000,7 +1054,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             const recheckAmount = copies * recheckRate;
 
             // 1. Main Examiner Duty
-            if (d.teacher_id) {
+            if (d.teacher_id && (remunerationStatusFilter !== "returned" || d.status === "returned")) {
                 const teacher = teachers.find(t => t.id === d.teacher_id);
                 const teacherName = teacher?.name || "Unknown Teacher";
 
@@ -1041,7 +1095,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
             }
 
             // 2. Recheck Examiner Duty (if assigned)
-            if (d.recheck_teacher_id) {
+            const recheckState = resolveRecheckState(d);
+            if (d.recheck_teacher_id && (remunerationStatusFilter !== "returned" || recheckState === "returned")) {
                 const recheckTeacher = teachers.find(t => t.id === d.recheck_teacher_id);
                 const recheckTeacherName = recheckTeacher?.name || "Unknown Teacher";
 
@@ -1071,9 +1126,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     recheckRate,
                     recheckAmount,
                     totalAmount: recheckAmount,
-                    status: d.status,
-                    dateGiven: d.date_given,
-                    dateReturned: d.date_returned,
+                    status: recheckState,
+                    dateGiven: normalizePaperDate(d.date_recheck_given) || d.date_given,
+                    dateReturned: normalizePaperDate(d.date_recheck_returned),
                 });
                 entry.recheckCopies += copies;
                 entry.recheckAmount += recheckAmount;
@@ -1159,9 +1214,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         <td>${escapeHtml(item.className)}</td>
                         <td>${escapeHtml(item.subjectName)}${isRecheck ? ` <span style="font-size:8pt;font-weight:700;color:var(--p-accent);border:0.5pt solid var(--p-accent);padding:1px 4px;border-radius:2px;margin-left:4px;">Recheck</span>` : ""}</td>
                         <td style="text-align:center;font-weight:700;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${item.copies}</td>
-                        <td style="text-align:right;font-weight:${!isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${!isRecheck ? `${item.mainAmount.toLocaleString()}` : `—`}</td>
-                        <td style="text-align:right;font-weight:${isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? `${item.recheckAmount.toLocaleString()}` : `—`}</td>
-                        <td style="text-align:right;font-weight:bold;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${item.totalAmount.toLocaleString()}</td>
+                        <td style="text-align:right;font-weight:${!isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${!isRecheck ? `${formatBillCurrency(item.mainAmount)}` : `—`}</td>
+                        <td style="text-align:right;font-weight:${isRecheck ? 'bold' : 'normal'};font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? `${formatBillCurrency(item.recheckAmount)}` : `—`}</td>
+                        <td style="text-align:right;font-weight:bold;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${formatBillCurrency(item.totalAmount)}</td>
                         ${isFirst ? `<td rowspan="${rowCount}" style="vertical-align:middle;text-align:center;border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>` : ""}
                     </tr>
                 `;
@@ -1171,9 +1226,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     <tr style="background:var(--p-fill);font-weight:bold">
                         <td colspan="4" style="text-align:right;font-size:8.5pt;color:var(--p-ink-2);">Subtotal (${escapeHtml(teacherData.teacherName)}):</td>
                         <td style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.totalCopies}</td>
-                        <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.mainAmount.toLocaleString()}</td>
-                        <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.recheckAmount.toLocaleString()}</td>
-                        <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:700">${teacherData.totalAmount.toLocaleString()}</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(teacherData.mainAmount)}</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(teacherData.recheckAmount)}</td>
+                        <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:700">${formatBillCurrency(teacherData.totalAmount)}</td>
                         <td></td>
                     </tr>
                 `;
@@ -1201,7 +1256,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
                 <div><strong>EXAMINERS:</strong> ${teacherRemunerationList.length} Teachers</div>
                 <div><strong>TOTAL SCRIPTS:</strong> ${remunerationStats.totalCopies}</div>
-                <div><strong>TOTAL PAYABLE:</strong> BDT ${remunerationStats.totalAmount.toLocaleString()}</div>
+                <div><strong>TOTAL PAYABLE:</strong> BDT ${formatBillCurrency(remunerationStats.totalAmount)}</div>
             </div>
 
             <div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 10px;">
@@ -1227,9 +1282,9 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     <tr class="pd-total-row">
                         <td colspan="4" style="text-align: right; padding-right: 12px; font-weight: 700;">GRAND TOTAL SUMMARY</td>
                         <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${remunerationStats.totalCopies}</td>
-                        <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${remunerationStats.totalMainAmount.toLocaleString()}</td>
-                        <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${remunerationStats.totalRecheckAmount.toLocaleString()}</td>
-                        <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${remunerationStats.totalAmount.toLocaleString()}</td>
+                        <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${formatBillCurrency(remunerationStats.totalMainAmount)}</td>
+                        <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${formatBillCurrency(remunerationStats.totalRecheckAmount)}</td>
+                        <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${formatBillCurrency(remunerationStats.totalAmount)}</td>
                         <td></td>
                     </tr>
                 </tbody>
@@ -1301,8 +1356,8 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     <td>${escapeHtml(item.subjectName)}</td>
                     <td style="text-align:center;font-size:8.5pt;font-weight:700;">${isRecheck ? '<span style="color:var(--p-accent);">Recheck</span>' : 'Main Checking'}</td>
                     <td style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:700;">${item.copies}</td>
-                    <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${isRecheck ? item.recheckRate : item.mainRate}</td>
-                    <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:bold;">${item.totalAmount.toLocaleString()}</td>
+                    <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(isRecheck ? item.recheckRate : item.mainRate)}</td>
+                    <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:bold;">${formatBillCurrency(item.totalAmount)}</td>
                 </tr>
             `;
         });
@@ -1328,7 +1383,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                     <div><strong>EXAMINER:</strong> ${escapeHtml(teacherData.teacherName)}</div>
                     <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
                     <div><strong>TOTAL SCRIPTS:</strong> ${teacherData.totalCopies}</div>
-                    <div><strong>NET PAYABLE:</strong> BDT ${teacherData.totalAmount.toLocaleString()}</div>
+                    <div><strong>NET PAYABLE:</strong> BDT ${formatBillCurrency(teacherData.totalAmount)}</div>
                 </div>
 
                 <table class="pd-table" style="margin-bottom: 10px; width: 100%; table-layout: fixed;">
@@ -1351,7 +1406,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             <td colspan="4" style="text-align: right; padding-right: 12px;">TOTAL PAYABLE AMOUNT</td>
                             <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${teacherData.totalCopies}</td>
                             <td style="text-align: right; font-size: 8pt; color: var(--p-ink-2);">Summary</td>
-                            <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11pt;">${teacherData.totalAmount.toLocaleString()}</td>
+                            <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11pt;">${formatBillCurrency(teacherData.totalAmount)}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -1494,22 +1549,40 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
     return (
         <div className="space-y-6 w-full max-w-full min-w-0">
             {/* Top Sub-Tab Switcher */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-                <Button variant={activeSubTab === "distributions" ? "default" : "outline"} onClick={() => setActiveSubTab("distributions")}
- className={`h-10 w-full sm:w-auto px-4 text-xs gap-2 ${
+            <div className="flex items-center gap-2 overflow-x-auto border-b border-border pb-3 -mx-1 px-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible thin-scrollbar">
+                <Button type="button" variant={activeSubTab === "distributions" ? "default" : "outline"} onClick={() => setActiveSubTab("distributions")}
+ className={`h-10 shrink-0 whitespace-nowrap px-3.5 sm:px-4 text-xs gap-2 ${
  activeSubTab === "distributions" ? "bg-primary text-primary-foreground shadow-none" : "border-border text-foreground"
  }`}
  >
-                    <FileText className="h-4 w-4" /> Paper Distributions
+                    <FileText className="h-4 w-4 shrink-0" /> Paper Distributions
                 </Button>
-                <Button variant={activeSubTab === "remuneration" ? "default" : "outline"} onClick={() => setActiveSubTab("remuneration")}
- className={`h-10 w-full sm:w-auto px-4 text-xs gap-2 ${
+                <Button type="button" variant={activeSubTab === "recheck" ? "default" : "outline"} onClick={() => setActiveSubTab("recheck")}
+ className={`h-10 shrink-0 whitespace-nowrap px-3.5 sm:px-4 text-xs gap-2 ${
+ activeSubTab === "recheck" ? "bg-primary text-primary-foreground shadow-none" : "border-border text-foreground"
+ }`}
+ >
+                    <FileCheck2 className="h-4 w-4 shrink-0" /> Recheck Papers
+                    {selectedExam && recheckTabStats.totalSubjects > 0 && (
+                        <span
+                            className={`ml-0.5 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none ${
+                                activeSubTab === "recheck"
+                                    ? "bg-primary-foreground/20 text-primary-foreground"
+                                    : "bg-[var(--primary-tint)] text-[var(--accent-foreground)]"
+                            }`}
+                        >
+                            {recheckTabStats.totalSubjects}
+                        </span>
+                    )}
+                </Button>
+                <Button type="button" variant={activeSubTab === "remuneration" ? "default" : "outline"} onClick={() => setActiveSubTab("remuneration")}
+ className={`h-10 shrink-0 whitespace-nowrap px-3.5 sm:px-4 text-xs gap-2 ${
  activeSubTab === "remuneration" 
  ? "bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] hover:bg-[var(--success-bg)]/80 shadow-none" 
  : "border-border text-foreground hover:bg-[var(--success-bg)] hover:text-[var(--success-text)]"
  }`}
  >
-                    <Coins className="h-4 w-4" /> Checking Remuneration & Bill
+                    <Coins className="h-4 w-4 shrink-0" /> Checking Remuneration & Bill
                 </Button>
             </div>
 
@@ -1687,7 +1760,19 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         </div>
                     )}
 
-                    {selectedExam && (
+                    {selectedExam && isExamDataLoading && (
+                        <div className="space-y-4">
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                <Skeleton className="h-24 rounded-lg" />
+                                <Skeleton className="h-24 rounded-lg" />
+                                <Skeleton className="h-24 rounded-lg" />
+                                <Skeleton className="h-24 rounded-lg" />
+                            </div>
+                            <TableSkeleton rows={6} columns={7} />
+                        </div>
+                    )}
+
+                    {selectedExam && !isExamDataLoading && (
                         <>
                             {/* Stats Cards */}
                             {sortedDisplayRows.length > 0 && (
@@ -1804,10 +1889,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         ) : isVirtual ? (
                                                                             <span className="text-muted-foreground/45">—</span>
                                                                         ) : (
-                                                                            <Button variant="outline" size="sm" className="h-8 sm:h-7 rounded-md text-[10px] px-2 border-dashed border-emerald-500/50 hover:bg-emerald-50 hover:text-emerald-600 gap-1 text-emerald-600" onClick={() => handleMarkReceivedFromHall(d.id)}
- title="Mark as Received from Hall"
- >
-                                                                                <CheckCircle className="h-2.5 w-2.5" /> Mark Received
+                                                                            <Button
+                                                                                variant="outline"
+                                                                                size="sm"
+                                                                                className="h-8 sm:h-7.5 rounded-md text-[11px] px-2.5 border-dashed border-[var(--success-border)] text-[var(--success-text)] hover:bg-[var(--success-bg)] hover:text-[var(--success-text)] gap-1"
+                                                                                onClick={() => handleMarkReceivedFromHall(d.id)}
+                                                                                title="Mark as Received from Hall"
+                                                                            >
+                                                                                <CheckCircle className="h-3 w-3" /> Mark Received
                                                                             </Button>
                                                                         )}
                                                                     </TableCell>
@@ -1854,10 +1943,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         ) : isVirtual ? (
                                                                             <span className="text-muted-foreground/45">—</span>
                                                                         ) : (
-                                                                            <Button variant="outline" size="sm" className="h-8 sm:h-7 rounded-md text-[10px] px-2 border-dashed border-blue-500/50 hover:bg-blue-50 hover:text-blue-600 gap-1 text-blue-600" onClick={() => handleMarkGiven(d.id)}
- title="Mark as Given to Teacher"
- >
-                                                                                <Send className="h-2.5 w-2.5" /> Mark Given
+                                                                            <Button
+                                                                                variant="outline"
+                                                                                size="sm"
+                                                                                className="h-8 sm:h-7.5 rounded-md text-[11px] px-2.5 border-dashed border-[var(--info-border)] text-[var(--info-text)] hover:bg-[var(--info-bg)] hover:text-[var(--info-text)] gap-1"
+                                                                                onClick={() => handleMarkGiven(d.id)}
+                                                                                title="Mark as Given to Teacher"
+                                                                            >
+                                                                                <Send className="h-3 w-3" /> Mark Given
                                                                             </Button>
                                                                         )}
                                                                     </TableCell>
@@ -1867,8 +1960,12 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                         ) : isVirtual ? (
                                                                             <span className="text-muted-foreground/45">—</span>
                                                                         ) : (
-                                                                            <Button variant="ghost" size="sm" className="h-8 sm:h-7 text-[11px] text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-md px-2 font-medium" onClick={() => handleMarkReturned(d.id)}
- >
+                                                                            <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                className="h-8 sm:h-7.5 text-[11.5px] text-[var(--warning-text)] hover:text-[var(--warning-text)] hover:bg-[var(--warning-bg)] rounded-md px-2.5 font-medium"
+                                                                                onClick={() => handleMarkReturned(d.id)}
+                                                                            >
                                                                                 Mark Returned
                                                                             </Button>
                                                                         )}
@@ -1890,16 +1987,24 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                     <TableCell className="text-xs text-center px-1 sticky right-0 bg-card group-hover/row:bg-muted/50 transition-colors z-10 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)]">
                                                                         {!isVirtual ? (
                                                                             <div className="flex items-center justify-center gap-1">
-                                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => handleEdit(d)}
- aria-label="Edit Distribution"
- title="Edit Distribution"
- >
+                                                                                <Button
+                                                                                    variant="ghost"
+                                                                                    size="icon"
+                                                                                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                                                                    onClick={() => handleEdit(d)}
+                                                                                    aria-label={`Edit distribution for ${getClassNameWithSection(d)} ${getSubjectName(d.subject_id)}`}
+                                                                                    title="Edit Distribution"
+                                                                                >
                                                                                     <Pencil className="h-3.5 w-3.5" />
                                                                                 </Button>
-                                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => triggerDelete(d.id)}
- aria-label="Delete Distribution"
- title="Delete Distribution"
- >
+                                                                                <Button
+                                                                                    variant="ghost"
+                                                                                    size="icon"
+                                                                                    className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                                                                    onClick={() => triggerDelete(d.id)}
+                                                                                    aria-label={`Delete distribution for ${getClassNameWithSection(d)} ${getSubjectName(d.subject_id)}`}
+                                                                                    title="Delete Distribution"
+                                                                                >
                                                                                     <Trash2 className="h-3.5 w-3.5" />
                                                                                 </Button>
                                                                             </div>
@@ -1980,14 +2085,22 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                 {!isVirtual ? (
                                                                     <>
                                                                         {(!d.date_given || d.date_given === "1970-01-01") && (
-                                                                            <Button variant="ghost" size="sm" className="h-10 sm:h-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 sm:px-2 text-xs font-medium" onClick={() => handleMarkGiven(d.id)}
- >
+                                                                            <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                className="h-10 sm:h-8 text-[var(--info-text)] hover:text-[var(--info-text)] hover:bg-[var(--info-bg)] px-3 sm:px-2 text-xs font-medium"
+                                                                                onClick={() => handleMarkGiven(d.id)}
+                                                                            >
                                                                                 <Send className="h-3.5 w-3.5 mr-1" /> Given
                                                                             </Button>
                                                                         )}
                                                                         {d.status === "pending" && (
-                                                                            <Button variant="ghost" size="sm" className="h-10 sm:h-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-3 sm:px-2 text-xs" onClick={() => handleMarkReturned(d.id)}
- >
+                                                                            <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                className="h-10 sm:h-8 text-[var(--success-text)] hover:text-[var(--success-text)] hover:bg-[var(--success-bg)] px-3 sm:px-2 text-xs font-medium"
+                                                                                onClick={() => handleMarkReturned(d.id)}
+                                                                            >
                                                                                 <CheckCircle className="h-3.5 w-3.5 mr-1" /> Return
                                                                             </Button>
                                                                         )}
@@ -2020,7 +2133,26 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                 </>
             )}
 
-            {/* Sub-Tab 2: Paper Checking Remuneration & Bill */}
+            {/* Sub-Tab 2: Recheck Papers */}
+            {activeSubTab === "recheck" && (
+                <RecheckPapersSection
+                    exams={exams}
+                    selectedExam={selectedExam}
+                    onSelectExam={setSelectedExam}
+                    distributions={distributions}
+                    classes={classes}
+                    sections={sections}
+                    subjects={subjects}
+                    teachers={teachers}
+                    routines={routines}
+                    schoolInfo={schoolInfo}
+                    loading={isExamDataLoading}
+                    supabase={supabase}
+                    onRefresh={() => loadDistributions(selectedExam, true)}
+                />
+            )}
+
+            {/* Sub-Tab 3: Paper Checking Remuneration & Bill */}
             {activeSubTab === "remuneration" && (
                 <>
                     {/* Top Filters & Exam Selector for Remuneration */}
@@ -2059,7 +2191,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                             )}
                         </div>
 
-                        {selectedExam && teacherRemunerationList.length > 0 && (
+                        {selectedExam && !isExamDataLoading && teacherRemunerationList.length > 0 && (
                             <Button onClick={handlePrintRemunerationBill} size="sm" className="gap-1.5 h-10 sm:h-9 w-full sm:w-auto">
                                 <Printer className="h-3.5 w-3.5" /> Print Remuneration Bill
                             </Button>
@@ -2070,6 +2202,16 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                         <div className="flex flex-col items-center justify-center py-16 text-center">
                             <Coins className="h-12 w-12 text-muted-foreground/30 mb-4" />
                             <p className="text-muted-foreground font-medium">Select an exam to calculate and view paper checking remuneration bill</p>
+                        </div>
+                    ) : isExamDataLoading ? (
+                        <div className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                                <Skeleton className="h-24 rounded-lg" />
+                                <Skeleton className="h-24 rounded-lg" />
+                                <Skeleton className="h-24 rounded-lg" />
+                                <Skeleton className="h-24 rounded-lg" />
+                            </div>
+                            <TableSkeleton rows={6} columns={8} />
                         </div>
                     ) : (
                         <>
@@ -2102,10 +2244,10 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                     <CardContent className="p-4 text-center">
                                         <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Main vs Recheck Amount</p>
                                         <p className="text-xs font-semibold text-foreground">
-                                            Main: <span className="font-mono text-emerald-700">BDT {remunerationStats.totalMainAmount.toLocaleString()}</span>
+                                            Main: <span className="font-mono text-emerald-700">BDT {formatBillCurrency(remunerationStats.totalMainAmount)}</span>
                                         </p>
                                         <p className="text-xs font-semibold text-foreground mt-0.5">
-                                            Recheck: <span className="font-mono text-primary">BDT {remunerationStats.totalRecheckAmount.toLocaleString()}</span>
+                                            Recheck: <span className="font-mono text-primary">BDT {formatBillCurrency(remunerationStats.totalRecheckAmount)}</span>
                                         </p>
                                     </CardContent>
                                 </Card>
@@ -2115,7 +2257,7 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                         <p className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold mb-1 flex items-center justify-center gap-1">
                                             <Coins className="h-3.5 w-3.5" /> Total Remuneration Bill
                                         </p>
-                                        <p className="kpi-value text-2xl font-sans font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">BDT {remunerationStats.totalAmount.toLocaleString()}</p>
+                                        <p className="kpi-value text-2xl font-sans font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">BDT {formatBillCurrency(remunerationStats.totalAmount)}</p>
                                         <p className="text-xs text-emerald-700/80 font-medium mt-0.5">{remunerationStats.totalCopies} total scripts evaluated</p>
                                     </CardContent>
                                 </Card>
@@ -2148,16 +2290,6 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                 Returned Only
                                             </Button>
                                         </div>
-
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={handlePrintRemunerationBill}
-                                            disabled={teacherRemunerationList.length === 0}
-                                            className="h-10 sm:h-9 px-3 text-xs gap-1.5 border-border shadow-none"
-                                        >
-                                            <Printer className="h-4 w-4 text-primary" /> Print Bill Sheet
-                                        </Button>
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-0 sm:p-0">
@@ -2199,11 +2331,11 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                                 <Badge variant={isRecheck ? "outline" : "secondary"} className={`text-[10px] px-1.5 py-0 font-semibold ${isRecheck ? "bg-primary/10 text-primary border-primary/30" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"}`}>
                                                                                     {isRecheck ? "Recheck" : "Main"}
                                                                                 </Badge>
-                                                                                <span>{item.copies} copies @ BDT {isRecheck ? item.recheckRate : item.mainRate}</span>
+                                                                                <span>{item.copies} copies @ BDT {formatBillCurrency(isRecheck ? item.recheckRate : item.mainRate)}</span>
                                                                             </div>
                                                                         </div>
                                                                         <div className="font-bold text-foreground tabular-nums whitespace-nowrap">
-                                                                            BDT {item.totalAmount.toLocaleString()}
+                                                                            BDT {formatBillCurrency(item.totalAmount)}
                                                                         </div>
                                                                     </div>
                                                                 );
@@ -2212,14 +2344,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                         <div className="flex items-center justify-between pt-1 border-t border-border/50 text-xs">
                                                             <span className="text-muted-foreground font-medium tabular-nums">Total ({teacherData.totalCopies} copies)</span>
                                                             <span className="font-bold text-primary tabular-nums">
-                                                                BDT {teacherData.totalAmount.toLocaleString()}
+                                                                BDT {formatBillCurrency(teacherData.totalAmount)}
                                                             </span>
                                                         </div>
                                                     </div>
                                                 ))}
                                                 <div className="p-3.5 bg-muted/60 flex items-center justify-between text-xs font-bold">
                                                     <span>GRAND TOTAL ({remunerationStats.totalCopies} copies)</span>
-                                                    <span className="text-primary tabular-nums">BDT {remunerationStats.totalAmount.toLocaleString()}</span>
+                                                    <span className="text-primary tabular-nums">BDT {formatBillCurrency(remunerationStats.totalAmount)}</span>
                                                 </div>
                                             </div>
 
@@ -2279,19 +2411,19 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                                     {item.copies}
                                                                                 </TableCell>
                                                                                 <TableCell className="text-xs text-center font-sans tabular-nums text-muted-foreground px-1.5 py-2">
-                                                                                    {!isRecheck ? `BDT ${item.mainRate}` : "—"}
+                                                                                    {!isRecheck ? `BDT ${formatBillCurrency(item.mainRate)}` : "—"}
                                                                                 </TableCell>
                                                                                 <TableCell className="text-xs text-right font-sans tabular-nums font-semibold text-foreground px-2 py-2">
-                                                                                    {!isRecheck ? `BDT ${item.mainAmount.toLocaleString()}` : "—"}
+                                                                                    {!isRecheck ? `BDT ${formatBillCurrency(item.mainAmount)}` : "—"}
                                                                                 </TableCell>
                                                                                 <TableCell className="text-xs text-center font-sans tabular-nums text-muted-foreground px-1.5 py-2">
-                                                                                    {isRecheck ? `BDT ${item.recheckRate}` : "—"}
+                                                                                    {isRecheck ? `BDT ${formatBillCurrency(item.recheckRate)}` : "—"}
                                                                                 </TableCell>
                                                                                 <TableCell className="text-xs text-right font-sans tabular-nums font-semibold text-primary px-2 py-2">
-                                                                                    {isRecheck ? `BDT ${item.recheckAmount.toLocaleString()}` : "—"}
+                                                                                    {isRecheck ? `BDT ${formatBillCurrency(item.recheckAmount)}` : "—"}
                                                                                 </TableCell>
                                                                                 <TableCell className="text-xs text-right font-sans tabular-nums font-bold text-foreground px-2.5 py-2 whitespace-nowrap">
-                                                                                    BDT {item.totalAmount.toLocaleString()}
+                                                                                    BDT {formatBillCurrency(item.totalAmount)}
                                                                                 </TableCell>
                                                                                 {isFirst && (
                                                                                     <TableCell
@@ -2319,14 +2451,14 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                             </TableCell>
                                                                             <TableCell className="text-xs text-center text-muted-foreground px-1.5 py-2">—</TableCell>
                                                                             <TableCell className="text-xs text-right font-sans tabular-nums font-semibold px-2 py-2">
-                                                                                BDT {teacherData.mainAmount.toLocaleString()}
+                                                                                BDT {formatBillCurrency(teacherData.mainAmount)}
                                                                             </TableCell>
                                                                             <TableCell className="text-xs text-center text-muted-foreground px-1.5 py-2">—</TableCell>
                                                                             <TableCell className="text-xs text-right font-sans tabular-nums font-semibold text-primary px-2 py-2">
-                                                                                BDT {teacherData.recheckAmount.toLocaleString()}
+                                                                                BDT {formatBillCurrency(teacherData.recheckAmount)}
                                                                             </TableCell>
                                                                             <TableCell className="text-xs text-right font-sans tabular-nums font-bold text-emerald-600 dark:text-emerald-400 px-2.5 py-2 whitespace-nowrap">
-                                                                                BDT {teacherData.totalAmount.toLocaleString()}
+                                                                                BDT {formatBillCurrency(teacherData.totalAmount)}
                                                                             </TableCell>
                                                                             <TableCell className="border-l border-border/40 bg-background/30 px-1 py-2"></TableCell>
                                                                         </TableRow>
@@ -2347,16 +2479,16 @@ export function PaperCheckingTab({ exams }: { exams: Exam[] }) {
                                                                 Class-wise
                                                             </TableCell>
                                                             <TableCell className="text-xs font-semibold text-right font-sans tabular-nums px-2 py-2.5">
-                                                                BDT {remunerationStats.totalMainAmount.toLocaleString()}
+                                                                BDT {formatBillCurrency(remunerationStats.totalMainAmount)}
                                                             </TableCell>
                                                             <TableCell className="text-xs font-medium text-center font-sans text-[10px] px-1.5 py-2.5">
                                                                 Class-wise
                                                             </TableCell>
                                                             <TableCell className="text-xs font-semibold text-right font-sans tabular-nums text-primary px-2 py-2.5">
-                                                                BDT {remunerationStats.totalRecheckAmount.toLocaleString()}
+                                                                BDT {formatBillCurrency(remunerationStats.totalRecheckAmount)}
                                                             </TableCell>
                                                             <TableCell className="text-xs font-semibold text-right font-sans tabular-nums text-emerald-700 dark:text-emerald-400 px-2.5 py-2.5 whitespace-nowrap" style={{ fontSize: "13px" }}>
-                                                                BDT {remunerationStats.totalAmount.toLocaleString()}
+                                                                BDT {formatBillCurrency(remunerationStats.totalAmount)}
                                                             </TableCell>
                                                             <TableCell className="border-l border-border/40 bg-background/30 px-1 py-2.5"></TableCell>
                                                         </TableRow>

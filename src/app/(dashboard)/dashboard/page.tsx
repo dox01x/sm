@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
 import { filterDisplayClasses } from "@/lib/class-normalization";
@@ -22,6 +24,10 @@ import { AccessDeniedToast } from "./_components/access-denied-toast";
 import { PromotionBanner } from "./_components/promotion-banner";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { isNavItemVisible } from "@/lib/rbac";
+
+export const metadata: Metadata = {
+  title: ROUTE_TERMINOLOGY["/dashboard"].title,
+};
 
 export const revalidate = 0;
 

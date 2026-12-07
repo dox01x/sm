@@ -277,25 +277,47 @@ export default function RoutineSettingsPage() {
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
-                                <Label className="text-xs">Periods Per Day</Label>
-                                <Input type="number" min={1} max={12} value={periodsPerDay} onChange={(e) => setPeriodsPerDay(Number(e.target.value))}
- />
+                                <Label htmlFor="routine-periods-per-day" className="text-xs">Periods Per Day</Label>
+                                <Input
+                                    id="routine-periods-per-day"
+                                    name="periods_per_day"
+                                    type="number"
+                                    min={1}
+                                    max={12}
+                                    value={periodsPerDay}
+                                    onChange={(e) => setPeriodsPerDay(Number(e.target.value))}
+                                />
                             </div>
                             <div className="grid gap-1.5">
-                                <Label className="text-xs">Default Period Duration (minutes)</Label>
-                                <Input type="number" min={20} max={90} value={periodDuration} onChange={(e) => setPeriodDuration(Number(e.target.value))}
- />
+                                <Label htmlFor="routine-default-period-duration" className="text-xs">Default Period Duration (minutes)</Label>
+                                <Input
+                                    id="routine-default-period-duration"
+                                    name="period_duration_minutes"
+                                    type="number"
+                                    min={20}
+                                    max={90}
+                                    value={periodDuration}
+                                    onChange={(e) => setPeriodDuration(Number(e.target.value))}
+                                />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="col-span-2 space-y-3">
-                                <Label className="text-xs text-muted-foreground border-b pb-1 mb-2 block">Individual Period Durations</Label>
+                                <p className="text-xs font-medium text-text-muted border-b pb-1 mb-2 block">Individual Period Durations</p>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                     {Array.from({ length: periodsPerDay }).map((_, i) => (
                                         <div key={i} className="grid gap-1">
-                                            <Label className="text-[10px] text-muted-foreground uppercase">Period {i + 1}</Label>
-                                            <Input type="number" min={10} max={120} className="h-8 text-sm" value={periodDurations[i] ?? periodDuration} onChange={(e) => handlePeriodDurationChange(i, Number(e.target.value))}
- />
+                                            <Label htmlFor={`routine-period-duration-${i + 1}`} className="text-xs text-text-muted uppercase">Period {i + 1}</Label>
+                                            <Input
+                                                id={`routine-period-duration-${i + 1}`}
+                                                name={`period_duration_${i + 1}`}
+                                                type="number"
+                                                min={10}
+                                                max={120}
+                                                className="h-8 text-sm"
+                                                value={periodDurations[i] ?? periodDuration}
+                                                onChange={(e) => handlePeriodDurationChange(i, Number(e.target.value))}
+                                            />
                                         </div>
                                     ))}
                                 </div>
@@ -303,21 +325,40 @@ export default function RoutineSettingsPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
-                                <Label className="text-xs">Class Start Time</Label>
-                                <Input type="time" value={classStartTime} onChange={(e) => setClassStartTime(e.target.value)}
- />
+                                <Label htmlFor="routine-class-start-time" className="text-xs">Class Start Time</Label>
+                                <Input
+                                    id="routine-class-start-time"
+                                    name="class_start_time"
+                                    type="time"
+                                    value={classStartTime}
+                                    onChange={(e) => setClassStartTime(e.target.value)}
+                                />
                             </div>
                             <div className="grid gap-1.5">
-                                <Label className="text-xs">Break After Period</Label>
-                                <Input type="number" min={0} max={periodsPerDay} value={breakAfterPeriod} onChange={(e) => setBreakAfterPeriod(Number(e.target.value))}
- />
+                                <Label htmlFor="routine-break-after-period" className="text-xs">Break After Period</Label>
+                                <Input
+                                    id="routine-break-after-period"
+                                    name="break_after_period"
+                                    type="number"
+                                    min={0}
+                                    max={periodsPerDay}
+                                    value={breakAfterPeriod}
+                                    onChange={(e) => setBreakAfterPeriod(Number(e.target.value))}
+                                />
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
-                                <Label className="text-xs">Break Duration (minutes)</Label>
-                                <Input type="number" min={0} max={60} value={breakDuration} onChange={(e) => setBreakDuration(Number(e.target.value))}
- />
+                                <Label htmlFor="routine-break-duration" className="text-xs">Break Duration (minutes)</Label>
+                                <Input
+                                    id="routine-break-duration"
+                                    name="break_duration_minutes"
+                                    type="number"
+                                    min={0}
+                                    max={60}
+                                    value={breakDuration}
+                                    onChange={(e) => setBreakDuration(Number(e.target.value))}
+                                />
                             </div>
                         </div>
                     </CardContent>
@@ -343,7 +384,7 @@ export default function RoutineSettingsPage() {
                                             : "bg-accent/50 border-border"
                                     }`}
                                 >
-                                    <div className="text-[10px] text-muted-foreground font-medium">
+                                    <div className="text-xs text-text-muted font-medium">
                                         {slot.isBreak ? "Break" : `Period ${slot.period}`}
                                     </div>
                                     <div className="text-xs font-medium mt-0.5">

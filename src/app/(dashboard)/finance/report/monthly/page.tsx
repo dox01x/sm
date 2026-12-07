@@ -100,7 +100,7 @@ export default function MonthlyReportPage() {
   }, [month, year]);
 
   const handlePrint = () => {
-    if (!report) return;
+    if (!report || loading) return;
     const html = generateMonthlyReportHtml(report, {
       school: schoolInfo || undefined
     });
@@ -160,7 +160,7 @@ export default function MonthlyReportPage() {
             {loading ? <Loader2 size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={15} strokeWidth={2} className="mr-2" />}
             Generate
           </Button>
-          <Button onClick={handlePrint} variant="outline" disabled={!report} size="sm" className="w-full md:w-auto md:ml-auto">
+          <Button onClick={handlePrint} variant="outline" disabled={!report || loading} size="sm" className="w-full md:w-auto md:ml-auto">
             <Printer size={15} strokeWidth={2} className="mr-2" /> Print
           </Button>
         </CardContent>

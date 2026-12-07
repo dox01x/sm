@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import { toast } from "sonner";
 import { Save, UserCheck, AlertTriangle, Printer, ExternalLink, Users, Coins, MessageSquare, Loader2 } from "lucide-react";
@@ -1660,6 +1661,14 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                 </div>
             </div>
 
+            {!selectedExam && (
+                <EmptyState
+                    icon={UserCheck}
+                    title="Select an Exam to Manage Duties"
+                    description="Choose an examination, date, and shift above to assign room invigilators, notify teachers, and print duty schedules."
+                />
+            )}
+
             {selectedExam && availableDates.length === 0 && schedules.length === 0 && (
                 <div className="flex items-start gap-2 p-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] text-sm">
                     <AlertTriangle className="h-4 w-4 text-[var(--warning)] mt-0.5 shrink-0" />
@@ -1774,6 +1783,7 @@ export function ExamDutiesTab({ exams }: { exams: { id: string; name: string }[]
                                                                     type="button"
                                                                     onClick={() => handleRemoveTeacher(detail.room.id, d.teacher_id)}
                                                                     className="ml-0.5 hover:bg-destructive hover:text-destructive-foreground rounded-full min-h-[28px] min-w-[28px] sm:min-h-0 sm:min-w-0 sm:h-4 sm:w-4 inline-flex items-center justify-center text-xs transition-colors"
+                                                                    aria-label={`Remove ${teacher?.name || "teacher"} from ${detail.room.name}`}
                                                                     title="Remove teacher from this room"
                                                                 >
                                                                     ×

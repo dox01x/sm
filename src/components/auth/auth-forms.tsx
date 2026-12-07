@@ -586,7 +586,7 @@ export function InteractiveAuthShell({
           id="tab-staff-auth"
           onClick={() => switchMode("staff")}
           className={cn(
-            "relative z-10 h-9 px-3 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer select-none",
+            "relative z-10 min-h-[40px] sm:h-9 px-3 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer select-none",
             mode === "staff"
               ? "text-foreground font-semibold"
               : "text-text-secondary hover:text-foreground"
@@ -619,7 +619,7 @@ export function InteractiveAuthShell({
           id="tab-portal-auth"
           onClick={() => switchMode("portal")}
           className={cn(
-            "relative z-10 h-9 px-3 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer select-none",
+            "relative z-10 min-h-[40px] sm:h-9 px-3 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer select-none",
             mode === "portal"
               ? "text-foreground font-semibold"
               : "text-text-secondary hover:text-foreground"
@@ -765,7 +765,7 @@ export function InteractiveAuthShell({
                   render={({ field }) => (
                     <label
                       htmlFor="staff-remember-me"
-                      className="inline-flex min-h-[34px] items-center gap-2 text-[13px] text-text-muted hover:text-foreground transition-colors cursor-pointer select-none"
+                      className="inline-flex min-h-[40px] items-center gap-2 text-[13.5px] text-text-secondary hover:text-foreground transition-colors cursor-pointer select-none"
                     >
                       <Checkbox
                         id="staff-remember-me"
@@ -782,7 +782,7 @@ export function InteractiveAuthShell({
 
                 <Link
                   href={forgotPasswordHref}
-                  className="inline-flex min-h-[34px] items-center px-1 text-[13px] font-medium text-primary hover:underline"
+                  className="inline-flex min-h-[40px] items-center px-1 text-[13.5px] font-medium text-primary hover:underline"
                 >
                   Forgot password?
                 </Link>

@@ -94,7 +94,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                 {distribution.qualityPassRate}%
               </span>
               <Badge variant="secondary" className="font-semibold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                {distribution.qualityPassCount} Candidates
+                {distribution.qualityPassCount} {distribution.qualityPassCount === 1 ? "Candidate" : "Candidates"}
               </Badge>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
@@ -141,7 +141,9 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
               <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
                 {distribution.goldenAplusCount}
               </span>
-              <span className="text-xs text-muted-foreground">Students</span>
+              <span className="text-xs text-muted-foreground">
+                {distribution.goldenAplusCount === 1 ? "Student" : "Students"}
+              </span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
               Mandatory A+ in every subject without optional boost
@@ -250,7 +252,8 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                 </div>
                 <div>
                   <CardTitle className="text-sm font-bold text-amber-950 dark:text-amber-200">
-                    Golden A+ Honor Roll ({distribution.goldenAplusStudents.length} Students)
+                    Golden A+ Honor Roll ({distribution.goldenAplusStudents.length}{" "}
+                    {distribution.goldenAplusStudents.length === 1 ? "Student" : "Students"})
                   </CardTitle>
                 </div>
               </div>
@@ -300,7 +303,10 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                   <Badge variant="outline" className="font-bold text-xs">
                     Grade {selectedTier?.grade}
                   </Badge>
-                  <span>Student Roster ({selectedTier?.count} Students)</span>
+                  <span>
+                    Student Roster ({selectedTier?.count}{" "}
+                    {selectedTier?.count === 1 ? "Student" : "Students"})
+                  </span>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-1">
                   Candidates achieving {selectedTier?.label} ({selectedTier?.percentage}% of cohort).

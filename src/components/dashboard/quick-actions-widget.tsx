@@ -10,7 +10,6 @@ import {
   Sun,
   Banknote,
   CalendarPlus,
-  ArrowUpRight,
   AlertTriangle,
   BookOpenCheck,
   Send,
@@ -154,28 +153,22 @@ export function QuickActionsWidget({
   return (
     <nav
       aria-label="Quick Actions"
-      className="flex flex-wrap items-center gap-2"
+      className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible"
     >
-      <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted mr-1">
-        Quick jump
-      </span>
       {visibleActions.map((action) => {
         const Icon = action.Icon;
         return (
           <Link
             key={action.id}
             href={action.href}
-            className="group inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 h-8.5 text-[12.5px] font-medium text-foreground shadow-xs hover:border-border-strong hover:bg-surface-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3.5 min-h-[40px] sm:min-h-[36px] text-[13px] font-medium text-foreground shadow-2xs hover:border-border-strong hover:bg-surface-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <Icon
               className="size-3.5 shrink-0 text-text-muted group-hover:text-primary transition-colors"
               strokeWidth={1.75}
+              aria-hidden="true"
             />
-            <span>{action.label}</span>
-            <ArrowUpRight
-              className="size-3 shrink-0 text-text-muted group-hover:text-primary transition-colors"
-              strokeWidth={1.75}
-            />
+            <span className="whitespace-nowrap">{action.label}</span>
           </Link>
         );
       })}

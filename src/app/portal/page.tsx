@@ -12,11 +12,12 @@ import {
   Calendar,
   Clock,
   CreditCard,
-  RefreshCw,
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { VercelTabs } from "@/components/ui/vercel-tabs";
 import { getDhakaDayIndex } from "@/lib/date-utils";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
@@ -63,15 +64,86 @@ const PortalProfileDrawer = dynamic(
   { ssr: false }
 );
 
-const PORTAL_TAB_IDS = [
+const PORTAL_URL_TAB_IDS = [
   "dues",
   "results",
   "performance",
   "attendance",
+  "schedules",
   "class_routine",
   "exam_routine",
   "notices",
 ] as const;
+
+type PortalUrlTabId = (typeof PORTAL_URL_TAB_IDS)[number];
+type PortalTopTabId =
+  | "dues"
+  | "results"
+  | "performance"
+  | "attendance"
+  | "schedules"
+  | "notices";
+type ScheduleSubTabId = "class_routine" | "exam_routine";
+
+function PortalLoadingSkeleton() {
+  return (
+    <div
+      className="min-h-dvh bg-background text-foreground font-sans"
+      aria-busy="true"
+      aria-label="Loading Guardian Portal"
+    >
+      <div className="border-b border-border bg-card">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-9 rounded-lg" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-9 w-24 rounded-lg" />
+            <Skeleton className="h-9 w-20 rounded-lg" />
+          </div>
+        </div>
+      </div>
+
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 space-y-5">
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <Skeleton className="size-14 rounded-xl shrink-0" />
+              <div className="space-y-2">
+                <Skeleton className="h-6 w-48" />
+                <Skeleton className="h-4 w-64" />
+              </div>
+            </div>
+            <Skeleton className="h-10 w-36 rounded-lg" />
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-border p-4 gap-4">
+            <Skeleton className="h-14 rounded-lg" />
+            <Skeleton className="h-14 rounded-lg" />
+            <Skeleton className="h-14 rounded-lg" />
+            <Skeleton className="h-14 rounded-lg" />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 border-b border-border pb-2.5 overflow-hidden">
+          <Skeleton className="h-8 w-24 rounded-md" />
+          <Skeleton className="h-8 w-20 rounded-md" />
+          <Skeleton className="h-8 w-28 rounded-md" />
+          <Skeleton className="h-8 w-24 rounded-md" />
+          <Skeleton className="h-8 w-24 rounded-md" />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <Skeleton className="lg:col-span-8 h-72 rounded-xl" />
+          <Skeleton className="lg:col-span-4 h-72 rounded-xl" />
+        </div>
+      </main>
+    </div>
+  );
+}
 
 function StudentPortalDashboardContent() {
   const router = useRouter();
@@ -81,9 +153,35 @@ function StudentPortalDashboardContent() {
   const [siblings, setSiblings] = useState<PortalSiblingSummary[]>([]);
   const [switchingSibling, setSwitchingSibling] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useUrlTab<PortalTabId>(PORTAL_TAB_IDS, "dues");
+  const [urlTab, setUrlTab] = useUrlTab<PortalUrlTabId>(PORTAL_URL_TAB_IDS, "dues");
+  const [lastScheduleTab, setLastScheduleTab] =
+    useState<ScheduleSubTabId>("class_routine");
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [profileOpen, setProfileOpen] = useState(false);
+
+  const activeTab: PortalTabId =
+    urlTab === "schedules" ? lastScheduleTab : urlTab;
+
+  const topLevelTab: PortalTopTabId =
+    activeTab === "class_routine" || activeTab === "exam_routine"
+      ? "schedules"
+      : activeTab;
+
+  function selectPortalTab(tab: PortalTabId) {
+    if (tab === "class_routine" || tab === "exam_routine") {
+      setLastScheduleTab(tab);
+    }
+    setUrlTab(tab);
+  }
+
+  function handleTopTabChange(tabId: string) {
+    const next = tabId as PortalTopTabId;
+    if (next === "schedules") {
+      setUrlTab(lastScheduleTab);
+      return;
+    }
+    setUrlTab(next);
+  }
 
   useEffect(() => {
     void loadPortalData();
@@ -160,16 +258,7 @@ function StudentPortalDashboardContent() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-dvh flex flex-col items-center justify-center space-y-3 bg-background text-foreground">
-        <div className="size-12 rounded-xl bg-[var(--primary-tint)] border border-primary/20 flex items-center justify-center text-primary">
-          <RefreshCw className="size-5 animate-spin" />
-        </div>
-        <p className="text-sm font-medium text-text-secondary">
-          Loading Guardian Portal...
-        </p>
-      </div>
-    );
+    return <PortalLoadingSkeleton />;
   }
 
   if (!data || !data.student) {
@@ -229,7 +318,7 @@ function StudentPortalDashboardContent() {
           data={data}
           todayPeriodsCount={todayPeriodsCount}
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={selectPortalTab}
           onOpenProfile={() => setProfileOpen(true)}
         />
 
@@ -257,14 +346,9 @@ function StudentPortalDashboardContent() {
               icon: <Calendar className="size-4" />,
             },
             {
-              id: "class_routine",
-              label: "Class Routine",
+              id: "schedules",
+              label: "Schedules",
               icon: <Clock className="size-4" />,
-            },
-            {
-              id: "exam_routine",
-              label: "Exam Routine",
-              icon: <BookOpen className="size-4" />,
             },
             {
               id: "notices",
@@ -273,92 +357,125 @@ function StudentPortalDashboardContent() {
               badge: notices.length > 0 ? notices.length : undefined,
             },
           ]}
-          activeTab={activeTab}
-          onTabChange={(tabId) => setActiveTab(tabId as PortalTabId)}
+          activeTab={topLevelTab}
+          onTabChange={handleTopTabChange}
+          panelIdPrefix="portal-panel"
           className="mb-4"
         />
 
-        <AnimatePresence mode="wait" initial={false}>
-          <m.div
-            key={activeTab}
-            initial={shouldReduceMotion ? { opacity: 0 } : { y: 4, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { y: -2, opacity: 0 }}
-            transition={
-              shouldReduceMotion
-                ? { duration: 0.1 }
-                : { duration: 0.18, ease: "easeOut" }
-            }
-          >
-            {activeTab === "dues" && (
-              <PortalDuesTab
-                studentId={student.id}
-                dues={dues}
-                payments={finance.payments}
-                onPrintReceipt={(pay, format) =>
-                  printPortalPaymentReceipt(data, pay, format)
+        <div
+          role="tabpanel"
+          id={`portal-panel-${topLevelTab}`}
+          aria-labelledby={`tab-${topLevelTab}`}
+          className="space-y-4"
+        >
+          {topLevelTab === "schedules" && (
+            <div className="flex items-center overflow-x-auto no-scrollbar">
+              <SegmentedControl<ScheduleSubTabId>
+                ariaLabel="Schedule view switcher"
+                size="sm"
+                options={[
+                  {
+                    value: "class_routine",
+                    label: "Class Routine",
+                    icon: <Clock className="size-3.5" />,
+                  },
+                  {
+                    value: "exam_routine",
+                    label: "Exam Routine",
+                    icon: <BookOpen className="size-3.5" />,
+                  },
+                ]}
+                value={
+                  activeTab === "exam_routine" ? "exam_routine" : "class_routine"
                 }
-                onPaymentComplete={() => void loadPortalData()}
+                onValueChange={(next) => selectPortalTab(next)}
               />
-            )}
+            </div>
+          )}
 
-            {activeTab === "results" && (
-              <PortalResultsTab
-                publishedExams={publishedExams}
-                selectedExamId={selectedExamId}
-                onSelectExam={setSelectedExamId}
-                marks={marks}
-                results={results}
-                gradingRules={data.grading_rules}
-                onPrintMarksheet={(exam) => printPortalMarksheet(data, exam)}
-              />
-            )}
+          <AnimatePresence mode="wait" initial={false}>
+            <m.div
+              key={activeTab}
+              initial={shouldReduceMotion ? { opacity: 0 } : { y: 4, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { y: -2, opacity: 0 }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0.1 }
+                  : { duration: 0.18, ease: "easeOut" }
+              }
+            >
+              {activeTab === "dues" && (
+                <PortalDuesTab
+                  studentId={student.id}
+                  dues={dues}
+                  payments={finance.payments}
+                  onPrintReceipt={(pay, format) =>
+                    printPortalPaymentReceipt(data, pay, format)
+                  }
+                  onPaymentComplete={() => void loadPortalData()}
+                />
+              )}
 
-            {activeTab === "performance" && (
-              <PortalPerformanceTab
-                overallGpa={performance.overallGpa}
-                attendanceRate={attendance.summary.attendanceRate}
-                gpaProgression={performance.gpaProgression}
-                subjectPerformance={performance.subjectPerformance}
-              />
-            )}
+              {activeTab === "results" && (
+                <PortalResultsTab
+                  publishedExams={publishedExams}
+                  selectedExamId={selectedExamId}
+                  onSelectExam={setSelectedExamId}
+                  marks={marks}
+                  results={results}
+                  gradingRules={data.grading_rules}
+                  onPrintMarksheet={(exam) => printPortalMarksheet(data, exam)}
+                />
+              )}
 
-            {activeTab === "attendance" && (
-              <PortalAttendanceTab
-                summary={attendance.summary}
-                monthly={attendance.monthly}
-                records={attendance.records}
-              />
-            )}
+              {activeTab === "performance" && (
+                <PortalPerformanceTab
+                  overallGpa={performance.overallGpa}
+                  attendanceRate={attendance.summary.attendanceRate}
+                  gpaProgression={performance.gpaProgression}
+                  subjectPerformance={performance.subjectPerformance}
+                />
+              )}
 
-            {activeTab === "class_routine" && (
-              <PortalClassRoutineTab
-                classNameLabel={student.classes?.name}
-                routines={classRoutine.routines}
-                onPrintRoutine={() => printPortalClassRoutine(data)}
-              />
-            )}
+              {activeTab === "attendance" && (
+                <PortalAttendanceTab
+                  summary={attendance.summary}
+                  monthly={attendance.monthly}
+                  records={attendance.records}
+                />
+              )}
 
-            {activeTab === "exam_routine" && (
-              <PortalExamRoutineTab
-                examSchedules={examSchedules}
-                onPrintAdmitCard={(examName) =>
-                  printPortalAdmitCard(data, examName)
-                }
-                onPrintExamRoutine={(examName) =>
-                  printPortalExamRoutine(data, examName)
-                }
-              />
-            )}
+              {activeTab === "class_routine" && (
+                <PortalClassRoutineTab
+                  classNameLabel={student.classes?.name}
+                  routines={classRoutine.routines}
+                  onPrintRoutine={() => printPortalClassRoutine(data)}
+                />
+              )}
 
-            {activeTab === "notices" && <PortalNoticesTab notices={notices} />}
-          </m.div>
-        </AnimatePresence>
+              {activeTab === "exam_routine" && (
+                <PortalExamRoutineTab
+                  examSchedules={examSchedules}
+                  onPrintAdmitCard={(examName) =>
+                    printPortalAdmitCard(data, examName)
+                  }
+                  onPrintExamRoutine={(examName) =>
+                    printPortalExamRoutine(data, examName)
+                  }
+                />
+              )}
+
+              {activeTab === "notices" && <PortalNoticesTab notices={notices} />}
+            </m.div>
+          </AnimatePresence>
+        </div>
       </main>
 
       <PortalBottomNav
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={selectPortalTab}
         onOpenProfile={() => setProfileOpen(true)}
         hasDues={dues.totalOutstanding > 0}
         noticeCount={notices.length}
@@ -376,18 +493,7 @@ function StudentPortalDashboardContent() {
 
 export default function StudentPortalDashboard() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex flex-col items-center justify-center space-y-3 bg-background text-foreground">
-          <div className="size-12 rounded-xl bg-[var(--primary-tint)] border border-primary/20 flex items-center justify-center text-primary">
-            <RefreshCw className="size-5 animate-spin" />
-          </div>
-          <p className="text-sm font-medium text-text-secondary">
-            Loading Guardian Portal...
-          </p>
-        </div>
-      }
-    >
+    <Suspense fallback={<PortalLoadingSkeleton />}>
       <StudentPortalDashboardContent />
     </Suspense>
   );

@@ -815,8 +815,8 @@ export function SubjectConfigTab({
                                     <span className="text-muted-foreground">/</span>
                                     <span>Class {activeClass?.name}</span>
                                 </CardTitle>
-                                <Badge variant="secondary" className=" text-[10px] font-bold">
-                                    {filteredActiveSubjects.length} of {activeSubjects.length} Active
+                                <Badge variant="secondary" className="text-[10px] font-bold">
+                                    {filteredActiveSubjects.length} of {subjects.length} Active
                                 </Badge>
                             </div>
 
@@ -964,10 +964,15 @@ export function SubjectConfigTab({
                                                             {effectiveContrib}
                                                         </TableCell>
                                                         <TableCell className="p-2 text-center">
-                                                            <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20 " onClick={() => handleRemoveSubject(sub.id)}
- aria-label={`Exclude ${sub.name} from this exam`}
- title="Exclude subject from this exam"
- >
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
+                                                                onClick={() => handleRemoveSubject(sub.id)}
+                                                                aria-label={`Exclude ${sub.name} from this exam`}
+                                                                title={`Exclude ${sub.name} from this exam`}
+                                                            >
                                                                 <Trash size={14} />
                                                             </Button>
                                                         </TableCell>

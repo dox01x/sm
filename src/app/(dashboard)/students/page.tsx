@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import {
   CLASS_COLUMNS,
   SECTION_COLUMNS,
@@ -12,6 +14,10 @@ import {
 } from "@/lib/class-normalization";
 import type { Class, Section, Student } from "@/lib/database.types";
 import { StudentsView } from "./_components/students-view";
+
+export const metadata: Metadata = {
+  title: ROUTE_TERMINOLOGY["/students"].title,
+};
 
 export const revalidate = 0;
 

@@ -99,13 +99,13 @@ export function StatCardItem({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-text-muted leading-tight">
+        <span className="text-[12px] font-medium text-text-muted leading-tight">
           {label}
         </span>
         {delta && (
           <span
             className={cn(
-              "inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-medium leading-none tabular-nums shrink-0",
+              "inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums shrink-0",
               getDeltaBadgeClasses(deltaDirection, goodDirection)
             )}
           >
@@ -155,16 +155,15 @@ export function StatCardGroup({
 }) {
   const gridCols =
     columns === 2
-      ? "grid-cols-1 sm:grid-cols-2"
+      ? "grid-cols-1 sm:grid-cols-2 [&>*:not(:first-child)]:border-t sm:[&>*:not(:first-child)]:border-t-0 sm:[&>*:not(:first-child)]:border-l"
       : columns === 3
-        ? "grid-cols-1 sm:grid-cols-3"
-        : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
+        ? "grid-cols-1 sm:grid-cols-3 [&>*:not(:first-child)]:border-t sm:[&>*:not(:first-child)]:border-t-0 sm:[&>*:not(:first-child)]:border-l"
+        : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 [&>*:not(:first-child)]:border-t sm:[&>*:nth-child(2)]:border-t-0 sm:[&>*:nth-child(2n)]:border-l sm:[&>*:nth-child(n+3)]:border-t xl:[&>*:not(:first-child)]:border-t-0 xl:[&>*:not(:first-child)]:border-l";
 
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden grid divide-y sm:divide-y-0 sm:divide-x divide-border",
-        columns === 4 && "sm:grid-cols-2 xl:divide-y-0 sm:[&>*:nth-child(n+3)]:border-t xl:[&>*:nth-child(n+3)]:border-t-0",
+        "rounded-xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden grid [&>*]:border-border",
         gridCols,
         className
       )}
@@ -199,7 +198,10 @@ export function PartitionBar({
   onHoverId?: (id: string | null) => void;
   className?: string;
 }) {
+  const [pinnedId, setPinnedId] = React.useState<string | null>(null);
   const total = segments.reduce((sum, seg) => sum + Math.max(0, seg.value), 0);
+  const isInteractive = Boolean(onHoverId);
+  const effectiveActiveId = activeId ?? pinnedId;
 
   return (
     <div className={cn("space-y-2.5", className)}>
@@ -211,12 +213,20 @@ export function PartitionBar({
         {segments.map((seg) => {
           const pct = total > 0 ? (Math.max(0, seg.value) / total) * 100 : 0;
           if (pct <= 0) return null;
-          const isDimmed = activeId && activeId !== seg.id;
+          const isDimmed = Boolean(effectiveActiveId && effectiveActiveId !== seg.id);
           return (
             <div
               key={seg.id}
-              onMouseEnter={() => onHoverId?.(seg.id)}
-              onMouseLeave={() => onHoverId?.(null)}
+              onMouseEnter={
+                isInteractive
+                  ? () => {
+                      if (!pinnedId) onHoverId?.(seg.id);
+                    }
+                  : undefined
+              }
+              onMouseLeave={
+                isInteractive ? () => onHoverId?.(pinnedId) : undefined
+              }
               style={{
                 width: `${Math.max(pct, 2)}%`,
                 backgroundColor: seg.colorVar,
@@ -236,17 +246,8 @@ export function PartitionBar({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]">
           {segments.map((seg) => {
             const pct = total > 0 ? Math.round((Math.max(0, seg.value) / total) * 100) : 0;
-            return (
-              <button
-                key={seg.id}
-                type="button"
-                onMouseEnter={() => onHoverId?.(seg.id)}
-                onMouseLeave={() => onHoverId?.(null)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 text-text-secondary hover:text-foreground transition-colors cursor-default",
-                  activeId === seg.id && "text-foreground font-medium"
-                )}
-              >
+            const legendInner = (
+              <>
                 <span
                   aria-hidden="true"
                   style={{ backgroundColor: seg.colorVar }}
@@ -256,6 +257,49 @@ export function PartitionBar({
                 <span className="font-mono text-[11.5px] text-text-muted tabular-nums">
                   {seg.displayValue ?? seg.value} ({pct}%)
                 </span>
+              </>
+            );
+
+            if (!isInteractive) {
+              return (
+                <div
+                  key={seg.id}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-text-secondary",
+                    effectiveActiveId === seg.id && "text-foreground font-medium"
+                  )}
+                >
+                  {legendInner}
+                </div>
+              );
+            }
+
+            const isPinned = pinnedId === seg.id;
+
+            return (
+              <button
+                key={seg.id}
+                type="button"
+                aria-pressed={isPinned}
+                onMouseEnter={() => {
+                  if (!pinnedId) onHoverId?.(seg.id);
+                }}
+                onMouseLeave={() => onHoverId?.(pinnedId)}
+                onFocus={() => {
+                  if (!pinnedId) onHoverId?.(seg.id);
+                }}
+                onBlur={() => onHoverId?.(pinnedId)}
+                onClick={() => {
+                  const next = isPinned ? null : seg.id;
+                  setPinnedId(next);
+                  onHoverId?.(next);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-sm px-1 -mx-1 text-text-secondary hover:text-foreground transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  effectiveActiveId === seg.id && "text-foreground font-medium"
+                )}
+              >
+                {legendInner}
               </button>
             );
           })}

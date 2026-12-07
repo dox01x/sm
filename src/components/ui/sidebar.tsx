@@ -46,7 +46,10 @@ export interface SidebarProps
   children: React.ReactNode;
 }
 
-export type SidebarHeaderProps = React.HTMLAttributes<HTMLDivElement>;
+export type SidebarHeaderProps = Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  "onClick"
+>;
 export type SidebarNavProps = React.HTMLAttributes<HTMLDivElement>;
 
 export interface SidebarSectionProps
@@ -308,7 +311,7 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
                   "absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize outline-none",
                   "after:absolute after:inset-y-0 after:right-0 after:w-[2px]",
                   "after:bg-transparent after:transition-colors after:duration-150",
-                  "hover:after:bg-border-strong focus-visible:after:bg-primary"
+                  "hover:after:bg-border-strong focus-visible:after:bg-primary focus-visible:ring-2 focus-visible:ring-ring"
                 )}
               />
             )}
@@ -357,7 +360,7 @@ function FadingLabel({
 export const SidebarHeader = React.forwardRef<
   HTMLDivElement,
   SidebarHeaderProps
->(({ className, children, onClick, ...props }, ref) => {
+>(({ className, children, ...props }, ref) => {
   const { collapsed, variant, toggleCollapsed } = useSidebarContext();
   const isCollapsible = variant === "collapsible";
 
@@ -397,7 +400,6 @@ export const SidebarHeader = React.forwardRef<
       ref={ref}
       data-slot="sidebar-header"
       data-collapsed="false"
-      onClick={onClick}
       className={cn("flex shrink-0 items-center min-h-[58px] py-2 gap-2.5 px-3.5", className)}
       {...props}
     >
@@ -623,9 +625,19 @@ export const SidebarNested = React.forwardRef<
     },
     ref
   ) => {
-    const { collapsed, navId } = useSidebarContext();
+    const ctx = useSidebarContext();
+    const { collapsed, navId } = ctx;
     const prefersReducedMotion = useReducedMotion();
     const reactId = React.useId();
+
+    const expandedFlyoutCtx = React.useMemo<SidebarContextValue>(
+      () => ({
+        ...ctx,
+        collapsed: false,
+        navId: `${ctx.navId}-flyout-${reactId}`,
+      }),
+      [ctx, reactId]
+    );
 
     const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
     const [flyoutOpen, setFlyoutOpen] = React.useState(false);
@@ -689,12 +701,14 @@ export const SidebarNested = React.forwardRef<
               <p className="px-2.5 py-1.5 text-xs font-medium text-text-muted border-b border-border mb-1">
                 {label}
               </p>
-              <div
-                className="flex flex-col gap-0.5"
-                onClickCapture={() => setFlyoutOpen(false)}
-              >
-                {children}
-              </div>
+              <SidebarContext.Provider value={expandedFlyoutCtx}>
+                <div
+                  className="flex flex-col gap-0.5"
+                  onClickCapture={() => setFlyoutOpen(false)}
+                >
+                  {children}
+                </div>
+              </SidebarContext.Provider>
             </PopoverContent>
           </Popover>
         </div>

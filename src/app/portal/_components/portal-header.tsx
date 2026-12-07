@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { GraduationCap, Home, LogOut, Users } from "lucide-react";
+import { Home, LogOut, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -12,7 +11,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ThemeToggleButton } from "@/components/layout/header";
+import { InstitutionCrest } from "@/components/layout/public-shell";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { formatInstitutionName } from "@/lib/utils";
 import type { PortalSchoolInfo, PortalStudent } from "@/lib/portal/types";
 
 export interface PortalSiblingSummary {
@@ -47,33 +48,25 @@ export function PortalHeader({
   onOpenProfile,
   onLogout,
 }: PortalHeaderProps) {
-  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
-  const showLogo = Boolean(schoolInfo?.logo_url && schoolInfo.logo_url !== failedLogoUrl);
+  const schoolName = formatInstitutionName(
+    schoolInfo?.name,
+    INSTITUTION_DEFAULTS.name
+  );
 
   return (
     <header className="sticky top-0 z-40 w-full bg-card border-b border-border">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          {showLogo ? (
-            <div className="size-10 rounded-lg border border-border bg-background overflow-hidden flex items-center justify-center shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={schoolInfo?.logo_url ?? ""}
-                alt={schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
-                onError={() => setFailedLogoUrl(schoolInfo?.logo_url ?? null)}
-                className="size-full object-contain p-1"
-              />
-            </div>
-          ) : (
-            <div className="size-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-              <GraduationCap className="size-5" strokeWidth={1.8} />
-            </div>
-          )}
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <InstitutionCrest
+            logoUrl={schoolInfo?.logo_url}
+            institutionName={schoolName}
+            size="md"
+          />
           <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-semibold text-foreground leading-tight truncate">
-              {schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
+            <h1 className="text-[14px] sm:text-[15.5px] font-semibold text-foreground leading-tight truncate">
+              {schoolName}
             </h1>
-            <p className="text-[11px] text-text-muted leading-tight truncate">
+            <p className="text-[11.5px] text-text-muted leading-tight truncate">
               Student &amp; Guardian Portal
             </p>
           </div>

@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/page-header";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
@@ -149,10 +150,12 @@ export default function StudentDemographicsReportPage() {
 
   const analytics = useMemo(() => {
     const sectionsByClass = new Map<string, SectionRow[]>();
+    const sectionNameById = new Map<string, string>();
     for (const sec of sections) {
       const list = sectionsByClass.get(sec.class_id) ?? [];
       list.push(sec);
       sectionsByClass.set(sec.class_id, list);
+      sectionNameById.set(sec.id, sec.name);
     }
 
     let male = 0;
@@ -177,8 +180,26 @@ export default function StudentDemographicsReportPage() {
     >();
 
     for (const s of students) {
-      if (s.gender === "Male") male += 1;
-      else if (s.gender === "Female") female += 1;
+      const rawGender = (s.gender || "").trim().toLowerCase();
+      const sectionName = (s.section_id ? sectionNameById.get(s.section_id) || "" : "").trim().toLowerCase();
+
+      let resolvedGender: "male" | "female" | "unspecified";
+      if (rawGender === "male" || rawGender === "boy" || rawGender === "boys") {
+        resolvedGender = "male";
+      } else if (rawGender === "female" || rawGender === "girl" || rawGender === "girls") {
+        resolvedGender = "female";
+      } else if (rawGender === "other") {
+        resolvedGender = "unspecified";
+      } else if (sectionName.includes("boy") || sectionName === "b") {
+        resolvedGender = "male";
+      } else if (sectionName.includes("girl") || sectionName === "g") {
+        resolvedGender = "female";
+      } else {
+        resolvedGender = "unspecified";
+      }
+
+      if (resolvedGender === "male") male += 1;
+      else if (resolvedGender === "female") female += 1;
       else unspecified += 1;
 
       if (s.residence_type === "residential") residential += 1;
@@ -202,8 +223,8 @@ export default function StudentDemographicsReportPage() {
           unspecified: 0,
         };
         entry.total += 1;
-        if (s.gender === "Male") entry.male += 1;
-        else if (s.gender === "Female") entry.female += 1;
+        if (resolvedGender === "male") entry.male += 1;
+        else if (resolvedGender === "female") entry.female += 1;
         else entry.unspecified += 1;
         classBreakdownMap.set(s.class_id, entry);
       }
@@ -394,7 +415,7 @@ export default function StudentDemographicsReportPage() {
     <div className="space-y-6">
       <PageHeader
         icon={GraduationCap}
-        title="Student Enrollment & Demographics"
+        title={ROUTE_TERMINOLOGY["/reports/students"].title}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <Button
@@ -450,8 +471,8 @@ export default function StudentDemographicsReportPage() {
           </CardHeader>
           <CardContent>
             <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
-              {loading ? "…" : analytics.activeClassesCount}
-              <span className="text-sm font-normal text-muted-foreground ml-1.5">
+              {loading ? "…" : analytics.activeClassesCount}{" "}
+              <span className="text-sm font-normal text-muted-foreground ml-1">
                 / {classes.length} grades
               </span>
             </div>
@@ -469,8 +490,8 @@ export default function StudentDemographicsReportPage() {
           </CardHeader>
           <CardContent>
             <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
-              {loading ? "…" : analytics.residential}
-              <span className="text-sm font-normal text-muted-foreground ml-1.5">
+              {loading ? "…" : analytics.residential}{" "}
+              <span className="text-sm font-normal text-muted-foreground ml-1">
                 residential
               </span>
             </div>
