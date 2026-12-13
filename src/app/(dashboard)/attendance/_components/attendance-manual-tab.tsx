@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { compareStudentRoll } from "@/lib/class-normalization";
-import { getDhakaYearMonth } from "@/lib/date-utils";
+import { getDhakaDateString, getDhakaYearMonth } from "@/lib/date-utils";
 import { queryKeys } from "@/lib/queries/query-keys";
 import { STUDENT_COLUMNS } from "@/lib/supabase/select-columns";
 import type { Student } from "@/lib/database.types";
@@ -65,7 +65,11 @@ type Props = {
 };
 
 function getDaysInMonth(year: number, month: number): number {
-    return new Date(year, month, 0).getDate();
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function getDayOfWeekUtc(year: number, month: number, day: number): number {
+    return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
 function pad2(n: number): string {
@@ -94,6 +98,12 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     const { selectedClass, selectedSection, year, month } = filters;
     const daysInMonth = getDaysInMonth(year, month);
     const scopeKey = `${selectedClass}:${selectedSection}:${year}:${month}`;
+    const todayDhaka = getDhakaDateString();
+
+    const isFutureDay = useCallback(
+        (day: number) => `${year}-${pad2(month)}-${pad2(day)}` > todayDhaka,
+        [year, month, todayDhaka]
+    );
 
     const [saving, setSaving] = useState(false);
     const [sendAbsenceSms, setSendAbsenceSms] = useState(false);
@@ -274,10 +284,16 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         [scopeKey, originalGrid]
     );
 
-    // Monthly Grid cell cycling: null -> P -> A -> null
+    // Monthly Grid cell cycling: null -> P -> A -> null (future days can only be cleared if pre-existing)
     const toggleCell = useCallback(
         (studentId: string, day: number) => {
             const current = grid.get(studentId)?.get(day) ?? null;
+            if (isFutureDay(day)) {
+                if (current !== null) {
+                    applyEdits([{ studentId, day, status: null }]);
+                }
+                return;
+            }
             let newStatus: CellStatus;
             if (current === null) newStatus = "P";
             else if (current === "P") newStatus = "A";
@@ -285,27 +301,36 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
             applyEdits([{ studentId, day, status: newStatus }]);
         },
-        [grid, applyEdits]
+        [grid, applyEdits, isFutureDay]
     );
 
     // Explicit setter for Daily Roll Call mode
     const setCellStatus = useCallback(
         (studentId: string, day: number, status: CellStatus) => {
+            if (status !== null && isFutureDay(day)) return;
             applyEdits([{ studentId, day, status }]);
         },
-        [applyEdits]
+        [applyEdits, isFutureDay]
     );
 
     // Mark all present / all absent / only unmarked present for a day
     const markAllForDay = useCallback(
         (day: number, status: "P" | "A") => {
+            if (isFutureDay(day)) {
+                toast.info("Attendance cannot be marked for future dates.");
+                return;
+            }
             applyEdits(students.map((s) => ({ studentId: s.id, day, status })));
         },
-        [students, applyEdits]
+        [students, applyEdits, isFutureDay]
     );
 
     const markUnmarkedPresent = useCallback(
         (day: number) => {
+            if (isFutureDay(day)) {
+                toast.info("Attendance cannot be marked for future dates.");
+                return;
+            }
             const updates = students
                 .filter((s) => !(grid.get(s.id)?.get(day)))
                 .map((s) => ({ studentId: s.id, day, status: "P" as const }));
@@ -316,7 +341,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             applyEdits(updates);
             toast.success(`Marked ${updates.length} unmarked student(s) Present.`);
         },
-        [students, grid, applyEdits]
+        [students, grid, applyEdits, isFutureDay]
     );
 
     // Clear all attendance for a day (set as off-day / holiday)
@@ -547,6 +572,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
             if (e.key === "p" || e.key === "P") {
                 e.preventDefault();
+                if (isFutureDay(effectiveActionDay)) return;
                 setActiveStudentId(activeStudent.id);
                 setCellStatus(activeStudent.id, effectiveActionDay, "P");
                 advanceToNextRow();
@@ -555,6 +581,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
             if (e.key === "a" || e.key === "A") {
                 e.preventDefault();
+                if (isFutureDay(effectiveActionDay)) return;
                 setActiveStudentId(activeStudent.id);
                 setCellStatus(activeStudent.id, effectiveActionDay, "A");
                 advanceToNextRow();
@@ -581,11 +608,12 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
         saving,
         hasChanges,
         saveChanges,
+        isFutureDay,
     ]);
 
     if (!selectedClass || !selectedSection) {
         return (
-            <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
+            <div className="rounded-xl bg-card shadow-[var(--shadow-card)] border border-border p-12 text-center">
                 <Pencil size={40} strokeWidth={1.5} className="text-text-muted mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground font-medium">Select a class and section to enter attendance manually</p>
             </div>
@@ -595,8 +623,8 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
     if (rosterQuery.isLoading) {
         return (
             <div className="space-y-4">
-                <div className="h-10 w-48 rounded-lg bg-muted animate-pulse" />
-                <div className="h-64 rounded-lg bg-muted animate-pulse" />
+                <div className="h-10 w-48 rounded-lg bg-skeleton animate-pulse" />
+                <div className="h-64 rounded-lg bg-skeleton animate-pulse" />
             </div>
         );
     }
@@ -636,15 +664,15 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
     if (students.length === 0) {
         return (
-            <div className="rounded-lg border-2 border-dashed border-border p-12 text-center">
+            <div className="rounded-xl bg-card shadow-[var(--shadow-card)] border border-border p-12 text-center">
                 <p className="text-sm text-muted-foreground">No students found for this class/section</p>
             </div>
         );
     }
 
-    const activeDayObj = new Date(year, month - 1, effectiveActionDay);
-    const activeDayOfWeek = activeDayObj.getDay();
+    const activeDayOfWeek = getDayOfWeekUtc(year, month, effectiveActionDay);
     const isActiveDayFriday = activeDayOfWeek === 5;
+    const isActiveDayFuture = isFutureDay(effectiveActionDay);
     const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
     const activeDayLabel = shortDays[activeDayOfWeek] || "";
 
@@ -663,7 +691,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search student..."
                             aria-label="Search student"
-                            className="pl-9 h-9 border border-input bg-card text-sm text-foreground shadow-xs"
+                            className="pl-9 border border-input text-sm text-foreground"
                         />
                     </div>
 
@@ -690,7 +718,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
 
                 <div className="flex items-center gap-2">
                     {hasChanges && (
-                        <span className="text-xs text-[var(--warning-text)] font-bold uppercase tracking-wider flex items-center gap-1.5 mr-2">
+                        <span className="text-xs text-[var(--warning-text)] font-semibold flex items-center gap-1.5 mr-2">
                             <span className="h-2 w-2 rounded-full bg-[var(--warning)]" />
                             Unsaved changes
                         </span>
@@ -700,7 +728,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         size="sm"
                         onClick={handleReset}
                         disabled={saving || rosterQuery.isFetching}
-                        className="h-9 rounded-md font-medium shadow-xs"
+                        className="font-medium"
                     >
                         <RotateCcw size={15} strokeWidth={1.75} className="mr-1.5" />
                         Reset
@@ -709,7 +737,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         size="sm"
                         onClick={() => void saveChanges()}
                         disabled={saving || !hasChanges}
-                        className="h-9 rounded-md shadow-xs px-4"
+                        className="px-4"
                     >
                         {saving ? (
                             <>
@@ -727,7 +755,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             </div>
 
             {/* Day Selector & Quick Attendance Actions */}
-            <div className="bg-muted/50 p-2.5 rounded-lg border border-border text-xs space-y-2">
+            <div className="bg-surface-sunken p-2.5 rounded-lg text-xs space-y-2">
                 <div className="flex items-center gap-2 flex-wrap">
                     <div className="flex items-center gap-1 font-semibold text-foreground shrink-0">
                         <span>Day:</span>
@@ -747,18 +775,18 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             value={String(effectiveActionDay)}
                             onValueChange={(val) => setSelectedActionDay(Number(val))}
                         >
-                            <SelectTrigger id="attendance-action-day" aria-label="Select attendance day" className="h-8 w-[125px] bg-card border-border text-xs font-semibold px-2.5">
+                            <SelectTrigger id="attendance-action-day" aria-label="Select attendance day" className="h-8 w-[125px] font-semibold px-2.5">
                                 <SelectValue placeholder={`Day ${effectiveActionDay}`} />
                             </SelectTrigger>
                             <SelectContent className="max-h-60">
                                 {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                                    const dObj = new Date(year, month - 1, d);
-                                    const dayOfWeek = dObj.getDay();
+                                    const dayOfWeek = getDayOfWeekUtc(year, month, d);
                                     const isFriday = dayOfWeek === 5;
+                                    const isFuture = isFutureDay(d);
                                     const dayName = shortDays[dayOfWeek] || "";
                                     return (
                                         <SelectItem key={d} value={String(d)} className="text-xs font-medium">
-                                            Day {d} ({dayName}{isFriday ? " - Off" : ""})
+                                            Day {d} ({dayName}{isFuture ? " - Future" : isFriday ? " - Off" : ""})
                                         </SelectItem>
                                     );
                                 })}
@@ -782,7 +810,8 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 text-xs px-2.5 bg-card whitespace-nowrap"
+                            disabled={isActiveDayFuture}
+                            className="h-8 px-2.5 bg-card whitespace-nowrap"
                             onClick={() => markAllForDay(effectiveActionDay, "P")}
                         >
                             Mark All Present
@@ -791,7 +820,8 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 text-xs px-2.5 bg-card text-primary border-primary/30 hover:bg-primary/10 whitespace-nowrap"
+                            disabled={isActiveDayFuture}
+                            className="h-8 px-2.5 bg-card text-primary border-primary/30 hover:bg-primary/10 whitespace-nowrap"
                             onClick={() => markUnmarkedPresent(effectiveActionDay)}
                         >
                             Mark Unmarked Present
@@ -800,7 +830,8 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 text-xs px-2.5 bg-card text-destructive hover:bg-destructive/10 whitespace-nowrap"
+                            disabled={isActiveDayFuture}
+                            className="h-8 px-2.5 bg-card text-destructive hover:bg-destructive/10 whitespace-nowrap"
                             onClick={() => markAllForDay(effectiveActionDay, "A")}
                         >
                             Mark All Absent
@@ -809,7 +840,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 text-xs px-2.5 bg-card text-muted-foreground hover:text-foreground whitespace-nowrap"
+                            className="h-8 px-2.5 bg-card text-muted-foreground hover:text-foreground whitespace-nowrap"
                             onClick={() => clearAllForDay(effectiveActionDay)}
                             title="Clear attendance for this day (set as off-day/holiday)"
                         >
@@ -818,7 +849,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                     </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border/60">
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border">
                     <label htmlFor="attendance-send-absence-sms" className="inline-flex items-center gap-2 text-xs text-text-muted px-2.5 py-1 rounded bg-card border border-border cursor-pointer select-none">
                         <input
                             id="attendance-send-absence-sms"
@@ -853,7 +884,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
             </div>
 
             {filtered.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border p-8 text-center space-y-2">
+                <div className="rounded-xl bg-card shadow-[var(--shadow-card)] border border-border p-8 text-center space-y-2">
                     <p className="text-sm text-muted-foreground">No students match your search</p>
                     <Button variant="outline" size="sm" onClick={() => setSearchQuery("")}>
                         Clear Search
@@ -868,8 +899,13 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                 Day {effectiveActionDay} ({activeDayLabel})
                             </span>
                             {isActiveDayFriday && (
-                                <span className="rounded px-1.5 py-0.5 text-xs font-bold bg-destructive/10 text-destructive">
+                                <span className="rounded px-1.5 py-0.5 text-xs font-semibold bg-destructive/10 text-destructive">
                                     Friday Off
+                                </span>
+                            )}
+                            {isActiveDayFuture && (
+                                <span className="rounded px-1.5 py-0.5 text-xs font-medium bg-surface-sunken text-text-muted border border-border">
+                                    Future date (locked)
                                 </span>
                             )}
                         </div>
@@ -899,12 +935,12 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                         isActive
                                             ? "bg-[var(--primary-tint)] ring-1 ring-inset ring-primary/40"
                                             : isChanged
-                                              ? "bg-muted/30"
+                                              ? "bg-surface-sunken"
                                               : "hover:bg-[var(--surface-hover)]"
                                     }`}
                                 >
                                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                                        <span className="inline-flex h-8 min-w-[38px] px-1.5 items-center justify-center rounded bg-muted font-mono text-xs font-semibold text-muted-foreground shrink-0">
+                                        <span className="inline-flex h-8 min-w-[38px] px-1.5 items-center justify-center rounded bg-surface-sunken font-mono text-xs font-semibold text-muted-foreground shrink-0">
                                             {student.roll}
                                         </span>
                                         <div className="min-w-0 flex-1">
@@ -924,6 +960,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                             type="button"
                                             aria-label={`Mark ${student.name} Present`}
                                             aria-pressed={status === "P"}
+                                            disabled={isActiveDayFuture && status !== "P"}
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 setActiveStudentId(student.id);
@@ -933,10 +970,10 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                     status === "P" ? null : "P"
                                                 );
                                             }}
-                                            className={`min-h-[44px] min-w-[64px] sm:min-w-[88px] px-3 rounded-md border font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none ${
+                                            className={`min-h-[44px] min-w-[64px] sm:min-w-[88px] px-3 rounded-md border font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed ${
                                                 status === "P"
-                                                    ? "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border-[var(--badge-success-border)] shadow-xs"
-                                                    : "bg-card text-foreground border-border hover:bg-muted/60"
+                                                    ?"bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border-[var(--badge-success-border)]"
+                                                    : "bg-card text-foreground border-border hover:bg-surface-hover"
                                             }`}
                                         >
                                             <Check className="h-4 w-4" />
@@ -946,6 +983,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                             type="button"
                                             aria-label={`Mark ${student.name} Absent`}
                                             aria-pressed={status === "A"}
+                                            disabled={isActiveDayFuture && status !== "A"}
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 setActiveStudentId(student.id);
@@ -955,10 +993,10 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                     status === "A" ? null : "A"
                                                 );
                                             }}
-                                            className={`min-h-[44px] min-w-[64px] sm:min-w-[88px] px-3 rounded-md border font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none ${
+                                            className={`min-h-[44px] min-w-[64px] sm:min-w-[88px] px-3 rounded-md border font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed ${
                                                 status === "A"
-                                                    ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border-[var(--badge-error-border)] shadow-xs"
-                                                    : "bg-card text-foreground border-border hover:bg-muted/60"
+                                                    ?"bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border-[var(--badge-error-border)]"
+                                                    : "bg-card text-foreground border-border hover:bg-surface-hover"
                                             }`}
                                         >
                                             <X className="h-4 w-4" />
@@ -970,7 +1008,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         })}
                     </div>
 
-                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-xs font-bold text-text-muted">
+                    <div className="border-t border-border bg-surface-sunken px-4 py-3 flex items-center justify-between text-xs font-semibold text-text-muted">
                         <span>
                             {filtered.length} student{filtered.length !== 1 ? "s" : ""}
                         </span>
@@ -981,37 +1019,44 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                 </div>
             ) : (
                 /* Monthly Grid View */
-                <div className="bg-surface rounded-lg border border-border overflow-hidden w-full max-w-full min-w-0">
+                <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] overflow-hidden w-full max-w-full min-w-0">
                     <div className="overflow-x-auto w-full max-w-full thin-scrollbar">
-                        <table className="min-w-max w-full text-xs border-collapse">
+                        <table className="min-w-max w-full text-[13px] border-collapse">
                             <thead>
-                                <tr className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
-                                    <th className="sticky left-0 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-text-muted text-xs w-14 min-w-[56px] max-w-[56px] border-r border-border">
+                                <tr className="h-[44px] bg-surface-sunken border-b border-border">
+                                    <th className="sticky left-0 z-20 bg-surface-sunken text-left py-2 px-3 font-medium text-text-muted text-[13px] w-14 min-w-[56px] max-w-[56px] border-r border-border">
                                         Roll
                                     </th>
-                                    <th className="sticky left-14 z-20 bg-[var(--surface-sunken)] text-left py-2 px-3 font-semibold text-text-muted text-xs min-w-[160px] max-w-[200px] border-r border-border shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+                                    <th className="sticky left-14 z-20 bg-surface-sunken text-left py-2 px-3 font-medium text-text-muted text-[13px] min-w-[160px] max-w-[200px] border-r border-border shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
                                         Name
                                     </th>
                                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                                        const dObj = new Date(year, month - 1, d);
-                                        const dayOfWeek = dObj.getDay();
+                                        const dayOfWeek = getDayOfWeekUtc(year, month, d);
                                         const isFriday = dayOfWeek === 5;
+                                        const isFuture = isFutureDay(d);
                                         const dayName = shortDays[dayOfWeek] || "";
                                         return (
                                             <th
                                                 key={d}
-                                                className={`text-center py-1.5 px-0 font-semibold w-[32px] min-w-[32px] cursor-pointer transition-colors ${
-                                                    isFriday
-                                                        ? "bg-destructive/10 text-destructive hover:bg-destructive/15"
-                                                        : "text-muted-foreground hover:text-foreground"
+                                                className={`text-center py-1.5 px-0 font-medium w-[32px] min-w-[32px] transition-colors ${
+                                                    isFuture
+                                                        ? "opacity-50 cursor-not-allowed text-text-muted"
+                                                        : isFriday
+                                                            ? "bg-destructive/10 text-destructive hover:bg-destructive/15 cursor-pointer"
+                                                            : "text-muted-foreground hover:text-foreground cursor-pointer"
                                                 }`}
-                                                title={`Day ${d} (${dayName}${isFriday ? " - Friday Off" : ""}). Click to mark all Present, Ctrl+Click for all Absent.`}
+                                                title={
+                                                    isFuture
+                                                        ? `Day ${d} (${dayName} - Future). Attendance cannot be recorded for future dates.`
+                                                        : `Day ${d} (${dayName}${isFriday ? " - Friday Off" : ""}). Click to mark all Present, Ctrl+Click for all Absent.`
+                                                }
                                                 onClick={(e) => {
+                                                    if (isFuture) return;
                                                     markAllForDay(d, e.ctrlKey || e.metaKey ? "A" : "P");
                                                 }}
                                             >
                                                 <div>{d}</div>
-                                                <div className={`text-[11px] leading-tight ${isFriday ? "font-bold text-destructive" : "font-medium text-text-muted"}`}>
+                                                <div className={`text-[13px] leading-tight ${isFriday && !isFuture ? "font-semibold text-destructive" : "font-medium text-text-muted"}`}>
                                                     {dayName}
                                                 </div>
                                             </th>
@@ -1037,9 +1082,9 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                 {student.name}
                                             </td>
                                             {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                                                const dObj = new Date(year, month - 1, d);
-                                                const dayOfWeek = dObj.getDay();
+                                                const dayOfWeek = getDayOfWeekUtc(year, month, d);
                                                 const isFriday = dayOfWeek === 5;
+                                                const isFuture = isFutureDay(d);
                                                 const status = dayMap.get(d) ?? null;
                                                 const origStatus = originalGrid.get(student.id)?.get(d) ?? null;
                                                 const isChanged = status !== origStatus;
@@ -1050,22 +1095,27 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                                                             isChanged
                                                                 ? "bg-[var(--primary-tint)]"
                                                                 : isFriday && !status
-                                                                    ? "bg-muted/30"
+                                                                    ? "bg-surface-sunken"
                                                                     : ""
                                                         }`}
                                                     >
                                                         <button
                                                             type="button"
+                                                            disabled={isFuture && !status}
                                                             onClick={() => toggleCell(student.id, d)}
-                                                            aria-label={`Toggle attendance for ${student.name} on day ${d}: ${status === "P" ? "Present" : status === "A" ? "Absent" : "Unmarked"}`}
-                                                            className="inline-flex h-6 w-6 items-center justify-center rounded-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                            aria-label={
+                                                                isFuture && !status
+                                                                    ? `${student.name} day ${d}: Future date (locked)`
+                                                                    : `Toggle attendance for ${student.name} on day ${d}: ${status === "P" ? "Present" : status === "A" ? "Absent" : "Unmarked"}`
+                                                            }
+                                                            className="inline-flex h-6 w-6 items-center justify-center rounded-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                         >
                                                             {status === "P" ? (
-                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-bold text-[11px]">
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-semibold text-[13px]">
                                                                     P
                                                                 </span>
                                                             ) : status === "A" ? (
-                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-bold text-[11px]">
+                                                                <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-sm bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-semibold text-[13px]">
                                                                     A
                                                                 </span>
                                                             ) : (
@@ -1083,7 +1133,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             </tbody>
                         </table>
                     </div>
-                    <div className="border-t border-border bg-muted/50 px-4 py-3 flex items-center justify-between text-xs font-bold text-text-muted">
+                    <div className="border-t border-border bg-surface-sunken px-4 py-3 flex items-center justify-between text-xs font-semibold text-text-muted">
                         <span>{filtered.length} student{filtered.length !== 1 ? "s" : ""}</span>
                     </div>
                 </div>

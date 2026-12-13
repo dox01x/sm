@@ -113,8 +113,8 @@ export default function MonthlyReportPage() {
         icon={BarChart2}
         title="Monthly Financial Report"
         actions={
-          <div className="inline-flex items-center rounded-lg border border-border bg-surface-sunken p-1 gap-0.5 text-xs font-medium">
-            <span className="rounded-md bg-card px-3 py-1.5 text-foreground shadow-xs border border-border/70">
+          <div className="inline-flex items-center rounded-lg bg-surface-sunken p-1 gap-0.5 text-xs font-medium">
+            <span className="rounded-md bg-card px-3 py-1.5 text-foreground border border-border">
               Monthly
             </span>
             <Link
@@ -128,12 +128,12 @@ export default function MonthlyReportPage() {
       />
 
       {/* Funnels */}
-      <Card className="bg-card rounded-lg border border-border shadow-none">
+      <Card className="bg-card border border-border">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:w-48">
-            <Label className="text-xs text-muted-foreground font-semibold px-0.5">Month</Label>
+            <Label className="text-muted-foreground font-semibold px-0.5">Month</Label>
             <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -144,9 +144,9 @@ export default function MonthlyReportPage() {
             </Select>
           </div>
           <div className="space-y-1.5 w-full md:w-32">
-            <Label className="text-xs text-muted-foreground font-semibold px-0.5">Year</Label>
+            <Label className="text-muted-foreground font-semibold px-0.5">Year</Label>
             <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -170,7 +170,7 @@ export default function MonthlyReportPage() {
       {loading ? (
         <div className="flex justify-center p-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
       ) : loadError ? (
-        <Card className="bg-card rounded-lg border border-[var(--danger-border)] shadow-none">
+        <Card className="bg-card border border-[var(--danger-border)]">
           <CardContent className="py-12 px-4 text-center space-y-3">
             <AlertTriangle className="w-8 h-8 mx-auto text-[var(--danger-text)] opacity-80" />
             <div className="space-y-1">
@@ -185,7 +185,7 @@ export default function MonthlyReportPage() {
       ) : report ? (
         <div className="space-y-6">
           <div className="text-center border-b border-border pb-4">
-            <h2 className="text-xl font-bold text-foreground flex items-center justify-center gap-2">
+            <h2 className="text-xl font-medium text-foreground flex items-center justify-center gap-2">
               <BarChart2 size={20} strokeWidth={2} className="text-muted-foreground" />
               {getMonthName(report.month)} {report.year}
             </h2>
@@ -193,9 +193,9 @@ export default function MonthlyReportPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Income */}
-            <Card className="bg-card rounded-lg border border-border shadow-none">
+            <Card className="bg-card border border-border">
               <CardHeader className="pb-3 border-b border-border">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                   <TrendingUp size={16} strokeWidth={2} className="text-foreground" /> Income Breakdown
                 </CardTitle>
               </CardHeader>
@@ -217,9 +217,9 @@ export default function MonthlyReportPage() {
             </Card>
 
             {/* Expense */}
-            <Card className="bg-card rounded-lg border border-border shadow-none">
+            <Card className="bg-card border border-border">
               <CardHeader className="pb-3 border-b border-border">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                   <TrendingDown size={16} strokeWidth={2} className="text-destructive" /> Expense Breakdown
                 </CardTitle>
               </CardHeader>
@@ -243,32 +243,32 @@ export default function MonthlyReportPage() {
 
           {/* Tuition + Salary Summary */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className="shadow-none rounded-lg border border-border bg-muted/30">
+            <Card className="bg-surface-sunken">
               <CardContent className="p-6 text-center space-y-3">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Tuition Fees</p>
+                <p className="text-xs text-muted-foreground font-semibold">Tuition Fees</p>
                 <div className="flex flex-col items-center gap-1">
                   <p className="text-xs font-medium text-muted-foreground">Expected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_due)}</span></p>
                   <p className="text-xs font-medium text-muted-foreground">Collected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_collected)}</span></p>
                   <p className="text-xs font-medium text-muted-foreground">Overdue: <span className="font-mono text-destructive font-semibold">{formatTaka(report.tuition_summary.total_overdue)}</span></p>
                 </div>
-                <Badge className="bg-muted hover:bg-muted/80 text-foreground border-0 px-2 py-0.5 font-semibold text-xs">{report.tuition_summary.collection_rate}% collected</Badge>
+                <Badge className="bg-surface-sunken hover:bg-surface-hover text-foreground border-0 px-2 py-0.5 font-semibold">{report.tuition_summary.collection_rate}% collected</Badge>
               </CardContent>
             </Card>
-            <Card className="shadow-none rounded-lg border border-border bg-muted/30">
+            <Card className="bg-surface-sunken">
               <CardContent className="p-6 text-center space-y-3">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Staff Salaries</p>
+                <p className="text-xs text-muted-foreground font-semibold">Staff Salaries</p>
                 <div className="flex flex-col items-center gap-1">
                   <p className="text-xs font-medium text-muted-foreground">Teachers: <span className="text-foreground font-semibold">{report.salary_summary.total_teachers}</span></p>
                   <p className="text-xs font-medium text-muted-foreground">Staff: <span className="text-foreground font-semibold">{report.salary_summary.total_staff}</span></p>
                 </div>
-                <p className="text-lg font-bold font-mono text-foreground mt-2">{formatTaka(report.salary_summary.total_paid)}</p>
+                <p className="text-lg font-semibold font-mono text-foreground mt-2">{formatTaka(report.salary_summary.total_paid)}</p>
               </CardContent>
             </Card>
           </div>
 
           {/* Net */}
           <div className="text-center pt-6 border-t-2 border-border">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">Net Balance</p>
+            <p className="text-[13px] text-muted-foreground font-semibold mb-2">Net Balance</p>
             <p className={`kpi-value text-4xl sm:text-5xl font-sans font-semibold tracking-tight tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
               {report.net_balance > 0 ? '+' : ''}{formatTaka(report.net_balance)}
             </p>

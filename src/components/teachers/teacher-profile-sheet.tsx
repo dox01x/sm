@@ -951,7 +951,7 @@ export function TeacherProfileSheet({
                     ) : (
                         <>
                             {/* Header Summary Card */}
-                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 sm:p-5">
+                            <div className="rounded-xl bg-surface-sunken/70 p-4 sm:p-5">
                                 <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
                                     <div className="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
                                         <div className="size-12 sm:size-14 rounded-xl flex items-center justify-center text-lg sm:text-xl font-semibold bg-[var(--primary-tint)] text-primary border border-primary/20 shrink-0">
@@ -1019,31 +1019,31 @@ export function TeacherProfileSheet({
                                         <CardHeader><CardTitle className="text-sm">Contact &amp; Responsibilities</CardTitle></CardHeader>
                                         <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Phone</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Phone</p>
                                                 <p className="font-medium text-foreground tabular-nums break-words">{teacher?.phone || "—"}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Email</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Email</p>
                                                 <p className="font-medium text-foreground break-all">{teacher?.email || "—"}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Designation</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Designation</p>
                                                 <p className="font-medium text-foreground break-words">{teacher?.designation || "—"}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Subject Specialty</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Subject Specialty</p>
                                                 <p className="font-medium text-foreground break-words">{teacher?.subject_specialty || "—"}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Proxy Classes Taken</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Proxy Classes Taken</p>
                                                 <p className="font-medium text-foreground tabular-nums">{teacher?.proxy_count || 0}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Routine Entries</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Routine Entries</p>
                                                 <p className="font-medium text-foreground tabular-nums">{routineRows.length}</p>
                                             </div>
                                             <div className="sm:col-span-2 pt-3 border-t border-border min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1 flex items-center gap-1">
+                                                <p className="text-text-muted text-[13px] font-medium mb-1 flex items-center gap-1">
                                                     <MapPin size={12} className="text-primary" /> Full Address
                                                 </p>
                                                 <p className="font-medium text-foreground leading-relaxed break-words">{teacher?.address || "No address provided"}</p>
@@ -1057,16 +1057,16 @@ export function TeacherProfileSheet({
                                         <CardHeader><CardTitle className="text-sm">Weekly Timetable</CardTitle></CardHeader>
                                         <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                             {days.map((day) => (
-                                                <div key={day} className="rounded-xl border border-border bg-surface-sunken/60 p-3.5 min-w-0">
-                                                    <p className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2.5">{day}</p>
+                                                <div key={day} className="rounded-xl bg-surface-sunken/60 p-3.5 min-w-0">
+                                                    <p className="text-xs font-semibold text-text-muted mb-2.5">{day}</p>
                                                     {timetable[day]?.length ? timetable[day].map((r) => (
-                                                        <div key={r.id} className="rounded-lg border border-border/80 bg-card p-3 mb-2 last:mb-0 text-sm flex flex-col gap-1 min-w-0">
+                                                        <div key={r.id} className="rounded-xl border border-border bg-card p-3 mb-2 last:mb-0 text-sm flex flex-col gap-1 min-w-0">
                                                             <p className="font-semibold text-foreground tabular-nums text-[13px]">{r.start_time} – {r.end_time}</p>
                                                             <div className="flex flex-wrap justify-between items-center gap-2 text-xs min-w-0">
                                                                 <span className="text-text-muted font-medium min-w-0 truncate">{r.classes?.name} / {r.sections?.name}</span>
-                                                                <Badge variant="neutral" className="text-[11px] max-w-full truncate">{r.subjects?.name}</Badge>
+                                                                <Badge variant="neutral" className="text-[13px] max-w-full truncate">{r.subjects?.name}</Badge>
                                                             </div>
-                                                            {r.rooms?.name && <p className="text-[11px] uppercase text-text-muted mt-0.5 truncate">Room {r.rooms.name}</p>}
+                                                            {r.rooms?.name && <p className="text-[13px] text-text-muted mt-0.5 truncate">Room {r.rooms.name}</p>}
                                                         </div>
                                                     )) : <p className="text-xs text-text-muted py-1">No classes scheduled.</p>}
                                                 </div>
@@ -1123,7 +1123,7 @@ export function TeacherProfileSheet({
                                                 proxyRows.map((p) => (
                                                     <div key={p.id} className="flex items-center justify-between gap-2 flex-wrap border-b border-border pb-3 text-sm last:border-0 last:pb-0">
                                                         <span className="font-semibold text-foreground tabular-nums">{p.assignment_date}</span>
-                                                        <Badge variant="neutral" className="font-mono text-[11px]">
+                                                        <Badge variant="neutral" className="font-mono text-[13px]">
                                                             Routine: {p.routine_id ? p.routine_id.slice(0, 8) : "—"}
                                                         </Badge>
                                                     </div>
@@ -1139,9 +1139,9 @@ export function TeacherProfileSheet({
                                     <div className="flex items-center justify-between gap-3 flex-wrap">
                                         <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
                                             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                                                <Label className="text-xs font-medium text-text-muted whitespace-nowrap">Filter by Exam:</Label>
+                                                <Label className="font-medium text-text-muted whitespace-nowrap">Filter by Exam:</Label>
                                                 <Select value={selectedExamId} onValueChange={setSelectedExamId}>
-                                                    <SelectTrigger className="w-full sm:w-[190px] h-9">
+                                                    <SelectTrigger className="w-full sm:w-[190px]">
                                                         <SelectValue placeholder="Choose Exam" />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -1153,7 +1153,7 @@ export function TeacherProfileSheet({
                                                 </Select>
                                             </div>
                                             {academicYear && (
-                                                <Badge variant="neutral" className="font-mono text-xs">
+                                                <Badge variant="neutral" className="font-mono">
                                                     Year: {academicYear}
                                                 </Badge>
                                             )}
@@ -1228,13 +1228,13 @@ export function TeacherProfileSheet({
                                                 </CardHeader>
                                                 <CardContent className="space-y-3.5">
                                                     {subjectPerformance.map((perf, idx) => (
-                                                        <div key={idx} className="rounded-xl border border-border bg-surface-sunken/50 p-4 min-w-0">
+                                                        <div key={idx} className="rounded-xl bg-surface-sunken/50 p-4 min-w-0">
                                                             <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
                                                                 <div className="min-w-0">
                                                                     <p className="font-semibold text-foreground truncate">{perf.subjectName}</p>
                                                                     <p className="text-xs text-text-muted font-medium truncate">{perf.className} / {perf.sectionName}</p>
                                                                 </div>
-                                                                <Badge variant="neutral" className="text-xs shrink-0">
+                                                                <Badge variant="neutral" className="shrink-0">
                                                                     {perf.totalStudents} students
                                                                 </Badge>
                                                             </div>
@@ -1277,20 +1277,20 @@ export function TeacherProfileSheet({
                                     <Card className="min-w-0 overflow-hidden">
                                         <CardHeader><CardTitle className="text-sm">Current Salary Structure</CardTitle></CardHeader>
                                         <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Basic Salary</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Basic Salary</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-foreground tabular-nums">{formatTaka(salaryNumbers.basic)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Estimated Net</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Estimated Net</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-primary tabular-nums">{formatTaka(salaryNumbers.net)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Allowances</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Allowances</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-[var(--success-text)] tabular-nums">{formatTaka(salaryNumbers.allowances)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Deductions</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Deductions</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] tabular-nums">{formatTaka(salaryNumbers.deductions)}</p>
                                             </div>
                                         </CardContent>
@@ -1314,7 +1314,7 @@ export function TeacherProfileSheet({
                                                         <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap w-full sm:w-auto">
                                                             <div className="text-left sm:text-right flex flex-col gap-0.5">
                                                                 <p className="font-semibold text-foreground tabular-nums">{formatTaka(s.net_salary || 0)}</p>
-                                                                <p className="text-[11px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
+                                                                <p className="text-[13px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
                                                             </div>
                                                             {teacher && (
                                                                 <Button

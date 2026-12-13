@@ -7,8 +7,8 @@ export const CHART_TOOLTIP_STYLE: React.CSSProperties = {
   color: "var(--popover-foreground)",
   border: "1px solid var(--border-strong)",
   borderRadius: "10px",
-  fontSize: "12px",
-  padding: "8px 11px",
+  fontSize: "13px",
+  padding: "8px 12px",
   boxShadow: "var(--shadow-menu)",
 };
 
@@ -32,5 +32,5 @@ export const CHART_LINE_CURSOR = {
 
 export const CHART_AXIS_TICK = {
   fill: "var(--text-muted)",
-  fontSize: 11,
+  fontSize: 12,
 };

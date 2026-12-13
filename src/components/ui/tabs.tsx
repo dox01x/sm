@@ -111,8 +111,8 @@ function TabsList({
           variant === "vertical"
             ? "flex-row md:flex-col items-stretch gap-1 border-b md:border-b-0 md:border-r border-border pb-2 md:pb-0 md:pr-3"
             : variant === "pill" || variant === "segment"
-              ? "items-center bg-surface-sunken p-1 rounded-lg gap-0.5 border border-border/70"
-              : "items-center w-full gap-5 border-b border-border text-text-secondary h-[42px] p-0 bg-transparent",
+              ? "items-center rounded-lg border border-border-strong bg-background p-1 gap-0.5"
+              : "items-center w-full gap-0.5 border-b border-border text-text-secondary h-[42px] p-0 bg-transparent",
           className
         )}
         {...props}
@@ -141,15 +141,15 @@ function TabsTrigger({
       className={cn(
         "group/tab relative z-10 inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap text-[13.5px] font-medium transition-colors duration-150 cursor-pointer select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         variant === "vertical"
-          ? "justify-start h-9 px-3 rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-hover data-[state=active]:text-foreground data-[state=active]:font-semibold"
+          ? "justify-start h-9 px-3 rounded-lg text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:text-[var(--accent-foreground)] data-[state=active]:font-semibold"
           : variant === "pill" || variant === "segment"
-            ? "h-8 px-3 rounded-md text-text-secondary hover:text-foreground data-[state=active]:text-foreground data-[state=active]:font-semibold"
-            : "h-[42px] px-1 text-text-secondary hover:text-foreground data-[state=active]:text-foreground data-[state=active]:font-semibold",
+            ? "h-8 px-3 rounded-md text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:text-primary-foreground data-[state=active]:font-semibold"
+            : "h-[42px] px-2.5 rounded-t-md text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:text-foreground data-[state=active]:font-semibold",
         activeValue === undefined &&
           (variant === "pill" || variant === "segment"
-            ? "data-[state=active]:bg-card data-[state=active]:shadow-xs"
+            ? "data-[state=active]:bg-primary data-[state=active]:shadow-xs"
             : variant === "vertical"
-              ? "data-[state=active]:bg-card data-[state=active]:border data-[state=active]:border-border"
+              ? "data-[state=active]:bg-[var(--primary-tint)]"
               : "data-[state=active]:border-b-2 data-[state=active]:border-primary"),
         className
       )}
@@ -158,14 +158,14 @@ function TabsTrigger({
       {isKnownActive && variant === "pill" && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 rounded-md bg-card border border-border/80 shadow-xs pointer-events-none z-0"
+          className="absolute inset-0 rounded-md bg-primary shadow-xs pointer-events-none z-0"
         />
       )}
 
       {isKnownActive && variant === "segment" && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 rounded-md bg-card border border-border shadow-xs pointer-events-none z-0"
+          className="absolute inset-0 rounded-md bg-primary shadow-xs pointer-events-none z-0"
         />
       )}
 
@@ -179,7 +179,7 @@ function TabsTrigger({
       {isKnownActive && variant === "vertical" && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 rounded-lg bg-card border border-border/90 shadow-xs pointer-events-none z-0"
+          className="absolute inset-0 rounded-lg bg-[var(--primary-tint)] pointer-events-none z-0"
         />
       )}
 

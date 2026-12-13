@@ -26,11 +26,16 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/layout/page-header";
+import {
+  SURFACE_ALERT_DANGER,
+  SURFACE_MASTHEAD_OUTLINE,
+} from "@/components/ui/surface";
+import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
-import { StatCardGroup, StatCardItem } from "@/components/ui/stat-card-group";
 import {
   Credenza,
   CredenzaContent,
@@ -52,7 +57,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getCachedExams, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import type { AttendanceRecord, Exam, Result, SchoolInfo } from "@/lib/database.types";
 import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
-import { formatDhakaDate } from "@/lib/date-utils";
+import { formatDhakaDate, getDhakaDateString } from "@/lib/date-utils";
 import { issueCertificateSerial } from "@/lib/certificates";
 import { matchesClassName } from "@/lib/class-normalization";
 import {
@@ -194,6 +199,7 @@ export default function StudentDetailPage({
               .from("attendance_records")
               .select("id, student_id, class_id, section_id, att_date, status, source, created_at, updated_at")
               .eq("student_id", studentId)
+              .lte("att_date", getDhakaDateString())
               .order("att_date", { ascending: false })
               .limit(300),
             supabase
@@ -385,8 +391,8 @@ export default function StudentDetailPage({
   if (loading || roleLoading) {
     return (
       <div className="space-y-6">
-        <div className="h-8 w-48 bg-muted animate-pulse rounded-md" />
-        <div className="h-48 bg-muted animate-pulse rounded-lg" />
+        <div className="h-8 w-48 bg-skeleton animate-pulse rounded-md" />
+        <div className="h-48 bg-skeleton animate-pulse rounded-lg" />
       </div>
     );
   }
@@ -396,9 +402,9 @@ export default function StudentDetailPage({
       <div className="text-center py-16 space-y-4">
         <div
           role="alert"
-          className="max-w-md mx-auto rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive flex items-center justify-center gap-2"
+          className={`${SURFACE_ALERT_DANGER} max-w-md mx-auto p-4 text-sm flex items-center justify-center gap-2`}
         >
-          <AlertCircle className="h-4 w-4 shrink-0" />
+          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>{loadError}</span>
         </div>
         <div className="flex items-center justify-center gap-2">
@@ -407,7 +413,7 @@ export default function StudentDetailPage({
           </Button>
           <Button asChild variant="outline">
             <Link href="/students">
-              <ArrowLeft className="w-4 h-4 mr-2" /> Back to Students
+              <ArrowLeft className="w-4 h-4 mr-2" /> Back to students
             </Link>
           </Button>
         </div>
@@ -422,13 +428,13 @@ export default function StudentDetailPage({
   ) {
     return (
       <div className="text-center py-16 space-y-4">
-        <h2 className="text-xl font-bold">Access Restricted</h2>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="gw-display text-[26px] text-foreground">Access restricted</h1>
+        <p className="text-sm text-text-secondary">
           You can only view student profiles in your assigned class and section.
         </p>
         <Button asChild variant="outline">
           <Link href="/students">
-            <ArrowLeft className="w-4 h-4 mr-2" /> Back to Students
+            <ArrowLeft className="w-4 h-4 mr-2" /> Back to students
           </Link>
         </Button>
       </div>
@@ -438,11 +444,11 @@ export default function StudentDetailPage({
   if (!student) {
     return (
       <div className="text-center py-16 space-y-4">
-        <h2 className="text-xl font-bold">Student Not Found</h2>
-        <p className="text-sm text-muted-foreground">The requested student profile does not exist.</p>
+        <h1 className="gw-display text-[26px] text-foreground">Student not found</h1>
+        <p className="text-sm text-text-secondary">The requested student profile does not exist.</p>
         <Button asChild variant="outline">
           <Link href="/students">
-            <ArrowLeft className="w-4 h-4 mr-2" /> Back to Students
+            <ArrowLeft className="w-4 h-4 mr-2" /> Back to students
           </Link>
         </Button>
       </div>
@@ -832,15 +838,72 @@ export default function StudentDetailPage({
     }
   };
 
+  const attendanceKpiItems: KpiStripItem[] = [
+    {
+      id: "att-present",
+      label: "Present",
+      value: attendanceSummary.present,
+      badge: {
+        text: "Days attended",
+        tone: attendanceSummary.present > 0 ? "success" : "neutral",
+      },
+      primaryFact: `${attendanceSummary.total} recorded days`,
+    },
+    {
+      id: "att-absent",
+      label: "Absent",
+      value: attendanceSummary.absent,
+      badge: {
+        text:
+          attendanceSummary.total === 0
+            ? "No records yet"
+            : attendanceSummary.absent > 0
+              ? "Missed days"
+              : "Zero absences",
+        tone:
+          attendanceSummary.total === 0
+            ? "neutral"
+            : attendanceSummary.absent > 0
+              ? "danger"
+              : "success",
+      },
+      primaryFact:
+        attendanceSummary.late > 0
+          ? `${attendanceSummary.late} late arrival${attendanceSummary.late === 1 ? "" : "s"}`
+          : "Daily roll call status",
+    },
+    {
+      id: "att-rate",
+      label: "Attendance rate",
+      value: attendanceSummary.total === 0 ? "—" : attendanceSummary.percentage,
+      unit: attendanceSummary.total === 0 ? undefined : "%",
+      badge: {
+        text:
+          attendanceSummary.total === 0
+            ? "No records yet"
+            : attendanceSummary.percentage >= 75
+              ? "On track"
+              : "Low",
+        tone:
+          attendanceSummary.total === 0
+            ? "neutral"
+            : attendanceSummary.percentage >= 75
+              ? "success"
+              : "warning",
+      },
+      primaryFact: "Minimum target 75%",
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {subLoadError && (
         <div
           role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className={`${SURFACE_ALERT_DANGER} px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}
         >
-          <div className="flex items-start sm:items-center gap-2 text-sm text-destructive">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+          <div className="flex items-start sm:items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} />
             <span>{subLoadError}</span>
           </div>
           <Button
@@ -848,136 +911,138 @@ export default function StudentDetailPage({
             variant="outline"
             size="sm"
             onClick={() => setRetryKey((k) => k + 1)}
-            className="shrink-0"
+            className="shrink-0 h-9 rounded-lg border-border-strong bg-card"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             Retry
           </Button>
         </div>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-2xl border border-primary/20">
+      <PageHeader
+        className="mb-0"
+        leading={
+          <div className="size-15 rounded-2xl bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center font-semibold text-2xl border border-primary/20">
             {student.name ? student.name.charAt(0).toUpperCase() : "S"}
           </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">{student.name}</h1>
-              <Badge variant="outline" className="capitalize">
-                {student.status || "Active"}
-              </Badge>
-
-              {/* Residence Badge */}
-              <Badge variant="secondary" className="font-medium text-xs bg-[var(--surface-sunken)] text-foreground border border-border">
-                {student.residence_type === "residential" ? (
-                  <>
-                    <Building2 size={12} /> Residential
-                  </>
-                ) : student.residence_type === "day_care" ? (
-                  <>
-                    <Clock size={12} /> Day Care
-                  </>
-                ) : (
-                  <>
-                    <School size={12} /> Non-Residential
-                  </>
-                )}
-              </Badge>
-
-              {/* Transport Badge */}
-              {student.uses_transport && (
-                <Badge variant="secondary" className="bg-[var(--surface-sunken)] text-foreground border border-border font-medium text-xs">
-                  <Bus size={12} /> Transport: {student.transport_route || "Yes"}
-                </Badge>
+        }
+        title={student.name}
+        badge={
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge variant="outline" className="capitalize">
+              {student.status || "Active"}
+            </Badge>
+            <Badge variant="neutral">
+              {student.residence_type === "residential" ? (
+                <>
+                  <Building2 size={12} /> Residential
+                </>
+              ) : student.residence_type === "day_care" ? (
+                <>
+                  <Clock size={12} /> Day care
+                </>
+              ) : (
+                <>
+                  <School size={12} /> Non-residential
+                </>
               )}
-            </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Roll: <span className="font-mono tabular-nums font-semibold text-foreground">{student.roll || student.roll_number}</span> • Class:{" "}
-              <span className="font-semibold text-foreground">{student.classes?.name || "N/A"}</span> ({student.sections?.name || "N/A"})
-            </p>
+            </Badge>
+            {student.uses_transport && (
+              <Badge variant="neutral">
+                <Bus size={12} /> Transport: {student.transport_route || "Yes"}
+              </Badge>
+            )}
           </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <DropdownMenu
-            align="end"
-            buttonSize="sm"
-            triggerClassName="gap-1.5"
-            options={[
-              {
-                label: "Academic Progress Report",
-                onClick: () => void handlePrintProgressReport(),
-                Icon: <BarChart3 className="h-4 w-4" />,
-              },
-              {
-                label: "Examination Admit Card",
-                onClick: handleOpenAdmitModal,
-                Icon: <GraduationCap className="h-4 w-4" />,
-              },
-              {
-                label: "Student ID Card (CR80)",
-                onClick: () => void handlePrintIdCard(),
-                Icon: <CreditCard className="h-4 w-4" />,
-              },
-              {
-                label: issuingCert ? "Testimonial (Issuing...)" : "Testimonial",
-                onClick: () => void handlePrintTestimonial(),
-                disabled: issuingCert,
-                Icon: <FileText className="h-4 w-4" />,
-              },
-              {
-                label: issuingCert ? "Transfer Certificate (Issuing...)" : "Transfer Certificate (TC)",
-                onClick: () => void handlePrintTransferCertificate(),
-                disabled: issuingCert,
-                Icon: <MoveRight className="h-4 w-4" />,
-              },
-              {
-                label: "Admission Form (Archival)",
-                onClick: () => void handlePrintAdmissionForm(),
-                Icon: <School className="h-4 w-4" />,
-              },
-              {
-                label: issuingCert ? "Certificate of Merit (Issuing...)" : "Certificate of Merit",
-                onClick: () => void handlePrintHonorCertificate(),
-                disabled: issuingCert,
-                Icon: <Award className="h-4 w-4" />,
-              },
-            ]}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Printer className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-              <span>Print Documents</span>
-            </span>
-          </DropdownMenu>
-          <Button asChild variant="outline" size="sm">
-            <Link
-              href={`/students?classId=${encodeURIComponent(student.class_id || "")}&search=${encodeURIComponent(student.roll || student.name || "")}`}
+        }
+        meta={
+          <span>
+            Roll <span className="font-semibold text-foreground">{student.roll || student.roll_number}</span> ·{" "}
+            <span className="font-semibold text-foreground">{student.classes?.name || "N/A"}</span> ({student.sections?.name || "N/A"})
+          </span>
+        }
+        actions={
+          <>
+            <DropdownMenu
+              align="end"
+              buttonSize="sm"
+              triggerClassName={SURFACE_MASTHEAD_OUTLINE}
+              options={[
+                {
+                  label: "Academic Progress Report",
+                  onClick: () => void handlePrintProgressReport(),
+                  Icon: <BarChart3 className="h-4 w-4" />,
+                },
+                {
+                  label: "Examination Admit Card",
+                  onClick: handleOpenAdmitModal,
+                  Icon: <GraduationCap className="h-4 w-4" />,
+                },
+                {
+                  label: "Student ID Card (CR80)",
+                  onClick: () => void handlePrintIdCard(),
+                  Icon: <CreditCard className="h-4 w-4" />,
+                },
+                {
+                  label: issuingCert ? "Testimonial (Issuing...)" : "Testimonial",
+                  onClick: () => void handlePrintTestimonial(),
+                  disabled: issuingCert,
+                  Icon: <FileText className="h-4 w-4" />,
+                },
+                {
+                  label: issuingCert ? "Transfer Certificate (Issuing...)" : "Transfer Certificate (TC)",
+                  onClick: () => void handlePrintTransferCertificate(),
+                  disabled: issuingCert,
+                  Icon: <MoveRight className="h-4 w-4" />,
+                },
+                {
+                  label: "Admission Form (Archival)",
+                  onClick: () => void handlePrintAdmissionForm(),
+                  Icon: <School className="h-4 w-4" />,
+                },
+                {
+                  label: issuingCert ? "Certificate of Merit (Issuing...)" : "Certificate of Merit",
+                  onClick: () => void handlePrintHonorCertificate(),
+                  disabled: issuingCert,
+                  Icon: <Award className="h-4 w-4" />,
+                },
+              ]}
             >
-              <Pencil className="w-4 h-4 mr-1.5" /> Edit in Directory
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/students">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> All Students
-            </Link>
-          </Button>
-        </div>
-      </div>
+              <span className="inline-flex items-center gap-1.5">
+                <Printer className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>Print documents</span>
+              </span>
+            </DropdownMenu>
+            <Button asChild variant="outline" size="sm" className={SURFACE_MASTHEAD_OUTLINE}>
+              <Link
+                href={`/students?classId=${encodeURIComponent(student.class_id || "")}&q=${encodeURIComponent(student.roll || student.name || "")}`}
+              >
+                <Pencil className="w-4 h-4" strokeWidth={1.75} />
+                <span>Edit in directory</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className={SURFACE_MASTHEAD_OUTLINE}>
+              <Link href="/students">
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+                <span>All students</span>
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       <Tabs defaultValue="profile" className="space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar">
           <TabsList className="w-max md:w-full justify-start">
             <TabsTrigger value="profile" className="gap-2">
-              <User className="h-4 w-4" strokeWidth={1.5} /> Profile Info
+              <User className="h-4 w-4" strokeWidth={1.75} /> Profile info
             </TabsTrigger>
             <TabsTrigger value="academic" className="gap-2">
-              <Award className="h-4 w-4" strokeWidth={1.5} /> Academic & Marks
+              <Award className="h-4 w-4" strokeWidth={1.75} /> Academic &amp; marks
             </TabsTrigger>
             <TabsTrigger value="attendance" className="gap-2">
-              <CalendarCheck className="h-4 w-4" strokeWidth={1.5} /> Attendance
+              <CalendarCheck className="h-4 w-4" strokeWidth={1.75} /> Attendance
             </TabsTrigger>
             <TabsTrigger value="finance" className="gap-2">
-              <Receipt className="h-4 w-4" strokeWidth={1.5} /> Tuition & Fees
+              <Receipt className="h-4 w-4" strokeWidth={1.75} /> Tuition &amp; fees
             </TabsTrigger>
           </TabsList>
         </div>
@@ -986,36 +1051,36 @@ export default function StudentDetailPage({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Personal & Guardian Details</CardTitle>
+                <CardTitle>Personal &amp; guardian details</CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div>
-                  <span className="text-muted-foreground text-xs block">Father&apos;s Name</span>
+                  <span className="text-text-muted text-[13px] block">Father&apos;s name</span>
                   <span className="font-medium">{student.father_name || student.guardian_name || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground text-xs block">Mother&apos;s Name</span>
+                  <span className="text-text-muted text-[13px] block">Mother&apos;s name</span>
                   <span className="font-medium">{student.mother_name || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground text-xs block">Phone Number</span>
+                  <span className="text-text-muted text-[13px] block">Phone number</span>
                   <span className="font-mono tabular-nums font-medium">{student.phone || student.guardian_phone || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground text-xs block">Gender</span>
+                  <span className="text-text-muted text-[13px] block">Gender</span>
                   <span className="font-medium capitalize">{student.gender || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground text-xs block">Date of Birth</span>
+                  <span className="text-text-muted text-[13px] block">Date of birth</span>
                   <span className="font-mono tabular-nums font-medium">{formatDate(student.date_of_birth)}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground text-xs block">Blood Group</span>
-                  <span className="font-medium text-destructive">{student.blood_group || "—"}</span>
+                  <span className="text-text-muted text-[13px] block">Blood group</span>
+                  <span className="font-medium text-[var(--danger-text)]">{student.blood_group || "—"}</span>
                 </div>
                 <div className="sm:col-span-2">
-                  <span className="text-muted-foreground text-xs flex items-center gap-1 mb-1">
-                    <MapPin size={12} className="text-primary" /> Full Address
+                  <span className="text-text-muted text-[13px] flex items-center gap-1 mb-1">
+                    <MapPin size={12} className="text-primary" /> Full address
                   </span>
                   <span className="font-medium leading-relaxed">{student.address || "No address provided"}</span>
                 </div>
@@ -1025,50 +1090,50 @@ export default function StudentDetailPage({
             {/* Residence & Transport Details Card */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Home size={16} className="text-primary" />
-                  Residence & Transport Details
+                <CardTitle className="flex items-center gap-2">
+                  <Home size={16} className="text-primary" strokeWidth={1.75} />
+                  Residence &amp; transport details
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
-                <div className="flex items-center justify-between border-b border-border/50 pb-3">
-                  <span className="text-muted-foreground">Residence Type</span>
-                  <Badge variant="outline" className="font-bold text-xs capitalize">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <span className="text-text-muted">Residence type</span>
+                  <Badge variant="outline" className="capitalize">
                     {student.residence_type === "residential"
                       ? "Residential"
                       : student.residence_type === "day_care"
-                        ? "Day Care"
-                        : "Non-Residential"}
+                        ? "Day care"
+                        : "Non-residential"}
                   </Badge>
                 </div>
 
                 {student.residence_type === "residential" ? (
                   <div className="space-y-1.5">
-                    <span className="text-muted-foreground text-xs">Hostel Details</span>
-                    <p className="font-medium bg-muted/40 p-3 rounded-lg border border-border/50">
+                    <span className="text-text-muted text-[13px]">Hostel details</span>
+                    <p className="font-medium bg-surface-sunken p-3 rounded-lg">
                       {student.dormitory_info || "No dormitory info provided"}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">School Transport Service</span>
-                      <Badge variant="secondary" className={student.uses_transport ? "bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)]" : "bg-muted text-muted-foreground"} >
-                        {student.uses_transport ? "Active (Yes)" : "Not Used (No)"}
+                      <span className="text-text-muted">School transport service</span>
+                      <Badge variant={student.uses_transport ? "success" : "neutral"}>
+                        {student.uses_transport ? "Active (Yes)" : "Not used (No)"}
                       </Badge>
                     </div>
                     {student.uses_transport && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-muted/30 p-3 rounded-lg border border-border/50 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-sunken p-3 rounded-lg text-xs">
                         <div>
-                          <span className="text-muted-foreground text-[10px] uppercase font-bold block">Route</span>
+                          <span className="text-text-muted text-[13px] font-semibold block">Route</span>
                           <span className="font-semibold">{student.transport_route || "—"}</span>
                         </div>
                         <div>
-                          <span className="text-muted-foreground text-[10px] uppercase font-bold block">Pickup Point</span>
+                          <span className="text-text-muted text-[13px] font-semibold block">Pickup point</span>
                           <span className="font-semibold">{student.pickup_point || "—"}</span>
                         </div>
-                        <div className="sm:col-span-2 pt-2 border-t border-border/40">
-                          <span className="text-muted-foreground text-[10px] uppercase font-bold block">Vehicle No</span>
+                        <div className="sm:col-span-2 pt-2 border-t border-border">
+                          <span className="text-text-muted text-[13px] font-semibold block">Vehicle no.</span>
                           <span className="font-semibold">{student.vehicle_no || "—"}</span>
                         </div>
                       </div>
@@ -1083,20 +1148,20 @@ export default function StudentDetailPage({
         <TabsContent value="academic">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Marks & Performance History</CardTitle>
+              <CardTitle>Marks &amp; performance history</CardTitle>
             </CardHeader>
             <CardContent>
               {marks.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-6 text-center">No examination marks recorded yet.</p>
+                <p className="text-sm text-text-muted py-6 text-center">No examination marks recorded yet.</p>
               ) : (
-                <div className="divide-y divide-border/40">
+                <div className="divide-y divide-border/80">
                   {marks.map((m) => (
                     <div key={m.id} className="py-3 flex items-center justify-between text-sm">
                       <div>
                         <span className="font-semibold text-foreground">{m.subjects?.name}</span>
-                        <span className="text-xs text-muted-foreground block">{m.exams?.name}</span>
+                        <span className="text-[13px] text-text-muted block">{m.exams?.name}</span>
                       </div>
-                      <div className="font-mono tabular-nums font-bold text-primary">
+                      <div className="font-mono tabular-nums font-semibold text-primary">
                         {m.total ?? "—"}
                       </div>
                     </div>
@@ -1108,62 +1173,15 @@ export default function StudentDetailPage({
         </TabsContent>
 
         <TabsContent value="attendance" className="space-y-4">
-          <StatCardGroup columns={3}>
-            <StatCardItem
-              label="Present"
-              value={attendanceSummary.present}
-              goodDirection="up"
-              deltaDirection={attendanceSummary.present > 0 ? "up" : "flat"}
-              delta="Days attended"
-            />
-            <StatCardItem
-              label="Absent"
-              value={attendanceSummary.absent}
-              goodDirection="down"
-              deltaDirection={
-                attendanceSummary.total === 0
-                  ? "flat"
-                  : attendanceSummary.absent > 0
-                    ? "up"
-                    : "down"
-              }
-              delta={
-                attendanceSummary.total === 0
-                  ? "No records yet"
-                  : attendanceSummary.absent > 0
-                    ? "Missed days"
-                    : "Zero absences"
-              }
-            />
-            <StatCardItem
-              label="Attendance Rate"
-              value={attendanceSummary.total === 0 ? "—" : attendanceSummary.percentage}
-              unit={attendanceSummary.total === 0 ? undefined : "%"}
-              goodDirection="up"
-              deltaDirection={
-                attendanceSummary.total === 0
-                  ? "flat"
-                  : attendanceSummary.percentage >= 75
-                    ? "up"
-                    : "down"
-              }
-              delta={
-                attendanceSummary.total === 0
-                  ? "No records yet"
-                  : attendanceSummary.percentage >= 75
-                    ? "On track"
-                    : "Low"
-              }
-            />
-          </StatCardGroup>
+          <KpiStrip items={attendanceKpiItems} columns={3} ariaLabel="Student attendance summary" />
 
           <Card>
-            <CardContent className="p-5">
+            <CardContent className="p-5 sm:p-6">
               <HeatCalendar
                 data={attendanceHeatmapData}
                 mode="status"
                 weeks={16}
-                title="Attendance Activity"
+                title="Attendance activity"
                 subtitle="Daily presence across the last 16 weeks"
               />
             </CardContent>
@@ -1172,11 +1190,11 @@ export default function StudentDetailPage({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Monthly Breakdown</CardTitle>
+                <CardTitle>Monthly breakdown</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {Object.keys(attendanceSummary.monthly).length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-4 text-center">
+                  <p className="text-sm text-text-muted py-4 text-center">
                     No attendance records found for this student.
                   </p>
                 ) : (
@@ -1185,7 +1203,7 @@ export default function StudentDetailPage({
                     .map(([month, v]) => (
                       <div
                         key={month}
-                        className="flex items-center justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0 text-sm"
+                        className="flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0 text-sm"
                       >
                         <span className="font-medium text-foreground font-mono tabular-nums">{month}</span>
                         <span className="font-medium tabular-nums">
@@ -1207,11 +1225,11 @@ export default function StudentDetailPage({
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Recent Attendance Records</CardTitle>
+                <CardTitle>Recent attendance records</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2.5">
                 {attendance.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-4 text-center">
+                  <p className="text-sm text-text-muted py-4 text-center">
                     No daily attendance entries recorded yet.
                   </p>
                 ) : (
@@ -1222,20 +1240,13 @@ export default function StudentDetailPage({
                     return (
                       <div
                         key={rec.id}
-                        className="flex items-center justify-between border-b border-border/50 pb-2.5 last:border-0 last:pb-0 text-sm"
+                        className="flex items-center justify-between border-b border-border pb-2.5 last:border-0 last:pb-0 text-sm"
                       >
                         <span className="font-mono tabular-nums text-foreground">
                           {formatDhakaDate(rec.att_date)}
                         </span>
                         <Badge
-                          variant="outline"
-                          className={
-                            isPresent
-                              ? "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)] text-xs"
-                              : isLate
-                                ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)] text-xs"
-                                : "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-xs"
-                          }
+                          variant={isPresent ? "success" : isLate ? "warning" : "destructive"}
                         >
                           {isPresent ? "Present" : isLate ? "Late" : "Absent"}
                         </Badge>
@@ -1251,42 +1262,39 @@ export default function StudentDetailPage({
         <TabsContent value="finance">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <CardTitle className="text-base">Fee & Tuition Payment History</CardTitle>
+              <CardTitle>Fee &amp; tuition payment history</CardTitle>
               {pendingDue > 0 ? (
-                <Badge variant="destructive" className="font-mono tabular-nums text-xs">
-                  Pending Due: {formatCurrency(pendingDue)}
+                <Badge variant="destructive" className="font-mono tabular-nums">
+                  Pending due: {formatCurrency(pendingDue)}
                 </Badge>
               ) : !feeStatus.hasConfiguredFees && feeStatus.activePaymentsCount === 0 ? (
-                <Badge variant="outline" className="text-muted-foreground text-xs">
-                  No Fee Configured
+                <Badge variant="neutral">
+                  No fee configured
                 </Badge>
               ) : feeStatus.totalExpected <= 0 && feeStatus.activePaymentsCount === 0 ? (
-                <Badge variant="outline" className="text-muted-foreground text-xs">
-                  No Invoices
+                <Badge variant="neutral">
+                  No invoices
                 </Badge>
               ) : (
-                <Badge
-                  variant="secondary"
-                  className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-xs"
-                >
-                  Dues Cleared
+                <Badge variant="success">
+                  Dues cleared
                 </Badge>
               )}
             </CardHeader>
             <CardContent>
               {payments.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-6 text-center">No fee payments found for this student.</p>
+                <p className="text-sm text-text-muted py-6 text-center">No fee payments found for this student.</p>
               ) : (
-                <div className="divide-y divide-border/40">
+                <div className="divide-y divide-border/80">
                   {payments.map((p) => (
                     <div key={p.id} className="py-3 flex items-center justify-between text-sm">
                       <div>
                         <span className="font-mono font-semibold text-foreground">Receipt #{p.receipt_number}</span>
-                        <span className="text-xs text-muted-foreground block">{formatDate(p.payment_date)}</span>
+                        <span className="text-[13px] text-text-muted block">{formatDate(p.payment_date)}</span>
                       </div>
                       <div className="text-right">
                         <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums block">{formatCurrency(p.amount_paid)}</span>
-                        <Badge variant="outline" className="text-[10px] uppercase">
+                        <Badge variant="outline" className="text-[13px]">
                           {p.status || "Paid"}
                         </Badge>
                       </div>

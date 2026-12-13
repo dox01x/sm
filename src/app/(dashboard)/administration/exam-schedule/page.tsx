@@ -779,7 +779,7 @@ export default function ExamSchedulePage() {
     const hasGrid = selectedExam && examDates.length > 0 && selectedShift && shiftClasses.length > 0;
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-6">
             {/* Header */}
             <PageHeader
                 icon={CalendarCheck}
@@ -788,7 +788,7 @@ export default function ExamSchedulePage() {
                 actions={
                     <div className="flex gap-2">
                         {schedules.length > 0 && selectedExam && (
-                            <Button variant="destructive" size="sm" onClick={handleDeleteRoutine} className="gap-1.5 hover:shadow">
+                            <Button variant="destructive" size="sm" onClick={handleDeleteRoutine} className="gap-1.5">
                                 <Trash size={15} strokeWidth={1.5} /> Delete Schedule
                             </Button>
                         )}
@@ -799,7 +799,7 @@ export default function ExamSchedulePage() {
                                 size="sm"
                                 disabled={loading || schedulesLoading || configLoading}
                                 onClick={handlePrint}
-                                className="gap-1.5 bg-background hover:bg-muted"
+                                className="gap-1.5 bg-background hover:bg-surface-hover"
                             >
                                 <Printer size={15} strokeWidth={1.5} /> Print
                             </Button>
@@ -836,19 +836,19 @@ export default function ExamSchedulePage() {
 
             <div className="flex items-end gap-3 flex-wrap no-print">
                 <div className="grid gap-1.5 w-full sm:w-auto">
-                    <Label htmlFor="exam-schedule-exam" className="text-xs text-muted-foreground">Exam</Label>
+                    <Label htmlFor="exam-schedule-exam" className="text-muted-foreground">Exam</Label>
                     <Select name="exam_id" value={selectedExam} onValueChange={(v) => setSelectedExam(v)}>
-                        <SelectTrigger id="exam-schedule-exam" className="w-full sm:w-[200px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Exam" /></SelectTrigger>
+                        <SelectTrigger id="exam-schedule-exam" className="w-full sm:w-[200px] text-sm"><SelectValue placeholder="Select Exam" /></SelectTrigger>
                         <SelectContent>{exams.map((e) => (<SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>))}</SelectContent>
                     </Select>
                 </div>
                 {selectedExam && (
                     <>
                         <div className="grid gap-1.5 w-full sm:w-auto">
-                            <Label htmlFor="exam-schedule-shift" className="text-xs text-muted-foreground">Shift</Label>
+                            <Label htmlFor="exam-schedule-shift" className="text-muted-foreground">Shift</Label>
                             <div className="flex items-center gap-1.5">
                                 <Select name="shift_id" value={selectedShiftId} onValueChange={setSelectedShiftId}>
-                                    <SelectTrigger id="exam-schedule-shift" className="w-full sm:w-[180px] h-10 sm:h-9 text-sm"><SelectValue placeholder="Select Shift" /></SelectTrigger>
+                                    <SelectTrigger id="exam-schedule-shift" className="w-full sm:w-[180px] text-sm"><SelectValue placeholder="Select Shift" /></SelectTrigger>
                                     <SelectContent>
                                         {shifts.map((s) => (
                                             <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
@@ -863,7 +863,7 @@ export default function ExamSchedulePage() {
                                                 variant="outline"
                                                 size="sm"
                                                 aria-label="Add shift"
-                                                className="h-10 sm:h-9 px-2.5 gap-1.5 shrink-0"
+                                                className="px-2.5 gap-1.5 shrink-0"
                                                 onClick={openAddShift}
                                             >
                                                 <Plus size={15} strokeWidth={1.75} />
@@ -880,7 +880,7 @@ export default function ExamSchedulePage() {
                                                     variant="outline"
                                                     size="sm"
                                                     aria-label="Edit shift"
-                                                    className="h-10 sm:h-9 px-2.5 gap-1.5 shrink-0"
+                                                    className="px-2.5 gap-1.5 shrink-0"
                                                     onClick={() => openEditShift(selectedShift)}
                                                 >
                                                     <Pencil className="h-3.5 w-3.5" />
@@ -893,7 +893,7 @@ export default function ExamSchedulePage() {
                                 </TooltipProvider>
                             </div>
                         </div>
-                        <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 h-10 sm:h-9 shrink-0">
+                        <Button variant="outline" size="sm" onClick={() => setDateDialogOpen(true)} className="gap-1.5 shrink-0">
                             <CalendarPlus className="h-4 w-4" /> Dates ({examDates.length})
                         </Button>
                         {exams.length > 1 && (
@@ -905,7 +905,7 @@ export default function ExamSchedulePage() {
                                     setCloneSourceExam(other?.id || "");
                                     setCloneDialogOpen(true);
                                 }}
-                                className="gap-1.5 h-10 sm:h-9 shrink-0"
+                                className="gap-1.5 shrink-0"
                             >
                                 <Copy className="h-4 w-4" /> Clone Schedule
                             </Button>
@@ -943,7 +943,7 @@ export default function ExamSchedulePage() {
                 {/* Mobile Card Schedule (< 768px) */}
                 <div className="md:hidden no-print space-y-3">
                     {shiftClasses.map((cls) => (
-                        <div key={cls.id} className="rounded-lg border border-border bg-card p-3 space-y-2">
+                        <div key={cls.id} className="rounded-xl border border-border bg-card p-3 space-y-2">
                             <div className="text-sm font-semibold text-foreground border-b border-border pb-1.5">{cls.name}</div>
                             <div className="space-y-1.5">
                                 {examDates.map((date) => {
@@ -1060,7 +1060,7 @@ export default function ExamSchedulePage() {
                 </div>
                 </>
             ) : selectedExam ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed rounded-lg no-print">
+                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-xl bg-card shadow-[var(--shadow-card)] no-print">
                     <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
                     <h3 className="font-semibold text-lg mb-1">
                         {shifts.length === 0 ? "Create a Shift" : examDates.length === 0 ? "Add Exam Dates" : "Select a Shift"}
@@ -1074,7 +1074,7 @@ export default function ExamSchedulePage() {
                     </p>
                 </div>
             ) : (
-                <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed rounded-lg no-print">
+                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-xl bg-card shadow-[var(--shadow-card)] no-print">
                     <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
                     <h3 className="font-semibold text-lg mb-1">Select an Exam</h3>
                     <p className="text-sm text-muted-foreground max-w-sm">Choose an exam to create its schedule.</p>
@@ -1096,13 +1096,13 @@ export default function ExamSchedulePage() {
                 }
                 if (missingByClass.length === 0) return null;
                 return (
-                    <div className="mt-3 p-3 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 no-print">
-                        <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-semibold text-sm mb-2">
+                    <div className="mt-3 p-3 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] no-print">
+                        <div className="flex items-center gap-1.5 text-[var(--warning-text)] font-semibold text-sm mb-2">
                             <WarningCircle size={16} strokeWidth={1.5} /> Missing Subjects
                         </div>
                         <div className="space-y-1">
                             {missingByClass.map((item) => (
-                                <p key={item.className} className="text-xs text-amber-800 dark:text-amber-300">
+                                <p key={item.className} className="text-xs text-[var(--warning-text)]">
                                     <strong>{item.className}:</strong> {item.missing.join(", ")}
                                 </p>
                             ))}
@@ -1130,8 +1130,8 @@ export default function ExamSchedulePage() {
                             onKeyDown={(e) => { if (e.key === "Enter") addInstruction(); }}
                             className="flex-1"
                         />
-                        <Button type="button" size="sm" onClick={addInstruction} className="gap-1">
-                            <Plus size={12} strokeWidth={1.5} className=".5 .5" /> Add
+                        <Button type="button" size="sm" onClick={addInstruction} className="gap-1.5">
+                            <Plus className="size-4" /> Add
                         </Button>
                     </div>
 
@@ -1338,8 +1338,8 @@ export default function ExamSchedulePage() {
                                 </SelectContent>
                             </Select>
                             {activeSubjects.length === 0 && (
-                                <p className="text-xs text-red-600 flex items-center gap-1">
-                                    <WarningCircle size={12} strokeWidth={1.5} className="text-red-500" /> No subjects found for this class
+                                <p className="text-xs text-[var(--danger-text)] flex items-center gap-1">
+                                    <WarningCircle size={12} strokeWidth={1.5} className="text-[var(--danger-text)]" /> No subjects found for this class
                                 </p>
                             )}
                         </div>

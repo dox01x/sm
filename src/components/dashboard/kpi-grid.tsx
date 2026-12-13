@@ -1,253 +1,257 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { AnimatedCounter } from "@/components/motion";
-import {
-  StatCardGroup,
-  StatCardItem,
-} from "@/components/ui/stat-card-group";
 import { isNavItemVisible, isValidRole } from "@/lib/rbac";
+import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
+import type { DashboardData } from "./types";
 
-interface Props {
+interface KpiGridProps {
   role: string;
-  studentsCount: number;
-  activeStudentsCount?: number;
-  staffCount: number;
-  staffMetrics?: {
-    totalTeachers: number;
-    totalGeneralStaff: number;
-    totalEmployees: number;
-  };
-  attendanceToday: {
-    rate: number;
-    present: number;
-    absent: number;
-    total: number;
-  };
-  attendanceSparkline?: number[];
-  financeMetrics?: {
-    totalCollection: number;
-    collectionTrendPct?: {
-      pct: number;
-      direction: "up" | "down" | "neutral";
-      text: string;
-    } | null;
-    todayCollection: number | { total: number; cash: number; online: number };
-    todayCollectionBreakdown?: { total: number; cash: number; online: number };
-    totalOutstandingDue: number;
-    cashCollection: number;
-    onlineCollection: number;
-    collectionTrend?: { total: number }[];
-  } | null;
-  academicMetrics?: {
-    totalExams: number;
-    totalResultsPublished: number;
-    configuredSubjectsCount?: number;
-  } | null;
+  data: DashboardData;
 }
 
-export function KpiGrid({
-  role,
-  studentsCount,
-  activeStudentsCount,
-  staffCount,
-  staffMetrics,
-  attendanceToday,
-  attendanceSparkline,
-  financeMetrics,
-  academicMetrics,
-}: Props) {
-  const router = useRouter();
-  const validRole = isValidRole(role) ? role : null;
+type KpiCellConfig = KpiStripItem;
 
-  const safeNav = (href: string) => {
-    const basePath = href.split("?")[0];
-    const target =
-      validRole && isNavItemVisible(validRole, basePath) ? href : "/dashboard";
-    router.push(target);
+export function KpiGrid({ role, data }: KpiGridProps) {
+  const validRole = isValidRole(role) ? role : null;
+  const resolveHref = (href: string): string | undefined => {
+    const base = href.split("?")[0];
+    return validRole && isNavItemVisible(validRole, base) ? href : undefined;
   };
 
-  const totalStudentsVal = studentsCount || 0;
-  const activeStudentsVal = activeStudentsCount ?? totalStudentsVal;
-  const totalTeachersVal = staffMetrics?.totalTeachers ?? staffCount ?? 0;
-  const generalStaffVal = staffMetrics?.totalGeneralStaff ?? 0;
-  const attendanceRateVal =
-    attendanceToday.total === 0 ? 0 : attendanceToday.rate;
-
+  const { students, staff, attendance, finance, academic } = data;
   const isAcademicRole = role === "exam_controller" || role === "class_teacher";
-  const showFinance = !isAcademicRole && Boolean(financeMetrics);
+  const showFinance = !isAcademicRole && Boolean(finance);
 
-  const collectionSpark = financeMetrics?.collectionTrend
-    ?.slice(-10)
-    .map((d) => d.total);
+  const attendanceValue = attendance.isWeeklyHoliday
+    ? "Holiday"
+    : attendance.today.total === 0
+      ? "Not marked"
+      : Number.isInteger(attendance.today.rate)
+        ? attendance.today.rate.toString()
+        : attendance.today.rate.toFixed(1);
 
-  return (
-    <section aria-label="Key Institutional Metrics">
-      <StatCardGroup columns={4}>
-        <StatCardItem
-          label={role === "class_teacher" ? "Assigned Students" : "Active Students"}
-          value={
-            <AnimatedCounter
-              to={activeStudentsVal}
-              separator=","
-              decimals={0}
-              duration={0.6}
-            />
-          }
-          delta={
-            totalStudentsVal > 0
-              ? `${activeStudentsVal}/${totalStudentsVal}`
-              : "None"
-          }
-          deltaDirection={totalStudentsVal > 0 ? "up" : "flat"}
-          goodDirection={totalStudentsVal > 0 ? "up" : "neutral"}
-          hint="Click to open student directory"
-          onClick={() => safeNav("/students")}
-        />
+  const attendanceUnit =
+    !attendance.isWeeklyHoliday && attendance.today.total > 0 ? "%" : undefined;
 
-        <StatCardItem
-          label="Today's Attendance"
-          value={
-            <AnimatedCounter
-              to={attendanceRateVal}
-              decimals={Number.isInteger(attendanceRateVal) ? 0 : 1}
-              duration={0.6}
-            />
+  const attendanceBadge: KpiCellConfig["badge"] = attendance.isWeeklyHoliday
+    ? { text: "Friday", tone: "neutral" }
+    : attendance.today.total === 0
+      ? { text: "Pending", tone: "neutral" }
+      : attendance.today.rate >= 80
+        ? {
+            text: `${attendance.today.present}/${attendance.today.total}`,
+            tone: "success",
           }
-          unit="%"
-          delta={
-            attendanceToday.total === 0
-              ? "Pending"
-              : `${attendanceToday.present}/${attendanceToday.total} present`
-          }
-          deltaDirection={
-            attendanceToday.total === 0
-              ? "flat"
-              : attendanceRateVal >= 80
-                ? "up"
-                : "down"
-          }
-          goodDirection="up"
-          sparkline={attendanceSparkline}
-          hint={
-            attendanceToday.absent > 0
-              ? `${attendanceToday.absent} marked absent today`
-              : "Daily register status"
-          }
-          onClick={() => safeNav("/attendance")}
-        />
+        : {
+            text: `${attendance.today.present}/${attendance.today.total}`,
+            tone: "warning",
+          };
 
-        {showFinance && financeMetrics ? (
-          <>
-            <StatCardItem
-              label="Fee Collection"
-              prefix="BDT"
-              value={
-                <AnimatedCounter
-                  to={financeMetrics.totalCollection || 0}
-                  separator=","
-                  decimals={0}
-                  duration={0.6}
-                />
-              }
-              delta={
-                financeMetrics.collectionTrendPct?.text ??
-                `Today BDT ${(
-                  typeof financeMetrics.todayCollection === "number"
-                    ? financeMetrics.todayCollection
-                    : financeMetrics.todayCollection?.total ??
-                      financeMetrics.todayCollectionBreakdown?.total ??
-                      0
-                ).toLocaleString()}`
-              }
-              deltaDirection={
-                financeMetrics.collectionTrendPct?.direction === "up"
-                  ? "up"
-                  : financeMetrics.collectionTrendPct?.direction === "down"
-                    ? "down"
-                    : "flat"
-              }
-              goodDirection="up"
-              sparkline={collectionSpark}
-              hint={`Cash BDT ${financeMetrics.cashCollection.toLocaleString()} · Digital BDT ${financeMetrics.onlineCollection.toLocaleString()}`}
-              onClick={() => safeNav("/finance/payments")}
-            />
+  const activeClassCount =
+    attendance.totalActiveClasses ??
+    students.classDistribution.filter((c) => c.count > 0).length;
 
-            <StatCardItem
-              label="Outstanding Dues"
-              prefix="BDT"
-              value={
-                <AnimatedCounter
-                  to={financeMetrics.totalOutstandingDue || 0}
-                  separator=","
-                  decimals={0}
-                  duration={0.6}
-                />
-              }
-              delta={
-                financeMetrics.totalOutstandingDue > 0 ? "Action needed" : "Settled"
-              }
-              deltaDirection={
-                financeMetrics.totalOutstandingDue > 0 ? "up" : "down"
-              }
-              goodDirection="down"
-              hint="Click to open overdue register"
-              onClick={() => safeNav("/finance/tuition/overdue?month=all")}
-            />
-          </>
-        ) : (
-          <>
-            <StatCardItem
-              label="Faculty & Staff"
-              value={
-                <AnimatedCounter
-                  to={totalTeachersVal}
-                  separator=","
-                  decimals={0}
-                  duration={0.6}
-                />
-              }
-              delta={
-                generalStaffVal > 0 ? `+${generalStaffVal} staff` : "Faculty"
-              }
-              goodDirection="neutral"
-              hint="Teachers and support personnel"
-              onClick={() => safeNav("/teachers")}
-            />
+  const attendancePrimaryFact = attendance.isWeeklyHoliday
+    ? "Weekly campus holiday"
+    : attendance.today.total === 0
+      ? activeClassCount > 0
+        ? `0 of ${activeClassCount} classes marked`
+        : "No active classes"
+      : `${attendance.today.present} present · ${attendance.today.absent} absent`;
 
-            <StatCardItem
-              label={
-                role === "class_teacher" ? "Configured Subjects" : "Active Exams"
-              }
-              value={
-                <AnimatedCounter
-                  to={
-                    role === "class_teacher"
-                      ? (academicMetrics?.configuredSubjectsCount ?? 0)
-                      : (academicMetrics?.totalExams ?? 0)
-                  }
-                  decimals={0}
-                  duration={0.6}
-                />
-              }
-              delta={
-                role === "class_teacher"
-                  ? `${academicMetrics?.totalExams ?? 0} exams`
-                  : `${academicMetrics?.totalResultsPublished ?? 0} results`
-              }
-              goodDirection="up"
-              hint={
-                role === "class_teacher"
-                  ? "Open marks tabulation"
-                  : "Manage examinations"
-              }
-              onClick={() =>
-                safeNav(role === "class_teacher" ? "/marks" : "/exams")
-              }
-            />
-          </>
-        )}
-      </StatCardGroup>
-    </section>
-  );
+  const attendanceSecondaryFact =
+    attendance.today.total > 0 && activeClassCount > 0
+      ? `${attendance.classesMarkedToday ?? 0} of ${activeClassCount} classes marked${
+          attendance.periodAverageRate && attendance.periodAverageRate > 0
+            ? ` · Period avg ${attendance.periodAverageRate}%`
+            : ""
+        }`
+      : attendance.periodAverageRate && attendance.periodAverageRate > 0
+        ? `Period average ${attendance.periodAverageRate}%`
+        : undefined;
+
+  const studentGenderFact = `${students.genderDistribution.male} boys · ${students.genderDistribution.female} girls`;
+  const staffFact = `${staff.totalTeachers} teachers · ${staff.totalGeneralStaff} staff`;
+  const studentNewBadge =
+    students.newInPeriod && students.newInPeriod > 0
+      ? { text: `+${students.newInPeriod} enrolled`, tone: "accent" as const }
+      : undefined;
+
+  let cells: KpiCellConfig[] = [];
+
+  if (showFinance && finance) {
+    const todayTotal =
+      typeof finance.todayCollection === "number"
+        ? finance.todayCollection
+        : finance.todayCollection?.total ??
+          finance.todayCollectionBreakdown?.total ??
+          0;
+
+    const trend = finance.collectionTrendPct;
+    const collectionBadge: KpiCellConfig["badge"] | undefined = trend
+      ? {
+          text: trend.text,
+          tone:
+            trend.direction === "up"
+              ? "success"
+              : trend.direction === "down"
+                ? "danger"
+                : "neutral",
+        }
+      : undefined;
+
+    const classesWithDueCount = finance.dueByClass.filter((d) => d.due > 0).length;
+    const hasConfiguredFees = (finance.totalExpected ?? 0) > 0;
+    const dueBadge: KpiCellConfig["badge"] =
+      !hasConfiguredFees && finance.totalOutstandingDue === 0
+        ? { text: "No fees set", tone: "neutral" }
+        : finance.totalOutstandingDue === 0
+          ? { text: "Settled", tone: "success" }
+          : finance.collectionRatePct !== null &&
+              finance.collectionRatePct !== undefined
+            ? { text: `${finance.collectionRatePct}% collected`, tone: "warning" }
+            : { text: "Due", tone: "warning" };
+
+    cells = [
+      {
+        id: "kpi-students",
+        label: "Enrolled students",
+        value: students.totalStudents.toLocaleString(),
+        badge: studentNewBadge,
+        primaryFact: studentGenderFact,
+        secondaryFact: staffFact,
+        href: resolveHref("/students"),
+      },
+      {
+        id: "kpi-attendance",
+        label:
+          attendance.today.dateLabel === "Today"
+            ? "Today's attendance"
+            : `Attendance (${attendance.today.dateLabel})`,
+        value: attendanceValue,
+        unit: attendanceUnit,
+        badge: attendanceBadge,
+        primaryFact: attendancePrimaryFact,
+        secondaryFact: attendanceSecondaryFact,
+        href: resolveHref("/attendance"),
+      },
+      {
+        id: "kpi-collection",
+        label: "Fee collection",
+        prefix: "BDT",
+        value: (finance.totalCollection || 0).toLocaleString(),
+        badge: collectionBadge,
+        primaryFact: `Today BDT ${todayTotal.toLocaleString()}`,
+        secondaryFact: `Cash BDT ${finance.cashCollection.toLocaleString()} · Digital BDT ${finance.onlineCollection.toLocaleString()}`,
+        href: resolveHref("/finance/payments"),
+      },
+      {
+        id: "kpi-dues",
+        label: "Outstanding dues",
+        prefix: "BDT",
+        value: (finance.totalOutstandingDue || 0).toLocaleString(),
+        badge: dueBadge,
+        primaryFact:
+          finance.totalExpected && finance.totalExpected > 0
+            ? `Of BDT ${finance.totalExpected.toLocaleString()} expected`
+            : "Current academic session",
+        secondaryFact:
+          classesWithDueCount > 0
+            ? `${classesWithDueCount} class${classesWithDueCount === 1 ? "" : "es"} with pending dues`
+            : hasConfiguredFees
+              ? "No overdue balances"
+              : "No tuition fee configured",
+        href: resolveHref("/finance/tuition/overdue?month=all"),
+      },
+    ];
+  } else if (role === "class_teacher") {
+    cells = [
+      {
+        id: "kpi-assigned-students",
+        label: "Assigned students",
+        value: students.totalStudents.toLocaleString(),
+        badge: studentNewBadge,
+        primaryFact: studentGenderFact,
+        secondaryFact: `${students.classDistribution.length} assigned class${students.classDistribution.length === 1 ? "" : "es"}`,
+        href: resolveHref("/students"),
+      },
+      {
+        id: "kpi-attendance",
+        label:
+          attendance.today.dateLabel === "Today"
+            ? "Today's attendance"
+            : `Attendance (${attendance.today.dateLabel})`,
+        value: attendanceValue,
+        unit: attendanceUnit,
+        badge: attendanceBadge,
+        primaryFact: attendancePrimaryFact,
+        secondaryFact: attendanceSecondaryFact,
+        href: resolveHref("/attendance"),
+      },
+      {
+        id: "kpi-subjects",
+        label: "Configured subjects",
+        value: academic.configuredSubjectsCount.toLocaleString(),
+        primaryFact: `${academic.totalExams} active examination${academic.totalExams === 1 ? "" : "s"}`,
+        secondaryFact: "Marks entry & tabulation",
+        href: resolveHref("/marks"),
+      },
+      {
+        id: "kpi-results",
+        label: "Published results",
+        value: academic.totalResultsPublished.toLocaleString(),
+        badge:
+          academic.passRate !== null && academic.passRate !== undefined
+            ? { text: `${academic.passRate}% pass`, tone: "success" }
+            : undefined,
+        primaryFact: `${academic.aPlusCount ?? 0} students achieved A+`,
+        secondaryFact: `${academic.upcomingExams.length} upcoming paper${academic.upcomingExams.length === 1 ? "" : "s"}`,
+        href: resolveHref("/results"),
+      },
+    ];
+  } else {
+    cells = [
+      {
+        id: "kpi-students",
+        label: "Enrolled students",
+        value: students.totalStudents.toLocaleString(),
+        primaryFact: studentGenderFact,
+        secondaryFact: staffFact,
+        href: resolveHref("/students"),
+      },
+      {
+        id: "kpi-exams",
+        label: "Active examinations",
+        value: academic.totalExams.toLocaleString(),
+        primaryFact: `${academic.configuredSubjectsCount} configured subjects`,
+        secondaryFact: "Exam definitions & rules",
+        href: resolveHref("/exams"),
+      },
+      {
+        id: "kpi-results",
+        label: "Published results",
+        value: academic.totalResultsPublished.toLocaleString(),
+        badge:
+          academic.passRate !== null && academic.passRate !== undefined
+            ? { text: `${academic.passRate}% pass`, tone: "success" }
+            : undefined,
+        primaryFact: `${academic.aPlusCount ?? 0} students achieved A+`,
+        secondaryFact: "Marksheets & GPA summary",
+        href: resolveHref("/results"),
+      },
+      {
+        id: "kpi-upcoming-papers",
+        label: "Upcoming papers",
+        value: academic.upcomingExams.length.toLocaleString(),
+        primaryFact:
+          academic.upcomingExams.length > 0
+            ? `Next: ${academic.upcomingExams[0].subject} (${academic.upcomingExams[0].formattedDate})`
+            : "No papers scheduled ahead",
+        secondaryFact: "Exam routine",
+        href: resolveHref("/administration/exam-schedule"),
+      },
+    ];
+  }
+
+  return <KpiStrip items={cells} ariaLabel="Key institutional metrics" />;
 }

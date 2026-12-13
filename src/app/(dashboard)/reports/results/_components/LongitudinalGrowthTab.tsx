@@ -230,13 +230,13 @@ export function LongitudinalGrowthTab({
   return (
     <div className="space-y-6">
       {/* Comparative Selection Bar */}
-      <div className="p-4 rounded-lg bg-card border border-border">
+      <div className="p-4 rounded-xl bg-card border border-border">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-primary" />
+            <h2 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[var(--link)]" />
               Term-over-Term Longitudinal Growth Tracker
-            </h4>
+            </h2>
             <p className="text-xs text-muted-foreground">
               Compare current examination cohort results against an earlier or subsequent term to analyze individual student progress.
             </p>
@@ -245,14 +245,14 @@ export function LongitudinalGrowthTab({
           <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
               <span>Active:</span>
-              <Badge variant="secondary" className="text-xs font-semibold px-2 py-0.5 border border-border">
+              <Badge variant="secondary" className="font-semibold px-2 py-0.5 border border-border">
                 {activeExamName}
               </Badge>
               <span>vs</span>
             </div>
 
             <Select value={comparativeExamId} onValueChange={onSelectComparativeExam}>
-              <SelectTrigger className="w-60 h-8 text-xs bg-background">
+              <SelectTrigger className="w-60 h-8">
                 <SelectValue placeholder="Select comparative exam" />
               </SelectTrigger>
               <SelectContent>
@@ -272,7 +272,7 @@ export function LongitudinalGrowthTab({
               </SelectContent>
             </Select>
 
-            <Button variant="default" size="sm" disabled={!comparativeExamId || loading} onClick={onCompute} className="h-8 text-xs gap-1.5 px-3 shrink-0" >
+            <Button variant="default" size="sm" disabled={!comparativeExamId || loading} onClick={onCompute} className="h-8 gap-1.5 px-3 shrink-0" >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               {loading ? "Comparing..." : "Compute Trajectory"}
             </Button>
@@ -281,13 +281,13 @@ export function LongitudinalGrowthTab({
       </div>
 
       {!growth && !loading && (
-        <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+        <div className="rounded-xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
           <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
             <TrendingUp className="w-6 h-6" />
           </div>
-          <h3 className="font-bold text-base text-foreground mb-1">
+          <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground mb-1">
             Ready for Longitudinal Comparison
-          </h3>
+          </h2>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
             Select an examination term to compare with the active exam session above, then click &quot;Compute Trajectory&quot; to inspect student growth and regression trends.
           </p>
@@ -309,7 +309,7 @@ export function LongitudinalGrowthTab({
             >
               <div className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Average GPA Delta
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
@@ -318,17 +318,17 @@ export function LongitudinalGrowthTab({
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span
-                    className={`kpi-value text-2xl font-bold font-mono ${
+                    className={`kpi-value text-2xl font-medium font-mono ${
                       growth.averageGpaDelta >= 0
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-rose-600 dark:text-rose-400"
+                        ?"text-[var(--success-text)]"
+                        :"text-[var(--danger-text)]"
                     }`}
                   >
                     {growth.averageGpaDelta >= 0 ? `+${growth.averageGpaDelta.toFixed(2)}` : growth.averageGpaDelta.toFixed(2)}
                   </span>
                   <span className="text-xs text-muted-foreground">GPA points</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   {growth.baselineExamName && growth.comparativeExamName
                     ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
                     : "Net cohort movement across exams"}
@@ -339,7 +339,7 @@ export function LongitudinalGrowthTab({
             <button
               type="button"
               aria-pressed={viewMode === "roster" && filterTrajectory === "improved"}
-              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`}
+              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode ==="roster" && filterTrajectory ==="improved" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
               onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "improved" ? "all" : "improved");
@@ -347,20 +347,20 @@ export function LongitudinalGrowthTab({
             >
               <div className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-[var(--success-text)]">
                     Improved Students
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="kpi-value text-2xl font-medium font-mono text-[var(--success-text)]">
                     {growth.improvedCount}
                   </span>
                   <span className="text-xs text-muted-foreground">of {totalCount}</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   Demonstrated upward GPA or mark trajectory
                 </p>
               </div>
@@ -369,7 +369,7 @@ export function LongitudinalGrowthTab({
             <button
               type="button"
               aria-pressed={viewMode === "roster" && filterTrajectory === "declined"}
-              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-rose-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "declined" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`}
+              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode ==="roster" && filterTrajectory ==="declined" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
               onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "declined" ? "all" : "declined");
@@ -377,20 +377,20 @@ export function LongitudinalGrowthTab({
             >
               <div className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-[var(--danger-text)]">
                     Performance Drops
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] flex items-center justify-center">
                     <TrendingDown className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                  <span className="kpi-value text-2xl font-medium font-mono text-[var(--danger-text)]">
                     {growth.declinedCount}
                   </span>
                   <span className="text-xs text-muted-foreground">of {totalCount}</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   Experienced GPA decline; counseling flagged
                 </p>
               </div>
@@ -399,7 +399,7 @@ export function LongitudinalGrowthTab({
             <button
               type="button"
               aria-pressed={viewMode === "roster" && filterTrajectory === "unchanged"}
-              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`}
+              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-surface-sunken" : "" }`}
               onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "unchanged" ? "all" : "unchanged");
@@ -407,20 +407,20 @@ export function LongitudinalGrowthTab({
             >
               <div className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Stable
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-surface-sunken text-muted-foreground flex items-center justify-center">
                     <Users className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-bold font-mono text-foreground">
+                  <span className="kpi-value text-2xl font-medium font-mono text-foreground">
                     {growth.unchangedCount}
                   </span>
                   <span className="text-xs text-muted-foreground">of {totalCount}</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   Consistent performance across examination terms
                 </p>
               </div>
@@ -432,8 +432,8 @@ export function LongitudinalGrowthTab({
             <div
               className={`rounded-lg border p-4 transition-all shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 viewMode === "marginal"
-                  ? "border-amber-500 bg-amber-500/10 dark:bg-amber-950/30 ring-1 ring-amber-500/30"
-                  : "border-amber-500/30 bg-amber-500/5 hover:border-amber-500/50"
+                  ?"border-[var(--warning-border)] bg-[var(--warning-bg)] ring-1 ring-[var(--warning-border)]"
+                  :"border-[var(--warning-border)] bg-[var(--warning-bg)] hover:border-[var(--warning)]"
               }`}
             >
               <div className="flex items-center gap-3">
@@ -442,10 +442,10 @@ export function LongitudinalGrowthTab({
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm font-semibold text-foreground">
+                    <h3 className="text-[15px] font-semibold text-foreground">
                       Marginal-Pass Subject Trajectory ({marginalAnalytics.totalMarginalCases} Cases Identified in {growth.baselineExamName || "Baseline"})
-                    </h4>
-                    <Badge variant="outline" className="text-[10px] border-[var(--warning-border)] text-[var(--warning-text)] bg-[var(--warning-bg)] font-medium">
+                    </h3>
+                    <Badge variant="outline" className="text-[13px] border-[var(--warning-border)] text-[var(--warning-text)] bg-[var(--warning-bg)] font-medium">
                       Subject Transition Analytics
                     </Badge>
                   </div>
@@ -462,7 +462,7 @@ export function LongitudinalGrowthTab({
                   onClick={() => setViewMode("marginal")}
                   variant={viewMode === "marginal" ? "default" : "outline"}
                   size="sm"
-                  className={`h-8 text-xs gap-1.5 rounded-md ${ viewMode === "marginal" ? "bg-amber-600 hover:bg-amber-700 text-white" : "border-[var(--warning-border)] text-foreground" }`}
+                  className={`h-8 gap-1.5 ${ viewMode ==="marginal" ?"bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground" :"border-[var(--warning-border)] text-foreground" }`}
                 >
                   <span>{viewMode === "marginal" ? "Viewing Marginal Tracker" : "Inspect Marginal Transitions"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -486,10 +486,10 @@ export function LongitudinalGrowthTab({
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm font-bold text-foreground">
+                    <h3 className="text-[15px] font-semibold text-foreground">
                       Deteriorating Subject Failures ({chronicAnalytics.deterioratedCount} Cases with Decreased Score in {growth.comparativeExamName || "Target"})
-                    </h4>
-                    <Badge variant="outline" className="text-[10px] border-[var(--danger-border)] text-[var(--danger-text)] bg-[var(--danger-bg)] font-bold">
+                    </h3>
+                    <Badge variant="outline" className="text-[13px] border-[var(--danger-border)] text-[var(--danger-text)] bg-[var(--danger-bg)]">
                       Urgent Remedial Focus
                     </Badge>
                   </div>
@@ -504,7 +504,7 @@ export function LongitudinalGrowthTab({
                   onClick={() => setViewMode("deteriorating")}
                   variant={viewMode === "deteriorating" ? "default" : "outline"}
                   size="sm"
-                  className={`h-8 text-xs gap-1.5 ${ viewMode === "deteriorating" ? "bg-[var(--danger-solid)] hover:bg-[var(--danger-solid-hover)] text-white" : "border-[var(--danger-border)] text-foreground" }`}
+                  className={`h-8 gap-1.5 ${ viewMode === "deteriorating" ? "bg-[var(--danger-solid)] hover:bg-[var(--danger-solid-hover)] text-white" : "border-[var(--danger-border)] text-foreground" }`}
                 >
                   <span>{viewMode === "deteriorating" ? "Viewing Deteriorating Failures" : "Inspect Deteriorating Failures"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -519,34 +519,22 @@ export function LongitudinalGrowthTab({
             {viewMode === "deteriorating" ? (
               <div className="flex items-center gap-1.5 flex-wrap">
                 <Button variant={chronicStatusFilter === "deteriorated" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("deteriorated")}
- className={`h-8 text-xs px-3 ${
- chronicStatusFilter === "deteriorated"
- ? "bg-rose-600 hover:bg-rose-700 text-white"
- : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
- }`}
+ className={`h-8 px-3 ${ chronicStatusFilter === "deteriorated" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
  >
                   Deteriorated Failures ({chronicAnalytics?.deterioratedCount || 0})
                 </Button>
                 <Button variant={chronicStatusFilter === "improved_fail" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("improved_fail")}
- className={`h-8 text-xs px-3 ${
- chronicStatusFilter === "improved_fail"
- ? "bg-amber-600 hover:bg-amber-700 text-white"
- : "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
- }`}
+ className={`h-8 px-3 ${ chronicStatusFilter === "improved_fail" ?"bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground" :"text-[var(--warning-text)] hover:bg-[var(--warning-bg)]" }`}
  >
                   Failed with Marks Gain ({chronicAnalytics?.improvedFailCount || 0})
                 </Button>
                 <Button variant={chronicStatusFilter === "recovered" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("recovered")}
- className={`h-8 text-xs px-3 ${
- chronicStatusFilter === "recovered"
- ? "bg-emerald-600 hover:bg-emerald-700 text-white"
- : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
- }`}
+ className={`h-8 px-3 ${ chronicStatusFilter === "recovered" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
  >
                   Recovered to Pass ({chronicAnalytics?.recoveredCount || 0})
                 </Button>
                 <Button variant={chronicStatusFilter === "all" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("all")}
- className="h-8 text-xs px-3"
+ className="h-8 px-3"
  >
                   All Baseline Failures ({chronicAnalytics?.totalBaselineFailures || 0})
                 </Button>
@@ -554,34 +542,22 @@ export function LongitudinalGrowthTab({
             ) : viewMode === "marginal" ? (
               <div className="flex items-center gap-1.5 flex-wrap">
                 <Button variant={marginalStatusFilter === "all" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("all")}
- className="h-8 text-xs px-3"
+ className="h-8 px-3"
  >
                   All Marginal ({marginalAnalytics?.totalMarginalCases || 0})
                 </Button>
                 <Button variant={marginalStatusFilter === "improved" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("improved")}
- className={`h-8 text-xs px-3 ${
- marginalStatusFilter === "improved"
- ? "bg-emerald-600 hover:bg-emerald-700 text-white"
- : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
- }`}
+ className={`h-8 px-3 ${ marginalStatusFilter === "improved" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
  >
                   Solid Pass ({marginalAnalytics?.improvedCount || 0})
                 </Button>
                 <Button variant={marginalStatusFilter === "retained" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("retained")}
- className={`h-8 text-xs px-3 ${
- marginalStatusFilter === "retained"
- ? "bg-amber-600 hover:bg-amber-700 text-white"
- : "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
- }`}
+ className={`h-8 px-3 ${ marginalStatusFilter === "retained" ?"bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground" :"text-[var(--warning-text)] hover:bg-[var(--warning-bg)]" }`}
  >
                   Still Marginal ({marginalAnalytics?.retainedCount || 0})
                 </Button>
                 <Button variant={marginalStatusFilter === "regressed" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("regressed")}
- className={`h-8 text-xs px-3 ${
- marginalStatusFilter === "regressed"
- ? "bg-rose-600 hover:bg-rose-700 text-white"
- : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
- }`}
+ className={`h-8 px-3 ${ marginalStatusFilter === "regressed" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
  >
                   Regressed ({marginalAnalytics?.regressedCount || 0})
                 </Button>
@@ -589,30 +565,22 @@ export function LongitudinalGrowthTab({
             ) : (
               <div className="flex items-center gap-1.5 flex-wrap">
                 <Button variant={filterTrajectory === "all" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("all")}
- className="h-8 text-xs px-3"
+ className="h-8 px-3"
  >
                   All Students ({totalCount})
                 </Button>
                 <Button variant={filterTrajectory === "improved" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("improved")}
- className={`h-8 text-xs px-3 ${
- filterTrajectory === "improved"
- ? "bg-emerald-600 hover:bg-emerald-700 text-white"
- : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
- }`}
+ className={`h-8 px-3 ${ filterTrajectory === "improved" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
  >
                   Improved ({growth.improvedCount})
                 </Button>
                 <Button variant={filterTrajectory === "declined" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("declined")}
- className={`h-8 text-xs px-3 ${
- filterTrajectory === "declined"
- ? "bg-rose-600 hover:bg-rose-700 text-white"
- : "text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
- }`}
+ className={`h-8 px-3 ${ filterTrajectory === "declined" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
  >
                   Declined ({growth.declinedCount})
                 </Button>
                 <Button variant={filterTrajectory === "unchanged" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("unchanged")}
- className="h-8 text-xs px-3"
+ className="h-8 px-3"
  >
                   Stable ({growth.unchangedCount})
                 </Button>
@@ -624,7 +592,7 @@ export function LongitudinalGrowthTab({
               {/* Subject Filter (Marginal view) */}
               {viewMode === "marginal" && marginalAnalytics && (
                 <Select value={marginalSubjectFilter} onValueChange={setMarginalSubjectFilter}>
-                  <SelectTrigger className="w-40 h-8 text-xs bg-background shrink-0">
+                  <SelectTrigger className="w-40 h-8 shrink-0">
                     <BookOpen className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
@@ -642,7 +610,7 @@ export function LongitudinalGrowthTab({
               {/* Subject Filter (Deteriorating view) */}
               {viewMode === "deteriorating" && chronicAnalytics && (
                 <Select value={chronicSubjectFilter} onValueChange={setChronicSubjectFilter}>
-                  <SelectTrigger className="w-40 h-8 text-xs bg-background shrink-0">
+                  <SelectTrigger className="w-40 h-8 shrink-0">
                     <BookOpen className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
@@ -661,14 +629,14 @@ export function LongitudinalGrowthTab({
               <div className="relative w-full sm:w-48">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                 <Input placeholder={ viewMode === "deteriorating" ? "Search student or subject..." : viewMode === "marginal" ? "Search student or subject..." : "Search student or roll..." } value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
- className="pl-8 h-8 text-xs bg-background"
+ className="pl-8 h-8"
  />
               </div>
 
               {/* Sort Dropdown (For roster view) */}
               {viewMode === "roster" && (
                 <Select value={sortBy} onValueChange={(val) => setSortBy(val as typeof sortBy)}>
-                  <SelectTrigger className="w-44 h-8 text-xs bg-background shrink-0">
+                  <SelectTrigger className="w-44 h-8 shrink-0">
                     <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
                     <SelectValue placeholder="Sort by" />
                   </SelectTrigger>
@@ -682,41 +650,41 @@ export function LongitudinalGrowthTab({
               )}
 
               {/* View Switcher */}
-              <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 shrink-0">
+              <div className="flex items-center rounded-lg bg-surface-sunken p-0.5 shrink-0">
                 <Button variant={viewMode === "roster" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("roster")}
- className="h-7 px-2.5 text-xs gap-1"
+ className="h-7 px-2.5 gap-1"
  title="Full Cohort Roster (Sorted by Roll)"
  >
                   <LayoutList className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Roster</span>
                 </Button>
                 <Button variant={viewMode === "split" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("split")}
- className="h-7 px-2.5 text-xs gap-1"
+ className="h-7 px-2.5 gap-1"
  title="Highlights Split View"
  >
                   <Columns2 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Highlights</span>
                 </Button>
                 <Button variant={viewMode === "marginal" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("marginal")}
- className="h-7 px-2.5 text-xs gap-1.5 relative"
+ className="h-7 px-2.5 gap-1.5 relative"
  title="Marginal-Pass Subject Trajectory Tracker"
  >
-                  <Target className="w-3.5 h-3.5 text-amber-500" />
+                  <Target className="w-3.5 h-3.5 text-[var(--warning-text)]" />
                   <span className="hidden sm:inline">Marginal</span>
                   {marginalAnalytics && marginalAnalytics.totalMarginalCases > 0 && (
-                    <span className="px-1.5 py-0.2 text-[10px] rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
+                    <span className="px-1.5 py-0.2 text-[13px] rounded-full bg-[var(--warning-bg)] text-[var(--warning-text)] font-semibold">
                       {marginalAnalytics.totalMarginalCases}
                     </span>
                   )}
                 </Button>
                 <Button variant={viewMode === "deteriorating" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("deteriorating")}
- className="h-7 px-2.5 text-xs gap-1.5 relative"
+ className="h-7 px-2.5 gap-1.5 relative"
  title="Persistent Deteriorating Failures Tracker"
  >
-                  <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
+                  <AlertCircle className="w-3.5 h-3.5 text-[var(--danger-text)]" />
                   <span className="hidden sm:inline">Deteriorating</span>
                   {chronicAnalytics && chronicAnalytics.deterioratedCount > 0 && (
-                    <span className="px-1.5 py-0.2 text-[10px] rounded-full bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold">
+                    <span className="px-1.5 py-0.2 text-[13px] rounded-full bg-[var(--danger-bg)] text-[var(--danger-text)] font-semibold">
                       {chronicAnalytics.deterioratedCount}
                     </span>
                   )}
@@ -734,7 +702,7 @@ export function LongitudinalGrowthTab({
  : "roster"
  )
  }
- className="h-8 text-xs gap-1.5 px-3 bg-background hover:bg-muted shadow-xs shrink-0"
+ className="h-8 gap-1.5 px-3 bg-background hover:bg-surface-hover shrink-0"
  >
                   <Printer className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>
@@ -752,16 +720,16 @@ export function LongitudinalGrowthTab({
           {/* VIEW MODE 1: UNIFIED COHORT PROGRESS ROSTER (SORTED BY ROLL) */}
           {viewMode === "roster" && (
             <Card className="border-border overflow-hidden">
-              <CardHeader className="py-3 px-4 border-b border-border bg-muted/20">
+              <CardHeader className="py-3 px-4 border-b border-border bg-surface-sunken">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
-                    <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Users className="w-4 h-4 text-primary" />
                       Cohort Longitudinal Progress Roster ({filteredStudents.length})
                     </CardTitle>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs font-mono font-bold">
+                    <Badge variant="outline" className="font-mono">
                       Trajectory: {growth.baselineExamName || "Term 1"} to {growth.comparativeExamName || "Term 2"}
                     </Badge>
                   </div>
@@ -769,9 +737,9 @@ export function LongitudinalGrowthTab({
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader className="bg-muted/40">
+                  <TableHeader className="bg-surface-sunken">
                     <TableRow>
-                      <TableHead className="w-16 ">Roll</TableHead>
+                      <TableHead className="w-16">Roll</TableHead>
                       <TableHead>Student Name</TableHead>
                       <TableHead className="w-20 text-center">Sec</TableHead>
                       <TableHead className="w-44 text-center">
@@ -796,8 +764,8 @@ export function LongitudinalGrowthTab({
                         const isDeclined = st.trajectory === "DECLINED";
 
                         return (
-                          <TableRow key={st.studentId} className="hover:bg-muted/40 transition-colors">
-                            <TableCell className="font-mono font-bold text-xs">{st.roll}</TableCell>
+                          <TableRow key={st.studentId} className="hover:bg-surface-hover transition-colors">
+                            <TableCell className="font-mono font-semibold text-xs">{st.roll}</TableCell>
                             <TableCell className="font-semibold text-xs text-foreground">
                               {st.name}
                             </TableCell>
@@ -810,11 +778,11 @@ export function LongitudinalGrowthTab({
                               <span className="text-muted-foreground font-medium">{st.baselineGpa.toFixed(2)}</span>
                               <ArrowRight className="inline w-3 h-3 mx-1.5 text-muted-foreground" />
                               <span
-                                className={`font-bold ${
+                                className={`font-semibold ${
                                   isImproved
-                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    ?"text-[var(--success-text)]"
                                     : isDeclined
-                                    ? "text-rose-600 dark:text-rose-400"
+                                    ?"text-[var(--danger-text)]"
                                     : "text-foreground"
                                 }`}
                               >
@@ -823,13 +791,13 @@ export function LongitudinalGrowthTab({
                             </TableCell>
 
                             {/* GPA Delta */}
-                            <TableCell className="text-center font-mono font-bold text-xs">
+                            <TableCell className="text-center font-mono font-semibold text-xs">
                               <span
                                 className={
                                   st.gpaDelta > 0
-                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    ?"text-[var(--success-text)]"
                                     : st.gpaDelta < 0
-                                    ? "text-rose-600 dark:text-rose-400"
+                                    ?"text-[var(--danger-text)]"
                                     : "text-muted-foreground"
                                 }
                               >
@@ -844,9 +812,9 @@ export function LongitudinalGrowthTab({
                               <span
                                 className={`font-semibold ${
                                   st.marksDelta > 0
-                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    ?"text-[var(--success-text)]"
                                     : st.marksDelta < 0
-                                    ? "text-rose-600 dark:text-rose-400"
+                                    ?"text-[var(--danger-text)]"
                                     : "text-foreground"
                                 }`}
                               >
@@ -859,9 +827,9 @@ export function LongitudinalGrowthTab({
                               <span
                                 className={
                                   st.marksDelta > 0
-                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    ?"text-[var(--success-text)]"
                                     : st.marksDelta < 0
-                                    ? "text-rose-600 dark:text-rose-400"
+                                    ?"text-[var(--danger-text)]"
                                     : "text-muted-foreground"
                                 }
                               >
@@ -872,17 +840,17 @@ export function LongitudinalGrowthTab({
                             {/* Status Badge */}
                             <TableCell className="text-center">
                               {isImproved ? (
-                                <Badge variant="outline" className="text-[11px] font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1" >
+                                <Badge variant="outline" className="text-[13px] font-semibold border-[var(--success-border)] text-[var(--success-text)] bg-[var(--success-bg)] gap-1" >
                                   <TrendingUp className="w-3 h-3" />
                                   Improved
                                 </Badge>
                               ) : isDeclined ? (
-                                <Badge variant="outline" className="text-[11px] font-semibold border-rose-500/40 text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/30 gap-1" >
+                                <Badge variant="outline" className="text-[13px] font-semibold border-[var(--danger-border)] text-[var(--danger-text)] bg-[var(--danger-bg)] gap-1" >
                                   <TrendingDown className="w-3 h-3" />
                                   Declined
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="text-[11px] font-semibold border-muted-foreground/30 text-muted-foreground bg-muted/40 gap-1" >
+                                <Badge variant="outline" className="text-[13px] font-semibold border-muted-foreground/30 text-muted-foreground bg-surface-sunken gap-1" >
                                   <Minus className="w-3 h-3" />
                                   Stable
                                 </Badge>
@@ -901,7 +869,7 @@ export function LongitudinalGrowthTab({
                   </TableBody>
                 </Table>
                 {totalRosterPages > 1 && (
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-muted/20 text-xs text-muted-foreground">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-surface-sunken text-xs text-muted-foreground">
                     <span className="tabular-nums">
                       Showing{" "}
                       <strong className="text-foreground">
@@ -915,7 +883,7 @@ export function LongitudinalGrowthTab({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-9 px-3 text-xs"
+                        className="px-3"
                         disabled={currentRosterPage <= 1}
                         onClick={() => setRosterPage((p) => Math.max(1, p - 1))}
                       >
@@ -928,7 +896,7 @@ export function LongitudinalGrowthTab({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-9 px-3 text-xs"
+                        className="px-3"
                         disabled={currentRosterPage >= totalRosterPages}
                         onClick={() => setRosterPage((p) => Math.min(totalRosterPages, p + 1))}
                       >
@@ -945,23 +913,23 @@ export function LongitudinalGrowthTab({
           {viewMode === "split" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Progressors Table */}
-              <Card className="border-emerald-500/30 overflow-hidden">
-                <CardHeader className="py-3 px-4 bg-emerald-50/30 dark:bg-emerald-950/20 border-b border-emerald-500/20">
+              <Card className="border-[var(--success-border)] overflow-hidden">
+                <CardHeader className="py-3 px-4 bg-[var(--success-bg)] border-b border-[var(--success-border)]">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                    <CardTitle className="text-xs sm:text-sm font-semibold text-[var(--success-text)] flex items-center gap-2">
                       <TrendingUp className="w-4 h-4" />
                       Improved Students ({filteredProgressors.length})
                     </CardTitle>
-                    <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
+                    <Badge variant="outline" className="text-[13px] border-[var(--success-border)] text-[var(--success-text)]">
                       Upward Delta
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table>
-                    <TableHeader className="bg-muted/30">
+                    <TableHeader className="bg-surface-sunken">
                       <TableRow>
-                        <TableHead className="w-14 ">Roll</TableHead>
+                        <TableHead className="w-14">Roll</TableHead>
                         <TableHead>Student Name</TableHead>
                         <TableHead className="w-16 text-center">Sec</TableHead>
                         <TableHead className="w-32 text-center">
@@ -975,18 +943,18 @@ export function LongitudinalGrowthTab({
                     <TableBody>
                       {filteredProgressors.length > 0 ? (
                         filteredProgressors.map((st) => (
-                          <TableRow key={st.studentId} className="hover:bg-muted/40">
-                            <TableCell className="font-mono font-bold text-xs">{st.roll}</TableCell>
+                          <TableRow key={st.studentId} className="hover:bg-surface-hover">
+                            <TableCell className="font-mono font-semibold text-xs">{st.roll}</TableCell>
                             <TableCell className="font-semibold text-xs">{st.name}</TableCell>
                             <TableCell className="text-center text-xs">{st.sectionName}</TableCell>
                             <TableCell className="text-center font-mono text-xs">
                               <span className="text-muted-foreground">{st.baselineGpa.toFixed(2)}</span>
                               <ArrowRight className="inline w-3 h-3 mx-1 text-muted-foreground" />
-                              <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                              <span className="font-semibold text-[var(--success-text)]">
                                 {st.comparativeGpa.toFixed(2)}
                               </span>
                             </TableCell>
-                            <TableCell className="text-center font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">
+                            <TableCell className="text-center font-mono font-semibold text-xs text-[var(--success-text)]">
                               +{st.gpaDelta.toFixed(2)}
                             </TableCell>
                           </TableRow>
@@ -1004,23 +972,23 @@ export function LongitudinalGrowthTab({
               </Card>
 
               {/* Regressors Table */}
-              <Card className="border-rose-500/30 overflow-hidden">
-                <CardHeader className="py-3 px-4 bg-rose-50/30 dark:bg-rose-950/20 border-b border-rose-500/20">
+              <Card className="border-[var(--danger-border)] overflow-hidden">
+                <CardHeader className="py-3 px-4 bg-[var(--danger-bg)] border-b border-[var(--danger-border)]">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-400 flex items-center gap-2">
+                    <CardTitle className="text-xs sm:text-sm font-semibold text-[var(--danger-text)] flex items-center gap-2">
                       <TrendingDown className="w-4 h-4" />
                       Declined Students ({filteredRegressors.length})
                     </CardTitle>
-                    <Badge variant="outline" className="text-[10px] border-rose-500/40 text-rose-700 dark:text-rose-400">
+                    <Badge variant="outline" className="text-[13px] border-[var(--danger-border)] text-[var(--danger-text)]">
                       Negative Delta
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table>
-                    <TableHeader className="bg-muted/30">
+                    <TableHeader className="bg-surface-sunken">
                       <TableRow>
-                        <TableHead className="w-14 ">Roll</TableHead>
+                        <TableHead className="w-14">Roll</TableHead>
                         <TableHead>Student Name</TableHead>
                         <TableHead className="w-16 text-center">Sec</TableHead>
                         <TableHead className="w-32 text-center">
@@ -1034,18 +1002,18 @@ export function LongitudinalGrowthTab({
                     <TableBody>
                       {filteredRegressors.length > 0 ? (
                         filteredRegressors.map((st) => (
-                          <TableRow key={st.studentId} className="hover:bg-muted/40">
-                            <TableCell className="font-mono font-bold text-xs">{st.roll}</TableCell>
+                          <TableRow key={st.studentId} className="hover:bg-surface-hover">
+                            <TableCell className="font-mono font-semibold text-xs">{st.roll}</TableCell>
                             <TableCell className="font-semibold text-xs">{st.name}</TableCell>
                             <TableCell className="text-center text-xs">{st.sectionName}</TableCell>
                             <TableCell className="text-center font-mono text-xs">
                               <span className="text-muted-foreground">{st.baselineGpa.toFixed(2)}</span>
                               <ArrowRight className="inline w-3 h-3 mx-1 text-muted-foreground" />
-                              <span className="font-bold text-rose-600 dark:text-rose-400">
+                              <span className="font-semibold text-[var(--danger-text)]">
                                 {st.comparativeGpa.toFixed(2)}
                               </span>
                             </TableCell>
-                            <TableCell className="text-center font-mono font-bold text-xs text-rose-600 dark:text-rose-400">
+                            <TableCell className="text-center font-mono font-semibold text-xs text-[var(--danger-text)]">
                               {st.gpaDelta.toFixed(2)}
                             </TableCell>
                           </TableRow>
@@ -1073,25 +1041,25 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "all"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-amber-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "all" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="all" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter("all")}
                   >
                     <div className="p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-[var(--warning-text)]">
                           Total Marginal Cases
                         </span>
-                        <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
                           <Target className="w-4 h-4" />
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="kpi-value text-2xl font-bold font-mono text-foreground">
+                        <span className="kpi-value text-2xl font-medium font-mono text-foreground">
                           {marginalAnalytics.totalMarginalCases}
                         </span>
                         <span className="text-xs text-muted-foreground">subject cases</span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1">
+                      <p className="text-[13px] text-muted-foreground mt-1">
                         Passed with &le; 5 marks or Grade D in {growth.baselineExamName || "Baseline"}
                       </p>
                     </div>
@@ -1100,27 +1068,27 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "improved"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "improved" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="improved" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter(marginalStatusFilter === "improved" ? "all" : "improved")}
                   >
                     <div className="p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-[var(--success-text)]">
                           Solid Pass (Improved)
                         </span>
-                        <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-lg bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
                           <ShieldCheck className="w-4 h-4" />
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                        <span className="kpi-value text-2xl font-medium font-mono text-[var(--success-text)]">
                           {marginalAnalytics.improvedCount}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           ({marginalAnalytics.improvedPercentage}%)
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1">
+                      <p className="text-[13px] text-muted-foreground mt-1">
                         Promoted to Solid Pass (Grade C or higher)
                       </p>
                     </div>
@@ -1129,27 +1097,27 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "retained"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-amber-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "retained" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="retained" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter(marginalStatusFilter === "retained" ? "all" : "retained")}
                   >
                     <div className="p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-[var(--warning-text)]">
                           Still Marginal
                         </span>
-                        <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
                           <Minus className="w-4 h-4" />
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                        <span className="kpi-value text-2xl font-medium font-mono text-[var(--warning-text)]">
                           {marginalAnalytics.retainedCount}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           ({marginalAnalytics.retainedPercentage}%)
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1">
+                      <p className="text-[13px] text-muted-foreground mt-1">
                         Remained in danger zone (&le; 5 marks above pass)
                       </p>
                     </div>
@@ -1158,27 +1126,27 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "regressed"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-rose-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter === "regressed" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`}
+                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="regressed" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter(marginalStatusFilter === "regressed" ? "all" : "regressed")}
                   >
                     <div className="p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-[var(--danger-text)]">
                           Regressed
                         </span>
-                        <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] flex items-center justify-center">
                           <ShieldAlert className="w-4 h-4" />
                         </div>
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                        <span className="kpi-value text-2xl font-medium font-mono text-[var(--danger-text)]">
                           {marginalAnalytics.regressedCount}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           ({marginalAnalytics.regressedPercentage}%)
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1">
+                      <p className="text-[13px] text-muted-foreground mt-1">
                         Deteriorated into Grade F (Failed subject)
                       </p>
                     </div>
@@ -1188,16 +1156,16 @@ export function LongitudinalGrowthTab({
 
               {/* Detailed Marginal Progression Table */}
               <Card className="border-border overflow-hidden">
-                <CardHeader className="py-3 px-4 border-b border-border bg-muted/20">
+                <CardHeader className="py-3 px-4 border-b border-border bg-surface-sunken">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                      <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                        <Target className="w-4 h-4 text-amber-500" />
+                      <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
+                        <Target className="w-4 h-4 text-[var(--warning-text)]" />
                         Marginal-Pass Student Subject Progression Roster ({filteredMarginalTransitions.length} Records)
                       </CardTitle>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-xs font-mono font-semibold border-border">
+                      <Badge variant="outline" className="font-mono font-semibold border-border">
                         Threshold: &le; 5 Marks above Pass Mark or Grade D
                       </Badge>
                     </div>
@@ -1205,12 +1173,12 @@ export function LongitudinalGrowthTab({
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table>
-                    <TableHeader className="bg-muted/40">
+                    <TableHeader className="bg-surface-sunken">
                       <TableRow>
-                        <TableHead className="w-16 ">Roll</TableHead>
+                        <TableHead className="w-16">Roll</TableHead>
                         <TableHead>Student Name</TableHead>
                         <TableHead className="w-20 text-center">Sec</TableHead>
-                        <TableHead className="w-44 ">Subject</TableHead>
+                        <TableHead className="w-44">Subject</TableHead>
                         <TableHead className="w-36 text-center">
                           {growth.baselineExamName || "Base Exam"} Score
                         </TableHead>
@@ -1219,7 +1187,7 @@ export function LongitudinalGrowthTab({
                         </TableHead>
                         <TableHead className="w-24 text-center">Marks Delta</TableHead>
                         <TableHead className="w-40 text-center">Transition Status</TableHead>
-                        <TableHead className="w-48 ">Intervention Guidance</TableHead>
+                        <TableHead className="w-48">Intervention Guidance</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1229,8 +1197,8 @@ export function LongitudinalGrowthTab({
                           const isRegressed = t.transitionStatus === "REGRESSED_FAIL";
 
                           return (
-                            <TableRow key={`${t.studentId}-${t.subjectId}`} className="hover:bg-muted/40 transition-colors">
-                              <TableCell className="font-mono font-bold text-xs">{t.roll}</TableCell>
+                            <TableRow key={`${t.studentId}-${t.subjectId}`} className="hover:bg-surface-hover transition-colors">
+                              <TableCell className="font-mono font-semibold text-xs">{t.roll}</TableCell>
                               <TableCell className="font-semibold text-xs text-foreground">
                                 {t.name}
                               </TableCell>
@@ -1240,7 +1208,7 @@ export function LongitudinalGrowthTab({
                               <TableCell className="text-xs font-semibold text-foreground">
                                 {t.subjectName}
                                 {t.isOptional && (
-                                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">(Opt)</span>
+                                  <span className="ml-1 text-[13px] font-normal text-muted-foreground">(Opt)</span>
                                 )}
                               </TableCell>
 
@@ -1249,41 +1217,41 @@ export function LongitudinalGrowthTab({
                                 <div className="font-semibold text-foreground">
                                   {t.baselineMarks} <span className="text-muted-foreground font-normal">/ {t.fullMarks}</span>
                                 </div>
-                                <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                                <div className="text-[13px] text-[var(--warning-text)] font-semibold">
                                   Grade {t.baselineGrade} (+{t.baselineDeltaFromPass})
                                 </div>
                               </TableCell>
 
                               {/* Comparative Exam Result */}
                               <TableCell className="text-center font-mono text-xs">
-                                <div className={`font-bold ${
+                                <div className={`font-semibold ${
                                   isImproved
-                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    ?"text-[var(--success-text)]"
                                     : isRegressed
-                                    ? "text-rose-600 dark:text-rose-400"
-                                    : "text-amber-600 dark:text-amber-400"
+                                    ?"text-[var(--danger-text)]"
+                                    :"text-[var(--warning-text)]"
                                 }`}>
                                   {t.comparativeMarks} <span className="text-muted-foreground font-normal">/ {t.fullMarks}</span>
                                 </div>
-                                <div className={`text-[10px] font-semibold ${
+                                <div className={`text-[13px] font-semibold ${
                                   isImproved
-                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    ?"text-[var(--success-text)]"
                                     : isRegressed
-                                    ? "text-rose-600 dark:text-rose-400"
-                                    : "text-amber-600 dark:text-amber-400"
+                                    ?"text-[var(--danger-text)]"
+                                    :"text-[var(--warning-text)]"
                                 }`}>
                                   Grade {t.comparativeGrade} ({t.comparativeDeltaFromPass >= 0 ? `+${t.comparativeDeltaFromPass}` : t.comparativeDeltaFromPass})
                                 </div>
                               </TableCell>
 
                               {/* Marks Delta */}
-                              <TableCell className="text-center font-mono font-bold text-xs">
+                              <TableCell className="text-center font-mono font-semibold text-xs">
                                 <span
                                   className={
                                     t.marksDelta > 0
-                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      ?"text-[var(--success-text)]"
                                       : t.marksDelta < 0
-                                      ? "text-rose-600 dark:text-rose-400"
+                                      ?"text-[var(--danger-text)]"
                                       : "text-muted-foreground"
                                 }
                                 >
@@ -1294,17 +1262,17 @@ export function LongitudinalGrowthTab({
                               {/* Transition Status Badge */}
                               <TableCell className="text-center">
                                 {isImproved ? (
-                                  <Badge variant="outline" className="text-[11px] font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1" >
+                                  <Badge variant="outline" className="text-[13px] font-semibold border-[var(--success-border)] text-[var(--success-text)] bg-[var(--success-bg)] gap-1" >
                                     <CheckCircle2 className="w-3 h-3" />
                                     Solid Pass (Improved)
                                   </Badge>
                                 ) : isRegressed ? (
-                                  <Badge variant="outline" className="text-[11px] font-semibold border-rose-500/40 text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/30 gap-1" >
+                                  <Badge variant="outline" className="text-[13px] font-semibold border-[var(--danger-border)] text-[var(--danger-text)] bg-[var(--danger-bg)] gap-1" >
                                     <AlertTriangle className="w-3 h-3" />
                                     Failed (Regressed)
                                   </Badge>
                                 ) : (
-                                  <Badge variant="outline" className="text-[11px] font-semibold border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 gap-1" >
+                                  <Badge variant="outline" className="text-[13px] font-semibold border-[var(--warning-border)] text-[var(--warning-text)] bg-[var(--warning-bg)] gap-1" >
                                     <Minus className="w-3 h-3" />
                                     Still Marginal
                                   </Badge>
@@ -1314,17 +1282,17 @@ export function LongitudinalGrowthTab({
                               {/* Intervention Guidance */}
                               <TableCell className="text-xs">
                                 {isRegressed ? (
-                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400 text-[11px]">
+                                  <span className="inline-flex items-center gap-1 font-semibold text-[var(--danger-text)] text-[13px]">
                                     <AlertCircle className="w-3 h-3 shrink-0" />
                                     Urgent Remedial Support
                                   </span>
                                 ) : isImproved ? (
-                                  <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400 text-[11px]">
+                                  <span className="inline-flex items-center gap-1 font-medium text-[var(--success-text)] text-[13px]">
                                     <ShieldCheck className="w-3 h-3 shrink-0" />
                                     Pass Secured
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400 text-[11px]">
+                                  <span className="inline-flex items-center gap-1 font-medium text-[var(--warning-text)] text-[13px]">
                                     <Minus className="w-3 h-3 shrink-0" />
                                     Caution: Watchlist
                                   </span>
@@ -1355,27 +1323,27 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "deteriorated"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-rose-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "deteriorated" ? "ring-2 ring-rose-500/20 bg-rose-50/10 dark:bg-rose-950/20" : "" }`}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="deteriorated" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
                   onClick={() => setChronicStatusFilter(chronicStatusFilter === "deteriorated" ? "all" : "deteriorated")}
                 >
                   <div className="p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-[var(--danger-text)]">
                         Deteriorated Failures
                       </span>
-                      <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] flex items-center justify-center">
                         <ShieldAlert className="w-4 h-4" />
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                      <span className="kpi-value text-2xl font-medium font-mono text-[var(--danger-text)]">
                         {chronicAnalytics.deterioratedCount}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         ({chronicAnalytics.deterioratedPercentage}%)
                       </span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="text-[13px] text-muted-foreground mt-1">
                       Failed in baseline & marks decreased in target
                     </p>
                   </div>
@@ -1384,27 +1352,27 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "improved_fail"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-amber-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "improved_fail" ? "ring-2 ring-amber-500/20 bg-amber-50/10 dark:bg-amber-950/20" : "" }`}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="improved_fail" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
                   onClick={() => setChronicStatusFilter(chronicStatusFilter === "improved_fail" ? "all" : "improved_fail")}
                 >
                   <div className="p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-[var(--warning-text)]">
                         Marks Gained (Still Fail)
                       </span>
-                      <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
                         <TrendingUp className="w-4 h-4" />
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="kpi-value text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                      <span className="kpi-value text-2xl font-medium font-mono text-[var(--warning-text)]">
                         {chronicAnalytics.improvedFailCount}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         ({chronicAnalytics.improvedFailPercentage}%)
                       </span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="text-[13px] text-muted-foreground mt-1">
                       Showed score progress but remained below pass mark
                     </p>
                   </div>
@@ -1413,27 +1381,27 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "recovered"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "recovered" ? "ring-2 ring-emerald-500/20 bg-emerald-50/10 dark:bg-emerald-950/20" : "" }`}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="recovered" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
                   onClick={() => setChronicStatusFilter(chronicStatusFilter === "recovered" ? "all" : "recovered")}
                 >
                   <div className="p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-[var(--success-text)]">
                         Recovered to Pass
                       </span>
-                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-lg bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
                         <CheckCircle2 className="w-4 h-4" />
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                      <span className="kpi-value text-2xl font-medium font-mono text-[var(--success-text)]">
                         {chronicAnalytics.recoveredCount}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         ({chronicAnalytics.recoveredPercentage}%)
                       </span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="text-[13px] text-muted-foreground mt-1">
                       Successfully crossed passing threshold in target term
                     </p>
                   </div>
@@ -1442,25 +1410,25 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "all"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-muted/30" : "" }`}
+                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-all hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-surface-sunken" : "" }`}
                   onClick={() => setChronicStatusFilter("all")}
                 >
                   <div className="p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         Total Baseline Failures
                       </span>
-                      <div className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-lg bg-surface-sunken text-muted-foreground flex items-center justify-center">
                         <AlertTriangle className="w-4 h-4" />
                       </div>
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="kpi-value text-2xl font-bold font-mono text-foreground">
+                      <span className="kpi-value text-2xl font-medium font-mono text-foreground">
                         {chronicAnalytics.totalBaselineFailures}
                       </span>
                       <span className="text-xs text-muted-foreground">Total occurrences</span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="text-[13px] text-muted-foreground mt-1">
                       Subject-level failure volume in {growth.baselineExamName || "Baseline"}
                     </p>
                   </div>
@@ -1469,16 +1437,16 @@ export function LongitudinalGrowthTab({
 
               {/* Detailed Deteriorating Failures Table */}
               <Card className="border-border overflow-hidden">
-                <CardHeader className="py-3 px-4 border-b border-border bg-muted/20">
+                <CardHeader className="py-3 px-4 border-b border-border bg-surface-sunken">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                      <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-rose-500" />
+                      <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-[var(--danger-text)]" />
                         Persistent Failure Progression & Trajectory Roster ({filteredChronicTransitions.length} Records)
                       </CardTitle>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-xs font-mono font-semibold border-border text-rose-600 dark:text-rose-400">
+                      <Badge variant="outline" className="font-mono font-semibold border-border text-[var(--danger-text)]">
                         Filter: {chronicStatusFilter === "deteriorated" ? "Deteriorated (Score Dropped)" : chronicStatusFilter === "improved_fail" ? "Still Failed (Marks Gained)" : chronicStatusFilter === "recovered" ? "Recovered (Pass)" : "All Failures"}
                       </Badge>
                     </div>
@@ -1486,12 +1454,12 @@ export function LongitudinalGrowthTab({
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table>
-                    <TableHeader className="bg-muted/40">
+                    <TableHeader className="bg-surface-sunken">
                       <TableRow>
-                        <TableHead className="w-16 ">Roll</TableHead>
+                        <TableHead className="w-16">Roll</TableHead>
                         <TableHead>Student Name</TableHead>
                         <TableHead className="w-20 text-center">Sec</TableHead>
-                        <TableHead className="w-44 ">Subject</TableHead>
+                        <TableHead className="w-44">Subject</TableHead>
                         <TableHead className="w-36 text-center">
                           {growth.baselineExamName || "Base Exam"} Score
                         </TableHead>
@@ -1500,7 +1468,7 @@ export function LongitudinalGrowthTab({
                         </TableHead>
                         <TableHead className="w-24 text-center">Marks Delta</TableHead>
                         <TableHead className="w-44 text-center">Progression Status</TableHead>
-                        <TableHead className="w-52 ">Remedial Action Guidance</TableHead>
+                        <TableHead className="w-52">Remedial Action Guidance</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1510,8 +1478,8 @@ export function LongitudinalGrowthTab({
                           const isRecovered = t.progressionStatus === "RECOVERED_PASS";
 
                           return (
-                            <TableRow key={`${t.studentId}-${t.subjectId}`} className="hover:bg-muted/40 transition-colors">
-                              <TableCell className="font-mono font-bold text-xs">{t.roll}</TableCell>
+                            <TableRow key={`${t.studentId}-${t.subjectId}`} className="hover:bg-surface-hover transition-colors">
+                              <TableCell className="font-mono font-semibold text-xs">{t.roll}</TableCell>
                               <TableCell className="font-semibold text-xs text-foreground">
                                 {t.name}
                               </TableCell>
@@ -1521,38 +1489,38 @@ export function LongitudinalGrowthTab({
                               <TableCell className="text-xs font-semibold text-foreground">
                                 {t.subjectName}
                                 {t.isOptional && (
-                                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">(Opt)</span>
+                                  <span className="ml-1 text-[13px] font-normal text-muted-foreground">(Opt)</span>
                                 )}
                               </TableCell>
 
                               {/* Baseline Score */}
                               <TableCell className="text-center font-mono text-xs">
-                                <div className="font-semibold text-rose-600 dark:text-rose-400">
+                                <div className="font-semibold text-[var(--danger-text)]">
                                   {t.baselineMarks} <span className="text-muted-foreground font-normal">/ {t.fullMarks}</span>
                                 </div>
-                                <Badge variant="outline" className="text-[10px] px-1 py-0 border-rose-500/30 text-rose-600 bg-rose-500/10 mt-0.5">
+                                <Badge variant="outline" className="text-[13px] px-1 py-0 border-[var(--danger-border)] text-[var(--danger-text)] bg-[var(--danger-bg)] mt-0.5">
                                   Grade {t.baselineGrade}
                                 </Badge>
                               </TableCell>
 
                               {/* Target Score */}
                               <TableCell className="text-center font-mono text-xs">
-                                <div className={`font-bold ${isRecovered ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                                <div className={`font-semibold ${isRecovered ?"text-[var(--success-text)]" :"text-[var(--danger-text)]"}`}>
                                   {t.comparativeMarks} <span className="text-muted-foreground font-normal">/ {t.fullMarks}</span>
                                 </div>
-                                <Badge variant="outline" className={`text-[10px] px-1 py-0 mt-0.5 ${ isRecovered ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10" : "border-rose-500/30 text-rose-600 bg-rose-500/10" }`} >
+                                <Badge variant="outline" className={`text-[13px] px-1 py-0 mt-0.5 ${ isRecovered ?"border-[var(--success-border)] text-[var(--success-text)] bg-[var(--success-bg)]" :"border-[var(--danger-border)] text-[var(--danger-text)] bg-[var(--danger-bg)]" }`} >
                                   Grade {t.comparativeGrade}
                                 </Badge>
                               </TableCell>
 
                               {/* Marks Delta */}
-                              <TableCell className="text-center font-mono font-bold text-xs">
+                              <TableCell className="text-center font-mono font-semibold text-xs">
                                 <span
                                   className={
                                     t.marksDelta > 0
-                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      ?"text-[var(--success-text)]"
                                       : t.marksDelta < 0
-                                      ? "text-rose-600 dark:text-rose-400"
+                                      ?"text-[var(--danger-text)]"
                                       : "text-muted-foreground"
                                   }
                                 >
@@ -1563,15 +1531,15 @@ export function LongitudinalGrowthTab({
                               {/* Progression Status Badge */}
                               <TableCell className="text-center">
                                 {isDeteriorated ? (
-                                  <Badge variant="destructive" className="text-[11px] font-bold px-2 py-0.5 shadow-xs">
+                                  <Badge variant="destructive" className="text-[13px] px-2 py-0.5">
                                     Still Failed (Score Dropped)
                                   </Badge>
                                 ) : isRecovered ? (
-                                  <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2 py-0.5 shadow-xs">
+                                  <Badge className="bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground text-[13px] px-2 py-0.5">
                                     Recovered (Pass Secured)
                                   </Badge>
                                 ) : (
-                                  <Badge className="bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold px-2 py-0.5 shadow-xs">
+                                  <Badge className="bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground text-[13px] px-2 py-0.5">
                                     Failed (Marks Gained)
                                   </Badge>
                                 )}
@@ -1580,17 +1548,17 @@ export function LongitudinalGrowthTab({
                               {/* Remedial Guidance */}
                               <TableCell className="text-xs">
                                 {isDeteriorated ? (
-                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400 text-[11px]">
+                                  <span className="inline-flex items-center gap-1 font-semibold text-[var(--danger-text)] text-[13px]">
                                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                                     Critical: Urgent Remedial Support
                                   </span>
                                 ) : isRecovered ? (
-                                  <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400 text-[11px]">
+                                  <span className="inline-flex items-center gap-1 font-medium text-[var(--success-text)] text-[13px]">
                                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                                     Pass Secured
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400 text-[11px]">
+                                  <span className="inline-flex items-center gap-1 font-medium text-[var(--warning-text)] text-[13px]">
                                     <TrendingUp className="w-3.5 h-3.5 shrink-0" />
                                     Progressing
                                   </span>

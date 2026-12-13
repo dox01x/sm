@@ -507,13 +507,13 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   if (lastSlip) {
     return (
       <div className="space-y-6 max-w-4xl mx-auto pb-12">
-        <div className="bg-card border border-border rounded-lg p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 shadow-xs">
+        <div className="bg-card border border-border rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
+            <div className="w-9 h-9 rounded-md bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center font-semibold shrink-0">
               <CheckCircle2 size={18} strokeWidth={2} />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base font-bold text-foreground tracking-tight">Salary Paid Successfully</h1>
+              <h2 className="text-[17px] font-semibold text-foreground tracking-[-0.015em]">Salary Paid Successfully</h2>
               <p className="text-xs text-muted-foreground font-mono truncate">Slip #{lastSlip.slip_number}</p>
             </div>
           </div>
@@ -525,13 +525,13 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                 setLastSlip(null);
                 setLastSalaryId(null);
               }}
-              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-4 text-xs"
+              className="min-h-[44px] sm:min-h-0 border-border bg-background hover:bg-surface-hover text-foreground font-medium shadow-none px-4"
             >
               Pay Another
             </Button>
             <Button
               onClick={handlePrintSlip}
-              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-medium shadow-none px-4 text-xs"
+              className="min-h-[44px] sm:min-h-0 bg-primary text-primary-foreground hover:bg-primary-hover font-medium shadow-none px-4"
             >
               <Printer size={15} strokeWidth={2} className="mr-2" /> Print Payslip
             </Button>
@@ -546,7 +546,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold tracking-tight text-foreground">
+        <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
           {isTeacher ? "Teacher Salary Payment" : "Staff Salary Payment"}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -555,7 +555,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
             variant="outline"
             onClick={() => void handleExportBankCsv()}
             disabled={staffList.length === 0}
-            className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-3 text-xs gap-1.5"
+            className="min-h-[44px] sm:min-h-0 border-border bg-background hover:bg-surface-hover text-foreground font-medium shadow-none px-3 gap-1.5"
           >
             <Download size={14} strokeWidth={1.75} />
             Export Bank CSV
@@ -566,13 +566,13 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
               onClick={() => void handleBatchPayUnpaid()}
               disabled={batchPaying || staffList.length === 0 || configuredCount === 0}
               title={configuredCount === 0 ? "Configure at least one salary structure first" : undefined}
-              className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-md shadow-none px-3 text-xs gap-1.5"
+              className="min-h-[44px] sm:min-h-0 shadow-none px-3 gap-1.5"
             >
               {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
               {batchPaying ? 'Processing Batch...' : 'Batch Pay Unpaid'}
             </Button>
             {staffList.length > 0 && configuredCount === 0 && (
-              <span className="text-[11px] text-text-muted">
+              <span className="text-[13px] text-text-muted">
                 Configure at least one salary structure first
               </span>
             )}
@@ -598,7 +598,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                 void refreshPaidStatus(m, y);
               }
             }}
-            className="h-7 text-xs shrink-0"
+            className="h-7 shrink-0"
           >
             Retry
           </Button>
@@ -607,8 +607,8 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7">
-          <Card className="rounded-lg border border-border shadow-xs bg-card">
-            <CardHeader className="p-4 sm:p-5 border-b border-border/60">
+          <Card className="border border-border shadow-[var(--shadow-card)] bg-card">
+            <CardHeader className="p-4 sm:p-5 border-b border-border">
               <CardTitle className="text-sm font-semibold tracking-tight text-foreground">
                 Payment Details
               </CardTitle>
@@ -617,7 +617,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
             <CardContent className="p-4 sm:p-5">
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor={`payroll-${employeeType}-staff`} className="text-xs font-semibold text-foreground/80">
+                  <Label htmlFor={`payroll-${employeeType}-staff`} className="font-semibold text-foreground/80">
                     {entityLabel} <span className="text-destructive">*</span>
                   </Label>
                   <Select
@@ -625,7 +625,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                     value={form.staff_id}
                     onValueChange={(val) => setForm((prev) => ({ ...prev, staff_id: val }))}
                   >
-                    <SelectTrigger id={`payroll-${employeeType}-staff`} className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
+                    <SelectTrigger id={`payroll-${employeeType}-staff`} className="shadow-none focus-visible:ring-1 focus-visible:ring-ring">
                       <SelectValue placeholder={`Select ${entityLabel.toLowerCase()}...`} />
                     </SelectTrigger>
                     <SelectContent>
@@ -638,7 +638,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                   </Select>
                   {selectedPaidInfo && (
                     <div className="flex items-center gap-2 pt-1">
-                      <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                      <Badge variant="outline" className="text-[13px] border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]">
                         Paid ({formatTaka(selectedPaidInfo.netSalary)})
                       </Badge>
                     </div>
@@ -647,13 +647,13 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor={`payroll-${employeeType}-month`} className="text-xs font-semibold text-foreground/80">Month</Label>
+                    <Label htmlFor={`payroll-${employeeType}-month`} className="font-semibold text-foreground/80">Month</Label>
                     <Select
                       name="month"
                       value={form.month}
                       onValueChange={(val) => setForm((prev) => ({ ...prev, month: val }))}
                     >
-                      <SelectTrigger id={`payroll-${employeeType}-month`} className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
+                      <SelectTrigger id={`payroll-${employeeType}-month`} className="shadow-none focus-visible:ring-1 focus-visible:ring-ring">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -667,26 +667,26 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor={`payroll-${employeeType}-year`} className="text-xs font-semibold text-foreground/80">Year</Label>
+                    <Label htmlFor={`payroll-${employeeType}-year`} className="font-semibold text-foreground/80">Year</Label>
                     <Input
                       id={`payroll-${employeeType}-year`}
                       name="year"
                       type="number"
                       value={form.year}
                       onChange={(e) => setForm((prev) => ({ ...prev, year: e.target.value }))}
-                      className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="shadow-none focus-visible:ring-1 focus-visible:ring-ring"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor={`payroll-${employeeType}-method`} className="text-xs font-semibold text-foreground/80">Payment Method</Label>
+                  <Label htmlFor={`payroll-${employeeType}-method`} className="font-semibold text-foreground/80">Payment Method</Label>
                   <Select
                     name="payment_method"
                     value={form.payment_method}
                     onValueChange={(val) => setForm((prev) => ({ ...prev, payment_method: val }))}
                   >
-                    <SelectTrigger id={`payroll-${employeeType}-method`} className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring">
+                    <SelectTrigger id={`payroll-${employeeType}-method`} className="shadow-none focus-visible:ring-1 focus-visible:ring-ring">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -698,21 +698,21 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor={`payroll-${employeeType}-note`} className="text-xs font-semibold text-foreground/80">Notes (Optional)</Label>
+                  <Label htmlFor={`payroll-${employeeType}-note`} className="font-semibold text-foreground/80">Notes (Optional)</Label>
                   <Input
                     id={`payroll-${employeeType}-note`}
                     name="note"
                     placeholder="e.g. Paid via direct transfer"
                     value={form.note}
                     onChange={(e) => setForm((prev) => ({ ...prev, note: e.target.value }))}
-                    className="h-11 sm:h-9 bg-background border-border text-xs rounded-md shadow-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="shadow-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
 
                 <Button
                   type="submit"
                   disabled={submitting || !form.staff_id || !salaryConfig}
-                  className="w-full min-h-[44px] sm:min-h-0 sm:h-10 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-medium shadow-none text-xs mt-2"
+                  className="w-full min-h-[44px] sm:min-h-0 bg-primary text-primary-foreground hover:bg-primary-hover font-medium shadow-none mt-2"
                 >
                   {submitting ? (
                     <>
@@ -729,8 +729,8 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         </div>
 
         <div className="lg:col-span-5">
-          <Card className="rounded-lg border border-border shadow-xs bg-card lg:sticky lg:top-4">
-            <CardHeader className="p-4 sm:p-5 border-b border-border/60">
+          <Card className="border border-border shadow-[var(--shadow-card)] bg-card lg:sticky lg:top-4">
+            <CardHeader className="p-4 sm:p-5 border-b border-border">
               <CardTitle className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
                 <Wallet className="h-4 w-4 text-primary" />
                 Salary Breakdown
@@ -744,53 +744,53 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                 </div>
               ) : salaryConfig ? (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-3 bg-muted/40 rounded-lg border border-border/60">
-                    <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                  <div className="flex items-center gap-3 p-3 bg-surface-sunken rounded-lg">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-semibold text-xs shrink-0">
                       <User size={14} />
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-foreground truncate">{selectedStaff?.name}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">{selectedStaff?.designation || selectedStaff?.role || entityLabel}</p>
+                      <p className="text-[13px] text-muted-foreground truncate">{selectedStaff?.designation || selectedStaff?.role || entityLabel}</p>
                     </div>
                   </div>
 
                   {/* Compact Mobile Summary Tiles */}
                   <div className="grid grid-cols-3 gap-2 md:hidden">
-                    <div className="rounded-md border border-border bg-muted/30 p-2.5">
-                      <p className="text-[10px] font-semibold uppercase text-muted-foreground">Basic</p>
-                      <p className="font-mono font-bold text-xs text-foreground tabular-nums mt-0.5">{formatTaka(salaryConfig.basic_salary)}</p>
+                    <div className="rounded-md bg-surface-sunken p-2.5">
+                      <p className="text-[13px] font-semibold text-muted-foreground">Basic</p>
+                      <p className="font-mono font-semibold text-xs text-foreground tabular-nums mt-0.5">{formatTaka(salaryConfig.basic_salary)}</p>
                     </div>
-                    <div className="rounded-md border border-border bg-muted/30 p-2.5">
-                      <p className="text-[10px] font-semibold uppercase text-muted-foreground">Gross</p>
-                      <p className="font-mono font-bold text-xs text-foreground tabular-nums mt-0.5">{formatTaka(gross)}</p>
+                    <div className="rounded-md bg-surface-sunken p-2.5">
+                      <p className="text-[13px] font-semibold text-muted-foreground">Gross</p>
+                      <p className="font-mono font-semibold text-xs text-foreground tabular-nums mt-0.5">{formatTaka(gross)}</p>
                     </div>
-                    <div className="rounded-md border border-border bg-muted/30 p-2.5">
-                      <p className="text-[10px] font-semibold uppercase text-muted-foreground">Net</p>
-                      <p className="font-mono font-bold text-xs text-primary tabular-nums mt-0.5">{formatTaka(net)}</p>
+                    <div className="rounded-md bg-surface-sunken p-2.5">
+                      <p className="text-[13px] font-semibold text-muted-foreground">Net</p>
+                      <p className="font-mono font-semibold text-xs text-primary tabular-nums mt-0.5">{formatTaka(net)}</p>
                     </div>
                   </div>
 
-                  <div className="space-y-2 border-t border-border/60 pt-3">
+                  <div className="space-y-2 border-t border-border pt-3">
                     <div className="flex justify-between items-center text-xs">
                       <span className="text-muted-foreground">Basic Salary</span>
                       <span className="font-semibold text-foreground font-mono tabular-nums">{formatTaka(salaryConfig.basic_salary)}</span>
                     </div>
 
                     {salaryConfig.allowances && Object.keys(salaryConfig.allowances).length > 0 && (
-                      <div className="space-y-1.5 pt-1 border-t border-border/40">
-                        <span className="text-[11px] font-semibold text-foreground/70 uppercase tracking-wider block">Allowances</span>
+                      <div className="space-y-1.5 pt-1 border-t border-border">
+                        <span className="text-[13px] font-semibold text-foreground/70 block">Allowances</span>
                         {Object.entries(salaryConfig.allowances).map(([k, v]) => (
                           <div key={k} className="flex justify-between items-center text-xs pl-2">
                             <span className="text-muted-foreground capitalize">{k}</span>
-                            <span className="font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">+{formatTaka(Number(v))}</span>
+                            <span className="font-mono text-[var(--success-text)] tabular-nums">+{formatTaka(Number(v))}</span>
                           </div>
                         ))}
                       </div>
                     )}
 
                     {salaryConfig.deductions && Object.keys(salaryConfig.deductions).length > 0 && (
-                      <div className="space-y-1.5 pt-1 border-t border-border/40">
-                        <span className="text-[11px] font-semibold text-foreground/70 uppercase tracking-wider block">Deductions</span>
+                      <div className="space-y-1.5 pt-1 border-t border-border">
+                        <span className="text-[13px] font-semibold text-foreground/70 block">Deductions</span>
                         {Object.entries(salaryConfig.deductions).map(([k, v]) => (
                           <div key={k} className="flex justify-between items-center text-xs pl-2">
                             <span className="text-muted-foreground capitalize">{k}</span>
@@ -800,24 +800,24 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                       </div>
                     )}
 
-                    <div className="pt-3 border-t-2 border-border/80 flex justify-between items-center">
-                      <span className="text-xs font-bold text-foreground">Net Payable</span>
-                      <span className="text-sm font-bold text-primary font-mono tabular-nums">{formatTaka(net)}</span>
+                    <div className="pt-3 border-t-2 border-border flex justify-between items-center">
+                      <span className="text-xs font-semibold text-foreground">Net Payable</span>
+                      <span className="text-sm font-semibold text-primary font-mono tabular-nums">{formatTaka(net)}</span>
                     </div>
                   </div>
                 </div>
               ) : form.staff_id ? (
                 <div className="py-8 text-center space-y-3">
-                  <div className="w-10 h-10 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 mx-auto flex items-center justify-center font-bold text-sm">
+                  <div className="w-10 h-10 rounded-full bg-[var(--warning-bg)] text-[var(--warning-text)] mx-auto flex items-center justify-center font-semibold text-sm">
                     !
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-foreground">No Salary Configured</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 max-w-xs mx-auto">
+                    <p className="text-[13px] text-muted-foreground mt-0.5 max-w-xs mx-auto">
                       {selectedStaff?.name} does not have an active salary structure.
                     </p>
                   </div>
-                  <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 sm:h-8 text-xs gap-1.5 mt-1">
+                  <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 sm:h-8 gap-1.5 mt-1">
                     <Link href={configRoute}>
                       Configure Salary
                     </Link>

@@ -1,11 +1,12 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-full border px-2.5 h-6 text-[12px] font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none transition-colors duration-150 overflow-hidden leading-none select-none tracking-[0.005em] tabular-nums",
+  "inline-flex items-center justify-center rounded-md border px-2.5 h-6.5 text-[13px] font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3.5 gap-1.5 [&>svg]:pointer-events-none transition-colors duration-150 overflow-hidden leading-none select-none tabular-nums",
   {
     variants: {
       variant: {
@@ -53,10 +54,19 @@ const DOT_COLOR_MAP: Record<NonNullable<VariantProps<typeof badgeVariants>["vari
   info: "bg-[var(--info)]",
 }
 
+const STATUS_ICON_MAP = {
+  success: CheckCircle2,
+  warning: AlertTriangle,
+  destructive: AlertCircle,
+  danger: AlertCircle,
+  info: Info,
+} as const
+
 function Badge({
   className,
   variant = "default",
   dot = false,
+  withIcon = false,
   asChild = false,
   children,
   ...props
@@ -64,9 +74,14 @@ function Badge({
   VariantProps<typeof badgeVariants> & {
     asChild?: boolean
     dot?: boolean
+    withIcon?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "span"
   const safeVariant = variant ?? "default"
+  const StatusIcon =
+    withIcon && safeVariant in STATUS_ICON_MAP
+      ? STATUS_ICON_MAP[safeVariant as keyof typeof STATUS_ICON_MAP]
+      : null
 
   return (
     <Comp
@@ -75,7 +90,12 @@ function Badge({
       className={cn(badgeVariants({ variant: safeVariant }), className)}
       {...props}
     >
-      {dot ? (
+      {StatusIcon ? (
+        <>
+          <StatusIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          {children}
+        </>
+      ) : dot ? (
         <>
           <span
             aria-hidden="true"

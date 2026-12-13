@@ -262,7 +262,7 @@ function ActionSearchBar({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline-flex items-center rounded-md border border-border bg-surface-sunken px-1.5 py-0.5 text-[11px] font-mono text-text-muted tabular-nums">
+            <span className="hidden sm:inline-flex items-center rounded-md bg-surface-sunken px-1.5 py-0.5 text-[13px] font-mono text-text-muted tabular-nums">
               {filteredActions.length}{" "}
               {filteredActions.length === 1 ? "result" : "results"}
             </span>
@@ -292,7 +292,7 @@ function ActionSearchBar({
 
           {filteredActions.length === 0 && !loading && (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <div className="rounded-xl border border-border bg-surface-sunken p-2.5">
+              <div className="rounded-xl bg-surface-sunken p-2.5">
                 <Search className="size-4 text-text-muted" />
               </div>
               <p className="text-[13.5px] font-medium text-foreground">
@@ -316,7 +316,7 @@ function ActionSearchBar({
                 >
                   <p
                     id={groupLabelId}
-                    className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-medium uppercase tracking-wider text-text-muted"
+                    className="px-2.5 pt-1.5 pb-1 text-[13px] font-medium text-text-muted"
                   >
                     {group.group}
                   </p>
@@ -361,7 +361,7 @@ function ActionSearchBar({
                                   {action.label}
                                 </span>
                                 {action.description && (
-                                  <span className="text-[11.5px] text-text-muted truncate leading-tight mt-0.5">
+                                  <span className="text-[13px] text-text-muted truncate leading-tight mt-0.5">
                                     {action.description}
                                   </span>
                                 )}
@@ -381,23 +381,23 @@ function ActionSearchBar({
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center justify-between border-t border-border bg-surface-sunken/50 px-4 py-2 text-[11px] text-text-muted">
+        <div className="hidden sm:flex items-center justify-between border-t border-border bg-surface-sunken/50 px-4 py-2 text-[13px] text-text-muted">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px]">
+              <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[13px]">
                 ↑↓
               </kbd>
               Navigate
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px]">
+              <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[13px]">
                 ↵
               </kbd>
               Open
             </span>
           </div>
           <span className="inline-flex items-center gap-1">
-            <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[10px]">
+            <kbd className="rounded border border-border bg-card px-1 py-0.5 font-mono text-[13px]">
               ESC
             </kbd>
             Close

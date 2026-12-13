@@ -226,7 +226,7 @@ export default function SubjectsPage() {
                         setDialogOpen(true);
                     }}
                         disabled={!selectedClass}
-                        className="gap-2 shadow-xs"
+                        className="gap-2"
                     >
                         <Plus size={16} strokeWidth={2} />
                         Add Subject
@@ -235,10 +235,10 @@ export default function SubjectsPage() {
             />
 
             {/* Class Funnel Selector */}
-            <div className="bg-card rounded-lg border border-border p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap">
+            <div className="bg-card rounded-xl border border-border p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-2.5 min-w-0">
                     <Layers size={18} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Class</span>
+                    <span className="text-xs font-semibold text-muted-foreground">Class</span>
                 </div>
 
                 <div className="w-full sm:w-64">
@@ -311,7 +311,7 @@ export default function SubjectsPage() {
                                 <div className="space-y-1.5">
                                     <Label htmlFor="optional-switch">Subject Type</Label>
                                     <div className="flex h-[44px] items-center justify-between px-3 rounded-[var(--r-md)] border border-border-strong bg-card">
-                                        <Label htmlFor="optional-switch" className="text-xs font-medium cursor-pointer text-foreground">
+                                        <Label htmlFor="optional-switch" className="font-medium cursor-pointer text-foreground">
                                             Optional Subject
                                         </Label>
                                         <Switch
@@ -341,16 +341,16 @@ export default function SubjectsPage() {
                             {/* Mark Breakdown */}
                             <div className="space-y-3 pt-2">
                                 <div className="flex items-center justify-between">
-                                    <Label className="font-semibold text-xs text-foreground uppercase tracking-wider">Evaluation Breakdown</Label>
+                                    <Label className="font-semibold text-foreground">Evaluation Breakdown</Label>
                                     <span
-                                        className={`tabular-nums text-xs font-semibold ${totalCalculated === form.full_marks ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}
+                                        className={`tabular-nums text-xs font-semibold ${totalCalculated === form.full_marks ?"text-[var(--success-text)]" :"text-destructive"}`}
                                     >
                                         Total: {totalCalculated} / {form.full_marks}
                                     </span>
                                 </div>
 
-                                <div className="space-y-2 rounded-lg border border-border/80 p-3 bg-muted/20">
-                                    <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
+                                <div className="space-y-2 rounded-lg p-3 bg-surface-sunken">
+                                    <div className="flex items-center justify-between p-2 rounded-xl bg-card border border-border">
                                         <div className="flex items-center gap-2.5">
                                             <Switch
                                                 checked={form.has_theory}
@@ -359,12 +359,12 @@ export default function SubjectsPage() {
                                             <span className="text-xs font-medium text-foreground">Theory Written</span>
                                         </div>
                                         {form.has_theory && (
-                                            <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.theory_marks} onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
+                                            <Input type="number" className="w-20 h-8 text-center text-xs font-semibold" value={form.theory_marks} onChange={(e) => setForm({ ...form, theory_marks: parseInt(e.target.value) || 0 })}
                                             />
                                         )}
                                     </div>
 
-                                    <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
+                                    <div className="flex items-center justify-between p-2 rounded-xl bg-card border border-border">
                                         <div className="flex items-center gap-2.5">
                                             <Switch
                                                 checked={form.has_mcq}
@@ -373,12 +373,12 @@ export default function SubjectsPage() {
                                             <span className="text-xs font-medium text-foreground">MCQ (Objective)</span>
                                         </div>
                                         {form.has_mcq && (
-                                            <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.mcq_marks} onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
+                                            <Input type="number" className="w-20 h-8 text-center text-xs font-semibold" value={form.mcq_marks} onChange={(e) => setForm({ ...form, mcq_marks: parseInt(e.target.value) || 0 })}
                                             />
                                         )}
                                     </div>
 
-                                    <div className="flex items-center justify-between p-2 rounded-lg bg-card border border-border/60">
+                                    <div className="flex items-center justify-between p-2 rounded-xl bg-card border border-border">
                                         <div className="flex items-center gap-2.5">
                                             <Switch
                                                 checked={form.has_practical}
@@ -387,7 +387,7 @@ export default function SubjectsPage() {
                                             <span className="text-xs font-medium text-foreground">Practical</span>
                                         </div>
                                         {form.has_practical && (
-                                            <Input type="number" className="w-20 h-8 text-center text-xs font-bold" value={form.practical_marks} onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
+                                            <Input type="number" className="w-20 h-8 text-center text-xs font-semibold" value={form.practical_marks} onChange={(e) => setForm({ ...form, practical_marks: parseInt(e.target.value) || 0 })}
                                             />
                                         )}
                                     </div>
@@ -407,19 +407,76 @@ export default function SubjectsPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Subject List Table */}
+            {/* Subject Mobile Cards + Desktop Table */}
             {selectedClass && subjects.length > 0 && (
-                <div className="rounded-lg border border-border bg-card overflow-hidden">
+                <div className="rounded-xl border border-border bg-card overflow-hidden">
+                    <div className="md:hidden divide-y divide-border">
+                        {subjects.map((subject) => (
+                            <div key={subject.id} className="p-4 space-y-2.5">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-[15px] font-medium text-foreground truncate">
+                                            {subject.name}
+                                        </p>
+                                        <p className="text-[13px] text-muted-foreground mt-0.5">
+                                            {subject.group_name || "Common"}
+                                            {subject.is_optional ? " · Optional" : ""}
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            onClick={() => openEdit(subject)}
+                                            aria-label={`Edit ${subject.name}`}
+                                        >
+                                            <Pencil className="size-4 text-muted-foreground" strokeWidth={1.75} />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                            onClick={() => handleDelete(subject)}
+                                            aria-label={`Delete ${subject.name}`}
+                                        >
+                                            <Trash size={16} strokeWidth={1.75} />
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border text-[13px] tabular-nums">
+                                    <div>
+                                        <span className="text-muted-foreground block">Full</span>
+                                        <span className="font-medium text-foreground">{subject.full_marks}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-muted-foreground block">Pass</span>
+                                        <span className="font-medium text-foreground">{subject.pass_marks}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-muted-foreground block">Split</span>
+                                        <span className="font-medium text-foreground">
+                                            {[
+                                                subject.has_theory ? `T:${subject.theory_marks}` : null,
+                                                subject.has_mcq ? `M:${subject.mcq_marks}` : null,
+                                                subject.has_practical ? `P:${subject.practical_marks}` : null,
+                                            ].filter(Boolean).join(" ") || "—"}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="hidden md:block">
                     <Table containerClassName="border-0 rounded-none bg-transparent">
                         <TableHeader>
                             <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
                                 <TableHead>Subject Name</TableHead>
-                                <TableHead className="text-center ">Full Marks</TableHead>
-                                <TableHead className="text-center ">Pass Marks</TableHead>
-                                <TableHead className="text-center ">Theory</TableHead>
-                                <TableHead className="text-center ">MCQ</TableHead>
-                                <TableHead className="text-center ">Practical</TableHead>
-                                <TableHead className="text-right ">Actions</TableHead>
+                                <TableHead className="text-center">Full Marks</TableHead>
+                                <TableHead className="text-center">Pass Marks</TableHead>
+                                <TableHead className="text-center">Theory</TableHead>
+                                <TableHead className="text-center">MCQ</TableHead>
+                                <TableHead className="text-center">Practical</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -440,7 +497,7 @@ export default function SubjectsPage() {
                                             )}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-center font-bold text-foreground tabular-nums">
+                                    <TableCell className="text-center font-semibold text-foreground tabular-nums">
                                         {subject.full_marks}
                                     </TableCell>
                                     <TableCell className="text-center font-medium text-muted-foreground tabular-nums">
@@ -448,7 +505,7 @@ export default function SubjectsPage() {
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {subject.has_theory ? (
-                                            <span className="font-bold tabular-nums text-foreground">
+                                            <span className="font-semibold tabular-nums text-foreground">
                                                 {subject.theory_marks}
                                             </span>
                                         ) : (
@@ -457,7 +514,7 @@ export default function SubjectsPage() {
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {subject.has_mcq ? (
-                                            <span className="font-bold tabular-nums text-foreground">
+                                            <span className="font-semibold tabular-nums text-foreground">
                                                 {subject.mcq_marks}
                                             </span>
                                         ) : (
@@ -466,7 +523,7 @@ export default function SubjectsPage() {
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {subject.has_practical ? (
-                                            <span className="font-bold tabular-nums text-foreground">
+                                            <span className="font-semibold tabular-nums text-foreground">
                                                 {subject.practical_marks}
                                             </span>
                                         ) : (
@@ -491,16 +548,17 @@ export default function SubjectsPage() {
                             ))}
                         </TableBody>
                     </Table>
+                    </div>
                 </div>
             )}
 
             {/* Empty State when no classes exist */}
             {classes.length === 0 && !loading && (
-                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-card">
+                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <BookOpen className="w-10 h-10" strokeWidth={1.5} />
                     </div>
-                    <h3 className="font-semibold text-base text-foreground mb-1">No classes created yet</h3>
+                    <h2 className="font-semibold text-base text-foreground mb-1">No classes created yet</h2>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                         To configure subjects, you need to create at least one class first.
                     </p>
@@ -514,11 +572,11 @@ export default function SubjectsPage() {
 
             {/* Empty State */}
             {selectedClass && subjects.length === 0 && !loading && (
-                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-card">
+                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <BookOpen className="w-10 h-10" strokeWidth={1.5} />
                     </div>
-                    <h3 className="font-semibold text-base text-foreground mb-1">No subjects found</h3>
+                    <h2 className="font-semibold text-base text-foreground mb-1">No subjects found</h2>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                         Add subjects for this class along with their marks and grading configuration.
                     </p>

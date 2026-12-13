@@ -26,7 +26,7 @@ const AutoSyncBanner = React.memo(function AutoSyncBanner({
     if (!enabled) return null;
 
     return (
-        <Card className="border-[var(--success-border)] bg-[var(--success-bg)] shadow-none rounded-xl">
+        <Card className="border-[var(--success-border)] bg-[var(--success-bg)]">
             <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -41,7 +41,7 @@ const AutoSyncBanner = React.memo(function AutoSyncBanner({
                             ` — last: ${lastSyncTime.toLocaleTimeString()}`}
                     </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={onStop} className="h-8.5 sm:h-8 text-xs">
+                <Button variant="outline" size="sm" onClick={onStop} className="h-8.5 sm:h-8">
                     Stop Sync
                 </Button>
             </CardContent>

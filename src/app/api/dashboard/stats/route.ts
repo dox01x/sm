@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { APP_ROLES } from "@/lib/schemas/api";
+import { filterDisplayClasses } from "@/lib/class-normalization";
 import {
   calculateDateRangeBounds,
   fetchStudentRoster,
@@ -9,6 +10,7 @@ import {
   getAttendanceMetrics,
   getFinanceMetrics,
   getAcademicMetrics,
+  getOperationsMetrics,
   getActivityFeed,
   getAttentionAlerts,
   type DateRangePreset,
@@ -93,6 +95,9 @@ export async function GET(request: NextRequest) {
     // Preload shared student roster and class list once so both getStudentMetrics
     // and getFinanceMetrics reuse the same promises with zero duplicate scans.
     const rosterPromise = fetchStudentRoster(supabase, filters, roleContext);
+    const unfilteredRosterPromise = classId
+      ? fetchStudentRoster(supabase, { range }, roleContext)
+      : rosterPromise;
     const classesPromise = Promise.resolve(
       supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true })
     );
@@ -102,11 +107,13 @@ export async function GET(request: NextRequest) {
     const [
       schoolInfoRes,
       classesRes,
+      unfilteredRoster,
       studentMetrics,
       staffMetrics,
       attendanceMetrics,
       financeMetrics,
       academicMetrics,
+      operationsMetrics,
       activityFeed,
     ] = await Promise.all([
       supabase
@@ -115,20 +122,31 @@ export async function GET(request: NextRequest) {
         .limit(1)
         .maybeSingle(),
       classesPromise,
-      getStudentMetrics(supabase, filters, roleContext, rosterPromise, classOptionsPromise),
+      unfilteredRosterPromise,
+      getStudentMetrics(supabase, filters, roleContext, rosterPromise, classOptionsPromise, bounds),
       getStaffMetrics(supabase),
-      getAttendanceMetrics(supabase, bounds, filters, roleContext),
+      getAttendanceMetrics(supabase, bounds, filters, roleContext, classOptionsPromise, rosterPromise),
       getFinanceMetrics(supabase, bounds, filters, roleContext, rosterPromise),
       getAcademicMetrics(supabase, bounds, roleContext),
+      getOperationsMetrics(supabase, roleContext),
       getActivityFeed(supabase, roleContext, 8),
     ]);
+
+    const classCountMap = new Map<string, number>();
+    for (const stu of unfilteredRoster) {
+      if (stu.class_id) {
+        classCountMap.set(stu.class_id, (classCountMap.get(stu.class_id) ?? 0) + 1);
+      }
+    }
+    const displayClasses = filterDisplayClasses(classesRes.data || [], classCountMap);
 
     const attentionAlerts = await getAttentionAlerts(
       supabase,
       financeMetrics,
       attendanceMetrics,
       academicMetrics,
-      roleContext
+      roleContext,
+      operationsMetrics
     );
 
     return NextResponse.json({
@@ -140,7 +158,11 @@ export async function GET(request: NextRequest) {
           assignedClasses: roleContext.assignedClasses || [],
         },
         school: schoolInfoRes.data,
-        classes: classesRes.data || [],
+        classes: displayClasses.map((c) => ({
+          id: c.id,
+          name: c.name,
+          numeric_value: c.numeric_value ?? 0,
+        })),
         dateBounds: {
           preset: range,
           startDate: bounds.current.startDateStr,
@@ -151,6 +173,7 @@ export async function GET(request: NextRequest) {
         attendance: attendanceMetrics,
         finance: financeMetrics,
         academic: academicMetrics,
+        operations: operationsMetrics,
         activity: activityFeed,
         alerts: attentionAlerts,
       },

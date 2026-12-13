@@ -280,7 +280,7 @@ export default function StaffPage() {
             type="search"
             aria-label="Search staff"
             placeholder="Search staff..."
-            className="pl-9 h-10 text-sm"
+            className="pl-9 text-sm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -329,8 +329,8 @@ export default function StaffPage() {
           }
         />
       ) : (
-        <Card className="rounded-lg border border-border overflow-hidden min-w-0">
-          <CardHeader className="py-3 px-4 border-b border-border/60">
+        <Card className="border border-border overflow-hidden min-w-0">
+          <CardHeader className="py-3 px-4 border-b border-border">
             <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
               <Briefcase
                 size={16}
@@ -354,7 +354,7 @@ export default function StaffPage() {
                   }}
                   className="group w-full text-left flex items-center gap-3 p-4 min-h-[72px] hover:bg-[var(--surface-hover)] cursor-pointer active:bg-[var(--primary-tint)] transition-colors duration-150"
                 >
-                  <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-bold text-sm shrink-0 transition-colors duration-150">
+                  <div className="h-10 w-10 rounded-md bg-[var(--primary-tint)] text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-semibold text-sm shrink-0 transition-colors duration-150">
                     {(s.name || "S").charAt(0).toUpperCase()}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -461,7 +461,7 @@ export default function StaffPage() {
       >
         <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
-            <DialogTitle className="text-lg sm:text-xl font-bold">
+            <DialogTitle className="text-lg sm:text-xl font-semibold">
               {staffForm.id ? "Edit" : "Add"} Staff
             </DialogTitle>
           </DialogHeader>
@@ -566,7 +566,7 @@ export default function StaffPage() {
               label="Staff Address"
             />
 
-            <div className="flex justify-end gap-2 mt-2 pt-2 border-t border-border/50">
+            <div className="flex justify-end gap-2 mt-2 pt-2 border-t border-border">
               <Button
                 type="button"
                 variant="outline"

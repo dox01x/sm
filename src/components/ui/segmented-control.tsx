@@ -7,6 +7,7 @@ export interface SegmentedOption<T extends string = string> {
   value: T;
   label: string;
   icon?: React.ReactNode;
+  badge?: string | number;
   disabled?: boolean;
 }
 
@@ -63,7 +64,7 @@ export function SegmentedControl<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "inline-flex items-center rounded-lg border border-border bg-surface-sunken p-1 gap-0.5",
+        "inline-flex items-center rounded-lg border border-border-strong bg-background p-1 gap-0.5",
         className
       )}
     >
@@ -87,14 +88,26 @@ export function SegmentedControl<T extends string = string>({
                 ? "min-h-[32px] px-2.5 py-1 text-xs"
                 : "min-h-[36px] px-3.5 py-1.5 text-xs sm:text-[13px]",
               isSelected
-                ? "bg-card text-foreground border border-border/70 shadow-xs"
-                : "border border-transparent text-text-secondary hover:text-foreground"
+                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]"
             )}
           >
             {opt.icon && (
               <span className="shrink-0">{opt.icon}</span>
             )}
             <span className="whitespace-nowrap">{opt.label}</span>
+            {opt.badge !== undefined && (
+              <span
+                className={cn(
+                  "ml-0.5 inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-[12px] font-semibold leading-none tabular-nums",
+                  isSelected
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-secondary text-text-secondary"
+                )}
+              >
+                {opt.badge}
+              </span>
+            )}
           </button>
         );
       })}

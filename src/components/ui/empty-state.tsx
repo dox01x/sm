@@ -50,20 +50,20 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center text-center rounded-xl border border-border bg-card/70",
+        "flex flex-col items-center justify-center text-center rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]",
         compact ? "px-5 py-8" : "px-6 py-12",
         className
       )}
     >
-      <div className="mb-3.5 size-10 rounded-lg border border-border bg-surface-sunken flex items-center justify-center text-text-secondary">
-        <CenterIcon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+      <div className="mb-3.5 size-11 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] border border-primary/20 flex items-center justify-center">
+        <CenterIcon className="size-5" strokeWidth={1.75} aria-hidden="true" />
       </div>
 
-      <h3 className="text-[15px] font-semibold text-foreground tracking-[-0.01em] max-w-md">
+      <h3 className="text-[16px] font-semibold text-foreground tracking-[-0.015em] max-w-md">
         {title}
       </h3>
       {description && (
-        <p className="mt-1.5 text-[13.5px] text-text-muted leading-relaxed max-w-md text-pretty">
+        <p className="mt-1.5 text-[14px] text-text-secondary leading-relaxed max-w-md text-pretty">
           {description}
         </p>
       )}

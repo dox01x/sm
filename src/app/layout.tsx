@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Google_Sans } from "next/font/google";
+import { Google_Sans, Newsreader } from "next/font/google";
 import "@/styles/globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
-import { MotionProvider } from "@/components/motion";
+import { SiteAppearanceSync } from "@/components/providers/site-appearance-sync";
 import { Toaster } from "@/components/ui/sonner";
 import { GlobalPrintPreviewHost } from "@/components/print/global-print-preview-host";
+import { APPEARANCE_FONT_VARIABLES } from "@/config/appearance-fonts";
+import { getSiteAppearance } from "@/lib/supabase/public-branding";
 
 const googleSans = Google_Sans({
   subsets: ["latin"],
@@ -17,10 +19,18 @@ const googleSans = Google_Sans({
   adjustFontFallback: false,
 });
 
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-display-serif",
+  display: "swap",
+});
+
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F9F9F8" },
-    { media: "(prefers-color-scheme: dark)", color: "#111214" },
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -29,11 +39,11 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Basurhat Model Madrasah",
+    default: "Basurhat Model Madrasah — Academic Portal & Campus Office",
     template: "%s — Basurhat Model Madrasah",
   },
   description:
-    "Institutional administration portal for Basurhat Model Madrasah covering student records, daily attendance, examinations, marks tabulation, fee accounts, and staff payroll.",
+    "Basurhat Model Madrasah in Companiganj, Noakhali (Est. 2012): official notices, certificate verification, student and guardian portal, and campus administration.",
   icons: {
     icon: [
       { url: "/icons/icon.svg", type: "image/svg+xml" },
@@ -41,32 +51,36 @@ export const metadata: Metadata = {
     ],
     apple: "/icons/icon.svg",
   },
-  robots: { index: false, follow: false },
   openGraph: {
-    title: "Basurhat Model Madrasah",
+    title: "Basurhat Model Madrasah — Academic Portal & Campus Office",
     description:
-      "Institutional administration portal for Basurhat Model Madrasah.",
+      "Official notices, certificate verification, student and guardian portal, and campus office for Basurhat Model Madrasah, Noakhali.",
     type: "website",
     locale: "en_US",
   },
   twitter: {
     card: "summary",
-    title: "Basurhat Model Madrasah",
+    title: "Basurhat Model Madrasah — Academic Portal & Campus Office",
     description:
-      "Institutional administration portal for Basurhat Model Madrasah.",
+      "Official notices, certificate verification, and student & guardian portal for Basurhat Model Madrasah.",
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const appearance = await getSiteAppearance();
+
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={googleSans.variable}
+      data-site-theme={appearance.site_theme}
+      data-site-font={appearance.site_font}
+      data-site-display-font={appearance.site_display_font}
+      className={`${googleSans.variable} ${newsreader.variable} ${APPEARANCE_FONT_VARIABLES}`}
     >
       <body
         className="font-sans antialiased"
@@ -84,12 +98,11 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
+          <SiteAppearanceSync initialAppearance={appearance} />
           <QueryProvider>
-            <MotionProvider>
-              {children}
-              <GlobalPrintPreviewHost />
-              <Toaster position="bottom-right" richColors={false} />
-            </MotionProvider>
+            {children}
+            <GlobalPrintPreviewHost />
+            <Toaster position="bottom-right" richColors={false} />
           </QueryProvider>
         </ThemeProvider>
       </body>

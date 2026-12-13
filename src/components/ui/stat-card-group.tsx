@@ -93,19 +93,19 @@ export function StatCardItem({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex flex-col justify-between gap-2.5 p-4 sm:p-5 text-left transition-colors duration-150 min-w-0",
-        onClick && "hover:bg-surface-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-ring",
+        "flex flex-col justify-between gap-3 p-5 sm:p-6 text-left transition-colors duration-150 min-w-0",
+        onClick && "hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         className
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-[12px] font-medium text-text-muted leading-tight">
+        <span className="text-[13px] font-semibold text-text-muted leading-tight">
           {label}
         </span>
         {delta && (
           <span
             className={cn(
-              "inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums shrink-0",
+              "inline-flex items-center rounded-md border px-2 py-0.5 text-[13px] font-medium leading-none tabular-nums shrink-0",
               getDeltaBadgeClasses(deltaDirection, goodDirection)
             )}
           >
@@ -117,15 +117,15 @@ export function StatCardItem({
       <div className="flex items-end justify-between gap-3">
         <div className="flex items-baseline gap-1.5 min-w-0">
           {prefix && (
-            <span className="text-[12.5px] font-medium text-text-muted shrink-0">
+            <span className="text-[13px] font-medium text-text-muted shrink-0">
               {prefix}
             </span>
           )}
-          <span className="kpi-value text-[26px] sm:text-[30px] leading-none text-foreground truncate">
+          <span className="kpi-value text-[28px] sm:text-[31px] leading-[1.08] text-foreground tabular-nums truncate">
             {value}
           </span>
           {unit && (
-            <span className="text-[12.5px] font-medium text-text-muted shrink-0">
+            <span className="text-[13px] font-medium text-text-muted shrink-0">
               {unit}
             </span>
           )}
@@ -134,7 +134,7 @@ export function StatCardItem({
       </div>
 
       {hint && (
-        <p className="text-[12px] text-text-muted leading-snug truncate">{hint}</p>
+        <p className="text-[13px] text-text-muted leading-snug truncate">{hint}</p>
       )}
     </Comp>
   );
@@ -163,7 +163,7 @@ export function StatCardGroup({
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden grid [&>*]:border-border",
+        "rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden grid [&>*]:border-border",
         gridCols,
         className
       )}
@@ -243,7 +243,7 @@ export function PartitionBar({
       </div>
 
       {showLegend && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
           {segments.map((seg) => {
             const pct = total > 0 ? Math.round((Math.max(0, seg.value) / total) * 100) : 0;
             const legendInner = (
@@ -254,7 +254,7 @@ export function PartitionBar({
                   className={cn("size-2 rounded-full shrink-0", seg.colorClass ?? "bg-primary")}
                 />
                 <span>{seg.label}</span>
-                <span className="font-mono text-[11.5px] text-text-muted tabular-nums">
+                <span className="font-mono text-[13px] text-text-muted tabular-nums">
                   {seg.displayValue ?? seg.value} ({pct}%)
                 </span>
               </>

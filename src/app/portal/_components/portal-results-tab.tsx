@@ -107,10 +107,10 @@ export function PortalResultsTab({
           <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base sm:text-lg font-semibold text-foreground">
+                <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
                   {currentExam.name}
-                </h3>
-                <Badge variant="success" dot className="text-[10.5px] font-mono uppercase">
+                </h2>
+                <Badge variant="success" dot className="text-[13px] font-mono">
                   Official Result
                 </Badge>
               </div>
@@ -158,7 +158,7 @@ export function PortalResultsTab({
               <Button
                 onClick={() => onPrintMarksheet(currentExam)}
                 size="default"
-                className="h-11 px-4 text-xs font-medium gap-2"
+                className="h-11 px-4 font-medium gap-2"
               >
                 <Printer className="size-4" /> Print Marksheet
               </Button>
@@ -190,14 +190,14 @@ export function PortalResultsTab({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-mono text-text-muted">
+                          <span className="text-[13px] font-mono text-text-muted">
                             #{idx + 1}
                           </span>
                           <p className="text-[14px] font-semibold text-foreground truncate">
                             {m.subjects?.name || "Subject"}
                           </p>
                         </div>
-                        <p className="text-[11.5px] font-mono text-text-secondary mt-1">
+                        <p className="text-[13px] font-mono text-text-secondary mt-1">
                           Th: {m.theory ?? "—"} · MCQ: {m.mcq ?? "—"} · Pr:{" "}
                           {m.practical ?? "—"}
                         </p>
@@ -206,7 +206,7 @@ export function PortalResultsTab({
                         <p className="text-[14px] font-semibold font-mono text-primary tabular-nums">
                           {tot}
                           {fullM !== null && (
-                            <span className="text-[11px] text-text-muted font-normal">
+                            <span className="text-[13px] text-text-muted font-normal">
                               {" "}
                               / {fullM}
                             </span>
@@ -214,7 +214,7 @@ export function PortalResultsTab({
                         </p>
                         <Badge
                           variant={isFailed ? "destructive" : "neutral"}
-                          className="text-[10.5px] font-mono mt-1 h-5 px-1.5"
+                          className="text-[13px] font-mono mt-1 h-6 px-1.5"
                         >
                           {!gInfo
                             ? "—"
@@ -230,16 +230,16 @@ export function PortalResultsTab({
 
               {/* Desktop Subject Table (>= 640px) */}
               <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full text-xs text-left border-collapse">
+                <table className="w-full text-[13.5px] text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border bg-surface-sunken/60 text-text-secondary font-medium uppercase tracking-[0.04em]">
+                    <tr className="border-b border-border bg-surface-sunken/85 text-text-muted text-[13px] font-medium">
                       <th className="py-3 px-4 text-center w-12">#</th>
                       <th className="py-3 px-4">Subject</th>
                       <th className="py-3 px-4 text-center">Full Marks</th>
                       <th className="py-3 px-4 text-center">Theory</th>
                       <th className="py-3 px-4 text-center">MCQ</th>
                       <th className="py-3 px-4 text-center">Practical</th>
-                      <th className="py-3 px-4 text-center font-semibold text-primary">
+                      <th className="py-3 px-4 text-center font-medium text-primary">
                         Obtained
                       </th>
                       <th className="py-3 px-4 text-center">Grade</th>
@@ -277,7 +277,7 @@ export function PortalResultsTab({
                           <td className="py-2.5 px-4 text-center">
                             <Badge
                               variant={isFailed ? "destructive" : "neutral"}
-                              className="text-[10.5px] font-mono h-5 px-2"
+                              className="text-[13px] font-mono h-6 px-2"
                             >
                               {!gInfo ? "—" : isFailed ? "F" : gInfo.grade}
                             </Badge>

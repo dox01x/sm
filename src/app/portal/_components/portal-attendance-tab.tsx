@@ -83,7 +83,7 @@ export function PortalAttendanceTab({
       {/* 4-cell Summary Grid with crisp mobile 2x2 / desktop 4-column hairline borders */}
       <div className="grid grid-cols-2 sm:grid-cols-4 bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 border-r border-b sm:border-b-0 border-border">
-          <span className="text-[11px] font-mono font-medium text-text-muted uppercase">
+          <span className="text-[13px] font-mono font-medium text-text-muted">
             Working Days
           </span>
           <p className="kpi-value text-xl font-mono text-foreground mt-1">
@@ -91,7 +91,7 @@ export function PortalAttendanceTab({
           </p>
         </div>
         <div className="p-4 border-b sm:border-b-0 sm:border-r border-border">
-          <span className="text-[11px] font-mono font-medium text-text-muted uppercase">
+          <span className="text-[13px] font-mono font-medium text-text-muted">
             Present Days
           </span>
           <p className="kpi-value text-xl font-mono text-[var(--success-text)] mt-1">
@@ -99,7 +99,7 @@ export function PortalAttendanceTab({
           </p>
         </div>
         <div className="p-4 border-r border-border">
-          <span className="text-[11px] font-mono font-medium text-text-muted uppercase">
+          <span className="text-[13px] font-mono font-medium text-text-muted">
             Late Arrivals
           </span>
           <p className="kpi-value text-xl font-mono text-[var(--warning-text)] mt-1">
@@ -107,7 +107,7 @@ export function PortalAttendanceTab({
           </p>
         </div>
         <div className="p-4">
-          <span className="text-[11px] font-mono font-medium text-text-muted uppercase">
+          <span className="text-[13px] font-mono font-medium text-text-muted">
             Absent Days
           </span>
           <p className="kpi-value text-xl font-mono text-[var(--danger-text)] mt-1">
@@ -133,9 +133,9 @@ export function PortalAttendanceTab({
       <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm sm:text-base font-semibold text-foreground">
+            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
               Daily Attendance Verification Log
-            </h3>
+            </h2>
             <p className="text-xs text-text-secondary mt-0.5">
               Official presence records submitted by the class teacher.
             </p>
@@ -188,7 +188,7 @@ export function PortalAttendanceTab({
                         year: "numeric",
                       })}
                     </span>
-                    <span className="text-[11.5px] text-text-muted capitalize">
+                    <span className="text-[13px] text-text-muted capitalize">
                       {rec.source || "Daily Roster"}
                     </span>
                   </div>
@@ -196,21 +196,21 @@ export function PortalAttendanceTab({
                     {isPres ? (
                       <Badge
                         variant="success"
-                        className="text-[10.5px] font-mono uppercase gap-1"
+                        className="text-[13px] font-mono gap-1"
                       >
                         <CheckCircle2 className="size-3" /> Present
                       </Badge>
                     ) : isLat ? (
                       <Badge
                         variant="warning"
-                        className="text-[10.5px] font-mono uppercase gap-1"
+                        className="text-[13px] font-mono gap-1"
                       >
                         <Clock className="size-3" /> Late
                       </Badge>
                     ) : (
                       <Badge
                         variant="destructive"
-                        className="text-[10.5px] font-mono uppercase gap-1"
+                        className="text-[13px] font-mono gap-1"
                       >
                         <XCircle className="size-3" /> Absent
                       </Badge>

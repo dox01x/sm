@@ -93,7 +93,7 @@ function PortalLoadingSkeleton() {
       aria-label="Loading Guardian Portal"
     >
       <div className="border-b border-border bg-card">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Skeleton className="size-9 rounded-lg" />
             <div className="space-y-1.5">
@@ -109,7 +109,7 @@ function PortalLoadingSkeleton() {
       </div>
 
       <main className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 space-y-5">
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
           <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <Skeleton className="size-14 rounded-xl shrink-0" />
@@ -137,8 +137,8 @@ function PortalLoadingSkeleton() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Skeleton className="lg:col-span-8 h-72 rounded-xl" />
-          <Skeleton className="lg:col-span-4 h-72 rounded-xl" />
+          <Skeleton className="lg:col-span-8 h-72 rounded-2xl" />
+          <Skeleton className="lg:col-span-4 h-72 rounded-2xl" />
         </div>
       </main>
     </div>
@@ -265,7 +265,7 @@ function StudentPortalDashboardContent() {
     return (
       <div className="min-h-dvh flex flex-col items-center justify-center p-6 text-center space-y-4 bg-background text-foreground">
         <div className="w-full max-w-md bg-card border border-border rounded-xl p-8 space-y-4 shadow-[var(--shadow-card)]">
-          <h1 className="text-xl font-semibold text-foreground">
+          <h1 className="gw-display text-[26px] text-foreground">
             Student Record Not Found
           </h1>
           <p className="text-sm text-text-secondary">

@@ -1,7 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useState, useCallback, useMemo } from "react";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ClipboardList,
@@ -12,25 +15,58 @@ import {
   Building2,
   FileCheck,
   LayoutDashboard,
+  RotateCw,
+  Plus,
+  PenLine,
+  CalendarDays,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { queryKeys } from "@/lib/queries/query-keys";
 import type {
   Exam,
   GradingRule,
   Class,
   ExamSubjectConfig,
+  SchoolInfo,
 } from "@/lib/database.types";
 import { deduplicateGradingRules } from "@/lib/class-normalization";
-import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
-import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control";
+import { getDhakaDateString } from "@/lib/date-utils";
+import {
+  buildExamScheduleRanges,
+  formatExamDateRange,
+  pickDefaultExamId,
+  resolveExamStatus,
+  type ExamDateRange,
+} from "@/lib/exams/exam-status";
+import { cn, formatInstitutionName } from "@/lib/utils";
+import { INSTITUTION_DEFAULTS, ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { PageHeader } from "@/components/layout/page-header";
+import {
+  SURFACE_MASTHEAD_ICON,
+  SURFACE_MASTHEAD_OUTLINE,
+  SURFACE_MASTHEAD_PRIMARY,
+  SURFACE_MASTHEAD_SELECT,
+} from "@/components/ui/surface";
+import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import {
   getCachedClasses,
   getCachedExams,
   getCachedGradingRules,
   getCachedExamConfigs,
+  getCachedSchoolInfo,
   invalidateMasterCache,
 } from "@/lib/cache/master-data-cache";
 
@@ -44,33 +80,18 @@ const EXAM_TAB_IDS = [
   "examDuties",
   "paperChecking",
 ] as const;
-type ExamTabId = (typeof EXAM_TAB_IDS)[number];
-
-type ExamSectionId = "overview" | "terms" | "logistics" | "paperChecking";
-type TermsSubTabId = "exams" | "subjectConfig" | "grading";
-type LogisticsSubTabId = "rooms" | "seatPlan" | "examDuties";
-
-function getSectionForTab(tab: ExamTabId): ExamSectionId {
-  if (tab === "dashboard") return "overview";
-  if (tab === "exams" || tab === "subjectConfig" || tab === "grading") {
-    return "terms";
-  }
-  if (tab === "rooms" || tab === "seatPlan" || tab === "examDuties") {
-    return "logistics";
-  }
-  return "paperChecking";
-}
+export type ExamTabId = (typeof EXAM_TAB_IDS)[number];
 
 function TabPanelSkeleton() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
       </div>
-      <Skeleton className="h-64 w-full rounded-xl" />
+      <Skeleton className="h-72 w-full rounded-2xl" />
     </div>
   );
 }
@@ -113,68 +134,63 @@ const PaperCheckingTab = dynamic(
 
 export default function ExamsPage() {
   const [activeTab, setActiveTab] = useUrlTab(EXAM_TAB_IDS, "dashboard");
-  const [lastTermsTab, setLastTermsTab] = useState<TermsSubTabId>("exams");
-  const [lastLogisticsTab, setLastLogisticsTab] = useState<LogisticsSubTabId>("rooms");
   const [exams, setExams] = useState<Exam[]>([]);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [examConfigs, setExamConfigs] = useState<ExamSubjectConfig[]>([]);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [explicitExamId, setExplicitExamId] = useState<string>("");
+  const [urlExamId, setUrlExamId] = useState<string>("");
+  const [createTrigger, setCreateTrigger] = useState(0);
+  const [tabHasDirtyEdits, setTabHasDirtyEdits] = useState(false);
+  const [dirtySwitchDialog, setDirtySwitchDialog] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    pendingAction: (() => void) | null;
+  }>({ open: false, title: "", description: "", pendingAction: null });
 
   const supabase = useMemo(() => createClient(), []);
+  const queryClient = useQueryClient();
+  const todayIso = getDhakaDateString();
 
-  const activeSection = getSectionForTab(activeTab);
+  // Safety net so dirty-edit flags can never leak across tab switches
+  useEffect(() => {
+    setTabHasDirtyEdits(false);
+  }, [activeTab]);
 
-  const selectTab = useCallback(
-    (nextTab: ExamTabId) => {
-      if (nextTab === "exams" || nextTab === "subjectConfig" || nextTab === "grading") {
-        setLastTermsTab(nextTab);
-      } else if (nextTab === "rooms" || nextTab === "seatPlan" || nextTab === "examDuties") {
-        setLastLogisticsTab(nextTab);
-      }
-      setActiveTab(nextTab);
-    },
-    [setActiveTab]
-  );
-
-  const handleSectionChange = useCallback(
-    (sectionId: string) => {
-      const next = sectionId as ExamSectionId;
-      if (next === "overview") {
-        selectTab("dashboard");
-      } else if (next === "terms") {
-        selectTab(
-          activeTab === "exams" || activeTab === "subjectConfig" || activeTab === "grading"
-            ? activeTab
-            : lastTermsTab
-        );
-      } else if (next === "logistics") {
-        selectTab(
-          activeTab === "rooms" || activeTab === "seatPlan" || activeTab === "examDuties"
-            ? activeTab
-            : lastLogisticsTab
-        );
-      } else {
-        selectTab("paperChecking");
-      }
-    },
-    [activeTab, lastTermsTab, lastLogisticsTab, selectTab]
-  );
+  // Read initial ?examId= once on mount
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = new URLSearchParams(window.location.search).get("examId");
+    if (raw && raw.trim()) {
+      setUrlExamId(raw.trim());
+    }
+  }, []);
 
   const loadData = useCallback(async (forceRefresh = false) => {
+    if (forceRefresh) {
+      setRefreshing(true);
+    }
     try {
       if (forceRefresh) {
         invalidateMasterCache("exams");
         invalidateMasterCache("gradingRules");
         invalidateMasterCache("classes");
         invalidateMasterCache("examConfigs");
+        invalidateMasterCache("schoolInfo");
       }
-      const [examData, gradeData, classData, configData] = await Promise.all([
-        getCachedExams(),
-        getCachedGradingRules(),
-        getCachedClasses(),
-        getCachedExamConfigs(),
-      ]);
+      const [examData, gradeData, classData, configData, school] =
+        await Promise.all([
+          getCachedExams(),
+          getCachedGradingRules(),
+          getCachedClasses(),
+          getCachedExamConfigs(),
+          getCachedSchoolInfo(),
+        ]);
       setExams(examData);
       setGradingRules(
         deduplicateGradingRules(
@@ -185,142 +201,438 @@ export default function ExamsPage() {
       );
       setClasses(classData);
       setExamConfigs(configData);
+      setSchoolInfo(school);
     } catch {
       toast.error("Failed to load exam configuration");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
-  const refreshAll = useCallback(() => loadData(true), [loadData]);
+  const refreshAll = useCallback(async () => {
+    await Promise.all([
+      loadData(true),
+      queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] }),
+      queryClient.invalidateQueries({ queryKey: ["exam-has-marks"] }),
+    ]);
+  }, [loadData, queryClient]);
 
   useEffect(() => {
     void loadData(false);
   }, [loadData]);
 
-  const examSectionTabs: Tab[] = useMemo(
+  const scheduleRangesQuery = useQuery<Map<string, ExamDateRange>>({
+    queryKey: queryKeys.examScheduleRanges(),
+    enabled: exams.length > 0,
+    queryFn: async () => {
+      const [allSchedulesRes, routineConfigsRes] = await Promise.all([
+        fetchAllPages<{ exam_id: string | null; exam_date: string | null }>(
+          (from, to) =>
+            supabase
+              .from("exam_schedules")
+              .select("exam_id, exam_date")
+              .order("exam_date", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, to) as unknown as PromiseLike<{
+                data: { exam_id: string | null; exam_date: string | null }[] | null;
+                error: PostgrestError | null;
+              }>
+        ),
+        supabase
+          .from("exam_routine_configs")
+          .select("exam_id, dates")
+          .then(
+            (res) => res,
+            () => ({ data: null, error: null })
+          ),
+      ]);
+
+      if (allSchedulesRes.error) {
+        console.error(
+          "[ExamsPage] exam_schedules ranges error:",
+          allSchedulesRes.error
+        );
+      }
+
+      return buildExamScheduleRanges(
+        allSchedulesRes.data || [],
+        routineConfigsRes.error ? [] : routineConfigsRes.data || []
+      );
+    },
+  });
+
+  const scheduleRanges = useMemo(
+    () => scheduleRangesQuery.data ?? new Map<string, ExamDateRange>(),
+    [scheduleRangesQuery.data]
+  );
+
+  const isResolvingDefaultExam =
+    !explicitExamId &&
+    !urlExamId &&
+    exams.length > 0 &&
+    scheduleRangesQuery.isPending;
+
+  const activeExamId = useMemo(() => {
+    if (explicitExamId && exams.some((e) => e.id === explicitExamId)) {
+      return explicitExamId;
+    }
+    if (urlExamId && exams.some((e) => e.id === urlExamId)) {
+      return urlExamId;
+    }
+    if (isResolvingDefaultExam) {
+      return "";
+    }
+    return pickDefaultExamId(exams, scheduleRanges, todayIso);
+  }, [explicitExamId, urlExamId, isResolvingDefaultExam, exams, scheduleRanges, todayIso]);
+
+  const activeExam = useMemo(
+    () => exams.find((e) => e.id === activeExamId) || null,
+    [exams, activeExamId]
+  );
+
+  const activeExamRange = useMemo(
+    () => (activeExamId ? scheduleRanges.get(activeExamId) ?? null : null),
+    [activeExamId, scheduleRanges]
+  );
+
+  const activeExamHasMarksQuery = useQuery<boolean>({
+    queryKey: ["exam-has-marks", activeExamId],
+    enabled: Boolean(activeExamId) && !activeExamRange,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("marks")
+        .select("id", { count: "exact", head: true })
+        .eq("exam_id", activeExamId);
+      if (error) return false;
+      return (count ?? 0) > 0;
+    },
+  });
+
+  const activeExamStatus = useMemo(
+    () =>
+      activeExam
+        ? resolveExamStatus(
+            activeExam,
+            activeExamRange,
+            todayIso,
+            Boolean(activeExamHasMarksQuery.data)
+          )
+        : null,
+    [activeExam, activeExamRange, todayIso, activeExamHasMarksQuery.data]
+  );
+
+  const syncExamToUrl = useCallback((nextId: string) => {
+    if (typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      if (nextId) {
+        url.searchParams.set("examId", nextId);
+      } else {
+        url.searchParams.delete("examId");
+      }
+      window.history.replaceState(
+        null,
+        "",
+        url.pathname + url.search + url.hash
+      );
+    } catch {
+      // Ignore history errors in restricted environments
+    }
+  }, []);
+
+  const runWithDirtyCheck = useCallback(
+    (title: string, description: string, action: () => void) => {
+      if (tabHasDirtyEdits) {
+        setDirtySwitchDialog({
+          open: true,
+          title,
+          description,
+          pendingAction: () => {
+            setTabHasDirtyEdits(false);
+            action();
+          },
+        });
+        return;
+      }
+      action();
+    },
+    [tabHasDirtyEdits]
+  );
+
+  const handleSelectExam = useCallback(
+    (nextExamId: string) => {
+      if (!nextExamId || nextExamId === activeExamId) return;
+      runWithDirtyCheck(
+        "Unsaved changes in current tab",
+        "You have unsaved edits for the current examination. Switching examinations now will discard those edits.",
+        () => {
+          setExplicitExamId(nextExamId);
+          setUrlExamId(nextExamId);
+          syncExamToUrl(nextExamId);
+        }
+      );
+    },
+    [activeExamId, runWithDirtyCheck, syncExamToUrl]
+  );
+
+  const handleSelectTab = useCallback(
+    (nextTab: string) => {
+      const typed = nextTab as ExamTabId;
+      if (typed === activeTab) return;
+      runWithDirtyCheck(
+        "Unsaved changes in current tab",
+        "You have unsaved changes on this view. Switching tabs now will discard your unsaved edits.",
+        () => {
+          if (typed !== "exams") {
+            setCreateTrigger(0);
+          }
+          setActiveTab(typed);
+        }
+      );
+    },
+    [activeTab, runWithDirtyCheck, setActiveTab]
+  );
+
+  const handleOpenTabWithExam = useCallback(
+    (examId: string, tab: ExamTabId) => {
+      runWithDirtyCheck(
+        "Unsaved changes in current tab",
+        "You have unsaved changes on this view. Switching now will discard your unsaved edits.",
+        () => {
+          if (examId) {
+            setExplicitExamId(examId);
+            setUrlExamId(examId);
+            syncExamToUrl(examId);
+          }
+          if (tab !== "exams") {
+            setCreateTrigger(0);
+          }
+          setActiveTab(tab);
+        }
+      );
+    },
+    [runWithDirtyCheck, setActiveTab, syncExamToUrl]
+  );
+
+  const handleCreateExamClick = useCallback(() => {
+    runWithDirtyCheck(
+      "Unsaved changes in current tab",
+      "You have unsaved changes on this view. Opening the new exam form will discard them.",
+      () => {
+        setActiveTab("exams");
+        setCreateTrigger((c) => c + 1);
+      }
+    );
+  }, [runWithDirtyCheck, setActiveTab]);
+
+  const handleCreateTriggerConsumed = useCallback(() => {
+    setCreateTrigger(0);
+  }, []);
+
+  const handleRefreshAll = useCallback(async () => {
+    await Promise.all([
+      loadData(true),
+      scheduleRangesQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] }),
+      queryClient.invalidateQueries({ queryKey: ["exam-has-marks"] }),
+    ]);
+  }, [loadData, queryClient, scheduleRangesQuery]);
+
+  const examTabs: Tab[] = useMemo(
     () => [
       {
-        id: "overview",
+        id: "dashboard",
         label: "Overview",
         icon: <LayoutDashboard className="size-4" strokeWidth={1.75} />,
       },
       {
-        id: "terms",
-        label: "Terms & Grading",
+        id: "exams",
+        label: "Exam terms",
+        badge: exams.length > 0 ? exams.length : undefined,
         icon: <ClipboardList className="size-4" strokeWidth={1.75} />,
       },
       {
-        id: "logistics",
-        label: "Rooms & Duties",
+        id: "subjectConfig",
+        label: "Subjects & marks",
+        icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "grading",
+        label: "Grading scale",
+        icon: <Medal className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "rooms",
+        label: "Rooms",
         icon: <Building2 className="size-4" strokeWidth={1.75} />,
       },
       {
+        id: "seatPlan",
+        label: "Seat plan",
+        icon: <Users className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "examDuties",
+        label: "Invigilation",
+        icon: <Briefcase className="size-4" strokeWidth={1.75} />,
+      },
+      {
         id: "paperChecking",
-        label: "Paper Checking",
+        label: "Paper checking",
         icon: <FileCheck className="size-4" strokeWidth={1.75} />,
       },
     ],
-    []
+    [exams.length]
   );
 
-  const termsSubOptions: SegmentedOption<TermsSubTabId>[] = useMemo(
-    () => [
-      {
-        value: "exams",
-        label: "Exam Terms",
-        icon: <ClipboardList className="size-3.5" strokeWidth={1.75} />,
-      },
-      {
-        value: "subjectConfig",
-        label: "Subject Config",
-        icon: <SlidersHorizontal className="size-3.5" strokeWidth={1.75} />,
-      },
-      {
-        value: "grading",
-        label: "Grading System",
-        icon: <Medal className="size-3.5" strokeWidth={1.75} />,
-      },
-    ],
-    []
+  const displaySchoolName = formatInstitutionName(
+    schoolInfo?.name,
+    INSTITUTION_DEFAULTS.name
   );
-
-  const logisticsSubOptions: SegmentedOption<LogisticsSubTabId>[] = useMemo(
-    () => [
-      {
-        value: "rooms",
-        label: "Rooms",
-        icon: <Building2 className="size-3.5" strokeWidth={1.75} />,
-      },
-      {
-        value: "seatPlan",
-        label: "Seat Plan",
-        icon: <Users className="size-3.5" strokeWidth={1.75} />,
-      },
-      {
-        value: "examDuties",
-        label: "Duties",
-        icon: <Briefcase className="size-3.5" strokeWidth={1.75} />,
-      },
-    ],
-    []
-  );
+  const sessionYear =
+    schoolInfo?.current_academic_year?.trim() || String(new Date().getFullYear());
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={ClipboardList} title="Examinations" />
+      {/* Editorial Masthead matching /dashboard & /students */}
+      <PageHeader
+        className="mb-0"
+        title={ROUTE_TERMINOLOGY["/exams"].title}
+        meta={
+          <>
+            <span>
+              {displaySchoolName} · Session {sessionYear}
+            </span>
+            {activeExamStatus && (
+              <Badge
+                variant={activeExamStatus.variant}
+                dot={activeExamStatus.key === "ongoing"}
+              >
+                {activeExamStatus.label}
+              </Badge>
+            )}
+            {activeExamRange && (
+              <Badge variant="neutral" className="tabular-nums">
+                <CalendarDays className="size-3.5" strokeWidth={1.75} />
+                {formatExamDateRange(
+                  activeExamRange.startDate,
+                  activeExamRange.endDate
+                )}
+              </Badge>
+            )}
+          </>
+        }
+        actionsClassName="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center shrink-0"
+        actions={
+          <>
+            <div className="col-span-2 flex items-center gap-2 sm:contents">
+              <Select
+                value={activeExamId}
+                onValueChange={handleSelectExam}
+                disabled={exams.length === 0}
+              >
+                <SelectTrigger
+                  aria-label="Active examination"
+                  className={cn(
+                    SURFACE_MASTHEAD_SELECT,
+                    "flex-1 min-w-0 sm:flex-initial sm:w-[230px]"
+                  )}
+                >
+                  <SelectValue
+                    placeholder={
+                      exams.length === 0
+                        ? "No examinations yet"
+                        : "Select examination"
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {exams.map((exam) => (
+                    <SelectItem key={exam.id} value={exam.id}>
+                      {exam.name.replace(/\bSEMESTER\b/g, "Semester")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={() => void handleRefreshAll()}
+                disabled={refreshing}
+                aria-label="Refresh examination data"
+                title="Refresh examination data"
+                className={SURFACE_MASTHEAD_ICON}
+              >
+                <RotateCw
+                  className={cn(
+                    "size-4",
+                    refreshing
+                      ? "animate-spin text-primary"
+                      : "text-text-secondary"
+                  )}
+                  strokeWidth={1.75}
+                />
+              </Button>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCreateExamClick}
+              className={cn(SURFACE_MASTHEAD_OUTLINE, "w-full sm:w-auto")}
+            >
+              <Plus className="size-4" strokeWidth={1.75} />
+              <span>New exam</span>
+            </Button>
+
+            <Button
+              asChild
+              size="sm"
+              className={cn(SURFACE_MASTHEAD_PRIMARY, "w-full sm:w-auto")}
+            >
+              <Link
+                href={
+                  activeExamId
+                    ? `/marks?examId=${encodeURIComponent(activeExamId)}`
+                    : "/marks"
+                }
+              >
+                <PenLine className="size-4" strokeWidth={1.75} />
+                <span>Enter marks</span>
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      {/* Primary Lifecycle Navigation */}
       <VercelTabs
-        tabs={examSectionTabs}
-        activeTab={activeSection}
-        onTabChange={handleSectionChange}
+        tabs={examTabs}
+        activeTab={activeTab}
+        onTabChange={handleSelectTab}
         panelIdPrefix="exam-panel"
-        className="mb-4"
+        className="mb-2"
       />
 
       <div
         role="tabpanel"
-        id={`exam-panel-${activeSection}`}
-        aria-labelledby={`tab-${activeSection}`}
-        className="space-y-4"
+        id={`exam-panel-${activeTab}`}
+        aria-labelledby={`tab-${activeTab}`}
+        className="space-y-6"
       >
-        {activeSection === "terms" && (
-          <div className="flex items-center overflow-x-auto no-scrollbar">
-            <SegmentedControl<TermsSubTabId>
-              ariaLabel="Terms and grading views"
-              size="sm"
-              options={termsSubOptions}
-              value={
-                activeTab === "subjectConfig" || activeTab === "grading"
-                  ? activeTab
-                  : "exams"
-              }
-              onValueChange={(next) => selectTab(next)}
-            />
-          </div>
-        )}
-
-        {activeSection === "logistics" && (
-          <div className="flex items-center overflow-x-auto no-scrollbar">
-            <SegmentedControl<LogisticsSubTabId>
-              ariaLabel="Rooms and duties views"
-              size="sm"
-              options={logisticsSubOptions}
-              value={
-                activeTab === "seatPlan" || activeTab === "examDuties"
-                  ? activeTab
-                  : "rooms"
-              }
-              onValueChange={(next) => selectTab(next)}
-            />
-          </div>
-        )}
-
         {activeTab === "dashboard" && (
           <ExamDashboardTab
             exams={exams}
+            selectedExamId={activeExamId}
+            scheduleRanges={scheduleRanges}
+            isResolvingDefaultExam={isResolvingDefaultExam}
             loading={loading}
-            onSelectTab={(t) => selectTab(t as ExamTabId)}
+            onSelectTab={(t) => handleSelectTab(t)}
+            onCreateExam={handleCreateExamClick}
           />
         )}
 
@@ -330,6 +642,11 @@ export default function ExamsPage() {
             loading={loading}
             supabase={supabase}
             onRefresh={refreshAll}
+            activeExamId={activeExamId}
+            onSelectExam={handleSelectExam}
+            onOpenTabWithExam={handleOpenTabWithExam}
+            createTrigger={createTrigger}
+            onCreateTriggerConsumed={handleCreateTriggerConsumed}
           />
         )}
 
@@ -340,6 +657,9 @@ export default function ExamsPage() {
             examConfigs={examConfigs}
             supabase={supabase}
             onRefresh={refreshAll}
+            selectedExamId={activeExamId}
+            onSelectExam={handleSelectExam}
+            onDirtyChange={setTabHasDirtyEdits}
           />
         )}
 
@@ -354,12 +674,53 @@ export default function ExamsPage() {
 
         {activeTab === "rooms" && <RoomsTab />}
 
-        {activeTab === "seatPlan" && <SeatPlanTab exams={exams} />}
+        {activeTab === "seatPlan" && (
+          <SeatPlanTab
+            exams={exams}
+            selectedExamId={activeExamId}
+            onSelectExam={handleSelectExam}
+            onDirtyChange={setTabHasDirtyEdits}
+          />
+        )}
 
-        {activeTab === "examDuties" && <ExamDutiesTab exams={exams} />}
+        {activeTab === "examDuties" && (
+          <ExamDutiesTab
+            exams={exams}
+            selectedExamId={activeExamId}
+            onSelectExam={handleSelectExam}
+            onDirtyChange={setTabHasDirtyEdits}
+          />
+        )}
 
-        {activeTab === "paperChecking" && <PaperCheckingTab exams={exams} />}
+        {activeTab === "paperChecking" && (
+          <PaperCheckingTab
+            exams={exams}
+            selectedExamId={activeExamId}
+            onSelectExam={handleSelectExam}
+          />
+        )}
       </div>
+
+      <ConfirmDialog
+        open={dirtySwitchDialog.open}
+        onOpenChange={(open) =>
+          setDirtySwitchDialog((prev) => ({ ...prev, open }))
+        }
+        title={dirtySwitchDialog.title}
+        description={dirtySwitchDialog.description}
+        confirmLabel="Discard and continue"
+        variant="destructive"
+        onConfirm={() => {
+          const action = dirtySwitchDialog.pendingAction;
+          setDirtySwitchDialog({
+            open: false,
+            title: "",
+            description: "",
+            pendingAction: null,
+          });
+          action?.();
+        }}
+      />
     </div>
   );
 }

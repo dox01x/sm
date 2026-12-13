@@ -26,6 +26,7 @@ import {
   isMonthlyFee,
   type PaymentRecord,
 } from "@/lib/finance/due-calculator";
+import { getDhakaDateString } from "@/lib/date-utils";
 import {
   getBangladeshLocalDateString,
   getMonthName,
@@ -202,6 +203,7 @@ export async function GET(request: NextRequest) {
         .from("attendance_records")
         .select(ATTENDANCE_COLUMNS)
         .eq("student_id", studentId)
+        .lte("att_date", getDhakaDateString())
         .order("att_date", { ascending: false })
         .limit(180),
       supabase

@@ -411,7 +411,7 @@ export function Calendar({
             {WEEKDAYS.map((wd) => (
               <span
                 key={wd}
-                className="py-1 text-[11px] font-medium text-text-muted"
+                className="py-1 text-[13px] font-medium text-text-muted"
               >
                 {wd}
               </span>
@@ -477,9 +477,9 @@ export function Calendar({
                     onClick={() => handleDaySelect(dateObj, iso, isOutside)}
                     onKeyDown={(e) => handleDayKeyDown(e, dateObj)}
                     className={cn(
-                      "relative z-10 h-8 w-full rounded-lg text-[12.5px] font-medium tabular-nums transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-ring cursor-pointer",
+                      "relative z-10 h-8 w-full rounded-lg text-[13px] font-medium tabular-nums transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-ring cursor-pointer",
                       isSelected
-                        ? "bg-primary text-primary-foreground font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(20,20,22,0.12)] hover:bg-primary-hover"
+                        ? "bg-primary text-primary-foreground font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(15,23,42,0.12)] hover:bg-primary-hover"
                         : inRange
                           ? isOutside
                             ? "text-[var(--accent-foreground)]/60 hover:bg-primary/15"

@@ -40,26 +40,27 @@ function readSrc(relPath: string): string {
 // 1. Site font configuration (layout.tsx + global-error.tsx + globals.css)
 {
   const layout = readSrc("src/app/layout.tsx");
-  assert.ok(layout.includes('import { Google_Sans } from "next/font/google"'), "layout.tsx must import Google_Sans");
+  assert.ok(layout.includes('import { Google_Sans, Newsreader } from "next/font/google"'), "layout.tsx must import Google_Sans and Newsreader (2-font system)");
   assert.ok(layout.includes('weight: "variable"'), "layout.tsx must load Google_Sans as a variable font");
-  assert.ok(layout.includes('axes: ["GRAD"]'), "layout.tsx must include the GRAD axis for extra-bold headings/titles");
+  assert.ok(layout.includes('axes: ["GRAD"]'), "layout.tsx must include the GRAD axis for Google_Sans");
   assert.ok(layout.includes("adjustFontFallback: false"), "layout.tsx must disable capsize fallback lookup for Google_Sans");
   assert.ok(!layout.includes("Figtree"), "layout.tsx must not reference Figtree");
   assert.ok(
-    layout.includes("className={googleSans.variable}") && !layout.includes("googleSans.className"),
-    "layout.tsx must apply googleSans.variable without stripping the body sans-serif fallback stack"
+    layout.includes("googleSans.variable") && layout.includes("newsreader.variable") && !layout.includes("googleSans.className"),
+    "layout.tsx must apply both googleSans.variable and newsreader.variable without stripping the body sans-serif fallback stack"
   );
 
   const globalError = readSrc("src/app/global-error.tsx");
   assert.ok(globalError.includes('"Google Sans"'), "global-error.tsx must reference Google Sans");
-  assert.ok(globalError.includes('fontVariationSettings: \'"GRAD" 200\''), "global-error.tsx must apply GRAD 200 to its h1 heading");
+  assert.ok(globalError.includes('fontVariationSettings: \'"GRAD" 50\''), "global-error.tsx must apply calm GRAD 50 to its h1 heading");
   assert.ok(!globalError.includes("Figtree"), "global-error.tsx must not reference Figtree");
 
   const globalsCss = readSrc("src/styles/globals.css");
-  assert.ok(globalsCss.includes('"Google Sans"'), "globals.css must use Google Sans in font stack");
+  assert.ok(globalsCss.includes('"Google Sans"'), "globals.css must use Google Sans in body/UI font stack");
+  assert.ok(globalsCss.includes('"Newsreader"'), "globals.css must use Newsreader in display font stack");
   assert.ok(!globalsCss.includes("Figtree"), "globals.css must not reference Figtree");
-  assert.ok(globalsCss.includes('--font-heading-variation: "GRAD" 200;'), "globals.css must define GRAD 200 heading variation");
-  assert.ok(globalsCss.includes('--font-kpi-variation: "GRAD" 50;'), "globals.css must define GRAD 50 KPI variation");
+  assert.ok(globalsCss.includes('--font-heading-variation: "GRAD" 50;'), "globals.css must define calm GRAD 50 heading variation");
+  assert.ok(globalsCss.includes('--font-kpi-variation: "GRAD" 25;'), "globals.css must define GRAD 25 KPI variation");
   assert.ok(globalsCss.includes('--font-body-variation: "GRAD" 0;'), "globals.css must define GRAD 0 body variation");
   assert.ok(globalsCss.includes("--font-weight-normal: 400;"), "globals.css must map normal weight to 400");
   assert.ok(globalsCss.includes("--font-weight-medium: 500;"), "globals.css must map medium weight to 500");
@@ -67,45 +68,35 @@ function readSrc(relPath: string): string {
   assert.ok(globalsCss.includes("--font-weight-bold: 700;"), "globals.css must map bold weight to 700");
   assert.ok(
     globalsCss.includes('[data-slot="card-title"]') &&
-      globalsCss.includes("font-weight: 700;") &&
       globalsCss.includes("font-variation-settings: var(--font-heading-variation);"),
-    "globals.css must keep main headings and title slots bold (700 + GRAD 200)"
+    "globals.css must style main headings and title slots with calm heading variation"
   );
   assert.ok(
     globalsCss.includes(".kpi-value") &&
-      globalsCss.includes("font-weight: 650;") &&
       globalsCss.includes("font-variation-settings: var(--font-kpi-variation);"),
-    "globals.css must style KPI card numbers at 650 + GRAD 50"
+    "globals.css must style KPI card numbers with tabular-nums and KPI variation"
   );
   assert.ok(
     globalsCss.includes(".pd-doc-subtitle") &&
       globalsCss.includes(".pd-section-title") &&
-      globalsCss.includes("font-weight: 660;") &&
       globalsCss.includes("font-variation-settings: var(--font-body-variation);"),
-    "globals.css must style subheadings at 660 + GRAD 0 (lighter than main headings, bolder than table headers)"
-  );
-  assert.ok(
-    globalsCss.includes("th,\n[data-slot=\"table-head\"]") ||
-      (globalsCss.includes('[data-slot="table-head"]') && globalsCss.includes("font-weight: 600;")),
-    "globals.css must style table headers at 600 + GRAD 0 (lighter than subheadings)"
+    "globals.css must style print/document subheadings cleanly"
   );
   assert.ok(
     globalsCss.includes('[data-sonner-toast][data-styled="true"] [data-title]') &&
       globalsCss.includes('[data-sonner-toast][data-styled="true"] [data-button]'),
-    "globals.css must override Sonner's runtime 500 font-weight rules on toast titles and buttons"
+    "globals.css must style Sonner toast titles and buttons cleanly"
   );
   assert.ok(
     globalsCss.includes('[data-regular="true"]') &&
       globalsCss.includes('[data-slot="badge"]'),
-    "globals.css must reset badges and [data-regular=\"true\"] to regular (450 + GRAD 0)"
+    "globals.css must reset badges and [data-regular=\"true\"] cleanly"
   );
-  const unlayeredMainHeadingStart = globalsCss.indexOf(".kpi-value,\n.stat-value {\n  font-weight: 650;");
-  const unlayeredMainHeadingEnd = globalsCss.indexOf('[data-sonner-toast][data-styled="true"] [data-title],\n[data-sonner-toast] [data-title] {');
-  const unlayeredHeadingBlock = globalsCss.slice(unlayeredMainHeadingStart, unlayeredMainHeadingEnd);
-  assert.ok(!/\bth\b/.test(unlayeredHeadingBlock), "globals.css 700 heading selector must not include th");
-  assert.ok(!unlayeredHeadingBlock.includes('[data-bold="true"]'), "globals.css 700 heading selector must not include [data-bold=\"true\"]");
-  assert.ok(!unlayeredHeadingBlock.includes('[data-slot="table-head"]'), "globals.css 700 heading selector must not include [data-slot=\"table-head\"]");
-  assert.ok(!unlayeredHeadingBlock.includes(".pd-section-title"), "globals.css 700 heading selector must not include .pd-section-title (660 subheading)");
+  assert.ok(
+    globalsCss.includes("font-weight: 700 !important;") &&
+      globalsCss.includes('font-variation-settings: "GRAD" 200 !important;'),
+    "globals.css @media print must preserve crisp print heading hierarchy"
+  );
 
   const printReceiptTsx = readSrc("src/components/finance/PrintReceipt.tsx");
   assert.ok(
@@ -114,7 +105,7 @@ function readSrc(relPath: string): string {
       !printReceiptTsx.includes("pd-section-title"),
     "PrintReceipt preview must mark POS and standard/dual receipt titles with data-heading=\"true\" without contradictory pd-section-title"
   );
-  console.log("  ✔ [PASS] Site font configuration uses tiered Google Sans hierarchy (700/GRAD 200 headings > 660 subheadings > 650/GRAD 50 KPI > 600 th > 450 body)");
+  console.log("  ✔ [PASS] Site font configuration uses 2-font system (Newsreader display + Google Sans UI) and preserves print hierarchy");
 }
 
 // 2. Print CSS & printHtml iframe injector
@@ -486,7 +477,7 @@ function readSrc(relPath: string): string {
 
   const paymentsPage = readSrc("src/app/(dashboard)/finance/payments/page.tsx");
   assert.ok(!paymentsPage.includes("bg-white text-slate-800"), "payments/page.tsx must not wrap PrintReceipt in bg-white text-slate-800");
-  assert.ok(paymentsPage.includes("bg-muted/40"), "payments/page.tsx must use themed bg-muted/40 wrapper");
+  assert.ok(paymentsPage.includes("bg-surface-sunken"), "payments/page.tsx must use themed bg-surface-sunken wrapper");
 
   // 4.6 PrintReceipt & PrintSlip --p-* token unification
   const printReceipt = readSrc("src/components/finance/PrintReceipt.tsx");
@@ -555,7 +546,7 @@ function readSrc(relPath: string): string {
 
   // 4.9 global-error.tsx brand palette & dark mode
   const globalError = readSrc("src/app/global-error.tsx");
-  for (const token of ["#F9F9F8", "#141416", "#3B49DF", "#C83232", "#111214", "#EDEDEF", "#7C8BFF", "prefers-color-scheme: dark", "html.dark"]) {
+  for (const token of ["#F9F9F8", "#141416", "#1255B0", "#C83232", "#111214", "#EDEDEF", "#62A4FF", "prefers-color-scheme: dark", "html.dark"]) {
     assert.ok(globalError.includes(token), `global-error.tsx must include brand/dark-mode token: ${token}`);
   }
   assert.ok(!globalError.includes("#f8fafc") && !globalError.includes("#0f172a") && !globalError.includes("#dc2626"), "global-error.tsx must not keep off-palette slate/red hexes");

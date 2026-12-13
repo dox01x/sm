@@ -37,8 +37,8 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "group flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground transition-[border-color,box-shadow,background-color,transform] duration-150 ease-[var(--ease)] motion-safe:active:scale-[0.99] whitespace-nowrap outline-none shadow-none hover:border-border-strong hover:bg-surface-hover focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-text-muted *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 font-sans cursor-pointer",
-        size === "sm" ? "h-8.5 text-[13px]" : "h-9.5",
+        "group flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground transition-[border-color,box-shadow,background-color,transform] duration-150 ease-[var(--ease)] motion-safe:active:scale-[0.99] whitespace-nowrap outline-none shadow-none hover:border-[var(--link)] hover:bg-[var(--primary-pale)]/60 dark:hover:bg-[var(--accent)]/60 focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-text-muted *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 font-sans cursor-pointer",
+        size === "sm" ? "h-11 sm:h-8.5 text-[13.5px]" : "h-11 sm:h-9.5",
         className
       )}
       {...props}
@@ -64,7 +64,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "bg-popover text-popover-foreground font-sans relative z-50 max-h-96 min-w-[8.5rem] overflow-hidden rounded-xl border border-border shadow-[var(--shadow-menu)] p-1.5 transition-all duration-200 ease-[var(--ease)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
+          "bg-popover text-popover-foreground font-sans relative z-50 max-h-96 min-w-[8.5rem] overflow-hidden rounded-2xl border border-border shadow-[var(--shadow-menu)] p-1.5 transition-all duration-200 ease-[var(--ease)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
           position === "popper" &&
           "data-[side=bottom]:translate-y-1.5 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1.5",
           className
@@ -96,7 +96,7 @@ function SelectLabel({
     <SelectPrimitive.Label
       data-slot="select-label"
       className={cn(
-        "text-muted-foreground px-3 py-1.5 text-xs font-semibold font-sans uppercase tracking-wider",
+ "text-muted-foreground px-3 py-1.5 text-[13px] font-medium font-sans",
         className
       )}
       {...props}
@@ -113,14 +113,14 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "group/item relative flex w-full cursor-pointer select-none items-center rounded-md h-8.5 px-3 text-sm font-medium text-foreground outline-none transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 hover:bg-surface-hover hover:text-foreground data-[highlighted]:bg-surface-hover data-[highlighted]:text-foreground data-[state=checked]:bg-[var(--primary-tint)] data-[state=checked]:text-primary data-[state=checked]:font-semibold *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 font-sans",
+        "group/item relative flex w-full cursor-pointer select-none items-center rounded-md h-8.5 px-3 text-sm font-medium text-foreground outline-none transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-foreground data-[highlighted]:bg-[var(--primary-pale)] dark:data-[highlighted]:bg-[var(--accent)] data-[highlighted]:text-foreground data-[state=checked]:bg-[var(--primary-tint)] data-[state=checked]:text-[var(--link)] data-[state=checked]:font-semibold *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 font-sans",
         className
       )}
       {...props}
     >
       <span className="absolute right-2 flex size-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <CheckIcon className="size-4 text-primary" />
+          <CheckIcon className="size-4 text-[var(--link)]" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

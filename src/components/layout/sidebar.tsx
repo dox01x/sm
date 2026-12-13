@@ -29,7 +29,7 @@ export interface SidebarSchoolInfo {
 
 function CountBadge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-md bg-[var(--primary-tint)] border border-primary/20 px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-primary tabular-nums">
+    <span className="rounded-md bg-[var(--primary-tint)] border border-primary/20 px-1.5 py-0.5 text-[13px] font-medium leading-none text-primary tabular-nums">
       {children}
     </span>
   );
@@ -150,14 +150,11 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
         />
         {(!collapsed || isMobileView) && (
           <div className="flex flex-col min-w-0">
-            <span
-              data-heading="true"
-              className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-foreground tracking-[-0.015em]"
-            >
+            <span className="gw-display line-clamp-2 text-[15.5px] leading-[1.2] text-foreground">
               {schoolName}
             </span>
             {academicYear && (
-              <span className="truncate text-[11px] leading-tight text-text-muted mt-0.5 tabular-nums">
+              <span className="truncate text-[13px] leading-tight text-text-muted mt-0.5 tabular-nums">
                 Session {academicYear}
               </span>
             )}
@@ -168,7 +165,13 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
 
     return (
       <>
-        <SidebarHeader className="border-b border-[var(--sidebar-border)]">
+        <SidebarHeader
+          className={
+            showLogoOnlyInHeader
+              ? "border-b border-[var(--sidebar-border)]"
+              : "h-[68px] py-0 border-b border-[var(--sidebar-border)]"
+          }
+        >
           {showLogoOnlyInHeader ? (
             <div className="flex items-center justify-center min-w-0">
               {brandContent}

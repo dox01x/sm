@@ -217,6 +217,18 @@ export function AttendanceClient({
         setSelectedSection(nextSection);
     }
 
+    // Clamp month when switching to the current year so future months cannot stay selected
+    function handleYearChange(nextYear: number) {
+        setYear(nextYear);
+        const now = getDhakaYearMonth();
+        if (nextYear === now.year && month > now.month) {
+            setMonth(now.month);
+        } else if (nextYear > now.year) {
+            setYear(now.year);
+            if (month > now.month) setMonth(now.month);
+        }
+    }
+
     // Trigger report refresh
     function handleDataChange() {
         setReportRefreshKey((k) => k + 1);
@@ -248,11 +260,11 @@ export function AttendanceClient({
             )}
 
             {classes.length === 0 && !loadError ? (
-                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-surface">
+                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <CalendarCheck className="w-10 h-10 text-muted-foreground" strokeWidth={1.5} />
                     </div>
-                    <h3 className="font-semibold text-base text-foreground mb-1">No classes created yet</h3>
+                    <h2 className="font-semibold text-base text-foreground mb-1">No classes created yet</h2>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                         To take attendance or generate reports, please create at least one class and section first.
                     </p>
@@ -265,7 +277,7 @@ export function AttendanceClient({
             ) : classes.length > 0 ? (
                 <>
                     {/* Shared Filters */}
-                    <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
+                    <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-4 sm:p-5">
                         <AttendanceFilters
                             classes={classes}
                             sections={sections}
@@ -274,7 +286,7 @@ export function AttendanceClient({
                             filters={filters}
                             onClassChange={handleClassChange}
                             onSectionChange={setSelectedSection}
-                            onYearChange={setYear}
+                            onYearChange={handleYearChange}
                             onMonthChange={setMonth}
                             loading={loading}
                         />

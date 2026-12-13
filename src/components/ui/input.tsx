@@ -67,7 +67,7 @@ function Input({
       data-size={inputSize}
       className={cn(
         "flex w-full min-w-0 rounded-lg border border-input bg-card text-foreground px-3.5 text-base md:text-sm transition-[border-color,box-shadow,background-color] duration-150 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-text-muted outline-none focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 shadow-none",
-        inputSize === "sm" ? "h-8.5 px-3" : "h-9.5",
+        inputSize === "sm" ? "h-11 sm:h-8.5 px-3" : "h-11 sm:h-9.5",
         "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20",
         className
       )}

@@ -131,6 +131,30 @@ export function ThemeToggleButton({ className }: { className?: string }) {
 
 const READ_NOTICES_STORAGE_KEY = "erp_read_notice_ids";
 const MAX_STORED_READ_NOTICES = 50;
+const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
+
+function isEnglishNotice(notice: { title?: string | null; content?: string | null }): boolean {
+  return (
+    !BENGALI_SCRIPT_REGEX.test(notice.title || "") &&
+    !BENGALI_SCRIPT_REGEX.test(notice.content || "")
+  );
+}
+
+function HeaderThemeSwitch() {
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      aria-label="Switch between light and dark theme"
+      title="Switch between light and dark theme"
+      className="inline-flex size-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--accent)] hover:text-[var(--link)] cursor-pointer shrink-0 motion-reduce:transition-none"
+    >
+      <Sun className="size-[17px] dark:hidden" strokeWidth={1.75} aria-hidden="true" />
+      <Moon className="hidden size-[17px] dark:block" strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
+}
 
 function NotificationPopover({
   initialNoticeCount,
@@ -186,10 +210,10 @@ function NotificationPopover({
       const [noticeRes, alertsRes] = await Promise.all([
         supabase
           .from("notices")
-          .select("id", { count: initialNoticeCount === undefined ? "exact" : undefined })
+          .select("id, title, content")
           .eq("is_published", true)
           .order("created_at", { ascending: false })
-          .limit(10),
+          .limit(12),
         fetch("/api/notifications/alerts").catch(() => null),
       ]);
       if (!cancelled) {
@@ -197,12 +221,11 @@ function NotificationPopover({
           setNoticesError("Unable to load notices. Please try again.");
         } else {
           setNoticesError(null);
-          if (initialNoticeCount === undefined && typeof noticeRes.count === "number") {
-            setNoticeCount(noticeRes.count);
+          const englishRows = (noticeRes.data || []).filter(isEnglishNotice);
+          if (initialNoticeCount === undefined) {
+            setNoticeCount(englishRows.length);
           }
-          if (Array.isArray(noticeRes.data)) {
-            setRecentNoticeIds(noticeRes.data.map((row) => String(row.id)));
-          }
+          setRecentNoticeIds(englishRows.map((row) => String(row.id)));
         }
         if (alertsRes && alertsRes.ok) {
           try {
@@ -230,16 +253,16 @@ function NotificationPopover({
         .select("id, title, content, created_at, priority")
         .eq("is_published", true)
         .order("created_at", { ascending: false })
-        .limit(8);
+        .limit(12);
       if (error) {
         setNoticesError("Unable to load notices. Please try again.");
         setNoticesLoaded(true);
         return;
       }
-      const rows = (data as NoticeData[] | null) ?? [];
+      const rows = ((data as NoticeData[] | null) ?? []).filter(isEnglishNotice).slice(0, 8);
       setNoticesList(rows);
       setRecentNoticeIds(rows.map((r) => r.id));
-      if (rows.length > 0 && noticeCount === 0) {
+      if (initialNoticeCount === undefined) {
         setNoticeCount(rows.length);
       }
       setNoticesLoaded(true);
@@ -247,7 +270,7 @@ function NotificationPopover({
       setNoticesError("Unable to load notices. Please try again.");
       setNoticesLoaded(true);
     }
-  }, [supabase, noticeCount]);
+  }, [supabase, initialNoticeCount]);
 
   const handlePopoverOpen = useCallback(
     async (open: boolean) => {
@@ -328,7 +351,7 @@ function NotificationPopover({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="relative size-9.5 flex items-center justify-center rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
+          className="relative size-10 flex items-center justify-center rounded-lg text-foreground hover:bg-[var(--accent)] hover:text-[var(--link)] transition-colors cursor-pointer shrink-0 motion-reduce:transition-none"
           aria-label={
             unreadCount > 0
               ? `Notifications, ${unreadCount} unread`
@@ -338,7 +361,7 @@ function NotificationPopover({
           <Bell size={17} strokeWidth={1.75} aria-hidden="true" />
           {unreadCount > 0 && (
             <span
-              className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] font-bold leading-none tabular-nums ring-2 ring-card"
+              className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[12px] font-semibold leading-none tabular-nums ring-2 ring-background"
               aria-hidden="true"
             >
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -349,32 +372,32 @@ function NotificationPopover({
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[calc(100vw-24px)] max-w-80 sm:w-[340px] p-0 overflow-hidden mr-2 sm:mr-0 rounded-xl border-border shadow-[var(--shadow-menu)]"
+        className="w-[calc(100vw-24px)] max-w-88 sm:w-[360px] p-0 overflow-hidden mr-2 sm:mr-0 rounded-2xl border-border bg-card shadow-[var(--shadow-menu)]"
       >
-        <div className="px-4 py-3 border-b border-border bg-surface-sunken/70 space-y-2.5">
+        <div className="px-4 py-3.5 border-b border-border bg-card space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <span
                 data-heading="true"
-                className="font-bold text-[13.5px] text-foreground"
+                className="font-semibold text-[14px] text-foreground whitespace-nowrap"
               >
                 Notifications
               </span>
               {unreadCount > 0 && (
                 <Badge
                   variant="secondary"
-                  className="text-[11px] px-1.5 py-0 h-[19px] tabular-nums"
+                  className="text-[12.5px] px-2 h-5.5 tabular-nums"
                 >
                   {unreadCount} new
                 </Badge>
               )}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               {unreadCount > 0 && noticesList.length > 0 && (
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  className="text-[13px] font-medium text-text-secondary hover:text-foreground transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Mark all read
                 </button>
@@ -383,7 +406,7 @@ function NotificationPopover({
                 <Link
                   href="/administration/notice"
                   onClick={() => setPopoverOpen(false)}
-                  className="text-[12px] font-medium text-primary hover:underline py-0.5"
+                  className="text-[13px] font-medium text-[var(--link)] hover:underline py-0.5 whitespace-nowrap"
                 >
                   View all
                 </Link>
@@ -394,7 +417,7 @@ function NotificationPopover({
           <div
             role="tablist"
             aria-label="Filter notifications"
-            className="inline-flex items-center gap-1 rounded-lg bg-muted/80 p-0.5"
+            className="inline-flex items-center gap-0.5 rounded-lg border border-border-strong bg-background p-0.5"
           >
             <button
               type="button"
@@ -402,10 +425,10 @@ function NotificationPopover({
               aria-selected={filterTab === "all"}
               onClick={() => setFilterTab("all")}
               className={cn(
-                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                "px-2.5 py-1 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
                 filterTab === "all"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground font-semibold"
+                  : "text-text-secondary hover:text-foreground font-medium"
               )}
             >
               All ({(noticesLoaded ? noticesList.length : noticeCount) + actionAlerts.length})
@@ -416,10 +439,10 @@ function NotificationPopover({
               aria-selected={filterTab === "unread"}
               onClick={() => setFilterTab("unread")}
               className={cn(
-                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                "px-2.5 py-1 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
                 filterTab === "unread"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground font-semibold"
+                  : "text-text-secondary hover:text-foreground font-medium"
               )}
             >
               Unread ({unreadCount})
@@ -428,10 +451,10 @@ function NotificationPopover({
         </div>
         <div className="max-h-[340px] overflow-y-auto thin-scrollbar bg-card">
           {actionAlerts.length > 0 && (
-            <div className="border-b border-border bg-surface-sunken/35">
-              <div className="px-4 pt-2.5 pb-1 flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                  Action Alerts ({actionAlerts.length})
+            <div className="border-b border-border bg-card">
+              <div className="px-4 pt-3 pb-1 flex items-center justify-between">
+                <span className="text-[13px] font-semibold text-text-muted">
+                  Action alerts ({actionAlerts.length})
                 </span>
               </div>
               <div className="divide-y divide-border/70">
@@ -451,19 +474,19 @@ function NotificationPopover({
                             alert.priority === "critical"
                               ? "bg-[var(--danger)]"
                               : alert.priority === "warning"
-                                ? "bg-amber-500"
+                                ?"bg-[var(--warning)]"
                                 : "bg-primary"
                           )}
                         />
-                        <span className="text-[12.5px] font-semibold text-foreground line-clamp-1">
+                        <span className="text-[13px] font-semibold text-foreground line-clamp-1">
                           {alert.title}
                         </span>
                       </div>
-                      <span className="text-[11px] font-medium text-primary shrink-0 whitespace-nowrap">
+                      <span className="text-[13px] font-medium text-primary shrink-0 whitespace-nowrap">
                         {alert.actionLabel}
                       </span>
                     </div>
-                    <p className="text-[11.5px] text-text-muted line-clamp-1 pl-3.5 mt-0.5">
+                    <p className="text-[13px] text-text-muted line-clamp-1 pl-3.5 mt-0.5">
                       {alert.description}
                     </p>
                   </Link>
@@ -552,12 +575,12 @@ function NotificationPopover({
                           {n.title}
                         </span>
                         {isUrgent && (
-                          <span className="shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]">
+                          <span className="shrink-0 rounded px-1.5 py-0.5 text-[13px] font-semibold bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]">
                             {n.priority}
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] font-mono text-text-muted whitespace-nowrap shrink-0 tabular-nums">
+                      <span className="text-[13px] font-mono text-text-muted whitespace-nowrap shrink-0 tabular-nums">
                         {formatDhakaDate(n.created_at)}
                       </span>
                     </div>
@@ -651,21 +674,21 @@ function KeyboardShortcutsDialog({
         <div className="space-y-4 pt-1">
           {KEYBOARD_SHORTCUT_GROUPS.map((group) => (
             <section key={group.title} className="space-y-2">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              <h3 className="text-[13px] font-semibold text-text-muted">
                 {group.title}
               </h3>
-              <div className="divide-y divide-border rounded-lg border border-border bg-surface-sunken/40">
+              <div className="divide-y divide-border border-t border-border">
                 {group.items.map((item) => (
                   <div
                     key={item.description}
-                    className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]"
+                    className="flex items-center justify-between gap-3 py-2 text-[13px]"
                   >
                     <span className="text-foreground">{item.description}</span>
                     <span className="flex items-center gap-1 shrink-0">
                       {item.keys.map((keyLabel) => (
                         <kbd
                           key={keyLabel}
-                          className="inline-flex items-center justify-center rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground shadow-2xs"
+                          className="inline-flex items-center justify-center rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[13px] text-foreground shadow-2xs"
                         >
                           {keyLabel}
                         </kbd>
@@ -691,7 +714,7 @@ function UserDropdown({
   const supabase = useMemo(() => createClient(), []);
   const { email, fullName, role } = useUserRole();
   const { theme, setTheme } = useTheme();
-  const [density, setDensity] = useState<"comfortable" | "compact">(
+  const [density, setDensity] = useState<"comfortable" | "compact" | "dense">(
     "comfortable"
   );
 
@@ -699,7 +722,7 @@ function UserDropdown({
     queueMicrotask(() => {
       try {
         const saved = localStorage.getItem("ui-density");
-        if (saved === "compact" || saved === "comfortable") {
+        if (saved === "compact" || saved === "comfortable" || saved === "dense") {
           setDensity(saved);
           document.documentElement.dataset.density = saved;
         }
@@ -709,15 +732,18 @@ function UserDropdown({
     });
   }, []);
 
-  const handleDensityChange = useCallback((next: "comfortable" | "compact") => {
-    setDensity(next);
-    document.documentElement.dataset.density = next;
-    try {
-      localStorage.setItem("ui-density", next);
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const handleDensityChange = useCallback(
+    (next: "comfortable" | "compact" | "dense") => {
+      setDensity(next);
+      document.documentElement.dataset.density = next;
+      try {
+        localStorage.setItem("ui-density", next);
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    []
+  );
 
   const displayName = fullName || email?.split("@")[0] || "Account";
   const roleLabel = role ? ROLE_LABELS_EN[role] : "User";
@@ -750,13 +776,13 @@ function UserDropdown({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="h-9.5 px-2 sm:px-2.5 rounded-lg bg-card border border-border hover:border-border-strong hover:bg-surface-hover flex items-center justify-center gap-2 text-xs font-medium text-foreground transition-colors cursor-pointer shrink-0"
+          className="h-10 px-2.5 rounded-lg bg-card border border-border-strong hover:border-[var(--link)] hover:bg-surface-hover flex items-center justify-center gap-2 text-[13.5px] font-medium text-foreground transition-colors cursor-pointer shrink-0"
           aria-label="Account menu"
         >
-          <span className="size-6 rounded-md bg-[var(--primary-tint)] border border-primary/20 text-primary flex items-center justify-center text-[11px] font-semibold shrink-0">
+          <span className="size-6 rounded-md bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center text-[13px] font-semibold shrink-0">
             {displayName.charAt(0).toUpperCase()}
           </span>
-          <span className="hidden md:block text-left leading-tight max-w-[120px] truncate text-[13px]">
+          <span className="hidden md:block text-left leading-tight max-w-[120px] truncate text-[13.5px]">
             {displayName}
           </span>
         </button>
@@ -764,33 +790,34 @@ function UserDropdown({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-64 mr-2 sm:mr-0 p-1.5"
+        className="w-72 mr-2 sm:mr-0 p-2 rounded-2xl"
       >
-        <div className="px-3 py-2.5 bg-surface-sunken/80 rounded-lg mb-1.5 border border-border/70">
-          <p className="font-semibold text-[13px] text-foreground truncate">
-            {displayName}
-          </p>
+        <div className="px-2.5 pt-1.5 pb-3 mb-2 border-b border-border">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold text-[14px] text-foreground truncate">
+              {displayName}
+            </p>
+            <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--link)] shrink-0">
+              <ShieldCheck size={13} aria-hidden="true" />
+              {roleLabel}
+            </span>
+          </div>
           {email && (
-            <p className="text-[11px] text-text-muted truncate mt-0.5 font-mono">
+            <p className="text-[13px] text-text-muted truncate mt-0.5 tabular-nums">
               {email}
             </p>
           )}
-          <div className="mt-2">
-            <Badge variant="default" className="text-[11px]">
-              <ShieldCheck size={11} /> {roleLabel}
-            </Badge>
-          </div>
         </div>
 
-        {/* Appearance Switcher (single canonical control in Dashboard Shell) */}
-        <div className="px-1.5 py-1.5">
-          <p className="px-1 pb-1.5 text-[10.5px] font-medium uppercase tracking-wider text-text-muted">
+        {/* Appearance Switcher */}
+        <div className="px-1 py-1.5">
+          <p className="px-1 pb-1.5 text-[13px] font-medium text-text-muted">
             Appearance
           </p>
           <div
             role="radiogroup"
             aria-label="Theme mode"
-            className="grid grid-cols-3 gap-1 rounded-lg bg-surface-sunken p-1 border border-border/70"
+            className="grid grid-cols-3 gap-1 rounded-lg border border-border-strong bg-background p-0.5"
           >
             {THEME_OPTIONS.map((opt) => {
               const Icon = opt.icon;
@@ -803,13 +830,13 @@ function UserDropdown({
                   aria-checked={active}
                   onClick={() => setTheme(opt.value)}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 h-7.5 rounded-md text-[12px] font-medium transition-colors cursor-pointer",
+                    "flex items-center justify-center gap-1.5 h-8 px-2 rounded-md text-[13px] whitespace-nowrap transition-colors cursor-pointer",
                     active
-                      ? "bg-card text-foreground border border-border shadow-xs font-semibold"
-                      : "text-text-secondary hover:text-foreground border border-transparent"
+                      ? "bg-card text-foreground font-semibold"
+                      : "text-text-secondary hover:text-foreground font-medium"
                   )}
                 >
-                  <Icon size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                  <Icon size={13.5} strokeWidth={1.8} aria-hidden="true" />
                   <span>{opt.label}</span>
                 </button>
               );
@@ -817,33 +844,39 @@ function UserDropdown({
           </div>
         </div>
 
-        {/* Table Density Switcher */}
-        <div className="px-1.5 py-1.5">
-          <p className="px-1 pb-1.5 text-[10.5px] font-medium uppercase tracking-wider text-text-muted flex items-center gap-1">
-            <Rows3 className="size-3" /> Table Density
+        {/* 3-Tier Table Density Switcher */}
+        <div className="px-1 py-1.5">
+          <p className="px-1 pb-1.5 text-[13px] font-medium text-text-muted flex items-center gap-1.5">
+            <Rows3 className="size-3.5" aria-hidden="true" /> Table density
           </p>
           <div
             role="radiogroup"
             aria-label="Table row density"
-            className="grid grid-cols-2 gap-1 rounded-lg bg-surface-sunken p-1 border border-border/70"
+            className="grid grid-cols-3 gap-1 rounded-lg border border-border-strong bg-background p-0.5"
           >
-            {(["comfortable", "compact"] as const).map((mode) => {
-              const active = density === mode;
+            {(
+              [
+                { value: "comfortable", label: "Relaxed" },
+                { value: "compact", label: "Compact" },
+                { value: "dense", label: "Dense" },
+              ] as const
+            ).map((opt) => {
+              const active = density === opt.value;
               return (
                 <button
-                  key={mode}
+                  key={opt.value}
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  onClick={() => handleDensityChange(mode)}
+                  onClick={() => handleDensityChange(opt.value)}
                   className={cn(
-                    "h-7 rounded-md text-[12px] font-medium capitalize transition-colors cursor-pointer",
+                    "h-8 px-2 rounded-md text-[13px] whitespace-nowrap transition-colors cursor-pointer",
                     active
-                      ? "bg-card text-foreground border border-border shadow-xs font-semibold"
-                      : "text-text-secondary hover:text-foreground border border-transparent"
+                      ? "bg-card text-foreground font-semibold"
+                      : "text-text-secondary hover:text-foreground font-medium"
                   )}
                 >
-                  {mode}
+                  {opt.label}
                 </button>
               );
             })}
@@ -857,8 +890,8 @@ function UserDropdown({
           className="gap-2 min-h-[36px]"
         >
           <Keyboard size={15} strokeWidth={1.65} />
-          <span>Keyboard Shortcuts</span>
-          <kbd className="ml-auto rounded border border-border bg-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+          <span>Keyboard shortcuts</span>
+          <kbd className="ml-auto rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[13px] text-text-muted">
             ?
           </kbd>
         </DropdownMenuItem>
@@ -867,7 +900,7 @@ function UserDropdown({
           <DropdownMenuItem asChild className="min-h-[36px]">
             <Link href="/settings" className="flex items-center gap-2">
               <Settings size={15} strokeWidth={1.65} />
-              Settings &amp; Preferences
+              Settings &amp; preferences
             </Link>
           </DropdownMenuItem>
         )}
@@ -880,7 +913,7 @@ function UserDropdown({
           className="gap-2 min-h-[36px]"
         >
           <LogOut size={15} strokeWidth={1.65} />
-          Sign Out
+          Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -912,12 +945,12 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
   }, []);
 
   return (
-    <header className="flex bg-background text-foreground border-b border-border h-[56px] px-3 sm:px-5 lg:px-6 items-center justify-between gap-2 sm:gap-3 sticky top-0 z-20 shrink-0 lg:rounded-t-2xl">
+    <header className="flex bg-background text-foreground border-b border-border h-[68px] px-3 sm:px-5 lg:px-6 items-center justify-between gap-2 sm:gap-3 sticky top-0 z-20 shrink-0">
       <div className="flex-1 min-w-0 flex items-center gap-2">
         <button
           type="button"
           onClick={openMobileSidebar}
-          className="lg:hidden size-10 -ml-1 flex items-center justify-center rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
+          className="lg:hidden size-11 -ml-1 flex items-center justify-center rounded-lg text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
           aria-label="Open navigation menu"
         >
           <Menu size={19} strokeWidth={1.8} />
@@ -958,7 +991,7 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
           )}
           <span
             data-heading="true"
-            className="font-bold text-foreground truncate"
+            className="font-semibold text-foreground truncate"
           >
             {meta.title}
           </span>
@@ -972,6 +1005,7 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
         <div className="lg:hidden">
           <MobileSearchTrigger />
         </div>
+        <HeaderThemeSwitch />
         <NotificationPopover initialNoticeCount={initialNoticeCount} />
         <UserDropdown onOpenShortcuts={() => setShortcutsOpen(true)} />
       </div>

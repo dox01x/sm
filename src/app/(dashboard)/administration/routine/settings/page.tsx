@@ -270,14 +270,14 @@ export default function RoutineSettingsPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-sm flex items-center gap-2">
-                            <Clock size={16} strokeWidth={1.5} className=" text-muted-foreground" />
+                            <Clock size={16} strokeWidth={1.5} className="text-muted-foreground" />
                             Period Configuration
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
-                                <Label htmlFor="routine-periods-per-day" className="text-xs">Periods Per Day</Label>
+                                <Label htmlFor="routine-periods-per-day" >Periods Per Day</Label>
                                 <Input
                                     id="routine-periods-per-day"
                                     name="periods_per_day"
@@ -289,7 +289,7 @@ export default function RoutineSettingsPage() {
                                 />
                             </div>
                             <div className="grid gap-1.5">
-                                <Label htmlFor="routine-default-period-duration" className="text-xs">Default Period Duration (minutes)</Label>
+                                <Label htmlFor="routine-default-period-duration" >Default Period Duration (minutes)</Label>
                                 <Input
                                     id="routine-default-period-duration"
                                     name="period_duration_minutes"
@@ -307,7 +307,7 @@ export default function RoutineSettingsPage() {
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                     {Array.from({ length: periodsPerDay }).map((_, i) => (
                                         <div key={i} className="grid gap-1">
-                                            <Label htmlFor={`routine-period-duration-${i + 1}`} className="text-xs text-text-muted uppercase">Period {i + 1}</Label>
+                                            <Label htmlFor={`routine-period-duration-${i + 1}`} className="text-text-muted">Period {i + 1}</Label>
                                             <Input
                                                 id={`routine-period-duration-${i + 1}`}
                                                 name={`period_duration_${i + 1}`}
@@ -325,7 +325,7 @@ export default function RoutineSettingsPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
-                                <Label htmlFor="routine-class-start-time" className="text-xs">Class Start Time</Label>
+                                <Label htmlFor="routine-class-start-time" >Class Start Time</Label>
                                 <Input
                                     id="routine-class-start-time"
                                     name="class_start_time"
@@ -335,7 +335,7 @@ export default function RoutineSettingsPage() {
                                 />
                             </div>
                             <div className="grid gap-1.5">
-                                <Label htmlFor="routine-break-after-period" className="text-xs">Break After Period</Label>
+                                <Label htmlFor="routine-break-after-period" >Break After Period</Label>
                                 <Input
                                     id="routine-break-after-period"
                                     name="break_after_period"
@@ -349,7 +349,7 @@ export default function RoutineSettingsPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
-                                <Label htmlFor="routine-break-duration" className="text-xs">Break Duration (minutes)</Label>
+                                <Label htmlFor="routine-break-duration" >Break Duration (minutes)</Label>
                                 <Input
                                     id="routine-break-duration"
                                     name="break_duration_minutes"
@@ -368,9 +368,9 @@ export default function RoutineSettingsPage() {
                 <Card className="lg:col-span-2">
                     <CardHeader>
                         <CardTitle className="text-sm flex items-center gap-2">
-                            <Gear size={16} strokeWidth={1.5} className=" text-muted-foreground" />
+                            <Gear size={16} strokeWidth={1.5} className="text-muted-foreground" />
                             Time Slots Preview
-                            <Badge variant="secondary" className="text-[10px] px-1.5">{periodsPerDay} periods</Badge>
+                            <Badge variant="secondary" className="text-[13px] px-1.5">{periodsPerDay} periods</Badge>
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -380,7 +380,7 @@ export default function RoutineSettingsPage() {
                                     key={i}
                                     className={`rounded-lg px-3 py-2 text-center border ${
                                         slot.isBreak
-                                            ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30"
+                                            ?"bg-[var(--warning-bg)] border-[var(--warning-border)]"
                                             : "bg-accent/50 border-border"
                                     }`}
                                 >

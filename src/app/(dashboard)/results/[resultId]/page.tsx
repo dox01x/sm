@@ -426,7 +426,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
   if (!student) {
     return (
       <div className="text-center py-16 space-y-4">
-        <h2 className="text-xl font-bold">Result Card Not Found</h2>
+        <h1 className="gw-display text-[26px] text-foreground">Result Card Not Found</h1>
         <Button asChild variant="outline">
           <Link href="/results">
             <ArrowLeft className="w-4 h-4 mr-2" /> Back to Results
@@ -574,11 +574,11 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
   return (
     <div className="space-y-6 w-full max-w-full min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border no-print">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Official Academic Transcript</h1>
+          <h1 className="gw-display text-[28px] sm:text-[34px] leading-[1.1] text-foreground">Official Academic Transcript</h1>
           {activeCohort && (
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <p className="text-[14px] text-text-muted mt-1.5">
               {activeCohort.examName} ({activeCohort.academicYear})
             </p>
           )}
@@ -586,7 +586,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         <div className="flex items-center gap-2 flex-wrap">
           {availableCohorts.length > 1 && (
             <Select value={effectiveCohortKey} onValueChange={setSelectedCohortKey}>
-              <SelectTrigger className="w-full sm:w-[230px] h-10 sm:h-9 text-xs bg-card">
+              <SelectTrigger className="w-full sm:w-[230px]">
                 <SelectValue placeholder="Select examination" />
               </SelectTrigger>
               <SelectContent>
@@ -610,10 +610,10 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       </div>
 
       {boardSummary && (
-        <div className="max-w-3xl mx-auto flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs no-print">
-          <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <div className="max-w-3xl mx-auto flex items-center gap-2.5 p-3 rounded-lg bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs no-print">
+          <GraduationCap className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
           <div>
-            <span className="font-bold">Board Standard Active (Dakhil):</span>{" "}
+            <span className="font-semibold">Board Standard Active (Dakhil):</span>{" "}
             <span>
               Paired subjects are evaluated jointly (Full 200 / Pass 66). Overall GPA and Grade reflect combined board courses.
             </span>
@@ -622,8 +622,8 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       )}
 
       <Card className="w-full max-w-3xl mx-auto min-w-0 overflow-hidden border border-border p-4 sm:p-8 bg-card">
-        <div className="text-center pb-5 sm:pb-6 border-b border-border/60">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-primary">Academic Transcript</h2>
+        <div className="text-center pb-5 sm:pb-6 border-b border-border">
+          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--link)]">Academic Transcript</h2>
           {activeCohort && (
             <p className="text-xs text-muted-foreground">
               {activeCohort.examName} • Session {activeCohort.academicYear}
@@ -649,7 +649,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         </div>
 
         {/* Mobile Subject Breakdown Cards */}
-        <div className="sm:hidden mt-4 border border-border/80 rounded-lg divide-y divide-border/60">
+        <div className="sm:hidden mt-4 border border-border rounded-lg divide-y divide-border/60">
           {computedSubjects.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
               No marks recorded for the selected examination.
@@ -661,17 +661,17 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
                   <div className="font-semibold text-foreground">
                     {s.subjectName}
                     {s.isOptional && (
-                      <span className="ml-1 text-[10px] font-normal text-muted-foreground">(Optional)</span>
+                      <span className="ml-1 text-[13px] font-normal text-muted-foreground">(Optional)</span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                    <span className={`font-bold ${!s.isPassed ? "text-[var(--danger-text)]" : "text-primary"}`}>{s.grade}</span>
+                    <span className={`font-semibold ${!s.isPassed ? "text-[var(--danger-text)]" : "text-primary"}`}>{s.grade}</span>
                     <span className="text-muted-foreground">GP {s.gradePoint.toFixed(2)}</span>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground tabular-nums">
                   <span>Full: {s.fullMarks > 0 ? s.fullMarks : "—"} • T: {s.theory ?? "—"} • M: {s.mcq ?? "—"} • P: {s.practical ?? "—"}</span>
-                  <span className="font-bold text-foreground">Total: {s.obtainedMarks}</span>
+                  <span className="font-semibold text-foreground">Total: {s.obtainedMarks}</span>
                 </div>
               </div>
             ))
@@ -679,9 +679,9 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         </div>
 
         {/* Desktop Subject Breakdown Table */}
-        <div className="hidden sm:block mt-4 w-full max-w-full overflow-x-auto border border-border/80 rounded-lg">
-          <table className="w-full text-xs text-left min-w-[540px]">
-            <thead className="bg-muted text-muted-foreground uppercase font-semibold">
+        <div className="hidden sm:block mt-4 w-full max-w-full overflow-x-auto border border-border rounded-xl">
+          <table className="w-full text-[13.5px] text-left min-w-[540px]">
+            <thead className="bg-surface-sunken/85 text-text-muted text-[13px] font-medium border-b border-border">
               <tr>
                 <th className="p-3">Subject</th>
                 <th className="p-3 text-center">Full Marks</th>
@@ -706,15 +706,15 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
                     <td className="p-3 font-medium">
                       {s.subjectName}
                       {s.isOptional && (
-                        <span className="ml-1 text-[10px] text-muted-foreground">(Optional)</span>
+                        <span className="ml-1 text-[13px] text-muted-foreground">(Optional)</span>
                       )}
                     </td>
                     <td className="p-3 text-center font-sans tabular-nums text-muted-foreground">{s.fullMarks > 0 ? s.fullMarks : "—"}</td>
                     <td className="p-3 text-center font-sans tabular-nums">{s.theory ?? "—"}</td>
                     <td className="p-3 text-center font-sans tabular-nums">{s.mcq ?? "—"}</td>
                     <td className="p-3 text-center font-sans tabular-nums">{s.practical ?? "—"}</td>
-                    <td className="p-3 text-center font-sans tabular-nums font-bold text-primary">{s.obtainedMarks}</td>
-                    <td className={`p-3 text-center font-bold ${!s.isPassed ? "text-[var(--danger-text)]" : ""}`}>{s.grade}</td>
+                    <td className="p-3 text-center font-sans tabular-nums font-semibold text-primary">{s.obtainedMarks}</td>
+                    <td className={`p-3 text-center font-semibold ${!s.isPassed ? "text-[var(--danger-text)]" : ""}`}>{s.grade}</td>
                     <td className="p-3 text-center font-sans tabular-nums font-semibold">{s.gradePoint.toFixed(2)}</td>
                   </tr>
                 ))

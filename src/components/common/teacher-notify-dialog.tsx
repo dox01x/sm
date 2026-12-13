@@ -92,7 +92,7 @@ export function TeacherNotifyDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl w-full p-0 gap-0 overflow-hidden border-border">
         <div className="flex flex-col max-h-[88vh]">
-          <DialogHeader className="p-5 pr-12 bg-muted/30 border-b border-border">
+          <DialogHeader className="p-5 pr-12 bg-surface-sunken border-b border-border">
             <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               {description}
@@ -102,7 +102,7 @@ export function TeacherNotifyDialog({
           <div className="p-5 space-y-4 overflow-y-auto flex-1">
             {/* Delivery Channel Choice */}
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-foreground uppercase tracking-wider">
+              <p className="text-xs font-semibold text-foreground">
                 Delivery Channel
               </p>
               <div
@@ -119,7 +119,7 @@ export function TeacherNotifyDialog({
                     "flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer",
                     channel === "sim_sms"
                       ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-                      : "border-border bg-card hover:bg-muted/40"
+                      : "border-border bg-card hover:bg-surface-hover"
                   )}
                 >
                   <div
@@ -127,7 +127,7 @@ export function TeacherNotifyDialog({
                       "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
                       channel === "sim_sms"
                         ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground"
+                        : "bg-surface-sunken text-muted-foreground"
                     )}
                   >
                     <Smartphone className="h-4 w-4" />
@@ -136,7 +136,7 @@ export function TeacherNotifyDialog({
                     <div className="text-xs font-semibold text-foreground">
                       Mobile SIM SMS
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-[13px] text-muted-foreground mt-0.5">
                       Open your device&apos;s SMS app with SIM to send directly.
                     </p>
                   </div>
@@ -150,16 +150,16 @@ export function TeacherNotifyDialog({
                   className={cn(
                     "flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer",
                     channel === "whatsapp"
-                      ? "border-emerald-600 bg-emerald-500/5 ring-1 ring-emerald-600/30"
-                      : "border-border bg-card hover:bg-muted/40"
+                      ?"border-[var(--success-border)] bg-[var(--success-bg)] ring-1 ring-[var(--success-border)]"
+                      : "border-border bg-card hover:bg-surface-hover"
                   )}
                 >
                   <div
                     className={cn(
                       "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
                       channel === "whatsapp"
-                        ? "bg-emerald-600 text-white"
-                        : "bg-muted text-muted-foreground"
+                        ?"bg-[var(--success)] text-primary-foreground"
+                        : "bg-surface-sunken text-muted-foreground"
                     )}
                   >
                     <MessageCircle className="h-4 w-4" />
@@ -168,7 +168,7 @@ export function TeacherNotifyDialog({
                     <div className="text-xs font-semibold text-foreground">
                       WhatsApp
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-[13px] text-muted-foreground mt-0.5">
                       Open WhatsApp chat with pre-filled duty message.
                     </p>
                   </div>
@@ -179,16 +179,16 @@ export function TeacherNotifyDialog({
             {/* Recipient List */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                <p className="text-xs font-semibold text-foreground">
                   Recipients ({recipients.length})
                 </p>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[13px] text-muted-foreground">
                   {sentIds.size} of {recipients.length} opened
                 </span>
               </div>
 
               {recipients.length === 0 ? (
-                <div className="text-center py-8 text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                <div className="text-center py-8 text-[13.5px] text-muted-foreground border border-border rounded-xl bg-card shadow-[var(--shadow-card)]">
                   No teachers selected to notify.
                 </div>
               ) : (
@@ -213,14 +213,14 @@ export function TeacherNotifyDialog({
                                 {recipient.teacherName}
                               </span>
                               {recipient.subtitle && (
-                                <Badge variant="secondary" className="text-[11px] font-medium">
+                                <Badge variant="secondary" className="text-[13px] font-medium">
                                   {recipient.subtitle}
                                 </Badge>
                               )}
                               {isSent && (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                                  className="text-[13px] border-[var(--success-border)] text-[var(--success-text)] bg-[var(--success-bg)]"
                                 >
                                   Opened
                                 </Badge>
@@ -246,10 +246,10 @@ export function TeacherNotifyDialog({
                               onClick={() =>
                                 void handleCopyMessage(recipient.id, recipient.message)
                               }
-                              className="h-8 px-2.5 text-xs gap-1.5"
+                              className="h-8 px-2.5 gap-1.5"
                             >
                               {isCopied ? (
-                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                <Check className="h-3.5 w-3.5 text-[var(--success-text)]" />
                               ) : (
                                 <Copy className="h-3.5 w-3.5" />
                               )}
@@ -261,9 +261,9 @@ export function TeacherNotifyDialog({
                                 asChild
                                 size="sm"
                                 className={cn(
-                                  "h-8 px-3 text-xs gap-1.5",
+                                  "gap-1.5",
                                   channel === "whatsapp" &&
-                                    "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    "bg-[var(--success)] hover:bg-[var(--success-hover)] text-primary-foreground"
                                 )}
                               >
                                 <a
@@ -291,7 +291,7 @@ export function TeacherNotifyDialog({
                                 type="button"
                                 size="sm"
                                 disabled
-                                className="h-8 px-3 text-xs gap-1.5"
+                                className="h-8 px-3 gap-1.5"
                               >
                                 {channel === "sim_sms" ? (
                                   <Smartphone className="h-3.5 w-3.5" />
@@ -306,7 +306,7 @@ export function TeacherNotifyDialog({
                           </div>
                         </div>
 
-                        <pre className="whitespace-pre-wrap break-words rounded-lg bg-muted/40 border border-border/70 p-2.5 text-[11px] leading-relaxed text-foreground/90 font-sans">
+                        <pre className="whitespace-pre-wrap break-words rounded-lg bg-surface-sunken p-2.5 text-[13px] leading-relaxed text-foreground/90 font-sans">
                           {recipient.message}
                         </pre>
                       </div>
@@ -317,7 +317,7 @@ export function TeacherNotifyDialog({
             </div>
           </div>
 
-          <DialogFooter className="p-4 px-5 bg-muted/30 border-t border-border flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+          <DialogFooter className="p-4 px-5 bg-surface-sunken border-t border-border flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="text-xs text-muted-foreground">
               {sentIds.size} of {recipients.length} teacher(s) notified
             </div>
@@ -329,7 +329,7 @@ export function TeacherNotifyDialog({
                   size="sm"
                   disabled={bulkGatewaySending}
                   onClick={() => void onSendBulkGateway()}
-                  className="h-9 px-3 text-xs gap-1.5"
+                  className="px-3 gap-1.5"
                 >
                   {bulkGatewaySending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -344,7 +344,7 @@ export function TeacherNotifyDialog({
                 variant="secondary"
                 size="sm"
                 onClick={() => onOpenChange(false)}
-                className="h-9 px-4 text-xs"
+                className="px-4"
               >
                 Close
               </Button>

@@ -526,64 +526,64 @@ export default function PaymentsPage() {
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="rounded-lg p-4 border-border bg-card">
+        <Card className="p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
               <CheckCircle2 size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">
                 Total Collected
               </p>
-              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
+              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
                 {formatTaka(stats.totalCollected)}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card">
+        <Card className="p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
               <Receipt size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">
                 Successful Receipts
               </p>
-              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
+              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
                 {stats.totalCompletedCount.toLocaleString()}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card">
+        <Card className="p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
               <Clock size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">
                 Pending Orders
               </p>
-              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
+              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
                 {stats.totalPendingCount.toLocaleString()}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg p-4 border-border bg-card">
+        <Card className="p-4 border-border bg-card">
           <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-muted text-foreground border border-border">
+            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
               <RotateCcw size={18} strokeWidth={1.8} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">
                 Voided
               </p>
-              <p className="kpi-value text-base sm:text-lg font-bold font-mono tabular-nums text-foreground mt-0.5">
+              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
                 {stats.totalVoidCount.toLocaleString()}
               </p>
             </div>
@@ -593,15 +593,15 @@ export default function PaymentsPage() {
 
       {/* Unsettled Orders Banner (if any) */}
       {unsettledOrders.length > 0 && (
-        <Card className="rounded-lg border-[var(--warning-border)] bg-warning-soft p-4">
+        <Card className="border-[var(--warning-border)] bg-warning-soft p-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-5 h-5 text-warning shrink-0" />
               <div>
-                <h4 className="font-semibold text-sm text-[var(--warning-text)]">
+                <h2 className="font-semibold text-[15px] text-[var(--warning-text)]">
                   {unsettledOrders.length} online payment orders are pending
                   verification
-                </h4>
+                </h2>
                 <p className="text-xs text-[var(--warning-text)]/80">
                   Run a reconciliation scan to resolve and finalize pending
                   payments with the gateway.
@@ -622,9 +622,9 @@ export default function PaymentsPage() {
       )}
 
       {/* Payment History Section */}
-      <Card className="rounded-lg border-border bg-card">
+      <Card className="border-border bg-card">
         <CardHeader className="p-5 pb-3 flex flex-row items-center justify-between gap-2">
-          <CardTitle className="text-base font-bold flex items-center gap-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
             <FileText className="w-4 h-4 text-primary" />
             Payment History &amp; Receipts
           </CardTitle>
@@ -705,11 +705,11 @@ export default function PaymentsPage() {
         <DialogContent className="w-[96vw] max-w-4xl sm:max-w-4xl max-h-[92vh] overflow-y-auto p-6 border-border bg-card">
           <DialogHeader>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-8">
-              <DialogTitle className="text-lg font-bold">
+              <DialogTitle className="text-lg font-semibold">
                 Payment Receipt Preview
               </DialogTitle>
               <div
-                className="inline-flex items-center rounded-md border border-border bg-muted/40 p-0.5 self-start sm:self-auto"
+                className="inline-flex items-center rounded-md bg-surface-sunken p-0.5 self-start sm:self-auto"
                 role="group"
                 aria-label="Receipt print format"
               >
@@ -720,7 +720,7 @@ export default function PaymentsPage() {
                     onClick={() => setReceiptFormat(opt.id)}
                     className={`px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
                       receiptFormat === opt.id
-                        ? "bg-card text-foreground shadow-xs border border-border font-semibold"
+                        ?"bg-card text-foreground border border-border font-semibold"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -732,7 +732,7 @@ export default function PaymentsPage() {
           </DialogHeader>
           {selectedReceipt && (
             <div className="space-y-4">
-              <div className="border border-border rounded-lg p-3 sm:p-4 bg-muted/40 overflow-x-auto">
+              <div className="rounded-lg p-3 sm:p-4 bg-surface-sunken overflow-x-auto">
                 <PrintReceipt data={selectedReceipt} format={receiptFormat} />
               </div>
               <DialogFooter className="flex gap-2 sm:justify-end">
@@ -758,7 +758,7 @@ export default function PaymentsPage() {
       <Credenza open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
         <CredenzaContent className="max-w-md border-border">
           <CredenzaHeader>
-            <CredenzaTitle className="text-lg font-bold text-destructive">
+            <CredenzaTitle className="text-lg font-semibold text-destructive">
               Void Payment Confirmation
             </CredenzaTitle>
             <CredenzaDescription className="text-sm text-muted-foreground">
@@ -769,7 +769,7 @@ export default function PaymentsPage() {
 
           <div className="space-y-4 my-2 px-4 sm:px-0">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">
+              <Label className="font-semibold">
                 Reason for Voiding *
               </Label>
               <Input
@@ -778,7 +778,7 @@ export default function PaymentsPage() {
                 onChange={(e) => setVoidReason(e.target.value)}
               />
             </div>
-            <p className="text-xs text-muted-foreground bg-muted/50 p-2.5 rounded-lg border">
+            <p className="text-xs text-muted-foreground bg-surface-sunken p-2.5 rounded-lg border">
               Warning: Voiding this payment will mark the receipt as void and
               automatically reverse the corresponding income entry.
             </p>

@@ -45,6 +45,8 @@ const PROTECTED_PREFIXES = [
 function isPublicNonStaffPath(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/admission" ||
+    pathname.startsWith("/admission/") ||
     pathname === "/notices" ||
     pathname.startsWith("/notices/") ||
     pathname === "/portal" ||

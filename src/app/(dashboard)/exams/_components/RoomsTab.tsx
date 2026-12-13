@@ -3,594 +3,963 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
+import {
+  DASH_CARD,
+  DASH_SECTION_TITLE,
+} from "@/components/dashboard/dashboard-chrome";
+import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Building2, Plus, Search, Trash2 as Trash, Pencil, Users, Hash } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Building2,
+  Plus,
+  Search,
+  Trash2,
+  Pencil,
+  DoorOpen,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
-    resolveColumnsForRows,
-    resolveRoomRows,
-    type DoorPosition,
+  resolveColumnsForRows,
+  resolveRoomRows,
+  type DoorPosition,
 } from "@/lib/exam-seat-utils";
 import {
-    fetchRoomsWithLayout,
-    isMissingLayoutColumnError,
-    writeCachedRoomLayout,
+  fetchRoomsWithLayout,
+  isMissingLayoutColumnError,
+  writeCachedRoomLayout,
 } from "@/lib/room-layout-storage";
 
 type Room = {
-    id: string;
-    name: string;
-    capacity: number;
-    tables_count: number;
-    seats_per_table: number;
-    columns_count: number;
-    rows_count: number;
-    door_position: DoorPosition;
-    order_index: number;
+  id: string;
+  name: string;
+  capacity: number;
+  tables_count: number;
+  seats_per_table: number;
+  columns_count: number;
+  rows_count: number;
+  door_position: DoorPosition;
+  order_index: number;
+};
+
+const DOOR_LABELS: Record<DoorPosition, string> = {
+  front_left: "Front left",
+  front_right: "Front right",
+  back_left: "Back left",
+  back_right: "Back right",
 };
 
 export function RoomsTab() {
-    const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => createClient(), []);
 
-    const [rooms, setRooms] = useState<Room[]>([]);
-    const [loading, setLoading] = useState(true);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [loading, setLoading] = useState(true);
 
-    const [roomDialogOpen, setRoomDialogOpen] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
-    const [searchQuery, setSearchQuery] = useState("");
-    const debouncedSearch = useDebounce(searchQuery, 300);
+  const [roomDialogOpen, setRoomDialogOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
-    const [roomForm, setRoomForm] = useState({
-        id: "",
-        name: "",
-        capacity: 40,
-        tables_count: 20,
-        seats_per_table: 2,
-        columns_count: 3,
-        rows_count: 7,
-        door_position: "front_left" as DoorPosition,
-        order_index: 0,
-    });
-    const [formError, setFormError] = useState("");
+  const [roomForm, setRoomForm] = useState({
+    id: "",
+    name: "",
+    capacity: 40,
+    tables_count: 20,
+    seats_per_table: 2,
+    columns_count: 3,
+    rows_count: 7,
+    door_position: "front_left" as DoorPosition,
+    order_index: 0,
+  });
+  const [rowsDraft, setRowsDraft] = useState("7");
+  const [colsDraft, setColsDraft] = useState("3");
+  const [formError, setFormError] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
-    const [confirmDeleteState, setConfirmDeleteState] = useState<{
-        open: boolean;
-        room: Room | null;
-    }>({ open: false, room: null });
+  const [confirmDeleteState, setConfirmDeleteState] = useState<{
+    open: boolean;
+    room: Room | null;
+  }>({ open: false, room: null });
 
-    const loadData = useCallback(async () => {
-        try {
-            const loadedRooms = await fetchRoomsWithLayout(supabase);
-            setRooms(loadedRooms);
-        } catch {
-            toast.error("Failed to load rooms");
-        } finally {
-            setLoading(false);
-        }
-    }, [supabase]);
-
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
-    const filteredRooms = useMemo(() => {
-        const q = debouncedSearch.trim().toLowerCase();
-        if (!q) return rooms;
-        return rooms.filter((r) => r.name.toLowerCase().includes(q));
-    }, [rooms, debouncedSearch]);
-
-    const metrics = useMemo(() => {
-        const totalCapacity = rooms.reduce(
-            (acc, r) => acc + (r.tables_count * r.seats_per_table > 0 ? r.tables_count * r.seats_per_table : r.capacity),
-            0
-        );
-        const totalTables = rooms.reduce((acc, r) => acc + (r.tables_count || 0), 0);
-        return {
-            totalRooms: rooms.length,
-            totalCapacity,
-            totalTables,
-        };
-    }, [rooms]);
-
-    const validateForm = () => {
-        if (!roomForm.name.trim()) {
-            setFormError("Room name is required");
-            return false;
-        }
-        if (roomForm.tables_count < 0) {
-            setFormError("Number of tables cannot be negative");
-            return false;
-        }
-        if (roomForm.seats_per_table < 1) {
-            setFormError("Seats per table must be at least 1");
-            return false;
-        }
-        setFormError("");
-        return true;
-    };
-
-    const handleSaveRoom = async () => {
-        if (!validateForm()) return;
-        setSubmitting(true);
-        try {
-            const calculatedCap =
-                roomForm.tables_count > 0
-                    ? roomForm.tables_count * roomForm.seats_per_table
-                    : roomForm.capacity;
-
-            const basePayload = {
-                name: roomForm.name.trim(),
-                capacity: calculatedCap,
-                tables_count: roomForm.tables_count,
-                seats_per_table: roomForm.seats_per_table,
-                order_index: roomForm.order_index,
-            };
-            const fullPayload = {
-                ...basePayload,
-                columns_count: roomForm.columns_count,
-                door_position: roomForm.door_position,
-            };
-
-            if (roomForm.id) {
-                const { error } = await supabase.from("rooms").update(fullPayload).eq("id", roomForm.id);
-                if (error) {
-                    if (!isMissingLayoutColumnError(error)) throw error;
-                    const { error: fallbackErr } = await supabase
-                        .from("rooms")
-                        .update(basePayload)
-                        .eq("id", roomForm.id);
-                    if (fallbackErr) throw fallbackErr;
-                }
-                writeCachedRoomLayout(roomForm.id, {
-                    columns_count: roomForm.columns_count,
-                    rows_count: roomForm.rows_count,
-                    door_position: roomForm.door_position,
-                });
-                toast.success("Room updated successfully");
-            } else {
-                const { data: inserted, error } = await supabase
-                    .from("rooms")
-                    .insert(fullPayload)
-                    .select("id")
-                    .single();
-                if (error) {
-                    if (!isMissingLayoutColumnError(error)) throw error;
-                    const { data: fbInserted, error: fallbackErr } = await supabase
-                        .from("rooms")
-                        .insert(basePayload)
-                        .select("id")
-                        .single();
-                    if (fallbackErr) throw fallbackErr;
-                    if (fbInserted?.id) {
-                        writeCachedRoomLayout(fbInserted.id, {
-                            columns_count: roomForm.columns_count,
-                            rows_count: roomForm.rows_count,
-                            door_position: roomForm.door_position,
-                        });
-                    }
-                } else if (inserted?.id) {
-                    writeCachedRoomLayout(inserted.id, {
-                        columns_count: roomForm.columns_count,
-                        rows_count: roomForm.rows_count,
-                        door_position: roomForm.door_position,
-                    });
-                }
-                toast.success("Room added successfully");
-            }
-            setRoomDialogOpen(false);
-            loadData();
-        } catch (err: unknown) {
-            toast.error(err instanceof Error ? err.message : "Failed to save room");
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleDeleteRoom = async () => {
-        const room = confirmDeleteState.room;
-        if (!room) return;
-
-        try {
-            const { error } = await supabase.from("rooms").delete().eq("id", room.id);
-            if (error) throw error;
-            toast.success(`Room "${room.name}" deleted`);
-            setConfirmDeleteState({ open: false, room: null });
-            loadData();
-        } catch (err: unknown) {
-            toast.error(err instanceof Error ? err.message : "Failed to delete room");
-        }
-    };
-
-    if (loading) {
-        return (
-            <div className="space-y-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-64 rounded-lg" />
-            </div>
-        );
+  const loadData = useCallback(async () => {
+    try {
+      const loadedRooms = await fetchRoomsWithLayout(supabase);
+      setRooms(loadedRooms);
+    } catch {
+      toast.error("Failed to load rooms");
+    } finally {
+      setLoading(false);
     }
+  }, [supabase]);
 
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const filteredRooms = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    if (!q) return rooms;
+    return rooms.filter((r) => r.name.toLowerCase().includes(q));
+  }, [rooms, debouncedSearch]);
+
+  const metrics = useMemo(() => {
+    const totalCapacity = rooms.reduce(
+      (acc, r) =>
+        acc +
+        (r.tables_count * r.seats_per_table > 0
+          ? r.tables_count * r.seats_per_table
+          : r.capacity),
+      0
+    );
+    const totalTables = rooms.reduce(
+      (acc, r) => acc + (r.tables_count || 0),
+      0
+    );
+    return {
+      totalRooms: rooms.length,
+      totalCapacity,
+      totalTables,
+    };
+  }, [rooms]);
+
+  const kpiItems: ExamKpiItem[] = useMemo(
+    () => [
+      {
+        id: "rooms-count",
+        label: "Configured rooms",
+        value: metrics.totalRooms.toLocaleString(),
+        primaryFact: "Classrooms & examination halls",
+      },
+      {
+        id: "rooms-capacity",
+        label: "Total seating capacity",
+        value: metrics.totalCapacity.toLocaleString(),
+        badge:
+          metrics.totalCapacity > 0
+            ? { text: "Ready", tone: "accent" }
+            : { text: "Unconfigured", tone: "neutral" },
+        primaryFact: "Examinee seats across all rooms",
+      },
+      {
+        id: "rooms-benches",
+        label: "Total benches",
+        value: metrics.totalTables.toLocaleString(),
+        primaryFact: "Benches & desks configured",
+      },
+    ],
+    [metrics]
+  );
+
+  const openAddRoom = () => {
+    setRoomForm({
+      id: "",
+      name: "",
+      capacity: 40,
+      tables_count: 20,
+      seats_per_table: 2,
+      columns_count: 3,
+      rows_count: 7,
+      door_position: "front_left",
+      order_index: rooms.length + 1,
+    });
+    setRowsDraft("7");
+    setColsDraft("3");
+    setFormError("");
+    setRoomDialogOpen(true);
+  };
+
+  const openEditRoom = (room: Room) => {
+    const computedCap =
+      room.tables_count > 0
+        ? room.tables_count * (room.seats_per_table || 2)
+        : room.capacity;
+    const resolvedCols = room.columns_count ?? 3;
+    const resolvedRows =
+      room.rows_count ?? resolveRoomRows(room.tables_count ?? 20, resolvedCols);
+    setRoomForm({
+      id: room.id,
+      name: room.name,
+      capacity: computedCap,
+      tables_count: room.tables_count ?? 20,
+      seats_per_table: room.seats_per_table ?? 2,
+      columns_count: resolvedCols,
+      rows_count: resolvedRows,
+      door_position: room.door_position ?? "front_left",
+      order_index: room.order_index ?? 1,
+    });
+    setRowsDraft(String(resolvedRows));
+    setColsDraft(String(resolvedCols));
+    setFormError("");
+    setRoomDialogOpen(true);
+  };
+
+  const validateForm = () => {
+    if (!roomForm.name.trim()) {
+      setFormError("Room name is required.");
+      return false;
+    }
+    if (roomForm.tables_count < 0) {
+      setFormError("Number of tables cannot be negative.");
+      return false;
+    }
+    if (roomForm.seats_per_table < 1) {
+      setFormError("Seats per table must be at least 1.");
+      return false;
+    }
+    if (roomForm.tables_count === 0 && roomForm.capacity < 0) {
+      setFormError("Room capacity cannot be negative.");
+      return false;
+    }
+    setFormError("");
+    return true;
+  };
+
+  const handleSaveRoom = async () => {
+    if (!validateForm()) return;
+    setSubmitting(true);
+    try {
+      const calculatedCap =
+        roomForm.tables_count > 0
+          ? roomForm.tables_count * roomForm.seats_per_table
+          : roomForm.capacity;
+
+      const basePayload = {
+        name: roomForm.name.trim(),
+        capacity: calculatedCap,
+        tables_count: roomForm.tables_count,
+        seats_per_table: roomForm.seats_per_table,
+        order_index: roomForm.order_index,
+      };
+      const fullPayload = {
+        ...basePayload,
+        columns_count: roomForm.columns_count,
+        door_position: roomForm.door_position,
+      };
+
+      if (roomForm.id) {
+        const { error } = await supabase
+          .from("rooms")
+          .update(fullPayload)
+          .eq("id", roomForm.id);
+        if (error) {
+          if (!isMissingLayoutColumnError(error)) throw error;
+          const { error: fallbackErr } = await supabase
+            .from("rooms")
+            .update(basePayload)
+            .eq("id", roomForm.id);
+          if (fallbackErr) throw fallbackErr;
+        }
+        writeCachedRoomLayout(roomForm.id, {
+          columns_count: roomForm.columns_count,
+          rows_count: roomForm.rows_count,
+          door_position: roomForm.door_position,
+        });
+        toast.success("Room updated");
+      } else {
+        const { data: inserted, error } = await supabase
+          .from("rooms")
+          .insert(fullPayload)
+          .select("id")
+          .single();
+        if (error) {
+          if (!isMissingLayoutColumnError(error)) throw error;
+          const { data: fbInserted, error: fallbackErr } = await supabase
+            .from("rooms")
+            .insert(basePayload)
+            .select("id")
+            .single();
+          if (fallbackErr) throw fallbackErr;
+          if (fbInserted?.id) {
+            writeCachedRoomLayout(fbInserted.id, {
+              columns_count: roomForm.columns_count,
+              rows_count: roomForm.rows_count,
+              door_position: roomForm.door_position,
+            });
+          }
+        } else if (inserted?.id) {
+          writeCachedRoomLayout(inserted.id, {
+            columns_count: roomForm.columns_count,
+            rows_count: roomForm.rows_count,
+            door_position: roomForm.door_position,
+          });
+        }
+        toast.success("Room added");
+      }
+      setRoomDialogOpen(false);
+      void loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to save room");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteRoom = async () => {
+    const room = confirmDeleteState.room;
+    if (!room || deleting) return;
+
+    setDeleting(true);
+    try {
+      const { error } = await supabase.from("rooms").delete().eq("id", room.id);
+      if (error) throw error;
+      toast.success(`Room "${room.name}" deleted`);
+      setConfirmDeleteState({ open: false, room: null });
+      void loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete room");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (loading) {
     return (
-        <div className="space-y-6 w-full max-w-full min-w-0">
-            {/* Top Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-lg border border-border">
-                <div className="relative w-full sm:w-64">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input type="search" placeholder="Search rooms..." className="pl-9 h-10 sm:h-9 text-xs bg-muted/40 border-border/80" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
- />
-                </div>
+      <div className="space-y-5">
+        <Skeleton className="h-32 w-full rounded-2xl" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
+      </div>
+    );
+  }
 
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end sm:self-center">
-                    <Button className="bg-primary text-primary-foreground font-medium text-xs rounded-md hover:bg-primary/90 h-10 sm:h-9 w-full sm:w-auto px-4 shadow-none gap-1.5" onClick={() => {
- setRoomForm({
- id: "",
- name: "",
- capacity: 40,
- tables_count: 20,
- seats_per_table: 2,
- columns_count: 3,
- rows_count: 7,
- door_position: "front_left",
- order_index: rooms.length + 1,
- });
- setFormError("");
- setRoomDialogOpen(true);
- }}
- >
-                        <Plus size={15} /> Add Room
-                    </Button>
-                </div>
+  // Mini floor preview metrics capped cleanly so large halls remain legible
+  const previewCols = Math.max(1, Math.min(8, roomForm.columns_count || 3));
+  const previewRows = Math.max(1, Math.min(8, roomForm.rows_count || 1));
+  const totalPreviewBenches = Math.max(0, roomForm.tables_count || 0);
+
+  return (
+    <div className="space-y-5 w-full max-w-full min-w-0">
+      <ExamKpiStrip items={kpiItems} ariaLabel="Examination room metrics" />
+
+      {rooms.length === 0 ? (
+        <EmptyState
+          icon={Building2}
+          title="No rooms configured"
+          description="Add classrooms and examination halls with bench counts and floor layout to build seat plans."
+          action={{
+            label: "Add first room",
+            icon: Plus,
+            variant: "default",
+            onClick: openAddRoom,
+          }}
+        />
+      ) : (
+        <section
+          aria-label="Exam halls and classrooms"
+          className={cn(DASH_CARD, "overflow-hidden")}
+        >
+          <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className={DASH_SECTION_TITLE}>Exam halls &amp; classrooms</h2>
+              <Badge variant="neutral" className="tabular-nums">
+                {filteredRooms.length}{" "}
+                {filteredRooms.length === 1 ? "room" : "rooms"}
+              </Badge>
             </div>
 
-            {/* Metrics */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <Card className="bg-card rounded-lg border-border shadow-none">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div className="space-y-0.5">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Configured Rooms</p>
-                            <p className="kpi-value text-xl font-bold text-foreground">{metrics.totalRooms}</p>
-                            <p className="text-[11px] text-muted-foreground font-medium">Classrooms &amp; Halls</p>
-                        </div>
-                        <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center">
-                            <Building2 size={18} />
-                        </div>
-                    </CardContent>
-                </Card>
+            <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-60">
+                <Search
+                  className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                  strokeWidth={1.75}
+                />
+                <Input
+                  type="search"
+                  aria-label="Search rooms"
+                  placeholder="Search rooms..."
+                  className="pl-9 h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
 
-                <Card className="bg-card rounded-lg border-border shadow-none">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div className="space-y-0.5">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Seating Capacity</p>
-                            <p className="kpi-value text-xl font-bold text-foreground">{metrics.totalCapacity}</p>
-                            <p className="text-[11px] text-muted-foreground font-medium">Examinees capacity</p>
-                        </div>
-                        <div className="h-10 w-10 rounded-md bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] flex items-center justify-center">
-                            <Users size={18} />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-card rounded-lg border-border shadow-none col-span-2 md:col-span-1">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div className="space-y-0.5">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Tables</p>
-                            <p className="kpi-value text-xl font-bold text-foreground">{metrics.totalTables}</p>
-                            <p className="text-[11px] text-muted-foreground font-medium">Benches &amp; Desks</p>
-                        </div>
-                        <div className="h-10 w-10 rounded-md bg-[var(--info-bg)] text-[var(--info-text)] border border-[var(--info-border)] flex items-center justify-center">
-                            <Hash size={18} />
-                        </div>
-                    </CardContent>
-                </Card>
+              <Button
+                type="button"
+                size="sm"
+                onClick={openAddRoom}
+                className="h-10 px-4 rounded-lg gap-1.5 font-semibold shrink-0"
+              >
+                <Plus className="size-4" strokeWidth={1.75} />
+                <span>Add room</span>
+              </Button>
             </div>
+          </div>
 
-            {filteredRooms.length === 0 ? (
-                <Card className="border-dashed border-2 border-border bg-transparent shadow-none rounded-lg">
-                    <CardContent className="flex flex-col items-center justify-center py-16 text-center space-y-3">
-                        <Building2 size={40} strokeWidth={1.2} className="text-muted-foreground/40" />
-                        <h3 className="font-semibold text-lg text-foreground">No Rooms Configured</h3>
-                        <p className="text-xs text-muted-foreground max-w-sm">
-                            Click &quot;Add Room&quot; to configure classrooms and examination halls with seating tables.
-                        </p>
-                    </CardContent>
-                </Card>
-            ) : (
-                <Card className="rounded-lg shadow-none border-border bg-card overflow-hidden">
-                    <CardHeader className="py-3 px-4 bg-muted/20 border-b border-border flex flex-row items-center justify-between">
-                        <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                            <Building2 size={14} className="text-primary" /> Exam Halls &amp; Classrooms
-                        </CardTitle>
-                        <Badge variant="secondary" className="text-[10px] font-bold">
-                            {filteredRooms.length} Rooms
+          {filteredRooms.length === 0 ? (
+            <div className="py-12 px-5 text-center space-y-2">
+              <p className="text-[14px] text-text-muted">
+                No rooms match &quot;{searchQuery}&quot;.
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSearchQuery("")}
+              >
+                Clear search
+              </Button>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block w-full max-w-full overflow-x-auto thin-scrollbar">
+                <Table variant="plain">
+                  <TableHeader>
+                    <TableRow className="border-b border-border-strong hover:bg-transparent">
+                      <TableHead className="w-12 text-center">#</TableHead>
+                      <TableHead>Room name</TableHead>
+                      <TableHead className="text-center">Benches</TableHead>
+                      <TableHead className="text-center">
+                        Seats / bench
+                      </TableHead>
+                      <TableHead className="text-center">Grid layout</TableHead>
+                      <TableHead className="text-center">Door</TableHead>
+                      <TableHead className="text-center">Capacity</TableHead>
+                      <TableHead className="text-center">Order</TableHead>
+                      <TableHead className="text-right w-24">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredRooms.map((room, idx) => {
+                      const seatCap =
+                        room.tables_count > 0
+                          ? room.tables_count * room.seats_per_table
+                          : room.capacity;
+                      return (
+                        <TableRow
+                          key={room.id}
+                          className="hover:bg-surface-hover transition-colors"
+                        >
+                          <TableCell className="text-center tabular-nums text-[13px] text-text-muted">
+                            {idx + 1}
+                          </TableCell>
+                          <TableCell className="font-semibold text-foreground text-[14px]">
+                            {room.name}
+                          </TableCell>
+                          <TableCell className="text-center tabular-nums text-[13.5px] text-foreground">
+                            {room.tables_count ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-center tabular-nums text-[13.5px] text-foreground">
+                            {room.seats_per_table ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-center tabular-nums text-[13px] text-text-muted">
+                            {room.tables_count > 0
+                              ? `${room.rows_count} rows × ${room.columns_count} cols`
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="text-center text-[13px] text-text-secondary">
+                            {DOOR_LABELS[room.door_position] || "Front left"}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="default" className="tabular-nums">
+                              {seatCap} seats
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center tabular-nums text-[13px] text-text-muted">
+                            {room.order_index ?? idx + 1}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className="size-9 text-text-secondary hover:text-foreground"
+                                onClick={() => openEditRoom(room)}
+                                aria-label={`Edit ${room.name}`}
+                                title="Edit room"
+                              >
+                                <Pencil className="size-3.5" strokeWidth={1.75} />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() =>
+                                  setConfirmDeleteState({ open: true, room })
+                                }
+                                aria-label={`Delete ${room.name}`}
+                                title="Delete room"
+                              >
+                                <Trash2 className="size-3.5" strokeWidth={1.75} />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Hairline List */}
+              <div className="md:hidden divide-y divide-border">
+                {filteredRooms.map((room, idx) => {
+                  const seatCap =
+                    room.tables_count > 0
+                      ? room.tables_count * room.seats_per_table
+                      : room.capacity;
+                  return (
+                    <div key={room.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[13px] text-text-muted tabular-nums">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-[15px] font-semibold text-foreground truncate">
+                              {room.name}
+                            </span>
+                          </div>
+                          <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
+                            {room.tables_count > 0
+                              ? `${room.tables_count} benches × ${room.seats_per_table} seats · ${room.rows_count}×${room.columns_count} grid`
+                              : "Manual capacity"}
+                          </p>
+                        </div>
+                        <Badge variant="default" className="tabular-nums shrink-0">
+                          {seatCap} seats
                         </Badge>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        <div className="w-full max-w-full overflow-x-auto">
-                            <Table variant="plain">
-                                <TableHeader>
-                                    <TableRow className="bg-muted/30 hover:bg-muted/30">
-                                        <TableHead className=" w-12 text-center">#</TableHead>
-                                        <TableHead>Room Name</TableHead>
-                                        <TableHead className=" text-center">Benches</TableHead>
-                                        <TableHead className=" text-center">Seats / Table</TableHead>
-                                        <TableHead className=" text-center">Layout</TableHead>
-                                        <TableHead className=" text-center">Total Capacity</TableHead>
-                                        <TableHead className=" text-center">Sort Order</TableHead>
-                                        <TableHead className=" text-right w-24">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {filteredRooms.map((room, idx) => (
-                                        <TableRow key={room.id} className="hover:bg-muted/20">
-                                            <TableCell className="text-center font-sans tabular-nums text-xs text-muted-foreground">
-                                                {idx + 1}
-                                            </TableCell>
-                                            <TableCell className="font-semibold text-foreground text-xs">
-                                                {room.name}
-                                            </TableCell>
-                                            <TableCell className="text-center font-sans tabular-nums text-xs text-foreground">
-                                                {room.tables_count ?? "—"}
-                                            </TableCell>
-                                            <TableCell className="text-center font-sans tabular-nums text-xs text-foreground">
-                                                {room.seats_per_table ?? "—"}
-                                            </TableCell>
-                                            <TableCell className="text-center font-sans tabular-nums text-xs text-muted-foreground">
-                                                {room.tables_count > 0
-                                                    ? `${room.rows_count} Rows × ${room.columns_count} Cols`
-                                                    : "—"}
-                                            </TableCell>
-                                            <TableCell className="text-center">
-                                                <Badge variant="outline" className="font-sans tabular-nums text-xs font-bold border-primary/30 text-primary">
-                                                    {(room.tables_count > 0 ? room.tables_count * room.seats_per_table : room.capacity)} seats
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="text-center font-sans tabular-nums text-xs text-muted-foreground">
-                                                {room.order_index ?? idx + 1}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex items-center justify-end gap-1">
-                                                    <Button variant="ghost" size="sm" className="h-10 w-10 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-foreground" onClick={() => {
- const computedCap = room.tables_count > 0
- ? room.tables_count * (room.seats_per_table || 2)
- : room.capacity;
- setRoomForm({
- id: room.id,
- name: room.name,
- capacity: computedCap,
- tables_count: room.tables_count ?? 20,
- seats_per_table: room.seats_per_table ?? 2,
- columns_count: room.columns_count ?? 3,
- rows_count: room.rows_count ?? resolveRoomRows(room.tables_count ?? 20, room.columns_count ?? 3),
- door_position: room.door_position ?? "front_left",
- order_index: room.order_index ?? 1,
- });
- setFormError("");
- setRoomDialogOpen(true);
- }}
- >
-                                                        <Pencil size={13} />
-                                                    </Button>
-                                                    <Button variant="ghost" size="sm" className="h-10 w-10 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDeleteState({ open: true, room })}
- >
-                                                        <Trash size={13} />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[13px] text-text-secondary">
+                          Door: {DOOR_LABELS[room.door_position] || "Front left"}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-9 px-2.5 text-text-secondary"
+                            onClick={() => openEditRoom(room)}
+                          >
+                            <Pencil className="size-3.5 mr-1" /> Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-9 px-2.5 text-destructive hover:bg-destructive/10"
+                            onClick={() =>
+                              setConfirmDeleteState({ open: true, room })
+                            }
+                          >
+                            <Trash2 className="size-3.5 mr-1" /> Delete
+                          </Button>
                         </div>
-                    </CardContent>
-                </Card>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* Dialog: Add / Edit Room */}
+      <Dialog open={roomDialogOpen} onOpenChange={setRoomDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-[17px] font-semibold flex items-center gap-2">
+              <Building2 className="size-4 text-primary" strokeWidth={1.75} />
+              <span>{roomForm.id ? "Edit room" : "Add room"}</span>
+            </DialogTitle>
+            <DialogDescription className="text-[13.5px]">
+              Define room name, bench count, seat capacity, and floor grid.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveRoom();
+            }}
+            className="space-y-4 py-2"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="room-name-input" className="font-semibold">
+                Room name *
+              </Label>
+              <Input
+                id="room-name-input"
+                value={roomForm.name}
+                onChange={(e) => {
+                  setRoomForm((p) => ({ ...p, name: e.target.value }));
+                  if (formError) setFormError("");
+                }}
+                placeholder="e.g. Room 101, Main Auditorium, Hall A"
+                className="h-11 rounded-lg border-border-strong bg-background text-base md:text-sm font-medium"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="room-tables-input" className="font-semibold">
+                  Number of benches
+                </Label>
+                <Input
+                  id="room-tables-input"
+                  type="number"
+                  min="0"
+                  value={roomForm.tables_count}
+                  onChange={(e) => {
+                    const nextTables = parseInt(e.target.value, 10) || 0;
+                    setRoomForm((p) => ({
+                      ...p,
+                      tables_count: nextTables,
+                      rows_count: resolveRoomRows(
+                        Math.max(1, nextTables),
+                        p.columns_count
+                      ),
+                    }));
+                  }}
+                  placeholder="20"
+                  className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm font-medium"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="room-seats-input" className="font-semibold">
+                  Seats per bench
+                </Label>
+                <Input
+                  id="room-seats-input"
+                  type="number"
+                  min="1"
+                  value={roomForm.seats_per_table}
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    setRoomForm((p) => ({
+                      ...p,
+                      seats_per_table: Number.isFinite(parsed)
+                        ? Math.max(1, parsed)
+                        : 1,
+                    }));
+                  }}
+                  placeholder="2"
+                  className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm font-medium"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="room-capacity-input" className="font-semibold">
+                  Total capacity
+                </Label>
+                <Input
+                  id="room-capacity-input"
+                  type="number"
+                  min="0"
+                  value={
+                    roomForm.tables_count > 0
+                      ? roomForm.tables_count * roomForm.seats_per_table
+                      : roomForm.capacity
+                  }
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    setRoomForm((p) => ({
+                      ...p,
+                      capacity: Number.isFinite(parsed)
+                        ? Math.max(0, parsed)
+                        : 0,
+                    }));
+                  }}
+                  disabled={roomForm.tables_count > 0}
+                  className={cn(
+                    "h-11 rounded-lg border-border-strong tabular-nums text-base md:text-sm font-medium",
+                    roomForm.tables_count > 0
+                      ? "bg-surface-sunken text-text-secondary font-semibold"
+                      : "bg-background"
+                  )}
+                />
+                {roomForm.tables_count > 0 && (
+                  <span className="text-[13px] text-text-muted tabular-nums">
+                    Calculated: {roomForm.tables_count} ×{" "}
+                    {roomForm.seats_per_table}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="room-order-input" className="font-semibold">
+                  Sort order
+                </Label>
+                <Input
+                  id="room-order-input"
+                  type="number"
+                  value={roomForm.order_index}
+                  onChange={(e) =>
+                    setRoomForm((p) => ({
+                      ...p,
+                      order_index: parseInt(e.target.value, 10) || 0,
+                    }))
+                  }
+                  placeholder="1"
+                  className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm font-medium"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="room-rows-input" className="font-semibold">
+                  Rows
+                </Label>
+                <Input
+                  id="room-rows-input"
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={rowsDraft}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setRowsDraft(raw);
+                    const parsed = parseInt(raw, 10);
+                    if (!Number.isFinite(parsed) || parsed < 1) return;
+                    const clampedRows = Math.min(50, parsed);
+                    const effectiveTables = Math.max(
+                      1,
+                      roomForm.tables_count || 1
+                    );
+                    const nextCols =
+                      clampedRows * roomForm.columns_count < effectiveTables
+                        ? resolveColumnsForRows(
+                          effectiveTables,
+                          clampedRows,
+                          12
+                        )
+                        : roomForm.columns_count;
+                    setColsDraft(String(nextCols));
+                    setRoomForm((p) => ({
+                      ...p,
+                      rows_count: clampedRows,
+                      columns_count: nextCols,
+                    }));
+                  }}
+                  onBlur={() => setRowsDraft(String(roomForm.rows_count))}
+                  className="h-11 rounded-lg border-border-strong bg-background font-medium tabular-nums text-base md:text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="room-cols-input" className="font-semibold">
+                  Columns
+                </Label>
+                <Input
+                  id="room-cols-input"
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={colsDraft}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setColsDraft(raw);
+                    const parsed = parseInt(raw, 10);
+                    if (!Number.isFinite(parsed) || parsed < 1) return;
+                    const clampedCols = Math.min(12, parsed);
+                    const effectiveTables = Math.max(
+                      1,
+                      roomForm.tables_count || 1
+                    );
+                    const nextRows = resolveRoomRows(
+                      effectiveTables,
+                      clampedCols
+                    );
+                    setRowsDraft(String(nextRows));
+                    setRoomForm((p) => ({
+                      ...p,
+                      columns_count: clampedCols,
+                      rows_count: nextRows,
+                    }));
+                  }}
+                  onBlur={() => setColsDraft(String(roomForm.columns_count))}
+                  className="h-11 rounded-lg border-border-strong bg-background font-medium tabular-nums text-base md:text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="room-door-select" className="font-semibold">
+                  Entrance door
+                </Label>
+                <Select
+                  value={roomForm.door_position}
+                  onValueChange={(v) =>
+                    setRoomForm((p) => ({
+                      ...p,
+                      door_position: v as DoorPosition,
+                    }))
+                  }
+                >
+                  <SelectTrigger
+                    id="room-door-select"
+                    className="h-11 rounded-lg border-border-strong bg-card font-medium"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="front_left">Front left</SelectItem>
+                    <SelectItem value="front_right">Front right</SelectItem>
+                    <SelectItem value="back_left">Back left</SelectItem>
+                    <SelectItem value="back_right">Back right</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Live Mini Floor Schematic */}
+            <div className="rounded-xl border border-border bg-background p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-[12.5px] text-text-muted tabular-nums">
+                <span className="font-semibold text-text-secondary">
+                  Floor layout preview
+                </span>
+                <span>
+                  {totalPreviewBenches > 0
+                    ? `${roomForm.rows_count} rows × ${roomForm.columns_count} cols · ${DOOR_LABELS[roomForm.door_position]} door`
+                    : `${DOOR_LABELS[roomForm.door_position]} door`}
+                </span>
+              </div>
+
+              {totalPreviewBenches === 0 ? (
+                <p className="text-[13px] text-text-muted py-2">
+                  Manual capacity (no bench grid). Set benches above 0 to
+                  preview seating rows.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {(roomForm.door_position === "front_left" ||
+                    roomForm.door_position === "front_right") && (
+                      <div
+                        className={cn(
+                          "flex items-center text-[11.5px] font-medium text-primary",
+                          roomForm.door_position === "front_right"
+                            ? "justify-end"
+                            : "justify-start"
+                        )}
+                      >
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--primary-tint)] px-2 py-0.5 text-[var(--accent-foreground)]">
+                          <DoorOpen className="size-3" /> Front door
+                        </span>
+                      </div>
+                    )}
+
+                  <div
+                    className="grid gap-1.5"
+                    style={{
+                      gridTemplateColumns: `repeat(${previewCols}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {Array.from({
+                      length: Math.min(
+                        previewRows * previewCols,
+                        totalPreviewBenches
+                      ),
+                    }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="h-3 rounded-sm border border-border-strong bg-card"
+                      />
+                    ))}
+                  </div>
+
+                  {(roomForm.door_position === "back_left" ||
+                    roomForm.door_position === "back_right") && (
+                      <div
+                        className={cn(
+                          "flex items-center text-[11.5px] font-medium text-primary",
+                          roomForm.door_position === "back_right"
+                            ? "justify-end"
+                            : "justify-start"
+                        )}
+                      >
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--primary-tint)] px-2 py-0.5 text-[var(--accent-foreground)]">
+                          <DoorOpen className="size-3" /> Back door
+                        </span>
+                      </div>
+                    )}
+                </div>
+              )}
+            </div>
+
+            {formError && (
+              <p
+                role="alert"
+                className="text-[13px] text-[var(--danger-text)] font-medium"
+              >
+                {formError}
+              </p>
             )}
 
-            {/* Dialog: Add/Edit Room */}
-            <Dialog open={roomDialogOpen} onOpenChange={setRoomDialogOpen}>
-                <DialogContent className="sm:max-w-md ">
-                    <DialogHeader>
-                        <DialogTitle className="text-base font-bold flex items-center gap-2">
-                            <Building2 size={18} className="text-primary" />
-                            {roomForm.id ? "Edit Room" : "Add Room"}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs">
-                            Define hall name, table count, and seating arrangement.
-                        </DialogDescription>
-                    </DialogHeader>
+            <DialogFooter className="gap-2 pt-2">
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-border-strong"
+                >
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" disabled={submitting}>
+                {submitting
+                  ? "Saving..."
+                  : roomForm.id
+                    ? "Update room"
+                    : "Save room"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            handleSaveRoom();
-                        }}
-                        className="space-y-4 py-2"
-                    >
-                        <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold">Room *</Label>
-                            <Input value={roomForm.name} onChange={(e) => {
- setRoomForm((p) => ({ ...p, name: e.target.value }));
- if (formError) setFormError("");
- }}
- placeholder="e.g. Room 101, Main Auditorium, Hall A"
- className=" h-9 text-xs font-medium"
- />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Number of Tables</Label>
-                                <Input type="number" min="0" value={roomForm.tables_count} onChange={(e) => {
- const nextTables = parseInt(e.target.value, 10) || 0;
- setRoomForm((p) => ({
- ...p,
- tables_count: nextTables,
- rows_count: resolveRoomRows(Math.max(1, nextTables), p.columns_count),
- }));
- }}
- placeholder="20"
- className=" h-9 text-xs font-medium"
- />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Seats per Table</Label>
-                                <Input type="number" min="1" value={roomForm.seats_per_table} onChange={(e) =>
- setRoomForm((p) => ({
- ...p,
- seats_per_table: parseInt(e.target.value, 10) || 1,
- }))
- }
- placeholder="2"
- className=" h-9 text-xs font-medium"
- />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Total Capacity</Label>
-                                <Input type="number" min="0" value={ roomForm.tables_count > 0
- ? roomForm.tables_count * roomForm.seats_per_table
- : roomForm.capacity
- }
- onChange={(e) =>
- setRoomForm((p) => ({
- ...p,
- capacity: parseInt(e.target.value, 10) || 0,
- }))
- }
- disabled={roomForm.tables_count > 0}
- className={` h-9 text-xs font-medium ${
- roomForm.tables_count > 0 ? "bg-muted text-muted-foreground font-semibold" : ""
- }`}
- />
-                                {roomForm.tables_count > 0 && (
-                                    <span className="text-[10px] text-muted-foreground">
-                                        Calculated: {roomForm.tables_count} × {roomForm.seats_per_table}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Sort Order</Label>
-                                <Input type="number" value={roomForm.order_index} onChange={(e) =>
- setRoomForm((p) => ({
- ...p,
- order_index: parseInt(e.target.value, 10) || 0,
- }))
- }
- placeholder="1"
- className=" h-9 text-xs font-medium"
- />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2.5">
-                            <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Rows</Label>
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={50}
-                                    value={roomForm.rows_count}
-                                    onChange={(e) => {
-                                        const parsed = parseInt(e.target.value, 10);
-                                        if (!Number.isFinite(parsed) || parsed < 1) return;
-                                        const clampedRows = Math.min(50, parsed);
-                                        const effectiveTables = Math.max(1, roomForm.tables_count || 1);
-                                        const nextCols =
-                                            clampedRows * roomForm.columns_count < effectiveTables
-                                                ? resolveColumnsForRows(effectiveTables, clampedRows, 12)
-                                                : roomForm.columns_count;
-                                        setRoomForm((p) => ({
-                                            ...p,
-                                            rows_count: clampedRows,
-                                            columns_count: nextCols,
-                                        }));
-                                    }}
-                                    className="h-9 text-xs font-medium tabular-nums"
-                                />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Columns</Label>
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    max={12}
-                                    value={roomForm.columns_count}
-                                    onChange={(e) => {
-                                        const parsed = parseInt(e.target.value, 10);
-                                        if (!Number.isFinite(parsed) || parsed < 1) return;
-                                        const clampedCols = Math.min(12, parsed);
-                                        const effectiveTables = Math.max(1, roomForm.tables_count || 1);
-                                        const nextRows = resolveRoomRows(effectiveTables, clampedCols);
-                                        setRoomForm((p) => ({
-                                            ...p,
-                                            columns_count: clampedCols,
-                                            rows_count: nextRows,
-                                        }));
-                                    }}
-                                    className="h-9 text-xs font-medium tabular-nums"
-                                />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold">Entrance Door</Label>
-                                <Select
-                                    value={roomForm.door_position}
-                                    onValueChange={(v) => setRoomForm((p) => ({ ...p, door_position: v as DoorPosition }))}
-                                >
-                                    <SelectTrigger className="h-9 text-xs font-medium">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="front_left">Front Left</SelectItem>
-                                        <SelectItem value="front_right">Front Right</SelectItem>
-                                        <SelectItem value="back_left">Back Left</SelectItem>
-                                        <SelectItem value="back_right">Back Right</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-
-                        {formError && (
-                            <p className="text-xs text-destructive font-medium">{formError}</p>
-                        )}
-
-                        <DialogFooter className="gap-2 pt-2">
-                            <DialogClose asChild>
-                                <Button type="button" variant="outline" className="rounded-md text-xs font-medium h-9" >
-                                    Cancel
-                                </Button>
-                            </DialogClose>
-                            <Button type="submit" disabled={submitting} className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md font-medium text-xs shadow-none h-9" >
-                                {submitting ? "Saving..." : roomForm.id ? "Update Room" : "Save Room"}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            {/* Confirm Delete Dialog */}
-            <ConfirmDialog
-                open={confirmDeleteState.open}
-                onOpenChange={(open) => {
-                    if (!open) setConfirmDeleteState({ open: false, room: null });
-                }}
-                title={`Delete Room "${confirmDeleteState.room?.name}"?`}
-                description="This room will be removed. Existing seat plans or invigilation duties scheduled for this room may be affected."
-                confirmLabel="Delete Room"
-                variant="destructive"
-                onConfirm={handleDeleteRoom}
-            />
-        </div>
-    );
+      <ConfirmDialog
+        open={confirmDeleteState.open}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setConfirmDeleteState((prev) => ({ ...prev, open: false }));
+          }
+        }}
+        title={
+          confirmDeleteState.room?.name
+            ? `Delete room "${confirmDeleteState.room.name}"?`
+            : "Delete this room?"
+        }
+        description="This room will be removed. Existing seat plans or invigilation duties scheduled for this room may be affected."
+        confirmLabel="Delete room"
+        variant="destructive"
+        loading={deleting}
+        onConfirm={handleDeleteRoom}
+      />
+    </div>
+  );
 }

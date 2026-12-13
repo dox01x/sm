@@ -1796,18 +1796,18 @@ export default function ResultsReportsPage() {
             </Button>
             {analyzed && classOverview && (
               <>
-                <Button variant="outline" size="sm" onClick={handleExportCSV} className=" gap-1.5 text-xs" >
+                <Button variant="outline" size="sm" onClick={handleExportCSV} className="gap-1.5" >
                   <Download className="w-3.5 h-3.5" /> Export CSV
                 </Button>
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="default" size="sm" className=" gap-1.5 text-xs " >
+                    <Button variant="default" size="sm" className="gap-1.5" >
                       <Printer className="w-3.5 h-3.5" /> Print A4 Report <ChevronDown className="w-3 h-3 opacity-70" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-64 text-xs">
-                    <DropdownMenuLabel className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
                       Student Breakdown (A4)
                     </DropdownMenuLabel>
                     <DropdownMenuItem
@@ -1826,7 +1826,7 @@ export default function ResultsReportsPage() {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handlePrintFailedStudentsOnly("portrait")}
-                      className="cursor-pointer font-medium text-rose-600 dark:text-rose-400"
+                      className="cursor-pointer font-medium text-[var(--danger-text)]"
                     >
                       <UserX className="w-3.5 h-3.5 mr-2" />
                       Print Failed Students Only ({classOverview.failedAnyCount})
@@ -1839,7 +1839,7 @@ export default function ResultsReportsPage() {
                       Print All Students Roster ({studentFailureList.length})
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
                       Cohort Analytics (A4)
                     </DropdownMenuLabel>
                     <DropdownMenuItem
@@ -1865,10 +1865,10 @@ export default function ResultsReportsPage() {
       />
 
       {isCurrentExamBoardStandard && (
-        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs">
-          <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs">
+          <GraduationCap className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
           <div>
-            <span className="font-bold">Board Standard Active (Dakhil):</span>{" "}
+            <span className="font-semibold">Board Standard Active (Dakhil):</span>{" "}
             <span>
               Paired subjects are evaluated jointly (Full 200 / Pass 66). GPAs, grades, and merit ranks reflect Board Standard courses.
             </span>
@@ -1877,10 +1877,10 @@ export default function ResultsReportsPage() {
       )}
 
       {/* Cohort Selector Card */}
-      <div className="bg-card rounded-lg border border-border p-4 sm:p-5">
+      <div className="bg-card rounded-xl border border-border p-4 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="results-report-class" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+            <Label htmlFor="results-report-class" className="text-[13px] text-muted-foreground">
               Class
             </Label>
             <Select
@@ -1911,7 +1911,7 @@ export default function ResultsReportsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="results-report-section" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+            <Label htmlFor="results-report-section" className="text-[13px] text-muted-foreground">
               Section
             </Label>
             <Select
@@ -1944,7 +1944,7 @@ export default function ResultsReportsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="results-report-exam" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+            <Label htmlFor="results-report-exam" className="text-[13px] text-muted-foreground">
               Examination
             </Label>
             <Select
@@ -1975,7 +1975,7 @@ export default function ResultsReportsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="results-report-session" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">
+            <Label htmlFor="results-report-session" className="text-[13px] text-muted-foreground">
               Session
             </Label>
             <Select
@@ -2007,7 +2007,7 @@ export default function ResultsReportsPage() {
           </div>
         </div>
 
-        <div className="mt-4 pt-4 border-t border-border/60 flex items-center justify-between flex-wrap gap-3">
+        <div className="mt-4 pt-4 border-t border-border flex items-center justify-between flex-wrap gap-3">
           <p className="text-xs text-muted-foreground">
             Select a class and examination term to inspect most failed subjects and individual student failure counts.
           </p>
@@ -2020,13 +2020,13 @@ export default function ResultsReportsPage() {
 
       {/* Initial Prompt State */}
       {!analyzed && !analyzing && (
-        <div className="rounded-lg border border-dashed border-border p-12 text-center bg-card/40">
+        <div className="rounded-xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
           <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
             <BarChart2 className="w-6 h-6" />
           </div>
-          <h3 className="font-bold text-base text-foreground mb-1">
-            Subject & Student Failure Intelligence
-          </h3>
+          <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground mb-1">
+            Subject &amp; Student Failure Intelligence
+          </h2>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
             Select an active class and examination term above, then click &quot;Analyze Class Performance&quot; to inspect which subjects had the most failures and see each student&apos;s failed subjects count.
           </p>
@@ -2036,26 +2036,26 @@ export default function ResultsReportsPage() {
       {/* Loading Skeleton */}
       {analyzing && (
         <div className="space-y-4">
-          <div className="h-28 bg-muted/60 rounded-lg animate-pulse" />
+          <div className="h-28 bg-skeleton rounded-lg animate-pulse" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
-            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
-            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
-            <div className="h-24 bg-muted/60 rounded-lg animate-pulse" />
+            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
+            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
+            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
+            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
           </div>
-          <div className="h-64 bg-muted/60 rounded-lg animate-pulse" />
+          <div className="h-64 bg-skeleton rounded-lg animate-pulse" />
         </div>
       )}
 
       {/* Empty Result State after Analyze */}
       {analyzed && !analyzing && !classOverview && (
-        <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card/50 space-y-2">
-          <div className="w-10 h-10 rounded-lg bg-muted text-muted-foreground border border-border flex items-center justify-center mx-auto">
+        <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)] space-y-2">
+          <div className="w-10 h-10 rounded-lg bg-surface-sunken text-muted-foreground flex items-center justify-center mx-auto">
             <BarChart2 className="w-5 h-5" />
           </div>
-          <h3 className="font-semibold text-base text-foreground">
+          <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground">
             No Examination Marks Recorded
-          </h3>
+          </h2>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
             No marks or students were found for this class, exam, and session combination.
           </p>
@@ -2067,10 +2067,10 @@ export default function ResultsReportsPage() {
         <div className="space-y-6">
           {/* Key Metric Overview Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="border-border ">
+            <Card className="border-border">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Total Assessed
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
@@ -2078,80 +2078,80 @@ export default function ResultsReportsPage() {
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-bold font-mono text-foreground">
+                  <span className="kpi-value text-2xl font-medium font-mono text-foreground">
                     {classOverview.totalAssessed}
                   </span>
                   <span className="text-xs text-muted-foreground">Candidates</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   {classOverview.totalAssessed} of {classOverview.totalStudents} enrolled ({classOverview.totalSubjects} subjects)
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="border-border ">
+            <Card className="border-border">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Passed All Subjects
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="kpi-value text-2xl font-medium font-mono text-[var(--success-text)]">
                     {classOverview.passedAllCount}
                   </span>
-                  <Badge variant="secondary" className="font-semibold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <Badge variant="secondary" className="font-semibold text-[13px] bg-[var(--success-bg)] text-[var(--success-text)]">
                     {classOverview.passedAllPercentage}%
                   </Badge>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   Passed every subject with grade D or higher
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="border-border ">
+            <Card className="border-border">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Failed in 1+ Subjects
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] flex items-center justify-center">
                     <XCircle className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                  <span className="kpi-value text-2xl font-medium font-mono text-[var(--danger-text)]">
                     {classOverview.failedAnyCount}
                   </span>
-                  <Badge variant="destructive" className="font-semibold text-[11px] bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                  <Badge variant="destructive" className="font-semibold text-[13px] bg-[var(--danger-bg)] text-[var(--danger-text)]">
                     {classOverview.failedAnyPercentage}%
                   </Badge>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-[13px] text-muted-foreground mt-1">
                   Students with grade F in one or more subjects
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="border-border ">
+            <Card className="border-border">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     Most Challenging
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
                     <BookOpen className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="mt-2">
-                  <div className="text-base font-bold text-foreground truncate">
+                  <div className="text-base font-semibold text-foreground truncate">
                     {classOverview.mostFailedSubject?.subjectName || "None (All Passed)"}
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-[13px] text-muted-foreground mt-1">
                     {classOverview.mostFailedSubject
                       ? `${classOverview.mostFailedSubject.failedCount} failing students (${classOverview.mostFailedSubject.failureRate}%)`
                       : "Zero subject failures recorded"}
@@ -2203,10 +2203,10 @@ export default function ResultsReportsPage() {
             {/* TAB 1: SUBJECT DIFFICULTY & FAILURE RATES */}
             <TabsContent value="subjects" className="space-y-4">
               <Card className="border-border overflow-hidden">
-                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
+                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <CardTitle className="text-base font-bold text-foreground">
+                      <CardTitle className="text-base font-semibold text-foreground">
                         Subject-wise Failure & Difficulty Rankings
                       </CardTitle>
                     </div>
@@ -2216,12 +2216,12 @@ export default function ResultsReportsPage() {
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                           <Input aria-label="Search subjects" placeholder="Search subject..." value={subjectSearchQuery} onChange={(e) => setSubjectSearchQuery(e.target.value)}
-                            className="pl-8 h-8 text-xs bg-background"
+                            className="pl-8 h-8"
                           />
                         </div>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => handlePrintSubjectRankings("portrait")}
-                        className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0"
+                        className="h-8 gap-1.5 px-3 border-border hover:bg-surface-hover shrink-0"
                       >
                         <Printer className="w-3.5 h-3.5 text-primary" />
                         Print Subject Rankings
@@ -2234,7 +2234,7 @@ export default function ResultsReportsPage() {
                   <div className="overflow-x-auto max-w-full">
                     <Table containerClassName="border-0 rounded-none overflow-x-auto">
                       <TableHeader>
-                        <TableRow className="bg-muted/30">
+                        <TableRow className="bg-surface-sunken">
                           <TableHead className="w-14 text-center whitespace-nowrap">Rank</TableHead>
                           <TableHead className="min-w-[180px] whitespace-nowrap">Subject Details</TableHead>
                           <TableHead className="text-center w-24 whitespace-nowrap">Appeared</TableHead>
@@ -2243,7 +2243,7 @@ export default function ResultsReportsPage() {
                           <TableHead className="min-w-[160px] whitespace-nowrap">Pass vs Fail Distribution</TableHead>
                           <TableHead className="text-center w-28 whitespace-nowrap">Failure Rate</TableHead>
                           <TableHead className="text-center w-24 whitespace-nowrap">Avg Score</TableHead>
-                          <TableHead className="text-center w-36 whitespace-nowrap sticky right-0 z-10 bg-muted shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">Action</TableHead>
+                          <TableHead className="text-center w-36 whitespace-nowrap sticky right-0 z-10 bg-surface-sunken/85 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">Action</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -2259,16 +2259,16 @@ export default function ResultsReportsPage() {
                             return (
                               <TableRow
                                 key={stat.subjectId}
-                                className={`hover:bg-muted/20 transition-colors ${isRank1 ? "bg-rose-50/20 dark:bg-rose-950/10" : ""
+                                className={`hover:bg-surface-hover transition-colors ${isRank1 ?"bg-[var(--danger-bg)]" :""
                                   }`}
                               >
-                                <TableCell className="text-center font-bold">
+                                <TableCell className="text-center font-semibold">
                                   <span
-                                    className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-bold ${isRank1
-                                      ? "bg-rose-600 text-white"
+                                    className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-semibold ${isRank1
+                                      ?"bg-destructive text-primary-foreground"
                                       : stat.failedCount > 0
-                                        ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200"
-                                        : "bg-muted text-muted-foreground"
+                                        ?"bg-[var(--warning-bg)] text-[var(--warning-text)]"
+                                        : "bg-surface-sunken text-muted-foreground"
                                       }`}
                                   >
                                     #{idx + 1}
@@ -2279,12 +2279,12 @@ export default function ResultsReportsPage() {
                                   <div className="font-semibold text-foreground text-xs sm:text-sm">
                                     {stat.subjectName}
                                     {stat.isOptional && (
-                                      <Badge variant="outline" className="ml-1.5 text-[10px] font-normal py-0">
+                                      <Badge variant="outline" className="ml-1.5 text-[13px] font-normal py-0">
                                         Optional
                                       </Badge>
                                     )}
                                   </div>
-                                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                                  <div className="text-[13px] text-muted-foreground mt-0.5">
                                     Full Marks: {stat.fullMarks}
                                   </div>
                                 </TableCell>
@@ -2293,13 +2293,13 @@ export default function ResultsReportsPage() {
                                   {stat.totalAppeared}
                                 </TableCell>
 
-                                <TableCell className="text-center font-mono font-semibold text-emerald-600 dark:text-emerald-400 text-xs">
+                                <TableCell className="text-center font-mono font-semibold text-[var(--success-text)] text-xs">
                                   {stat.passedCount}
                                 </TableCell>
 
-                                <TableCell className="text-center font-mono font-bold text-xs">
+                                <TableCell className="text-center font-mono font-semibold text-xs">
                                   {stat.failedCount > 0 ? (
-                                    <span className="text-rose-600 dark:text-rose-400">
+                                    <span className="text-[var(--danger-text)]">
                                       {stat.failedCount}
                                     </span>
                                   ) : (
@@ -2309,19 +2309,19 @@ export default function ResultsReportsPage() {
 
                                 <TableCell>
                                   <div className="space-y-1">
-                                    <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden flex">
+                                    <div className="h-2.5 w-full bg-surface-sunken rounded-full overflow-hidden flex">
                                       <div
                                         style={{ width: `${stat.passRate}%` }}
-                                        className="bg-emerald-500 h-full transition-all duration-300"
+                                        className="bg-[var(--success)] h-full transition-all duration-300"
                                         title={`Pass: ${stat.passRate}%`}
                                       />
                                       <div
                                         style={{ width: `${stat.failureRate}%` }}
-                                        className="bg-rose-500 h-full transition-all duration-300"
+                                        className="bg-[var(--danger)] h-full transition-all duration-300"
                                         title={`Fail: ${stat.failureRate}%`}
                                       />
                                     </div>
-                                    <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                                    <div className="flex justify-between text-[13px] text-muted-foreground font-mono">
                                       <span>{stat.passRate}% pass</span>
                                       <span>{stat.failureRate}% fail</span>
                                     </div>
@@ -2329,12 +2329,7 @@ export default function ResultsReportsPage() {
                                 </TableCell>
 
                                 <TableCell className="text-center">
-                                  <Badge variant="outline" className={`font-mono font-bold text-[11px] ${stat.failureRate >= 25
-                                    ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-300"
-                                    : stat.failureRate >= 10
-                                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300"
-                                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300"
-                                    }`}
+                                  <Badge variant="outline" className={`font-mono text-[13px] ${stat.failureRate >= 25 ?"bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]" : stat.failureRate >= 10 ?"bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]" :"bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]" }`}
                                   >
                                     {stat.failureRate}%
                                   </Badge>
@@ -2347,12 +2342,12 @@ export default function ResultsReportsPage() {
                                 <TableCell className="text-center whitespace-nowrap sticky right-0 z-10 bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
                                   {stat.failedCount > 0 ? (
                                     <Button variant="outline" size="sm" onClick={() => setInspectingSubject(stat)}
-                                      className="h-7 text-xs px-2.5 rounded-lg whitespace-nowrap border-rose-200 hover:border-rose-300 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                      className="h-7 px-2.5 rounded-lg whitespace-nowrap border-[var(--danger-border)] hover:border-[var(--danger)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                                     >
                                       Failed Students ({stat.failedCount})
                                     </Button>
                                   ) : (
-                                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium whitespace-nowrap">
+                                    <span className="text-[13px] text-[var(--success-text)] font-medium whitespace-nowrap">
                                       Zero Failures
                                     </span>
                                   )}
@@ -2371,21 +2366,21 @@ export default function ResultsReportsPage() {
             {/* TAB 2: STUDENT FAILURE BREAKDOWN (ROSTER) */}
             <TabsContent value="students" className="space-y-4">
               <Card className="border-border overflow-hidden">
-                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-muted/10">
+                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div>
-                      <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                      <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                         Student-wise Exam Failure Breakdown
                       </CardTitle>
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
-                      <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border/80">
+                      <div className="flex items-center bg-surface-sunken p-0.5 rounded-lg">
                         <button
                           type="button"
                           onClick={() => setStudentFilter("all")}
                           className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${studentFilter === "all"
-                            ? "bg-background text-foreground shadow-xs border border-border font-bold"
+                            ?"bg-background text-foreground border border-border font-semibold"
                             : "text-muted-foreground hover:text-foreground hover:bg-background/40"
                             }`}
                         >
@@ -2395,8 +2390,8 @@ export default function ResultsReportsPage() {
                           type="button"
                           onClick={() => setStudentFilter("failed")}
                           className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${studentFilter === "failed"
-                            ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800 shadow-xs font-bold"
-                            : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            ?"bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)] font-semibold"
+                            :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                             }`}
                         >
                           <UserX className="w-3 h-3" />
@@ -2406,8 +2401,8 @@ export default function ResultsReportsPage() {
                           type="button"
                           onClick={() => setStudentFilter("passed")}
                           className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${studentFilter === "passed"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-xs font-bold"
-                            : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                            ?"bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] font-semibold"
+                            :"text-[var(--success-text)] hover:bg-[var(--success-bg)]"
                             }`}
                         >
                           <UserCheck className="w-3 h-3" />
@@ -2419,21 +2414,21 @@ export default function ResultsReportsPage() {
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                           <Input aria-label="Search students by roll, name, or subject" placeholder="Search roll, name, subject..." value={studentSearchQuery} onChange={(e) => setStudentSearchQuery(e.target.value)}
-                            className="pl-8 h-8 text-xs bg-background"
+                            className="pl-8 h-8"
                           />
                         </div>
                       </div>
 
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 px-3 border-border hover:bg-muted/60 shrink-0" >
+                          <Button variant="outline" size="sm" className="h-8 gap-1.5 px-3 border-border hover:bg-surface-hover shrink-0" >
                             <Printer className="w-3.5 h-3.5 text-primary" />
                             Print A4 Sheet
                             <ChevronDown className="w-3 h-3 opacity-60" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-64 text-xs">
-                          <DropdownMenuLabel className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                          <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
                             Roster Print Options
                           </DropdownMenuLabel>
                           <DropdownMenuItem
@@ -2452,7 +2447,7 @@ export default function ResultsReportsPage() {
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => handlePrintFailedStudentsOnly("portrait")}
-                            className="cursor-pointer font-medium text-rose-600 dark:text-rose-400"
+                            className="cursor-pointer font-medium text-[var(--danger-text)]"
                           >
                             <UserX className="w-3.5 h-3.5 mr-2" />
                             Print Failed Students Only ({classOverview.failedAnyCount})
@@ -2474,8 +2469,8 @@ export default function ResultsReportsPage() {
                   <div className="overflow-x-auto">
                     <Table>
                       <TableHeader>
-                        <TableRow className="bg-muted/30">
-                          <TableHead className="w-14 font-mono text-center ">Roll</TableHead>
+                        <TableRow className="bg-surface-sunken">
+                          <TableHead className="w-14 font-mono text-center">Roll</TableHead>
                           <TableHead className="min-w-[170px]">Student Name</TableHead>
                           {(!selectedSection || selectedSection === "all") && (
                             <TableHead className="text-center w-20">Section</TableHead>
@@ -2498,10 +2493,10 @@ export default function ResultsReportsPage() {
                           paginatedStudents.map((st) => (
                             <TableRow
                               key={st.studentId}
-                              className={`hover:bg-muted/20 transition-colors ${st.failedCount > 0 ? "bg-rose-50/15 dark:bg-rose-950/10" : ""
+                              className={`hover:bg-surface-hover transition-colors ${st.failedCount > 0 ?"bg-[var(--danger-bg)]" :""
                                 }`}
                             >
-                              <TableCell className="font-mono text-center font-bold text-xs">
+                              <TableCell className="font-mono text-center font-semibold text-xs">
                                 {st.roll}
                               </TableCell>
 
@@ -2528,11 +2523,11 @@ export default function ResultsReportsPage() {
 
                               <TableCell className="text-center">
                                 {st.failedCount > 0 ? (
-                                  <Badge variant="destructive" className="font-bold text-xs py-0.5 px-2 bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900" >
+                                  <Badge variant="destructive" className="py-0.5 px-2 bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]" >
                                     {st.failedCount} {st.failedCount === 1 ? "Subject" : "Subjects"} Failed
                                   </Badge>
                                 ) : (
-                                  <Badge variant="secondary" className="font-semibold text-xs py-0.5 px-2 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900" >
+                                  <Badge variant="secondary" className="font-semibold py-0.5 px-2 bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)]" >
                                     0 Failed
                                   </Badge>
                                 )}
@@ -2544,11 +2539,11 @@ export default function ResultsReportsPage() {
                                     {st.failedSubjects.map((sub, i) => (
                                       <span
                                         key={i}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 font-semibold text-[11px] text-rose-900 dark:text-rose-200 border border-rose-200 dark:border-rose-800"
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-bg)] font-semibold text-[13px] text-[var(--danger-text)] border border-[var(--danger-border)]"
                                       >
                                         {sub.name}
                                         {sub.isOptional && (
-                                          <span className="text-[10px] font-normal text-rose-600 dark:text-rose-400">
+                                          <span className="text-[13px] font-normal text-[var(--danger-text)]">
                                             (Opt)
                                           </span>
                                         )}
@@ -2556,7 +2551,7 @@ export default function ResultsReportsPage() {
                                     ))}
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                  <span className="text-[13px] text-[var(--success-text)] font-medium">
                                     Passed all assessed subjects
                                   </span>
                                 )}
@@ -2568,15 +2563,15 @@ export default function ResultsReportsPage() {
 
                               <TableCell className="text-center">
                                 {st.status === "FAILED" ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-[var(--danger-bg)] text-[var(--danger-text)]">
                                     Fail
                                   </span>
                                 ) : st.status === "PASSED" ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-[var(--success-bg)] text-[var(--success-text)]">
                                     Pass
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-surface-sunken text-muted-foreground">
                                     Unassessed
                                   </span>
                                 )}
@@ -2588,7 +2583,7 @@ export default function ResultsReportsPage() {
                     </Table>
                   </div>
                   {totalStudentPages > 1 && (
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-muted/20 text-xs text-muted-foreground">
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-surface-sunken text-xs text-muted-foreground">
                       <span className="tabular-nums">
                         Showing{" "}
                         <strong className="text-foreground">
@@ -2602,7 +2597,7 @@ export default function ResultsReportsPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-9 px-3 text-xs"
+                          className="px-3"
                           disabled={currentStudentPage <= 1}
                           onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
                         >
@@ -2615,7 +2610,7 @@ export default function ResultsReportsPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-9 px-3 text-xs"
+                          className="px-3"
                           disabled={currentStudentPage >= totalStudentPages}
                           onClick={() => setStudentPage((p) => Math.min(totalStudentPages, p + 1))}
                         >
@@ -2702,15 +2697,15 @@ export default function ResultsReportsPage() {
         <DialogContent className="max-w-4xl lg:max-w-5xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-center justify-between gap-3 flex-wrap pr-8">
-              <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
-                <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+              <DialogTitle className="text-base sm:text-lg font-semibold flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-[var(--danger-text)]" />
                 Failed Students — {inspectingSubject?.subjectName}
               </DialogTitle>
               {inspectingSubject && (
                 <Button variant="outline" size="sm" onClick={() => handlePrintSubjectInspection(inspectingSubject)}
-                  className="h-7 text-xs gap-1.5 px-2.5 rounded-lg border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  className="h-7 gap-1.5 px-2.5 rounded-lg border-[var(--danger-border)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                 >
-                  <Printer className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                  <Printer className="w-3.5 h-3.5 text-[var(--danger-text)]" />
                   Print A4 List
                 </Button>
               )}
@@ -2718,7 +2713,7 @@ export default function ResultsReportsPage() {
             <DialogDescription className="text-xs text-muted-foreground">
               {inspectingSubject?.failedCount} students scored below the passing threshold in this subject (Full Marks: {inspectingSubject?.fullMarks}).
               {classOverview?.isCombinedEvaluation && (
-                <span className="block mt-0.5 text-blue-700 dark:text-blue-300 font-medium">
+                <span className="block mt-0.5 text-[var(--info-text)] font-medium">
                   Reflects Term {selectedExamObj?.term} combined continuous assessment ({classOverview.mctExamName} + {classOverview.semesterExamName}).
                 </span>
               )}
@@ -2727,17 +2722,17 @@ export default function ResultsReportsPage() {
 
           <div className="mt-4 border rounded-lg overflow-x-auto border-border">
             <Table className="min-w-[560px]">
-              <TableHeader className="bg-muted/40">
+              <TableHeader className="bg-surface-sunken">
                 <TableRow>
                   <TableHead className="w-16 font-mono text-center">Roll</TableHead>
                   <TableHead>Student Name</TableHead>
                   <TableHead className="w-20 text-center">Section</TableHead>
                   {classOverview?.isCombinedEvaluation && (
                     <>
-                      <TableHead className="w-24 text-center font-mono ">
+                      <TableHead className="w-24 text-center font-mono">
                         {classOverview.mctExamName || "MCT"}
                       </TableHead>
-                      <TableHead className="w-24 text-center font-mono ">
+                      <TableHead className="w-24 text-center font-mono">
                         {classOverview.semesterExamName || "Semester"}
                       </TableHead>
                     </>
@@ -2750,7 +2745,7 @@ export default function ResultsReportsPage() {
               </TableHeader>
               <TableBody>
                 {inspectingSubject?.failedStudents.map((st) => (
-                  <TableRow key={st.id} className="hover:bg-muted/20">
+                  <TableRow key={st.id} className="hover:bg-surface-hover">
                     <TableCell className="font-mono text-center font-semibold">
                       {st.roll}
                     </TableCell>
@@ -2777,11 +2772,11 @@ export default function ResultsReportsPage() {
                         </TableCell>
                       </>
                     )}
-                    <TableCell className="text-center font-mono font-bold text-rose-600 dark:text-rose-400">
+                    <TableCell className="text-center font-mono font-semibold text-[var(--danger-text)]">
                       {st.marksObtained} / {st.fullMarks}
                     </TableCell>
                     <TableCell className="text-center">
-                      <Badge variant="destructive" className="font-mono text-xs font-bold">
+                      <Badge variant="destructive" className="font-mono">
                         {st.grade}
                       </Badge>
                     </TableCell>
@@ -2797,7 +2792,7 @@ export default function ResultsReportsPage() {
               Click any student&apos;s name to open their individual profile.
             </span>
             <Button variant="outline" size="sm" onClick={() => setInspectingSubject(null)}
-              className="text-xs"
+              
             >
               Close
             </Button>

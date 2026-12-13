@@ -3,7 +3,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
-import { getBangladeshLocalDateString } from "@/lib/finance-utils";
+import { getDhakaDateString, getDhakaYearMonth } from "@/lib/date-utils";
 import { runInBackground } from "@/lib/cloudflare-runtime";
 import { fetchGoogleSheetValues } from "@/lib/google-sheets";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
@@ -62,8 +62,7 @@ function parseDateHeader(
     const s = (raw || "").toString().trim();
     if (!s) return null;
 
-    const currentYear = new Date().getFullYear();
-    const currentMonth = new Date().getMonth() + 1;
+    const { year: currentYear, month: currentMonth } = getDhakaYearMonth();
 
     // ISO yyyy-mm-dd
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -212,6 +211,34 @@ export async function POST(req: NextRequest) {
         );
     }
 
+    const todayBD = getDhakaDateString();
+    const warnings: WarningItem[] = [];
+    const validDateCols = dateCols.filter((dc) => dc.date <= todayBD);
+    const futureDateCols = dateCols.filter((dc) => dc.date > todayBD);
+
+    for (const dc of futureDateCols) {
+        warnings.push({
+            message: `Skipped future date column '${dc.date}' (attendance cannot be recorded ahead of today, ${todayBD})`,
+        });
+    }
+
+    if (validDateCols.length === 0) {
+        return NextResponse.json(
+            {
+                success: false,
+                error: `All detected date columns are in the future (after ${todayBD}). Attendance cannot be imported for future dates.`,
+                data: {
+                    detected_dates: [],
+                    matched_students_rows: 0,
+                    imported_records: 0,
+                    skipped_rows: 0,
+                    warnings: warnings.slice(0, 50),
+                },
+            },
+            { status: 400 }
+        );
+    }
+
     // Load students for this class/section for roll matching (fast map with roll normalization)
     type StudentRow = { id: string; roll: string; student_id: string | null; name: string };
     const { data: rawStudents, error: stuErr } = await fetchAllPages<StudentRow>((from, to) =>
@@ -242,7 +269,6 @@ export async function POST(req: NextRequest) {
         if (s.student_id) byStudentId.set(String(s.student_id).trim(), { id: s.id, name: s.name, roll: s.roll });
     });
 
-    const warnings: WarningItem[] = [];
     const records: {
         student_id: string;
         class_id: string;
@@ -287,7 +313,7 @@ export async function POST(req: NextRequest) {
             warnings.push({ row: r + 1, message: `Name mismatch for roll '${rawRoll}': sheet '${sheetName}' vs DB '${student.name}'` });
         }
 
-        for (const dc of dateCols) {
+        for (const dc of validDateCols) {
             const cell = row[dc.idx];
             const status = normPA(cell || "");
             if (!status) continue; // blank/unknown -> ignore
@@ -306,7 +332,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
             success: true,
             data: {
-                detected_dates: dateCols.map((d) => d.date),
+                detected_dates: validDateCols.map((d) => d.date),
                 matched_students_rows: matchedStudents,
                 imported_records: 0,
                 skipped_rows: skipped,
@@ -334,7 +360,6 @@ export async function POST(req: NextRequest) {
     }
 
     // Asynchronously send absence SMS alerts ONLY for today's date via ctx.waitUntil()
-    const todayBD = getBangladeshLocalDateString();
     const absentRecords = records.filter((r) => r.status === "A" && r.att_date === todayBD);
     if (absentRecords.length > 0) {
         runInBackground((async () => {
@@ -428,7 +453,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
         success: true,
         data: {
-            detected_dates: dateCols.map((d) => d.date),
+            detected_dates: validDateCols.map((d) => d.date),
             matched_students_rows: matchedStudents,
             imported_records: insertedOrUpdated,
             skipped_rows: skipped,

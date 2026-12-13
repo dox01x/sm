@@ -29,6 +29,7 @@ export interface DatePickerProps {
   align?: "start" | "center" | "end";
   clearable?: boolean;
   className?: string;
+  popoverClassName?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -54,6 +55,7 @@ export function DatePicker({
   align = "start",
   clearable,
   className,
+  popoverClassName,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
@@ -132,7 +134,11 @@ export function DatePicker({
           <CalendarIcon className="size-4 shrink-0 text-text-muted transition-colors group-hover:text-foreground group-data-[state=open]:text-primary" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={align} sideOffset={6} className="z-[60] w-[292px] p-3">
+      <PopoverContent
+        align={align}
+        sideOffset={6}
+        className={cn("z-[60] w-[292px] p-3", popoverClassName)}
+      >
         <Calendar
           mode="single"
           selected={currentValue}

@@ -19,8 +19,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
+import { landingDisplay } from "@/components/landing/landing-fonts";
+import { GW_WRAP } from "@/components/landing/gateway-chrome";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { formatInstitutionName } from "@/lib/utils";
+import { cn, formatInstitutionName } from "@/lib/utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import type { PublicNoticeItem } from "@/lib/supabase/public-notices";
@@ -57,38 +59,44 @@ export function PublicNoticesPageClient({
   const hasFilters = Boolean(search.trim() || priorityFilter !== "all");
 
   return (
-    <div className="min-h-dvh flex flex-col bg-background text-foreground">
+    <div
+      className={cn(
+        landingDisplay.variable,
+        "gw min-h-dvh flex flex-col bg-background text-foreground"
+      )}
+    >
       <PublicHeader branding={branding} />
 
       <main
         id="main-content"
-        className="flex-1 mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 space-y-6"
+        tabIndex={-1}
+        className={cn(GW_WRAP, "flex-1 py-10 sm:py-16 space-y-8 scroll-mt-20 outline-none")}
       >
-        <header className="pb-5 border-b border-border space-y-1.5">
-          <h1 className="text-2xl sm:text-[1.75rem] font-semibold tracking-[-0.025em] text-foreground leading-tight">
+        <header className="pb-6 border-b border-border space-y-2">
+          <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.1]">
             Official Notice Board
           </h1>
-          <p className="text-[14.5px] text-text-secondary leading-relaxed">
+          <p className="text-[16px] text-text-secondary leading-[1.6] max-w-[60ch]">
             Public announcements, exam circulars, and updates published by {schoolName}.
           </p>
         </header>
 
-        <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1 min-w-0">
             <Search
-              className="size-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="size-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search notices by title or keyword..."
+              placeholder="Search notices by title or keyword"
               aria-label="Search notices"
-              className="pl-9 h-10 sm:h-9.5"
+              className="pl-10 h-12 text-[16px] sm:text-[15px]"
             />
           </div>
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger className="w-full sm:w-44 h-10 sm:h-9.5 bg-card">
+            <SelectTrigger className="w-full sm:w-48 h-12 text-[15px]">
               <SelectValue placeholder="All Priorities" />
             </SelectTrigger>
             <SelectContent>
@@ -101,7 +109,7 @@ export function PublicNoticesPageClient({
           </Select>
         </div>
 
-        <div className="rounded-xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden divide-y divide-border">
+        <div className="border-t border-border divide-y divide-border">
           {filteredNotices.length > 0 ? (
             filteredNotices.map((notice) => {
               const isHighPriority =
@@ -111,30 +119,30 @@ export function PublicNoticesPageClient({
                   <button
                     type="button"
                     onClick={() => setActiveNotice(notice)}
-                    className="group w-full text-left px-5 py-4 sm:px-6 sm:py-5 hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="group w-full text-left py-6 px-3 -mx-3 rounded-lg hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className="text-[15.5px] font-semibold text-foreground group-hover:text-primary transition-colors leading-snug">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-8">
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <h2 className="text-[18px] font-medium text-foreground group-hover:text-primary transition-colors leading-snug">
                             {notice.title}
                           </h2>
                           {isHighPriority && (
-                            <Badge variant="destructive" className="h-5 px-2 text-[10.5px]">
+                            <Badge variant="destructive" withIcon>
                               {notice.priority === "urgent" ? "Urgent" : "Important"}
                             </Badge>
                           )}
                         </div>
-                        <p className="text-[13.5px] text-text-secondary leading-relaxed line-clamp-3 whitespace-pre-line">
+                        <p className="text-[16px] text-text-secondary leading-[1.6] line-clamp-3 max-w-[68ch] whitespace-pre-line">
                           {notice.content}
                         </p>
                       </div>
-                      <div className="flex flex-col items-end gap-1.5 shrink-0 pt-0.5">
-                        <span className="text-[12px] text-text-muted tabular-nums whitespace-nowrap">
+                      <div className="flex items-center sm:flex-col sm:items-end justify-between gap-2 shrink-0 pt-1">
+                        <span className="text-[14px] text-text-muted tabular-nums whitespace-nowrap">
                           {formatDhakaDate(notice.created_at)}
                         </span>
                         <ChevronRight
-                          className="size-4 text-text-disabled group-hover:text-primary transition-colors"
+                          className="size-4.5 text-text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all"
                           aria-hidden="true"
                         />
                       </div>
@@ -144,23 +152,23 @@ export function PublicNoticesPageClient({
               );
             })
           ) : (
-            <div className="px-6 py-10 text-center space-y-2">
-              <p className="text-[14.5px] font-medium text-foreground">
+            <div className="py-12 space-y-2">
+              <p className="text-[18px] font-medium text-foreground">
                 {notices.length === 0
                   ? "No public notices posted yet"
                   : "No matching notices"}
               </p>
-              <p className="text-[13.5px] text-text-muted max-w-md mx-auto">
+              <p className="text-[16px] text-text-secondary max-w-[56ch]">
                 {notices.length === 0
                   ? `Official announcements and circulars published by ${schoolName} will appear here.`
                   : "Try a different keyword or reset the priority filter."}
               </p>
               {hasFilters && (
-                <div className="pt-2">
+                <div className="pt-3">
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="default"
                     onClick={() => {
                       setSearch("");
                       setPriorityFilter("all");
@@ -184,22 +192,22 @@ export function PublicNoticesPageClient({
             {activeNotice && (
               <>
                 <DialogHeader className="pr-8">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="text-xs text-text-muted tabular-nums">
+                  <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
+                    <span className="text-[13px] text-text-muted tabular-nums">
                       {formatDhakaDate(activeNotice.created_at)}
                     </span>
                     {(activeNotice.priority === "urgent" ||
                       activeNotice.priority === "high") && (
-                      <Badge variant="destructive" className="h-5 px-2 text-[10.5px]">
+                      <Badge variant="destructive" withIcon>
                         {activeNotice.priority === "urgent" ? "Urgent" : "Important"}
                       </Badge>
                     )}
                   </div>
-                  <DialogTitle className="text-lg font-semibold leading-snug">
+                  <DialogTitle className="font-display text-[22px] font-medium leading-snug">
                     {activeNotice.title}
                   </DialogTitle>
                 </DialogHeader>
-                <div className="text-[14.5px] text-text-secondary leading-relaxed whitespace-pre-line max-h-[60vh] overflow-y-auto py-2">
+                <div className="text-[16px] text-text-secondary leading-[1.65] whitespace-pre-line max-h-[60vh] overflow-y-auto py-2">
                   {activeNotice.content}
                 </div>
               </>

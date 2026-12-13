@@ -1,16 +1,24 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { RoleProvider } from "@/lib/hooks/use-user-role";
-import { PageTransition } from "@/components/motion";
+import { MotionProvider, PageTransition } from "@/components/motion";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
 import { isDevAuthDisabled } from "@/lib/api-auth";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { landingDisplay } from "@/components/landing/landing-fonts";
 import type { UserRole } from "@/lib/rbac";
+
+const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
 
 export interface ShellSchoolInfo {
   name: string;
@@ -91,11 +99,15 @@ export default async function DashboardLayout({
       const [noticesRes, branding] = await Promise.all([
         supabase
           .from("notices")
-          .select("id", { count: "exact", head: true })
+          .select("id, title, content")
           .eq("is_published", true),
         loadSchoolBranding(),
       ]);
-      noticeCount = noticesRes.count ?? 0;
+      noticeCount = (noticesRes.data || []).filter(
+        (n) =>
+          !BENGALI_SCRIPT_REGEX.test(n.title || "") &&
+          !BENGALI_SCRIPT_REGEX.test(n.content || "")
+      ).length;
       schoolInfo = branding;
     } catch (error: unknown) {
       // Re-throw Next.js control-flow exceptions so the framework handles them.
@@ -140,17 +152,20 @@ export default async function DashboardLayout({
   }
 
   return (
-    <RoleProvider
-      initialRole={role}
-      initialUserId={userId}
-      initialEmail={email}
-      initialFullName={fullName}
-      initialAssignments={assignments}
-    >
-      <div className="flex min-h-dvh bg-sidebar text-foreground antialiased selection:bg-primary/15 selection:text-primary">
+    <MotionProvider>
+      <RoleProvider
+        initialRole={role}
+        initialUserId={userId}
+        initialEmail={email}
+        initialFullName={fullName}
+        initialAssignments={assignments}
+      >
+      <div
+        className={`${landingDisplay.variable} flex min-h-dvh bg-sidebar text-foreground antialiased selection:bg-[var(--primary-soft)] selection:text-foreground dark:selection:bg-primary/35 dark:selection:text-foreground`}
+      >
         <Sidebar schoolInfo={schoolInfo} />
-        <div className="flex-1 flex flex-col min-w-0 lg:py-2 lg:pr-2">
-          <div className="flex-1 flex flex-col min-w-0 bg-background lg:rounded-2xl lg:border lg:border-border/90 lg:shadow-[var(--shadow-card)] lg:overflow-x-clip">
+        <div className="flex-1 flex flex-col min-w-0">
+          <div className="flex-1 flex flex-col min-w-0 bg-background lg:border-l lg:border-border lg:overflow-x-clip">
             <Header
               initialNoticeCount={noticeCount}
               schoolInfo={schoolInfo}
@@ -168,5 +183,6 @@ export default async function DashboardLayout({
         </div>
       </div>
     </RoleProvider>
+    </MotionProvider>
   );
 }

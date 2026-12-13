@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    serverActions: {
+      bodySizeLimit: "14mb",
+    },
     optimizePackageImports: [
       "lucide-react",
       "recharts",

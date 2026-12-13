@@ -1002,16 +1002,16 @@ export default function CollectTuitionPage() {
     return (
       <div className="space-y-6 max-w-4xl mx-auto pb-12">
         {/* Top Control Bar */}
-        <div className="bg-card border border-border rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+        <div className="bg-card border border-border rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-3">
-            <div className={`w-9 h-9 rounded-md flex items-center justify-center font-bold ${isVoidOrRefunded ? 'bg-[var(--danger-bg)] text-[var(--danger-text)]' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'}`}>
+            <div className={`w-9 h-9 rounded-md flex items-center justify-center font-semibold ${isVoidOrRefunded ? 'bg-[var(--danger-bg)] text-[var(--danger-text)]' : 'bg-[var(--success-bg)] text-[var(--success-text)]'}`}>
               {isVoidOrRefunded ? <Ban size={18} strokeWidth={2} /> : <CheckCircle2 size={18} strokeWidth={2} />}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-foreground tracking-tight">Receipt #{lastReceipt.receipt_number}</h1>
+                <h1 className="gw-display text-[24px] sm:text-[28px] leading-[1.12] text-foreground">Receipt #{lastReceipt.receipt_number}</h1>
                 {isVoidOrRefunded && (
-                  <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-bold uppercase">
+                  <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px]">
                     {lastReceipt.status}
                   </Badge>
                 )}
@@ -1024,13 +1024,13 @@ export default function CollectTuitionPage() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Format Selector */}
-            <div className="flex items-center bg-muted/60 p-1 rounded-md border border-border text-xs">
+            <div className="flex items-center bg-surface-sunken p-1 rounded-md text-xs">
               <button
                 type="button"
                 onClick={() => setReceiptFormat('standard')}
                 className={`px-3 py-1.5 rounded font-semibold transition-all ${
                   receiptFormat === 'standard'
-                    ? 'bg-background text-foreground shadow-xs'
+                    ? 'bg-background text-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -1041,7 +1041,7 @@ export default function CollectTuitionPage() {
                 onClick={() => setReceiptFormat('dual')}
                 className={`px-3 py-1.5 rounded font-semibold transition-all ${
                   receiptFormat === 'dual'
-                    ? 'bg-background text-foreground shadow-xs'
+                    ? 'bg-background text-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -1052,7 +1052,7 @@ export default function CollectTuitionPage() {
                 onClick={() => setReceiptFormat('pos')}
                 className={`px-3 py-1.5 rounded font-semibold transition-all ${
                   receiptFormat === 'pos'
-                    ? 'bg-background text-foreground shadow-xs'
+                    ? 'bg-background text-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -1060,19 +1060,19 @@ export default function CollectTuitionPage() {
               </button>
             </div>
 
-            <Button type="button" variant="outline" className="h-10 border-border bg-background hover:bg-muted text-foreground" onClick={handleBackToForm}>
+            <Button type="button" variant="outline" className="border-border bg-background hover:bg-surface-hover text-foreground" onClick={handleBackToForm}>
               Back to Form
             </Button>
-            <Button type="button" variant="outline" className="h-10 border-border bg-background hover:bg-muted text-foreground" onClick={handleNewCollection}>
+            <Button type="button" variant="outline" className="border-border bg-background hover:bg-surface-hover text-foreground" onClick={handleNewCollection}>
               New Collection
             </Button>
-            <Button type="button" className="h-10 bg-primary text-primary-foreground hover:bg-primary/90 shadow-none px-5" onClick={handlePrint}>
+            <Button type="button" className="bg-primary text-primary-foreground hover:bg-primary-hover shadow-none px-5" onClick={handlePrint}>
               <Printer size={16} strokeWidth={2} className="mr-2" /> Print Receipt
             </Button>
             <Button
               type="button"
               variant="secondary"
-              className="h-10 shadow-none px-4"
+              className="shadow-none px-4"
               onClick={() => {
                 handlePrint();
                 handleNewCollection();
@@ -1084,7 +1084,7 @@ export default function CollectTuitionPage() {
         </div>
 
         {/* Receipt Document Preview */}
-        <div className="bg-muted/40 p-4 sm:p-8 rounded-lg border border-border flex justify-center">
+        <div className="bg-surface-sunken p-4 sm:p-8 rounded-lg flex justify-center">
           <PrintReceipt
             data={lastReceipt}
             format={receiptFormat}
@@ -1114,7 +1114,7 @@ export default function CollectTuitionPage() {
               variant="outline"
               size="sm"
               onClick={handleReprintLastReceipt}
-              className="h-9 gap-1.5 text-xs font-semibold"
+              className="gap-1.5 font-semibold"
             >
               <Printer size={14} strokeWidth={2} aria-hidden="true" />
               Reprint Last Receipt (#{lastPrintedReceipt.receipt_number})
@@ -1134,7 +1134,7 @@ export default function CollectTuitionPage() {
             variant="outline"
             size="sm"
             onClick={() => void runInit()}
-            className="h-7 text-xs shrink-0"
+            className="h-7 shrink-0"
           >
             Retry
           </Button>
@@ -1142,14 +1142,14 @@ export default function CollectTuitionPage() {
       )}
 
       {/* ─── Search Bar ─── */}
-      <div className="bg-card rounded-lg border border-border p-5 space-y-4">
+      <div className="bg-card rounded-xl border border-border p-5 space-y-4">
         <div className="flex flex-wrap gap-3 items-end">
           <div className="flex-1 min-w-[140px]">
-            <Label htmlFor="collect-class-select" className="block text-[10.5px] uppercase tracking-wider text-text-muted font-semibold mb-1.5 px-0.5">
+            <Label htmlFor="collect-class-select" className="block text-[13px] text-text-muted font-semibold mb-1.5 px-0.5">
               Class
             </Label>
             <Select value={selectedClassId} onValueChange={(v) => void handleClassChange(v)}>
-              <SelectTrigger id="collect-class-select" aria-label="Select Class" className="w-full h-9 text-sm">
+              <SelectTrigger id="collect-class-select" aria-label="Select Class" className="w-full text-sm">
                 <SelectValue placeholder="Select Class" />
               </SelectTrigger>
               <SelectContent>
@@ -1158,11 +1158,11 @@ export default function CollectTuitionPage() {
             </Select>
           </div>
           <div className="flex-1 min-w-[140px]">
-            <Label htmlFor="collect-section-select" className="block text-[10.5px] uppercase tracking-wider text-text-muted font-semibold mb-1.5 px-0.5">
+            <Label htmlFor="collect-section-select" className="block text-[13px] text-text-muted font-semibold mb-1.5 px-0.5">
               Section
             </Label>
             <Select value={selectedSectionId} onValueChange={(v) => void handleSectionChange(v)} disabled={!selectedClassId}>
-              <SelectTrigger id="collect-section-select" aria-label="Select Section" className="w-full h-9 text-sm">
+              <SelectTrigger id="collect-section-select" aria-label="Select Section" className="w-full text-sm">
                 <SelectValue placeholder="Select Section" />
               </SelectTrigger>
               <SelectContent>
@@ -1176,11 +1176,11 @@ export default function CollectTuitionPage() {
           </div>
           <div className="flex-[1.5] min-w-[230px]">
             <div className="flex items-center justify-between mb-1.5 px-0.5">
-              <Label htmlFor="collect-student-select" className="text-[10.5px] uppercase tracking-wider text-text-muted font-semibold">
+              <Label htmlFor="collect-student-select" className="text-[13px] text-text-muted font-semibold">
                 Student
               </Label>
               {studentsList.length > 0 && (
-                <span className="text-[10px] font-mono text-text-muted tabular-nums">
+                <span className="text-[13px] font-mono text-text-muted tabular-nums">
                   {studentsList.filter(st => {
                     const q = studentFilter.trim().toLowerCase();
                     if (!q) return true;
@@ -1202,10 +1202,10 @@ export default function CollectTuitionPage() {
                 placeholder="Quick filter..."
                 disabled={studentsList.length === 0}
                 aria-label="Filter student dropdown"
-                className="h-9 w-28 sm:w-32 text-xs"
+                className="w-28 sm:w-32"
               />
               <Select value={selectedStudentId} onValueChange={handleStudentDropdownChange} disabled={studentsList.length === 0}>
-                <SelectTrigger id="collect-student-select" aria-label="Select Student" className="flex-1 h-9 text-sm">
+                <SelectTrigger id="collect-student-select" aria-label="Select Student" className="flex-1 text-sm">
                   <SelectValue placeholder="Select Student" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1230,7 +1230,7 @@ export default function CollectTuitionPage() {
           <div className="hidden xl:flex h-9 items-center px-1 font-semibold text-text-muted text-xs">OR</div>
 
           <div className="flex-[1.6] min-w-[260px]">
-            <Label htmlFor="collect-student-search" className="block text-[10.5px] uppercase tracking-wider text-text-muted font-semibold mb-1.5 px-0.5">
+            <Label htmlFor="collect-student-search" className="block text-[13px] text-text-muted font-semibold mb-1.5 px-0.5">
               Search by ID, Roll or Name
             </Label>
             <form onSubmit={handleSearch} className="flex gap-2">
@@ -1242,9 +1242,9 @@ export default function CollectTuitionPage() {
                 placeholder="Student ID, Roll, or Name..."
                 value={searchId}
                 onChange={e => setSearchId(e.target.value)}
-                className="flex-1 min-w-[195px] h-9 font-medium px-3 text-sm"
+                className="flex-1 min-w-[195px] font-medium px-3 text-sm"
               />
-              <Button type="submit" disabled={searching} className="h-9 px-4 shrink-0" aria-label="Search student">
+              <Button type="submit" disabled={searching} className="px-4 shrink-0" aria-label="Search student">
                 {searching ? <Loader2 size={16} strokeWidth={1.75} className="animate-spin" /> : <Search size={16} strokeWidth={1.75} />}
               </Button>
             </form>
@@ -1256,7 +1256,7 @@ export default function CollectTuitionPage() {
           <div
             role="region"
             aria-label="Matching students"
-            className="rounded-lg border border-border bg-muted/35 p-3 space-y-2"
+            className="rounded-lg bg-surface-sunken p-3 space-y-2"
           >
             <div className="flex items-center justify-between gap-2 px-1">
               <p className="text-xs font-semibold text-foreground">
@@ -1267,7 +1267,7 @@ export default function CollectTuitionPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setSearchMatches([])}
-                className="h-7 px-2 text-xs text-text-muted hover:text-foreground gap-1"
+                className="h-7 px-2 text-text-muted hover:text-foreground gap-1"
               >
                 <X size={13} aria-hidden="true" />
                 Dismiss
@@ -1283,11 +1283,11 @@ export default function CollectTuitionPage() {
                     type="button"
                     disabled={searching}
                     onClick={() => void handlePickSearchMatch(match)}
-                    className="w-full text-left rounded-lg border border-border bg-card px-3.5 py-2.5 transition-colors hover:border-primary hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-50"
+                    className="w-full text-left rounded-xl bg-card px-3.5 py-2.5 transition-colors hover:border-primary hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-50"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-foreground truncate">{match.name}</span>
-                      <span className="text-[11px] font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded shrink-0 tabular-nums">
+                      <span className="text-[13px] font-mono font-semibold text-foreground bg-surface-sunken px-2 py-0.5 rounded shrink-0 tabular-nums">
                         Roll: {match.roll || 'N/A'}
                       </span>
                     </div>
@@ -1327,37 +1327,37 @@ export default function CollectTuitionPage() {
         <div className="lg:col-span-4 space-y-4">
           <div className="space-y-4">
               {/* Student Card */}
-              <Card className="border border-border shadow-none bg-card rounded-lg relative overflow-hidden">
+              <Card className="border border-border bg-card relative overflow-hidden">
                 <CardHeader className="pb-3">
-                  <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mb-3 shadow-none border-0">
+                  <div className="w-12 h-12 bg-surface-sunken rounded-full flex items-center justify-center mb-3 shadow-none border-0">
                     <UserCircle className="w-7 h-7 text-muted-foreground" strokeWidth={1.5} />
                   </div>
-                  <CardTitle className="text-lg font-bold text-foreground tracking-tight">{student.name}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-foreground tracking-tight">{student.name}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4 pt-0">
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
-                      <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Class</p>
+                      <p className="text-muted-foreground text-[13px] font-semibold mb-1">Class</p>
                       <p className="font-semibold text-foreground">{getJoinedName(student.classes)}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Section</p>
+                      <p className="text-muted-foreground text-[13px] font-semibold mb-1">Section</p>
                       <p className="font-semibold text-foreground">{getJoinedName(student.sections) || 'N/A'}</p>
                     </div>
                     <div className="col-span-2">
-                      <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-widest mb-1">Roll</p>
-                      <span className="font-mono text-foreground font-bold bg-muted px-2.5 py-1 rounded-md inline-block">{student.roll || student.student_id}</span>
+                      <p className="text-muted-foreground text-[13px] font-semibold mb-1">Roll</p>
+                      <span className="font-mono text-foreground font-semibold bg-surface-sunken px-2.5 py-1 rounded-md inline-block">{student.roll || student.student_id}</span>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Payment Status & Arrears */}
-              <Card className="border border-border shadow-none bg-card rounded-lg">
+              <Card className="border border-border bg-card">
                 <CardContent className="pt-5 space-y-4">
-                  <h4 className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest flex items-center gap-1.5">
-                    <WarningCircle size={14} strokeWidth={1.5} className="text-orange-500" /> Payment Summary ({paymentYear})
-                  </h4>
+                  <h2 className="text-[14px] font-semibold text-foreground flex items-center gap-1.5">
+                    <WarningCircle size={14} strokeWidth={1.5} className="text-[var(--warning-text)]" /> Payment Summary ({paymentYear})
+                  </h2>
 
                   {(() => {
                     const summaryOutstanding = cumulativeUnpaidSummary
@@ -1371,11 +1371,11 @@ export default function CollectTuitionPage() {
                         ? `Unpaid Dues (${unpaidMonthsCount} mo)`
                         : 'Clear (No Arrears)';
                     return (
-                      <div className={`rounded-lg p-3.5 flex justify-between items-center ${hasOutstanding ? 'bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40' : 'bg-muted'}`}>
-                        <span className={`text-sm font-bold tracking-tight ${hasOutstanding ? 'text-red-700 dark:text-red-400' : 'text-foreground'}`}>
+                      <div className={`rounded-lg p-3.5 flex justify-between items-center ${hasOutstanding ? 'bg-[var(--danger-bg)] border border-[var(--danger-border)]' : 'bg-surface-sunken'}`}>
+                        <span className={`text-sm font-semibold tracking-tight ${hasOutstanding ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>
                           {labelText}
                         </span>
-                        <span className={`text-xl font-bold font-mono tracking-tighter tabular-nums ${hasOutstanding ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
+                        <span className={`text-xl font-semibold font-mono tracking-tighter tabular-nums ${hasOutstanding ? 'text-[var(--danger-text)]' : 'text-muted-foreground'}`}>
                           {formatTaka(summaryOutstanding)}
                         </span>
                       </div>
@@ -1384,10 +1384,10 @@ export default function CollectTuitionPage() {
 
                   {paidMonths.length > 0 && (
                     <div>
-                      <p className="text-[10px] font-bold text-muted-foreground mb-2 uppercase tracking-widest">Fully Paid Months</p>
+                      <p className="text-[13px] font-semibold text-muted-foreground mb-2">Fully Paid Months</p>
                       <div className="flex flex-wrap gap-1.5">
                         {[...paidMonths].sort((a, b) => a - b).map(m => (
-                          <Badge key={m} className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[10px] font-bold px-2 py-0.5">
+                          <Badge key={m} className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[13px] px-2 py-0.5">
                             <CheckCircle2 size={12} strokeWidth={2} className="mr-1" />{getMonthName(m)}
                           </Badge>
                         ))}
@@ -1397,13 +1397,13 @@ export default function CollectTuitionPage() {
 
                   {Object.keys(partiallyPaidMonths).length > 0 && (
                     <div>
-                      <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mb-2 uppercase tracking-widest">Partially Paid Months</p>
+                      <p className="text-[13px] font-semibold text-[var(--warning-text)] mb-2">Partially Paid Months</p>
                       <div className="flex flex-wrap gap-1.5">
                         {Object.entries(partiallyPaidMonths).map(([mStr, info]) => {
                           const mNum = parseInt(mStr, 10);
                           const remainingDueOnMonth = info.scheduled - info.paid;
                           return (
-                            <Badge key={mStr} variant="outline" className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 text-[10px] font-bold px-2 py-0.5 ">
+                            <Badge key={mStr} variant="outline" className="bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)] text-[13px] px-2 py-0.5">
                               {getMonthName(mNum)} (Paid: {formatTaka(info.paid)}, Due: {formatTaka(remainingDueOnMonth)})
                             </Badge>
                           );
@@ -1415,7 +1415,7 @@ export default function CollectTuitionPage() {
                   {/* Past Payments History with Print and Void Actions */}
                   {pastPayments.length > 0 && (
                     <div className="space-y-2 pt-2 border-t border-border">
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 tracking-widest">
+                      <p className="text-[13px] font-semibold text-muted-foreground flex items-center gap-1.5">
                         <ClockCounterClockwise size={14} strokeWidth={1.5} /> Payment History ({pastPayments.length})
                       </p>
                       <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
@@ -1425,30 +1425,30 @@ export default function CollectTuitionPage() {
                           const remaining = roundCurrency(net - Number(p.amount_paid));
 
                           return (
-                            <div key={p.id || p.receipt_number} className={`p-3 rounded-lg border text-xs ${isVoid ? 'bg-muted/40 border-dashed border-[var(--danger-border)] opacity-60' : 'bg-muted/50 border-border'}`}>
+                            <div key={p.id || p.receipt_number} className={`p-3 rounded-lg border text-xs ${isVoid ? 'bg-surface-sunken border-dashed border-[var(--danger-border)] opacity-60' : 'bg-surface-sunken border-border'}`}>
                               <div className="flex justify-between items-start">
                                 <div>
                                   <div className="flex items-center gap-1.5">
-                                    <p className="font-bold text-foreground">{formatDhakaDate(p.payment_date)}</p>
-                                    {isVoid && <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-semibold px-1.5 h-4">VOIDED</Badge>}
+                                    <p className="font-semibold text-foreground">{formatDhakaDate(p.payment_date)}</p>
+                                    {isVoid && <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px] font-semibold px-1.5 h-4">VOIDED</Badge>}
                                   </div>
-                                  <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{p.receipt_number}</p>
+                                  <p className="text-[13px] text-muted-foreground font-mono mt-0.5">{p.receipt_number}</p>
                                 </div>
                                 <div className="text-right">
-                                  <p className={`font-mono font-bold text-sm tabular-nums ${isVoid ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{formatTaka(p.amount_paid)}</p>
+                                  <p className={`font-mono font-semibold text-sm tabular-nums ${isVoid ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{formatTaka(p.amount_paid)}</p>
                                   {!isVoid && remaining > 0 && (
-                                    <p className="text-[10px] text-[var(--danger-text)] font-bold">Due: {formatTaka(remaining)}</p>
+                                    <p className="text-[13px] text-[var(--danger-text)] font-semibold">Due: {formatTaka(remaining)}</p>
                                   )}
                                 </div>
                               </div>
 
-                              <div className="mt-2.5 pt-2 border-t border-border/50 flex items-center justify-between gap-2">
+                              <div className="mt-2.5 pt-2 border-t border-border flex items-center justify-between gap-2">
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleViewReceipt(p)}
-                                  className="h-6 px-2 text-[10px] text-foreground hover:bg-muted/80 rounded-md border-border shadow-none"
+                                  className="h-6 px-2 text-[13px] text-foreground hover:bg-surface-hover border-border shadow-none"
                                 >
                                   <Printer size={11} className="mr-1" /> View Receipt
                                 </Button>
@@ -1459,7 +1459,7 @@ export default function CollectTuitionPage() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => handleOpenVoidDialog(p)}
-                                    className="h-6 px-2 text-[10px] text-[var(--danger-text)] hover:bg-[var(--danger-bg)] rounded-md"
+                                    className="h-6 px-2 text-[13px] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                                   >
                                     <Ban size={11} className="mr-1" /> Void Payment
                                   </Button>
@@ -1478,13 +1478,13 @@ export default function CollectTuitionPage() {
 
         {/* Right: Billing & Fee Allocations */}
         <div className="lg:col-span-8">
-          <Card className="border border-border shadow-none bg-card rounded-lg">
+          <Card className="border border-border bg-card">
             <CardHeader className="border-b border-border pb-4">
-              <CardTitle className="flex items-center gap-2 text-lg font-bold text-foreground tracking-tight">
+              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground tracking-tight">
                 <Receipt size={20} strokeWidth={1.5} className="text-muted-foreground" /> Billing Details
               </CardTitle>
               {usingDefaultFees && (
-                <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2 flex-wrap">
+                <div className="mt-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)] flex items-center justify-between gap-2 flex-wrap">
                   <span>
                     No active Fee Structure found for {getJoinedName(student.classes) || 'this class'} ({currentYear}). Showing fallback amounts.
                   </span>
@@ -1498,15 +1498,15 @@ export default function CollectTuitionPage() {
 
               {/* Fee Selection */}
               <div className="space-y-4">
-                <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-widest px-1">Select Fees & Months</h3>
+                <h2 className="text-[15px] font-semibold text-foreground px-1">Select Fees &amp; Months</h2>
 
                 {/* Month Grid */}
                 <div className="space-y-2">
                   <div className="flex justify-between items-end px-1">
-                    <span id="collect-months-label" className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
+                    <span id="collect-months-label" className="text-[13px] font-semibold text-text-muted">
                       Monthly Fee Months
                     </span>
-                    <span className="text-[10px] font-bold text-text-muted bg-muted px-1.5 rounded-sm tabular-nums">
+                    <span className="text-[13px] font-semibold text-text-muted bg-surface-sunken px-1.5 rounded-sm tabular-nums">
                       {activeMonths.length} selected
                     </span>
                   </div>
@@ -1540,8 +1540,8 @@ export default function CollectTuitionPage() {
                             ${isPaid
                               ? 'bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] cursor-not-allowed'
                               : isSelected
-                                ? 'bg-primary text-primary-foreground border border-primary shadow-sm'
-                                : 'bg-muted text-foreground border border-transparent hover:bg-muted/80 shadow-none'
+                                ? 'bg-primary text-primary-foreground border border-primary'
+                                : 'bg-surface-sunken text-foreground border border-transparent hover:bg-surface-hover shadow-none'
                             }`}
                         >
                           <span>{monthShort}</span>
@@ -1554,7 +1554,7 @@ export default function CollectTuitionPage() {
 
                 {/* Year */}
                 <div className="flex items-center gap-3 px-1">
-                  <Label htmlFor="collect-payment-year" className="text-[10px] font-bold text-text-muted uppercase tracking-widest whitespace-nowrap">
+                  <Label htmlFor="collect-payment-year" className="text-[13px] text-text-muted whitespace-nowrap">
                     Academic Year
                   </Label>
                   <Input
@@ -1562,7 +1562,7 @@ export default function CollectTuitionPage() {
                     name="payment_year"
                     type="number"
                     inputMode="numeric"
-                    className="h-9 text-base sm:text-sm font-bold bg-muted border-0 shadow-none w-28 tabular-nums focus-visible:ring-1 focus-visible:ring-ring/30"
+                    className="text-base sm:text-sm font-semibold border-0 shadow-none w-28 tabular-nums focus-visible:ring-1 focus-visible:ring-ring/30"
                     value={paymentYear}
                     onChange={e => {
                       arrearsManualRef.current = false;
@@ -1573,7 +1573,7 @@ export default function CollectTuitionPage() {
 
                 {/* Fee Items */}
                 {fees.length > 0 && fees.some(f => !isMonthlyFee(f.type) && !isPerExamFee(f.type)) && fees.filter(f => !isMonthlyFee(f.type) && !isPerExamFee(f.type)).every(f => paidYearlyFees.includes(f.type.toLowerCase().trim())) && (
-                  <div className="flex items-center gap-2 p-3 bg-muted/60 text-muted-foreground border border-border rounded-lg text-xs font-medium mb-2">
+                  <div className="flex items-center gap-2 p-3 bg-surface-sunken text-muted-foreground rounded-lg text-xs font-medium mb-2">
                     <CheckCircle2 className="size-4 text-primary shrink-0" />
                     <span>All annual and session fees for Academic Year {paymentYear} are cleared. You can collect monthly fees or arrears below.</span>
                   </div>
@@ -1598,7 +1598,7 @@ export default function CollectTuitionPage() {
                     return (
                       <div key={fee.type || idx} className="space-y-1.5">
                         <div className={`flex items-center gap-3 p-3 rounded-lg border transition-all shadow-none
-                          ${locked ? 'opacity-50 cursor-not-allowed bg-muted/80 border-transparent' : fee.selected ? 'bg-muted/50 border-primary shadow-xs' : 'bg-muted border-transparent hover:bg-muted/80'}`}
+                          ${locked ? 'opacity-50 cursor-not-allowed bg-surface-sunken border-transparent' : fee.selected ? 'bg-surface-sunken border-primary' : 'bg-surface-sunken border-transparent hover:bg-surface-hover'}`}
                         >
                           <label
                             htmlFor={checkboxId}
@@ -1612,11 +1612,11 @@ export default function CollectTuitionPage() {
                               className="border-border data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                             />
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-semibold text-foreground flex items-center gap-2 flex-wrap">
                                 {fee.label}
-                                {locked && <Badge className="bg-muted text-text-muted border-0 text-[10px] font-bold px-1.5 h-4 shadow-none">PAID</Badge>}
-                                {monthly && <Badge className="bg-muted text-text-muted border-0 text-[10px] font-bold px-1.5 h-4 shadow-none">Monthly</Badge>}
-                                {perExam && <Badge className="bg-muted text-text-muted border-0 text-[10px] font-bold px-1.5 h-4 shadow-none">Per Exam</Badge>}
+                                {locked && <Badge className="bg-surface-sunken text-text-muted border-0 text-[13px] px-1.5 h-4">PAID</Badge>}
+                                {monthly && <Badge className="bg-surface-sunken text-text-muted border-0 text-[13px] px-1.5 h-4">Monthly</Badge>}
+                                {perExam && <Badge className="bg-surface-sunken text-text-muted border-0 text-[13px] px-1.5 h-4">Per Exam</Badge>}
                               </p>
                             </div>
                           </label>
@@ -1629,7 +1629,7 @@ export default function CollectTuitionPage() {
                             value={fee.amount}
                             onChange={e => handleAmountChange(idx, e.target.value)}
                             disabled={!fee.selected || locked}
-                            className="w-24 h-8 bg-background border border-border text-right tabular-nums text-base sm:text-sm px-2 font-mono font-bold focus-visible:ring-1 focus-visible:ring-ring/30 disabled:opacity-100 shadow-xs text-foreground"
+                            className="w-24 h-8 border text-right tabular-nums text-base sm:text-sm px-2 font-mono font-semibold focus-visible:ring-1 focus-visible:ring-ring/30 disabled:opacity-100 text-foreground"
                           />
                         </div>
 
@@ -1647,7 +1647,7 @@ export default function CollectTuitionPage() {
                                 <label
                                   key={exam.id}
                                   htmlFor={examCheckboxId}
-                                  className={`flex items-center gap-2 p-2 rounded-lg transition-all ${isPaidExam ? 'opacity-50 cursor-not-allowed bg-muted/50' : isSelected ? 'bg-primary/5 cursor-pointer' : 'hover:bg-muted/50 cursor-pointer'}`}
+                                  className={`flex items-center gap-2 p-2 rounded-lg transition-all ${isPaidExam ? 'opacity-50 cursor-not-allowed bg-surface-sunken' : isSelected ? 'bg-primary/5 cursor-pointer' : 'hover:bg-surface-hover cursor-pointer'}`}
                                 >
                                   <Checkbox
                                     id={examCheckboxId}
@@ -1660,13 +1660,13 @@ export default function CollectTuitionPage() {
                                         return { ...prev, [fee.type]: curr.filter(id => id !== exam.id) };
                                       });
                                     }}
-                                    className="h-4 w-4 border-border/80 data-[state=checked]:bg-primary"
+                                    className="h-4 w-4 border-border data-[state=checked]:bg-primary"
                                   />
-                                  <span className="text-xs font-semibold text-foreground">{exam.name} {isPaidExam && <Badge className="ml-1.5 bg-muted text-text-muted border-0 text-[10px] font-bold px-1.5 h-4 shadow-none">PAID</Badge>}</span>
+                                  <span className="font-semibold text-foreground">{exam.name} {isPaidExam && <Badge className="ml-1.5 bg-surface-sunken text-text-muted border-0 text-[13px] px-1.5 h-4">PAID</Badge>}</span>
                                 </label>
                               );
                             })}
-                            {relevantExams.length === 0 && <p className="text-[10px] font-bold text-text-muted uppercase tracking-widest">No exams found</p>}
+                            {relevantExams.length === 0 && <p className="text-[13px] font-semibold text-text-muted">No exams found</p>}
                           </div>
                         )}
                       </div>
@@ -1678,22 +1678,22 @@ export default function CollectTuitionPage() {
 
               {/* Summary & Checkout */}
               <div className="space-y-5">
-                <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-widest px-1">Payment Summary</h3>
+                <h2 className="text-[15px] font-semibold text-foreground px-1">Payment Summary</h2>
 
-                <div className="bg-muted/50 border border-border p-5 rounded-lg space-y-4">
+                <div className="bg-surface-sunken p-5 rounded-lg space-y-4">
                   <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground font-bold tracking-tight">Fee Total</span>
-                    <span className="font-mono font-bold text-foreground tabular-nums">{formatTaka(totalDue)}</span>
+                    <span className="text-muted-foreground font-semibold tracking-tight">Fee Total</span>
+                    <span className="font-mono font-semibold text-foreground tabular-nums">{formatTaka(totalDue)}</span>
                   </div>
 
                   {/* Arrears */}
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
                     <div className="flex flex-col">
-                      <Label htmlFor="collect-arrears-amount" className="font-bold text-[var(--danger-text)] tracking-tight text-sm cursor-pointer">
+                      <Label htmlFor="collect-arrears-amount" className="text-[var(--danger-text)] tracking-tight text-sm cursor-pointer">
                         Arrears
                       </Label>
                       {totalArrears > 0 && (
-                        <span className="text-[10px] font-bold text-[var(--danger-text)] uppercase tracking-widest">Available: {formatTaka(totalArrears)}</span>
+                        <span className="text-[13px] font-semibold text-[var(--danger-text)]">Available: {formatTaka(totalArrears)}</span>
                       )}
                     </div>
                     <Input
@@ -1702,7 +1702,7 @@ export default function CollectTuitionPage() {
                       type="number"
                       inputMode="decimal"
                       min="0"
-                      className="w-28 h-10 text-base sm:text-sm text-right tabular-nums text-[var(--warning-text)] font-mono font-bold"
+                      className="w-28 text-base sm:text-sm text-right tabular-nums text-[var(--warning-text)] font-mono font-semibold"
                       value={arrearsToPayStr}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1717,7 +1717,7 @@ export default function CollectTuitionPage() {
 
                   {/* Discount */}
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
-                    <Label htmlFor="collect-discount-amount" className="text-muted-foreground font-bold tracking-tight text-sm cursor-pointer">
+                    <Label htmlFor="collect-discount-amount" className="text-muted-foreground tracking-tight text-sm cursor-pointer">
                       Authorized Discount
                     </Label>
                     <Input
@@ -1726,7 +1726,7 @@ export default function CollectTuitionPage() {
                       type="number"
                       inputMode="decimal"
                       min="0"
-                      className="w-28 h-10 text-base sm:text-sm text-right tabular-nums text-[var(--danger-text)] font-mono font-bold"
+                      className="w-28 text-base sm:text-sm text-right tabular-nums text-[var(--danger-text)] font-mono font-semibold"
                       value={discount}
                       onChange={(e) => setDiscount(e.target.value)}
                       placeholder="0"
@@ -1735,8 +1735,8 @@ export default function CollectTuitionPage() {
 
                   {/* Late Fine (Optional) */}
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
-                    <Label htmlFor="collect-late-fine" className="text-muted-foreground font-bold tracking-tight text-sm cursor-pointer">
-                      Late Fine <span className="text-[10px] uppercase font-bold text-text-muted tracking-widest ml-1">(optional)</span>
+                    <Label htmlFor="collect-late-fine" className="text-muted-foreground tracking-tight text-sm cursor-pointer">
+                      Late Fine <span className="text-[13px] font-semibold text-text-muted ml-1">(optional)</span>
                     </Label>
                     <Input
                       id="collect-late-fine"
@@ -1744,7 +1744,7 @@ export default function CollectTuitionPage() {
                       type="number"
                       inputMode="decimal"
                       min="0"
-                      className="w-28 h-10 text-base sm:text-sm text-right tabular-nums text-foreground font-mono font-bold"
+                      className="w-28 text-base sm:text-sm text-right tabular-nums text-foreground font-mono font-semibold"
                       value={lateFineStr}
                       onChange={(e) => setLateFineStr(e.target.value)}
                       placeholder="0"
@@ -1752,12 +1752,12 @@ export default function CollectTuitionPage() {
                   </div>
 
                   <div className="flex justify-between items-center text-sm border-t border-border pt-4">
-                    <span className="font-bold text-foreground tracking-tight">Net Payable</span>
+                    <span className="font-semibold text-foreground tracking-tight">Net Payable</span>
                     <span className="font-mono font-semibold text-lg text-foreground tracking-tighter tabular-nums">{formatTaka(netPayable)}</span>
                   </div>
 
                   <div className="space-y-1.5 border-t border-border pt-4">
-                    <Label htmlFor="amount-being-paid" className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <Label htmlFor="amount-being-paid" className="text-foreground">
                       Amount Being Paid (BDT)
                     </Label>
                     <Input
@@ -1765,7 +1765,7 @@ export default function CollectTuitionPage() {
                       name="amount_being_paid"
                       type="number"
                       inputMode="decimal"
-                      className="w-full h-10 font-mono font-semibold text-lg text-right text-foreground tabular-nums"
+                      className="w-full font-mono font-semibold text-lg text-right text-foreground tabular-nums"
                       value={amountPaidStr}
                       onChange={(e) => setAmountPaidStr(e.target.value)}
                       placeholder={netPayable.toString()}
@@ -1782,11 +1782,11 @@ export default function CollectTuitionPage() {
 
                 {/* Method & Notes */}
                 <div className="space-y-3 px-1">
-                  <Label htmlFor="collect-payment-method" className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                  <Label htmlFor="collect-payment-method" className="text-[13px] font-semibold text-text-muted">
                     Payment Method &amp; Reference
                   </Label>
                   <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                    <SelectTrigger id="collect-payment-method" className="h-11"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="collect-payment-method" ><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="cash">Cash Payment</SelectItem>
                       <SelectItem value="bank">Bank Transfer</SelectItem>
@@ -1802,7 +1802,7 @@ export default function CollectTuitionPage() {
                     value={note}
                     onChange={e => setNote(e.target.value)}
                     placeholder="Optional remarks (e.g. bKash TrxID)"
-                    className="h-11"
+                    
                   />
 
                   <Button
@@ -1840,7 +1840,7 @@ export default function CollectTuitionPage() {
           </AlertDialogHeader>
 
           {student && (
-            <div className="rounded-lg border border-border bg-muted/40 p-4 space-y-2.5 text-sm">
+            <div className="rounded-lg bg-surface-sunken p-4 space-y-2.5 text-sm">
               <div className="flex justify-between gap-3">
                 <span className="text-text-muted">Student</span>
                 <span className="font-semibold text-foreground text-right">{student.name}</span>
@@ -1890,11 +1890,11 @@ export default function CollectTuitionPage() {
               <div className="border-t border-border pt-2.5 space-y-1.5">
                 <div className="flex justify-between gap-3">
                   <span className="font-semibold text-foreground">Net Payable</span>
-                  <span className="font-mono font-bold text-foreground tabular-nums">{formatTaka(netPayable)}</span>
+                  <span className="font-mono font-semibold text-foreground tabular-nums">{formatTaka(netPayable)}</span>
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="font-semibold text-foreground">Amount Paid</span>
-                  <span className="font-mono font-bold text-[var(--success-text)] tabular-nums">{formatTaka(actualPaid)}</span>
+                  <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums">{formatTaka(actualPaid)}</span>
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="text-text-muted">Remaining Due</span>
@@ -1947,14 +1947,14 @@ export default function CollectTuitionPage() {
 
           {paymentToVoid && (
             <div className="space-y-3 py-2 px-4 sm:px-0">
-              <div className="p-3 bg-muted/50 rounded-md border border-border/60 text-xs space-y-1">
+              <div className="p-3 bg-surface-sunken rounded-md text-xs space-y-1">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground font-semibold">Receipt:</span>
-                  <span className="font-mono font-bold text-foreground">{paymentToVoid.receipt_number}</span>
+                  <span className="font-mono font-semibold text-foreground">{paymentToVoid.receipt_number}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground font-semibold">Amount Paid:</span>
-                  <span className="font-mono font-bold text-foreground">{formatTaka(paymentToVoid.amount_paid)}</span>
+                  <span className="font-mono font-semibold text-foreground">{formatTaka(paymentToVoid.amount_paid)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground font-semibold">Date:</span>
@@ -1963,7 +1963,7 @@ export default function CollectTuitionPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="void-payment-reason" className="text-xs font-semibold text-muted-foreground">
+                <Label htmlFor="void-payment-reason" className="font-semibold text-muted-foreground">
                   Reason for Voiding *
                 </Label>
                 <Input
@@ -1972,7 +1972,7 @@ export default function CollectTuitionPage() {
                   value={voidReason}
                   onChange={e => setVoidReason(e.target.value)}
                   placeholder="Wrong student or amount entered"
-                  className="border border-input bg-card h-9 text-xs font-medium"
+                  className="border border-input font-medium"
                 />
               </div>
             </div>
@@ -1984,7 +1984,7 @@ export default function CollectTuitionPage() {
               variant="outline"
               onClick={() => setVoidDialogOpen(false)}
               disabled={voiding}
-              className="rounded-md border-border h-9"
+              className="border-border"
             >
               Cancel
             </Button>
@@ -1993,7 +1993,7 @@ export default function CollectTuitionPage() {
               variant="destructive"
               onClick={() => void handleConfirmVoid()}
               disabled={voiding || !voidReason.trim() || voidReason.trim().length < 3}
-              className="rounded-md font-medium h-9"
+              className="font-medium"
             >
               {voiding ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Ban size={16} className="mr-2" />}
               Confirm Void

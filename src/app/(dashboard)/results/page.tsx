@@ -7,6 +7,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { csvRow } from "@/lib/csv";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { getDhakaDateString } from "@/lib/date-utils";
 import {
     isBoardEvaluationClass,
     filterDisplayClasses,
@@ -685,6 +686,7 @@ export default function ResultsPage() {
 
             const fetchAttendanceMap = async (yearScope: string | null): Promise<Record<string, number>> => {
                 if (!showPosition && !isFinal) return {};
+                const todayDhaka = getDhakaDateString();
                 const idChunks: string[][] = [];
                 for (let i = 0; i < studentIds.length; i += STUDENT_CHUNK_SIZE) {
                     idChunks.push(studentIds.slice(i, i + STUDENT_CHUNK_SIZE));
@@ -700,7 +702,11 @@ export default function ResultsPage() {
                                 .order("id", { ascending: true })
                                 .range(from, to);
                             if (yearScope && /^\d{4}$/.test(yearScope)) {
-                                q = q.gte("att_date", `${yearScope}-01-01`).lte("att_date", `${yearScope}-12-31`);
+                                const yearEnd = `${yearScope}-12-31`;
+                                const cappedEnd = yearEnd > todayDhaka ? todayDhaka : yearEnd;
+                                q = q.gte("att_date", `${yearScope}-01-01`).lte("att_date", cappedEnd);
+                            } else {
+                                q = q.lte("att_date", todayDhaka);
                             }
                             return q as unknown as PromiseLike<{
                                 data: { student_id: string; status: string }[] | null;
@@ -1332,7 +1338,7 @@ export default function ResultsPage() {
                 icon={ChartBar}
                 title="Results & Marksheets"
                 actions={
-                    <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 gap-1.5 text-xs rounded-[var(--r-md)]">
+                    <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 gap-1.5 rounded-[var(--r-md)]">
                         <Link href="/results/publish">
                             <Megaphone size={14} className="text-primary" /> Publish Results
                         </Link>
@@ -1363,10 +1369,10 @@ export default function ResultsPage() {
             )}
 
             {isCurrentExamBoardStandard && (
-                <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs animate-in fade-in-50 duration-150">
-                    <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs animate-in fade-in-50 duration-150">
+                    <GraduationCap className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
                     <div>
-                        <span className="font-bold">Board Standard Active (Dakhil):</span>{" "}
+                        <span className="font-semibold">Board Standard Active (Dakhil):</span>{" "}
                         <span>
                             Paired subjects are evaluated jointly (Full 200 / Pass 66). Divisor reflects combined courses.
                         </span>
@@ -1374,12 +1380,12 @@ export default function ResultsPage() {
                 </div>
             )}
 
-            <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
+            <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-4 sm:p-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="space-y-1.5">
-                        <Label htmlFor="results-filter-class" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Class</Label>
+                        <Label htmlFor="results-filter-class" className="text-[13px] text-muted-foreground">Class</Label>
                         <Select value={selectedClass} onValueChange={(v) => { setSelectedClass(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
-                            <SelectTrigger id="results-filter-class" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-class" className="w-full sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Class" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1391,9 +1397,9 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="results-filter-section" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Section</Label>
+                        <Label htmlFor="results-filter-section" className="text-[13px] text-muted-foreground">Section</Label>
                         <Select value={selectedSection} onValueChange={(v) => { setSelectedSection(v); setResolvedAcademicYear(""); setGenerated(false); setResults([]); }}>
-                            <SelectTrigger id="results-filter-section" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-section" className="w-full sm:text-sm font-medium">
                                 <SelectValue placeholder="All Sections" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1406,9 +1412,9 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="results-filter-exam" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Exam</Label>
+                        <Label htmlFor="results-filter-exam" className="text-[13px] text-muted-foreground">Exam</Label>
                         <Select value={selectedExam} onValueChange={(v) => { setSelectedExam(v); setResolvedAcademicYear(""); setGenerated(false); setEmptyReason(null); setResults([]); }}>
-                            <SelectTrigger id="results-filter-exam" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-exam" className="w-full sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Exam" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1423,9 +1429,9 @@ export default function ResultsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="results-filter-session" className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-bold">Session</Label>
+                        <Label htmlFor="results-filter-session" className="text-[13px] text-muted-foreground">Session</Label>
                         <Select value={selectedAcademicYear} onValueChange={(v) => { setSelectedAcademicYear(v); setResolvedAcademicYear(""); setGenerated(false); setEmptyReason(null); setResults([]); }}>
-                            <SelectTrigger id="results-filter-session" className="w-full bg-background border-border text-xs sm:text-sm font-medium">
+                            <SelectTrigger id="results-filter-session" className="w-full sm:text-sm font-medium">
                                 <SelectValue placeholder="Select Session" />
                             </SelectTrigger>
                             <SelectContent>
@@ -1438,7 +1444,7 @@ export default function ResultsPage() {
                     </div>
                 </div>
 
-                <div className="mt-4 pt-4 border-t border-border/60 flex items-center justify-between flex-wrap gap-3">
+                <div className="mt-4 pt-4 border-t border-border flex items-center justify-between flex-wrap gap-3">
                     <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-xs text-muted-foreground">
                             {batchProgress
@@ -1448,7 +1454,7 @@ export default function ResultsPage() {
                         {selectedExamObj && (
                             <Badge
                                 variant="outline"
-                                className={`text-[10.5px] font-medium ${selectedExamObj.is_published ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]" : "text-muted-foreground"}`}
+                                className={`text-[13px] font-medium ${selectedExamObj.is_published ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]" : "text-muted-foreground"}`}
                             >
                                 {selectedExamObj.is_published ? "Published" : "Draft"}
                             </Badge>
@@ -1473,7 +1479,7 @@ export default function ResultsPage() {
             </div>
 
             {isFinal && (
-                <Card className="border border-border/60 bg-muted/30 shadow-none rounded-lg">
+                <Card className="bg-surface-sunken">
                     <CardContent className="py-3 px-4">
                         <p className="text-xs text-muted-foreground font-medium">
                             <strong className="text-foreground">Annual Combined Result Weighting:</strong> 1st Semester (25%) + 2nd Semester (25%) + 3rd Semester (50%)
@@ -1483,7 +1489,7 @@ export default function ResultsPage() {
             )}
 
             {gradingRules.length === 0 && (
-                <Card className="border border-destructive/20 bg-destructive/5 shadow-none rounded-lg">
+                <Card className="border border-destructive/20 bg-destructive/5">
                     <CardContent className="flex items-center gap-3 py-3 px-4">
                         <WarningCircle size={18} strokeWidth={1.75} className="text-destructive" />
                         <p className="text-xs text-destructive font-medium">
@@ -1494,11 +1500,11 @@ export default function ResultsPage() {
             )}
 
             {!generated && (
-                <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card/50">
-                    <div className="h-10 w-10 rounded-md bg-muted text-foreground border border-border flex items-center justify-center mb-3 mx-auto">
+                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
+                    <div className="h-10 w-10 rounded-md bg-surface-sunken text-foreground flex items-center justify-center mb-3 mx-auto">
                         <ChartBar size={20} strokeWidth={1.8} />
                     </div>
-                    <h3 className="font-semibold text-base text-foreground mb-1">Generate Results</h3>
+                    <h2 className="font-semibold text-base text-foreground mb-1">Generate Results</h2>
                     <p className="text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto">
                         Choose a class, section, exam, and session to compute tabulated marks and report cards.
                     </p>
@@ -1506,22 +1512,22 @@ export default function ResultsPage() {
             )}
 
             {generated && results.length === 0 && !processing && (
-                <Card className="border border-dashed border-border bg-card/60 shadow-none">
+                <Card className="border border-dashed border-border bg-card">
                     <CardContent className="py-10 text-center space-y-3">
-                        <div className="h-10 w-10 rounded-md bg-muted text-muted-foreground border border-border flex items-center justify-center mx-auto">
+                        <div className="h-10 w-10 rounded-md bg-surface-sunken text-muted-foreground flex items-center justify-center mx-auto">
                             <WarningCircle size={20} strokeWidth={1.8} />
                         </div>
                         <div className="space-y-1">
-                            <h3 className="font-semibold text-base text-foreground">No Results Available</h3>
+                            <h2 className="font-semibold text-base text-foreground">No Results Available</h2>
                             <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
                                 {emptyReason || "No examination marks were found for the selected cohort and session."}
                             </p>
                         </div>
                         <div className="pt-1 flex items-center justify-center gap-2">
-                            <Button asChild variant="outline" size="sm" className="text-xs">
+                            <Button asChild variant="outline" size="sm">
                                 <Link href="/marks">Enter Marks</Link>
                             </Button>
-                            <Button asChild variant="ghost" size="sm" className="text-xs">
+                            <Button asChild variant="ghost" size="sm">
                                 <Link href="/exams">Check Exam Config</Link>
                             </Button>
                         </div>
@@ -1530,20 +1536,20 @@ export default function ResultsPage() {
             )}
 
             {generated && results.length > 0 && (
-                <Card className="bg-card rounded-lg border border-border overflow-hidden">
+                <Card className="bg-card border border-border overflow-hidden">
                     <CardHeader className="py-3 px-3 sm:px-4 border-b border-border">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full">
                             <Input
                                 placeholder="Search student or roll..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full sm:w-[240px] h-11 sm:h-9 bg-background border-border text-sm sm:text-xs"
+                                className="w-full sm:w-[240px] text-sm"
                             />
                             <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs font-medium px-3 justify-center"
+                                    className="min-h-[44px] sm:min-h-0 rounded-[var(--r-md)] font-medium px-3 justify-center"
                                     onClick={handleDownloadCSV}
                                 >
                                     <DownloadSimple size={14} className="mr-1.5 shrink-0" />
@@ -1552,7 +1558,7 @@ export default function ResultsPage() {
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs font-medium px-3 justify-center"
+                                    className="min-h-[44px] sm:min-h-0 rounded-[var(--r-md)] font-medium px-3 justify-center"
                                     onClick={handlePrintAll}
                                 >
                                     <Printer size={14} className="mr-1.5 shrink-0" />
@@ -1561,7 +1567,7 @@ export default function ResultsPage() {
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs font-medium px-3 justify-center"
+                                    className="min-h-[44px] sm:min-h-0 rounded-[var(--r-md)] font-medium px-3 justify-center"
                                     onClick={handlePrintAllCards}
                                 >
                                     <Printer size={14} className="mr-1.5 shrink-0" />
@@ -1581,7 +1587,7 @@ export default function ResultsPage() {
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="inline-flex items-center rounded-[var(--r-sm)] bg-muted border border-border px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
+                                                    <span className="inline-flex items-center rounded-[var(--r-sm)] bg-surface-sunken border border-border px-1.5 py-0.5 font-mono text-[13px] font-semibold text-foreground tabular-nums">
                                                         #{r.student.roll}
                                                     </span>
                                                     <p className="font-semibold text-sm text-foreground truncate">
@@ -1596,11 +1602,11 @@ export default function ResultsPage() {
                                             </div>
                                             <div className="flex items-center gap-1.5 shrink-0">
                                                 {(showPosition || isFinal) && r.position && (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--r-sm)] text-[11px] font-semibold bg-surface-sunken text-text-secondary border border-border tabular-nums">
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--r-sm)] text-[13px] font-semibold bg-surface-sunken text-text-secondary border border-border tabular-nums">
                                                         {getPositionSuffix(r.position)}
                                                     </span>
                                                 )}
-                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-[var(--r-sm)] text-xs font-bold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
+                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-[var(--r-sm)] text-xs font-semibold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
                                                     {r.grade}
                                                 </span>
                                             </div>
@@ -1608,19 +1614,19 @@ export default function ResultsPage() {
 
                                         <div className="grid grid-cols-3 gap-px rounded-[var(--r-md)] border border-border bg-border overflow-hidden text-center">
                                             <div className="bg-surface-sunken/60 px-2 py-2">
-                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Marks</p>
+                                                <p className="text-[13px] font-semibold text-muted-foreground">Marks</p>
                                                 <p className="text-xs font-semibold text-foreground tabular-nums mt-0.5">
                                                     {r.totalMarks}/{r.totalFullMarks}
                                                 </p>
                                             </div>
                                             <div className="bg-surface-sunken/60 px-2 py-2">
-                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Percent</p>
+                                                <p className="text-[13px] font-semibold text-muted-foreground">Percent</p>
                                                 <p className="text-xs font-mono font-semibold text-foreground tabular-nums mt-0.5">
                                                     {r.percentage.toFixed(1)}%
                                                 </p>
                                             </div>
                                             <div className="bg-surface-sunken/60 px-2 py-2">
-                                                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">GPA</p>
+                                                <p className="text-[13px] font-semibold text-muted-foreground">GPA</p>
                                                 <p className="text-xs font-mono font-semibold text-foreground tabular-nums mt-0.5">
                                                     {r.displayGpa.toFixed(2)}
                                                 </p>
@@ -1630,7 +1636,7 @@ export default function ResultsPage() {
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            className="w-full min-h-[44px] rounded-[var(--r-md)] text-xs font-medium justify-center"
+                                            className="w-full min-h-[44px] rounded-[var(--r-md)] font-medium justify-center"
                                             onClick={() => setReportStudent(r)}
                                         >
                                             <Eye size={15} strokeWidth={1.6} className="mr-1.5" />
@@ -1665,7 +1671,7 @@ export default function ResultsPage() {
                                     {filteredResults.map((r) => {
                                         const style = getGradeBadgeStyle(r.grade);
                                         return (
-                                            <TableRow key={r.student.id} className="group hover:bg-[var(--surface-hover)] transition-colors border-b border-border/40">
+                                            <TableRow key={r.student.id} className="group hover:bg-[var(--surface-hover)] transition-colors border-b border-border">
                                                 <TableCell className="font-mono font-medium tabular-nums group-hover:text-primary transition-colors">{r.student.roll}</TableCell>
                                                 <TableCell className="font-medium whitespace-nowrap group-hover:text-primary transition-colors">{r.student.name}</TableCell>
                                                 {(!selectedSection || selectedSection === "all") && (
@@ -1679,7 +1685,7 @@ export default function ResultsPage() {
                                                 <TableCell className="text-center font-mono whitespace-nowrap tabular-nums">{r.percentage.toFixed(2)}%</TableCell>
                                                 <TableCell className="text-center font-mono font-semibold tabular-nums">{r.displayGpa.toFixed(2)}</TableCell>
                                                 <TableCell className="text-center">
-                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
+                                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border border-transparent ${style.bg} ${style.text} ${style.border}`}>
                                                         {r.grade}
                                                     </span>
                                                 </TableCell>
@@ -1689,7 +1695,7 @@ export default function ResultsPage() {
                                                     </TableCell>
                                                 )}
                                                 <TableCell className="text-center">
-                                                    <Button variant="ghost" size="sm" className="rounded-md hover:bg-muted font-medium text-xs h-9" onClick={() => setReportStudent(r)}>
+                                                    <Button variant="ghost" size="sm" className="hover:bg-surface-hover font-medium" onClick={() => setReportStudent(r)}>
                                                         <Eye size={14} strokeWidth={1.5} className="mr-1.5" />
                                                         View
                                                     </Button>
@@ -1711,12 +1717,12 @@ export default function ResultsPage() {
                     style={{ msOverflowStyle: "none", scrollbarWidth: "none", maxWidth: "780px", width: "100%" }}
                 >
                     <div className="flex justify-between items-center px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-card z-10 border-b border-border">
-                        <DialogTitle className="text-sm sm:text-base font-bold text-foreground">Report Card Preview</DialogTitle>
+                        <DialogTitle className="text-sm sm:text-base font-semibold text-foreground">Report Card Preview</DialogTitle>
                         <div className="flex items-center gap-2">
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="min-h-[44px] sm:min-h-0 sm:h-9 rounded-[var(--r-md)] text-xs"
+                                className="min-h-[44px] sm:min-h-0 rounded-[var(--r-md)]"
                                 onClick={() => reportStudent && handlePrint(reportStudent)}
                             >
                                 <Printer size={15} strokeWidth={1.5} className="mr-1.5" />
@@ -1735,9 +1741,9 @@ export default function ResultsPage() {
                         </div>
                     </div>
                     {reportStudent && (
-                        <div className="w-full overflow-x-auto p-2 sm:p-4 bg-muted">
+                        <div className="w-full overflow-x-auto p-2 sm:p-4 bg-surface-sunken">
                             <div
-                                className="pd-page min-w-0 w-full bg-white text-[#111827] border border-border rounded-[var(--r-md)] shadow-xs mx-auto p-4 sm:p-6 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
+                                className="pd-page min-w-0 w-full bg-white text-[#111827] border border-border rounded-xl mx-auto p-4 sm:p-6 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#1255B0] [--p-danger:#B91C1C]"
                                 style={{ maxWidth: "740px" }}
                                 dangerouslySetInnerHTML={{
                                     __html: renderSingleMarksheetBodyHtml(

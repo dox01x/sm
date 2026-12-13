@@ -5,7 +5,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { validateAdmissionFile } from "@/lib/admission";
 import {
   saveStudentSchema,
   quickAddStudentSchema,
@@ -33,18 +35,48 @@ const SAFE_STUDENT_ACTION_MESSAGES = new Set([
   "Student not found",
 ]);
 
-function toSafeActionError(err: unknown, fallback: string): { success: false; message: string } {
+function toSafeActionError(
+  err: unknown,
+  fallback: string
+): { success: false; message: string } {
   if (err instanceof Error && SAFE_STUDENT_ACTION_MESSAGES.has(err.message)) {
     return { success: false, message: err.message };
   }
   return { success: false, message: sanitizeApiError(err, fallback) };
 }
 
+function asNonEmptyFile(entry: FormDataEntryValue | null): File | null {
+  if (typeof File !== "undefined" && entry instanceof File && entry.size > 0) {
+    return entry;
+  }
+  return null;
+}
+
+function resolveFileExtension(file: File): string {
+  const mime = (file.type || "").toLowerCase();
+  if (mime === "image/jpeg") return "jpg";
+  if (mime === "image/png") return "png";
+  if (mime === "image/webp") return "webp";
+  if (mime === "application/pdf") return "pdf";
+  const dotIdx = file.name.lastIndexOf(".");
+  if (dotIdx >= 0) {
+    const ext = file.name
+      .slice(dotIdx + 1)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+    if (ext) return ext;
+  }
+  return "bin";
+}
+
 async function assertClassTeacherScope(
   supabase: SupabaseClient<Database>,
   userId: string,
   role: string,
-  targets: Array<{ class_id: string | null | undefined; section_id: string | null | undefined }>
+  targets: Array<{
+    class_id: string | null | undefined;
+    section_id: string | null | undefined;
+  }>
 ): Promise<{ allowed: boolean; message?: string }> {
   if (role !== "class_teacher") {
     return { allowed: true };
@@ -53,17 +85,29 @@ async function assertClassTeacherScope(
   const { data: assigned, error } = await getAssignedClasses(supabase, userId);
   if (error) {
     console.error("[StudentActions] getAssignedClasses failed:", error);
-    return { allowed: false, message: "Failed to verify class teacher permissions." };
+    return {
+      allowed: false,
+      message: "Failed to verify class teacher permissions.",
+    };
   }
 
   if (assigned.length === 0) {
     return { allowed: false, message: "You do not have any assigned classes." };
   }
 
-  const assignedSet = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+  const assignedSet = new Set(
+    assigned.map((a) => `${a.class_id}:${a.section_id}`)
+  );
   for (const target of targets) {
-    if (!target.class_id || !target.section_id || !assignedSet.has(`${target.class_id}:${target.section_id}`)) {
-      return { allowed: false, message: "You can only manage students in your assigned class and section." };
+    if (
+      !target.class_id ||
+      !target.section_id ||
+      !assignedSet.has(`${target.class_id}:${target.section_id}`)
+    ) {
+      return {
+        allowed: false,
+        message: "You can only manage students in your assigned class and section.",
+      };
     }
   }
 
@@ -80,30 +124,80 @@ export type StudentFormState = {
 /**
  * Create or update a student. When FormData carries a non-empty `id`,
  * an update is performed instead of an insert.
+ * Also handles optional student photograph, birth certificate, and document uploads.
  */
 export async function saveStudentAction(
   _prevState: StudentFormState,
-  formData: FormData,
+  formData: FormData
 ): Promise<StudentFormState> {
   const auth = await requireRole(STUDENT_WRITE_ROLES);
   if (auth instanceof NextResponse) {
-    return { success: false, message: "You are not authorized to manage students." };
-  }
-
-  const parsed = saveStudentSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) {
     return {
       success: false,
-      message: "Please fix the highlighted fields.",
-      errors: flattenIssues(parsed.error),
+      message: "You are not authorized to manage students.",
     };
   }
 
+  const scalarEntries: Record<string, unknown> = {};
+  for (const [key, value] of formData.entries()) {
+    if (key === "quotas") continue;
+    if (typeof value === "string") {
+      scalarEntries[key] = value;
+    }
+  }
+  scalarEntries.quotas = formData
+    .getAll("quotas")
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0);
+
+  const studentPhoto = asNonEmptyFile(formData.get("student_photo"));
+  const birthCertFile = asNonEmptyFile(formData.get("birth_certificate_file"));
+  const otherDocFile = asNonEmptyFile(formData.get("other_document_file"));
+
+  const fileErrors: Record<string, string> = {};
+  const photoErr = validateAdmissionFile(studentPhoto, "photo", false);
+  if (photoErr) fileErrors.student_photo = photoErr;
+  const birthErr = validateAdmissionFile(birthCertFile, "document", false);
+  if (birthErr) fileErrors.birth_certificate_file = birthErr;
+  const otherErr = validateAdmissionFile(otherDocFile, "document", false);
+  if (otherErr) fileErrors.other_document_file = otherErr;
+
+  const parsed = saveStudentSchema.safeParse(scalarEntries);
+  if (!parsed.success || Object.keys(fileErrors).length > 0) {
+    return {
+      success: false,
+      message: "Please fix the highlighted fields.",
+      errors: {
+        ...(parsed.success ? {} : flattenIssues(parsed.error)),
+        ...fileErrors,
+      },
+    };
+  }
+
+  const uploadedObjects: Array<{ bucket: string; path: string }> = [];
+
+  let storageClient: SupabaseClient<Database> = auth.supabase;
+  try {
+    storageClient = createAdminClient() as unknown as SupabaseClient<Database>;
+  } catch {
+    storageClient = auth.supabase;
+  }
+
+  const cleanupUploaded = async () => {
+    for (const item of uploadedObjects) {
+      try {
+        await storageClient.storage.from(item.bucket).remove([item.path]);
+      } catch {
+        // Ignore cleanup failures after failed student save
+      }
+    }
+  };
+
   try {
     const data = parsed.data;
-    const targets: Array<{ class_id: string | null | undefined; section_id: string | null | undefined }> = [
-      { class_id: data.class_id, section_id: data.section_id },
-    ];
+    const targets: Array<{
+      class_id: string | null | undefined;
+      section_id: string | null | undefined;
+    }> = [{ class_id: data.class_id, section_id: data.section_id }];
 
     if (data.id && auth.role === "class_teacher") {
       const { data: existing, error: lookupErr } = await auth.supabase
@@ -118,12 +212,72 @@ export async function saveStudentAction(
       if (!existing) {
         return { success: false, message: "Student not found" };
       }
-      targets.push({ class_id: existing.class_id, section_id: existing.section_id });
+      targets.push({
+        class_id: existing.class_id,
+        section_id: existing.section_id,
+      });
     }
 
-    const scopeCheck = await assertClassTeacherScope(auth.supabase, auth.user.id, auth.role, targets);
+    const scopeCheck = await assertClassTeacherScope(
+      auth.supabase,
+      auth.user.id,
+      auth.role,
+      targets
+    );
     if (!scopeCheck.allowed) {
       return { success: false, message: scopeCheck.message };
+    }
+
+    const folderKey =
+      data.id ||
+      globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const ts = Date.now();
+
+    const uploadFile = async (
+      file: File,
+      bucket: "student-photos" | "attachments",
+      prefix: string
+    ): Promise<string> => {
+      const ext = resolveFileExtension(file);
+      const path = `students/${folderKey}/${prefix}-${ts}.${ext}`;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const { error: uploadErr } = await storageClient.storage
+        .from(bucket)
+        .upload(path, bytes, {
+          contentType: file.type || undefined,
+          upsert: true,
+        });
+      if (uploadErr) {
+        throw new Error(`Upload failed (${prefix}): ${uploadErr.message}`);
+      }
+      uploadedObjects.push({ bucket, path });
+      return path;
+    };
+
+    if (studentPhoto) {
+      const photoPath = await uploadFile(studentPhoto, "student-photos", "photo");
+      const { data: pub } = storageClient.storage
+        .from("student-photos")
+        .getPublicUrl(photoPath);
+      if (pub?.publicUrl) {
+        data.photo_url = pub.publicUrl;
+      }
+    }
+
+    if (birthCertFile) {
+      data.birth_certificate_path = await uploadFile(
+        birthCertFile,
+        "attachments",
+        "birth_certificate"
+      );
+    }
+
+    if (otherDocFile) {
+      data.other_document_path = await uploadFile(
+        otherDocFile,
+        "attachments",
+        "other_document"
+      );
     }
 
     if (data.id) {
@@ -136,6 +290,7 @@ export async function saveStudentAction(
     revalidatePath("/students");
     return { success: true, message: `Added: ${student.name}` };
   } catch (err) {
+    await cleanupUploaded();
     return toSafeActionError(err, "Failed to save student");
   }
 }
@@ -143,14 +298,19 @@ export async function saveStudentAction(
 /** Inline quick-add (roll + name) from the table footer. */
 export async function quickAddStudentAction(
   _prevState: StudentFormState,
-  formData: FormData,
+  formData: FormData
 ): Promise<StudentFormState> {
   const auth = await requireRole(STUDENT_WRITE_ROLES);
   if (auth instanceof NextResponse) {
-    return { success: false, message: "You are not authorized to add students." };
+    return {
+      success: false,
+      message: "You are not authorized to add students.",
+    };
   }
 
-  const parsed = quickAddStudentSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = quickAddStudentSchema.safeParse(
+    Object.fromEntries(formData.entries())
+  );
   if (!parsed.success) {
     return {
       success: false,
@@ -160,9 +320,12 @@ export async function quickAddStudentAction(
   }
 
   try {
-    const scopeCheck = await assertClassTeacherScope(auth.supabase, auth.user.id, auth.role, [
-      { class_id: parsed.data.class_id, section_id: parsed.data.section_id },
-    ]);
+    const scopeCheck = await assertClassTeacherScope(
+      auth.supabase,
+      auth.user.id,
+      auth.role,
+      [{ class_id: parsed.data.class_id, section_id: parsed.data.section_id }]
+    );
     if (!scopeCheck.allowed) {
       return { success: false, message: scopeCheck.message };
     }
@@ -176,10 +339,15 @@ export async function quickAddStudentAction(
 }
 
 /** Imperative delete (invoked from ConfirmDialog). */
-export async function deleteStudentAction(id: string): Promise<{ success: boolean; message?: string }> {
+export async function deleteStudentAction(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
   const auth = await requireRole(STUDENT_WRITE_ROLES);
   if (auth instanceof NextResponse) {
-    return { success: false, message: "You are not authorized to delete students." };
+    return {
+      success: false,
+      message: "You are not authorized to delete students.",
+    };
   }
 
   const idCheck = uuidSchema.safeParse(id);
@@ -202,9 +370,12 @@ export async function deleteStudentAction(id: string): Promise<{ success: boolea
         return { success: false, message: "Student not found" };
       }
 
-      const scopeCheck = await assertClassTeacherScope(auth.supabase, auth.user.id, auth.role, [
-        { class_id: existing.class_id, section_id: existing.section_id },
-      ]);
+      const scopeCheck = await assertClassTeacherScope(
+        auth.supabase,
+        auth.user.id,
+        auth.role,
+        [{ class_id: existing.class_id, section_id: existing.section_id }]
+      );
       if (!scopeCheck.allowed) {
         return { success: false, message: scopeCheck.message };
       }
@@ -225,7 +396,10 @@ export async function transferStudentAction(input: unknown): Promise<{
 }> {
   const auth = await requireRole(STUDENT_WRITE_ROLES);
   if (auth instanceof NextResponse) {
-    return { success: false, message: "You are not authorized to transfer students." };
+    return {
+      success: false,
+      message: "You are not authorized to transfer students.",
+    };
   }
 
   const parsed = transferStudentSchema.safeParse(input);
@@ -248,10 +422,18 @@ export async function transferStudentAction(input: unknown): Promise<{
         return { success: false, message: "Student not found" };
       }
 
-      const scopeCheck = await assertClassTeacherScope(auth.supabase, auth.user.id, auth.role, [
-        { class_id: existing.class_id, section_id: existing.section_id },
-        { class_id: parsed.data.target_class_id, section_id: parsed.data.target_section_id },
-      ]);
+      const scopeCheck = await assertClassTeacherScope(
+        auth.supabase,
+        auth.user.id,
+        auth.role,
+        [
+          { class_id: existing.class_id, section_id: existing.section_id },
+          {
+            class_id: parsed.data.target_class_id,
+            section_id: parsed.data.target_section_id,
+          },
+        ]
+      );
       if (!scopeCheck.allowed) {
         return { success: false, message: scopeCheck.message };
       }
@@ -273,26 +455,39 @@ export async function importStudentsFromCsvAction(input: unknown): Promise<{
 }> {
   const auth = await requireRole(STUDENT_WRITE_ROLES);
   if (auth instanceof NextResponse) {
-    return { success: false, message: "You are not authorized to import students." };
+    return {
+      success: false,
+      message: "You are not authorized to import students.",
+    };
   }
 
   const parsed = bulkCsvImportSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, message: flattenIssues(parsed.error)._form ?? "Import failed" };
+    return {
+      success: false,
+      message: flattenIssues(parsed.error)._form ?? "Import failed",
+    };
   }
 
   try {
     const { class_id, section_id, rows } = parsed.data;
-    const scopeCheck = await assertClassTeacherScope(auth.supabase, auth.user.id, auth.role, [
-      { class_id, section_id },
-    ]);
+    const scopeCheck = await assertClassTeacherScope(
+      auth.supabase,
+      auth.user.id,
+      auth.role,
+      [{ class_id, section_id }]
+    );
     if (!scopeCheck.allowed) {
       return { success: false, message: scopeCheck.message };
     }
 
     const count = await bulkCreateStudents(class_id, section_id, rows);
     revalidatePath("/students");
-    return { success: true, imported: count, message: `${count} students imported successfully` };
+    return {
+      success: true,
+      imported: count,
+      message: `${count} students imported successfully`,
+    };
   } catch (err) {
     return toSafeActionError(err, "Import failed");
   }
@@ -310,19 +505,30 @@ export async function importStudentsFromSheetsAction(input: unknown): Promise<{
 }> {
   const auth = await requireRole(STUDENT_WRITE_ROLES);
   if (auth instanceof NextResponse) {
-    return { success: false, message: "You are not authorized to import students from Google Sheets." };
+    return {
+      success: false,
+      message:
+        "You are not authorized to import students from Google Sheets.",
+    };
   }
 
   const parsed = sheetImportSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, message: flattenIssues(parsed.error)._form ?? "Sheet import failed" };
+    return {
+      success: false,
+      message: flattenIssues(parsed.error)._form ?? "Sheet import failed",
+    };
   }
 
   try {
-    const { class_id, section_id, sheet_id, sheet_range, rows, persist_config } = parsed.data;
-    const scopeCheck = await assertClassTeacherScope(auth.supabase, auth.user.id, auth.role, [
-      { class_id, section_id },
-    ]);
+    const { class_id, section_id, sheet_id, sheet_range, rows, persist_config } =
+      parsed.data;
+    const scopeCheck = await assertClassTeacherScope(
+      auth.supabase,
+      auth.user.id,
+      auth.role,
+      [{ class_id, section_id }]
+    );
     if (!scopeCheck.allowed) {
       return { success: false, message: scopeCheck.message };
     }
@@ -336,7 +542,11 @@ export async function importStudentsFromSheetsAction(input: unknown): Promise<{
       persistConfig: persist_config,
     });
     revalidatePath("/students");
-    return { success: true, imported: count, message: `${count} students imported` };
+    return {
+      success: true,
+      imported: count,
+      message: `${count} students imported`,
+    };
   } catch (err) {
     return toSafeActionError(err, "Failed to import Google Sheets data");
   }

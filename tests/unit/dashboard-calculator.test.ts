@@ -73,6 +73,11 @@ console.log("✔ Trend percentage calculations passed (safe zero denominator & z
   const customBounds = calculateDateRangeBounds("custom", "2026-05-01", "2026-05-15", fixedNow);
   assert.strictEqual(customBounds.current.startDateStr, "2026-05-01");
   assert.strictEqual(customBounds.current.endDateStr, "2026-05-15");
+
+  // Reversed custom dates normalize automatically
+  const reversedCustom = calculateDateRangeBounds("custom", "2026-05-15", "2026-05-01", fixedNow);
+  assert.strictEqual(reversedCustom.current.startDateStr, "2026-05-01");
+  assert.strictEqual(reversedCustom.current.endDateStr, "2026-05-15");
 }
 console.log("✔ Date range bounds calculation passed for all standard and custom presets.");
 

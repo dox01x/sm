@@ -447,14 +447,14 @@ export default function StudentDemographicsReportPage() {
 
       {/* Demographic KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-border rounded-lg">
+        <Card className="border-border">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
               <Users className="w-4 h-4 text-primary" /> Total Enrolled
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
               {loading ? "…" : analytics.total}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -463,14 +463,14 @@ export default function StudentDemographicsReportPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border rounded-lg">
+        <Card className="border-border">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
               <Building2 className="w-4 h-4 text-primary" /> Active Classes &amp; Sections
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
               {loading ? "…" : analytics.activeClassesCount}{" "}
               <span className="text-sm font-normal text-muted-foreground ml-1">
                 / {classes.length} grades
@@ -482,14 +482,14 @@ export default function StudentDemographicsReportPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border rounded-lg">
+        <Card className="border-border">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
               <Home className="w-4 h-4 text-primary" /> Residence Profile
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
               {loading ? "…" : analytics.residential}{" "}
               <span className="text-sm font-normal text-muted-foreground ml-1">
                 residential
@@ -501,14 +501,14 @@ export default function StudentDemographicsReportPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border rounded-lg">
+        <Card className="border-border">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
               <Bus className="w-4 h-4 text-primary" /> School Transport
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="kpi-value text-3xl font-bold text-foreground tracking-tight tabular-nums">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
               {loading ? "…" : analytics.transportUsers}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -521,9 +521,9 @@ export default function StudentDemographicsReportPage() {
       {/* Demographic Charts */}
       {!loading && analytics.rows.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <Card className="lg:col-span-8 border-border rounded-lg">
+          <Card className="lg:col-span-8 border-border">
             <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
-              <CardTitle className="text-sm font-bold text-foreground">
+              <CardTitle className="text-sm font-semibold text-foreground">
                 Enrollment by Class &amp; Gender
               </CardTitle>
               <div className="flex items-center gap-3 text-xs text-text-muted">
@@ -555,9 +555,9 @@ export default function StudentDemographicsReportPage() {
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-4 border-border rounded-lg">
+          <Card className="lg:col-span-4 border-border">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-bold text-foreground">
+              <CardTitle className="text-sm font-semibold text-foreground">
                 Age Group Distribution
               </CardTitle>
             </CardHeader>
@@ -590,9 +590,9 @@ export default function StudentDemographicsReportPage() {
       )}
 
       {/* Class Roster Breakdown Table */}
-      <Card className="border-border rounded-lg overflow-hidden">
-        <CardHeader className="bg-muted/30 border-b border-border py-3 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <CardTitle className="text-sm font-bold text-foreground">
+      <Card className="border-border overflow-hidden">
+        <CardHeader className="bg-surface-sunken border-b border-border py-3 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <CardTitle className="text-sm font-semibold text-foreground">
             Class-wise Enrollment &amp; Section Breakdown
           </CardTitle>
           <div className="flex items-center gap-2 flex-wrap">
@@ -603,14 +603,14 @@ export default function StudentDemographicsReportPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search class or section..."
                 aria-label="Search classes"
-                className="h-8 pl-8 text-xs bg-card"
+                className="h-8 pl-8"
               />
             </div>
             <Select
               value={enrollmentFilter}
               onValueChange={(v) => setEnrollmentFilter(v as "all" | "enrolled" | "empty")}
             >
-              <SelectTrigger className="h-8 w-36 text-xs bg-card">
+              <SelectTrigger className="h-8 w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -624,7 +624,7 @@ export default function StudentDemographicsReportPage() {
         <CardContent className="p-0">
           <Table containerClassName="border-0 rounded-none bg-transparent">
             <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
+              <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
                 <TableHead className="px-5">Class</TableHead>
                 <TableHead className="px-4">Sections</TableHead>
                 <TableHead className="text-center px-3">Male</TableHead>
@@ -648,7 +648,7 @@ export default function StudentDemographicsReportPage() {
                 </TableRow>
               ) : (
                 filteredRows.map((cls) => (
-                  <TableRow key={cls.id} className="border-border hover:bg-muted/30">
+                  <TableRow key={cls.id} className="border-border hover:bg-surface-hover">
                     <TableCell className="font-semibold text-xs text-foreground px-5">
                       {cls.name}
                     </TableCell>
@@ -656,7 +656,7 @@ export default function StudentDemographicsReportPage() {
                       {cls.sectionNames ? (
                         <span>{cls.sectionNames}</span>
                       ) : (
-                        <Badge variant="outline" className="text-[10px]">No sections</Badge>
+                        <Badge variant="outline" className="text-[13px]">No sections</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-center font-mono text-xs text-muted-foreground px-3">
@@ -665,12 +665,12 @@ export default function StudentDemographicsReportPage() {
                     <TableCell className="text-center font-mono text-xs text-muted-foreground px-3">
                       {cls.female}
                     </TableCell>
-                    <TableCell className="text-center font-mono font-bold text-xs text-primary px-4">
+                    <TableCell className="text-center font-mono font-semibold text-xs text-primary px-4">
                       {cls.total}
                     </TableCell>
                     <TableCell className="text-right px-5">
                       {cls.total > 0 ? (
-                        <Button asChild variant="ghost" size="sm" className="h-7 text-xs text-primary">
+                        <Button asChild variant="ghost" size="sm" className="h-7 text-primary">
                           <Link href={`/students?classId=${cls.id}`}>View Roster</Link>
                         </Button>
                       ) : (
@@ -679,7 +679,7 @@ export default function StudentDemographicsReportPage() {
                           variant="ghost"
                           size="sm"
                           disabled
-                          className="h-7 text-xs text-muted-foreground"
+                          className="h-7 text-muted-foreground"
                         >
                           No Students
                         </Button>

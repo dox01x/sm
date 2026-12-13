@@ -11,6 +11,7 @@ import type {
   Student,
 } from "@/lib/database.types";
 import { getCachedSchoolInfo, subscribeMasterCacheInvalidation } from "@/lib/cache/master-data-cache";
+import { getDhakaDateString } from "@/lib/date-utils";
 import type { FeeDetailItem } from "@/types/finance";
 
 export type SubjectMark = {
@@ -134,7 +135,7 @@ export async function prefetchStudentProfile(studentId: string) {
       supabase
         .from("students")
         .select(
-          "id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at"
+          "id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,guardian_email,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at"
         )
         .eq("id", studentId)
         .maybeSingle(),
@@ -147,6 +148,7 @@ export async function prefetchStudentProfile(studentId: string) {
         .from("attendance_records")
         .select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at")
         .eq("student_id", studentId)
+        .lte("att_date", getDhakaDateString())
         .order("att_date", { ascending: false })
         .limit(300),
       supabase

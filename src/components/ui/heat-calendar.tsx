@@ -116,10 +116,10 @@ export function HeatCalendar({
               <p data-heading="true" className="text-[13.5px] font-bold text-foreground">{title}</p>
             )}
             {subtitle && (
-              <p className="text-[12px] text-text-muted">{subtitle}</p>
+              <p className="text-[13px] text-text-muted">{subtitle}</p>
             )}
           </div>
-          <div className="text-[12px] font-mono text-text-secondary tabular-nums min-h-[18px]">
+          <div className="text-[13px] font-mono text-text-secondary tabular-nums min-h-[18px]">
             {hovered
               ? `${hovered.date}: ${hovered.label ?? `${hovered.value}%`}`
               : "Hover a day for details"}
@@ -158,7 +158,7 @@ export function HeatCalendar({
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-text-muted">
+      <div className="flex items-center justify-between text-[13px] text-text-muted">
         {mode === "status" ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">

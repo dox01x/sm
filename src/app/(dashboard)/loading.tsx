@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function DashboardLoading() {
     return (
         <div className="animate-fade" aria-busy="true" aria-label="Loading page">
-            <div className="mb-6 pb-2 border-b border-border/40">
+            <div className="mb-6 pb-2 border-b border-border">
                 <div className="flex items-center gap-3.5">
                     <Skeleton className="h-10 w-10 rounded-lg" />
                     <div className="space-y-2">

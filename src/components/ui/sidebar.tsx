@@ -450,7 +450,7 @@ export const SidebarSection = React.forwardRef<
     >
       {label && !collapsed && (
         <div className="flex h-[24px] items-end px-3.5 pb-1">
-          <span className="text-[11px] font-medium leading-none text-text-muted whitespace-nowrap">
+          <span className="text-[13px] font-medium leading-none text-text-muted whitespace-nowrap">
             {label}
           </span>
         </div>

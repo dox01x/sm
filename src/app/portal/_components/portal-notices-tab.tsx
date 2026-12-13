@@ -44,7 +44,7 @@ export function PortalNoticesTab({ notices }: PortalNoticesTabProps) {
             placeholder="Search announcements..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-11"
+            className="pl-10"
           />
         </div>
 
@@ -99,10 +99,10 @@ export function PortalNoticesTab({ notices }: PortalNoticesTabProps) {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="w-9 h-[2.5px] rounded-full bg-primary mb-2" />
-                    <h4 className="text-base font-semibold text-foreground">
+                    <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
                       {n.title}
-                    </h4>
-                    <span className="text-[12px] font-mono text-text-muted">
+                    </h2>
+                    <span className="text-[13px] font-mono text-text-muted">
                       Posted {formatDhakaDate(n.created_at)}
                     </span>
                   </div>
@@ -110,7 +110,7 @@ export function PortalNoticesTab({ notices }: PortalNoticesTabProps) {
                     <Badge
                       variant="destructive"
                       dot
-                      className="text-[10.5px] font-mono uppercase shrink-0"
+                      className="text-[13px] font-mono shrink-0"
                     >
                       Urgent
                     </Badge>

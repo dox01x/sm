@@ -21,11 +21,11 @@ export default async function AdministrationPage() {
   await requirePageRole(["super_admin", "admin"], "/administration");
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader title={ROUTE_TERMINOLOGY["/administration"]?.title ?? "Administration Hub"} />
 
       <section aria-label="Core Daily Operations" className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <h2 className="text-[13px] font-medium text-text-muted">
           Core Operations
         </h2>
 
@@ -36,9 +36,9 @@ export default async function AdministrationPage() {
               <Link
                 key={href}
                 href={href}
-                className="group bg-card border border-border rounded-xl p-5 hover:border-primary/50 hover:bg-surface-hover/40 transition-colors duration-150 flex flex-col justify-between min-h-[104px]"
+                className="group bg-card border border-border rounded-xl p-5 shadow-[var(--shadow-card)] hover:border-primary/50 hover:bg-surface-hover/40 transition-colors duration-150 flex flex-col justify-between min-h-[104px]"
               >
-                <h3 className="text-base font-semibold text-foreground group-hover:text-primary transition-colors duration-150">
+                <h3 className="text-base font-medium text-foreground group-hover:text-primary transition-colors duration-150">
                   {title}
                 </h3>
                 <span className="mt-4 text-sm font-medium text-primary">
@@ -51,11 +51,11 @@ export default async function AdministrationPage() {
       </section>
 
       <section aria-label="Institutional Registry Directory" className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <h2 className="text-[13px] font-medium text-text-muted">
           Directory &amp; Governance
         </h2>
 
-        <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
+        <div className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden divide-y divide-border">
           {directoryModuleRoutes.map((href) => {
             const title = ROUTE_TERMINOLOGY[href]?.title ?? href;
             return (
@@ -65,7 +65,7 @@ export default async function AdministrationPage() {
                 className="group flex items-center justify-between gap-4 p-4 sm:px-5 min-h-[56px] hover:bg-surface-sunken/60 transition-colors duration-150"
               >
                 <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors duration-150">
+                  <h3 className="text-sm font-medium text-foreground group-hover:text-primary transition-colors duration-150">
                     {title}
                   </h3>
                 </div>

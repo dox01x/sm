@@ -91,32 +91,8 @@ export interface ScrollRevealProps {
 }
 
 /**
- * Viewport-triggered section reveal using GPU-composited opacity and translateY only.
+ * Renders sections immediately at rest without scroll-triggered opacity hiding.
  */
-export function ScrollReveal({
-  children,
-  className,
-  delayIndex = 0,
-}: ScrollRevealProps) {
-  const prefersReducedMotion = useReducedMotion();
-
-  return (
-    <m.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: "some" }}
-      transition={
-        prefersReducedMotion
-          ? { duration: 0 }
-          : {
-              duration: DURATIONS.panel,
-              delay: Math.min(delayIndex * STAGGER_DELAY, 0.24),
-              ease: EASE_SOFT,
-            }
-      }
-      className={className}
-    >
-      {children}
-    </m.div>
-  );
+export function ScrollReveal({ children, className }: ScrollRevealProps) {
+  return <div className={className}>{children}</div>;
 }

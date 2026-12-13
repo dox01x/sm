@@ -175,7 +175,7 @@ function readSrc(relPath: string): string {
   );
 
   const globalsCss = readSrc("src/styles/globals.css");
-  assert.ok(globalsCss.includes("--link: #9AA6FF;"), "Dark mode must expose WCAG AA --link token");
+  assert.ok(globalsCss.includes("--link: #a5b4fc;"), "Dark mode must expose WCAG AAA --link token");
 
   const authCanvas = readSrc("src/components/auth/academic-vector-canvas.tsx");
   assert.ok(
@@ -232,10 +232,10 @@ function readSrc(relPath: string): string {
   const publicNoticesPage = path.join(rootDir, "src/app/notices/page.tsx");
   assert.equal(fs.existsSync(publicNoticesPage), true, "Public /notices page must exist");
 
-  // 7. Deep Security, WCAG 2.2 AA & Hygiene hardening invariants
+  // 7. Deep Security, WCAG 2.2 AAA & Hygiene hardening invariants
   assert.ok(
-    globalsCss.includes("--primary: #7C8BFF;") && globalsCss.includes("--primary-foreground: #0F1014;"),
-    "Dark mode must use WCAG AA #7C8BFF primary with #0F1014 foreground",
+    globalsCss.includes("--primary: #818cf8;") && globalsCss.includes("--primary-foreground: #0f172a;"),
+    "Dark mode must use accessible #818cf8 primary with #0f172a foreground",
   );
 
   const proxyTs = readSrc("src/proxy.ts");
@@ -274,6 +274,30 @@ function readSrc(relPath: string): string {
     fs.existsSync(path.join(rootDir, "unslop")),
     false,
     "Stray root unslop/ repo must be removed",
+  );
+
+  // 8. Future attendance guardrails & truthful dashboard Settled/Not marked checks
+  assert.ok(
+    attendanceBatchApi.includes("att_date > todayBD"),
+    "attendance batch API must reject future att_date > todayBD",
+  );
+
+  const attendanceImportApi = readSrc("src/app/api/attendance/import/route.ts");
+  assert.ok(
+    attendanceImportApi.includes("dc.date <= todayBD") && attendanceImportApi.includes("dc.date > todayBD"),
+    "attendance import API must skip future date columns",
+  );
+
+  const classOverviewTable = readSrc("src/components/dashboard/class-overview-table.tsx");
+  assert.ok(
+    classOverviewTable.includes("row.expected > 0") && classOverviewTable.includes("No fee set"),
+    "ClassOverviewTable must distinguish unconfigured fees / empty classes from Settled",
+  );
+
+  const kpiGrid = readSrc("src/components/dashboard/kpi-grid.tsx");
+  assert.ok(
+    kpiGrid.includes("hasConfiguredFees") && kpiGrid.includes("No fees set"),
+    "KpiGrid must not show Settled when totalExpected is 0",
   );
 
   console.log("  ✔ [PASS] All Live Audit 2026-12 & Deep Hardening source invariants verified");

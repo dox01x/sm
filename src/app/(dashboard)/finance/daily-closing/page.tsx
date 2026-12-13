@@ -339,10 +339,10 @@ export default function DailyClosingPage() {
       <PageHeader icon={Sun} title="Daily Cash Closing" />
 
       {/* Date Picker */}
-      <Card className="bg-card rounded-lg border border-border shadow-none">
+      <Card className="bg-card border border-border">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:max-w-xs">
-            <Label htmlFor="daily-closing-date" className="text-xs font-semibold text-muted-foreground px-0.5">Select Date</Label>
+            <Label htmlFor="daily-closing-date" className="font-semibold text-muted-foreground px-0.5">Select Date</Label>
             <Input
               id="daily-closing-date"
               name="daily_closing_date"
@@ -358,7 +358,7 @@ export default function DailyClosingPage() {
                   void loadData(nextDate);
                 }
               }}
-              className="h-9 border border-input bg-card font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
+              className="border border-input font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
             />
           </div>
           <Button
@@ -366,7 +366,7 @@ export default function DailyClosingPage() {
             size="sm"
             onClick={() => void loadData(date)}
             disabled={loading}
-            className="w-full md:w-auto min-h-[44px] md:min-h-0 md:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-3.5"
+            className="w-full md:w-auto min-h-[44px] md:min-h-0 border-border bg-background hover:bg-surface-hover text-foreground font-medium shadow-none px-3.5"
           >
             {loading ? <Loader2 size={15} strokeWidth={2} className="mr-1.5 animate-spin" /> : <RefreshCw size={14} strokeWidth={2} className="mr-1.5" />}
             Refresh
@@ -375,7 +375,7 @@ export default function DailyClosingPage() {
             <Button
               onClick={handlePrint}
               variant="outline"
-              className="w-full md:w-auto md:ml-auto min-h-[44px] md:min-h-0 md:h-9 rounded-md border-border bg-background hover:bg-muted text-foreground font-medium shadow-none px-4"
+              className="w-full md:w-auto md:ml-auto min-h-[44px] md:min-h-0 border-border bg-background hover:bg-surface-hover text-foreground font-medium shadow-none px-4"
             >
               <Printer size={15} strokeWidth={2} className="mr-2" /> Print Report
             </Button>
@@ -390,7 +390,7 @@ export default function DailyClosingPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="bg-card rounded-lg p-5 border border-border shadow-none">
+              <Card key={i} className="bg-card p-5 border border-border">
                 <CardContent className="p-0 space-y-3">
                   <Skeleton className="h-10 w-10 rounded-md" />
                   <Skeleton className="h-7 w-32" />
@@ -399,7 +399,7 @@ export default function DailyClosingPage() {
               </Card>
             ))}
           </div>
-          <Card className="bg-card rounded-lg border border-border shadow-none">
+          <Card className="bg-card border border-border">
             <CardHeader className="pb-3 border-b border-border">
               <Skeleton className="h-4 w-48" />
             </CardHeader>
@@ -411,7 +411,7 @@ export default function DailyClosingPage() {
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-card rounded-lg border border-border shadow-none">
+          <Card className="bg-card border border-border">
             <CardHeader className="pb-3 border-b border-border">
               <Skeleton className="h-4 w-64" />
             </CardHeader>
@@ -429,7 +429,7 @@ export default function DailyClosingPage() {
       )}
 
       {!loading && loadError && (
-        <Card className="bg-card rounded-lg border border-border shadow-none">
+        <Card className="bg-card border border-border">
           <CardContent className="py-14 text-center space-y-3">
             <CalendarDays size={36} strokeWidth={1.5} className="mx-auto text-destructive/70" />
             <div>
@@ -444,7 +444,7 @@ export default function DailyClosingPage() {
       )}
 
       {!loading && !loadError && !data && (
-        <div className="text-center py-16 text-muted-foreground bg-muted/30 rounded-lg border border-border">
+        <div className="text-center py-16 text-muted-foreground bg-surface-sunken rounded-lg">
           <CalendarDays size={40} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
           <p className="font-semibold text-foreground">No closing statement loaded</p>
           <p className="text-xs mt-1 text-muted-foreground">Select a date and click Refresh to load daily financial activity.</p>
@@ -455,12 +455,12 @@ export default function DailyClosingPage() {
         <div className="space-y-6">
           {/* Date Header */}
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <Badge variant="outline" className="px-3 py-1.5 text-xs font-semibold border-border text-muted-foreground shadow-none">
+            <Badge variant="outline" className="px-3 py-1.5 font-semibold border-border text-muted-foreground">
               <CalendarDays size={14} strokeWidth={2} className="mr-1.5 text-text-muted" />
               {formatDhakaDate(data.date, { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
             </Badge>
             {signoff && (
-              <Badge variant="success" dot className="px-3 py-1.5 text-xs font-semibold">
+              <Badge variant="success" dot className="px-3 py-1.5 font-semibold">
                 Signed Off · {formatDhakaDate(signoff.signedAt, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </Badge>
             )}
@@ -468,14 +468,14 @@ export default function DailyClosingPage() {
 
           {/* Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="bg-card rounded-lg p-5 border border-border shadow-none">
+            <Card className="bg-card p-5 border border-border">
               <CardContent className="p-0">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="bg-muted/50 rounded-md p-2.5">
+                  <div className="bg-surface-sunken rounded-md p-2.5">
                     <Receipt className="h-5 w-5 text-foreground" strokeWidth={1.5} />
                   </div>
                 </div>
-                <div className="kpi-value text-2xl font-bold tracking-tight text-foreground tabular-nums">{formatCurrency(data.tuition_collected)}</div>
+                <div className="kpi-value text-2xl font-medium tracking-tight text-foreground tabular-nums">{formatCurrency(data.tuition_collected)}</div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Total Collection</p>
                 <p className="text-xs text-text-muted mt-0.5">
                   {data.tuition_count} {data.tuition_count === 1 ? "receipt" : "receipts"} {data.date === todayStr ? "today" : "on this date"}
@@ -483,38 +483,38 @@ export default function DailyClosingPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-card rounded-lg p-5 border border-border shadow-none">
+            <Card className="bg-card p-5 border border-border">
               <CardContent className="p-0">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="bg-muted/50 rounded-md p-2.5">
+                  <div className="bg-surface-sunken rounded-md p-2.5">
                     <TrendingDown className="h-5 w-5 text-destructive" strokeWidth={1.5} />
                   </div>
                 </div>
-                <div className="kpi-value text-2xl font-bold tracking-tight text-destructive tabular-nums">{formatCurrency(data.total_expense)}</div>
+                <div className="kpi-value text-2xl font-medium tracking-tight text-destructive tabular-nums">{formatCurrency(data.total_expense)}</div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Total Expense</p>
               </CardContent>
             </Card>
 
-            <Card className="bg-card rounded-lg p-5 border border-border shadow-none">
+            <Card className="bg-card p-5 border border-border">
               <CardContent className="p-0">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="bg-muted/50 rounded-md p-2.5">
+                  <div className="bg-surface-sunken rounded-md p-2.5">
                     <Users className="h-5 w-5 text-foreground" strokeWidth={1.5} />
                   </div>
                 </div>
-                <div className="kpi-value text-2xl font-bold tracking-tight text-foreground tabular-nums">{formatCurrency(data.salary_paid)}</div>
+                <div className="kpi-value text-2xl font-medium tracking-tight text-foreground tabular-nums">{formatCurrency(data.salary_paid)}</div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Salary Paid</p>
               </CardContent>
             </Card>
 
-            <Card className="bg-card rounded-lg p-5 border border-border shadow-none">
+            <Card className="bg-card p-5 border border-border">
               <CardContent className="p-0">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="bg-muted/50 rounded-md p-2.5">
-                    <Banknote className="h-5 w-5 text-emerald-600" strokeWidth={1.5} />
+                  <div className="bg-surface-sunken rounded-md p-2.5">
+                    <Banknote className="h-5 w-5 text-[var(--success-text)]" strokeWidth={1.5} />
                   </div>
                 </div>
-                <div className={`kpi-value text-2xl font-bold tracking-tight tabular-nums ${data.net_cash_in_hand >= 0 ? 'text-foreground' : 'text-destructive'}`}>
+                <div className={`kpi-value text-2xl font-medium tracking-tight tabular-nums ${data.net_cash_in_hand >= 0 ? 'text-foreground' : 'text-destructive'}`}>
                   {formatCurrency(data.net_cash_in_hand)}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Net Cash In Hand</p>
@@ -524,37 +524,37 @@ export default function DailyClosingPage() {
           </div>
 
           {/* Method Breakdown */}
-          <Card className="bg-card rounded-lg border border-border shadow-none">
+          <Card className="bg-card border border-border">
             <CardHeader className="pb-3 border-b border-border">
-              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Collection by Payment Method</CardTitle>
+              <CardTitle className="text-xs font-semibold text-muted-foreground">Collection by Payment Method</CardTitle>
             </CardHeader>
             <CardContent className="pt-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="flex items-center gap-3 p-3 bg-muted/40 rounded-lg border border-border">
-                  <div className="w-9 h-9 bg-muted rounded-md flex items-center justify-center">
+                <div className="flex items-center gap-3 p-3 bg-surface-sunken rounded-lg">
+                  <div className="w-9 h-9 bg-surface-sunken rounded-md flex items-center justify-center">
                     <Banknote size={18} strokeWidth={2} className="text-muted-foreground" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground font-medium">Cash</p>
-                    <p className="font-mono font-bold text-foreground text-sm">{formatTaka(data.method_breakdown?.cash?.income || 0)}</p>
+                    <p className="font-mono font-semibold text-foreground text-sm">{formatTaka(data.method_breakdown?.cash?.income || 0)}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 p-3 bg-muted/40 rounded-lg border border-border">
-                  <div className="w-9 h-9 bg-muted rounded-md flex items-center justify-center">
+                <div className="flex items-center gap-3 p-3 bg-surface-sunken rounded-lg">
+                  <div className="w-9 h-9 bg-surface-sunken rounded-md flex items-center justify-center">
                     <CreditCard size={18} strokeWidth={2} className="text-muted-foreground" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground font-medium">Bank</p>
-                    <p className="font-mono font-bold text-foreground text-sm">{formatTaka(data.method_breakdown?.bank?.income || 0)}</p>
+                    <p className="font-mono font-semibold text-foreground text-sm">{formatTaka(data.method_breakdown?.bank?.income || 0)}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 p-3 bg-muted/40 rounded-lg border border-border">
-                  <div className="w-9 h-9 bg-muted rounded-md flex items-center justify-center">
+                <div className="flex items-center gap-3 p-3 bg-surface-sunken rounded-lg">
+                  <div className="w-9 h-9 bg-surface-sunken rounded-md flex items-center justify-center">
                     <Smartphone size={18} strokeWidth={2} className="text-muted-foreground" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground font-medium">Mobile</p>
-                    <p className="font-mono font-bold text-foreground text-sm">{formatTaka(data.method_breakdown?.mobile_banking?.income || 0)}</p>
+                    <p className="font-mono font-semibold text-foreground text-sm">{formatTaka(data.method_breakdown?.mobile_banking?.income || 0)}</p>
                   </div>
                 </div>
               </div>
@@ -571,14 +571,14 @@ export default function DailyClosingPage() {
             const variance = countedTotal - expectedCash;
             const hasCount = countedTotal > 0;
             return (
-              <Card className="bg-card rounded-lg border border-border shadow-none">
+              <Card className="bg-card border border-border">
                 <CardHeader className="pb-3 border-b border-border flex flex-row items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                       <Banknote size={15} className="text-primary" /> Cash Drawer Denomination Counter (BDT)
                     </CardTitle>
                     {signoff && (
-                      <Badge variant="success" dot className="text-[11px]">
+                      <Badge variant="success" dot className="text-[13px]">
                         Locked · {formatDhakaDate(signoff.signedAt, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                       </Badge>
                     )}
@@ -601,7 +601,7 @@ export default function DailyClosingPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleUnlockSignOff}
-                        className="h-8 text-xs gap-1.5"
+                        className="h-8 gap-1.5"
                       >
                         <Unlock size={13} strokeWidth={2} />
                         Unlock
@@ -612,7 +612,7 @@ export default function DailyClosingPage() {
                         variant="default"
                         size="sm"
                         onClick={() => handleSignOff(countedTotal, expectedCash, variance)}
-                        className="h-8 text-xs gap-1.5"
+                        className="h-8 gap-1.5"
                       >
                         <Lock size={13} strokeWidth={2} />
                         Sign Off &amp; Lock Closing
@@ -626,8 +626,8 @@ export default function DailyClosingPage() {
                       const qty = denomCounts[noteVal] || 0;
                       const inputId = `denom-${noteVal}`;
                       return (
-                        <div key={noteVal} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-2.5 py-2">
-                          <label htmlFor={inputId} className="font-mono text-xs font-bold text-foreground whitespace-nowrap">
+                        <div key={noteVal} className="flex items-center justify-between gap-2 rounded-lg bg-surface-sunken px-2.5 py-2">
+                          <label htmlFor={inputId} className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
                             BDT {noteVal}
                           </label>
                           <Input
@@ -643,13 +643,13 @@ export default function DailyClosingPage() {
                               const parsed = Math.max(0, parseInt(e.target.value || "0", 10) || 0);
                               updateDenomCount(noteVal, parsed);
                             }}
-                            className="h-7 w-16 text-right font-mono text-xs px-1.5"
+                            className="h-7 w-16 text-right font-mono px-1.5"
                           />
                         </div>
                       );
                     })}
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-sunken px-4 py-2.5 text-xs">
                     <div>
                       <span className="text-muted-foreground">System Net Cash: </span>
                       <strong className="font-mono text-foreground">{formatTaka(expectedCash)}</strong>
@@ -660,7 +660,7 @@ export default function DailyClosingPage() {
                     </div>
                     <div>
                       <span className="text-muted-foreground">Variance: </span>
-                      <strong className={`font-mono ${!hasCount ? "text-muted-foreground" : variance === 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
+                      <strong className={`font-mono ${!hasCount ?"text-muted-foreground" : variance === 0 ?"text-[var(--success-text)]" :"text-destructive"}`}>
                         {variance > 0 ? `+${formatTaka(variance)}` : formatTaka(variance)}
                       </strong>
                     </div>
@@ -672,9 +672,9 @@ export default function DailyClosingPage() {
 
           {/* Tuition Payments List */}
           {data.tuition_payments && data.tuition_payments.length > 0 && (
-            <Card className="bg-card rounded-lg border border-border shadow-none overflow-hidden">
-              <CardHeader className="pb-3 border-b border-border bg-muted/30">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Card className="bg-card border border-border overflow-hidden">
+              <CardHeader className="pb-3 border-b border-border bg-surface-sunken">
+                <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                   <Receipt size={16} strokeWidth={2} className="text-foreground" /> Fee Collections ({data.tuition_payments.length})
                 </CardTitle>
               </CardHeader>
@@ -685,15 +685,15 @@ export default function DailyClosingPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-foreground truncate">{p.student}</p>
-                          <p className="font-mono text-[11px] text-muted-foreground truncate mt-0.5">{p.receipt}</p>
+                          <p className="font-mono text-[13px] text-muted-foreground truncate mt-0.5">{p.receipt}</p>
                         </div>
-                        <span className="font-mono font-bold text-sm text-foreground tabular-nums shrink-0">
+                        <span className="font-mono font-semibold text-sm text-foreground tabular-nums shrink-0">
                           +{formatTaka(Number(p.amount))}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className="text-[10px] font-medium border-border text-muted-foreground uppercase tracking-wider shadow-none px-1.5 py-0">{p.class}</Badge>
-                        <span className="bg-muted text-muted-foreground px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider">{(p.method || 'cash').replace('_', ' ')}</span>
+                        <Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">{p.class}</Badge>
+                        <span className="bg-surface-sunken text-muted-foreground px-2 py-0.5 rounded-md text-[13px] font-semibold">{(p.method || 'cash').replace('_', ' ')}</span>
                       </div>
                     </div>
                   ))}
@@ -701,13 +701,13 @@ export default function DailyClosingPage() {
                 <div className="hidden md:block">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                        <TableHead className=" w-10">#</TableHead>
+                      <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
+                        <TableHead className="w-10">#</TableHead>
                         <TableHead>Student</TableHead>
                         <TableHead>Class</TableHead>
                         <TableHead>Receipt</TableHead>
                         <TableHead>Method</TableHead>
-                        <TableHead className=" text-right">Amount</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -715,10 +715,10 @@ export default function DailyClosingPage() {
                         <TableRow key={p.receipt || i} className="border-border">
                           <TableCell className="text-xs font-medium text-text-muted">{i + 1}</TableCell>
                           <TableCell className="text-xs font-semibold text-foreground">{p.student}</TableCell>
-                          <TableCell><Badge variant="outline" className="text-[10px] font-medium border-border text-muted-foreground uppercase tracking-wider shadow-none px-1.5 py-0">{p.class}</Badge></TableCell>
+                          <TableCell><Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">{p.class}</Badge></TableCell>
                           <TableCell className="font-mono text-xs font-medium text-muted-foreground">{p.receipt}</TableCell>
                           <TableCell>
-                            <span className="bg-muted text-muted-foreground px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider">{(p.method || 'cash').replace('_', ' ')}</span>
+                            <span className="bg-surface-sunken text-muted-foreground px-2 py-0.5 rounded-md text-[13px] font-semibold">{(p.method || 'cash').replace('_', ' ')}</span>
                           </TableCell>
                           <TableCell className="text-right font-mono font-semibold text-foreground tabular-nums">+{formatTaka(Number(p.amount))}</TableCell>
                         </TableRow>
@@ -732,9 +732,9 @@ export default function DailyClosingPage() {
 
           {/* Expenses List */}
           {data.expenses && data.expenses.length > 0 && (
-            <Card className="bg-card rounded-lg border border-border shadow-none overflow-hidden">
-              <CardHeader className="pb-3 border-b border-border bg-muted/30">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Card className="bg-card border border-border overflow-hidden">
+              <CardHeader className="pb-3 border-b border-border bg-surface-sunken">
+                <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                   <TrendingDown size={16} strokeWidth={2} className="text-destructive" /> Expenses ({data.expenses.length})
                 </CardTitle>
               </CardHeader>
@@ -744,11 +744,11 @@ export default function DailyClosingPage() {
                     <div key={i} className="p-3.5 space-y-1.5">
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-sm font-medium text-foreground leading-snug">{e.description}</p>
-                        <span className="font-mono font-bold text-sm text-destructive tabular-nums shrink-0">
+                        <span className="font-mono font-semibold text-sm text-destructive tabular-nums shrink-0">
                           -{formatTaka(Number(e.amount))}
                         </span>
                       </div>
-                      <Badge variant="outline" className="text-[10px] font-medium border-border text-muted-foreground uppercase tracking-wider shadow-none px-1.5 py-0">
+                      <Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">
                         {e.category.replace('_', ' ')}
                       </Badge>
                     </div>
@@ -757,18 +757,18 @@ export default function DailyClosingPage() {
                 <div className="hidden md:block">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                        <TableHead className=" w-10">#</TableHead>
+                      <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
+                        <TableHead className="w-10">#</TableHead>
                         <TableHead>Category</TableHead>
                         <TableHead>Description</TableHead>
-                        <TableHead className=" text-right">Amount</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {data.expenses.map((e, i) => (
                         <TableRow key={i} className="border-border">
                           <TableCell className="text-xs font-medium text-text-muted">{i + 1}</TableCell>
-                          <TableCell><Badge variant="outline" className="text-[10px] font-medium border-border text-muted-foreground uppercase tracking-wider shadow-none px-1.5 py-0">{e.category.replace('_', ' ')}</Badge></TableCell>
+                          <TableCell><Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">{e.category.replace('_', ' ')}</Badge></TableCell>
                           <TableCell className="text-xs font-medium text-muted-foreground">{e.description}</TableCell>
                           <TableCell className="text-right font-mono font-semibold text-destructive tabular-nums">-{formatTaka(Number(e.amount))}</TableCell>
                         </TableRow>
@@ -782,9 +782,9 @@ export default function DailyClosingPage() {
 
           {/* Salary Payments */}
           {data.salary_payments && data.salary_payments.length > 0 && (
-            <Card className="bg-card rounded-lg border border-border shadow-none overflow-hidden">
-              <CardHeader className="pb-3 border-b border-border bg-muted/30">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Card className="bg-card border border-border overflow-hidden">
+              <CardHeader className="pb-3 border-b border-border bg-surface-sunken">
+                <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                   <Users size={16} strokeWidth={2} className="text-foreground" /> Salary Payments ({data.salary_payments.length})
                 </CardTitle>
               </CardHeader>
@@ -794,9 +794,9 @@ export default function DailyClosingPage() {
                     <div key={s.slip || i} className="p-3.5 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-foreground truncate">{s.staff}</p>
-                        <p className="font-mono text-[11px] text-muted-foreground truncate mt-0.5">{s.slip}</p>
+                        <p className="font-mono text-[13px] text-muted-foreground truncate mt-0.5">{s.slip}</p>
                       </div>
-                      <span className="font-mono font-bold text-sm text-foreground tabular-nums shrink-0">
+                      <span className="font-mono font-semibold text-sm text-foreground tabular-nums shrink-0">
                         {formatTaka(Number(s.amount))}
                       </span>
                     </div>
@@ -805,11 +805,11 @@ export default function DailyClosingPage() {
                 <div className="hidden md:block">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                        <TableHead className=" w-10">#</TableHead>
+                      <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
+                        <TableHead className="w-10">#</TableHead>
                         <TableHead>Staff</TableHead>
                         <TableHead>Slip</TableHead>
-                        <TableHead className=" text-right">Amount</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -830,7 +830,7 @@ export default function DailyClosingPage() {
 
           {/* Empty state */}
           {data.tuition_count === 0 && (!data.expenses || data.expenses.length === 0) && (!data.salary_payments || data.salary_payments.length === 0) && (
-            <div className="text-center py-16 text-muted-foreground bg-muted/30 rounded-lg border border-border">
+            <div className="text-center py-16 text-muted-foreground bg-surface-sunken rounded-lg">
               <CalendarDays size={40} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
               <p className="font-semibold text-foreground">No transactions found</p>
               <p className="text-xs mt-1 text-muted-foreground">No financial activity recorded for this date.</p>

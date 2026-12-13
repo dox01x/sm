@@ -259,7 +259,7 @@ export default function NoticeBoardPage() {
             <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-3.5 sm:p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
                     <div className="lg:col-span-4 space-y-1.5">
-                        <label htmlFor="admin-notice-search" className="block text-[12px] text-text-muted font-medium">Search</label>
+                        <label htmlFor="admin-notice-search" className="block text-[13px] text-text-muted font-medium">Search</label>
                         <div className="relative">
                             <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <Input
@@ -268,14 +268,14 @@ export default function NoticeBoardPage() {
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search title or content..."
                                 aria-label="Search notices"
-                                className="h-10 sm:h-9 pl-8 text-xs"
+                                className="pl-8"
                             />
                         </div>
                     </div>
                     <div className="lg:col-span-3 space-y-1.5">
-                        <span className="block text-[12px] text-text-muted font-medium">Audience</span>
+                        <span className="block text-[13px] text-text-muted font-medium">Audience</span>
                         <Select value={filterAudience} onValueChange={setFilterAudience}>
-                            <SelectTrigger className="w-full h-10 sm:h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
+                            <SelectTrigger className="w-full border border-input shadow-none font-medium text-foreground focus:ring-1 focus:ring-ring/30">
                                 <SelectValue placeholder="Filter by audience" />
                             </SelectTrigger>
                             <SelectContent>
@@ -284,9 +284,9 @@ export default function NoticeBoardPage() {
                         </Select>
                     </div>
                     <div className="lg:col-span-2 space-y-1.5">
-                        <span className="block text-[12px] text-text-muted font-medium">Priority</span>
+                        <span className="block text-[13px] text-text-muted font-medium">Priority</span>
                         <Select value={filterPriority} onValueChange={setFilterPriority}>
-                            <SelectTrigger className="w-full h-10 sm:h-9 border border-input bg-card shadow-none font-medium text-xs text-foreground focus:ring-1 focus:ring-ring/30">
+                            <SelectTrigger className="w-full border border-input shadow-none font-medium text-foreground focus:ring-1 focus:ring-ring/30">
                                 <SelectValue placeholder="All Priorities" />
                             </SelectTrigger>
                             <SelectContent>
@@ -296,14 +296,14 @@ export default function NoticeBoardPage() {
                         </Select>
                     </div>
                     <div className="lg:col-span-2 space-y-1.5">
-                        <label htmlFor="admin-notice-date" className="block text-[12px] text-text-muted font-medium">Date</label>
+                        <label htmlFor="admin-notice-date" className="block text-[13px] text-text-muted font-medium">Date</label>
                         <Input
                             id="admin-notice-date"
                             type="date"
                             value={filterDate}
                             onChange={(e) => setFilterDate(e.target.value)}
                             aria-label="Filter notices by date"
-                            className="h-10 sm:h-9 text-xs"
+                            
                         />
                     </div>
                     <div className="lg:col-span-1 flex justify-end">
@@ -312,7 +312,7 @@ export default function NoticeBoardPage() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-10 sm:h-9 text-xs w-full lg:w-auto"
+                                className="w-full lg:w-auto"
                                 onClick={() => {
                                     setSearchQuery("");
                                     setFilterAudience("all");
@@ -350,20 +350,20 @@ export default function NoticeBoardPage() {
             )}
 
             {loadError && notices.length === 0 ? null : filteredNotices.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border p-10 text-center bg-card shadow-none">
+                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
                     <div className="h-10 w-10 rounded-md bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
                         <Megaphone size={20} strokeWidth={1.8} />
                     </div>
-                    <h3 className="font-semibold text-foreground text-base mb-1">
+                    <h2 className="font-semibold text-foreground text-base mb-1">
                         {notices.length === 0 ? "No notices published" : "No matching notices"}
-                    </h3>
+                    </h2>
                     <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
                         {notices.length === 0
                             ? "Create school-wide or group-specific circulars and announcements."
                             : "Try adjusting your search query, priority, or date filter."}
                     </p>
                     {notices.length === 0 && (
-                        <Button onClick={openAddDialog} className="gap-1.5 text-xs h-10 sm:h-9 rounded-md ">
+                        <Button onClick={openAddDialog} className="gap-1.5">
                             <Plus size={14} /> New Notice
                         </Button>
                     )}
@@ -371,36 +371,36 @@ export default function NoticeBoardPage() {
             ) : (
                 <div className="space-y-3">
                     {filteredNotices.map((n) => (
-                        <Card key={n.id} className="rounded-lg border border-border shadow-none bg-card hover:border-primary/40 transition-all">
+                        <Card key={n.id} className="border border-border bg-card hover:border-primary/40 transition-all">
                             <CardHeader className="pb-2">
                                 <div className="flex items-start justify-between gap-3 flex-wrap">
                                     <div className="min-w-0 flex-1">
                                         <CardTitle className="text-sm font-semibold text-foreground truncate">{n.title}</CardTitle>
-                                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                                        <p className="text-[13px] text-muted-foreground mt-0.5">
                                             Posted on {formatDhakaDate(n.created_at)}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                        <Badge variant={n.priority === "urgent" || n.priority === "high" ? "destructive" : "secondary"} className="text-[10px] uppercase font-semibold " >
+                                        <Badge variant={n.priority === "urgent" || n.priority === "high" ? "destructive" : "secondary"} className="text-[13px] font-semibold" >
                                             {n.priority}
                                         </Badge>
-                                        <Badge variant="outline" className="text-[10px] uppercase font-semibold ">
+                                        <Badge variant="outline" className="text-[13px] font-semibold">
                                             {n.audience}
                                         </Badge>
                                     </div>
                                 </div>
                             </CardHeader>
                             <CardContent className="pt-1 pb-3 sm:pb-4">
-                                <p className="text-xs text-muted-foreground whitespace-pre-wrap line-clamp-3 leading-relaxed">{n.content}</p>
-                                <div className="flex flex-wrap items-center gap-2 mt-3 pt-2.5 border-t border-border/50">
-                                    <Button variant="outline" size="xs" className="rounded-md font-medium text-xs h-10 sm:h-8 px-3 sm:px-2.5" onClick={() => openEditDialog(n)}>
-                                        <Pencil size={12} className="mr-1" /> Edit
+                                <p className="text-[13.5px] text-text-muted whitespace-pre-wrap line-clamp-3 leading-relaxed">{n.content}</p>
+                                <div className="flex flex-wrap items-center gap-2 mt-3 pt-2.5 border-t border-border">
+                                    <Button variant="outline" size="xs" onClick={() => openEditDialog(n)}>
+                                        <Pencil size={13} className="mr-1" /> Edit
                                     </Button>
-                                    <Button variant="outline" size="xs" className="rounded-md font-medium text-xs h-10 sm:h-8 px-3 sm:px-2.5" onClick={() => handlePrintNotice(n)}>
-                                        <Printer size={12} className="mr-1" /> Print
+                                    <Button variant="outline" size="xs" onClick={() => handlePrintNotice(n)}>
+                                        <Printer size={13} className="mr-1" /> Print
                                     </Button>
-                                    <Button variant="ghost" size="xs" className="rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive text-xs h-10 sm:h-8 px-3 sm:px-2.5 ml-auto" onClick={() => setDeleteNoticeConfirm({ open: true, notice: n, loading: false })}>
-                                        <Trash size={12} className="mr-1" /> Delete
+                                    <Button variant="ghost" size="xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive ml-auto" onClick={() => setDeleteNoticeConfirm({ open: true, notice: n, loading: false })}>
+                                        <Trash size={13} className="mr-1" /> Delete
                                     </Button>
                                 </div>
                             </CardContent>
@@ -410,9 +410,9 @@ export default function NoticeBoardPage() {
             )}
 
             <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (open) setTimeout(() => document.getElementById("notice-title")?.focus(), 100); }}>
-                <DialogContent className="sm:max-w-lg border border-border ">
+                <DialogContent className="sm:max-w-lg border border-border">
                     <DialogHeader>
-                        <DialogTitle className="font-bold text-base">{formData.id ? "Edit" : "Create"} Notice</DialogTitle>
+                        <DialogTitle className="font-semibold text-base">{formData.id ? "Edit" : "Create"} Notice</DialogTitle>
                         <DialogDescription className="sr-only">
                             Enter notice title, content, target audience, and priority level.
                         </DialogDescription>
@@ -475,7 +475,7 @@ export default function NoticeBoardPage() {
                                 </Select>
                             </div>
                         </div>
-                        <div className="flex justify-end gap-2 mt-3 pt-2 border-t border-border/50">
+                        <div className="flex justify-end gap-2 mt-3 pt-2 border-t border-border">
                             <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
                                 Cancel
                             </Button>

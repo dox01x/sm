@@ -238,10 +238,10 @@ export default function UsersPage() {
     if (!isSuperAdmin(role)) {
         return (
             <div className="flex flex-col items-center justify-center py-20 gap-4">
-                <div className="h-16 w-16 rounded-lg bg-red-500/10 flex items-center justify-center">
-                    <AlertTriangle size={32} strokeWidth={1.5} className="text-red-500" />
+                <div className="h-16 w-16 rounded-lg bg-[var(--danger-bg)] flex items-center justify-center">
+                    <AlertTriangle size={32} strokeWidth={1.5} className="text-[var(--danger-text)]" />
                 </div>
-                <h2 className="text-xl font-bold text-foreground">Access Denied</h2>
+                <h2 className="text-xl font-medium text-foreground">Access Denied</h2>
                 <p className="text-muted-foreground text-sm">Only Super Admin can access User Management.</p>
             </div>
         );
@@ -263,7 +263,7 @@ export default function UsersPage() {
                     <Button
                         type="button"
                         onClick={() => { resetCreateForm(); setShowCreateDialog(true); }}
-                        className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-none transition-all duration-200 "
+                        className="bg-primary text-primary-foreground hover:bg-primary-hover shadow-none transition-all duration-200"
                     >
                         <Plus size={16} strokeWidth={2} className="mr-1.5" />
                         Add User
@@ -284,14 +284,14 @@ export default function UsersPage() {
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search by name or email..."
                             aria-label="Search users by name or email"
-                            className="h-9 pl-9 text-sm"
+                            className="pl-9 text-sm"
                         />
                     </div>
                     <Select name="users_role_filter" value={roleFilter} onValueChange={setRoleFilter}>
                         <SelectTrigger
                             id="users-role-filter"
                             aria-label="Filter users by role"
-                            className="h-9 w-full sm:w-[190px] text-xs"
+                            className="w-full sm:w-[190px]"
                         >
                             <SelectValue placeholder="All Roles" />
                         </SelectTrigger>
@@ -309,7 +309,7 @@ export default function UsersPage() {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-9 text-xs self-start sm:self-auto"
+                            className="self-start sm:self-auto"
                             onClick={() => {
                                 setSearchQuery("");
                                 setRoleFilter("all");
@@ -357,6 +357,63 @@ export default function UsersPage() {
                     </Button>
                 </div>
             ) : (
+                <>
+                <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
+                    {filteredUsers.map(user => (
+                        <div key={user.id} className="p-4 space-y-2.5">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="size-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary text-[14px] font-medium">
+                                        {(user.full_name || user.email)?.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-[15px] font-medium text-foreground truncate">
+                                            {user.full_name || "—"}
+                                        </p>
+                                        <p className="text-[13px] text-muted-foreground truncate">{user.email}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        onClick={() => openEdit(user)}
+                                        aria-label={`Edit ${user.full_name || user.email}`}
+                                    >
+                                        <UserCog className="size-4 text-muted-foreground" strokeWidth={1.75} />
+                                    </Button>
+                                    {user.role !== "super_admin" && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                            onClick={() => { setDeleteUser(user); setShowDeleteDialog(true); }}
+                                            aria-label={`Delete ${user.full_name || user.email}`}
+                                        >
+                                            <Trash2 className="size-4" strokeWidth={1.75} />
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                                <span className={cn(
+                                    "inline-flex items-center text-[13px] font-medium px-2.5 py-1 rounded-[var(--r-sm)]",
+                                    ROLE_COLORS[user.role]
+                                )}>
+                                    {ROLE_LABELS_EN[user.role]}
+                                </span>
+                                <span className="text-[13px] text-muted-foreground tabular-nums">
+                                    {user.last_sign_in_at
+                                        ? `Last sign in: ${new Date(user.last_sign_in_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}`
+                                        : "Never signed in"}
+                                </span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                <div className="hidden md:block">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -372,7 +429,7 @@ export default function UsersPage() {
                             <TableRow key={user.id} className="group">
                                 <TableCell>
                                     <div className="flex items-center gap-3">
-                                        <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary text-xs font-bold">
+                                        <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary text-xs font-semibold">
                                             {(user.full_name || user.email)?.charAt(0).toUpperCase()}
                                         </div>
                                         <div className="min-w-0">
@@ -385,7 +442,7 @@ export default function UsersPage() {
                                 </TableCell>
                                 <TableCell>
                                     <span className={cn(
-                                        "inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-[var(--r-sm)]",
+                                        "inline-flex items-center text-[13px] font-semibold px-2.5 py-1 rounded-[var(--r-sm)]",
                                         ROLE_COLORS[user.role]
                                     )}>
                                         {ROLE_LABELS_EN[user.role]}
@@ -405,7 +462,7 @@ export default function UsersPage() {
                                     {user.role === "class_teacher" && user.assignments.length > 0 ? (
                                         <div className="flex flex-wrap gap-1">
                                             {user.assignments.map((a, i) => (
-                                                <span key={i} className="text-[10px] font-semibold text-muted-foreground px-1 py-0.5">
+                                                <span key={i} className="text-[13px] font-semibold text-muted-foreground px-1 py-0.5">
                                                     {a.class_name} - {a.section_name}
                                                 </span>
                                             ))}
@@ -445,13 +502,15 @@ export default function UsersPage() {
                         ))}
                     </TableBody>
                 </Table>
+                </div>
+                </>
             )}
 
             {/* Create User Dialog */}
             <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
                 <DialogContent className="sm:max-w-[480px]">
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-lg ">
+                        <DialogTitle className="flex items-center gap-2 text-lg">
                             <Plus size={20} strokeWidth={2} className="text-primary" />
                             Create New User
                         </DialogTitle>
@@ -464,7 +523,7 @@ export default function UsersPage() {
                             <Label htmlFor="create-name">Full Name</Label>
                             <Input id="create-name" name="new-user-name" autoComplete="off" value={createFullName} onChange={(e) => setCreateFullName(e.target.value)}
  placeholder="Muhammad Ali"
- className="h-10"
+ 
  />
                         </div>
                         <div className="space-y-2">
@@ -473,7 +532,7 @@ export default function UsersPage() {
                             </Label>
                             <Input id="create-email" name="new-user-email" type="email" autoComplete="off" required value={createEmail} onChange={(e) => setCreateEmail(e.target.value)}
  placeholder="Enter user email address"
- className="h-10"
+ 
  />
                         </div>
                         <div className="space-y-2">
@@ -482,7 +541,7 @@ export default function UsersPage() {
                             </Label>
                             <Input id="create-password" name="new-user-password" type="password" autoComplete="new-password" required minLength={8} value={createPassword} onChange={(e) => setCreatePassword(e.target.value)}
  placeholder="Min 8 characters"
- className="h-10"
+ 
  />
                         </div>
                         <div className="space-y-2">
@@ -495,7 +554,7 @@ export default function UsersPage() {
                                     {ALL_ROLES.map(r => (
                                         <SelectItem key={r} value={r}>
                                             <span className="flex items-center gap-2">
-                                                <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", ROLE_COLORS[r])}>
+                                                <span className={cn("text-[13px] font-semibold px-1.5 py-0.5 rounded", ROLE_COLORS[r])}>
                                                     {ROLE_LABELS_EN[r]}
                                                 </span>
                                             </span>
@@ -523,7 +582,7 @@ export default function UsersPage() {
                                                     "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all",
                                                     selected
                                                         ? "bg-primary/10 text-primary font-semibold"
-                                                        : "hover:bg-muted/80 text-muted-foreground"
+                                                        : "hover:bg-surface-hover text-muted-foreground"
                                                 )}
                                             >
                                                 <span>{cs.class_name} — {cs.section_name}</span>
@@ -552,7 +611,7 @@ export default function UsersPage() {
             <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
                 <DialogContent className="sm:max-w-[480px]">
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-lg ">
+                        <DialogTitle className="flex items-center gap-2 text-lg">
                             <UserCog size={20} strokeWidth={2} className="text-primary" />
                             Edit User
                         </DialogTitle>
@@ -564,7 +623,7 @@ export default function UsersPage() {
                         <div className="space-y-2">
                             <Label htmlFor="edit-name">Full Name</Label>
                             <Input id="edit-name" name="edit-user-name" value={editFullName} onChange={(e) => setEditFullName(e.target.value)}
- className="h-10"
+ 
  />
                         </div>
                         <div className="space-y-2">
@@ -577,7 +636,7 @@ export default function UsersPage() {
                                     {ALL_ROLES.map(r => (
                                         <SelectItem key={r} value={r}>
                                             <span className="flex items-center gap-2">
-                                                <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", ROLE_COLORS[r])}>
+                                                <span className={cn("text-[13px] font-semibold px-1.5 py-0.5 rounded", ROLE_COLORS[r])}>
                                                     {ROLE_LABELS_EN[r]}
                                                 </span>
                                             </span>
@@ -602,7 +661,7 @@ export default function UsersPage() {
                                                     "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all",
                                                     selected
                                                         ? "bg-primary/10 text-primary font-semibold"
-                                                        : "hover:bg-muted/80 text-muted-foreground"
+                                                        : "hover:bg-surface-hover text-muted-foreground"
                                                 )}
                                             >
                                                 <span>{cs.class_name} — {cs.section_name}</span>
@@ -631,7 +690,7 @@ export default function UsersPage() {
             <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
                 <DialogContent className="sm:max-w-[400px]">
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-lg text-red-600">
+                        <DialogTitle className="flex items-center gap-2 text-lg text-[var(--danger-text)]">
                             <AlertTriangle size={20} strokeWidth={2} />
                             Delete User
                         </DialogTitle>

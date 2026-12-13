@@ -1,0 +1,220 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { SURFACE_CARD } from "@/components/ui/surface";
+
+export type KpiTone = "success" | "warning" | "danger" | "neutral" | "accent";
+
+export interface KpiStripItem {
+  id: string;
+  label: string;
+  value: string | number;
+  prefix?: string;
+  unit?: string;
+  badge?: {
+    text: string;
+    tone: KpiTone;
+    maxWidthClass?: string;
+  };
+  primaryFact: string;
+  secondaryFact?: string;
+  secondaryFactClassName?: string;
+  progressPct?: number;
+  href?: string;
+  onClick?: () => void;
+  active?: boolean;
+}
+
+export interface KpiStripProps {
+  items: KpiStripItem[];
+  columns?: 2 | 3 | 4;
+  ariaLabel?: string;
+  className?: string;
+}
+
+function getBadgeToneClasses(tone: KpiTone): string {
+  switch (tone) {
+    case "success":
+      return "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border-[var(--badge-success-border)]";
+    case "warning":
+      return "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border-[var(--badge-warning-border)]";
+    case "danger":
+      return "bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] border-[var(--badge-danger-border)]";
+    case "accent":
+      return "bg-[var(--accent)] text-[var(--accent-foreground)] border-primary/20";
+    default:
+      return "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]";
+  }
+}
+
+/**
+ * Unified hairline-divided KPI strip shared across `/dashboard`, `/exams`,
+ * `/students`, and module summaries ("The Orderly Academy" — `DESIGN.md`).
+ */
+export function KpiStrip({
+  items,
+  columns,
+  ariaLabel = "Key metrics",
+  className,
+}: KpiStripProps) {
+  if (items.length === 0) return null;
+
+  const resolvedCols =
+    columns ?? (items.length === 2 ? 2 : items.length === 3 ? 3 : 4);
+
+  const gridClass =
+    resolvedCols === 2
+      ? cn(
+          "grid grid-cols-1 sm:grid-cols-2",
+          "[&>*]:border-border",
+          "max-sm:[&>*:not(:first-child)]:border-t",
+          "sm:[&>*:not(:first-child)]:border-l"
+        )
+      : resolvedCols === 3
+        ? cn(
+            "grid grid-cols-1 sm:grid-cols-3",
+            "[&>*]:border-border",
+            "max-sm:[&>*:not(:first-child)]:border-t",
+            "sm:[&>*:not(:first-child)]:border-l"
+          )
+        : cn(
+            "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
+            "[&>*]:border-border",
+            "max-sm:[&>*:not(:first-child)]:border-t",
+            "sm:max-xl:[&>*:nth-child(2n)]:border-l sm:max-xl:[&>*:nth-child(n+3)]:border-t",
+            "xl:[&>*:not(:first-child)]:border-l"
+          );
+
+  return (
+    <section aria-label={ariaLabel} className={className}>
+      <div className={cn(SURFACE_CARD, "overflow-hidden", gridClass)}>
+        {items.map((cell) => {
+          const isInteractive = Boolean(cell.href || cell.onClick);
+          const isActive = Boolean(cell.active);
+          const inner = (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={cn(
+                    "text-[13px] font-semibold transition-colors truncate",
+                    isActive
+                      ? "text-[var(--link)]"
+                      : cn(
+                          "text-text-muted",
+                          isInteractive && "group-hover:text-[var(--link)]"
+                        )
+                  )}
+                >
+                  {cell.label}
+                </span>
+                {cell.badge && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-md border px-2 py-0.5 text-[13px] font-medium leading-none tabular-nums",
+                      cell.badge.maxWidthClass && cn(cell.badge.maxWidthClass, "truncate"),
+                      getBadgeToneClasses(cell.badge.tone)
+                    )}
+                  >
+                    {cell.badge.text}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-2 min-w-0">
+                <div className="flex items-baseline gap-1.5 min-w-0">
+                  {cell.prefix && (
+                    <span className="text-[13.5px] font-semibold text-text-muted shrink-0">
+                      {cell.prefix}
+                    </span>
+                  )}
+                  <span className="kpi-value text-[28px] sm:text-[31px] leading-[1.08] text-foreground tabular-nums truncate">
+                    {cell.value}
+                  </span>
+                  {cell.unit && (
+                    <span className="text-[15px] font-medium text-text-muted shrink-0">
+                      {cell.unit}
+                    </span>
+                  )}
+                </div>
+
+                {typeof cell.progressPct === "number" && (
+                  <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, cell.progressPct))}%`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-0.5 text-[13px] leading-snug">
+                <p className="font-medium text-text-secondary tabular-nums truncate">
+                  {cell.primaryFact}
+                </p>
+                {cell.secondaryFact && (
+                  <p
+                    className={cn(
+                      "tabular-nums truncate",
+                      cell.secondaryFactClassName || "text-text-muted"
+                    )}
+                  >
+                    {cell.secondaryFact}
+                  </p>
+                )}
+              </div>
+            </>
+          );
+
+          const cellClass =
+            "flex flex-col justify-between gap-3 p-5 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none";
+
+          if (cell.href) {
+            return (
+              <Link
+                key={cell.id}
+                href={cell.href}
+                className={cn(
+                  cellClass,
+                  "group hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  isActive &&
+                    "bg-[var(--primary-pale)] dark:bg-[var(--accent)] ring-1 ring-inset ring-primary/40"
+                )}
+              >
+                {inner}
+              </Link>
+            );
+          }
+
+          if (cell.onClick) {
+            return (
+              <button
+                key={cell.id}
+                type="button"
+                onClick={cell.onClick}
+                aria-pressed={cell.active}
+                className={cn(
+                  cellClass,
+                  "group cursor-pointer hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  isActive &&
+                    "bg-[var(--primary-pale)] dark:bg-[var(--accent)] ring-1 ring-inset ring-primary/40"
+                )}
+              >
+                {inner}
+              </button>
+            );
+          }
+
+          return (
+            <div key={cell.id} className={cellClass}>
+              {inner}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

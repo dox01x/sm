@@ -46,7 +46,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
     onNextSubject,
 }: MarksToolbarProps) {
     return (
-        <div className="flex items-center justify-between flex-wrap gap-2.5 px-4 sm:px-5 py-2.5 border-b border-border bg-muted/30">
+        <div className="flex items-center justify-between flex-wrap gap-2.5 px-4 sm:px-5 py-2.5 border-b border-border bg-surface-sunken">
             <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
                 {subjectName && (
                     <span className="font-semibold text-foreground">{subjectName}</span>
@@ -54,17 +54,17 @@ const MarksToolbar = React.memo(function MarksToolbar({
                 {studentCount !== undefined && enteredCount !== undefined ? (
                     <Badge
                         variant={enteredCount === studentCount && studentCount > 0 ? "success" : "secondary"}
-                        className="text-[11px] font-semibold tabular-nums"
+                        className="text-[13px] font-semibold tabular-nums"
                     >
                         {enteredCount} / {studentCount} Entered
                     </Badge>
                 ) : studentCount !== undefined ? (
-                    <Badge variant="outline" className="bg-background text-[11px] font-semibold text-foreground tabular-nums">
+                    <Badge variant="outline" className="bg-background text-[13px] font-semibold text-foreground tabular-nums">
                         {studentCount} {studentCount === 1 ? "Student" : "Students"}
                     </Badge>
                 ) : null}
                 {fullMarks !== undefined && (
-                    <span className="text-[11px] font-medium">
+                    <span className="text-[13px] font-medium">
                         Full Marks: <strong className="text-foreground">{fullMarks}</strong>
                         {passMarks !== undefined && (
                             <>
@@ -76,7 +76,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
                 {isMctUsingDefault && (
                     <Link
                         href="/exams?tab=config"
-                        className="inline-flex items-center rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-500/15"
+                        className="inline-flex items-center rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[13px] font-medium text-[var(--warning-text)] hover:bg-[var(--warning-bg)]"
                     >
                         Subject default — set MCT full marks in Exam Config
                     </Link>
@@ -99,7 +99,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
                         Unsaved edits
                     </span>
                 )}
-                <Button type="button" onClick={onSave} disabled={saving || hasErrors} size="sm" className="h-8 px-3.5 text-xs">
+                <Button type="button" onClick={onSave} disabled={saving || hasErrors} size="sm" className="h-8 px-3.5">
                     {saving ? (
                         <Loader2 size={13} className="mr-1.5 animate-spin" />
                     ) : (
@@ -115,11 +115,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
                         onClick={onNextSubject}
                         disabled={saving || !hasNextSubject}
                         title={hasNextSubject && nextSubjectName ? `Save & switch to ${nextSubjectName}` : "Last subject in list"}
-                        className={`h-8 px-3 text-xs ${
-                            hasNextSubject
-                                ? "border-primary/40 text-primary hover:bg-primary/5 font-semibold"
-                                : ""
-                        }`}
+                        className={`h-8 px-3 ${ hasNextSubject ? "border-primary/40 text-primary hover:bg-primary/5 font-semibold" : "" }`}
                     >
                         {hasNextSubject ? "Save & Next Subject" : "Next Subject"}
                     </Button>

@@ -204,7 +204,7 @@ export default function PublishResultsPage() {
             <Card key={exam.id} className="border-border hover:border-border-strong transition-colors">
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle className="text-base font-bold">{exam.name}</CardTitle>
+                  <CardTitle className="text-base font-semibold">{exam.name}</CardTitle>
                   <span className="text-xs text-muted-foreground mt-0.5 block">
                     {exam.term
                       ? `Term ${String(exam.term).replace("_", " ")}`
@@ -218,7 +218,7 @@ export default function PublishResultsPage() {
                     <span className="text-xs text-muted-foreground">
                       {resultCounts[exam.id] ? `${resultCounts[exam.id]} computed ${resultCounts[exam.id] === 1 ? "result" : "results"}` : "No computed results yet"}
                     </span>
-                    <Badge variant={exam.is_published ? "default" : "secondary"} className="text-xs">
+                    <Badge variant={exam.is_published ?"default" :"secondary"}>
                       {exam.is_published ? "Live & Published" : "Draft"}
                     </Badge>
                   </div>
@@ -313,7 +313,7 @@ export default function PublishResultsPage() {
           </AlertDialogHeader>
 
           {confirmExam && (
-            <div className="rounded-lg border border-border bg-muted/40 p-3.5 space-y-2 text-xs">
+            <div className="rounded-lg bg-surface-sunken p-3.5 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground font-medium">Computed Results</span>
                 <Badge variant="outline" className="font-mono font-semibold tabular-nums">
@@ -323,7 +323,7 @@ export default function PublishResultsPage() {
               </div>
               {!confirmExam.is_published && (
                 <>
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
                     <span className="text-muted-foreground font-medium">
                       Auto-post announcement notice
                     </span>
@@ -331,7 +331,7 @@ export default function PublishResultsPage() {
                       {isAutoPostEnabled(confirmExam.id) ? "Enabled" : "Off"}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
                     <span className="text-muted-foreground font-medium">
                       Send Guardian SMS alert (Paid SMS)
                     </span>

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  SITE_DISPLAY_FONT_IDS,
+  SITE_FONT_IDS,
+  SITE_THEME_IDS,
+} from "@/config/site-appearance";
 
 export const APP_ROLES = [
   "super_admin",
@@ -348,6 +353,14 @@ export const schoolInfoUpdateSchema = z.object({
 });
 
 export type SchoolInfoUpdateInput = z.infer<typeof schoolInfoUpdateSchema>;
+
+export const siteAppearanceUpdateSchema = z.object({
+  site_theme: z.enum(SITE_THEME_IDS),
+  site_font: z.enum(SITE_FONT_IDS),
+  site_display_font: z.enum(SITE_DISPLAY_FONT_IDS),
+});
+
+export type SiteAppearanceUpdateInput = z.infer<typeof siteAppearanceUpdateSchema>;
 
 // ---------------------------------------------------------------------------
 // Non-Finance Administration, Import, Sheets & Promotion Schemas

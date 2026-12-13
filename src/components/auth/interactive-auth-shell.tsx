@@ -1,16 +1,20 @@
 "use client";
 
 export {
+  GatewayAuthLayout,
   AuthSplitLayout,
   AuthInstitutionHeader,
+  AuthPageFallback,
   type InstitutionBrandingProps,
+  type GatewayAuthLayoutProps,
   type AuthSplitLayoutProps,
 } from "./auth-shell";
 
 export {
-  InteractiveAuthShell,
+  StaffLoginForm,
+  PortalLoginForm,
   ForgotPasswordShell,
   ResetPasswordShell,
-  type AuthMode,
-  type InteractiveAuthShellProps,
+  type StaffLoginFormProps,
+  type PortalLoginFormProps,
 } from "./auth-forms";

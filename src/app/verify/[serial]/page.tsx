@@ -6,8 +6,9 @@ import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { formatDhakaDate } from "@/lib/date-utils";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
+import { landingDisplay } from "@/components/landing/landing-fonts";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { formatInstitutionName } from "@/lib/utils";
+import { cn, formatInstitutionName } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -135,16 +136,22 @@ export default async function VerifyDocumentPage({
   const isFound = Boolean(result?.document_type);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-background text-foreground">
+    <div
+      className={cn(
+        landingDisplay.variable,
+        "gw min-h-dvh flex flex-col bg-background text-foreground"
+      )}
+    >
       <PublicHeader branding={branding} />
 
       <main
         id="main-content"
-        className="flex-1 mx-auto w-full max-w-xl px-4 py-10 sm:px-6 sm:py-16 space-y-6"
+        tabIndex={-1}
+        className="flex-1 mx-auto w-full max-w-xl px-4 py-10 sm:px-6 sm:py-16 space-y-6 scroll-mt-20 outline-none"
       >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold text-foreground tracking-[-0.025em] leading-tight">
+            <h1 className="gw-display text-[28px] font-normal text-foreground leading-tight">
               Verification Result
             </h1>
             <p className="mt-1 text-[13.5px] text-text-muted">{institutionName}</p>
@@ -187,7 +194,7 @@ export default async function VerifyDocumentPage({
                   <h2 className="text-[15px] font-semibold text-[var(--success-text)]">
                     Verified Authentic Document
                   </h2>
-                  <Badge variant="success" dot className="text-[11px] h-5">
+                  <Badge variant="success" dot className="text-[13px] h-6">
                     Valid
                   </Badge>
                 </div>
@@ -204,7 +211,7 @@ export default async function VerifyDocumentPage({
                   <h2 className="text-[15px] font-semibold text-[var(--danger-text)]">
                     Document Revoked or Voided
                   </h2>
-                  <Badge variant="destructive" dot className="text-[11px] h-5">
+                  <Badge variant="destructive" dot className="text-[13px] h-6">
                     Invalid
                   </Badge>
                 </div>
@@ -221,7 +228,7 @@ export default async function VerifyDocumentPage({
                   <h2 className="text-[15px] font-semibold text-foreground">
                     Record Not Found
                   </h2>
-                  <Badge variant="neutral" className="text-[11px] h-5">
+                  <Badge variant="neutral" className="text-[13px] h-6">
                     Unverified
                   </Badge>
                 </div>

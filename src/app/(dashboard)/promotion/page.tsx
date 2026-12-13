@@ -503,7 +503,7 @@ export default function PromotionPage() {
                 {STEPS.map((s, i) => (
                     <div key={s} className="flex items-center">
                         <div className={`flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${i === step ? "bg-primary text-primary-foreground" : i < step ? "bg-[var(--surface-sunken)] text-foreground border border-border" : "bg-transparent text-muted-foreground"}`}>
-                            <div className={`h-5 w-5 rounded-full flex items-center justify-center text-[11px] font-bold ${i === step ? "bg-white/20 text-primary-foreground" : i < step ? "text-primary" : "text-muted-foreground"}`}>
+                            <div className={`h-5 w-5 rounded-full flex items-center justify-center text-[13px] font-semibold ${i === step ? "bg-white/20 text-primary-foreground" : i < step ? "text-primary" : "text-muted-foreground"}`}>
                                 {i < step ? <CheckCircle2 size={14} strokeWidth={2} /> : i + 1}
                             </div>
                             <span className="hidden sm:inline">{s}</span>
@@ -517,11 +517,11 @@ export default function PromotionPage() {
             {step === 0 && (
                 <div className="space-y-4">
                     {currentYear.toString() !== schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
-                        <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)] shadow-none rounded-lg">
+                        <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)]">
                             <CardContent className="py-4 flex items-start gap-3">
                                 <AlertTriangle size={20} strokeWidth={2} className="text-[var(--danger-text)] mt-0.5 shrink-0" />
                                 <div>
-                                    <p className="text-sm font-bold text-[var(--danger-text)] tracking-tight">Promotion Required</p>
+                                    <p className="text-sm font-semibold text-[var(--danger-text)] tracking-tight">Promotion Required</p>
                                     <p className="text-xs text-[var(--danger-text)]/85 mt-1 font-medium">Current calendar year ({currentYear}) does not match the academic year ({schoolInfo.current_academic_year}). Please run the promotion.</p>
                                 </div>
                             </CardContent>
@@ -529,28 +529,28 @@ export default function PromotionPage() {
                     )}
 
                     {currentYear.toString() === schoolInfo.current_academic_year && schoolInfo.current_academic_year && (
-                        <div className="inline-flex items-center gap-2 bg-muted/50 px-3 py-2 rounded-lg border border-border">
+                        <div className="inline-flex items-center gap-2 bg-surface-sunken px-3 py-2 rounded-lg">
                             <CheckCircle2 size={16} strokeWidth={2} className="text-muted-foreground" />
-                            <p className="text-xs font-bold text-muted-foreground tracking-tight">Calendar year and active academic year are in sync ({currentYear}). Everything is up to date.</p>
+                            <p className="text-xs font-semibold text-muted-foreground tracking-tight">Calendar year and active academic year are in sync ({currentYear}). Everything is up to date.</p>
                         </div>
                     )}
 
-                    <Card className="border border-border shadow-none bg-card rounded-lg">
-                        <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Info size={18} strokeWidth={2} className="text-muted-foreground" />Current Status</CardTitle></CardHeader>
+                    <Card className="border border-border bg-card">
+                        <CardHeader><CardTitle className="text-base flex items-center gap-2 font-semibold tracking-tight text-foreground"><Info size={18} strokeWidth={2} className="text-muted-foreground" />Current Status</CardTitle></CardHeader>
                         <CardContent>
                             <div className="grid gap-3 md:grid-cols-3">
-                                <div className="rounded-lg border border-border p-4 bg-muted">
-                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Calendar Year</p>
+                                <div className="rounded-lg p-4 bg-surface-sunken">
+                                    <p className="text-[13px] text-muted-foreground font-semibold mb-1">Calendar Year</p>
                                     <p className="text-xl font-semibold text-foreground">{currentYear}</p>
                                     <p className="text-xs text-muted-foreground mt-0.5">Calendar year</p>
                                 </div>
-                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-muted border-border' : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'}`}>
-                                    <p className={`text-[11px] uppercase tracking-wider font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]'}`}>Active Academic Year</p>
+                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-surface-sunken border-border' : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'}`}>
+                                    <p className={`text-[13px] font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]'}`}>Active Academic Year</p>
                                     <p className={`text-xl font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
                                     <p className={`text-xs mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]/80'}`}>Active academic year in system</p>
                                 </div>
-                                <div className="rounded-lg border border-border p-4 bg-muted">
-                                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Next Year</p>
+                                <div className="rounded-lg p-4 bg-surface-sunken">
+                                    <p className="text-[13px] text-muted-foreground font-semibold mb-1">Next Year</p>
                                     <p className="text-xl font-semibold text-foreground">{targetYear}</p>
                                     <p className="text-xs text-muted-foreground mt-0.5">Year after promotion</p>
                                 </div>
@@ -559,7 +559,7 @@ export default function PromotionPage() {
                     </Card>
 
                     {promotionCheckEnabled && checkingEligibility && (
-                        <Card className="border border-border shadow-none bg-card rounded-lg">
+                        <Card className="border border-border bg-card">
                             <CardContent className="py-4 flex items-center gap-3 text-xs text-muted-foreground">
                                 <Loader2 size={16} className="animate-spin text-primary shrink-0" />
                                 <span>Checking student exam eligibility across the current academic year...</span>
@@ -568,18 +568,18 @@ export default function PromotionPage() {
                     )}
 
                     {promotionCheckEnabled && !checkingEligibility && failingStudents.length > 0 && (
-                        <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)] shadow-none rounded-lg">
+                        <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)]">
                             <CardContent className="py-5">
                                 <div className="flex items-start gap-3">
                                     <AlertTriangle size={20} strokeWidth={2.2} className="text-[var(--danger-text)] mt-0.5 shrink-0" />
                                     <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <p className="text-sm font-bold text-[var(--danger-text)] tracking-tight">Failing Students Detected</p>
+                                            <p className="text-sm font-semibold text-[var(--danger-text)] tracking-tight">Failing Students Detected</p>
                                             <Button
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                className="h-7 text-xs bg-card border-border"
+                                                className="h-7 bg-card border-border"
                                                 onClick={() => {
                                                     const allHeld = failingStudents.every((s) => holdbackIds.has(s.id));
                                                     setHoldbackIds((prev) => {
@@ -610,11 +610,11 @@ export default function PromotionPage() {
                                                     onChange={(e) => setFailingSearch(e.target.value)}
                                                     placeholder="Filter by student name or roll..."
                                                     aria-label="Filter failing students"
-                                                    className="h-8 pl-8 text-xs bg-card"
+                                                    className="h-8 pl-8"
                                                 />
                                             </div>
                                             <Select value={failingClassFilter} onValueChange={setFailingClassFilter}>
-                                                <SelectTrigger className="h-8 w-full sm:w-44 text-xs bg-card">
+                                                <SelectTrigger className="h-8 w-full sm:w-44">
                                                     <SelectValue placeholder="All Classes" />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -627,13 +627,13 @@ export default function PromotionPage() {
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                        <div className="mt-2.5 overflow-x-auto max-h-56 divide-y divide-border border border-border rounded-lg bg-card">
+                                        <div className="mt-2.5 overflow-x-auto max-h-56 divide-y divide-border border border-border rounded-xl bg-card">
                                             {filteredFailingStudents.map((s) => {
                                                 const isHeld = holdbackIds.has(s.id);
                                                 return (
                                                     <label
                                                         key={s.id}
-                                                        className="flex items-center justify-between px-3 py-2 text-xs cursor-pointer hover:bg-muted/40 transition-colors gap-2"
+                                                        className="flex items-center justify-between px-3 py-2 text-xs cursor-pointer hover:bg-surface-hover transition-colors gap-2"
                                                     >
                                                         <div className="flex items-center gap-2.5 min-w-0">
                                                             <Checkbox
@@ -641,17 +641,17 @@ export default function PromotionPage() {
                                                                 onCheckedChange={() => toggleHoldbackStudent(s.id)}
                                                                 aria-label={`Hold back ${s.name}`}
                                                             />
-                                                            <span className="font-bold text-foreground truncate">{s.name} (Roll: {s.roll || "N/A"})</span>
+                                                            <span className="font-semibold text-foreground truncate">{s.name} (Roll: {s.roll || "N/A"})</span>
                                                         </div>
                                                         <div className="flex items-center gap-2 shrink-0">
-                                                            <Badge variant="warning" className="text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 shadow-none">{s.className}</Badge>
-                                                            <span className="text-[10px] font-bold text-[var(--danger-text)]">{s.failedCount} Failed</span>
+                                                            <Badge variant="warning" className="text-[13px] px-1.5 py-0.5">{s.className}</Badge>
+                                                            <span className="text-[13px] font-semibold text-[var(--danger-text)]">{s.failedCount} Failed</span>
                                                             {isHeld ? (
-                                                                <Badge variant="warning" className="text-[10px]">
+                                                                <Badge variant="warning" className="text-[13px]">
                                                                     Hold Back
                                                                 </Badge>
                                                             ) : (
-                                                                <span className="text-[11px] font-medium text-muted-foreground">Hold back</span>
+                                                                <span className="text-[13px] font-medium text-muted-foreground">Hold back</span>
                                                             )}
                                                         </div>
                                                     </label>
@@ -670,21 +670,21 @@ export default function PromotionPage() {
                     )}
 
                     {recentLogs.length > 0 && (
-                        <Card className="border border-border shadow-none bg-card rounded-lg">
-                            <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Clock size={18} strokeWidth={2} className="text-muted-foreground" />Recent Promotions</CardTitle></CardHeader>
+                        <Card className="border border-border bg-card">
+                            <CardHeader><CardTitle className="text-base flex items-center gap-2 font-semibold tracking-tight text-foreground"><Clock size={18} strokeWidth={2} className="text-muted-foreground" />Recent Promotions</CardTitle></CardHeader>
                             <CardContent>
                                 <div className="space-y-2">
                                     {recentLogs.map((log) => (
-                                        <div key={log.id} className="flex items-center justify-between rounded-lg border border-border/60 bg-muted p-3 text-sm">
+                                        <div key={log.id} className="flex items-center justify-between rounded-lg bg-surface-sunken p-3 text-sm">
                                             <div className="flex items-center gap-3">
-                                                <Badge variant={log.is_undone ? "secondary" : "success"} className="font-bold px-2 py-0.5 shadow-none">
+                                                <Badge variant={log.is_undone ?"secondary" :"success"} className="px-2 py-0.5">
                                                     {log.is_undone ? "Undone" : "Active"}
                                                 </Badge>
-                                                <span className="font-bold text-foreground">{log.academic_year_from} → {log.academic_year_to}</span>
-                                                <span className="font-bold text-muted-foreground">({log.promoted_count} promoted)</span>
+                                                <span className="font-semibold text-foreground">{log.academic_year_from} → {log.academic_year_to}</span>
+                                                <span className="font-semibold text-muted-foreground">({log.promoted_count} promoted)</span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-bold text-text-muted">{formatDhakaDate(log.performed_at)}</span>
+                                                <span className="text-xs font-semibold text-text-muted">{formatDhakaDate(log.performed_at)}</span>
                                                 {!log.is_undone && (new Date().getTime() - new Date(log.performed_at).getTime()) < 86400000 && (
                                                     <Button
                                                         type="button"
@@ -702,7 +702,7 @@ export default function PromotionPage() {
                                                             })
                                                         }
                                                         disabled={undoing}
-                                                        className="h-8 rounded-lg border-border bg-card shadow-sm hover:bg-muted/50 text-foreground"
+                                                        className="h-8 rounded-lg border-border bg-card hover:bg-surface-hover text-foreground"
                                                     >
                                                         <RotateCcw size={14} strokeWidth={2} className="mr-1" />{undoing ? "..." : "Undo"}
                                                     </Button>
@@ -715,7 +715,7 @@ export default function PromotionPage() {
                         </Card>
                     )}
 
-                    <Button onClick={loadPreview} disabled={loadingPreview || !targetYear || !schoolInfo.current_academic_year} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6 transition-colors">
+                    <Button onClick={loadPreview} disabled={loadingPreview || !targetYear || !schoolInfo.current_academic_year} className="bg-primary text-primary-foreground shadow-none hover:bg-primary-hover h-11 px-6 transition-colors">
                         {loadingPreview ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Loading Preview...</> : <>Preview Promotion <ArrowRight size={16} strokeWidth={2} className="ml-2" /></>}
                     </Button>
                 </div>
@@ -737,21 +737,21 @@ export default function PromotionPage() {
                                 color: adjustedPreview.heldBack > 0 ? "text-[var(--warning-text)]" : "text-muted-foreground",
                             },
                         ].map((s) => (
-                            <Card key={s.label} className={`border shadow-none rounded-lg ${s.label === "Held Back" && adjustedPreview.heldBack > 0 ? "border-[var(--warning-border)] bg-[var(--warning-bg)]" : "border-border bg-card"}`}>
+                            <Card key={s.label} className={`border ${s.label ==="Held Back" && adjustedPreview.heldBack > 0 ?"border-[var(--warning-border)] bg-[var(--warning-bg)]" :"border-border bg-card"}`}>
                                 <CardContent className="py-4 flex items-center gap-3">
                                     <s.icon size={20} strokeWidth={1.5} className={`${s.color} shrink-0`} />
                                     <div>
-                                        <p className="kpi-value text-2xl font-bold text-foreground tabular-nums">{s.value}</p>
-                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</p>
+                                        <p className="kpi-value text-2xl font-medium text-foreground tabular-nums">{s.value}</p>
+                                        <p className="text-[13px] font-semibold text-muted-foreground">{s.label}</p>
                                     </div>
                                 </CardContent>
                             </Card>
                         ))}
                     </div>
 
-                    <Card className="border border-border shadow-none bg-card rounded-lg">
+                    <Card className="border border-border bg-card">
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-base font-bold tracking-tight text-foreground">Class Transitions</CardTitle>
+                            <CardTitle className="text-base font-semibold tracking-tight text-foreground">Class Transitions</CardTitle>
                             <p className="text-xs text-text-muted">Click any class transition to review enrolled students and mark individual holdbacks.</p>
                         </CardHeader>
                         <CardContent>
@@ -762,34 +762,34 @@ export default function PromotionPage() {
                                     const isLoadingRow = loadingTransitionKeys.has(transitionKey);
                                     const rowStudents = transitionStudentsByKey[transitionKey];
                                     return (
-                                        <div key={`${transitionKey}-${i}`} className="rounded-lg border border-border/70 bg-muted overflow-hidden">
+                                        <div key={`${transitionKey}-${i}`} className="rounded-lg bg-surface-sunken overflow-hidden">
                                             <button
                                                 type="button"
                                                 aria-expanded={isExpanded}
                                                 onClick={() => void toggleTransitionExpand(t.from_class, t.from_section)}
-                                                className="w-full text-left flex flex-wrap items-center justify-between gap-2 p-3 hover:bg-muted/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                                                className="w-full text-left flex flex-wrap items-center justify-between gap-2 p-3 hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                                             >
                                                 <div className="flex flex-wrap items-center gap-2 text-sm">
                                                     <ChevronDown
                                                         size={15}
                                                         className={`text-text-muted transition-transform duration-150 shrink-0 ${isExpanded ? "rotate-0" : "-rotate-90"}`}
                                                     />
-                                                    <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.from_class} {t.from_section}</Badge>
+                                                    <Badge className="bg-card text-foreground border border-border">{t.from_class} {t.from_section}</Badge>
                                                     <ArrowRight size={14} strokeWidth={2} className="text-text-muted" />
                                                     {t.gender_split ? (
                                                         <div className="flex flex-wrap items-center gap-1">
-                                                            <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Boys ({t.boys_count})</Badge>
-                                                            <Badge className="bg-card text-foreground border border-border/80 shadow-xs font-bold">{t.to_class} Girls ({t.girls_count})</Badge>
-                                                            {(t.unset_count ?? 0) > 0 && <Badge variant="danger" className="font-bold">Unset ({t.unset_count})</Badge>}
+                                                            <Badge className="bg-card text-foreground border border-border">{t.to_class} Boys ({t.boys_count})</Badge>
+                                                            <Badge className="bg-card text-foreground border border-border">{t.to_class} Girls ({t.girls_count})</Badge>
+                                                            {(t.unset_count ?? 0) > 0 && <Badge variant="danger">Unset ({t.unset_count})</Badge>}
                                                         </div>
                                                     ) : (
-                                                        <Badge className="bg-primary text-primary-foreground hover:bg-primary/90 border-0 font-bold shadow-none">{t.to_class} {t.to_section}</Badge>
+                                                        <Badge className="bg-primary text-primary-foreground hover:bg-primary/90 border-0">{t.to_class} {t.to_section}</Badge>
                                                     )}
                                                 </div>
-                                                <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
+                                                <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
                                                     <span>{t.total_students} students</span>
                                                     {(t.held_back_count ?? 0) > 0 && (
-                                                        <Badge variant="warning" className="text-[10px]">
+                                                        <Badge variant="warning" className="text-[13px]">
                                                             {t.held_back_count} held back
                                                         </Badge>
                                                     )}
@@ -815,7 +815,7 @@ export default function PromotionPage() {
                                                                 return (
                                                                     <label
                                                                         key={stu.id}
-                                                                        className="flex items-center justify-between gap-2 px-4 py-2 text-xs cursor-pointer hover:bg-muted/40 transition-colors"
+                                                                        className="flex items-center justify-between gap-2 px-4 py-2 text-xs cursor-pointer hover:bg-surface-hover transition-colors"
                                                                     >
                                                                         <div className="flex items-center gap-2.5 min-w-0">
                                                                             <Checkbox
@@ -826,21 +826,21 @@ export default function PromotionPage() {
                                                                             <span className="font-mono text-text-muted shrink-0">Roll {stu.roll || "N/A"}</span>
                                                                             <span className="font-semibold text-foreground truncate">{stu.name}</span>
                                                                             {stu.gender && (
-                                                                                <span className="text-[11px] text-text-muted hidden sm:inline">({stu.gender})</span>
+                                                                                <span className="text-[13px] text-text-muted hidden sm:inline">({stu.gender})</span>
                                                                             )}
                                                                         </div>
                                                                         <div className="flex items-center gap-2 shrink-0">
                                                                             {failedCount ? (
-                                                                                <Badge variant="danger" className="text-[10px]">
+                                                                                <Badge variant="danger" className="text-[13px]">
                                                                                     {failedCount} Failed
                                                                                 </Badge>
                                                                             ) : null}
                                                                             {isHeld ? (
-                                                                                <Badge variant="warning" className="text-[10px]">
+                                                                                <Badge variant="warning" className="text-[13px]">
                                                                                     Hold Back
                                                                                 </Badge>
                                                                             ) : (
-                                                                                <span className="text-[11px] font-medium text-text-muted">Promote</span>
+                                                                                <span className="text-[13px] font-medium text-text-muted">Promote</span>
                                                                             )}
                                                                         </div>
                                                                     </label>
@@ -854,25 +854,25 @@ export default function PromotionPage() {
                                     );
                                 })}
                                 {adjustedPreview.transitions.length === 0 && (
-                                    <p className="text-sm font-bold text-text-muted text-center py-6">No eligible students found for promotion.</p>
+                                    <p className="text-sm font-semibold text-text-muted text-center py-6">No eligible students found for promotion.</p>
                                 )}
                             </div>
                         </CardContent>
                     </Card>
 
                     {preview.examinee_to_archive.length > 0 && (
-                        <Card className="border border-border shadow-none bg-card rounded-lg">
-                            <CardHeader><CardTitle className="text-base flex items-center gap-2 font-bold tracking-tight text-foreground"><Archive size={18} strokeWidth={2} className="text-muted-foreground" />Examinee Students to Archive ({adjustedPreview.toArchive})</CardTitle></CardHeader>
+                        <Card className="border border-border bg-card">
+                            <CardHeader><CardTitle className="text-base flex items-center gap-2 font-semibold tracking-tight text-foreground"><Archive size={18} strokeWidth={2} className="text-muted-foreground" />Examinee Students to Archive ({adjustedPreview.toArchive})</CardTitle></CardHeader>
                             <CardContent>
                                 <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3 max-h-64 overflow-y-auto pr-1">
                                     {preview.examinee_to_archive.map((s) => (
-                                        <label key={s.id} className="rounded-lg bg-muted border-0 p-3 text-sm flex items-center gap-2.5 cursor-pointer hover:bg-muted/80">
+                                        <label key={s.id} className="rounded-lg bg-surface-sunken border-0 p-3 text-sm flex items-center gap-2.5 cursor-pointer hover:bg-surface-hover">
                                             <Checkbox
                                                 checked={holdbackIds.has(s.id)}
                                                 onCheckedChange={() => toggleHoldbackStudent(s.id)}
                                                 aria-label={`Hold back examinee ${s.name}`}
                                             />
-                                            <span className="font-bold text-foreground truncate">{s.name}</span>
+                                            <span className="font-semibold text-foreground truncate">{s.name}</span>
                                             <span className="text-xs font-medium text-muted-foreground ml-auto shrink-0">Roll {s.roll}</span>
                                         </label>
                                     ))}
@@ -882,12 +882,12 @@ export default function PromotionPage() {
                     )}
 
                     {adjustedPreview.heldBack > 0 && (
-                        <Card className="border border-[var(--warning-border)] bg-[var(--warning-bg)] shadow-none rounded-lg">
+                        <Card className="border border-[var(--warning-border)] bg-[var(--warning-bg)]">
                             <CardContent className="py-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <span className="font-semibold text-[var(--warning-text)]">
                                     {adjustedPreview.heldBack} student(s) marked as Hold Back and will remain in their current class/section.
                                 </span>
-                                <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setHoldbackIds(new Set())}>
+                                <Button type="button" variant="outline" size="sm" className="h-7" onClick={() => setHoldbackIds(new Set())}>
                                     Reset Holdbacks
                                 </Button>
                             </CardContent>
@@ -895,10 +895,10 @@ export default function PromotionPage() {
                     )}
 
                     <div className="flex gap-3">
-                        <Button type="button" variant="outline" onClick={() => setStep(0)} className="h-11 border-border shadow-none hover:bg-muted/50 text-foreground px-6">
+                        <Button type="button" variant="outline" onClick={() => setStep(0)} className="h-11 border-border shadow-none hover:bg-surface-hover text-foreground px-6">
                             <ArrowLeft className="size-4 mr-1.5" />Back
                         </Button>
-                        <Button type="button" onClick={() => setStep(2)} disabled={adjustedPreview.transitions.length === 0 && adjustedPreview.toArchive === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary/90 h-11 px-6">
+                        <Button type="button" onClick={() => setStep(2)} disabled={adjustedPreview.transitions.length === 0 && adjustedPreview.toArchive === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary-hover h-11 px-6">
                             Continue to Confirm <ArrowRight size={16} strokeWidth={2} className="ml-2" />
                         </Button>
                     </div>
@@ -908,21 +908,21 @@ export default function PromotionPage() {
             {/* ─── STEP 2: Confirm ─── */}
             {step === 2 && preview && adjustedPreview && (
                 <div className="space-y-4">
-                    <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)] shadow-none rounded-lg">
-                        <CardHeader><CardTitle className="text-base flex items-center gap-2 text-[var(--danger-text)] font-bold tracking-tight"><Shield size={18} strokeWidth={2} className="text-[var(--danger-text)]" />Final Confirmation Required</CardTitle></CardHeader>
+                    <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)]">
+                        <CardHeader><CardTitle className="text-base flex items-center gap-2 text-[var(--danger-text)] font-semibold tracking-tight"><Shield size={18} strokeWidth={2} className="text-[var(--danger-text)]" />Final Confirmation Required</CardTitle></CardHeader>
                         <CardContent className="space-y-4">
-                            <div className="rounded-lg bg-card border border-[var(--danger-border)] p-4 space-y-2 text-sm font-medium text-foreground">
-                                <p><strong className="font-bold text-foreground">Active Academic Year:</strong> {preview.current_academic_year} → {preview.next_academic_year}</p>
-                                <p><strong className="font-bold text-foreground">Students to promote:</strong> {adjustedPreview.promoted}</p>
-                                <p><strong className="font-bold text-foreground">New Examinee:</strong> {adjustedPreview.newExaminee}</p>
-                                <p><strong className="font-bold text-foreground">Students to archive:</strong> {adjustedPreview.toArchive}</p>
+                            <div className="rounded-xl bg-card border border-[var(--danger-border)] p-4 space-y-2 text-sm font-medium text-foreground">
+                                <p><strong className="font-semibold text-foreground">Active Academic Year:</strong> {preview.current_academic_year} → {preview.next_academic_year}</p>
+                                <p><strong className="font-semibold text-foreground">Students to promote:</strong> {adjustedPreview.promoted}</p>
+                                <p><strong className="font-semibold text-foreground">New Examinee:</strong> {adjustedPreview.newExaminee}</p>
+                                <p><strong className="font-semibold text-foreground">Students to archive:</strong> {adjustedPreview.toArchive}</p>
                                 {adjustedPreview.heldBack > 0 && (
-                                    <p className="text-[var(--warning-text)]"><strong className="font-bold">Held Back (Retained in Current Class):</strong> {adjustedPreview.heldBack}</p>
+                                    <p className="text-[var(--warning-text)]"><strong className="font-semibold">Held Back (Retained in Current Class):</strong> {adjustedPreview.heldBack}</p>
                                 )}
                             </div>
                             <div className="space-y-2">
-                                <p className="text-sm text-[var(--danger-text)] font-bold">Type &quot;PROMOTE&quot; to confirm this action:</p>
-                                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-bold tracking-widest h-11" />
+                                <p className="text-sm text-[var(--danger-text)] font-semibold">Type &quot;PROMOTE&quot; to confirm this action:</p>
+                                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-semibold" />
                             </div>
                             <div className="flex gap-3">
                                 <Button type="button" variant="outline" size="lg" onClick={() => { setStep(1); setConfirmText(""); }} className="px-6">
@@ -940,7 +940,7 @@ export default function PromotionPage() {
             {/* ─── STEP 3: Report ─── */}
             {step === 3 && result && (
                 <div className="space-y-4">
-                    <Card className="border border-[var(--success-border)] bg-[var(--success-bg)] shadow-none rounded-lg">
+                    <Card className="border border-[var(--success-border)] bg-[var(--success-bg)]">
                         <CardContent className="py-8 text-center space-y-4">
                             <div className="h-20 w-20 rounded-full bg-[var(--success-bg)] border border-[var(--success-border)] flex items-center justify-center mx-auto mb-2">
                                 <CheckCircle2 size={40} strokeWidth={2} className="text-[var(--success-text)]" />
@@ -951,14 +951,14 @@ export default function PromotionPage() {
                     </Card>
 
                     <div className="grid gap-3 md:grid-cols-4">
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-foreground tabular-nums">{result.promoted}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Students Promoted</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-foreground tabular-nums">{result.new_examinee}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">New Examinee</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-[var(--warning-text)] tabular-nums">{result.held_back ?? holdbackIds.size}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-muted-foreground mt-2">Held Back</p></CardContent></Card>
-                        <Card className="border border-border shadow-none bg-card rounded-lg"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-bold text-text-muted tabular-nums">{result.archived}</p><p className="text-[11px] font-semibold tracking-wider uppercase text-text-muted mt-2">Archived</p></CardContent></Card>
+                        <Card className="border border-border bg-card"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-medium text-foreground tabular-nums">{result.promoted}</p><p className="text-[13px] font-semibold text-muted-foreground mt-2">Students Promoted</p></CardContent></Card>
+                        <Card className="border border-border bg-card"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-medium text-foreground tabular-nums">{result.new_examinee}</p><p className="text-[13px] font-semibold text-muted-foreground mt-2">New Examinee</p></CardContent></Card>
+                        <Card className="border border-border bg-card"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-medium text-[var(--warning-text)] tabular-nums">{result.held_back ?? holdbackIds.size}</p><p className="text-[13px] font-semibold text-muted-foreground mt-2">Held Back</p></CardContent></Card>
+                        <Card className="border border-border bg-card"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-medium text-text-muted tabular-nums">{result.archived}</p><p className="text-[13px] font-semibold text-text-muted mt-2">Archived</p></CardContent></Card>
                     </div>
 
                     <div className="flex gap-3">
-                        <Button type="button" variant="outline" onClick={downloadCSV} className="h-11 border border-border shadow-none hover:bg-muted/50 text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
+                        <Button type="button" variant="outline" onClick={downloadCSV} className="h-11 border border-border shadow-none hover:bg-surface-hover text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
                         {!undone && (
                             <Button
                                 type="button"
@@ -980,7 +980,7 @@ export default function PromotionPage() {
                                 <RotateCcw size={18} strokeWidth={2} className="mr-2" />{undoing ? "Undoing..." : "Undo Promotion (24h)"}
                             </Button>
                         )}
-                        {undone && <Badge variant="danger" className="font-bold shadow-none h-11 px-6 text-sm flex items-center">Promotion Undone</Badge>}
+                        {undone && <Badge variant="danger" className="h-11 px-6 text-sm flex items-center">Promotion Undone</Badge>}
                     </div>
                 </div>
             )}

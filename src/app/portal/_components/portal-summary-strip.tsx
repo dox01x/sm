@@ -1,8 +1,9 @@
 "use client";
 
-import { UserCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Bell, CheckCircle2, UserCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SURFACE_CARD } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 import { formatTaka } from "@/lib/finance-utils";
 import type { PortalTabId, StudentPortalData } from "@/lib/portal/types";
@@ -16,8 +17,10 @@ interface PortalSummaryStripProps {
 }
 
 /**
- * Student identity card + clickable 4-metric KPI strip with fixed mobile 2x2
- * and desktop 4-column hairline grid borders.
+ * Guardian-friendly priority-first summary:
+ * 1. Actionable "Needs Your Attention" band when tuition dues or urgent notices exist.
+ * 2. Comfortable student identity card (15-16px readable copy, 48px touch targets).
+ * 3. Clean 4-metric overview strip with 13px sentence-case labels and icon+label statuses.
  */
 export function PortalSummaryStrip({
   data,
@@ -26,8 +29,12 @@ export function PortalSummaryStrip({
   onSelectTab,
   onOpenProfile,
 }: PortalSummaryStripProps) {
-  const { student, results, attendance, finance, performance } = data;
+  const { student, results, attendance, finance, performance, notices } = data;
   const dues = finance.dues;
+
+  const urgentNotice = notices.find(
+    (n) => n.priority === "urgent" || n.priority === "high"
+  );
 
   const gpaDisplay = performance.overallGpa
     ? `${performance.overallGpa.toFixed(2)} GPA`
@@ -41,17 +48,19 @@ export function PortalSummaryStrip({
     value: string;
     valueClass: string;
     hint: string;
+    statusType?: "danger" | "success";
     cellBorderClass: string;
   }[] = [
     {
       id: "dues",
-      label: "Outstanding Dues",
+      label: "Outstanding dues",
       value: formatTaka(dues.totalOutstanding),
       valueClass:
         dues.totalOutstanding > 0
           ? "text-[var(--danger-text)]"
           : "text-[var(--success-text)]",
-      hint: dues.totalOutstanding > 0 ? "Action needed" : "Account cleared",
+      hint: dues.totalOutstanding > 0 ? "Payment due" : "Account cleared",
+      statusType: dues.totalOutstanding > 0 ? "danger" : "success",
       cellBorderClass: "border-r border-b lg:border-b-0 border-border",
     },
     {
@@ -64,7 +73,7 @@ export function PortalSummaryStrip({
     },
     {
       id: "attendance",
-      label: "Attendance Rate",
+      label: "Attendance rate",
       value: `${attendance.summary.attendanceRate}%`,
       valueClass: "text-foreground",
       hint: `${attendance.summary.presentDays} present days`,
@@ -72,7 +81,7 @@ export function PortalSummaryStrip({
     },
     {
       id: "class_routine",
-      label: "Today's Classes",
+      label: "Today's classes",
       value: `${todayPeriodsCount} Periods`,
       valueClass: "text-foreground",
       hint: "View daily schedule",
@@ -81,101 +90,187 @@ export function PortalSummaryStrip({
   ];
 
   return (
-    <section
-      aria-label="Student Identity and Quick Summary"
-      className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden"
-    >
-      <div className="p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="size-13 sm:size-14 rounded-xl bg-[var(--primary-tint)] border border-primary/20 text-primary font-semibold text-xl sm:text-2xl flex items-center justify-center shrink-0">
-              {student.name ? student.name.charAt(0).toUpperCase() : "S"}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-[clamp(1.25rem,2vw,1.5rem)] font-semibold text-foreground tracking-[-0.02em] leading-tight">
-                  {student.name}
-                </h2>
-                <Badge variant="default" className="font-mono text-[11px]">
-                  Roll {student.roll}
-                </Badge>
-                {student.residence_type && (
-                  <Badge variant="neutral" className="capitalize text-[11px]">
-                    {student.residence_type.replace("_", " ")}
-                  </Badge>
-                )}
+    <div className="space-y-4">
+      {/* Priority-First Action Band for Guardians (PDF §1 & §5) */}
+      {(dues.totalOutstanding > 0 || urgentNotice) && (
+        <section
+          aria-label="Today's Priority Actions"
+          className={cn(
+            SURFACE_CARD,
+            "p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          )}
+        >
+          {dues.totalOutstanding > 0 ? (
+            <>
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="size-10 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] flex items-center justify-center shrink-0 mt-0.5">
+                  <AlertCircle className="size-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-[16px] font-semibold text-foreground leading-snug">
+                      Tuition payment pending: {formatTaka(dues.totalOutstanding)}
+                    </p>
+                    <Badge variant="destructive" withIcon>
+                      Action needed
+                    </Badge>
+                  </div>
+                  <p className="text-[15px] text-text-secondary leading-relaxed">
+                    Review your fee breakdown and download receipts from the Dues &amp; Fees tab.
+                  </p>
+                </div>
               </div>
-              <p className="text-[13.5px] text-text-secondary mt-1">
-                Class{" "}
-                <strong className="font-medium text-foreground">
-                  {student.classes?.name || "—"}
-                </strong>
-                {" · "}Section{" "}
-                <strong className="font-medium text-foreground">
-                  {student.sections?.name || "General"}
-                </strong>
-                {" · "}ID{" "}
-                <span className="font-mono text-foreground">
-                  {student.student_id || student.roll}
-                </span>
-              </p>
-            </div>
-          </div>
+              {activeTab !== "dues" && (
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={() => onSelectTab("dues")}
+                  className="w-full sm:w-auto shrink-0"
+                >
+                  <span>Review Dues</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Button>
+              )}
+            </>
+          ) : urgentNotice ? (
+            <>
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="size-10 rounded-lg bg-[var(--primary-tint)] border border-primary/20 text-[var(--link)] flex items-center justify-center shrink-0 mt-0.5">
+                  <Bell className="size-5" aria-hidden="true" />
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-[16px] font-semibold text-foreground leading-snug">
+                      {urgentNotice.title}
+                    </p>
+                    <Badge variant="destructive" withIcon>
+                      {urgentNotice.priority === "urgent" ? "Urgent" : "Important"}
+                    </Badge>
+                  </div>
+                  <p className="text-[15px] text-text-secondary leading-relaxed line-clamp-1">
+                    {urgentNotice.content}
+                  </p>
+                </div>
+              </div>
+              {activeTab !== "notices" && (
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  onClick={() => onSelectTab("notices")}
+                  className="w-full sm:w-auto shrink-0"
+                >
+                  <span>Read Notice</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Button>
+              )}
+            </>
+          ) : null}
+        </section>
+      )}
 
-          <div className="shrink-0">
-            <Button
-              onClick={onOpenProfile}
-              variant="outline"
-              size="default"
-              className="h-10.5 w-full sm:w-auto text-[13px] font-medium gap-2"
-            >
-              <UserCheck className="size-4 text-primary" strokeWidth={1.75} />
-              Student Details
-            </Button>
+      <section
+        aria-label="Student Identity and Quick Summary"
+        className={cn(SURFACE_CARD, "overflow-hidden")}
+      >
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-4 min-w-0">
+              <div className="size-14 rounded-2xl bg-[var(--accent)] border border-primary/20 text-[var(--accent-foreground)] font-semibold text-xl sm:text-2xl flex items-center justify-center shrink-0">
+                {student.name ? student.name.charAt(0).toUpperCase() : "S"}
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h1 className="gw-display text-[28px] sm:text-[32px] text-foreground leading-[1.12]">
+                    {student.name}
+                  </h1>
+                  <Badge variant="default" className="font-mono">
+                    Roll {student.roll}
+                  </Badge>
+                  {student.residence_type && (
+                    <Badge variant="neutral" className="capitalize">
+                      {student.residence_type.replace("_", " ")}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[15px] text-text-secondary">
+                  Class{" "}
+                  <strong className="font-medium text-foreground">
+                    {student.classes?.name || "—"}
+                  </strong>
+                  {" · "}Section{" "}
+                  <strong className="font-medium text-foreground">
+                    {student.sections?.name || "General"}
+                  </strong>
+                  {" · "}ID{" "}
+                  <span className="font-mono text-foreground">
+                    {student.student_id || student.roll}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="shrink-0">
+              <Button
+                onClick={onOpenProfile}
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto gap-2"
+              >
+                <UserCheck className="size-4 text-primary" strokeWidth={1.75} />
+                <span>View Student Details</span>
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Equal 4-column quick-jump KPI strip without overlapping mobile dividers */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-border bg-surface-sunken/35">
-        {metrics.map((m) => {
-          const isActive = activeTab === m.id;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => onSelectTab(m.id)}
-              className={cn(
-                "text-left p-4 sm:px-5 transition-colors cursor-pointer relative",
-                "hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring",
-                isActive && "bg-card/85",
-                m.cellBorderClass
-              )}
-            >
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="hidden lg:block absolute inset-x-0 top-0 h-[2px] bg-primary"
-                />
-              )}
-              <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em] block">
-                {m.label}
-              </span>
-              <span
+        {/* Equal 4-column quick-jump KPI strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-border bg-surface-sunken/35">
+          {metrics.map((m) => {
+            const isActive = activeTab === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onSelectTab(m.id)}
                 className={cn(
-                  "kpi-value text-lg sm:text-[22px] block mt-1.5 leading-tight",
-                  m.valueClass
+                  "text-left p-5 sm:p-6 transition-colors cursor-pointer relative min-h-[104px]",
+                  "hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  isActive && "bg-card",
+                  m.cellBorderClass
                 )}
               >
-                {m.value}
-              </span>
-              <span className="text-[11.5px] text-text-muted block mt-1">
-                {m.hint}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden lg:block absolute inset-x-0 top-0 h-[2px] bg-primary"
+                  />
+                )}
+                <span className="text-[13px] font-semibold text-text-muted block">
+                  {m.label}
+                </span>
+                <span
+                  className={cn(
+                    "kpi-value text-[20px] sm:text-[24px] block mt-1.5 leading-tight",
+                    m.valueClass
+                  )}
+                >
+                  {m.value}
+                </span>
+                <span className="text-[13px] text-text-muted inline-flex items-center gap-1.5 mt-1.5">
+                  {m.statusType === "danger" && (
+                    <AlertCircle className="size-3.5 text-[var(--danger-text)] shrink-0" aria-hidden="true" />
+                  )}
+                  {m.statusType === "success" && (
+                    <CheckCircle2 className="size-3.5 text-[var(--success-text)] shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{m.hint}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </div>
   );
 }

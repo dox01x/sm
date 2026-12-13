@@ -113,7 +113,7 @@ export class WidgetErrorBoundary extends React.Component<
       <div
         role="alert"
         className={cn(
-          "flex flex-col items-center justify-center rounded-lg border border-border bg-card text-center",
+          "flex flex-col items-center justify-center rounded-xl border border-border bg-card text-center",
           compact ? "gap-2 p-4 min-h-[120px]" : "gap-3 p-6 min-h-[200px]",
           className,
         )}
@@ -142,7 +142,7 @@ export class WidgetErrorBoundary extends React.Component<
           <p
             className={cn(
               "text-muted-foreground leading-relaxed",
-              compact ? "text-[11px]" : "text-xs",
+              compact ? "text-[13px]" : "text-xs",
             )}
           >
             {description}

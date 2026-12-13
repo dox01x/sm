@@ -13,6 +13,7 @@ import {
   getAttendanceMetrics,
   getFinanceMetrics,
   getAcademicMetrics,
+  getOperationsMetrics,
   getActivityFeed,
   getAttentionAlerts,
   type ClassOptionRow,
@@ -112,6 +113,7 @@ export default async function DashboardPage(props: {
     attendanceMetrics,
     financeMetrics,
     academicMetrics,
+    operationsMetrics,
     activityFeed,
   ] = await Promise.all([
     supabase
@@ -128,10 +130,18 @@ export default async function DashboardPage(props: {
       filters,
       roleContext,
       sharedStudentRosterPromise,
-      classesPromise
+      classesPromise,
+      bounds
     ),
     getStaffMetrics(supabase),
-    getAttendanceMetrics(supabase, bounds, filters, roleContext),
+    getAttendanceMetrics(
+      supabase,
+      bounds,
+      filters,
+      roleContext,
+      classesPromise,
+      sharedStudentRosterPromise
+    ),
     getFinanceMetrics(
       supabase,
       bounds,
@@ -140,6 +150,7 @@ export default async function DashboardPage(props: {
       sharedStudentRosterPromise
     ),
     getAcademicMetrics(supabase, bounds, roleContext),
+    getOperationsMetrics(supabase, roleContext),
     getActivityFeed(supabase, roleContext, 8),
   ]);
 
@@ -160,7 +171,8 @@ export default async function DashboardPage(props: {
     financeMetrics,
     attendanceMetrics,
     academicMetrics,
-    roleContext
+    roleContext,
+    operationsMetrics
   );
 
   const initialData = {
@@ -185,6 +197,7 @@ export default async function DashboardPage(props: {
     attendance: attendanceMetrics,
     finance: financeMetrics,
     academic: academicMetrics,
+    operations: operationsMetrics,
     activity: activityFeed,
     alerts: attentionAlerts,
   };
@@ -201,7 +214,7 @@ export default async function DashboardPage(props: {
       )}
       <Suspense
         fallback={
-          <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] p-8 text-center text-sm text-text-muted">
             Loading dashboard...
           </div>
         }

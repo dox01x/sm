@@ -55,7 +55,7 @@ export function PortalHeader({
 
   return (
     <header className="sticky top-0 z-40 w-full bg-card border-b border-border">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-2.5 sm:gap-3">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <InstitutionCrest
             logoUrl={schoolInfo?.logo_url}
@@ -63,10 +63,10 @@ export function PortalHeader({
             size="md"
           />
           <div className="min-w-0">
-            <h1 className="text-[14px] sm:text-[15.5px] font-semibold text-foreground leading-tight truncate">
+            <span className="gw-display block text-[15.5px] sm:text-[17.5px] text-foreground leading-tight truncate">
               {schoolName}
-            </h1>
-            <p className="text-[11.5px] text-text-muted leading-tight truncate">
+            </span>
+            <p className="text-[13px] text-text-muted leading-tight truncate">
               Student &amp; Guardian Portal
             </p>
           </div>
@@ -77,7 +77,7 @@ export function PortalHeader({
             asChild
             variant="ghost"
             size="default"
-            className="hidden sm:inline-flex h-9.5 px-3 text-xs font-medium text-text-secondary hover:text-foreground gap-1.5"
+            className="hidden sm:inline-flex px-3 font-medium text-text-secondary hover:text-foreground gap-1.5"
           >
             <Link href="/" title="Back to Institutional Gateway">
               <Home className="size-3.5" strokeWidth={1.75} />
@@ -100,7 +100,7 @@ export function PortalHeader({
               <SelectTrigger
                 size="sm"
                 aria-label="Switch linked child"
-                className="h-10 max-w-[165px] sm:max-w-[205px] text-xs font-medium bg-background border-border-strong/75"
+                className="max-w-[165px] sm:max-w-[205px] font-medium border-border-strong"
               >
                 <div className="flex items-center gap-1.5 truncate">
                   <Users className="size-3.5 text-primary shrink-0" strokeWidth={1.8} />
@@ -120,17 +120,17 @@ export function PortalHeader({
           <button
             type="button"
             onClick={onOpenProfile}
-            className="flex items-center gap-2 bg-background hover:bg-surface-hover h-10 px-2.5 sm:px-3 rounded-lg border border-border-strong/75 text-xs font-medium transition-colors text-left cursor-pointer"
+            className="flex items-center gap-2 bg-card hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] h-10 px-2.5 sm:px-3 rounded-lg border border-border-strong text-xs font-medium transition-colors text-left cursor-pointer"
             title="View student profile details"
           >
-            <div className="size-6.5 rounded-md bg-[var(--primary-tint)] border border-primary/20 text-primary flex items-center justify-center font-semibold text-[11px] shrink-0">
+            <div className="size-6.5 rounded-md bg-[var(--primary-tint)] border border-primary/20 text-primary flex items-center justify-center font-semibold text-[13px] shrink-0">
               {student.name ? student.name.charAt(0).toUpperCase() : "S"}
             </div>
             <div className="hidden md:block">
               <span className="text-foreground font-semibold block leading-tight">
                 {student.name}
               </span>
-              <span className="text-text-muted text-[11px] font-mono">
+              <span className="text-text-muted text-[13px] font-mono">
                 Roll {student.roll} · {student.classes?.name || ""}
               </span>
             </div>
@@ -140,7 +140,7 @@ export function PortalHeader({
             onClick={onLogout}
             variant="outline"
             size="default"
-            className="h-10 text-xs font-medium gap-1.5 text-text-secondary hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] hover:border-[var(--danger-border)]"
+            className="font-medium gap-1.5 text-text-secondary hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] hover:border-[var(--danger-border)]"
           >
             <LogOut className="size-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">Sign Out</span>

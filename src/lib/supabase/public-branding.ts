@@ -1,6 +1,18 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { sanitizeInstitutionalPhone } from "@/lib/utils";
+import {
+  DEFAULT_SITE_DISPLAY_FONT,
+  DEFAULT_SITE_FONT,
+  DEFAULT_SITE_THEME,
+  normalizeSiteDisplayFont,
+  normalizeSiteFont,
+  normalizeSiteTheme,
+  type SiteAppearanceConfig,
+  type SiteDisplayFontId,
+  type SiteFontId,
+  type SiteThemeId,
+} from "@/config/site-appearance";
 
 export interface PublicSchoolBranding {
   name: string | null;
@@ -15,6 +27,9 @@ export interface PublicSchoolBranding {
   school_code: string | null;
   current_academic_year: string | null;
   government_text: string | null;
+  site_theme: SiteThemeId;
+  site_font: SiteFontId;
+  site_display_font: SiteDisplayFontId;
 }
 
 const EMPTY_BRANDING: PublicSchoolBranding = {
@@ -30,12 +45,23 @@ const EMPTY_BRANDING: PublicSchoolBranding = {
   school_code: null,
   current_academic_year: null,
   government_text: null,
+  site_theme: DEFAULT_SITE_THEME,
+  site_font: DEFAULT_SITE_FONT,
+  site_display_font: DEFAULT_SITE_DISPLAY_FONT,
 };
 
 const BRANDING_COLS =
+  "name, logo_url, established_year, address, phone, email, website, admission_url, eiin, school_code, current_academic_year, government_text, site_theme, site_font, site_display_font";
+const BRANDING_COLS_WITH_ADMISSION =
   "name, logo_url, established_year, address, phone, email, website, admission_url, eiin, school_code, current_academic_year, government_text";
-const BRANDING_COLS_FALLBACK =
+const BRANDING_COLS_LEGACY =
   "name, logo_url, established_year, address, phone, email, website, eiin, school_code, current_academic_year, government_text";
+
+const BRANDING_COLUMN_TIERS = [
+  BRANDING_COLS,
+  BRANDING_COLS_WITH_ADMISSION,
+  BRANDING_COLS_LEGACY,
+] as const;
 
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 let cachedBranding: { data: PublicSchoolBranding; expiresAt: number } | null = null;
@@ -62,7 +88,28 @@ function mapBrandingRow(
     school_code: data.school_code ?? null,
     current_academic_year: data.current_academic_year ?? null,
     government_text: data.government_text ?? null,
+    site_theme: normalizeSiteTheme(data.site_theme),
+    site_font: normalizeSiteFont(data.site_font),
+    site_display_font: normalizeSiteDisplayFont(data.site_display_font),
   };
+}
+
+/**
+ * Queries `school_info` through progressively narrower column tiers so pre-migration
+ * databases still preserve `admission_url` even if appearance columns are pending.
+ */
+async function queryBrandingWithFallback(
+  runQuery: (
+    columns: string
+  ) => Promise<{ data: Partial<PublicSchoolBranding> | null; error: unknown }>
+): Promise<PublicSchoolBranding | null> {
+  for (const cols of BRANDING_COLUMN_TIERS) {
+    const res = await runQuery(cols);
+    if (!res.error) {
+      return mapBrandingRow(res.data);
+    }
+  }
+  return null;
 }
 
 /**
@@ -79,32 +126,21 @@ export async function getPublicSchoolBranding(options?: {
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
       const admin = createAdminClient();
-      const firstAttempt = await admin
-        .from("school_info")
-        .select(BRANDING_COLS)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      if (!firstAttempt.error && firstAttempt.data) {
-        const mapped = mapBrandingRow(firstAttempt.data as Partial<PublicSchoolBranding>);
-        cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
-        return mapped;
-      }
-
-      // Migration-safe fallback when admission_url column is not yet deployed
-      if (firstAttempt.error) {
-        const fallbackRes = await admin
+      const mapped = await queryBrandingWithFallback(async (cols) => {
+        const res = await admin
           .from("school_info")
-          .select(BRANDING_COLS_FALLBACK)
+          .select(cols)
           .order("created_at", { ascending: true })
           .limit(1)
           .maybeSingle();
-        if (fallbackRes.data) {
-          const mapped = mapBrandingRow(fallbackRes.data as Partial<PublicSchoolBranding>);
-          cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
-          return mapped;
-        }
+        return {
+          data: res.data as Partial<PublicSchoolBranding> | null,
+          error: res.error,
+        };
+      });
+      if (mapped) {
+        cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
+        return mapped;
       }
     }
   } catch (err) {
@@ -113,16 +149,38 @@ export async function getPublicSchoolBranding(options?: {
 
   try {
     const supabase = await createServerSupabaseClient();
-    const { data } = await supabase
-      .from("school_info")
-      .select(BRANDING_COLS_FALLBACK)
-      .limit(1)
-      .maybeSingle();
-
-    const mapped = mapBrandingRow(data as Partial<PublicSchoolBranding> | null);
-    cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
-    return mapped;
+    const mapped = await queryBrandingWithFallback(async (cols) => {
+      const res = await supabase
+        .from("school_info")
+        .select(cols)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      return {
+        data: res.data as Partial<PublicSchoolBranding> | null,
+        error: res.error,
+      };
+    });
+    if (mapped) {
+      cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
+      return mapped;
+    }
+    return cachedBranding?.data ?? EMPTY_BRANDING;
   } catch {
     return cachedBranding?.data ?? EMPTY_BRANDING;
   }
+}
+
+/**
+ * Returns the active global site theme and font configuration with zero-PII exposure.
+ */
+export async function getSiteAppearance(options?: {
+  bypassCache?: boolean;
+}): Promise<SiteAppearanceConfig> {
+  const branding = await getPublicSchoolBranding(options);
+  return {
+    site_theme: branding.site_theme,
+    site_font: branding.site_font,
+    site_display_font: branding.site_display_font,
+  };
 }

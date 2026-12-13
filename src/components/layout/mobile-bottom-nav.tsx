@@ -167,7 +167,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                 aria-label={item.fullTitle ?? item.label}
                 aria-current={item.active ? "page" : undefined}
                 className={cn(
-                  "relative flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] py-1 text-[11px] font-medium transition-colors select-none",
+                  "relative flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] py-1 text-[13px] font-medium transition-colors select-none",
                   item.active
                     ? "text-primary font-semibold"
                     : "text-text-secondary hover:text-foreground"
@@ -205,7 +205,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
           <button
             type="button"
             onClick={handleOpenMenu}
-            className="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] py-1 text-[11px] font-medium text-text-secondary hover:text-foreground transition-colors select-none cursor-pointer"
+            className="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] py-1 text-[13px] font-medium text-text-secondary hover:text-foreground transition-colors select-none cursor-pointer"
             aria-label="Open more navigation options"
           >
             <MoreHorizontal

@@ -1,8 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { m, useReducedMotion } from "framer-motion";
-import { DURATIONS, EASE_SOFT } from "./tokens";
 
 export interface FadeInViewProps {
   children: React.ReactNode;
@@ -14,31 +12,8 @@ export interface FadeInViewProps {
 }
 
 /**
- * Viewport-triggered GPU-composited fade and vertical settle reveal (opacity + translateY).
+ * Renders content immediately at rest without scroll-triggered opacity hiding.
  */
-export function FadeInView({
-  children,
-  className,
-  delay = 0,
-  duration = DURATIONS.panel,
-  yOffset = 8,
-  once = true,
-}: FadeInViewProps) {
-  const prefersReducedMotion = useReducedMotion();
-
-  return (
-    <m.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: yOffset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once, amount: "some" }}
-      transition={
-        prefersReducedMotion
-          ? { duration: 0 }
-          : { duration, delay, ease: EASE_SOFT }
-      }
-      className={className}
-    >
-      {children}
-    </m.div>
-  );
+export function FadeInView({ children, className }: FadeInViewProps) {
+  return <div className={className}>{children}</div>;
 }

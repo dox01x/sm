@@ -1441,7 +1441,7 @@ export default function MarksPage() {
             />
 
             {/* ── Selectors ── */}
-            <div className="bg-card rounded-lg border border-border shadow-xs p-4 sm:p-5">
+            <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-4 sm:p-5">
                 <MarksSelectors
                     classes={classes}
                     sections={sections}
@@ -1469,7 +1469,7 @@ export default function MarksPage() {
                 students.length > 0 &&
                 academicYear !== "all" &&
                 loadedMarksCount === 0 && (
-                    <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div className="rounded-lg bg-surface-sunken px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                         <div className="flex items-start sm:items-center gap-2.5 text-foreground">
                             <Info className="h-4 w-4 text-primary shrink-0 mt-0.5 sm:mt-0" />
                             <span>
@@ -1518,7 +1518,7 @@ export default function MarksPage() {
                 />
             ) : (
                 loaded && students.length > 0 && currentSubject && (
-                    <Card className="bg-card rounded-lg border border-border overflow-hidden">
+                    <Card className="bg-card border border-border overflow-hidden">
                         <MarksToolbar
                             subjectName={currentSubject.name}
                             examName={currentExam?.name || ""}
@@ -1541,7 +1541,7 @@ export default function MarksPage() {
                         {effectiveFullMarks <= 0 && (
                             <div
                                 role="alert"
-                                className="mx-4 sm:mx-5 mt-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300"
+                                className="mx-4 sm:mx-5 mt-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[var(--warning-text)]"
                             >
                                 <AlertCircle className="h-4 w-4 shrink-0" />
                                 <span>

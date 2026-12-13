@@ -345,7 +345,7 @@ function OverdueTuitionContent() {
                       ? `Remind First 200 of ${overdueList.length}`
                       : `Remind All (${overdueList.length})`}
                 </Button>
-                <span className="text-[10.5px] text-muted-foreground">
+                <span className="text-[13px] text-muted-foreground">
                   Bulk SMS · Gateway charges apply
                 </span>
               </div>
@@ -365,12 +365,12 @@ function OverdueTuitionContent() {
       />
 
       {/* Filters */}
-      <Card className="bg-card rounded-lg border border-border shadow-none">
+      <Card className="bg-card border border-border">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:w-48">
-            <Label htmlFor="overdue-filter-class" className="text-xs font-semibold text-muted-foreground px-0.5">Class</Label>
+            <Label htmlFor="overdue-filter-class" className="font-semibold text-muted-foreground px-0.5">Class</Label>
             <Select name="class_name" value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger id="overdue-filter-class" className="h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="overdue-filter-class" ><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Classes</SelectItem>
                 {classes.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
@@ -378,9 +378,9 @@ function OverdueTuitionContent() {
             </Select>
           </div>
           <div className="space-y-1.5 w-full md:w-48">
-            <Label htmlFor="overdue-filter-month" className="text-xs font-semibold text-muted-foreground px-0.5">Month</Label>
+            <Label htmlFor="overdue-filter-month" className="font-semibold text-muted-foreground px-0.5">Month</Label>
             <Select name="month" value={month} onValueChange={setMonth}>
-              <SelectTrigger id="overdue-filter-month" className="h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="overdue-filter-month" ><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Months (All-Time)</SelectItem>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
@@ -390,9 +390,9 @@ function OverdueTuitionContent() {
             </Select>
           </div>
           <div className="space-y-1.5 w-full md:w-32">
-            <Label htmlFor="overdue-filter-year" className="text-xs font-semibold text-muted-foreground px-0.5">Year</Label>
+            <Label htmlFor="overdue-filter-year" className="font-semibold text-muted-foreground px-0.5">Year</Label>
             <Select name="year" value={year} onValueChange={setYear}>
-              <SelectTrigger id="overdue-filter-year" className="h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="overdue-filter-year" ><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[currentYear - 1, currentYear, currentYear + 1].map(y => (
                   <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
@@ -416,7 +416,7 @@ function OverdueTuitionContent() {
       </Card>
 
       {/* List */}
-      <Card className="bg-card rounded-lg border border-border shadow-none overflow-hidden">
+      <Card className="bg-card border border-border overflow-hidden">
         <CardContent className="p-0">
           {loading ? (
             <>
@@ -451,7 +451,7 @@ function OverdueTuitionContent() {
             <div className="text-center py-14 px-4 text-muted-foreground space-y-3">
               <AlertTriangle size={40} strokeWidth={1.5} className="mx-auto text-destructive/70" />
               <div>
-                <p className="font-bold text-foreground">Could not load overdue dues</p>
+                <p className="font-semibold text-foreground">Could not load overdue dues</p>
                 <p className="text-xs text-muted-foreground mt-1">{loadError}</p>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={() => void loadOverdue()}>
@@ -476,31 +476,31 @@ function OverdueTuitionContent() {
                     <div key={sid || `overdue-card-${idx}`} className="p-4 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="font-bold text-sm text-foreground truncate">{item.student_info?.name || 'Unknown Student'}</p>
+                          <p className="font-semibold text-sm text-foreground truncate">{item.student_info?.name || 'Unknown Student'}</p>
                           <div className="flex items-center gap-2 mt-1 flex-wrap">
-                            <span className="text-[11px] font-semibold text-muted-foreground">Roll: {item.student_info?.roll || 'N/A'}</span>
-                            <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 shadow-none">
+                            <span className="text-[13px] font-semibold text-muted-foreground">Roll: {item.student_info?.roll || 'N/A'}</span>
+                            <Badge variant="outline" className="bg-surface-sunken text-muted-foreground border-border text-[13px] px-2 py-0.5">
                               {item.class_name}
                             </Badge>
                           </div>
                         </div>
-                        <Badge variant="outline" className={`shrink-0 uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]' : 'bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]'}`}>
+                        <Badge variant="outline" className={`shrink-0 px-2 py-0.5 text-[13px] ${item.days_overdue > 30 ? 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]' : 'bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]'}`}>
                           {item.days_overdue}d overdue
                         </Badge>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 rounded-md bg-muted/30 border border-border p-2.5">
+                      <div className="grid grid-cols-3 gap-2 rounded-md bg-surface-sunken p-2.5">
                         <div>
-                          <p className="text-[10px] uppercase font-semibold text-muted-foreground">Due</p>
-                          <p className="font-mono font-bold text-xs text-foreground tabular-nums mt-0.5">{formatTaka(item.amount_due)}</p>
+                          <p className="text-[13px] font-semibold text-muted-foreground">Due</p>
+                          <p className="font-mono font-semibold text-xs text-foreground tabular-nums mt-0.5">{formatTaka(item.amount_due)}</p>
                         </div>
                         <div>
-                          <p className="text-[10px] uppercase font-semibold text-muted-foreground">Paid</p>
-                          <p className="font-mono font-bold text-xs text-muted-foreground tabular-nums mt-0.5">{formatTaka(item.amount_paid)}</p>
+                          <p className="text-[13px] font-semibold text-muted-foreground">Paid</p>
+                          <p className="font-mono font-semibold text-xs text-muted-foreground tabular-nums mt-0.5">{formatTaka(item.amount_paid)}</p>
                         </div>
                         <div>
-                          <p className="text-[10px] uppercase font-semibold text-destructive">Outstanding</p>
-                          <p className="font-mono font-bold text-xs text-destructive tabular-nums mt-0.5">{formatTaka(item.outstanding)}</p>
+                          <p className="text-[13px] font-semibold text-destructive">Outstanding</p>
+                          <p className="font-mono font-semibold text-xs text-destructive tabular-nums mt-0.5">{formatTaka(item.outstanding)}</p>
                         </div>
                       </div>
 
@@ -519,7 +519,7 @@ function OverdueTuitionContent() {
                             });
                           }}
                           disabled={!sid || sendingReminders.includes(sid)}
-                          className="min-h-[44px] px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-xs gap-1.5"
+                          className="min-h-[44px] px-3 border-border bg-card hover:bg-surface-hover text-foreground shadow-none gap-1.5"
                         >
                           {sid && sendingReminders.includes(sid) ? (
                             <SpinnerGap size={14} strokeWidth={2} className="animate-spin text-muted-foreground" />
@@ -528,7 +528,7 @@ function OverdueTuitionContent() {
                           )}
                           Remind
                         </Button>
-                        <Button asChild size="sm" variant="default" className="min-h-[44px] px-3 shadow-none text-xs gap-1.5">
+                        <Button asChild size="sm" variant="default" className="min-h-[44px] px-3 shadow-none gap-1.5">
                           <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
                             Collect <ArrowSquareOut className="w-3.5 h-3.5" />
                           </Link>
@@ -543,7 +543,7 @@ function OverdueTuitionContent() {
               <div className="hidden md:block">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/30 border-border hover:bg-muted/30">
+                    <TableRow className="bg-surface-sunken border-border hover:bg-surface-hover">
                       <TableHead className="w-10 text-center">
                         <div className="flex items-center justify-center">
                           <Checkbox
@@ -556,12 +556,12 @@ function OverdueTuitionContent() {
                           />
                         </div>
                       </TableHead>
-                      <TableHead className="tracking-widest">Student</TableHead>
-                      <TableHead className="tracking-widest">Class</TableHead>
-                      <TableHead className="tracking-widest text-right">Due</TableHead>
-                      <TableHead className="tracking-widest text-right">Paid</TableHead>
-                      <TableHead className="tracking-widest text-right">Outstanding</TableHead>
-                      <TableHead className="tracking-widest text-right">Days</TableHead>
+                      <TableHead >Student</TableHead>
+                      <TableHead >Class</TableHead>
+                      <TableHead className="text-right">Due</TableHead>
+                      <TableHead className="text-right">Paid</TableHead>
+                      <TableHead className="text-right">Outstanding</TableHead>
+                      <TableHead className="text-right">Days</TableHead>
                       <TableHead className="w-48"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -581,17 +581,17 @@ function OverdueTuitionContent() {
                             </div>
                           </TableCell>
                           <TableCell>
-                            <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">{item.student_info?.name || 'Unknown Student'}</p>
-                            <p className="text-[10px] font-bold text-text-muted">Roll: {item.student_info?.roll || 'N/A'}</p>
+                            <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">{item.student_info?.name || 'Unknown Student'}</p>
+                            <p className="text-[13px] font-semibold text-text-muted">Roll: {item.student_info?.roll || 'N/A'}</p>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 shadow-none">{item.class_name}</Badge>
+                            <Badge variant="outline" className="bg-surface-sunken text-muted-foreground border-border text-[13px] px-2 py-0.5">{item.class_name}</Badge>
                           </TableCell>
-                          <TableCell className="text-right font-mono font-bold text-foreground text-sm tabular-nums">{formatTaka(item.amount_due)}</TableCell>
-                          <TableCell className="text-right font-mono font-bold text-muted-foreground text-sm tabular-nums">{formatTaka(item.amount_paid)}</TableCell>
+                          <TableCell className="text-right font-mono font-semibold text-foreground text-sm tabular-nums">{formatTaka(item.amount_due)}</TableCell>
+                          <TableCell className="text-right font-mono font-semibold text-muted-foreground text-sm tabular-nums">{formatTaka(item.amount_paid)}</TableCell>
                           <TableCell className="text-right font-mono font-semibold text-destructive text-sm tabular-nums">{formatTaka(item.outstanding)}</TableCell>
                           <TableCell className="text-right">
-                            <Badge variant="outline" className={`uppercase tracking-widest font-bold shadow-none px-2 py-0.5 text-[10px] ${item.days_overdue > 30 ? 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]' : 'bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]'}`}>
+                            <Badge variant="outline" className={`px-2 py-0.5 text-[13px] ${item.days_overdue > 30 ? 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]' : 'bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]'}`}>
                               {item.days_overdue}d
                             </Badge>
                           </TableCell>
@@ -611,7 +611,7 @@ function OverdueTuitionContent() {
                                   });
                                 }}
                                 disabled={!sid || sendingReminders.includes(sid)}
-                                className="h-8 px-3 rounded-lg border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5"
+                                className="h-8 px-3 rounded-lg border-border bg-card hover:bg-surface-hover text-foreground shadow-none text-[13px] gap-1.5"
                               >
                                 {sid && sendingReminders.includes(sid) ? (
                                   <SpinnerGap size={12} strokeWidth={2} className="animate-spin text-muted-foreground" />
@@ -620,7 +620,7 @@ function OverdueTuitionContent() {
                                 )}
                                 Remind
                               </Button>
-                              <Button asChild size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-muted text-foreground shadow-none text-[10px] gap-1.5">
+                              <Button asChild size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-surface-hover text-foreground shadow-none text-[13px] gap-1.5">
                                 <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
                                   Collect <ArrowSquareOut className="w-3 h-3" />
                                 </Link>

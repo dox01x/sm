@@ -130,16 +130,16 @@ const MarksTableRow = React.memo(function MarksTableRow({
 
     return (
         <tr
-            className={`group border-b border-border/60 transition-colors ${isEven ? "bg-card" : "bg-muted/15"
+            className={`group border-b border-border transition-colors ${isEven ? "bg-card" : "bg-surface-sunken"
                 } hover:bg-[var(--surface-hover)]`}
         >
             {/* Roll */}
-            <td className="sticky left-0 z-10 bg-card group-hover:bg-[var(--surface-hover)] px-2.5 sm:px-3 py-2 font-mono text-xs text-muted-foreground group-hover:text-primary transition-colors w-14 sm:w-16 text-center border-r border-border/60 tabular-nums">
+            <td className="sticky left-0 z-10 bg-card group-hover:bg-[var(--surface-hover)] px-2.5 sm:px-3 py-2 font-mono text-xs text-muted-foreground group-hover:text-primary transition-colors w-14 sm:w-16 text-center border-r border-border tabular-nums">
                 {student.roll}
             </td>
 
             {/* Name (un-stuck below 640px so 375px viewports have generous room for numeric mark inputs) */}
-            <td className="sm:sticky sm:left-[64px] sm:z-10 bg-card group-hover:bg-[var(--surface-hover)] px-3 py-2 text-[13px] font-medium text-foreground group-hover:text-primary transition-colors whitespace-nowrap border-r border-border/60 max-w-[140px] sm:max-w-[160px] truncate">
+            <td className="sm:sticky sm:left-[64px] sm:z-10 bg-card group-hover:bg-[var(--surface-hover)] px-3 py-2 text-[13px] font-medium text-foreground group-hover:text-primary transition-colors whitespace-nowrap border-r border-border max-w-[140px] sm:max-w-[160px] truncate">
                 {student.name}
             </td>
 
@@ -286,7 +286,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
         <div className="rounded-xl border border-border bg-card p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="inline-flex h-7 min-w-[34px] px-1.5 items-center justify-center rounded-md bg-muted font-mono text-xs font-semibold text-muted-foreground shrink-0 tabular-nums">
+                    <span className="inline-flex h-7 min-w-[34px] px-1.5 items-center justify-center rounded-md bg-surface-sunken font-mono text-xs font-semibold text-muted-foreground shrink-0 tabular-nums">
                         {student.roll}
                     </span>
                     <p className="text-sm font-semibold text-foreground truncate">
@@ -299,7 +299,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                             ? "bg-danger-soft text-danger-text"
                             : detailedTotal > 0
                               ? "bg-[var(--primary-tint)] text-primary"
-                              : "bg-muted text-muted-foreground"
+                              : "bg-surface-sunken text-muted-foreground"
                     }`}
                 >
                     {detailedTotal > 0 ? `${detailedTotal} / ${effectiveFullMarks}` : "—"}
@@ -308,7 +308,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
 
             {!useDetailed ? (
                 <div className="space-y-1">
-                    <span className="block text-[11px] font-medium text-text-muted">
+                    <span className="block text-[13px] font-medium text-text-muted">
                         Marks (Max {effectiveFullMarks})
                     </span>
                     <MarkInputCell
@@ -326,7 +326,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                 <div className="grid grid-cols-3 gap-2">
                     {showTheory && (
                         <div className="space-y-1">
-                            <span className="block text-[11px] font-medium text-text-muted text-center">
+                            <span className="block text-[13px] font-medium text-text-muted text-center">
                                 Theory ({maxTheory})
                             </span>
                             <MarkInputCell
@@ -343,7 +343,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                     )}
                     {showMcq && (
                         <div className="space-y-1">
-                            <span className="block text-[11px] font-medium text-text-muted text-center">
+                            <span className="block text-[13px] font-medium text-text-muted text-center">
                                 MCQ ({maxMcq})
                             </span>
                             <MarkInputCell
@@ -360,7 +360,7 @@ const MarksMobileCard = React.memo(function MarksMobileCard({
                     )}
                     {showPractical && (
                         <div className="space-y-1">
-                            <span className="block text-[11px] font-medium text-text-muted text-center">
+                            <span className="block text-[13px] font-medium text-text-muted text-center">
                                 Prac ({maxPractical})
                             </span>
                             <MarkInputCell
@@ -444,48 +444,48 @@ const MarksTable = React.memo(function MarksTable({
         <div className="overflow-x-auto relative">
             <table className="w-full text-sm border-collapse">
                 {/* ── Sticky Header ── */}
-                <thead className="sticky top-0 z-20 bg-muted border-b border-border">
+                <thead className="sticky top-0 z-20 bg-surface-sunken/95 border-b border-border">
                     <tr>
-                        <th className="sticky left-0 z-30 bg-muted text-center px-2.5 sm:px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-14 sm:w-16 border-r border-border">
+                        <th className="sticky left-0 z-30 bg-surface-sunken text-center px-2.5 sm:px-3 py-2.5 font-medium text-[13px] text-muted-foreground w-14 sm:w-16 border-r border-border">
                             Roll
                         </th>
-                        <th className="sm:sticky sm:left-[64px] sm:z-30 bg-muted text-left px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider whitespace-nowrap border-r border-border">
+                        <th className="sm:sticky sm:left-[64px] sm:z-30 bg-surface-sunken text-left px-3 py-2.5 font-medium text-[13px] text-muted-foreground whitespace-nowrap border-r border-border">
                             Name
                         </th>
                         {!useDetailed && (
-                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-28">
+                            <th className="text-center px-3 py-2.5 font-medium text-[13px] text-muted-foreground w-28">
                                 Marks{" "}
-                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                <span className="ml-1 text-[13px] font-mono text-muted-foreground font-normal">
                                     ({effectiveFullMarks})
                                 </span>
                             </th>
                         )}
                         {showTheory && (
-                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-24">
+                            <th className="text-center px-3 py-2.5 font-medium text-[13px] text-muted-foreground w-24">
                                 Theory{" "}
-                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                <span className="ml-1 text-[13px] font-mono text-muted-foreground font-normal">
                                     ({maxTheory})
                                 </span>
                             </th>
                         )}
                         {showMcq && (
-                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-24">
+                            <th className="text-center px-3 py-2.5 font-medium text-[13px] text-muted-foreground w-24">
                                 MCQ{" "}
-                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                <span className="ml-1 text-[13px] font-mono text-muted-foreground font-normal">
                                     ({maxMcq})
                                 </span>
                             </th>
                         )}
                         {showPractical && (
-                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-24">
+                            <th className="text-center px-3 py-2.5 font-medium text-[13px] text-muted-foreground w-24">
                                 Practical{" "}
-                                <span className="ml-1 text-[10px] font-mono text-muted-foreground font-normal">
+                                <span className="ml-1 text-[13px] font-mono text-muted-foreground font-normal">
                                     ({maxPractical})
                                 </span>
                             </th>
                         )}
                         {useDetailed && (
-                            <th className="text-center px-3 py-2.5 font-semibold text-[11px] text-muted-foreground uppercase tracking-wider w-20">
+                            <th className="text-center px-3 py-2.5 font-medium text-[13px] text-muted-foreground w-20">
                                 Total
                             </th>
                         )}

@@ -163,7 +163,7 @@ export function StaffProfileSheet({
                     ) : (
                         <>
                             {/* Header Card */}
-                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 sm:p-5">
+                            <div className="rounded-xl bg-surface-sunken/70 p-4 sm:p-5">
                                 <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
                                     <div className="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
                                         <div className="size-12 sm:size-14 rounded-xl flex items-center justify-center text-lg sm:text-xl font-semibold bg-[var(--primary-tint)] text-primary border border-primary/20 shrink-0">
@@ -215,25 +215,25 @@ export function StaffProfileSheet({
                                         <CardHeader><CardTitle className="text-sm">Contact Information</CardTitle></CardHeader>
                                         <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Phone</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Phone</p>
                                                 <p className="font-medium text-foreground tabular-nums break-words">{staff.phone || "—"}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Email</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Email</p>
                                                 <p className="font-medium text-foreground break-all">{staff.email || "—"}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Designation</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Designation</p>
                                                 <p className="font-medium text-foreground break-words">{staff.designation || "—"}</p>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1">Joined</p>
+                                                <p className="text-text-muted text-[13px] font-medium mb-1">Joined</p>
                                                 <p className="font-medium text-foreground tabular-nums">
                                                     {staff.created_at ? formatDhakaDate(staff.created_at) : "—"}
                                                 </p>
                                             </div>
                                             <div className="sm:col-span-2 pt-3 border-t border-border min-w-0">
-                                                <p className="text-text-muted text-[11px] font-medium uppercase tracking-wider mb-1 flex items-center gap-1">
+                                                <p className="text-text-muted text-[13px] font-medium mb-1 flex items-center gap-1">
                                                     <MapPin size={12} className="text-primary" /> Full Address
                                                 </p>
                                                 <p className="font-medium text-foreground leading-relaxed break-words">{staff.address || "No address provided"}</p>
@@ -248,25 +248,25 @@ export function StaffProfileSheet({
                                             <div className="flex items-center justify-between gap-2 flex-wrap">
                                                 <CardTitle className="text-sm">Current Salary Structure</CardTitle>
                                                 {salaryConfig && (
-                                                    <Badge variant="success" dot className="text-[11px]">Active</Badge>
+                                                    <Badge variant="success" dot className="text-[13px]">Active</Badge>
                                                 )}
                                             </div>
                                         </CardHeader>
                                         <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Basic Salary</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Basic Salary</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-foreground tabular-nums">{formatTaka(salaryNumbers.basic)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Estimated Net</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Estimated Net</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-primary tabular-nums">{formatTaka(salaryNumbers.net)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Allowances</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Allowances</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-[var(--success-text)] tabular-nums">{formatTaka(salaryNumbers.allowances)}</p>
                                             </div>
-                                            <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 min-w-0">
-                                                <p className="text-xs font-medium uppercase tracking-wider text-text-muted mb-1">Deductions</p>
+                                            <div className="rounded-xl bg-surface-sunken/70 p-4 min-w-0">
+                                                <p className="text-xs font-medium text-text-muted mb-1">Deductions</p>
                                                 <p className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] tabular-nums">{formatTaka(salaryNumbers.deductions)}</p>
                                             </div>
                                         </CardContent>
@@ -290,7 +290,7 @@ export function StaffProfileSheet({
                                                         <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap w-full sm:w-auto">
                                                             <div className="text-left sm:text-right flex flex-col gap-0.5">
                                                                 <p className="font-semibold text-foreground tabular-nums">{formatTaka(s.net_salary || 0)}</p>
-                                                                <p className="text-[11px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
+                                                                <p className="text-[13px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
                                                             </div>
                                                             <Button
                                                                 type="button"

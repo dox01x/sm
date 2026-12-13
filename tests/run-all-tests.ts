@@ -41,6 +41,8 @@ async function runAll() {
     { name: "Live Audit (2026-12) Regression Suite", path: "./unit/live-audit-2026-12.test.ts" },
     { name: "Production Readiness Audit Regression Suite (M5)", path: "./unit/production-readiness-audit.test.ts" },
     { name: "Paper Recheck Accounting & Policy Unit Tests", path: "./unit/paper-recheck.test.ts" },
+    { name: "Site Appearance (Themes, Fonts & Super Admin RBAC) Unit Tests", path: "./unit/site-appearance.test.ts" },
+    { name: "Site-Wide Heading & Card Surface Hierarchy Unit Tests", path: "./unit/site-hierarchy.test.ts" },
   ];
 
   for (const suite of testSuites) {

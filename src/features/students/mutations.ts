@@ -15,11 +15,29 @@ type StudentUpdate = Database["public"]["Tables"]["students"]["Update"];
 
 /** Generates a unique student ID using crypto-safe randomness. */
 function generateStudentId(): string {
-  const uuid = globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+  const uuid = globalThis.crypto
+    .randomUUID()
+    .replace(/-/g, "")
+    .slice(0, 8)
+    .toUpperCase();
   return `STU-${uuid}`;
 }
 
-function toInsertPayload(input: SaveStudentInput): StudentInsert {
+function isMissingColumnError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  const msg =
+    "message" in err ? String((err as { message?: unknown }).message ?? "") : "";
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    /column .* does not exist/i.test(msg) ||
+    /could not find the .* column/i.test(msg) ||
+    /schema cache/i.test(msg)
+  );
+}
+
+function toCoreInsertPayload(input: SaveStudentInput): StudentInsert {
   return {
     class_id: input.class_id,
     section_id: input.section_id,
@@ -35,6 +53,7 @@ function toInsertPayload(input: SaveStudentInput): StudentInsert {
     address: input.address || "",
     blood_group: input.blood_group || "",
     group_name: input.group_name,
+    ...(input.photo_url !== undefined ? { photo_url: input.photo_url || null } : {}),
     residence_type: input.residence_type || "non_residential",
     uses_transport: input.uses_transport ?? false,
     transport_route: input.transport_route || "",
@@ -44,19 +63,152 @@ function toInsertPayload(input: SaveStudentInput): StudentInsert {
   };
 }
 
+function toExtendedInsertFields(input: SaveStudentInput): Partial<StudentInsert> {
+  return {
+    student_name_bangla: input.student_name_bangla || null,
+    birth_certificate_no: input.birth_certificate_no || null,
+    religion: input.religion || null,
+    nationality: input.nationality || "Bangladeshi",
+    father_nid: input.father_nid || null,
+    mother_nid: input.mother_nid || null,
+    permanent_address: input.permanent_address || null,
+    academic_year: input.academic_year || null,
+    programme: input.programme || null,
+    shift: input.shift || null,
+    admission_date: input.admission_date || null,
+    previous_institution: input.previous_institution || null,
+    secondary_guardian_name: input.secondary_guardian_name || null,
+    secondary_guardian_relation: input.secondary_guardian_relation || null,
+    secondary_guardian_phone: input.secondary_guardian_phone || null,
+    quotas: input.quotas ?? [],
+    other_quota_name: input.quotas?.includes("Other")
+      ? input.other_quota_name || null
+      : null,
+    birth_certificate_path: input.birth_certificate_path || null,
+    other_document_path: input.other_document_path || null,
+    notes: input.notes || null,
+  };
+}
+
+function toCoreUpdatePayload(input: Partial<SaveStudentInput>): StudentUpdate {
+  const dbPayload: StudentUpdate = {};
+  if (input.class_id !== undefined) dbPayload.class_id = input.class_id;
+  if (input.section_id !== undefined) dbPayload.section_id = input.section_id;
+  if (input.roll !== undefined) dbPayload.roll = input.roll;
+  if (input.name !== undefined) dbPayload.name = input.name;
+  if (input.student_id !== undefined) dbPayload.student_id = input.student_id || null;
+  if (input.gender !== undefined) dbPayload.gender = input.gender || "";
+  if (input.father_name !== undefined) dbPayload.father_name = input.father_name || "";
+  if (input.mother_name !== undefined) dbPayload.mother_name = input.mother_name || "";
+  if (input.date_of_birth !== undefined) dbPayload.date_of_birth = input.date_of_birth || "";
+  if (input.phone !== undefined) dbPayload.phone = input.phone?.trim() || "";
+  if (input.guardian_email !== undefined) {
+    dbPayload.guardian_email = input.guardian_email?.trim().toLowerCase() || null;
+  }
+  if (input.address !== undefined) dbPayload.address = input.address || "";
+  if (input.blood_group !== undefined) dbPayload.blood_group = input.blood_group || "";
+  if (input.group_name !== undefined) dbPayload.group_name = input.group_name;
+  if (input.photo_url !== undefined) dbPayload.photo_url = input.photo_url || null;
+  if (input.residence_type !== undefined) {
+    dbPayload.residence_type = input.residence_type || "non_residential";
+  }
+  if (input.uses_transport !== undefined) dbPayload.uses_transport = input.uses_transport;
+  if (input.transport_route !== undefined) dbPayload.transport_route = input.transport_route || "";
+  if (input.pickup_point !== undefined) dbPayload.pickup_point = input.pickup_point || "";
+  if (input.vehicle_no !== undefined) dbPayload.vehicle_no = input.vehicle_no || "";
+  if (input.dormitory_info !== undefined) dbPayload.dormitory_info = input.dormitory_info || "";
+  return dbPayload;
+}
+
+function toExtendedUpdateFields(input: Partial<SaveStudentInput>): Partial<StudentUpdate> {
+  const ext: Partial<StudentUpdate> = {};
+  if (input.student_name_bangla !== undefined) {
+    ext.student_name_bangla = input.student_name_bangla || null;
+  }
+  if (input.birth_certificate_no !== undefined) {
+    ext.birth_certificate_no = input.birth_certificate_no || null;
+  }
+  if (input.religion !== undefined) ext.religion = input.religion || null;
+  if (input.nationality !== undefined) {
+    ext.nationality = input.nationality || "Bangladeshi";
+  }
+  if (input.father_nid !== undefined) ext.father_nid = input.father_nid || null;
+  if (input.mother_nid !== undefined) ext.mother_nid = input.mother_nid || null;
+  if (input.permanent_address !== undefined) {
+    ext.permanent_address = input.permanent_address || null;
+  }
+  if (input.academic_year !== undefined) {
+    ext.academic_year = input.academic_year || null;
+  }
+  if (input.programme !== undefined) ext.programme = input.programme || null;
+  if (input.shift !== undefined) ext.shift = input.shift || null;
+  if (input.admission_date !== undefined) {
+    ext.admission_date = input.admission_date || null;
+  }
+  if (input.previous_institution !== undefined) {
+    ext.previous_institution = input.previous_institution || null;
+  }
+  if (input.secondary_guardian_name !== undefined) {
+    ext.secondary_guardian_name = input.secondary_guardian_name || null;
+  }
+  if (input.secondary_guardian_relation !== undefined) {
+    ext.secondary_guardian_relation = input.secondary_guardian_relation || null;
+  }
+  if (input.secondary_guardian_phone !== undefined) {
+    ext.secondary_guardian_phone = input.secondary_guardian_phone || null;
+  }
+  if (input.quotas !== undefined) {
+    ext.quotas = input.quotas;
+    ext.other_quota_name = input.quotas.includes("Other")
+      ? input.other_quota_name || null
+      : null;
+  } else if (input.other_quota_name !== undefined) {
+    ext.other_quota_name = input.other_quota_name || null;
+  }
+  if (input.birth_certificate_path !== undefined) {
+    ext.birth_certificate_path = input.birth_certificate_path || null;
+  }
+  if (input.other_document_path !== undefined) {
+    ext.other_document_path = input.other_document_path || null;
+  }
+  if (input.notes !== undefined) ext.notes = input.notes || null;
+  return ext;
+}
+
 export async function createStudent(input: SaveStudentInput): Promise<StudentRow> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
+  const corePayload = toCoreInsertPayload(input);
+  const fullPayload: StudentInsert = {
+    ...corePayload,
+    ...toExtendedInsertFields(input),
+  };
+
+  let { data, error } = await supabase
     .from("students")
-    .insert(toInsertPayload(input))
+    .insert(fullPayload)
     .select()
     .single();
 
+  if (error && isMissingColumnError(error)) {
+    console.warn(
+      "[Students] Extended admission columns not yet present; falling back to core student insert."
+    );
+    const retry = await supabase
+      .from("students")
+      .insert(corePayload)
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error) throw error;
-  return data;
+  return data!;
 }
 
-export async function quickAddStudent(input: QuickAddStudentInput): Promise<StudentRow> {
+export async function quickAddStudent(
+  input: QuickAddStudentInput
+): Promise<StudentRow> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("students")
@@ -87,32 +239,17 @@ export async function quickAddStudent(input: QuickAddStudentInput): Promise<Stud
   return data;
 }
 
-export async function updateStudent(id: string, input: Partial<SaveStudentInput>): Promise<StudentRow> {
+export async function updateStudent(
+  id: string,
+  input: Partial<SaveStudentInput>
+): Promise<StudentRow> {
   const supabase = await createServerSupabaseClient();
 
-  const dbPayload: StudentUpdate = {};
-  if (input.class_id !== undefined) dbPayload.class_id = input.class_id;
-  if (input.section_id !== undefined) dbPayload.section_id = input.section_id;
-  if (input.roll !== undefined) dbPayload.roll = input.roll;
-  if (input.name !== undefined) dbPayload.name = input.name;
-  if (input.student_id !== undefined) dbPayload.student_id = input.student_id || null;
-  if (input.gender !== undefined) dbPayload.gender = input.gender || "";
-  if (input.father_name !== undefined) dbPayload.father_name = input.father_name || "";
-  if (input.mother_name !== undefined) dbPayload.mother_name = input.mother_name || "";
-  if (input.date_of_birth !== undefined) dbPayload.date_of_birth = input.date_of_birth || "";
-  if (input.phone !== undefined) dbPayload.phone = input.phone?.trim() || "";
-  if (input.guardian_email !== undefined) {
-    dbPayload.guardian_email = input.guardian_email?.trim().toLowerCase() || null;
-  }
-  if (input.address !== undefined) dbPayload.address = input.address || "";
-  if (input.blood_group !== undefined) dbPayload.blood_group = input.blood_group || "";
-  if (input.group_name !== undefined) dbPayload.group_name = input.group_name;
-  if (input.residence_type !== undefined) dbPayload.residence_type = input.residence_type || "non_residential";
-  if (input.uses_transport !== undefined) dbPayload.uses_transport = input.uses_transport;
-  if (input.transport_route !== undefined) dbPayload.transport_route = input.transport_route || "";
-  if (input.pickup_point !== undefined) dbPayload.pickup_point = input.pickup_point || "";
-  if (input.vehicle_no !== undefined) dbPayload.vehicle_no = input.vehicle_no || "";
-  if (input.dormitory_info !== undefined) dbPayload.dormitory_info = input.dormitory_info || "";
+  const corePayload = toCoreUpdatePayload(input);
+  const fullPayload: StudentUpdate = {
+    ...corePayload,
+    ...toExtendedUpdateFields(input),
+  };
 
   let previousPhone: string | null | undefined;
   let previousEmail: string | null | undefined;
@@ -123,21 +260,37 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
       .eq("id", id)
       .maybeSingle();
     previousPhone = existingContactRow?.phone ?? "";
-    previousEmail = (existingContactRow?.guardian_email ?? "").trim().toLowerCase();
+    previousEmail = (existingContactRow?.guardian_email ?? "")
+      .trim()
+      .toLowerCase();
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("students")
-    .update(dbPayload)
+    .update(fullPayload)
     .eq("id", id)
     .select()
     .single();
+
+  if (error && isMissingColumnError(error)) {
+    console.warn(
+      "[Students] Extended admission columns not yet present; falling back to core student update."
+    );
+    const retry = await supabase
+      .from("students")
+      .update(corePayload)
+      .eq("id", id)
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) throw error;
 
   // Revoke existing portal sessions if normalized guardian phone or email changed (migration-safe).
   const prevNormPhone = normalizePhoneNumber(previousPhone || "");
-  const nextNormPhone = normalizePhoneNumber(dbPayload.phone || "");
+  const nextNormPhone = normalizePhoneNumber(corePayload.phone || "");
   const phoneChanged =
     input.phone !== undefined &&
     previousPhone !== undefined &&
@@ -145,7 +298,7 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
   const emailChanged =
     input.guardian_email !== undefined &&
     previousEmail !== undefined &&
-    previousEmail !== (dbPayload.guardian_email || "");
+    previousEmail !== (corePayload.guardian_email || "");
 
   if (phoneChanged || emailChanged) {
     try {
@@ -190,7 +343,7 @@ export async function updateStudent(id: string, input: Partial<SaveStudentInput>
     }
   }
 
-  return data;
+  return data!;
 }
 
 export async function deleteStudent(id: string): Promise<boolean> {
@@ -204,7 +357,9 @@ export async function deleteStudent(id: string): Promise<boolean> {
  * Moves a student to another class/section with a new roll.
  * Throws a descriptive error when the target roll is already taken.
  */
-export async function transferStudent(input: TransferStudentInput): Promise<StudentRow> {
+export async function transferStudent(
+  input: TransferStudentInput
+): Promise<StudentRow> {
   const supabase = await createServerSupabaseClient();
   const roll = input.new_roll;
 
@@ -240,7 +395,7 @@ export async function transferStudent(input: TransferStudentInput): Promise<Stud
 export async function bulkCreateStudents(
   classId: string,
   sectionId: string,
-  rows: ImportedRow[],
+  rows: ImportedRow[]
 ): Promise<number> {
   const supabase = await createServerSupabaseClient();
   const payload: StudentInsert[] = rows.map((r) => ({
@@ -277,7 +432,8 @@ export async function importSheetStudents(input: {
   persistConfig: boolean;
 }): Promise<number> {
   const supabase = await createServerSupabaseClient();
-  const { classId, sectionId, sheetId, sheetRange, rows, persistConfig } = input;
+  const { classId, sectionId, sheetId, sheetRange, rows, persistConfig } =
+    input;
 
   if (rows.length > 0) {
     // Preserve existing groups for rolls that already exist in this section.
@@ -289,9 +445,12 @@ export async function importSheetStudents(input: {
 
     if (existingErr) throw new Error("Failed to load existing student groups");
 
-    const normRollKey = (r: string) => String(r || "").trim().replace(/^0+/, "") || "0";
+    const normRollKey = (r: string) =>
+      String(r || "")
+        .trim()
+        .replace(/^0+/, "") || "0";
     const existingGroups = new Map(
-      (existingStudents ?? []).map((s) => [normRollKey(s.roll), s.group_name]),
+      (existingStudents ?? []).map((s) => [normRollKey(s.roll), s.group_name])
     );
 
     // Deduplicate sheet rows by roll and omit optional profile/guardian columns so
@@ -305,7 +464,8 @@ export async function importSheetStudents(input: {
         section_id: sectionId,
         roll: cleanRoll,
         name: r.name,
-        group_name: r.group_name ?? existingGroups.get(normRollKey(cleanRoll)) ?? null,
+        group_name:
+          r.group_name ?? existingGroups.get(normRollKey(cleanRoll)) ?? null,
       });
     }
     const toUpsert = Array.from(dedupedByRoll.values());
@@ -346,13 +506,15 @@ export async function importSheetStudents(input: {
         throw new Error("Failed to update sheet configuration");
       }
     } else {
-      const { error: cfgInsertErr } = await supabase.from("sheet_configs").insert({
-        type: "students",
-        class_id: classId,
-        section_id: sectionId,
-        sheet_id: sheetId,
-        sheet_range: sheetRange,
-      });
+      const { error: cfgInsertErr } = await supabase
+        .from("sheet_configs")
+        .insert({
+          type: "students",
+          class_id: classId,
+          section_id: sectionId,
+          sheet_id: sheetId,
+          sheet_range: sheetRange,
+        });
 
       if (cfgInsertErr) {
         throw new Error("Failed to save sheet configuration");

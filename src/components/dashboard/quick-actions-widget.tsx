@@ -28,21 +28,21 @@ interface ActionItem {
 const ALL_ACTIONS: ActionItem[] = [
   {
     id: "action-take-attendance",
-    label: "Take Attendance",
+    label: "Take attendance",
     href: "/attendance?tab=manual",
     roles: ["super_admin", "admin", "class_teacher"],
     Icon: CalendarCheck,
   },
   {
     id: "action-collect-fee",
-    label: "Collect Fee",
+    label: "Collect fee",
     href: "/finance/tuition/collect",
     roles: ["super_admin", "admin"],
     Icon: Receipt,
   },
   {
     id: "action-results-marksheets",
-    label: "Results & Marksheets",
+    label: "Results & marksheets",
     href: "/results",
     roles: ["super_admin", "admin", "exam_controller"],
     Icon: BarChart2,
@@ -56,56 +56,56 @@ const ALL_ACTIONS: ActionItem[] = [
   },
   {
     id: "action-publish-results",
-    label: "Publish Results",
+    label: "Publish results",
     href: "/results/publish",
     roles: ["exam_controller"],
     Icon: Send,
   },
   {
     id: "action-enter-marks",
-    label: "Enter Marks",
+    label: "Enter marks",
     href: "/marks",
     roles: ["super_admin", "admin", "exam_controller", "class_teacher"],
     Icon: PenLine,
   },
   {
     id: "action-attendance-report",
-    label: "Attendance Report",
+    label: "Attendance report",
     href: "/attendance?tab=report",
     roles: ["class_teacher"],
     Icon: BarChart2,
   },
   {
     id: "action-exam-schedule",
-    label: "Exam Schedule",
+    label: "Exam schedule",
     href: "/administration/exam-schedule",
     roles: ["exam_controller"],
     Icon: CalendarPlus,
   },
   {
     id: "action-daily-closing",
-    label: "Daily Closing",
+    label: "Daily cash closing",
     href: "/finance/daily-closing",
     roles: ["accountant"],
     Icon: Sun,
   },
   {
     id: "action-payments-ledger",
-    label: "Payments Ledger",
+    label: "Payment receipts",
     href: "/finance/payments",
     roles: ["accountant"],
     Icon: Banknote,
   },
   {
     id: "action-overdue-dues",
-    label: "Overdue Dues",
+    label: "Overdue dues",
     href: "/finance/tuition/overdue",
     roles: ["accountant"],
     Icon: AlertTriangle,
   },
   {
     id: "action-income-expense",
-    label: "Income & Expense",
+    label: "Income & expense",
     href: "/finance/ledger",
     roles: ["accountant"],
     Icon: BookOpenCheck,
@@ -152,7 +152,7 @@ export function QuickActionsWidget({
 
   return (
     <nav
-      aria-label="Quick Actions"
+      aria-label="Quick actions"
       className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible"
     >
       {visibleActions.map((action) => {
@@ -161,10 +161,10 @@ export function QuickActionsWidget({
           <Link
             key={action.id}
             href={action.href}
-            className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3.5 min-h-[40px] sm:min-h-[36px] text-[13px] font-medium text-foreground shadow-2xs hover:border-border-strong hover:bg-surface-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <Icon
-              className="size-3.5 shrink-0 text-text-muted group-hover:text-primary transition-colors"
+              className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
               strokeWidth={1.75}
               aria-hidden="true"
             />

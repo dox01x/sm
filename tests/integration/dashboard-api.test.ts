@@ -4,6 +4,7 @@ import {
   getStaffMetrics,
   getAttendanceMetrics,
   getFinanceMetrics,
+  getAttentionAlerts,
   calculateDateRangeBounds,
   type DashboardFilters,
   type UserRoleContext,
@@ -198,7 +199,48 @@ async function runDashboardIntegrationTests() {
   assert.strictEqual(emptyAttendanceMetrics.today.absent, 0, "Absent must be 0");
   assert.strictEqual(emptyAttendanceMetrics.today.rate, 0, "Rate must be 0%");
   assert.strictEqual(emptyAttendanceMetrics.today.dateLabel, "Today");
+  assert.strictEqual(
+    emptyAttendanceMetrics.classAttendanceScope,
+    "today",
+    "Unmarked single-day today range must keep 'today' scope rather than falling back to 'period'"
+  );
   console.log("✔ Unrecorded today attendance handling verified (100% zero fake data).");
+
+  // 8b. Test Friday weekly holiday detection, prev_month period scope, and alert guards
+  const fridayBounds = calculateDateRangeBounds("today", undefined, undefined, new Date("2026-08-21T12:00:00Z"));
+  const fridayAtt = await getAttendanceMetrics(mockSupabaseEmptyAtt, fridayBounds, { range: "today" }, adminRoleContext);
+  assert.strictEqual(fridayAtt.isWeeklyHoliday, true, "Friday must be flagged as weekly holiday");
+  const fridayAlerts = await getAttentionAlerts(mockSupabaseEmptyAtt, null, fridayAtt, null as never, adminRoleContext);
+  assert.strictEqual(
+    fridayAlerts.some((a) => a.id === "alert-missing-att-today"),
+    false,
+    "Weekly holiday must not emit missing attendance alert"
+  );
+
+  const yestBounds = calculateDateRangeBounds("yesterday", undefined, undefined, new Date("2026-08-20T12:00:00Z"));
+  const yestUnmarkedAtt = await getAttendanceMetrics(mockSupabaseEmptyAtt, yestBounds, { range: "yesterday" }, adminRoleContext);
+  const yestAlerts = await getAttentionAlerts(mockSupabaseEmptyAtt, null, yestUnmarkedAtt, null as never, adminRoleContext);
+  assert.strictEqual(
+    yestAlerts.some((a) => a.id === "alert-missing-att-today"),
+    false,
+    "Viewing yesterday must not emit 'Today's attendance has not been submitted'"
+  );
+
+  const nonFridayAlerts = await getAttentionAlerts(mockSupabaseEmptyAtt, null, emptyAttendanceMetrics, null as never, adminRoleContext);
+  assert.strictEqual(
+    nonFridayAlerts.some((a) => a.id === "alert-missing-att-today"),
+    true,
+    "Non-Friday Today with 0 attendance must emit missing attendance alert"
+  );
+
+  const prevMonthBounds = calculateDateRangeBounds("prev_month", undefined, undefined, new Date("2026-09-05T12:00:00Z"));
+  const prevMonthAtt = await getAttendanceMetrics(mockSupabase, prevMonthBounds, { range: "prev_month" }, adminRoleContext);
+  assert.strictEqual(
+    prevMonthAtt.classAttendanceScope,
+    "period",
+    "prev_month range with records must use 'period' scope for class-wise attendance"
+  );
+  console.log("✔ Weekly holiday, yesterday alert guard, and prev_month period scope verified.");
 
   // 9. Test pagination beyond the 1,000-row PostgREST cap
   const pagedStudents = Array.from({ length: 1005 }, (_, i) => ({

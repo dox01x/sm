@@ -219,9 +219,12 @@ function collectFiles(dirPath: string): string[] {
   );
 
   const verifyPage = readSrc("src/app/verify/page.tsx");
+  const verifyClient = readSrc("src/components/landing/verify-page-client.tsx");
   assert.ok(
-    verifyPage.includes("inlineResult.document_type") && verifyPage.includes("inlineResult.issued_at"),
-    "src/app/verify/page.tsx must render document_type and issued_at on inline lookup result"
+    verifyPage.includes("getPublicSchoolBranding") &&
+      verifyClient.includes("inlineResult.document_type") &&
+      verifyClient.includes("inlineResult.issued_at"),
+    "verify page must load live public branding and render document_type and issued_at on inline lookup result"
   );
 
   const routinePage = readSrc("src/app/(dashboard)/administration/routine/page.tsx");

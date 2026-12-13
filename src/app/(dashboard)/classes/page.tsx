@@ -232,7 +232,7 @@ export default function ClassesPage() {
                         setClassNumericValue(suggestNextGradeLevel(classes));
                         setDialogOpen(true);
                     }}
-                        className="gap-2 shadow-xs"
+                        className="gap-2"
                     >
                         <Plus size={16} strokeWidth={2} />
                         Add Class
@@ -309,11 +309,11 @@ export default function ClassesPage() {
 
             {/* Empty State */}
             {!loading && classes.length === 0 && (
-                <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-10 text-center bg-card">
+                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <Buildings className="w-10 h-10" strokeWidth={1.5} />
                     </div>
-                    <h3 className="font-semibold text-base text-foreground mb-1">No classes created yet</h3>
+                    <h2 className="font-semibold text-base text-foreground mb-1">No classes created yet</h2>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
                         Add your institution&apos;s grades or classes to begin registering students.
                     </p>
@@ -328,18 +328,97 @@ export default function ClassesPage() {
                 </div>
             )}
 
-            {/* Classes Table */}
+            {/* Classes Mobile Cards + Desktop Table */}
             {classes.length > 0 && (
-                <div className="rounded-lg border border-border bg-card overflow-hidden">
+                <div className="rounded-xl border border-border bg-card overflow-hidden">
+                    <div className="md:hidden divide-y divide-border">
+                        {classes.map((cls) => (
+                            <div key={cls.id} className="p-4 space-y-3">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2">
+                                            <Buildings size={16} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
+                                            <Link href={`/students?classId=${cls.id}`} className="text-[15px] font-medium text-foreground hover:text-primary transition-colors truncate">
+                                                {cls.name}
+                                            </Link>
+                                        </div>
+                                        <p className="text-[13px] text-muted-foreground mt-0.5 tabular-nums">
+                                            {formatGradeLevel(cls.numeric_value)} · {studentCounts[cls.id] ?? 0} students
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <Button asChild variant="ghost" size="icon-sm" title="View Class Roster">
+                                            <Link href={`/students?classId=${cls.id}`} aria-label={`View ${cls.name} roster`}>
+                                                <Users className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                                            </Link>
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            aria-label={`Edit ${cls.name}`}
+                                            onClick={() => {
+                                                setEditingClass(cls);
+                                                setClassName(cls.name);
+                                                setClassNumericValue(cls.numeric_value || 0);
+                                                setDialogOpen(true);
+                                            }}
+                                        >
+                                            <Pencil className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                            aria-label={`Delete ${cls.name}`}
+                                            onClick={() => handleDeleteClass(cls)}
+                                        >
+                                            <Trash size={16} strokeWidth={1.75} />
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    {cls.sections.map((section) => (
+                                        <span
+                                            key={section.id}
+                                            className="inline-flex min-h-[36px] items-center gap-1.5 px-2.5 rounded-md text-[13px] font-medium bg-surface-sunken text-foreground"
+                                        >
+                                            <Stack className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                                            <span>{section.name}</span>
+                                            <button
+                                                type="button"
+                                                className="size-7 rounded hover:bg-destructive/20 hover:text-destructive flex items-center justify-center text-muted-foreground/80 transition-colors cursor-pointer"
+                                                aria-label={`Delete section ${section.name}`}
+                                                onClick={() => handleDeleteSection(section)}
+                                            >
+                                                <Trash size={13} strokeWidth={1.75} />
+                                            </button>
+                                        </span>
+                                    ))}
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="gap-1 text-primary"
+                                        onClick={() => {
+                                            setAddingSectionTo(cls.id);
+                                            setSectionDialogOpen(true);
+                                        }}
+                                    >
+                                        <Plus size={14} strokeWidth={2} /> Add Section
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="hidden md:block">
                     <Table containerClassName="border-0 rounded-none bg-transparent">
                         <TableHeader>
                             <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
-                                <TableHead className="w-44 ">Class Name</TableHead>
-                                <TableHead className="w-44 ">Grade Level</TableHead>
+                                <TableHead className="w-44">Class Name</TableHead>
+                                <TableHead className="w-44">Grade Level</TableHead>
                                 <TableHead>Configured Sections</TableHead>
-                                <TableHead className="w-24 text-center ">Sections</TableHead>
-                                <TableHead className="w-24 text-center ">Students</TableHead>
-                                <TableHead className="w-36 text-right ">Actions</TableHead>
+                                <TableHead className="w-24 text-center">Sections</TableHead>
+                                <TableHead className="w-24 text-center">Students</TableHead>
+                                <TableHead className="w-36 text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -361,7 +440,7 @@ export default function ClassesPage() {
                                             {cls.sections.map((section) => (
                                                 <span
                                                     key={section.id}
-                                                    className="inline-flex h-7 items-center gap-1.5 px-2.5 rounded-md text-xs font-medium bg-muted border border-border text-foreground group/sec"
+                                                    className="inline-flex h-7 items-center gap-1.5 px-2.5 rounded-md text-xs font-medium bg-surface-sunken text-foreground group/sec"
                                                 >
                                                     <Stack className="h-3 w-3 text-muted-foreground" strokeWidth={1.75} />
                                                     <span>{section.name}</span>
@@ -423,13 +502,14 @@ export default function ClassesPage() {
                             ))}
                         </TableBody>
                     </Table>
+                    </div>
                 </div>
             )}
 
             {loading && (
-                <div className="rounded-lg border border-border bg-card p-6 space-y-3">
-                    <div className="h-8 w-48 bg-muted animate-pulse rounded-md" />
-                    <div className="h-32 w-full bg-muted/60 animate-pulse rounded-md" />
+                <div className="rounded-xl border border-border bg-card p-6 space-y-3">
+                    <div className="h-8 w-48 bg-skeleton animate-pulse rounded-md" />
+                    <div className="h-32 w-full bg-skeleton animate-pulse rounded-md" />
                 </div>
             )}
         </div>

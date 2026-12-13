@@ -41,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
+import { AppearanceSettingsTab } from "./_components/AppearanceSettingsTab";
 import { toast } from "sonner";
 import {
     Settings,
@@ -66,6 +67,7 @@ import {
     CheckSquare,
     Square,
     RotateCcw,
+    Palette,
 } from "lucide-react";
 
 interface GuestInvigilatorConfig {
@@ -79,7 +81,7 @@ interface GuestInvigilatorConfig {
 export default function SettingsPage() {
     const currentYear = new Date().getFullYear();
     const currentYearStr = String(currentYear);
-    const { role } = useUserRole();
+    const { role, loading: roleLoading } = useUserRole();
 
     // Core state
     const [classes, setClasses] = useState<Class[]>([]);
@@ -154,10 +156,16 @@ export default function SettingsPage() {
     const [oralSubjectNames, setOralSubjectNames] = useState<string[]>(["Noorani Oral", "Quran Oral"]);
     const [allUniqueSubjectNames, setAllUniqueSubjectNames] = useState<string[]>([]);
     const [activeTab, setActiveTab] = useUrlTab(
-        ["school", "academic", "exam_rates", "security"] as const,
+        ["school", "academic", "exam_rates", "appearance", "security"] as const,
         "school"
     );
     const [oralSearchQuery, setOralSearchQuery] = useState<string>("");
+
+    useEffect(() => {
+        if (!roleLoading && role !== "super_admin" && activeTab === "appearance") {
+            setActiveTab("school");
+        }
+    }, [roleLoading, role, activeTab, setActiveTab]);
 
     // Map legacy ?tab=duty and ?tab=evaluation links into consolidated Exam Rates & Duties tab
     useEffect(() => {
@@ -962,6 +970,12 @@ export default function SettingsPage() {
                             <Coins className="h-4 w-4" strokeWidth={1.5} />
                             Exam Rates &amp; Duties
                         </TabsTrigger>
+                        {role === "super_admin" && (
+                            <TabsTrigger value="appearance" className="gap-2">
+                                <Palette className="h-4 w-4" strokeWidth={1.5} />
+                                Appearance
+                            </TabsTrigger>
+                        )}
                         <TabsTrigger value="security" className="gap-2">
                             <Shield className="h-4 w-4" strokeWidth={1.5} />
                             Access &amp; Security
@@ -976,9 +990,9 @@ export default function SettingsPage() {
                     <div className="max-w-4xl">
                         {/* School Information Edit Form */}
                         <div className="space-y-4">
-                            <Card className="border border-border/70 bg-card rounded-lg">
-                                <CardHeader className="pb-4 border-b border-border/40">
-                                    <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                            <Card className="border border-border bg-card">
+                                <CardHeader className="pb-4 border-b border-border">
+                                    <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                                         <Building2 className="h-5 w-5 text-primary" />
                                         School Information &amp; Credentials
                                     </CardTitle>
@@ -1029,7 +1043,7 @@ export default function SettingsPage() {
                                                 onChange={(e) => setSchoolInfo({ ...schoolInfo, phone: e.target.value })}
                                             />
                                             {hasDummyPhone && (
-                                                <p role="alert" className="text-[11px] text-[var(--danger-text)] leading-snug">
+                                                <p role="alert" className="text-[13px] text-[var(--danger-text)] leading-snug">
                                                     Placeholder phone number detected. Replace with the official madrasah contact number before saving.
                                                 </p>
                                             )}
@@ -1042,7 +1056,7 @@ export default function SettingsPage() {
                                             <Input id="email" name="email" type="email" autoComplete="email" placeholder="Enter institutional email address" value={schoolInfo.email} onChange={(e) => setSchoolInfo({ ...schoolInfo, email: e.target.value })}
                                             />
                                             {/@(gmail|yahoo|hotmail|outlook|live)\./i.test(schoolInfo.email.trim()) && (
-                                                <p className="text-[11px] text-[var(--warning-text)] leading-snug">
+                                                <p className="text-[13px] text-[var(--warning-text)] leading-snug">
                                                     Security tip: Avoid publishing a personal webmail address on the public footer. Use an official domain email (e.g. office@your-domain.com) and keep your admin login email separate.
                                                 </p>
                                             )}
@@ -1114,7 +1128,7 @@ export default function SettingsPage() {
                                             value={schoolInfo.admission_url}
                                             onChange={(e) => setSchoolInfo({ ...schoolInfo, admission_url: e.target.value })}
                                         />
-                                        <p className="text-[11px] text-muted-foreground">
+                                        <p className="text-[13px] text-muted-foreground">
                                             Shown on the public gateway page for prospective students and guardians.
                                         </p>
                                     </div>
@@ -1130,7 +1144,7 @@ export default function SettingsPage() {
                                             value={schoolInfo.government_text}
                                             onChange={(e) => setSchoolInfo({ ...schoolInfo, government_text: e.target.value })}
                                         />
-                                        <p className="text-[11px] text-muted-foreground">
+                                        <p className="text-[13px] text-muted-foreground">
                                             Printed above the institution name on official transcripts, certificates, and letterheads.
                                         </p>
                                     </div>
@@ -1140,7 +1154,7 @@ export default function SettingsPage() {
                                             School Logo Public URL
                                         </Label>
                                         <div className="flex items-center gap-3">
-                                            <div className="h-11 w-11 rounded-md bg-muted/40 border border-border flex items-center justify-center overflow-hidden shrink-0">
+                                            <div className="h-11 w-11 rounded-md bg-surface-sunken flex items-center justify-center overflow-hidden shrink-0">
                                                 {schoolInfo.logo_url && !logoImgError ? (
                                                     /* eslint-disable-next-line @next/next/no-img-element */
                                                     <img
@@ -1159,7 +1173,7 @@ export default function SettingsPage() {
                                             }}
                                             />
                                         </div>
-                                        <p className="text-[11px] text-muted-foreground">
+                                        <p className="text-[13px] text-muted-foreground">
                                             Direct image link (PNG or SVG recommended with transparent background).
                                         </p>
                                     </div>
@@ -1190,12 +1204,12 @@ export default function SettingsPage() {
                     {/* System Preferences Grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Detailed Marks Entry Switch */}
-                        <Card className="border border-border/70 bg-card rounded-lg">
+                        <Card className="border border-border bg-card">
                             <CardContent className="p-5 flex items-start justify-between gap-4">
                                 <div className="space-y-1.5">
                                     <div className="flex items-center gap-2">
-                                        <Label className="text-sm font-bold text-foreground">Detailed Marks Entry</Label>
-                                        <Badge variant={detailedMarks ? "default" : "secondary"} className="text-[10px] font-semibold">
+                                        <Label className="text-sm text-foreground">Detailed Marks Entry</Label>
+                                        <Badge variant={detailedMarks ? "default" : "secondary"} className="text-[13px] font-semibold">
                                             {detailedMarks ? "Enabled" : "Simple Total"}
                                         </Badge>
                                     </div>
@@ -1235,12 +1249,12 @@ export default function SettingsPage() {
                         </Card>
 
                         {/* Promotion Pre-check Switch */}
-                        <Card className="border border-border/70 bg-card rounded-lg">
+                        <Card className="border border-border bg-card">
                             <CardContent className="p-5 flex items-start justify-between gap-4">
                                 <div className="space-y-1.5">
                                     <div className="flex items-center gap-2">
-                                        <Label className="text-sm font-bold text-foreground">Promotion Eligibility Validation</Label>
-                                        <Badge variant={promotionCheckEnabled ? "default" : "secondary"} className="text-[10px] font-semibold">
+                                        <Label className="text-sm text-foreground">Promotion Eligibility Validation</Label>
+                                        <Badge variant={promotionCheckEnabled ? "default" : "secondary"} className="text-[13px] font-semibold">
                                             {promotionCheckEnabled ? "Enabled" : "Bypassed"}
                                         </Badge>
                                     </div>
@@ -1262,17 +1276,17 @@ export default function SettingsPage() {
                     </div>
 
                     {/* Gender-Based Section Splitting Rule */}
-                    <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-3 border-b border-border/40">
-                            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <Card className="border border-border bg-card">
+                        <CardHeader className="pb-3 border-b border-border">
+                            <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
                                 <SlidersHorizontal className="h-4 w-4 text-primary" />
                                 Gender-Based Section Segregation
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="pt-5 space-y-4">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-muted/40 border border-border/50">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-surface-sunken">
                                 <div className="space-y-1 max-w-lg">
-                                    <Label className="text-sm font-bold text-foreground">Starting Class for Gender Split</Label>
+                                    <Label className="text-sm text-foreground">Starting Class for Gender Split</Label>
                                     <p className="text-xs text-muted-foreground">
                                         Classes below this threshold remain co-educational. Classes starting from this grade will automatically segregate into Male / Female sections during promotion.
                                     </p>
@@ -1312,7 +1326,7 @@ export default function SettingsPage() {
                                         }
                                     }}
                                 >
-                                    <SelectTrigger className="w-full sm:w-[220px] bg-card border-border h-10 font-bold text-foreground">
+                                    <SelectTrigger className="w-full sm:w-[220px] font-semibold text-foreground">
                                         <SelectValue placeholder="Disabled" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1326,7 +1340,7 @@ export default function SettingsPage() {
                                 </Select>
                             </div>
                             {detectedSegregatedClasses.length > 0 && (
-                                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border border-border/60 bg-muted/20 text-xs text-muted-foreground">
+                                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-surface-sunken text-xs text-muted-foreground">
                                     <span>
                                         Active Boys/Girls sections detected in:{" "}
                                         <strong className="text-foreground">
@@ -1340,7 +1354,7 @@ export default function SettingsPage() {
                                             size="sm"
                                             variant="outline"
                                             disabled={savingPrefs || !schoolInfo.id}
-                                            className="h-7 text-xs"
+                                            className="h-7"
                                             onClick={async () => {
                                                 const firstId = detectedSegregatedClasses[0]?.id;
                                                 if (!firstId || !schoolInfo.id) return;
@@ -1370,9 +1384,9 @@ export default function SettingsPage() {
                     </Card>
 
                     {/* Result Evaluation Standard (Normal vs. Board Standard Dakhil) */}
-                    <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-4 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <Card className="border border-border bg-card">
+                        <CardHeader className="pb-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
                                 <Award className="h-4 w-4 text-primary" />
                                 Examination Result Evaluation Standard
                             </CardTitle>
@@ -1381,8 +1395,8 @@ export default function SettingsPage() {
                                     variant={boardEvalMode === "board_standard" ? "default" : "outline"}
                                     className={
                                         boardEvalMode === "board_standard"
-                                            ? "bg-primary text-primary-foreground font-bold text-xs px-3 py-1"
-                                            : "text-muted-foreground font-bold text-xs px-3 py-1"
+                                            ? "bg-primary text-primary-foreground font-semibold text-xs px-3 py-1"
+                                            : "text-muted-foreground font-semibold text-xs px-3 py-1"
                                     }
                                 >
                                     {boardEvalMode === "board_standard" ? "BOARD STANDARD (DAKHIL)" : "NORMAL SYSTEM (DEFAULT)"}
@@ -1391,7 +1405,7 @@ export default function SettingsPage() {
                                     size="sm"
                                     onClick={() => handleSaveBoardSettings()}
                                     disabled={!isBoardDirty || savingBoardSettings}
-                                    className="h-8 px-3 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary/90"
+                                    className="h-8 px-3 bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary-hover"
                                 >
                                     <Save className="h-3.5 w-3.5" />
                                     {savingBoardSettings ? "Saving..." : "Save Policy"}
@@ -1407,21 +1421,21 @@ export default function SettingsPage() {
                                     aria-checked={boardEvalMode === "normal"}
                                     onClick={() => setBoardEvalMode("normal")}
                                     className={`text-left p-4 rounded-lg border cursor-pointer transition-all ${boardEvalMode === "normal"
-                                        ? "border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm"
-                                        : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
+                                        ?"border-primary bg-primary/5 ring-1 ring-primary/20"
+                                        : "border-border bg-surface-sunken hover:border-border hover:bg-surface-hover"
                                         }`}
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <div className={`p-2 rounded-md ${boardEvalMode === "normal" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                                            <div className={`p-2 rounded-md ${boardEvalMode === "normal" ? "bg-primary text-primary-foreground" : "bg-surface-sunken text-muted-foreground"}`}>
                                                 <SlidersHorizontal className="h-4 w-4" />
                                             </div>
                                             <div>
-                                                <h2 className="text-sm font-bold text-foreground">Normal System</h2>
-                                                <p className="text-[11px] text-muted-foreground">Traditional Independent Evaluation</p>
+                                                <h2 className="text-sm font-medium text-foreground">Normal System</h2>
+                                                <p className="text-[13px] text-muted-foreground">Traditional Independent Evaluation</p>
                                             </div>
                                         </div>
-                                        <Badge variant={boardEvalMode === "normal" ? "default" : "outline"} className="text-[10px]">
+                                        <Badge variant={boardEvalMode === "normal" ? "default" : "outline"} className="text-[13px]">
                                             {boardEvalMode === "normal" ? "Selected" : "Inactive"}
                                         </Badge>
                                     </div>
@@ -1436,21 +1450,21 @@ export default function SettingsPage() {
                                     aria-checked={boardEvalMode === "board_standard"}
                                     onClick={() => setBoardEvalMode("board_standard")}
                                     className={`text-left p-4 rounded-lg border cursor-pointer transition-all ${boardEvalMode === "board_standard"
-                                        ? "border-primary bg-primary/5 ring-1 ring-primary/20 shadow-sm"
-                                        : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
+                                        ?"border-primary bg-primary/5 ring-1 ring-primary/20"
+                                        : "border-border bg-surface-sunken hover:border-border hover:bg-surface-hover"
                                         }`}
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <div className={`p-2 rounded-md ${boardEvalMode === "board_standard" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                                            <div className={`p-2 rounded-md ${boardEvalMode === "board_standard" ? "bg-primary text-primary-foreground" : "bg-surface-sunken text-muted-foreground"}`}>
                                                 <GraduationCap className="h-4 w-4" />
                                             </div>
                                             <div>
-                                                <h2 className="text-sm font-bold text-foreground">Board Standard System</h2>
-                                                <p className="text-[11px] text-muted-foreground">Official SSC &amp; Dakhil Regulations</p>
+                                                <h2 className="text-sm font-medium text-foreground">Board Standard System</h2>
+                                                <p className="text-[13px] text-muted-foreground">Official SSC &amp; Dakhil Regulations</p>
                                             </div>
                                         </div>
-                                        <Badge variant={boardEvalMode === "board_standard" ? "default" : "outline"} className="text-[10px]">
+                                        <Badge variant={boardEvalMode === "board_standard" ? "default" : "outline"} className="text-[13px]">
                                             {boardEvalMode === "board_standard" ? "Selected" : "Inactive"}
                                         </Badge>
                                     </div>
@@ -1462,14 +1476,14 @@ export default function SettingsPage() {
 
                             {/* Detailed Board Configuration Options (When Board Standard is Active) */}
                             {boardEvalMode === "board_standard" && (
-                                <div className="space-y-5 pt-3 border-t border-border/40 animate-in fade-in-50 duration-200">
+                                <div className="space-y-5 pt-3 border-t border-border animate-in fade-in-50 duration-200">
                                     {/* Applicable Classes Selection */}
                                     <div className="space-y-2.5">
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                                            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                            <Label className="text-muted-foreground">
                                                 Applicable Classes
                                             </Label>
-                                            <span className="text-[11px] text-muted-foreground">
+                                            <span className="text-[13px] text-muted-foreground">
                                                 Selected classes will evaluate under board standards
                                             </span>
                                         </div>
@@ -1489,10 +1503,7 @@ export default function SettingsPage() {
                                                                 setBoardClasses([...boardClasses, cls.name]);
                                                             }
                                                         }}
-                                                        className={`h-8 text-xs font-medium rounded-md gap-1.5 ${isSelected
-                                                            ? "bg-primary text-primary-foreground font-bold shadow-none"
-                                                            : "text-muted-foreground hover:text-foreground"
-                                                            }`}
+                                                        className={`h-8 font-medium gap-1.5 ${isSelected ? "bg-primary text-primary-foreground font-semibold shadow-none" : "text-muted-foreground hover:text-foreground" }`}
                                                     >
                                                         {isSelected ? <CheckSquare className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />}
                                                         {cls.name}
@@ -1504,7 +1515,7 @@ export default function SettingsPage() {
 
                                     {/* Exam Scope Selection */}
                                     <div className="space-y-3 pt-2">
-                                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                        <Label className="text-muted-foreground">
                                             Examination Scope
                                         </Label>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Examination scope">
@@ -1512,7 +1523,7 @@ export default function SettingsPage() {
                                                 htmlFor="board-scope-all"
                                                 className={`p-3.5 rounded-lg border cursor-pointer transition-all flex items-start gap-3 ${boardExamScope === "all"
                                                     ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                                                    : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
+                                                    : "border-border bg-surface-sunken hover:border-border hover:bg-surface-hover"
                                                     }`}
                                             >
                                                 <input
@@ -1524,8 +1535,8 @@ export default function SettingsPage() {
                                                     className="mt-0.5"
                                                 />
                                                 <div>
-                                                    <h3 className="text-xs font-bold text-foreground">All Examinations</h3>
-                                                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                                                    <h3 className="text-[13.5px] font-medium text-foreground">All Examinations</h3>
+                                                    <p className="text-[13px] text-muted-foreground mt-0.5">
                                                         Apply board standard logic across all examinations for the selected classes.
                                                     </p>
                                                 </div>
@@ -1535,7 +1546,7 @@ export default function SettingsPage() {
                                                 htmlFor="board-scope-specific"
                                                 className={`p-3.5 rounded-lg border cursor-pointer transition-all flex items-start gap-3 ${boardExamScope === "specific"
                                                     ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                                                    : "border-border/60 bg-muted/20 hover:border-border hover:bg-muted/40"
+                                                    : "border-border bg-surface-sunken hover:border-border hover:bg-surface-hover"
                                                     }`}
                                             >
                                                 <input
@@ -1547,8 +1558,8 @@ export default function SettingsPage() {
                                                     className="mt-0.5"
                                                 />
                                                 <div>
-                                                    <h3 className="text-xs font-bold text-foreground">Specific Examinations Only</h3>
-                                                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                                                    <h3 className="text-[13.5px] font-medium text-foreground">Specific Examinations Only</h3>
+                                                    <p className="text-[13px] text-muted-foreground mt-0.5">
                                                         Select designated examinations (e.g., Pre-Test, Test, Annual) where board standards apply.
                                                     </p>
                                                 </div>
@@ -1557,8 +1568,8 @@ export default function SettingsPage() {
 
                                         {/* Specific Exam Checkboxes */}
                                         {boardExamScope === "specific" && (
-                                            <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-2.5">
-                                                <Label className="text-[11px] font-bold text-foreground uppercase tracking-wider">
+                                            <div className="p-3.5 rounded-lg bg-surface-sunken space-y-2.5">
+                                                <Label className="text-[13px] text-foreground">
                                                     Select Board-Standard Target Examinations:
                                                 </Label>
                                                 {examsList.length === 0 ? (
@@ -1571,8 +1582,8 @@ export default function SettingsPage() {
                                                                 <label
                                                                     key={ex.id}
                                                                     className={`flex items-center gap-2 p-2 rounded-md border text-xs cursor-pointer transition-colors ${isChecked
-                                                                        ? "bg-card border-primary/40 font-bold text-foreground"
-                                                                        : "bg-card/50 border-border/40 text-muted-foreground hover:text-foreground"
+                                                                        ? "bg-card border-primary/40 font-semibold text-foreground"
+                                                                        : "bg-card/50 border-border text-muted-foreground hover:text-foreground"
                                                                         }`}
                                                                 >
                                                                     <Checkbox
@@ -1602,10 +1613,10 @@ export default function SettingsPage() {
                                     {/* Paired Subjects Rules */}
                                     <div className="space-y-3 pt-2">
                                         <div className="flex items-center justify-between">
-                                            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                            <Label className="text-muted-foreground">
                                                 Configurable Subject Pairing Rules (Combined 200 Marks / 66 Pass)
                                             </Label>
-                                            <span className="text-[11px] text-muted-foreground">
+                                            <span className="text-[13px] text-muted-foreground">
                                                 Toggle enabled pairs
                                             </span>
                                         </div>
@@ -1613,16 +1624,16 @@ export default function SettingsPage() {
                                             {boardSubjectPairs.map((pair, index) => (
                                                 <div
                                                     key={pair.name}
-                                                    className="flex items-center justify-between p-3.5 rounded-lg bg-muted/40 border border-border/50 gap-3"
+                                                    className="flex items-center justify-between p-3.5 rounded-lg bg-surface-sunken gap-3"
                                                 >
                                                     <div className="space-y-0.5">
                                                         <div className="flex items-center gap-2">
-                                                            <h3 className="text-xs font-bold text-foreground">{pair.name}</h3>
-                                                            <Badge variant="outline" className="text-[10px] font-mono">
+                                                            <h3 className="text-[13.5px] font-medium text-foreground">{pair.name}</h3>
+                                                            <Badge variant="outline" className="text-[13px] font-mono">
                                                                 {pair.fullMarks} Marks &bull; Pass: {pair.passMarks}
                                                             </Badge>
                                                         </div>
-                                                        <p className="text-[11px] text-muted-foreground">
+                                                        <p className="text-[13px] text-muted-foreground">
                                                             {pair.paper1} + {pair.paper2}
                                                         </p>
                                                     </div>
@@ -1649,27 +1660,27 @@ export default function SettingsPage() {
                     TAB 3: EXAM RATES & DUTIES
                    ═══════════════════════════════════════════════════════ */}
                 <TabsContent value="exam_rates" className="space-y-6 animate-in fade-in-50 duration-200">
-                    <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-4 border-b border-border/40">
-                            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                    <Card className="border border-border bg-card">
+                        <CardHeader className="pb-4 border-b border-border">
+                            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                                 <Coins className="h-5 w-5 text-primary" />
                                 Exam Invigilation Duty Remuneration Rate
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6 space-y-6">
                             {/* Standard Duty Rate Input */}
-                            <div className="max-w-md p-4 rounded-lg bg-muted/40 border border-border/60 space-y-2">
-                                <Label className="text-xs font-bold text-foreground">Standard Rate Per Duty</Label>
+                            <div className="max-w-md p-4 rounded-lg bg-surface-sunken space-y-2">
+                                <Label className="text-foreground">Standard Rate Per Duty</Label>
                                 <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">
+                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-semibold text-xs">
                                         BDT
                                     </span>
                                     <Input type="number" min="0" step="1" value={examDutyRate} onChange={(e) => setExamDutyRate(e.target.value)}
                                         placeholder="500"
-                                        className="pl-12 h-10 bg-card border-border text-sm font-mono font-bold text-right"
+                                        className="pl-12 text-sm font-mono font-semibold text-right"
                                     />
                                 </div>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-[13px] text-muted-foreground">
                                     This standard rate automatically multiplies by teacher duty counts on the Total Duty List and remuneration slips.
                                 </p>
                             </div>
@@ -1678,7 +1689,7 @@ export default function SettingsPage() {
                             <div className="space-y-4 pt-2">
                                 <div className="flex items-center justify-between">
                                     <div>
-                                        <h2 className="text-sm font-bold flex items-center gap-2 text-foreground">
+                                        <h2 className="text-sm font-medium flex items-center gap-2 text-foreground">
                                             <Users className="h-4 w-4 text-primary" />
                                             Guest &amp; External Invigilators
                                         </h2>
@@ -1686,45 +1697,45 @@ export default function SettingsPage() {
                                             External teachers and temporary invigilators who should be listed on duty rosters and remuneration sheets.
                                         </p>
                                     </div>
-                                    <Badge variant="outline" className="text-xs font-semibold px-3 py-1">
+                                    <Badge variant="outline" className="font-semibold px-3 py-1">
                                         {guestInvigilators.length} {guestInvigilators.length === 1 ? "Teacher" : "Teachers"}
                                     </Badge>
                                 </div>
 
                                 {/* Add Guest Form */}
-                                <div className="p-4 rounded-lg border border-border/70 bg-muted/30 space-y-3">
+                                <div className="p-4 rounded-lg bg-surface-sunken space-y-3">
                                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                         <div className="space-y-1">
-                                            <Label className="text-[11px] font-bold text-muted-foreground">Teacher Name *</Label>
+                                            <Label className="text-[13px] text-muted-foreground">Teacher Name *</Label>
                                             <Input value={newGuestName} onChange={(e) => setNewGuestName(e.target.value)}
                                                 placeholder="e.g. Md. Rafiqul Islam"
-                                                className="h-9 text-xs bg-card border-border "
+                                                
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[11px] font-bold text-muted-foreground">Designation</Label>
+                                            <Label className="text-[13px] text-muted-foreground">Designation</Label>
                                             <Input value={newGuestDesignation} onChange={(e) => setNewGuestDesignation(e.target.value)}
                                                 placeholder="Guest Invigilator"
-                                                className="h-9 text-xs bg-card border-border "
+                                                
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[11px] font-bold text-muted-foreground">Contact Phone</Label>
+                                            <Label className="text-[13px] text-muted-foreground">Contact Phone</Label>
                                             <Input value={newGuestPhone} onChange={(e) => setNewGuestPhone(e.target.value)}
                                                 placeholder="Enter 11-digit mobile number"
-                                                className="h-9 text-xs bg-card border-border "
+                                                
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[11px] font-bold text-muted-foreground">Default Duties</Label>
+                                            <Label className="text-[13px] text-muted-foreground">Default Duties</Label>
                                             <Input type="number" min="1" value={newGuestDuties} onChange={(e) => setNewGuestDuties(e.target.value)}
                                                 placeholder="1"
-                                                className="h-9 text-xs bg-card border-border font-mono text-center font-bold"
+                                                className="font-mono text-center font-semibold"
                                             />
                                         </div>
                                     </div>
                                     <div className="flex justify-end">
-                                        <Button type="button" size="sm" onClick={handleAddGuestInvigilator} disabled={!newGuestName.trim()} className="h-9 px-4 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none" >
+                                        <Button type="button" size="sm" onClick={handleAddGuestInvigilator} disabled={!newGuestName.trim()} className="px-4 bg-primary text-primary-foreground gap-1.5 shadow-none" >
                                             <Plus className="h-3.5 w-3.5" /> Add Guest Invigilator
                                         </Button>
                                     </div>
@@ -1734,7 +1745,7 @@ export default function SettingsPage() {
                                 <div className="border border-border rounded-lg overflow-hidden">
                                     <Table>
                                         <TableHeader>
-                                            <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                            <TableRow className="bg-surface-sunken hover:bg-surface-hover">
                                                 <TableHead>Teacher Name</TableHead>
                                                 <TableHead>Designation</TableHead>
                                                 <TableHead>Phone Number</TableHead>
@@ -1744,18 +1755,18 @@ export default function SettingsPage() {
                                         </TableHeader>
                                         <TableBody>
                                             {guestInvigilators.map((g) => (
-                                                <TableRow key={g.id} className="hover:bg-muted/20">
+                                                <TableRow key={g.id} className="hover:bg-surface-hover">
                                                     <TableCell className="text-xs font-semibold">{g.name}</TableCell>
                                                     <TableCell className="text-xs text-muted-foreground">{g.designation || "Guest Invigilator"}</TableCell>
                                                     <TableCell className="text-xs font-mono">{g.phone || "—"}</TableCell>
                                                     <TableCell className="text-center">
                                                         <Input type="number" min="0" value={g.default_duties ?? 1} onChange={(e) => handleUpdateGuestDuties(g.id, parseInt(e.target.value) || 0)}
-                                                            className="h-7 w-16 mx-auto text-xs font-mono font-bold text-center bg-card border-border px-1"
+                                                            className="h-7 w-16 mx-auto font-mono font-semibold text-center px-1"
                                                         />
                                                     </TableCell>
                                                     <TableCell className="text-right">
                                                         <Button type="button" variant="ghost" size="sm" onClick={() => handleRemoveGuestInvigilator(g.id)}
-                                                            className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 rounded-md"
+                                                            className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
                                                         >
                                                             <Trash2 className="h-3.5 w-3.5" />
                                                         </Button>
@@ -1775,7 +1786,7 @@ export default function SettingsPage() {
                             </div>
 
                             <div className="pt-2">
-                                <Button onClick={handleSaveExamDutyRate} disabled={!isDutyDirty || savingDutyRate} className="h-10 px-5 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary/90">
+                                <Button onClick={handleSaveExamDutyRate} disabled={!isDutyDirty || savingDutyRate} className="px-5 bg-primary text-primary-foreground gap-1.5 shadow-none hover:bg-primary-hover">
                                     <Save className="h-4 w-4" />
                                     {savingDutyRate ? "Saving..." : "Save Duty Rate & Guests"}
                                 </Button>
@@ -1784,21 +1795,21 @@ export default function SettingsPage() {
                     </Card>
 
                     {/* Oral Remuneration Settings Card */}
-                    <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-4 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                    <Card className="border border-border bg-card">
+                        <CardHeader className="pb-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                                 <BookOpen className="h-5 w-5 text-primary" />
                                 Oral Subjects Remuneration Policy
                             </CardTitle>
-                            <Badge variant={includeOralInBill ? "default" : "outline"} className="font-bold text-xs px-3 py-1">
+                            <Badge variant={includeOralInBill ?"default" :"outline"} className="px-3 py-1">
                                 {includeOralInBill ? "Oral In Bills: Included (ON)" : "Oral In Bills: Excluded (OFF)"}
                             </Badge>
                         </CardHeader>
                         <CardContent className="pt-6 space-y-6">
                             {/* Toggle Row */}
-                            <div className="flex items-center justify-between rounded-lg bg-muted/40 border border-border/50 p-5 gap-4">
+                            <div className="flex items-center justify-between rounded-lg bg-surface-sunken p-5 gap-4">
                                 <div className="space-y-1 flex-1">
-                                    <Label className="text-sm font-bold text-foreground">
+                                    <Label className="text-sm text-foreground">
                                         Include Oral Subjects in Checking &amp; Recheck Bill
                                     </Label>
                                     <p className="text-xs text-muted-foreground">
@@ -1816,10 +1827,10 @@ export default function SettingsPage() {
                             <div className="space-y-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div>
-                                        <h2 className="text-sm font-bold flex items-center gap-2 text-foreground">
+                                        <h2 className="text-sm font-medium flex items-center gap-2 text-foreground">
                                             <BookOpen className="h-4 w-4 text-primary" />
                                             Designated Oral Subjects
-                                            <Badge variant="secondary" className="text-xs font-mono font-bold">
+                                            <Badge variant="secondary" className="font-mono">
                                                 {oralSubjectNames.length} Selected
                                             </Badge>
                                         </h2>
@@ -1828,11 +1839,11 @@ export default function SettingsPage() {
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <Button type="button" variant="outline" size="sm" onClick={handleAutoDetectOralSubjects} className="h-8 px-3 text-xs gap-1.5 shadow-none border-border" >
+                                        <Button type="button" variant="outline" size="sm" onClick={handleAutoDetectOralSubjects} className="h-8 px-3 gap-1.5 shadow-none border-border" >
                                             <Search className="h-3.5 w-3.5 text-primary" />
                                             Auto-Detect
                                         </Button>
-                                        <Button type="button" variant="ghost" size="sm" onClick={handleClearOralSubjects} disabled={oralSubjectNames.length === 0} className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive shadow-none" >
+                                        <Button type="button" variant="ghost" size="sm" onClick={handleClearOralSubjects} disabled={oralSubjectNames.length === 0} className="h-8 px-2.5 text-muted-foreground hover:text-destructive shadow-none" >
                                             Clear All
                                         </Button>
                                     </div>
@@ -1842,12 +1853,12 @@ export default function SettingsPage() {
                                 <div className="relative max-w-sm">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                                     <Input placeholder="Search subjects..." value={oralSearchQuery} onChange={(e) => setOralSearchQuery(e.target.value)}
-                                        className="h-8 pl-8 text-xs bg-muted/40 border-border "
+                                        className="h-8 pl-8"
                                     />
                                 </div>
 
                                 {/* Subjects Chips */}
-                                <div className="p-4 rounded-lg border border-border/70 bg-muted/20 min-h-[90px]">
+                                <div className="p-4 rounded-lg bg-surface-sunken min-h-[90px]">
                                     {allUniqueSubjectNames.length === 0 ? (
                                         <p className="text-xs text-muted-foreground py-3 text-center">
                                             No subjects loaded. Add subjects in Academic &gt; Subjects first.
@@ -1868,14 +1879,14 @@ export default function SettingsPage() {
                                                             type="button"
                                                             onClick={() => handleToggleOralSubject(subjectName)}
                                                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${isSelected
-                                                                ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                                                                : "bg-card text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                                                                ?"bg-primary text-primary-foreground border-primary"
+                                                                : "bg-card text-muted-foreground border-border hover:bg-surface-hover hover:text-foreground"
                                                                 }`}
                                                         >
                                                             {isSelected && <Check className="h-3.5 w-3.5 shrink-0" />}
                                                             <span>{subjectName}</span>
                                                             {isSelected && (
-                                                                <span className="text-[10px] uppercase font-mono px-1 py-0.2 rounded bg-primary-foreground/20 text-primary-foreground font-bold">
+                                                                <span className="text-[13px] font-mono px-1 py-0.2 rounded bg-primary-foreground/20 text-primary-foreground font-semibold">
                                                                     ORAL
                                                                 </span>
                                                             )}
@@ -1890,49 +1901,49 @@ export default function SettingsPage() {
                     </Card>
 
                     {/* Class-Wise Paper Checking & Rechecking Rates */}
-                    <Card className="border border-border/70 bg-card rounded-lg">
-                        <CardHeader className="pb-4 border-b border-border/40">
-                            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                    <Card className="border border-border bg-card">
+                        <CardHeader className="pb-4 border-b border-border">
+                            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                                 <Coins className="h-5 w-5 text-primary" />
                                 Class-Wise Script Evaluation &amp; Rechecking Rates
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6 space-y-5">
                             {/* Batch Rate Applicator Toolbar */}
-                            <div className="p-4 rounded-lg bg-muted/40 border border-border/60 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+                            <div className="p-4 rounded-lg bg-surface-sunken flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                                 <div className="space-y-0.5">
-                                    <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                                    <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                                         <Zap className="h-3.5 w-3.5 text-primary" />
                                         Batch Rate Applicator
                                     </p>
-                                    <p className="text-[11px] text-muted-foreground">Quickly set uniform rates across all classes at once.</p>
+                                    <p className="text-[13px] text-muted-foreground">Quickly set uniform rates across all classes at once.</p>
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-3">
                                     <div className="flex items-center gap-1.5">
                                         <div className="relative w-28">
-                                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-bold">
+                                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground font-semibold">
                                                 BDT
                                             </span>
                                             <Input type="number" min="0" step="0.01" placeholder="Main" value={batchMainRate} onChange={(e) => setBatchMainRate(e.target.value)}
-                                                className="pl-11 h-8 text-xs bg-card border-border font-mono font-bold"
+                                                className="pl-11 h-8 font-mono font-semibold"
                                             />
                                         </div>
-                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchMainRate} className="h-8 px-2.5 text-xs border-border shadow-none" >
+                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchMainRate} className="h-8 px-2.5 border-border shadow-none" >
                                             Set All Main
                                         </Button>
                                     </div>
 
                                     <div className="flex items-center gap-1.5">
                                         <div className="relative w-28">
-                                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-primary font-bold">
+                                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-primary font-semibold">
                                                 BDT
                                             </span>
                                             <Input type="number" min="0" step="0.01" placeholder="Recheck" value={batchRecheckRate} onChange={(e) => setBatchRecheckRate(e.target.value)}
-                                                className="pl-11 h-8 text-xs bg-card border-border font-mono font-bold text-primary"
+                                                className="pl-11 h-8 font-mono font-semibold text-primary"
                                             />
                                         </div>
-                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchRecheckRate} className="h-8 px-2.5 text-xs border-border shadow-none" >
+                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchRecheckRate} className="h-8 px-2.5 border-border shadow-none" >
                                             Set All Recheck
                                         </Button>
                                     </div>
@@ -1949,39 +1960,39 @@ export default function SettingsPage() {
                                     {classes.map((cls) => (
                                         <div
                                             key={cls.id}
-                                            className="p-4 rounded-lg bg-card border border-border/70 hover:border-primary/30 transition-all space-y-3"
+                                            className="p-4 rounded-xl bg-card border border-border hover:border-primary/30 transition-all space-y-3"
                                         >
-                                            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-                                                <Label className="text-xs font-bold text-foreground truncate">{cls.name}</Label>
+                                            <div className="flex items-center justify-between border-b border-border pb-2">
+                                                <Label className="text-foreground truncate">{cls.name}</Label>
                                             </div>
                                             <div className="grid grid-cols-2 gap-2.5">
                                                 <div className="space-y-1">
-                                                    <span className="text-[10px] font-semibold text-muted-foreground block truncate">
+                                                    <span className="text-[13px] font-semibold text-muted-foreground block truncate">
                                                         Main Checking
                                                     </span>
                                                     <div className="relative">
-                                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[10px]">
+                                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground font-semibold text-[13px]">
                                                             BDT
                                                         </span>
                                                         <Input type="number" min="0" step="0.01" value={classRates[cls.id] ?? "0"} onChange={(e) =>
                                                             setClassRates((prev) => ({ ...prev, [cls.id]: e.target.value }))
                                                         }
-                                                            className="pl-11 h-8 bg-muted/30 border-border text-xs font-mono font-bold text-right"
+                                                            className="pl-11 h-8 font-mono font-semibold text-right"
                                                         />
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <span className="text-[10px] font-semibold text-primary block truncate">
+                                                    <span className="text-[13px] font-semibold text-primary block truncate">
                                                         Rechecking
                                                     </span>
                                                     <div className="relative">
-                                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-primary/70 font-bold text-[10px]">
+                                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-primary/70 font-semibold text-[13px]">
                                                             BDT
                                                         </span>
                                                         <Input type="number" min="0" step="0.01" value={classRecheckRates[cls.id] ?? "0"} onChange={(e) =>
                                                             setClassRecheckRates((prev) => ({ ...prev, [cls.id]: e.target.value }))
                                                         }
-                                                            className="pl-11 h-8 bg-muted/30 border-border text-xs font-mono font-bold text-right text-primary"
+                                                            className="pl-11 h-8 font-mono font-semibold text-right text-primary"
                                                         />
                                                     </div>
                                                 </div>
@@ -1992,7 +2003,7 @@ export default function SettingsPage() {
                             )}
 
                             <div className="pt-2">
-                                <Button size="sm" onClick={handleSaveClassRates} disabled={!isClassRatesDirty || savingClassRates} className=" h-10 px-6 text-xs bg-primary text-primary-foreground shadow-none hover:bg-primary/90" >
+                                <Button size="sm" onClick={handleSaveClassRates} disabled={!isClassRatesDirty || savingClassRates} className="px-6 bg-primary text-primary-foreground shadow-none hover:bg-primary-hover" >
                                     <Save className="h-4 w-4 mr-1.5" />
                                     {savingClassRates ? "Saving Changes..." : "Save Class Evaluation Rates"}
                                 </Button>
@@ -2002,23 +2013,35 @@ export default function SettingsPage() {
                 </TabsContent>
 
                 {/* ═══════════════════════════════════════════════════════
-                    TAB 4: ACCESS & SECURITY
+                    TAB 4: APPEARANCE (SUPER ADMIN ONLY)
+                   ═══════════════════════════════════════════════════════ */}
+                {role === "super_admin" && (
+                    <TabsContent value="appearance" className="space-y-6 animate-in fade-in-50 duration-200">
+                        <AppearanceSettingsTab
+                            schoolName={schoolInfo.name}
+                            academicYear={schoolInfo.current_academic_year}
+                        />
+                    </TabsContent>
+                )}
+
+                {/* ═══════════════════════════════════════════════════════
+                    TAB 5: ACCESS & SECURITY
                    ═══════════════════════════════════════════════════════ */}
                 <TabsContent value="security" className="space-y-6 animate-in fade-in-50 duration-200">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* User Accounts Card — super_admin only (matches API/route guard) */}
                         {role === "super_admin" && (
-                            <Card className="border border-border/70 bg-card rounded-lg">
-                                <CardHeader className="pb-3 border-b border-border/40">
+                            <Card className="border border-border bg-card">
+                                <CardHeader className="pb-3 border-b border-border">
                                     <div className="p-2.5 rounded-lg bg-primary/10 text-primary w-fit mb-2">
                                         <Users className="h-5 w-5" />
                                     </div>
-                                    <CardTitle className="text-base font-bold text-foreground">
+                                    <CardTitle className="text-base font-semibold text-foreground">
                                         User Management &amp; Role Accounts
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="pt-5 space-y-4">
-                                    <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-2 text-xs">
+                                    <div className="p-3.5 rounded-lg bg-surface-sunken space-y-2 text-xs">
                                         <div className="flex justify-between items-center gap-4">
                                             <span className="text-muted-foreground font-medium shrink-0">Supported Roles:</span>
                                             <span className="font-semibold text-foreground text-right">{Object.values(ROLE_LABELS_EN).join(", ")}</span>
@@ -2028,7 +2051,7 @@ export default function SettingsPage() {
                                             <span className="font-semibold text-foreground">Class &amp; Section Assignment</span>
                                         </div>
                                     </div>
-                                    <Button asChild className="w-full h-10 text-xs bg-primary text-primary-foreground gap-1.5 shadow-none">
+                                    <Button asChild className="w-full bg-primary text-primary-foreground gap-1.5 shadow-none">
                                         <Link href="/settings/users">
                                             Manage User Accounts <ExternalLink className="h-3.5 w-3.5 ml-1" />
                                         </Link>
@@ -2038,17 +2061,17 @@ export default function SettingsPage() {
                         )}
 
                         {/* Permissions Matrix Card */}
-                        <Card className="border border-border/70 bg-card rounded-lg">
-                            <CardHeader className="pb-3 border-b border-border/40">
+                        <Card className="border border-border bg-card">
+                            <CardHeader className="pb-3 border-b border-border">
                                 <div className="p-2.5 rounded-lg bg-primary/10 text-primary w-fit mb-2">
                                     <Shield className="h-5 w-5" />
                                 </div>
-                                <CardTitle className="text-base font-bold text-foreground">
+                                <CardTitle className="text-base font-semibold text-foreground">
                                     Role-Based Permissions Matrix
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="pt-5 space-y-4">
-                                <div className="p-3.5 rounded-lg bg-muted/40 border border-border/50 space-y-2 text-xs">
+                                <div className="p-3.5 rounded-lg bg-surface-sunken space-y-2 text-xs">
                                     <div className="flex justify-between items-center">
                                         <span className="text-muted-foreground font-medium">RBAC Status:</span>
                                         <span className="font-semibold text-foreground">Strict Server &amp; Client Enforced</span>
@@ -2058,7 +2081,7 @@ export default function SettingsPage() {
                                         <span className="font-semibold text-foreground">{CANONICAL_PERMISSION_MATRIX.length} Module Access Policies</span>
                                     </div>
                                 </div>
-                                <Button asChild variant="outline" className="w-full h-10 text-xs border-border gap-1.5 shadow-none">
+                                <Button asChild variant="outline" className="w-full border-border gap-1.5 shadow-none">
                                     <Link href="/settings/permissions">
                                         View Permissions Matrix <ExternalLink className="h-3.5 w-3.5 ml-1" />
                                     </Link>

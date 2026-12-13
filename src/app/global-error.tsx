@@ -38,15 +38,15 @@ export default function GlobalError({
             --ge-bg: #F9F9F8;
             --ge-fg: #141416;
             --ge-card: #FFFFFF;
-            --ge-border: #E6E6E3;
+            --ge-border: #E2E2DE;
             --ge-muted: #5C5E66;
             --ge-text-muted: #686B74;
-            --ge-primary: #3B49DF;
-            --ge-primary-hover: #313DC4;
+            --ge-primary: #1255B0;
+            --ge-primary-hover: #0E4491;
             --ge-primary-fg: #FFFFFF;
             --ge-sec-bg: #FFFFFF;
             --ge-sec-hover: #F2F2F0;
-            --ge-sec-border: #D8D8D3;
+            --ge-sec-border: #8A8984;
             --ge-error: #C83232;
             --ge-error-bg: #FEF2F2;
             --ge-error-border: #F8C9C9;
@@ -59,15 +59,15 @@ export default function GlobalError({
               --ge-bg: #111214;
               --ge-fg: #EDEDEF;
               --ge-card: #18191D;
-              --ge-border: #26282E;
+              --ge-border: #2F323B;
               --ge-muted: #9A9CA6;
               --ge-text-muted: #8E919C;
-              --ge-primary: #7C8BFF;
-              --ge-primary-hover: #919EFF;
+              --ge-primary: #62A4FF;
+              --ge-primary-hover: #7DB6FF;
               --ge-primary-fg: #0F1014;
               --ge-sec-bg: #202227;
               --ge-sec-hover: #2A2D34;
-              --ge-sec-border: #2E313A;
+              --ge-sec-border: #67696E;
               --ge-error: #F87171;
               --ge-error-bg: rgba(248, 113, 113, 0.13);
               --ge-error-border: rgba(248, 113, 113, 0.30);
@@ -80,15 +80,15 @@ export default function GlobalError({
             --ge-bg: #111214;
             --ge-fg: #EDEDEF;
             --ge-card: #18191D;
-            --ge-border: #26282E;
+            --ge-border: #2F323B;
             --ge-muted: #9A9CA6;
             --ge-text-muted: #8E919C;
-            --ge-primary: #7C8BFF;
-            --ge-primary-hover: #919EFF;
+            --ge-primary: #62A4FF;
+            --ge-primary-hover: #7DB6FF;
             --ge-primary-fg: #0F1014;
             --ge-sec-bg: #202227;
             --ge-sec-hover: #2A2D34;
-            --ge-sec-border: #2E313A;
+            --ge-sec-border: #67696E;
             --ge-error: #F87171;
             --ge-error-bg: rgba(248, 113, 113, 0.13);
             --ge-error-border: rgba(248, 113, 113, 0.30);
@@ -172,9 +172,9 @@ export default function GlobalError({
             style={{
               margin: "0 0 0.5rem",
               fontSize: "1.25rem",
-              fontWeight: 700,
-              fontVariationSettings: '"GRAD" 200',
-              letterSpacing: "-0.01em",
+              fontWeight: 500,
+              fontVariationSettings: '"GRAD" 50',
+              letterSpacing: "-0.025em",
               color: "var(--ge-fg)",
             }}
           >
@@ -224,8 +224,8 @@ export default function GlobalError({
               style={{
                 padding: "0.625rem 1.125rem",
                 fontSize: "0.875rem",
-                fontWeight: 450,
-                borderRadius: "0.5rem",
+                fontWeight: 500,
+                borderRadius: "0.625rem",
                 border: "none",
                 cursor: "pointer",
               }}
@@ -244,8 +244,8 @@ export default function GlobalError({
               style={{
                 padding: "0.625rem 1.125rem",
                 fontSize: "0.875rem",
-                fontWeight: 450,
-                borderRadius: "0.5rem",
+                fontWeight: 500,
+                borderRadius: "0.625rem",
                 cursor: "pointer",
               }}
             >

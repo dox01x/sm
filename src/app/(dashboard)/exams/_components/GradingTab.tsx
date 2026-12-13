@@ -4,557 +4,968 @@ import { useState, useMemo } from "react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { GradingRule } from "@/lib/database.types";
 import { ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import {
+  DASH_CARD,
+  DASH_SECTION_TITLE,
+} from "@/components/dashboard/dashboard-chrome";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "@/components/ui/segmented-control";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Pencil, Trash2 as Trash, Medal, RotateCcw as ArrowCounterClockwise, AlertTriangle, Search } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Medal,
+  RotateCcw,
+  AlertTriangle,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface GradingTabProps {
-    gradingRules: GradingRule[];
-    loading: boolean;
-    supabase: ReturnType<typeof import("@/lib/supabase/client").createClient>;
-    onRefresh: () => void;
+  gradingRules: GradingRule[];
+  loading: boolean;
+  supabase: ReturnType<typeof import("@/lib/supabase/client").createClient>;
+  onRefresh: () => void;
 }
 
-const getGradeBadgeColor = (grade: string) => {
-    switch (grade.toUpperCase()) {
-        case "A+":
-            return "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]";
-        case "A":
-            return "bg-[var(--primary-tint)] text-[var(--accent-foreground)] border-primary/25";
-        case "A-":
-            return "bg-[var(--info-bg)] text-[var(--info-text)] border-[var(--info-border)]";
-        case "B":
-            return "bg-secondary text-secondary-foreground border-border";
-        case "C":
-            return "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]";
-        case "D":
-            return "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]";
-        case "F":
-            return "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] font-semibold";
-        default:
-            return "bg-muted text-muted-foreground border-border";
-    }
+const getGradeBadgeVariant = (
+  grade: string
+): "success" | "default" | "info" | "secondary" | "neutral" | "warning" | "destructive" => {
+  switch (grade.toUpperCase()) {
+    case "A+":
+      return "success";
+    case "A":
+      return "default";
+    case "A-":
+      return "info";
+    case "B":
+      return "secondary";
+    case "C":
+      return "neutral";
+    case "D":
+      return "warning";
+    case "F":
+      return "destructive";
+    default:
+      return "neutral";
+  }
 };
 
-export function GradingTab({ gradingRules, loading, supabase, onRefresh }: GradingTabProps) {
-    const [categoryFilter, setCategoryFilter] = useState<string>("all");
-    const [searchQuery, setSearchQuery] = useState<string>("");
-    const debouncedSearch = useDebounce(searchQuery, 300);
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [editingGrade, setEditingGrade] = useState<GradingRule | null>(null);
-    const [form, setForm] = useState({
-        marks_category: 100,
-        min_marks: 0,
-        max_marks: 100,
-        grade: "",
-        grade_point: 5.0,
+function hasFullScaleCoverage(rules: GradingRule[], maxMarks: number): boolean {
+  if (rules.length === 0 || maxMarks <= 0) return false;
+  for (const r of rules) {
+    if (
+      !Number.isFinite(r.min_marks) ||
+      !Number.isFinite(r.max_marks) ||
+      r.min_marks < 0 ||
+      r.min_marks > r.max_marks ||
+      r.max_marks > maxMarks
+    ) {
+      return false;
+    }
+  }
+  const sorted = [...rules].sort(
+    (a, b) => a.min_marks - b.min_marks || a.max_marks - b.max_marks
+  );
+  if (sorted[0].min_marks !== 0) return false;
+
+  let coveredUpTo = sorted[0].max_marks;
+  for (let i = 1; i < sorted.length; i++) {
+    const next = sorted[i];
+    if (next.min_marks <= coveredUpTo) {
+      return false;
+    }
+    const bothIntegers =
+      Number.isInteger(coveredUpTo) && Number.isInteger(next.min_marks);
+    const maxAllowedStart = bothIntegers ? coveredUpTo + 1 : coveredUpTo + 0.01;
+    if (next.min_marks > maxAllowedStart) {
+      return false;
+    }
+    coveredUpTo = next.max_marks;
+  }
+  return Math.abs(coveredUpTo - maxMarks) < 0.001;
+}
+
+export function GradingTab({
+  gradingRules,
+  loading,
+  supabase,
+  onRefresh,
+}: GradingTabProps) {
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const debouncedSearch = useDebounce(searchQuery, 300);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingGrade, setEditingGrade] = useState<GradingRule | null>(null);
+  const [form, setForm] = useState({
+    marks_category: 100,
+    min_marks: "0",
+    max_marks: "100",
+    grade: "",
+    grade_point: "5.0",
+  });
+  const [formError, setFormError] = useState<string>("");
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    onConfirm: () => Promise<void> | void;
+  }>({ open: false, title: "", description: "", onConfirm: () => { } });
+
+  const dedupedGradingRules = useMemo(() => {
+    const seen = new Set<string>();
+    return gradingRules.filter((rule) => {
+      const key = `${rule.marks_category}::${rule.grade.trim().toUpperCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
-    const [formError, setFormError] = useState<string>("");
-    const [submitting, setSubmitting] = useState(false);
-    const [confirmLoading, setConfirmLoading] = useState(false);
+  }, [gradingRules]);
 
-    const [confirmState, setConfirmState] = useState<{
-        open: boolean;
-        title: string;
-        description: string;
-        onConfirm: () => Promise<void> | void;
-    }>({ open: false, title: "", description: "", onConfirm: () => { } });
+  const availableCategories = useMemo(() => {
+    const set = new Set<number>([100, 75, 50, 25]);
+    dedupedGradingRules.forEach((r) => set.add(r.marks_category));
+    return Array.from(set).sort((a, b) => b - a);
+  }, [dedupedGradingRules]);
 
-    const dedupedGradingRules = useMemo(() => {
-        const seen = new Set<string>();
-        return gradingRules.filter((rule) => {
-            const key = `${rule.marks_category}::${rule.grade.trim().toUpperCase()}`;
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-        });
-    }, [gradingRules]);
+  const effectiveCategoryFilter = useMemo(() => {
+    if (categoryFilter === "all") return "all";
+    const num = Number(categoryFilter);
+    return availableCategories.includes(num) ? categoryFilter : "all";
+  }, [categoryFilter, availableCategories]);
 
-    // Distinct categories in the system
-    const availableCategories = useMemo(() => {
-        const set = new Set<number>([100, 75, 50, 25]);
-        dedupedGradingRules.forEach((r) => set.add(r.marks_category));
-        return Array.from(set).sort((a, b) => b - a);
-    }, [dedupedGradingRules]);
+  const categoryOptions: SegmentedOption<string>[] = useMemo(
+    () => [
+      { value: "all", label: "All", badge: dedupedGradingRules.length },
+      ...availableCategories.map((cat) => ({
+        value: cat.toString(),
+        label: `${cat}M`,
+      })),
+    ],
+    [availableCategories, dedupedGradingRules.length]
+  );
 
-    // Filtered rules
-    const filteredRules = useMemo(() => {
-        const q = debouncedSearch.trim().toLowerCase();
-        return dedupedGradingRules.filter((r) => {
-            const matchesCat =
-                categoryFilter === "all" ? true : r.marks_category.toString() === categoryFilter;
-            const matchesSearch = q ? r.grade.toLowerCase().includes(q) : true;
-            return matchesCat && matchesSearch;
-        });
-    }, [dedupedGradingRules, categoryFilter, debouncedSearch]);
+  const filteredRules = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    return dedupedGradingRules.filter((r) => {
+      const matchesCat =
+        effectiveCategoryFilter === "all"
+          ? true
+          : r.marks_category.toString() === effectiveCategoryFilter;
+      const matchesSearch = q ? r.grade.toLowerCase().includes(q) : true;
+      return matchesCat && matchesSearch;
+    });
+  }, [dedupedGradingRules, effectiveCategoryFilter, debouncedSearch]);
 
-    // Validation logic
-    const validateForm = () => {
-        const trimmedGrade = form.grade.trim();
-        if (!trimmedGrade) {
-            setFormError("Grade name is required (e.g. A+, A, B)");
-            return false;
-        }
-        if (form.min_marks < 0) {
-            setFormError("Minimum marks cannot be negative");
-            return false;
-        }
-        if (form.max_marks <= 0) {
-            setFormError("Maximum marks must be greater than 0");
-            return false;
-        }
-        if (form.min_marks > form.max_marks) {
-            setFormError("Minimum marks cannot exceed Maximum marks");
-            return false;
-        }
-        if (form.grade_point < 0 || form.grade_point > 5.0) {
-            setFormError("Grade point must be between 0.00 and 5.00");
-            return false;
-        }
+  const dialogScaleOptions = useMemo(() => {
+    const set = new Set<number>([...availableCategories, 100, 75, 50, 25]);
+    if (form.marks_category > 0) set.add(form.marks_category);
+    return Array.from(set).sort((a, b) => b - a);
+  }, [availableCategories, form.marks_category]);
 
-        // Check range overlap with existing rules in the same category
-        const conflictingRule = dedupedGradingRules.find((r) => {
-            if (r.id === editingGrade?.id) return false;
-            if (r.marks_category !== form.marks_category) return false;
-            // Overlap condition: !(max1 < min2 || min1 > max2)
-            const overlap = !(form.max_marks < r.min_marks || form.min_marks > r.max_marks);
-            return overlap;
-        });
+  const parseFormNumbers = () => {
+    const min = Number(form.min_marks.trim());
+    const max = Number(form.max_marks.trim());
+    const gp = Number(form.grade_point.trim());
+    return { min, max, gp };
+  };
 
-        if (conflictingRule) {
-            setFormError(
-                `Marks range [${form.min_marks} - ${form.max_marks}] overlaps with Grade "${conflictingRule.grade}" [${conflictingRule.min_marks} - ${conflictingRule.max_marks}] in the ${form.marks_category} Marks category.`
-            );
-            return false;
-        }
+  const validateForm = () => {
+    const trimmedGrade = form.grade.trim().toUpperCase();
+    if (!trimmedGrade) {
+      setFormError("Grade name is required (e.g. A+, A, B).");
+      return false;
+    }
 
-        setFormError("");
-        return true;
-    };
+    const { min, max, gp } = parseFormNumbers();
+    if (form.min_marks.trim() === "" || !Number.isFinite(min) || min < 0) {
+      setFormError("Minimum marks must be 0 or greater.");
+      return false;
+    }
+    if (form.max_marks.trim() === "" || !Number.isFinite(max) || max <= 0) {
+      setFormError("Maximum marks must be greater than 0.");
+      return false;
+    }
+    if (min > max) {
+      setFormError("Minimum marks cannot exceed maximum marks.");
+      return false;
+    }
+    if (max > form.marks_category) {
+      setFormError(
+        `Maximum marks cannot exceed the ${form.marks_category}-mark scale limit.`
+      );
+      return false;
+    }
+    if (form.grade_point.trim() === "" || !Number.isFinite(gp) || gp < 0 || gp > 5.0) {
+      setFormError("Grade point must be between 0.00 and 5.00.");
+      return false;
+    }
 
-    const handleSave = async () => {
-        if (!validateForm()) return;
-        setSubmitting(true);
+    const duplicateGrade = dedupedGradingRules.find((r) => {
+      if (editingGrade?.id && r.id === editingGrade.id) return false;
+      return (
+        r.marks_category === form.marks_category &&
+        r.grade.trim().toUpperCase() === trimmedGrade
+      );
+    });
+
+    if (duplicateGrade) {
+      setFormError(
+        `Grade "${trimmedGrade}" already exists in the ${form.marks_category}-mark scale.`
+      );
+      return false;
+    }
+
+    const conflictingRule = dedupedGradingRules.find((r) => {
+      if (editingGrade?.id && r.id === editingGrade.id) return false;
+      if (r.marks_category !== form.marks_category) return false;
+      return !(max < r.min_marks || min > r.max_marks);
+    });
+
+    if (conflictingRule) {
+      setFormError(
+        `Range ${min}–${max} overlaps with "${conflictingRule.grade}" (${conflictingRule.min_marks}–${conflictingRule.max_marks}) in the ${form.marks_category}-mark scale.`
+      );
+      return false;
+    }
+
+    setFormError("");
+    return true;
+  };
+
+  const handleSave = async () => {
+    if (!validateForm()) return;
+    const { min, max, gp } = parseFormNumbers();
+    setSubmitting(true);
+    try {
+      const payload = {
+        marks_category: form.marks_category,
+        min_marks: min,
+        max_marks: max,
+        grade: form.grade.trim().toUpperCase(),
+        grade_point: gp,
+      };
+
+      if (editingGrade?.id) {
+        const { error } = await supabase
+          .from("grading_rules")
+          .update(payload)
+          .eq("id", editingGrade.id);
+        if (error) throw error;
+        toast.success(`Grading rule "${payload.grade}" updated`);
+      } else {
+        const { error } = await supabase.from("grading_rules").insert(payload);
+        if (error) throw error;
+        toast.success(
+          editingGrade
+            ? `Grading rule "${payload.grade}" saved`
+            : `Grading rule "${payload.grade}" added`
+        );
+      }
+
+      setForm({
+        marks_category: 100,
+        min_marks: "0",
+        max_marks: "100",
+        grade: "",
+        grade_point: "5.0",
+      });
+      setEditingGrade(null);
+      setDialogOpen(false);
+      onRefresh();
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to save grading rule"
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = (rule: GradingRule) => {
+    setConfirmState({
+      open: true,
+      title: `Delete grade "${rule.grade}" (${rule.marks_category} marks)?`,
+      description: `This removes the ${rule.min_marks}–${rule.max_marks} mark band from result calculations.`,
+      onConfirm: async () => {
+        setConfirmLoading(true);
         try {
-            const payload = {
-                marks_category: form.marks_category,
-                min_marks: form.min_marks,
-                max_marks: form.max_marks,
-                grade: form.grade.trim().toUpperCase(),
-                grade_point: form.grade_point,
-            };
+          const trimmedGrade = rule.grade.trim();
+          const targetUpper = trimmedGrade.toUpperCase();
+          const { data: dbMatches, error: fetchErr } = await supabase
+            .from("grading_rules")
+            .select("id, grade")
+            .eq("marks_category", rule.marks_category);
+          if (fetchErr) throw fetchErr;
 
-            if (editingGrade) {
-                const { error } = await supabase
-                    .from("grading_rules")
-                    .update(payload)
-                    .eq("id", editingGrade.id);
-                if (error) throw error;
-                toast.success(`Grading rule "${payload.grade}" updated`);
-            } else {
-                const { error } = await supabase.from("grading_rules").insert(payload);
-                if (error) throw error;
-                toast.success(`Grading rule "${payload.grade}" added`);
-            }
+          const idsToDelete = (dbMatches || [])
+            .filter(
+              (r) =>
+                Boolean(r.id) &&
+                String(r.grade ?? "")
+                  .trim()
+                  .toUpperCase() === targetUpper
+            )
+            .map((r) => r.id);
 
-            setForm({ marks_category: 100, min_marks: 0, max_marks: 100, grade: "", grade_point: 5.0 });
-            setEditingGrade(null);
-            setDialogOpen(false);
-            onRefresh();
+          if (idsToDelete.length > 0) {
+            const { error } = await supabase
+              .from("grading_rules")
+              .delete()
+              .in("id", idsToDelete);
+            if (error) throw error;
+          } else if (rule.id) {
+            const { error } = await supabase
+              .from("grading_rules")
+              .delete()
+              .eq("id", rule.id);
+            if (error) throw error;
+          } else {
+            const { error } = await supabase
+              .from("grading_rules")
+              .delete()
+              .eq("marks_category", rule.marks_category)
+              .ilike("grade", trimmedGrade);
+            if (error) throw error;
+          }
+
+          toast.success("Grading rule deleted");
+          setConfirmState((prev) => ({ ...prev, open: false }));
+          onRefresh();
         } catch (err: unknown) {
-            toast.error(err instanceof Error ? err.message : "Failed to save grading rule");
+          toast.error(
+            err instanceof Error ? err.message : "Failed to delete grading rule"
+          );
         } finally {
-            setSubmitting(false);
+          setConfirmLoading(false);
         }
-    };
+      },
+    });
+  };
 
-    const handleDelete = (rule: GradingRule) => {
-        setConfirmState({
-            open: true,
-            title: `Delete Grade "${rule.grade}" (${rule.marks_category} Marks)?`,
-            description: `This will remove the [${rule.min_marks} - ${rule.max_marks}] mark range rule from calculations.`,
-            onConfirm: async () => {
-                setConfirmLoading(true);
-                try {
-                    const targetGrade = rule.grade.trim().toUpperCase();
-                    const matchingIds = gradingRules
-                        .filter(
-                            (r) =>
-                                r.marks_category === rule.marks_category &&
-                                r.grade.trim().toUpperCase() === targetGrade
-                        )
-                        .map((r) => r.id);
-                    const idsToDelete = matchingIds.length > 0 ? matchingIds : [rule.id];
-                    const { error } = await supabase.from("grading_rules").delete().in("id", idsToDelete);
-                    if (error) throw error;
-                    toast.success("Grading rule deleted");
-                    setConfirmState((prev) => ({ ...prev, open: false }));
-                    onRefresh();
-                } catch (err: unknown) {
-                    toast.error(err instanceof Error ? err.message : "Failed to delete grading rule");
-                } finally {
-                    setConfirmLoading(false);
-                }
-            },
-        });
-    };
+  const handleReset = () => {
+    setConfirmState({
+      open: true,
+      title: "Reset grading rules to NCTB defaults?",
+      description:
+        "All custom grading rules will be replaced with standard 100, 75, 50, and 25-mark Bangladesh NCTB scale rules (A+: 80–100%, A: 70–79%, A-: 60–69%, B: 50–59%, C: 40–49%, D: 33–39%, F: <33%).",
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        try {
+          const { data: existingRows, error: fetchErr } = await supabase
+            .from("grading_rules")
+            .select("id");
+          if (fetchErr) throw fetchErr;
 
-    const handleReset = () => {
-        setConfirmState({
-            open: true,
-            title: "Reset grading rules to Bangladesh defaults?",
-            description:
-                "All custom grading rules will be replaced with standard 100, 75, 50, and 25-mark NCTB scale rules (A+: 80-100%, A: 70-79%, A-: 60-69%, B: 50-59%, C: 40-49%, D: 33-39%, F: <33%).",
-            onConfirm: async () => {
-                setConfirmLoading(true);
-                try {
-                    // Snapshot existing rule IDs first, insert defaults BEFORE deleting old rows
-                    // so a network/RLS failure during insert never wipes out existing grading rules.
-                    const previousIds = gradingRules.map((r) => r.id);
-                    const { error: insertErr } = await supabase.from("grading_rules").insert(ALL_DEFAULT_GRADING);
-                    if (insertErr) throw insertErr;
+          const previousIds = (existingRows || [])
+            .map((r) => r.id)
+            .filter((id): id is string => Boolean(id));
 
-                    if (previousIds.length > 0) {
-                        const { error: deleteErr } = await supabase
-                            .from("grading_rules")
-                            .delete()
-                            .in("id", previousIds);
-                        if (deleteErr) throw deleteErr;
-                    }
+          const { error: insertErr } = await supabase
+            .from("grading_rules")
+            .insert(ALL_DEFAULT_GRADING);
+          if (insertErr) throw insertErr;
 
-                    toast.success("Grading rules reset to NCTB defaults successfully");
-                    setConfirmState((prev) => ({ ...prev, open: false }));
-                    onRefresh();
-                } catch (err: unknown) {
-                    toast.error(err instanceof Error ? err.message : "Failed to reset grading rules");
-                } finally {
-                    setConfirmLoading(false);
-                }
-            },
-        });
-    };
+          if (previousIds.length > 0) {
+            const { error: deleteErr } = await supabase
+              .from("grading_rules")
+              .delete()
+              .in("id", previousIds);
+            if (deleteErr) throw deleteErr;
+          }
 
-    const openAdd = () => {
-        const cat = categoryFilter !== "all" ? parseInt(categoryFilter, 10) : 100;
-        setEditingGrade(null);
-        setForm({
-            marks_category: cat,
-            min_marks: Math.round(cat * 0.8),
-            max_marks: cat,
-            grade: "",
-            grade_point: 5.0,
-        });
-        setFormError("");
-        setDialogOpen(true);
-    };
+          toast.success("Grading rules reset to NCTB defaults");
+          setConfirmState((prev) => ({ ...prev, open: false }));
+          onRefresh();
+        } catch (err: unknown) {
+          toast.error(
+            err instanceof Error ? err.message : "Failed to reset grading rules"
+          );
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
+  };
 
-    const openEdit = (rule: GradingRule) => {
-        setEditingGrade(rule);
-        setForm({
-            marks_category: rule.marks_category,
-            min_marks: rule.min_marks,
-            max_marks: rule.max_marks,
-            grade: rule.grade,
-            grade_point: rule.grade_point,
-        });
-        setFormError("");
-        setDialogOpen(true);
-    };
+  const openAdd = () => {
+    const cat =
+      effectiveCategoryFilter !== "all"
+        ? parseInt(effectiveCategoryFilter, 10)
+        : 100;
+    setEditingGrade(null);
+    setForm({
+      marks_category: cat,
+      min_marks: String(Math.round(cat * 0.8)),
+      max_marks: String(cat),
+      grade: "",
+      grade_point: "5.0",
+    });
+    setFormError("");
+    setDialogOpen(true);
+  };
 
-    return (
-        <div className="space-y-6 w-full max-w-full min-w-0">
-            {/* Top Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
-                <div className="flex items-center gap-2 flex-wrap flex-1">
-                    {/* Category Filter */}
-                    <div className="w-full sm:w-auto">
-                        <Tabs value={categoryFilter} onValueChange={setCategoryFilter}>
-                            <TabsList className="bg-muted p-1 rounded-lg h-auto sm:h-9 flex flex-wrap sm:inline-flex w-full sm:w-auto">
-                                <TabsTrigger value="all" className="h-10 sm:h-7 px-3 sm:px-2.5 text-xs">
-                                    All ({dedupedGradingRules.length})
-                                </TabsTrigger>
-                                {availableCategories.map((cat) => (
-                                    <TabsTrigger key={cat} value={cat.toString()} className="h-10 sm:h-7 px-3 sm:px-2.5 text-xs">
-                                        {cat}M
-                                    </TabsTrigger>
-                                ))}
-                            </TabsList>
-                        </Tabs>
+  const openEdit = (rule: GradingRule) => {
+    setEditingGrade(rule);
+    setForm({
+      marks_category: rule.marks_category,
+      min_marks: String(rule.min_marks),
+      max_marks: String(rule.max_marks),
+      grade: rule.grade,
+      grade_point: String(rule.grade_point),
+    });
+    setFormError("");
+    setDialogOpen(true);
+  };
+
+  const parsedMinNum = Number(form.min_marks);
+  const parsedMaxNum = Number(form.max_marks);
+  const formMinPct =
+    form.marks_category > 0 && Number.isFinite(parsedMinNum)
+      ? Math.round((parsedMinNum / form.marks_category) * 100)
+      : 0;
+  const formMaxPct =
+    form.marks_category > 0 && Number.isFinite(parsedMaxNum)
+      ? Math.round((parsedMaxNum / form.marks_category) * 100)
+      : 0;
+
+  return (
+    <div className="space-y-5 w-full max-w-full min-w-0">
+      {/* Toolbar */}
+      <div
+        className={cn(
+          DASH_CARD,
+          "p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        )}
+      >
+        <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+          <div className="overflow-x-auto no-scrollbar max-w-full">
+            <SegmentedControl
+              ariaLabel="Filter by full marks scale"
+              size="sm"
+              options={categoryOptions}
+              value={effectiveCategoryFilter}
+              onValueChange={setCategoryFilter}
+            />
+          </div>
+
+          <div className="relative w-full sm:w-52">
+            <Search
+              className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+              strokeWidth={1.75}
+            />
+            <Input
+              id="grading-rules-search"
+              name="grading_search"
+              type="search"
+              aria-label="Filter letter grades"
+              placeholder="Filter grade..."
+              className="pl-9 h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+            className="flex-1 sm:flex-none h-10 rounded-lg border-border-strong bg-card gap-1.5"
+          >
+            <RotateCcw className="size-4" strokeWidth={1.75} />
+            <span>Reset NCTB defaults</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={openAdd}
+            className="flex-1 sm:flex-none h-10 px-4 rounded-lg gap-1.5 font-semibold"
+          >
+            <Plus className="size-4" strokeWidth={1.75} />
+            <span>Add rule</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Empty State */}
+      {dedupedGradingRules.length === 0 && !loading ? (
+        <EmptyState
+          icon={Medal}
+          title="No grading rules defined"
+          description="Load the standard Bangladesh NCTB grading scales or add custom mark bands for GPA calculation."
+          action={{
+            label: "Reset NCTB defaults",
+            icon: RotateCcw,
+            variant: "default",
+            onClick: handleReset,
+          }}
+          secondaryAction={{
+            label: "Add rule",
+            icon: Plus,
+            onClick: openAdd,
+          }}
+        />
+      ) : filteredRules.length === 0 && debouncedSearch.trim() ? (
+        <EmptyState
+          icon={Search}
+          title="No matching letter grades"
+          description={`No grading rules match "${debouncedSearch.trim()}" in this view.`}
+          action={{
+            label: "Clear search",
+            onClick: () => setSearchQuery(""),
+          }}
+        />
+      ) : (
+        <div className="space-y-5">
+          {availableCategories
+            .filter((cat) =>
+              effectiveCategoryFilter === "all"
+                ? true
+                : cat.toString() === effectiveCategoryFilter
+            )
+            .map((cat) => {
+              const allCatRules = dedupedGradingRules
+                .filter((r) => r.marks_category === cat)
+                .sort((a, b) => b.min_marks - a.min_marks);
+              const catRules = filteredRules
+                .filter((r) => r.marks_category === cat)
+                .sort((a, b) => b.min_marks - a.min_marks);
+
+              if (catRules.length === 0 && debouncedSearch.trim()) return null;
+
+              const completeCoverage = hasFullScaleCoverage(allCatRules, cat);
+
+              return (
+                <section
+                  key={cat}
+                  aria-label={`${cat} marks scale`}
+                  className={cn(DASH_CARD, "overflow-hidden")}
+                >
+                  <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h2 className={DASH_SECTION_TITLE}>
+                        {cat} marks scale
+                      </h2>
+                      <Badge variant="neutral" className="tabular-nums">
+                        {catRules.length} {catRules.length === 1 ? "tier" : "tiers"}
+                      </Badge>
                     </div>
 
-                    {/* Search */}
-                    <div className="relative w-full sm:w-48">
-                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                        <Input id="grading-rules-search" name="grading_search" type="search" aria-label="Filter grades" placeholder="Filter grade..." className="pl-8 h-10 sm:h-9 text-xs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                        />
+                    {allCatRules.length > 0 && (
+                      <Badge
+                        variant={completeCoverage ? "success" : "warning"}
+                        withIcon
+                        className="tabular-nums"
+                      >
+                        {completeCoverage
+                          ? `Complete (0–${cat})`
+                          : "Gap in mark range"}
+                      </Badge>
+                    )}
+                  </div>
+
+                  {catRules.length === 0 ? (
+                    <div className="py-10 px-5 text-center space-y-2">
+                      <p className="text-[14px] text-text-muted">
+                        No grading rules configured for the {cat}-mark scale yet.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setEditingGrade(null);
+                          setForm({
+                            marks_category: cat,
+                            min_marks: String(Math.round(cat * 0.8)),
+                            max_marks: String(cat),
+                            grade: "",
+                            grade_point: "5.0",
+                          });
+                          setFormError("");
+                          setDialogOpen(true);
+                        }}
+                        className="border-border-strong gap-1.5"
+                      >
+                        <Plus className="size-3.5" strokeWidth={1.75} />
+                        <span>Add {cat}M rule</span>
+                      </Button>
                     </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end sm:self-center">
-                    <Button variant="outline" size="sm" onClick={handleReset} className="h-10 sm:h-8 flex-1 sm:flex-none">
-                        <ArrowCounterClockwise size={14} className="mr-1.5" />
-                        Reset Defaults
-                    </Button>
-                    <Button size="sm" onClick={openAdd} className="h-10 sm:h-8 flex-1 sm:flex-none">
-                        <Plus size={15} className="mr-1" />
-                        Add Rule
-                    </Button>
-                </div>
-            </div>
-
-            {/* Empty State */}
-            {dedupedGradingRules.length === 0 && !loading ? (
-                <Card className="bg-transparent rounded-lg border-2 border-dashed border-border shadow-none">
-                    <CardContent className="flex flex-col items-center justify-center py-12 text-center space-y-3">
-                        <Medal size={32} strokeWidth={1.2} className="text-text-muted" />
-                        <h3 className="font-semibold text-base text-foreground">No grading rules defined</h3>
-                        <p className="text-xs text-muted-foreground max-w-sm">
-                            Click &quot;Reset Defaults&quot; to load standard Bangladesh NCTB grading scales or &quot;Add Rule&quot; to create custom ranges.
-                        </p>
-                    </CardContent>
-                </Card>
-            ) : (
-                <div className="space-y-4">
-                    {availableCategories
-                        .filter((cat) => (categoryFilter === "all" ? true : cat.toString() === categoryFilter))
-                        .map((cat) => {
-                            const catRules = filteredRules
-                                .filter((r) => r.marks_category === cat)
-                                .sort((a, b) => b.min_marks - a.min_marks);
-
-                            if (catRules.length === 0 && debouncedSearch.trim()) return null;
+                  ) : (
+                    <div className="w-full max-w-full overflow-x-auto thin-scrollbar">
+                      <Table variant="plain">
+                        <TableHeader>
+                          <TableRow className="border-b border-border-strong hover:bg-transparent">
+                            <TableHead className="w-44">Marks range</TableHead>
+                            <TableHead className="text-center w-28">
+                              Letter grade
+                            </TableHead>
+                            <TableHead className="text-center w-28">
+                              Grade point
+                            </TableHead>
+                            <TableHead className="text-center">
+                              Scale span
+                            </TableHead>
+                            <TableHead className="text-right w-28">
+                              Actions
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {catRules.map((rule) => {
+                            const pctMin =
+                              cat > 0
+                                ? Math.max(
+                                    0,
+                                    Math.min(
+                                      100,
+                                      Math.round((rule.min_marks / cat) * 100)
+                                    )
+                                  )
+                                : 0;
+                            const pctMax =
+                              cat > 0
+                                ? Math.max(
+                                    pctMin,
+                                    Math.min(
+                                      100,
+                                      Math.round((rule.max_marks / cat) * 100)
+                                    )
+                                  )
+                                : 0;
+                            const spanWidth = Math.max(4, pctMax - pctMin);
+                            const clampedLeft = Math.min(96, pctMin);
 
                             return (
-                                <Card key={cat} className="bg-card rounded-lg border-border shadow-none overflow-hidden">
-                                    <CardHeader className="py-3 px-4 bg-muted/20 border-b border-border flex flex-row items-center justify-between">
-                                        <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                                            <Medal size={14} className="text-primary" />
-                                            <span>{cat} Marks Scale Rules</span>
-                                        </CardTitle>
-                                        <Badge variant="secondary" className="text-[10px] font-semibold ">
-                                            {catRules.length} Tiers
-                                        </Badge>
-                                    </CardHeader>
-                                    <CardContent className="p-0">
-                                        <div className="w-full max-w-full overflow-x-auto">
-                                            <Table variant="plain">
-                                                <TableHeader>
-                                                    <TableRow className="bg-muted/30 hover:bg-muted/30">
-                                                        <TableHead className=" w-40">Score Range</TableHead>
-                                                        <TableHead className="text-center w-28">Letter Grade</TableHead>
-                                                        <TableHead className="text-center w-28">Grade Point (GPA)</TableHead>
-                                                        <TableHead className="text-center ">Scale Proportion</TableHead>
-                                                        <TableHead className="text-right w-24">Actions</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {catRules.map((rule) => {
-                                                        const pctMin = Math.round((rule.min_marks / cat) * 100);
-                                                        const pctMax = Math.round((rule.max_marks / cat) * 100);
-                                                        return (
-                                                            <TableRow key={rule.id || `${cat}-${rule.grade}-${rule.min_marks}`} className="hover:bg-muted/40 transition-colors">
-                                                                <TableCell className="font-bold text-xs">
-                                                                    <div className="flex items-center gap-2">
-                                                                        <span className="tabular-nums font-semibold text-foreground text-sm">
-                                                                            {rule.min_marks} - {rule.max_marks}
-                                                                        </span>
-                                                                        <span className="text-[10px] text-muted-foreground">
-                                                                            ({pctMin}% - {pctMax}%)
-                                                                        </span>
-                                                                    </div>
-                                                                </TableCell>
-                                                                <TableCell className="text-center">
-                                                                    <Badge variant="outline" className={`text-xs font-semibold px-2 py-0.5 ${getGradeBadgeColor(rule.grade)}`} >
-                                                                        {rule.grade}
-                                                                    </Badge>
-                                                                </TableCell>
-                                                                <TableCell className="text-center font-bold text-sm text-foreground tabular-nums">
-                                                                    {Number(rule.grade_point).toFixed(2)}
-                                                                </TableCell>
-                                                                <TableCell className="text-center">
-                                                                    <div className="w-full max-w-[160px] mx-auto bg-muted rounded-full h-2 overflow-hidden">
-                                                                        <div
-                                                                            className="h-full bg-primary/70 rounded-full"
-                                                                            style={{
-                                                                                width: `${Math.min(
-                                                                                    100,
-                                                                                    Math.max(5, pctMax - pctMin + 5)
-                                                                                )}%`,
-                                                                                marginLeft: `${pctMin}%`,
-                                                                            }}
-                                                                        />
-                                                                    </div>
-                                                                </TableCell>
-                                                                <TableCell className="text-right">
-                                                                    <div className="flex justify-end gap-1">
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground"
-                                                                            onClick={() => openEdit(rule)}
-                                                                            title="Edit grading rule"
-                                                                            aria-label={`Edit grade ${rule.grade} (${rule.marks_category} marks scale)`}
-                                                                        >
-                                                                            <Pencil size={13} />
-                                                                        </Button>
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-10 w-10 sm:h-8 sm:w-8 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20"
-                                                                            onClick={() => handleDelete(rule)}
-                                                                            title="Delete grading rule"
-                                                                            aria-label={`Delete grade ${rule.grade} (${rule.marks_category} marks scale)`}
-                                                                        >
-                                                                            <Trash size={13} />
-                                                                        </Button>
-                                                                    </div>
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        );
-                                                    })}
-                                                </TableBody>
-                                            </Table>
-                                        </div>
-                                    </CardContent>
-                                </Card>
+                              <TableRow
+                                key={
+                                  rule.id ||
+                                  `${cat}-${rule.grade}-${rule.min_marks}`
+                                }
+                                className="hover:bg-surface-hover transition-colors"
+                              >
+                                <TableCell className="tabular-nums">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold text-foreground text-[14px]">
+                                      {rule.min_marks} – {rule.max_marks}
+                                    </span>
+                                    <span className="text-[13px] text-text-muted">
+                                      ({pctMin}%–{pctMax}%)
+                                    </span>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <Badge
+                                    variant={getGradeBadgeVariant(rule.grade)}
+                                    className="font-semibold px-2.5"
+                                  >
+                                    {rule.grade}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-center font-semibold text-[14px] text-foreground tabular-nums">
+                                  {Number(rule.grade_point).toFixed(2)}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <div className="w-full max-w-[180px] mx-auto bg-secondary rounded-full h-2 overflow-hidden relative">
+                                    <div
+                                      className="h-full bg-primary rounded-full"
+                                      style={{
+                                        width: `${Math.min(
+                                          100 - clampedLeft,
+                                          spanWidth
+                                        )}%`,
+                                        marginLeft: `${clampedLeft}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      className="size-9 text-text-secondary hover:text-foreground"
+                                      onClick={() => openEdit(rule)}
+                                      title="Edit grading rule"
+                                      aria-label={`Edit grade ${rule.grade} (${rule.marks_category} marks scale)`}
+                                    >
+                                      <Pencil
+                                        className="size-3.5"
+                                        strokeWidth={1.75}
+                                      />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                      onClick={() => handleDelete(rule)}
+                                      title="Delete grading rule"
+                                      aria-label={`Delete grade ${rule.grade} (${rule.marks_category} marks scale)`}
+                                    >
+                                      <Trash2
+                                        className="size-3.5"
+                                        strokeWidth={1.75}
+                                      />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
                             );
-                        })}
-                </div>
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+        </div>
+      )}
+
+      {/* Dialog: Add / Edit Rule */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-[17px] font-semibold flex items-center gap-2">
+              <Medal className="size-4 text-primary" strokeWidth={1.75} />
+              <span>
+                {editingGrade ? "Edit grading rule" : "Add grading rule"}
+              </span>
+            </DialogTitle>
+            <DialogDescription className="text-[13.5px]">
+              Define mark boundaries, letter grade, and grade points for GPA
+              calculation.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSave();
+            }}
+            className="space-y-4 py-2"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="grading-marks-category" className="font-semibold">
+                Marks scale
+              </Label>
+              <Select
+                value={String(form.marks_category)}
+                onValueChange={(v) => {
+                  const cat = parseInt(v, 10);
+                  const curMin = Number(form.min_marks);
+                  const curMax = Number(form.max_marks);
+                  setForm({
+                    ...form,
+                    marks_category: cat,
+                    min_marks:
+                      Number.isFinite(curMin) && curMin > cat
+                        ? String(Math.round(cat * 0.8))
+                        : form.min_marks,
+                    max_marks:
+                      Number.isFinite(curMax) && curMax > cat
+                        ? String(cat)
+                        : form.max_marks,
+                  });
+                }}
+              >
+                <SelectTrigger
+                  id="grading-marks-category"
+                  className="h-11 rounded-lg border-border-strong bg-card font-medium"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {dialogScaleOptions.map((cat) => (
+                    <SelectItem key={cat} value={String(cat)}>
+                      {cat} full marks scale
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="grading-min-marks" className="font-semibold">
+                  Min marks
+                </Label>
+                <Input
+                  id="grading-min-marks"
+                  name="min_marks"
+                  type="number"
+                  step="any"
+                  min={0}
+                  max={form.marks_category}
+                  value={form.min_marks}
+                  onChange={(e) => {
+                    setForm({
+                      ...form,
+                      min_marks: e.target.value,
+                    });
+                    if (formError) setFormError("");
+                  }}
+                  className="h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="grading-max-marks" className="font-semibold">
+                  Max marks
+                </Label>
+                <Input
+                  id="grading-max-marks"
+                  name="max_marks"
+                  type="number"
+                  step="any"
+                  min={0}
+                  max={form.marks_category}
+                  value={form.max_marks}
+                  onChange={(e) => {
+                    setForm({
+                      ...form,
+                      max_marks: e.target.value,
+                    });
+                    if (formError) setFormError("");
+                  }}
+                  className="h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm"
+                />
+              </div>
+            </div>
+
+            <p className="text-[13px] text-text-muted tabular-nums">
+              Percentage equivalent: {formMinPct}% – {formMaxPct}% of{" "}
+              {form.marks_category} marks
+            </p>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="grading-letter-grade" className="font-semibold">
+                  Letter grade
+                </Label>
+                <Input
+                  id="grading-letter-grade"
+                  name="grade"
+                  placeholder="A+, A, A-, B, C, D, F"
+                  value={form.grade}
+                  onChange={(e) => {
+                    setForm({ ...form, grade: e.target.value.toUpperCase() });
+                    if (formError) setFormError("");
+                  }}
+                  className="h-11 rounded-lg border-border-strong bg-background font-semibold text-base md:text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="grading-grade-point" className="font-semibold">
+                  Grade point (0.0–5.0)
+                </Label>
+                <Input
+                  id="grading-grade-point"
+                  name="grade_point"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={5.0}
+                  value={form.grade_point}
+                  onChange={(e) => {
+                    setForm({
+                      ...form,
+                      grade_point: e.target.value,
+                    });
+                    if (formError) setFormError("");
+                  }}
+                  className="h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm"
+                />
+              </div>
+            </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="p-3 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] text-[13px] font-medium flex items-start gap-2"
+              >
+                <AlertTriangle
+                  className="size-4 shrink-0 mt-0.5"
+                  strokeWidth={1.75}
+                />
+                <span>{formError}</span>
+              </div>
             )}
 
-            {/* Dialog: Add / Edit Rule */}
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-md ">
-                    <DialogHeader>
-                        <DialogTitle className="text-base font-bold flex items-center gap-2">
-                            <Medal size={18} className="text-primary" />
-                            {editingGrade ? "Edit Grading Rule" : "Add Grading Rule"}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs">
-                            Define mark range boundaries, letter grade, and grade points for GPA calculation.
-                        </DialogDescription>
-                    </DialogHeader>
+            <DialogFooter className="gap-2 pt-2">
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-border-strong"
+                >
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" disabled={submitting}>
+                {submitting
+                  ? "Saving..."
+                  : editingGrade
+                    ? "Update rule"
+                    : "Add rule"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            handleSave();
-                        }}
-                        className="space-y-4 py-2"
-                    >
-                        <div className="space-y-1.5">
-                            <Label htmlFor="grading-marks-category" className="text-xs font-semibold">Marks Category</Label>
-                            <Select
-                                value={String(form.marks_category)}
-                                onValueChange={(v) => {
-                                    const cat = parseInt(v, 10);
-                                    setForm({
-                                        ...form,
-                                        marks_category: cat,
-                                        min_marks: form.min_marks > cat ? Math.round(cat * 0.8) : form.min_marks,
-                                        max_marks: form.max_marks > cat ? cat : form.max_marks,
-                                    });
-                                }}
-                            >
-                                <SelectTrigger id="grading-marks-category" className="h-9 bg-muted/40 font-medium text-xs">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="100" className="text-xs">100 Full Marks Scale</SelectItem>
-                                    <SelectItem value="75" className="text-xs">75 Full Marks Scale</SelectItem>
-                                    <SelectItem value="50" className="text-xs">50 Full Marks Scale</SelectItem>
-                                    <SelectItem value="25" className="text-xs">25 Full Marks Scale</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="grading-min-marks" className="text-xs font-semibold">Min Marks</Label>
-                                <Input id="grading-min-marks" name="min_marks" type="number" min={0} max={form.marks_category} value={form.min_marks} onChange={(e) => {
-                                    setForm({ ...form, min_marks: parseFloat(e.target.value) || 0 });
-                                    if (formError) setFormError("");
-                                }}
-                                    className="h-9 text-xs font-medium"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="grading-max-marks" className="text-xs font-semibold">Max Marks</Label>
-                                <Input id="grading-max-marks" name="max_marks" type="number" min={0} max={form.marks_category} value={form.max_marks} onChange={(e) => {
-                                    setForm({ ...form, max_marks: parseFloat(e.target.value) || 0 });
-                                    if (formError) setFormError("");
-                                }}
-                                    className="h-9 text-xs font-medium"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="grading-letter-grade" className="text-xs font-semibold">Letter Grade</Label>
-                                <Input id="grading-letter-grade" name="grade" placeholder="A+, A, A-, B, C, D, F" value={form.grade} onChange={(e) => {
-                                    setForm({ ...form, grade: e.target.value.toUpperCase() });
-                                    if (formError) setFormError("");
-                                }}
-                                    className="h-9 text-xs font-semibold uppercase"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="grading-grade-point" className="text-xs font-semibold">Grade Point (0.0 - 5.0)</Label>
-                                <Input id="grading-grade-point" name="grade_point" type="number" step="0.01" min={0} max={5.0} value={form.grade_point} onChange={(e) => {
-                                    setForm({ ...form, grade_point: parseFloat(e.target.value) || 0 });
-                                    if (formError) setFormError("");
-                                }}
-                                    className="h-9 text-xs font-mono font-semibold"
-                                />
-                            </div>
-                        </div>
-
-                        {formError && (
-                            <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold flex items-start gap-2">
-                                <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-                                <span>{formError}</span>
-                            </div>
-                        )}
-
-                        <DialogFooter className="gap-2 pt-2">
-                            <DialogClose asChild>
-                                <Button type="button" variant="outline" className="rounded-md text-xs " >
-                                    Cancel
-                                </Button>
-                            </DialogClose>
-                            <Button type="submit" disabled={submitting} className="rounded-md text-xs bg-primary text-primary-foreground hover:bg-primary/90" >
-                                {submitting ? "Saving..." : editingGrade ? "Update Rule" : "Add Rule"}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            {/* Confirm Dialog */}
-            <ConfirmDialog
-                open={confirmState.open}
-                onOpenChange={(open) => {
-                    if (!confirmLoading) setConfirmState((prev) => ({ ...prev, open }));
-                }}
-                title={confirmState.title}
-                description={confirmState.description}
-                confirmLabel="Proceed"
-                variant="destructive"
-                loading={confirmLoading}
-                onConfirm={confirmState.onConfirm}
-            />
-        </div>
-    );
+      <ConfirmDialog
+        open={confirmState.open}
+        onOpenChange={(open) => {
+          if (!confirmLoading) setConfirmState((prev) => ({ ...prev, open }));
+        }}
+        title={confirmState.title}
+        description={confirmState.description}
+        confirmLabel="Proceed"
+        variant="destructive"
+        loading={confirmLoading}
+        onConfirm={confirmState.onConfirm}
+      />
+    </div>
+  );
 }

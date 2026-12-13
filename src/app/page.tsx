@@ -5,10 +5,13 @@ import { isDevAuthDisabled } from "@/lib/api-auth";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { getPublicNotices } from "@/lib/supabase/public-notices";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { formatInstitutionName, sanitizeInstitutionalPhone } from "@/lib/utils";
 import { InstitutionalGateway } from "@/components/landing/institutional-gateway";
 
 export const metadata: Metadata = {
-  title: { absolute: INSTITUTION_DEFAULTS.name },
+  title: {
+    absolute: `${INSTITUTION_DEFAULTS.name} — Academic Portal & Campus Office`,
+  },
 };
 
 export const dynamic = "force-dynamic";
@@ -42,11 +45,35 @@ export default async function HomePage() {
     }
   }
 
+  const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
+  const safePhone = sanitizeInstitutionalPhone(branding.phone);
+  const orgJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    name: schoolName,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: branding.address?.trim() || INSTITUTION_DEFAULTS.address,
+      addressCountry: "BD",
+    },
+    ...(safePhone ? { telephone: safePhone } : {}),
+    ...(branding.email?.trim() ? { email: branding.email.trim() } : {}),
+    ...(branding.established_year?.trim()
+      ? { foundingDate: branding.established_year.trim().replace(/^est\.?\s*/i, "") }
+      : {}),
+  };
+
   return (
-    <InstitutionalGateway
-      branding={branding}
-      publicNotices={publicNotices}
-      isStaffSignedIn={isStaffSignedIn}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+      />
+      <InstitutionalGateway
+        branding={branding}
+        publicNotices={publicNotices}
+        isStaffSignedIn={isStaffSignedIn}
+      />
+    </>
   );
 }

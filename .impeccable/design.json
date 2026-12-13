@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T01:45:00+06:00",
+  "title": "Design System: Basurhat Model Madrasah",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Indigo Signal",
+        "canonical": "#6366f1",
+        "tonalRamp": ["#1e1b4b", "#312e81", "#3730a3", "#4338ca", "#4f46e5", "#6366f1", "#818cf8", "#e0e7ff"]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Slate Canvas",
+        "canonical": "#f8fafc",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#e2e8f0", "#f8fafc"]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Elevated White",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#f1f5f9", "#ffffff"]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#1e293b",
+        "tonalRamp": ["#0b1120", "#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#cbd5e1", "#f1f5f9"]
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Sidebar Rail",
+        "canonical": "#f1f5f9",
+        "tonalRamp": ["#0b1120", "#0f172a", "#1e293b", "#334155", "#64748b", "#94a3b8", "#e2e8f0", "#f1f5f9"]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Indigo Tint",
+        "canonical": "#e0e7ff",
+        "tonalRamp": ["#1e1b4b", "#312e81", "#3730a3", "#4f46e5", "#6366f1", "#a5b4fc", "#c7d2fe", "#e0e7ff"]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline Slate",
+        "canonical": "#d1d5db",
+        "tonalRamp": ["#1e293b", "#334155", "#475569", "#64748b", "#8592a6", "#9ca3af", "#d1d5db", "#e5e7eb"]
+      },
+      "destructive": {
+        "role": "semantic",
+        "displayName": "Validation Crimson",
+        "canonical": "#ef4444",
+        "tonalRamp": ["#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fecaca", "#fef2f2"]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Emerald Verified",
+        "canonical": "#157A4A",
+        "tonalRamp": ["#064e3b", "#065f46", "#11633c", "#157a4a", "#10b981", "#34d399", "#bcead5", "#ecfdf5"]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Amber Attention",
+        "canonical": "#B45309",
+        "tonalRamp": ["#78350f", "#92400e", "#9a4a0b", "#b45309", "#f59e0b", "#fbbf24", "#f5dda9", "#fef8ec"]
+      },
+      "info": {
+        "role": "semantic",
+        "displayName": "Azure Notice",
+        "canonical": "#2563EB",
+        "tonalRamp": ["#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#c7dcfe", "#eff6ff"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Hero Display", "purpose": "Primary homepage H1 institution title only." },
+      "headline": { "displayName": "Section Headline", "purpose": "Major landing and public route section H2 titles." },
+      "masthead": { "displayName": "Operational Masthead", "purpose": "Unified Young Serif PageHeader H1 across Dashboard, Exams, Students, and all ERP modules." },
+      "programme-title": { "displayName": "Programme Title", "purpose": "Clickable study division titles and editorial counters." },
+      "kpi-value": { "displayName": "KPI Metric Figure", "purpose": "Tabular Google Sans GRAD 25 figures inside KpiStrip cells." },
+      "section-title": { "displayName": "Card & Panel Title", "purpose": "Standardized 17px semibold CardTitle and SURFACE_SECTION_TITLE headers." },
+      "title": { "displayName": "Subsection Title", "purpose": "Standardized 19px H3 titles across public cards and grids." },
+      "lead": { "displayName": "Editorial Lead", "purpose": "Hero and About introductory copy." },
+      "body": { "displayName": "Standard Body", "purpose": "Section introductions, contact values, and form inputs." },
+      "body-compact": { "displayName": "Compact Body", "purpose": "Card descriptions, notice previews, and table rows." },
+      "ui": { "displayName": "UI Control", "purpose": "Buttons, navigation items, tabs, and form labels." },
+      "table-header": { "displayName": "Table Column Header", "purpose": "13px semibold column headers inside TableHead." },
+      "label": { "displayName": "Caption & Pill", "purpose": "Metadata keys, KpiStrip labels, weekday pills, and badges." }
+    },
+    "shadows": [
+      {
+        "name": "shadow-card-light",
+        "value": "0 6px 24px -12px rgba(15, 23, 42, 0.10)",
+        "purpose": "Unified ambient elevation for SURFACE_CARD, GW_CARD, DASH_CARD, Card, KpiStrip, Table, and EmptyState in Light Mode."
+      },
+      {
+        "name": "shadow-card-dark",
+        "value": "0 10px 28px -14px rgba(2, 6, 23, 0.45)",
+        "purpose": "Deep Slate ambient elevation for all elevated cards in Dark Mode."
+      },
+      {
+        "name": "shadow-menu",
+        "value": "0 8px 24px -4px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04)",
+        "purpose": "SelectContent, DropdownMenu, and DatePicker calendar popover elevation."
+      },
+      {
+        "name": "shadow-modal",
+        "value": "0 20px 44px -8px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.05)",
+        "purpose": "Dialog, ConfirmDialog, Credenza, and drawer elevation."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-gateway",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Standard easing for button transitions, link underlines, and popover entrances."
+      },
+      {
+        "name": "duration-control",
+        "value": "150ms",
+        "purpose": "Color, border, and subtle 1px press response on interactive buttons, tabs, and inputs."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Editorial Page Masthead",
+      "kind": "nav",
+      "refersTo": "masthead",
+      "description": "Canonical PageHeader pairing Young Serif masthead title, session metadata, and aligned action controls.",
+      "html": "<header class=\"ds-masthead\"><div class=\"ds-masthead-copy\"><h1 class=\"ds-masthead-title\">Examinations</h1><p class=\"ds-masthead-meta\">Basurhat Model Madrasah · Session 2026</p></div><div class=\"ds-masthead-actions\"><button type=\"button\" class=\"ds-btn-masthead\">New exam</button><button type=\"button\" class=\"ds-btn-masthead-primary\">Enter marks</button></div></header>",
+      "css": ".ds-masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border, #d1d5db); } .ds-masthead-copy { display: flex; flex-direction: column; gap: 6px; } .ds-masthead-title { margin: 0; font-family: \"Young Serif\", Georgia, serif; font-size: 32px; font-weight: 400; line-height: 1.1; letter-spacing: -0.02em; color: var(--foreground, #1e293b); } .ds-masthead-meta { margin: 0; font-size: 14px; color: var(--text-secondary, #475569); font-variant-numeric: tabular-nums; } .ds-masthead-actions { display: flex; gap: 10px; align-items: center; } .ds-btn-masthead { height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border-strong, #8592a6); background: var(--card, #ffffff); color: var(--foreground, #1e293b); font-size: 13.5px; font-weight: 500; cursor: pointer; } .ds-btn-masthead-primary { height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: var(--primary, #6366f1); color: var(--primary-foreground, #ffffff); font-size: 14px; font-weight: 600; cursor: pointer; }"
+    },
+    {
+      "name": "Hairline KPI Strip",
+      "kind": "card",
+      "refersTo": "kpi-strip",
+      "description": "Unified KpiStrip container dividing key metrics with 1px Slate hairlines and tabular numerals.",
+      "html": "<div class=\"ds-kpi-strip\"><div class=\"ds-kpi-cell\"><div class=\"ds-kpi-top\"><span class=\"ds-kpi-label\">Enrolled students</span><span class=\"ds-kpi-badge\">+12 enrolled</span></div><div class=\"ds-kpi-val\">486</div><div class=\"ds-kpi-fact\">264 boys · 222 girls</div></div><div class=\"ds-kpi-cell\"><div class=\"ds-kpi-top\"><span class=\"ds-kpi-label\">Today's attendance</span><span class=\"ds-kpi-badge-ok\">94%</span></div><div class=\"ds-kpi-val\">457</div><div class=\"ds-kpi-fact\">457 present · 29 absent</div></div></div>",
+      "css": ".ds-kpi-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--border, #d1d5db); border-radius: 16px; background: var(--card, #ffffff); overflow: hidden; box-shadow: 0 6px 24px -12px rgba(15, 23, 42, 0.10); } .ds-kpi-cell { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 24px; } .ds-kpi-cell + .ds-kpi-cell { border-left: 1px solid var(--border, #d1d5db); } .ds-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ds-kpi-label { font-size: 13px; font-weight: 600; color: var(--text-muted, #64748b); } .ds-kpi-badge { padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(99,102,241,0.2); background: var(--accent, #e0e7ff); color: var(--accent-foreground, #3730a3); font-size: 13px; font-weight: 500; } .ds-kpi-badge-ok { padding: 2px 8px; border-radius: 6px; border: 1px solid #bcead5; background: #ecfdf5; color: #11633c; font-size: 13px; font-weight: 500; } .ds-kpi-val { font-size: 31px; font-weight: 500; line-height: 1.08; letter-spacing: -0.025em; color: var(--foreground, #1e293b); font-variant-numeric: tabular-nums; } .ds-kpi-fact { font-size: 13px; font-weight: 500; color: var(--text-secondary, #475569); font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary Indigo action button (GW_BTN_PRIMARY / Button default) for primary submissions and navigation.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Apply online</button>",
+      "css": ".ds-btn-primary { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 8px; padding: 0 24px; background: var(--primary, #6366f1); color: var(--primary-foreground, #ffffff); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; } .ds-btn-primary:hover { background: var(--primary-hover, #4f46e5); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--link, #4f46e5); outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral bordered button (GW_BTN_SECONDARY / Button outline) with accessible border contrast.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">About the madrasah</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border-strong, #8592a6); border-radius: 8px; padding: 0 24px; background: var(--card, #ffffff); color: var(--foreground, #1e293b); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, transform 150ms ease; } .ds-btn-secondary:hover { border-color: var(--link, #4f46e5); color: var(--link, #4f46e5); background: var(--primary-pale, #eef2ff); } .ds-btn-secondary:active { transform: translateY(1px); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--link, #4f46e5); outline-offset: 3px; }"
+    },
+    {
+      "name": "Editorial Underline Link",
+      "kind": "nav",
+      "refersTo": "button-primary",
+      "description": "Action link (.taste-link) with 2.5px Indigo hover underline and directional arrow.",
+      "html": "<a href=\"#programmes\" class=\"ds-taste-link\"><span>All notices</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a>",
+      "css": ".ds-taste-link { position: relative; display: inline-flex; min-height: 44px; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--link, #4f46e5); text-decoration: none; } .ds-taste-link::after { content: \"\"; position: absolute; left: 0; right: 0; bottom: 7px; height: 2.5px; border-radius: 9999px; background: var(--link, #4f46e5); transform: scaleX(0); transform-origin: left; transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-taste-link:hover::after, .ds-taste-link:focus-visible::after { transform: scaleX(1); }"
+    },
+    {
+      "name": "Underline Navigation Tabs",
+      "kind": "nav",
+      "refersTo": "tab-underline",
+      "description": "Unified horizontal underline tabs shared by VercelTabs and Radix TabsList.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" class=\"ds-tab ds-tab-active\">Overview</button><button type=\"button\" role=\"tab\" aria-selected=\"false\" class=\"ds-tab\">Exam terms</button><button type=\"button\" role=\"tab\" aria-selected=\"false\" class=\"ds-tab\">Grading scale</button></div>",
+      "css": ".ds-tabs { display: flex; align-items: stretch; gap: 4px; height: 42px; border-bottom: 1px solid var(--border, #d1d5db); } .ds-tab { position: relative; display: inline-flex; align-items: center; padding: 0 10px; border: none; background: transparent; color: var(--text-secondary, #475569); font-size: 13.5px; font-weight: 500; cursor: pointer; border-radius: 6px 6px 0 0; } .ds-tab:hover { color: var(--link, #4f46e5); background: var(--primary-pale, #eef2ff); } .ds-tab-active { color: var(--foreground, #1e293b); font-weight: 600; } .ds-tab-active::after { content: \"\"; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 9999px; background: var(--primary, #6366f1); }"
+    },
+    {
+      "name": "Unified Surface Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Standard SURFACE_CARD / GW_CARD / Card container with 16px corners, hairline border, and Slate shadow.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Daily attendance and routine</h3><p class=\"ds-card-body\">Class teachers take roll call every morning. Guardians read the monthly attendance summary.</p></div>",
+      "css": ".ds-card { border: 1px solid var(--border, #d1d5db); border-radius: 16px; background: var(--card, #ffffff); color: var(--foreground, #1e293b); padding: 24px; box-shadow: 0 6px 24px -12px rgba(15, 23, 42, 0.10); } .ds-card-title { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -0.015em; } .ds-card-body { margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: var(--text-secondary, #475569); }"
+    },
+    {
+      "name": "Weekday Attendance Pill",
+      "kind": "chip",
+      "refersTo": "pill-accent",
+      "description": "Saturday-Thursday roll-call chip using Indigo Tint and Deep Indigo Ink.",
+      "html": "<div class=\"ds-pill\"><span>Sat</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></div>",
+      "css": ".ds-pill { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 52px; padding: 10px 8px; border-radius: 8px; background: var(--accent, #e0e7ff); color: var(--accent-foreground, #3730a3); font-size: 13px; font-weight: 600; } .ds-pill svg { color: var(--link, #4f46e5); }"
+    },
+    {
+      "name": "Form Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "48px accessible input field framed with --border-strong and Indigo focus border.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-serial\">Serial number</label><input id=\"ds-serial\" type=\"text\" placeholder=\"TC-2026-000042\" class=\"ds-input\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 8px; } .ds-label { font-size: 14.5px; font-weight: 600; color: var(--foreground, #1e293b); } .ds-input { height: 48px; width: 100%; border: 1px solid var(--border-strong, #8592a6); border-radius: 8px; background: var(--background, #f8fafc); padding: 0 14px; font-size: 16px; color: var(--foreground, #1e293b); outline: none; transition: border-color 150ms ease; } .ds-input:focus-visible { border-color: var(--link, #4f46e5); outline: 2px solid var(--link, #4f46e5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Custom DatePicker Trigger",
+      "kind": "custom",
+      "refersTo": "input",
+      "description": "48px Date of birth button trigger paired with the custom Month/Year Calendar popover.",
+      "html": "<button type=\"button\" class=\"ds-datepicker\"><span>Select date of birth</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg></button>",
+      "css": ".ds-datepicker { display: flex; height: 48px; width: 100%; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--border-strong, #8592a6); border-radius: 8px; background: var(--background, #f8fafc); padding: 0 14px; font-size: 16px; color: var(--text-muted, #64748b); cursor: pointer; transition: border-color 150ms ease; } .ds-datepicker:hover { border-color: var(--link, #4f46e5); } .ds-datepicker:focus-visible { border-color: var(--link, #4f46e5); outline: 2px solid var(--link, #4f46e5); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Orderly Academy",
+    "overview": "Basurhat Model Madrasah's interface pairs calm editorial typography (Young Serif) with disciplined institutional clarity (Google Sans) on an alternating Slate canvas (#f8fafc and #ffffff in Light Mode; #0f172a and #1e293b in Dark Mode). Rather than imitating noisy SaaS dashboards or saturated gradient templates, every surface—across the public gateway (/), authentication (/login, /portal/login), staff ERP operations (/dashboard, /exams, /students, finance, attendance, marks, results, administration, and settings), and the Student & Guardian Portal (/portal)—prioritizes legibility, fast scanning, and predictable controls.\n\nIndigo (#6366f1 light, #818cf8 dark) acts exclusively as an action and interaction signal—primary buttons, links, active underlines, tab indicators, icons, and focus rings—leaving reading surfaces restful and neutral. Decorative clutter is rejected: no full-bleed slicing lines across landing sections, no sunken grey cards on light backgrounds, no backdrop-blur glassmorphism, no generic startup copy, and zero dummy placeholder data.",
+    "keyCharacteristics": [
+      "Editorial Young Serif display and page masthead headings (gw-display) grounded by crisp Google Sans body copy, tabular numerals, and calibrated GRAD axes.",
+      "Calm Slate surfaces alternating between #f8fafc and #ffffff (Light Mode) and #0f172a and #1e293b (Dark Mode), with a cooler/deeper sidebar rail (#f1f5f9 / #0b1120).",
+      "Indigo accent reserved strictly for actionable triggers, links, active states, and focus outlines.",
+      "Single unified card surface (SURFACE_CARD / GW_CARD / DASH_CARD / Card) with consistent 16px (rounded-2xl) corners and quiet Slate-tinted ambient depth (--shadow-card).",
+      "Single hairline-divided KpiStrip pattern across /dashboard, /exams, /students, and module summaries.",
+      "Accessible by default: WCAG 2.2 AA/AAA contrast, 44px–48px mobile touch targets (40px desktop masthead controls), semantic button/Link controls, and reduced-motion support."
+    ],
+    "rules": [
+      {
+        "name": "The Quiet Canvas Rule",
+        "body": "Neutrals occupy roughly 90% of every viewport; Indigo (#6366f1 / #818cf8) appears only on clickable controls, links, status icons, and active accents—never as full-bleed background fills.",
+        "section": "colors"
+      },
+      {
+        "name": "The Accessible Control Rule",
+        "body": "Structural hairlines use subtle --border, whereas every interactive input, select, checkbox, and secondary button uses --border-strong (#8592a6 light / #7c8ba1 dark) to preserve crisp non-text boundary contrast across Light and Dark modes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sentence-Case Rule",
+        "body": "Use clean Sentence case for section headings, masthead titles, card titles, form labels, tab labels, and action buttons (Apply online, Verify document, Add student, Enter marks, New exam, Promote students), reserving Title Case strictly for formal institutional/portal names (Staff Sign In, Guardian Portal, Basurhat Model Madrasah).",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numerals Rule",
+        "body": "Apply tabular-nums to all dates, grade points, percentage marks, currency totals (BDT), phone numbers, academic years, and serial references (TC-2026-000042) so figures align vertically without jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Single Card Surface Rule",
+        "body": "Every elevated card, KPI strip, data table container, empty state, and modal across the public gateway, Guardian Portal, and staff ERP must consume the unified 16px (rounded-2xl) + --shadow-card surface (SURFACE_CARD / GW_CARD / Card)—never ad-hoc per-card shadows or mismatched rounded-xl outer card shells.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use PageHeader, KpiStrip, SURFACE_CARD (or Card / DASH_CARD / GW_CARD), Table, VercelTabs / Tabs, and EmptyState across every route so Home, Dashboard, Exams, Students, Portal, and all other modules remain 100% visually unified.",
+      "Do use GW_WRAP, GW_H2, GW_BRAND_TEXT, GW_BTN_PRIMARY, GW_BTN_SECONDARY, GW_CARD, GatewayThemeSwitch, and GatewayFooter from src/components/landing/gateway-chrome.tsx on every public-facing route.",
+      "Do read school name, established year, academic session, address, phone, email, EIIN, and logo live from school_info / branding without hardcoded fallbacks or dummy numbers.",
+      "Do keep all UI, labels, buttons, placeholders, validation messages, receipts, and code strictly in plain institutional English (BDT or Tk, English class names like Class 1–Class 10, zero Bengali script or Taka symbols).",
+      "Do test every view in both Light (#f8fafc / #ffffff) and Dark (#0f172a / #1e293b) modes and verify 0px horizontal overflow across 390px, 1024px, and 1440px.",
+      "Do use native button, anchor, Link, Checkbox, and DatePicker components rather than raw HTML date inputs, raw checkboxes, or clickable div elements."
+    ],
+    "donts": [
+      "Don't introduce full-bleed edge-to-edge border lines beneath the public Hero facts strip or between same-background bands; let whitespace and #f8fafc ↔ #ffffff section alternation separate content cleanly.",
+      "Don't place bright saturated fills, backdrop-blur glassmorphism, rgba(20,20,22,...) shadows, yellow #ffd84d selections, or sunken grey cards (bg-muted) inside light white cards or table hover rows.",
+      "Don't create standalone rounded-xl outer cards or ad-hoc per-page h1 headers when PageHeader and SURFACE_CARD / Card (rounded-2xl) exist.",
+      "Don't invent placeholder phone numbers (0123456789), fake emails (example.com), fabricated metrics, Roman numeral classes (Class I–V), or SaaS marketing buzzwords.",
+      "Don't mix Heading/CTA capitalization arbitrarily; follow Sentence case for controls, headings, tabs, and labels.",
+      "Don't use overflow: hidden on html while keeping a sticky header; always switch the open mobile drawer header to fixed inset-x-0 top-0 z-50."
+    ]
+  }
+}

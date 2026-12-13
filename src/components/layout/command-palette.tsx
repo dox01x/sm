@@ -370,7 +370,7 @@ export function CommandPalette() {
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           showCloseButton={false}
-          className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl overflow-hidden border border-border rounded-2xl shadow-[var(--shadow-modal)] bg-card"
+          className="top-[12%] translate-y-0 gap-0 p-0 sm:max-w-xl overflow-hidden border border-border rounded-xl shadow-[var(--shadow-modal)] bg-card"
           aria-describedby={undefined}
         >
           <DialogHeader className="sr-only">
@@ -442,15 +442,15 @@ export function SearchTrigger({ className }: { className?: string }) {
       onClick={openCommandPalette}
       aria-label="Search commands and records"
       className={cn(
-        "flex h-9 w-56 xl:w-72 items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-[13px] text-text-muted",
-        "transition-colors hover:border-border-strong hover:text-foreground hover:bg-surface-hover",
+        "flex h-10 w-56 xl:w-72 items-center gap-2 rounded-lg border border-border-strong bg-card px-3 text-[13.5px] text-text-muted",
+        "transition-colors hover:border-[var(--link)] hover:text-foreground hover:bg-surface-hover",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
         className
       )}
     >
       <Search className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
       <span className="truncate">Search records &amp; commands...</span>
-      <kbd className="ml-auto hidden xl:inline-flex items-center gap-0.5 select-none rounded border border-border bg-surface-sunken px-1.5 py-0.5 text-[10px] font-mono text-text-muted">
+      <kbd className="ml-auto hidden xl:inline-flex items-center gap-0.5 select-none rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[12.5px] text-text-muted">
         ⌘K
       </kbd>
     </button>

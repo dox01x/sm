@@ -106,7 +106,7 @@ function AnimatedDropdownMenu({
               </DropdownMenuItem>
             ))
           ) : (
-            <div className="px-3 py-2 text-text-muted text-xs">No options</div>
+            <div className="px-3 py-2 text-text-muted text-[13px]">No options</div>
           )}
         </DropdownMenuContent>
       </DropdownMenuPrimitive.Root>
@@ -203,7 +203,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/item relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-foreground font-sans outline-hidden transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[inset]:pl-8 hover:bg-surface-hover hover:text-foreground focus:bg-surface-hover focus:text-foreground data-[highlighted]:bg-surface-hover data-[highlighted]:text-foreground data-[variant=destructive]:text-[var(--danger-text)] data-[variant=destructive]:hover:bg-[var(--danger-bg)] data-[variant=destructive]:focus:bg-[var(--danger-bg)] data-[variant=destructive]:data-[highlighted]:bg-[var(--danger-bg)] data-[variant=destructive]:focus:text-[var(--danger-text)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg]:text-text-muted group-hover/item:[&_svg]:text-foreground group-focus/item:[&_svg]:text-foreground",
+        "group/item relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-foreground font-sans outline-hidden transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[inset]:pl-8 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-foreground focus:bg-[var(--primary-pale)] dark:focus:bg-[var(--accent)] focus:text-foreground data-[highlighted]:bg-[var(--primary-pale)] dark:data-[highlighted]:bg-[var(--accent)] data-[highlighted]:text-foreground data-[variant=destructive]:text-[var(--danger-text)] data-[variant=destructive]:hover:bg-[var(--danger-bg)] data-[variant=destructive]:focus:bg-[var(--danger-bg)] data-[variant=destructive]:data-[highlighted]:bg-[var(--danger-bg)] data-[variant=destructive]:focus:text-[var(--danger-text)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg]:text-text-muted group-hover/item:[&_svg]:text-foreground group-focus/item:[&_svg]:text-foreground",
         className
       )}
       {...props}
@@ -284,7 +284,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        "px-2.5 py-1.5 text-[11px] font-medium text-text-muted data-[inset]:pl-8 uppercase tracking-wider",
+ "px-2.5 py-1.5 text-[13px] font-medium text-text-muted data-[inset]:pl-8 ",
         className
       )}
       {...props}
@@ -313,7 +313,7 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "text-text-muted ml-auto text-xs font-mono tracking-wider",
+        "text-text-muted ml-auto text-[13px] font-mono",
         className
       )}
       {...props}

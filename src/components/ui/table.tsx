@@ -38,7 +38,7 @@ function Table({
           ? "overflow-auto max-h-[var(--table-max-h,70vh)]"
           : "overflow-x-auto",
         variant === "card"
-          ? "rounded-xl border border-border bg-card shadow-[var(--shadow-card)]"
+          ? "rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]"
           : "rounded-none border-0 bg-transparent shadow-none",
         containerClassName
       )}
@@ -48,6 +48,7 @@ function Table({
         className={cn(
           "w-full caption-bottom text-sm border-collapse bg-card text-card-foreground",
           variant === "plain" && "bg-transparent",
+          variant === "plain" && !stickyHeader && "[&_thead]:bg-transparent",
           stickyHeader && "[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-surface-sunken",
           density === "compact" &&
             "[&_tr]:min-h-[40px] [&_tr]:h-[40px] [&_th]:h-[38px] [&_td]:py-2",
@@ -100,7 +101,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border/80 min-h-[46px] h-[46px] transition-colors duration-150 [tbody>&]:hover:bg-surface-hover data-[state=selected]:bg-[var(--primary-tint)]",
+        "border-b border-border/80 min-h-[46px] h-[46px] transition-colors duration-150 [tbody>&]:hover:bg-[var(--primary-pale)]/55 dark:[tbody>&]:hover:bg-[var(--accent)]/40 data-[state=selected]:bg-[var(--primary-tint)]",
         className
       )}
       {...props}
@@ -113,7 +114,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "text-[11.5px] font-semibold uppercase tracking-[0.045em] text-text-muted h-[42px] px-4 text-left align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] first:pl-4 last:pr-4",
+        "text-[13px] font-semibold text-text-muted h-[42px] px-4 text-left align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] first:pl-4 last:pr-4",
         className
       )}
       {...props}

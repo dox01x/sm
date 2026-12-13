@@ -66,7 +66,7 @@ function AlertDialogPortalSurface({
           }
         }}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[460px] translate-x-[-50%] translate-y-[-50%] gap-5 rounded-2xl border border-border bg-card text-card-foreground p-6 shadow-[var(--shadow-modal)] outline-none",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] sm:max-w-[460px] translate-x-[-50%] translate-y-[-50%] gap-5 rounded-xl border border-border bg-card text-card-foreground p-6 shadow-[var(--shadow-modal)] outline-none",
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200 ease-[var(--ease)]",
           className
         )}
@@ -127,7 +127,7 @@ function AlertDialogTitle({
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
       className={cn(
-        "text-[17px] font-sans font-bold text-card-foreground tracking-[-0.015em]",
+        "text-[17px] font-sans font-medium text-card-foreground tracking-[-0.015em]",
         className
       )}
       {...props}
@@ -143,7 +143,7 @@ function AlertDialogDescription({
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
       className={cn(
-        "text-[13.5px] text-text-muted leading-relaxed",
+        "text-[14px] text-text-muted leading-relaxed",
         className
       )}
       {...props}

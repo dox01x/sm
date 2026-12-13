@@ -55,7 +55,7 @@ export function PrintPreviewModal({
       >
         <DialogHeader className="flex flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-border bg-card shrink-0 pr-4 sm:pr-6">
           <div className="min-w-0">
-            <DialogTitle className="text-base sm:text-lg font-bold truncate">
+            <DialogTitle className="text-base sm:text-lg font-semibold truncate">
               {title}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -68,7 +68,7 @@ export function PrintPreviewModal({
               size="sm"
               onClick={handlePrint}
               disabled={!html || printing}
-              className="gap-1.5 h-9 px-3.5"
+              className="gap-1.5 px-3.5"
             >
               <Printer className="h-4 w-4" />
               <span>Print</span>
@@ -86,9 +86,9 @@ export function PrintPreviewModal({
           </div>
         </DialogHeader>
 
-        <div className="flex-1 min-h-0 overflow-auto bg-muted/40 p-3 sm:p-5">
+        <div className="flex-1 min-h-0 overflow-auto bg-surface-sunken p-3 sm:p-5">
           <div
-            className={`mx-auto bg-white shadow-sm border border-border/60 rounded-sm overflow-hidden h-full min-h-[65vh] ${
+            className={`mx-auto bg-white border border-border rounded-sm overflow-hidden h-full min-h-[65vh] ${
               landscape ? "max-w-[297mm]" : "max-w-[216mm]"
             }`}
           >

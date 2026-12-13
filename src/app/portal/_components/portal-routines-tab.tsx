@@ -38,9 +38,9 @@ export function PortalClassRoutineTab({
     <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
       <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-foreground">
+          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
             Class {classNameLabel || "General"} Weekly Routine
-          </h3>
+          </h2>
           <p className="text-xs text-text-secondary mt-0.5">
             Official periods, subject schedule, assigned teachers, and room numbers.
           </p>
@@ -48,7 +48,7 @@ export function PortalClassRoutineTab({
         <Button
           onClick={onPrintRoutine}
           size="default"
-          className="h-11 px-4 text-xs font-medium gap-2"
+          className="h-11 px-4 font-medium gap-2"
         >
           <Printer className="size-4" /> Print Routine
         </Button>
@@ -119,11 +119,11 @@ export function PortalClassRoutineTab({
               </div>
 
               <div className="text-right shrink-0">
-                <span className="font-mono font-semibold text-xs text-foreground px-2.5 py-1 rounded-md bg-surface-sunken border border-border block tabular-nums">
+                <span className="font-mono font-semibold text-xs text-foreground px-2.5 py-1 rounded-md bg-surface-sunken block tabular-nums">
                   {p.start_time} - {p.end_time}
                 </span>
                 {p.rooms?.name && (
-                  <span className="text-[11px] font-mono text-text-muted block mt-1">
+                  <span className="text-[13px] font-mono text-text-muted block mt-1">
                     Room: {p.rooms.name}
                   </span>
                 )}
@@ -172,9 +172,9 @@ export function PortalExamRoutineTab({
     <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
       <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-foreground">
+          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
             Examination Schedule &amp; Routine
-          </h3>
+          </h2>
           <p className="text-xs text-text-secondary mt-0.5">
             Official dates, timings, examination halls, and subject papers.
           </p>
@@ -214,14 +214,14 @@ export function PortalExamRoutineTab({
             onClick={() => onPrintAdmitCard(selectedExam)}
             variant="outline"
             size="default"
-            className="h-11 px-4 text-xs font-medium gap-2"
+            className="h-11 px-4 font-medium gap-2"
           >
             <GraduationCap className="size-4" /> Print Admit Card
           </Button>
           <Button
             onClick={() => onPrintExamRoutine(selectedExam)}
             size="default"
-            className="h-11 px-4 text-xs font-medium gap-2"
+            className="h-11 px-4 font-medium gap-2"
           >
             <Printer className="size-4" /> Print Routine
           </Button>
@@ -276,7 +276,7 @@ export function PortalExamRoutineTab({
                   <span className="font-medium text-[13px] text-foreground">
                     {dateFormatted}
                   </span>
-                  <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-surface-sunken border border-border text-text-secondary tabular-nums">
+                  <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-surface-sunken text-text-secondary tabular-nums">
                     {schedule.start_time} - {schedule.end_time}
                   </span>
                 </div>

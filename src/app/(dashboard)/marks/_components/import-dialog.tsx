@@ -158,14 +158,14 @@ const ImportDialog = React.memo(function ImportDialog({
                     <TabsContent value="csv" className="space-y-6 pt-4 pb-2 min-h-[280px] flex flex-col">
                         <p className="text-sm text-muted-foreground">
                             Upload a CSV file with marks data. Required headers:{" "}
-                            <strong className="font-mono bg-muted px-1 py-0.5 rounded">roll</strong>,{" "}
-                            <strong className="font-mono bg-muted px-1 py-0.5 rounded">name</strong>, and{" "}
-                            <strong className="font-mono bg-muted px-1 py-0.5 rounded">
+                            <strong className="font-mono bg-surface-sunken px-1 py-0.5 rounded">roll</strong>,{" "}
+                            <strong className="font-mono bg-surface-sunken px-1 py-0.5 rounded">name</strong>, and{" "}
+                            <strong className="font-mono bg-surface-sunken px-1 py-0.5 rounded">
                                 {useDetailed ? "theory, mcq, practical" : "marks"}
                             </strong>.
                         </p>
-                        <div className="flex-1 flex justify-center items-center border-2 border-dashed rounded-lg p-8 hover:bg-muted/50 transition-colors relative">
-                            <Button variant="outline" size="sm" onClick={downloadSampleCSV} className="absolute top-4 right-4 rounded-md bg-muted border-0 hover:bg-muted/80" title="Download a sample CSV with student rolls" >
+                        <div className="flex-1 flex justify-center items-center border-2 border-dashed rounded-lg p-8 hover:bg-surface-hover transition-colors relative">
+                            <Button variant="outline" size="sm" onClick={downloadSampleCSV} className="absolute top-4 right-4 bg-surface-sunken border-0 hover:bg-surface-hover" title="Download a sample CSV with student rolls" >
                                 <DownloadSimple size={14} strokeWidth={1.5} className="mr-1" />
                                 Sample CSV
                             </Button>
@@ -191,16 +191,16 @@ const ImportDialog = React.memo(function ImportDialog({
  if (match) val = match[1];
  onSheetsFormChange({ ...sheetsForm, sheetId: val });
  }}
- className="h-9 bg-background border border-input px-3 text-sm"
+ className="border border-input px-3 text-sm"
  />
                             <Input placeholder="Range (e.g. A1:C50)" value={sheetsForm.range} onChange={(e) =>
  onSheetsFormChange({ ...sheetsForm, range: e.target.value })
  }
- className="h-9 bg-background border border-input px-3 text-sm"
+ className="border border-input px-3 text-sm"
  />
 
                             {/* Auto-sync toggle */}
-                            <div className="flex items-center justify-between bg-muted/30 border rounded-md p-2 mt-4">
+                            <div className="flex items-center justify-between bg-surface-sunken border rounded-md p-2 mt-4">
                                 <div className="flex flex-col">
                                     <span className="text-xs font-medium">Auto-Sync</span>
                                     {autoSyncEnabled && (
@@ -213,15 +213,15 @@ const ImportDialog = React.memo(function ImportDialog({
                                                 max={10}
                                                 value={syncIntervalSec}
                                                 onChange={(e) => onSyncIntervalChange(parseInt(e.target.value))}
-                                                className="w-20 h-1 bg-muted rounded-full appearance-none cursor-pointer accent-[var(--success)]"
+                                                className="w-20 h-1 bg-surface-sunken rounded-full appearance-none cursor-pointer accent-[var(--success)]"
                                             />
-                                            <span className="text-[10px] text-muted-foreground">
+                                            <span className="text-[13px] text-muted-foreground">
                                                 {syncIntervalSec}s
                                             </span>
                                         </div>
                                     )}
                                 </div>
-                                <Button variant={autoSyncEnabled ? "secondary" : "outline"} size="sm" className={`h-7 px-2 text-xs rounded-md ${ autoSyncEnabled ? "bg-[var(--success-bg)] text-[var(--success-text)] hover:opacity-90 border-[var(--success-border)]" : "" }`} onClick={onToggleAutoSync} >
+                                <Button variant={autoSyncEnabled ?"secondary" :"outline"} size="sm" className={`h-7 px-2 ${ autoSyncEnabled ?"bg-[var(--success-bg)] text-[var(--success-text)] hover:opacity-90 border-[var(--success-border)]" :"" }`} onClick={onToggleAutoSync} >
                                     <ArrowsClockwise
                                         className={`h-3 w-3 mr-1 ${
                                             autoSyncEnabled
@@ -241,9 +241,9 @@ const ImportDialog = React.memo(function ImportDialog({
                             </div>
                             <div className="flex gap-2">
                                 <CredenzaClose asChild>
-                                    <Button variant="ghost" size="sm" className="rounded-md">Cancel</Button>
+                                    <Button variant="ghost" size="sm">Cancel</Button>
                                 </CredenzaClose>
-                                <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading} className="rounded-md ">
+                                <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading}>
                                     {sheetsLoading ? "…" : "Import Now"}
                                 </Button>
                             </div>

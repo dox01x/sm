@@ -125,7 +125,7 @@ const PaymentDesktopRow = React.memo(function PaymentDesktopRow({
         {isVoid ? (
           <Badge
             variant="neutral"
-            className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium"
+            className="inline-flex items-center px-2 py-0.5 text-[13px] font-medium"
           >
             <Ban className="w-3 h-3 mr-1" />
             Voided
@@ -180,7 +180,7 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
   const isVoid = p.status === "void" || p.status === "refunded";
 
   return (
-    <Card className={`rounded-xl border-border shadow-none ${isVoid ? "opacity-60" : ""}`}>
+    <Card className={`border-border ${isVoid ? "opacity-60" : ""}`}>
       <CardContent className="p-4 space-y-3">
         <div className="flex justify-between items-start gap-2">
           <div className="min-w-0">
@@ -198,7 +198,7 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
           {isVoid ? (
             <Badge
               variant="neutral"
-              className="inline-flex items-center px-2 py-0.5 text-[11px] font-medium shrink-0"
+              className="inline-flex items-center px-2 py-0.5 text-[13px] font-medium shrink-0"
             >
               <Ban className="w-3 h-3 mr-1" />
               Voided
@@ -212,7 +212,7 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
           <span className="text-xs text-text-muted capitalize">
             {p.fee_type.replace(/_/g, " ")} • {p.payment_method.replace(/_/g, " ")}
           </span>
-          <span className="font-bold font-mono tabular-nums text-foreground">
+          <span className="font-semibold font-mono tabular-nums text-foreground">
             {formatTaka(p.amount_paid)}
           </span>
         </div>
@@ -222,7 +222,7 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
             <Button
               size="sm"
               variant="outline"
-              className="flex-1 min-h-[44px] rounded-lg text-xs gap-1.5"
+              className="flex-1 min-h-[44px] rounded-lg gap-1.5"
               onClick={() => onViewReceipt(p)}
             >
               <Printer className="w-3.5 h-3.5" />
@@ -232,7 +232,7 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
               <Button
                 size="sm"
                 variant="ghost"
-                className="min-h-[44px] min-w-[44px] rounded-lg text-xs text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
+                className="min-h-[44px] min-w-[44px] rounded-lg text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                 onClick={() => onVoidPayment(p)}
                 aria-label="Void Payment"
               >

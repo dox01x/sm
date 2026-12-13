@@ -1,30 +1,28 @@
 "use client";
 
 import * as React from "react";
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
-  Loader2,
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
-  AlertCircle,
-  CheckCircle2,
-  ArrowLeft,
+  Loader2,
   ShieldAlert,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import {
-  AuthSplitLayout,
+  AUTH_ERR,
+  AUTH_FIELD,
+  AUTH_LABEL,
+  GatewayAuthLayout,
   type InstitutionBrandingProps,
 } from "@/components/auth/auth-shell";
 import {
@@ -32,6 +30,12 @@ import {
   evaluatePasswordStrength,
   StrengthHint,
 } from "@/components/auth/password-strength";
+import {
+  GW_BTN_PRIMARY,
+  GW_BTN_SECONDARY,
+} from "@/components/landing/gateway-chrome";
+import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 const resetPasswordSchema = z
   .object({
@@ -39,9 +43,7 @@ const resetPasswordSchema = z
       .string()
       .min(8, "Password must be at least 8 characters long.")
       .max(128, "Password must be 128 characters or fewer."),
-    confirmPassword: z
-      .string()
-      .min(1, "Please confirm your new password."),
+    confirmPassword: z.string().min(1, "Please confirm your new password."),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match.",
@@ -52,6 +54,7 @@ type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 type ResetSessionStatus = "checking" | "ready" | "missing" | "updated";
 
 export function ResetPasswordShell({
+  branding,
   institutionName,
   institutionLogoUrl,
   establishedYear,
@@ -174,11 +177,15 @@ export function ResetPasswordShell({
     : { duration: 0.2, ease: EASE_CALM };
 
   return (
-    <AuthSplitLayout
+    <GatewayAuthLayout
+      audience="staff"
+      eyebrow="Account recovery"
+      heading="Set a new password"
+      description="Choose a strong password to protect your faculty or office account."
+      branding={branding}
       institutionName={institutionName}
       institutionLogoUrl={institutionLogoUrl}
       establishedYear={establishedYear}
-      canvasMotto="Protect institutional access with a strong password."
     >
       <AnimatePresence mode="wait" initial={false}>
         {sessionStatus === "checking" && (
@@ -188,13 +195,13 @@ export function ResetPasswordShell({
             animate={motionAnimate}
             exit={motionExit}
             transition={motionTransition}
-            className="flex flex-col items-center justify-center py-10 text-center space-y-3"
+            className="flex flex-col items-center justify-center space-y-3 py-10 text-center"
           >
             <Loader2
               className="size-6 animate-spin text-primary"
               aria-hidden="true"
             />
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-[14.5px] font-medium text-foreground">
               Verifying recovery session...
             </p>
           </m.div>
@@ -209,32 +216,31 @@ export function ResetPasswordShell({
             transition={motionTransition}
             className="space-y-5"
           >
-            <div className="size-11 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
+            <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]">
               <ShieldAlert className="size-5" aria-hidden="true" />
             </div>
 
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
+              <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
                 Recovery link expired
-              </h1>
-              <p className="text-sm text-text-muted">
+              </h2>
+              <p className="text-[14.5px] leading-[1.55] text-text-secondary">
                 Request a fresh recovery email to set a new password.
               </p>
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <Button asChild className="w-full h-10">
-                <Link href="/forgot-password">
-                  <span>Request New Reset Link</span>
-                </Link>
-              </Button>
+              <Link href="/forgot-password" className={cn(GW_BTN_PRIMARY, "w-full")}>
+                <span>Request new reset link</span>
+              </Link>
 
-              <Button asChild variant="outline" className="w-full h-10">
-                <Link href="/login" className="gap-2">
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  <span>Back to Sign In</span>
-                </Link>
-              </Button>
+              <Link
+                href="/login"
+                className={cn(GW_BTN_SECONDARY, "w-full gap-2")}
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span>Back to sign in</span>
+              </Link>
             </div>
           </m.div>
         )}
@@ -248,30 +254,27 @@ export function ResetPasswordShell({
             transition={motionTransition}
             className="space-y-5"
           >
-            <div className="size-11 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
+            <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]">
               <CheckCircle2 className="size-5" aria-hidden="true" />
             </div>
 
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
+              <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
                 Password updated
-              </h1>
-              <p className="text-sm text-text-muted">
+              </h2>
+              <p className="text-[14.5px] leading-[1.55] text-text-secondary">
                 Redirecting to your dashboard...
               </p>
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <Button asChild className="w-full h-10">
-                <Link href="/dashboard">
-                  <span>Continue to Dashboard</span>
-                </Link>
-              </Button>
+              <Link href="/dashboard" className={cn(GW_BTN_PRIMARY, "w-full")}>
+                <span>Continue to dashboard</span>
+              </Link>
 
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                className="w-full h-10"
+                className={cn(GW_BTN_SECONDARY, "w-full cursor-pointer")}
                 onClick={async () => {
                   try {
                     await supabase.auth.signOut();
@@ -281,8 +284,8 @@ export function ResetPasswordShell({
                   router.push("/login?reset=success");
                 }}
               >
-                Sign Out &amp; Return to Sign In
-              </Button>
+                Sign out and return to sign in
+              </button>
             </div>
           </m.div>
         )}
@@ -297,11 +300,11 @@ export function ResetPasswordShell({
             className="space-y-5"
           >
             <div>
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-                Reset Password
-              </h1>
+              <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
+                Choose a new password
+              </h2>
               {accountEmail && (
-                <p className="mt-1 text-xs font-mono text-text-muted truncate">
+                <p className="mt-1 truncate font-mono text-[13px] text-text-muted">
                   {accountEmail}
                 </p>
               )}
@@ -310,18 +313,20 @@ export function ResetPasswordShell({
             {serverError && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-[13px] text-[var(--danger-text)] leading-snug"
+                className="flex items-start gap-2.5 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 text-[14px] leading-snug text-[var(--danger-text)]"
               >
-                <AlertCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>{serverError}</span>
               </div>
             )}
 
             <form onSubmit={onSubmit} method="post" noValidate className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-password">New Password</Label>
+              <div className="space-y-2">
+                <label htmlFor="new-password" className={AUTH_LABEL}>
+                  New password
+                </label>
                 <div className="relative">
-                  <Input
+                  <input
                     id="new-password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
@@ -333,16 +338,18 @@ export function ResetPasswordShell({
                         ? "new-password-error"
                         : "password-strength-hints"
                     }
-                    className="pr-10"
+                    className={cn(AUTH_FIELD, "pr-12")}
                     {...form.register("password")}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     disabled={form.formState.isSubmitting}
-                    aria-label={showPassword ? "Hide new password" : "Show new password"}
+                    aria-label={
+                      showPassword ? "Hide new password" : "Show new password"
+                    }
                     aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 size-9.5 flex items-center justify-center rounded-r-lg text-text-muted hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+                    className="absolute inset-y-0 right-0 flex size-12 cursor-pointer items-center justify-center rounded-r-lg text-text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {showPassword ? (
                       <Eye className="size-4" aria-hidden="true" />
@@ -352,21 +359,17 @@ export function ResetPasswordShell({
                   </button>
                 </div>
                 {form.formState.errors.password && (
-                  <p
-                    id="new-password-error"
-                    role="alert"
-                    className="text-xs font-medium text-[var(--danger-text)]"
-                  >
+                  <p id="new-password-error" role="alert" className={AUTH_ERR}>
                     {form.formState.errors.password.message}
                   </p>
                 )}
 
-                <div id="password-strength-hints" className="pt-2 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
+                <div id="password-strength-hints" className="space-y-2.5 pt-2">
+                  <div className="flex items-center justify-between text-[13px]">
                     <span className="text-text-muted">Password strength</span>
                     <span
                       className={cn(
-                        "font-medium",
+                        "font-semibold",
                         strength.score >= 3
                           ? "text-primary"
                           : strength.score === 2
@@ -384,7 +387,8 @@ export function ResetPasswordShell({
                         key={segment}
                         className={cn(
                           "h-1.5 rounded-full transition-colors duration-200",
-                          (watchedPassword ?? "").length > 0 && strength.score >= segment
+                          (watchedPassword ?? "").length > 0 &&
+                            strength.score >= segment
                             ? strength.score >= 3
                               ? "bg-primary"
                               : strength.score === 2
@@ -396,7 +400,7 @@ export function ResetPasswordShell({
                     ))}
                   </div>
 
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-text-muted">
+                  <ul className="grid grid-cols-1 gap-1.5 text-[13px] text-text-muted sm:grid-cols-2">
                     <StrengthHint
                       met={strength.checks.minLength}
                       label="At least 8 characters"
@@ -417,10 +421,12 @@ export function ResetPasswordShell({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="confirm-password">Confirm New Password</Label>
+              <div className="space-y-2">
+                <label htmlFor="confirm-password" className={AUTH_LABEL}>
+                  Confirm new password
+                </label>
                 <div className="relative">
-                  <Input
+                  <input
                     id="confirm-password"
                     type={showConfirm ? "text" : "password"}
                     autoComplete="new-password"
@@ -432,7 +438,7 @@ export function ResetPasswordShell({
                         ? "confirm-password-error"
                         : undefined
                     }
-                    className="pr-10"
+                    className={cn(AUTH_FIELD, "pr-12")}
                     {...form.register("confirmPassword")}
                   />
                   <button
@@ -440,10 +446,12 @@ export function ResetPasswordShell({
                     onClick={() => setShowConfirm((prev) => !prev)}
                     disabled={form.formState.isSubmitting}
                     aria-label={
-                      showConfirm ? "Hide confirm password" : "Show confirm password"
+                      showConfirm
+                        ? "Hide confirm password"
+                        : "Show confirm password"
                     }
                     aria-pressed={showConfirm}
-                    className="absolute inset-y-0 right-0 size-9.5 flex items-center justify-center rounded-r-lg text-text-muted hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+                    className="absolute inset-y-0 right-0 flex size-12 cursor-pointer items-center justify-center rounded-r-lg text-text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {showConfirm ? (
                       <Eye className="size-4" aria-hidden="true" />
@@ -453,49 +461,45 @@ export function ResetPasswordShell({
                   </button>
                 </div>
                 {form.formState.errors.confirmPassword && (
-                  <p
-                    id="confirm-password-error"
-                    role="alert"
-                    className="text-xs font-medium text-[var(--danger-text)]"
-                  >
+                  <p id="confirm-password-error" role="alert" className={AUTH_ERR}>
                     {form.formState.errors.confirmPassword.message}
                   </p>
                 )}
               </div>
 
               <div className="pt-1">
-                <Button
+                <button
                   type="submit"
                   disabled={form.formState.isSubmitting}
-                  className="group w-full h-10"
+                  className={cn(
+                    GW_BTN_PRIMARY,
+                    "w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                  )}
                 >
                   {form.formState.isSubmitting ? (
                     <>
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                      <span>Updating Password...</span>
+                      <span>Updating password...</span>
                     </>
                   ) : (
-                    <span>Update Password</span>
+                    <span>Update password</span>
                   )}
-                </Button>
+                </button>
               </div>
             </form>
 
-            <div className="pt-3 border-t border-border text-center">
+            <div className="border-t border-border pt-4 text-center">
               <Link
                 href="/login"
-                className="group inline-flex min-h-[36px] items-center justify-center gap-2 px-3 text-sm font-medium text-text-muted hover:text-primary transition-colors"
+                className="taste-link min-h-11 px-2 text-[14.5px] font-medium text-text-secondary hover:text-[var(--gw-link)]"
               >
-                <ArrowLeft
-                  className="size-4 transition-transform duration-150 group-hover:-translate-x-0.5"
-                  aria-hidden="true"
-                />
-                <span>Back to Sign In</span>
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span>Back to sign in</span>
               </Link>
             </div>
           </m.div>
         )}
       </AnimatePresence>
-    </AuthSplitLayout>
+    </GatewayAuthLayout>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import type { AttendanceRecord, Class, Exam, Result, Section, Student } from "@/lib/database.types";
 import { escapeHtml } from "@/lib/utils";
@@ -18,15 +19,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import dynamic from "next/dynamic";
 const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
     ssr: false,
-    loading: () => <div className="h-64 rounded-lg bg-muted/60 animate-pulse" />,
+    loading: () => <div className="h-64 rounded-lg bg-skeleton animate-pulse" />,
 });
-import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, School, FileText, Award, CreditCard, GraduationCap } from "lucide-react";
+import { DASH_CARD } from "@/components/dashboard/dashboard-chrome";
+import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, School, FileText, Award, CreditCard, GraduationCap, ExternalLink } from "lucide-react";
 import type { SchoolInfo } from "@/lib/print-document-builder";
 import {
     DropdownMenu,
 } from "@/components/ui/dropdown-menu";
 import { formatTaka, isPaymentVoid } from "@/lib/finance-utils";
-import { formatDhakaDate } from "@/lib/date-utils";
+import { formatDhakaDate, getDhakaDateString } from "@/lib/date-utils";
 
 type Props = {
     open: boolean;
@@ -157,9 +159,9 @@ export function StudentProfileSheet({
             }
 
             const [studentRes, resultRes, attendanceRes, feeRes, marksRes, masterData] = await Promise.all([
-                supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
+                supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,guardian_email,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
                 supabase.from("results").select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at").eq("student_id", studentId).order("created_at"),
-                supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).order("att_date", { ascending: false }).limit(300),
+                supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).lte("att_date", getDhakaDateString()).order("att_date", { ascending: false }).limit(300),
                 supabase.from("tuition_payments").select("id,receipt_number,amount_due,amount_paid,discount,fine,payment_date,fee_type,status,note,void_reason").eq("student_id", studentId).order("payment_date", { ascending: false }),
                 supabase.from("marks").select("student_id,subject_id,exam_id,total,subjects(name,pass_marks,full_marks)").eq("student_id", studentId).order("created_at"),
                 getMasterData(supabase),
@@ -980,7 +982,7 @@ export function StudentProfileSheet({
         const formatted = `${sign}${change.toFixed(2)}${suffix}`;
 
         return (
-            <Badge variant="secondary" className={`border font-semibold text-xs px-2.5 py-1 ${isUp ? "bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success-text)]" : isDown ? "bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]" : "bg-[var(--surface-sunken)] border-border text-muted-foreground"}`} >
+            <Badge variant="secondary" className={`border font-semibold px-2.5 py-1 ${isUp ?"bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success-text)]" : isDown ?"bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]" :"bg-[var(--surface-sunken)] border-border text-muted-foreground"}`} >
                 {isUp ? "▲ " : isDown ? "▼ " : "● "}
                 {formatted}
             </Badge>
@@ -1016,16 +1018,16 @@ export function StudentProfileSheet({
                 ) : (
                     <DrawerBody className="space-y-5 sm:space-y-6">
                         {/* Profile Header Card */}
-                        <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
+                        <div className={`${DASH_CARD} p-5 sm:p-6`}>
                             <div className="flex flex-col gap-4">
                                 <div className="flex items-start gap-4 min-w-0">
-                                    <div className="h-14 w-14 rounded-lg bg-[var(--primary-tint)] text-primary border border-border flex items-center justify-center text-xl font-bold shrink-0">
+                                    <div className="h-14 w-14 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] border border-primary/20 flex items-center justify-center text-xl font-semibold shrink-0">
                                         {student.name.charAt(0).toUpperCase()}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <h3 className="text-xl font-bold text-foreground leading-snug break-words">{student.name}</h3>
-                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                                            <span className="font-semibold text-foreground">Roll: <span className="font-mono">{student.roll}</span></span>
+                                        <h2 className="gw-display text-[22px] sm:text-[24px] text-foreground leading-tight break-words">{student.name}</h2>
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-text-secondary tabular-nums">
+                                            <span className="font-semibold text-foreground">Roll {student.roll}</span>
                                             <span aria-hidden="true">·</span>
                                             <span>{currentClass?.name || "—"}</span>
                                             <span aria-hidden="true">·</span>
@@ -1033,25 +1035,23 @@ export function StudentProfileSheet({
                                             {student.student_id && (
                                                 <span className="inline-flex items-center gap-2 whitespace-nowrap">
                                                     <span aria-hidden="true">·</span>
-                                                    <span className="font-mono">{student.student_id}</span>
+                                                    <span>{student.student_id}</span>
                                                 </span>
                                             )}
                                         </div>
                                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                                            {/* Residence Type Badge */}
-                                            <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground">
+                                            <Badge variant="neutral">
                                                 {student.residence_type === "residential"
                                                     ? "Residential"
                                                     : student.residence_type === "day_care"
-                                                        ? "Day Care"
-                                                        : "Non-Residential"}
-                                            </span>
+                                                        ? "Day care"
+                                                        : "Non-residential"}
+                                            </Badge>
 
-                                            {/* Transport Badge */}
                                             {student.uses_transport && (
-                                                <span className="inline-flex items-center h-6 px-2 text-xs font-medium rounded bg-[var(--surface-sunken)] border border-border text-foreground">
+                                                <Badge variant="neutral">
                                                     Transport: {student.transport_route || "Enrolled"}
-                                                </span>
+                                                </Badge>
                                             )}
                                         </div>
                                     </div>
@@ -1060,7 +1060,7 @@ export function StudentProfileSheet({
                                     <DropdownMenu
                                         align="end"
                                         buttonSize="sm"
-                                        triggerClassName="gap-1.5"
+                                        triggerClassName="gap-1.5 rounded-lg border-border-strong bg-card"
                                         options={[
                                             {
                                                 label: "Examination Admit Card",
@@ -1100,27 +1100,33 @@ export function StudentProfileSheet({
                                         ]}
                                     >
                                         <span className="inline-flex items-center gap-1.5">
-                                            <Printer className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-                                            <span>Print Documents</span>
+                                            <Printer className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                                            <span>Print documents</span>
                                         </span>
                                     </DropdownMenu>
-                                    <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => onRequestTransfer?.(student)}>
-                                        <MoveRight className="h-4 w-4" strokeWidth={1.5} />
+                                    <Button asChild size="sm" variant="outline" className="gap-1.5 rounded-lg border-border-strong bg-card">
+                                        <Link href={`/students/${student.id}`}>
+                                            <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
+                                            <span>Open full page</span>
+                                        </Link>
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="gap-1.5 rounded-lg border-border-strong bg-card" onClick={() => onRequestTransfer?.(student)}>
+                                        <MoveRight className="h-4 w-4" strokeWidth={1.75} />
                                         Transfer
                                     </Button>
-                                    <Button size="sm" className="gap-1.5" onClick={() => onRequestEdit?.(student)}>
-                                        <Pencil className="h-4 w-4" strokeWidth={1.5} />
-                                        Edit Profile
+                                    <Button size="sm" className="gap-1.5 rounded-lg font-semibold" onClick={() => onRequestEdit?.(student)}>
+                                        <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                                        Edit profile
                                     </Button>
                                     {onRequestDelete && (
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            className="gap-1.5 text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)]"
+                                            className="gap-1.5 rounded-lg text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)]"
                                             onClick={() => onRequestDelete(student)}
                                             aria-label="Delete student"
                                         >
-                                            <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                                            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                                             <span className="sr-only sm:not-sr-only">Delete</span>
                                         </Button>
                                     )}
@@ -1131,93 +1137,97 @@ export function StudentProfileSheet({
                         <Tabs defaultValue="overview" className="space-y-5">
                             <TabsList className="w-full justify-start overflow-x-auto no-scrollbar">
                                 <TabsTrigger value="overview">Overview</TabsTrigger>
-                                <TabsTrigger value="academic">Academic Progress</TabsTrigger>
+                                <TabsTrigger value="academic">Academic progress</TabsTrigger>
                                 <TabsTrigger value="attendance">Attendance</TabsTrigger>
-                                <TabsTrigger value="fees">Fee Records</TabsTrigger>
+                                <TabsTrigger value="fees">Fee records</TabsTrigger>
                             </TabsList>
 
                             <TabsContent value="overview" className="space-y-5">
                                 {/* Label - Value Two-Column Sections */}
                                 <div className="grid gap-5 md:grid-cols-2">
                                     {/* Personal & Parent Info */}
-                                    <div className="rounded-lg border border-border bg-card p-5 space-y-1">
-                                        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pb-2 border-b border-border">
-                                            Personal & Parent Details
-                                        </h2>
+                                    <div className={`${DASH_CARD} p-5 space-y-1`}>
+                                        <h3 className="text-[13px] font-semibold text-text-muted pb-2.5 border-b border-border">
+                                            Personal &amp; guardian details
+                                        </h3>
                                         <div className="divide-y divide-border/60">
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Gender</span>
-                                                <span className="text-sm text-foreground font-medium">{student.gender || "—"}</span>
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Gender</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.gender || "—"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Date of Birth</span>
-                                                <span className="text-sm text-foreground font-medium">{student.date_of_birth || "—"}</span>
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Date of birth</span>
+                                                <span className="text-[14px] text-foreground font-medium tabular-nums">{student.date_of_birth || "—"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Father&apos;s Name</span>
-                                                <span className="text-sm text-foreground font-medium">{student.father_name || "—"}</span>
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Father&apos;s name</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.father_name || "—"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Mother&apos;s Name</span>
-                                                <span className="text-sm text-foreground font-medium">{student.mother_name || "—"}</span>
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Mother&apos;s name</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.mother_name || "—"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Contact Phone</span>
-                                                <span className="text-sm text-foreground font-medium font-mono">{student.phone || "—"}</span>
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Contact phone</span>
+                                                <span className="text-[14px] text-foreground font-medium tabular-nums">{student.phone || "—"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Blood Group</span>
-                                                <span className="text-sm text-foreground font-medium">{student.blood_group || "—"}</span>
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Guardian email</span>
+                                                <span className="text-[14px] text-foreground font-medium break-all">{student.guardian_email || "—"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Address</span>
-                                                <span className="text-sm text-foreground font-medium leading-relaxed">{student.address || "No address provided"}</span>
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Blood group</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.blood_group || "—"}</span>
+                                            </div>
+                                            <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Address</span>
+                                                <span className="text-[14px] text-foreground font-medium leading-relaxed">{student.address || "No address provided"}</span>
                                             </div>
                                         </div>
                                     </div>
 
                                     {/* Residence & Transport Info */}
-                                    <div className="rounded-lg border border-border bg-card p-5 space-y-1">
-                                        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground pb-2 border-b border-border">
-                                            Residence & Transport
-                                        </h2>
+                                    <div className={`${DASH_CARD} p-5 space-y-1`}>
+                                        <h3 className="text-[13px] font-semibold text-text-muted pb-2.5 border-b border-border">
+                                            Residence &amp; transport
+                                        </h3>
                                         <div className="divide-y divide-border/60">
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Residence Type</span>
-                                                <span className="text-sm text-foreground font-medium capitalize">
+                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Residence type</span>
+                                                <span className="text-[14px] text-foreground font-medium">
                                                     {student.residence_type === "residential"
                                                         ? "Residential"
                                                         : student.residence_type === "day_care"
-                                                            ? "Day Care"
-                                                            : "Non-Residential"}
+                                                            ? "Day care"
+                                                            : "Non-residential"}
                                                 </span>
                                             </div>
                                             {student.residence_type === "residential" ? (
                                                 <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                    <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Dormitory Info</span>
-                                                    <span className="text-sm text-foreground font-medium">{student.dormitory_info || "—"}</span>
+                                                    <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Hostel details</span>
+                                                    <span className="text-[14px] text-foreground font-medium">{student.dormitory_info || "—"}</span>
                                                 </div>
                                             ) : (
                                                 <>
                                                     <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                        <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">School Transport</span>
-                                                        <span className="text-sm text-foreground font-medium">
-                                                            {student.uses_transport ? "Active (Yes)" : "Not Used"}
+                                                        <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">School transport</span>
+                                                        <span className="text-[14px] text-foreground font-medium">
+                                                            {student.uses_transport ? "Active (Yes)" : "Not used"}
                                                         </span>
                                                     </div>
                                                     {student.uses_transport && (
                                                         <>
                                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Route</span>
-                                                                <span className="text-sm text-foreground font-medium">{student.transport_route || "—"}</span>
+                                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Route</span>
+                                                                <span className="text-[14px] text-foreground font-medium">{student.transport_route || "—"}</span>
                                                             </div>
                                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Pickup Point</span>
-                                                                <span className="text-sm text-foreground font-medium">{student.pickup_point || "—"}</span>
+                                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Pickup point</span>
+                                                                <span className="text-[14px] text-foreground font-medium">{student.pickup_point || "—"}</span>
                                                             </div>
                                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
-                                                                <span className="w-full sm:w-40 text-sm text-muted-foreground shrink-0 font-medium">Vehicle</span>
-                                                                <span className="text-sm text-foreground font-medium">{student.vehicle_no || "—"}</span>
+                                                                <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Vehicle</span>
+                                                                <span className="text-[14px] text-foreground font-medium">{student.vehicle_no || "—"}</span>
                                                             </div>
                                                         </>
                                                     )}
@@ -1248,12 +1258,12 @@ export function StudentProfileSheet({
 
                             <TabsContent value="academic" className="space-y-4">
                                 {/* Action & Filter Bar for Academic Tab */}
-                                <div className="flex items-center justify-between flex-wrap gap-3 bg-muted/40 p-3.5 rounded-lg border border-border/40">
-                                    <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border/60 flex-wrap">
+                                <div className="flex items-center justify-between flex-wrap gap-3 bg-surface-sunken p-3.5 rounded-lg">
+                                    <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border flex-wrap">
                                         <Button
                                             size="sm"
                                             variant={selectedCategoryTab === "all" ? "default" : "ghost"}
-                                            className="h-8 text-xs px-3 rounded-md"
+                                            className="h-8 px-3"
                                             onClick={() => setSelectedCategoryTab("all")}
                                         >
                                             All Examinations
@@ -1261,7 +1271,7 @@ export function StudentProfileSheet({
                                         <Button
                                             size="sm"
                                             variant={selectedCategoryTab === "mct" ? "default" : "ghost"}
-                                            className="h-8 text-xs px-3 rounded-md"
+                                            className="h-8 px-3"
                                             onClick={() => setSelectedCategoryTab("mct")}
                                         >
                                             MCT vs MCT
@@ -1269,13 +1279,13 @@ export function StudentProfileSheet({
                                         <Button
                                             size="sm"
                                             variant={selectedCategoryTab === "semesterAndStandalone" ? "default" : "ghost"}
-                                            className="h-8 text-xs px-3 rounded-md"
+                                            className="h-8 px-3"
                                             onClick={() => setSelectedCategoryTab("semesterAndStandalone")}
                                         >
                                             Semester vs Semester vs Standalone
                                         </Button>
                                     </div>
-                                    <Button size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="gap-1.5 shadow-sm ">
+                                    <Button size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="gap-1.5">
                                         <Printer className="h-4 w-4" />
                                         Print
                                     </Button>
@@ -1307,18 +1317,18 @@ export function StudentProfileSheet({
                                         {/* MCT vs MCT Comparison */}
                                         {(selectedCategoryTab === "all" || selectedCategoryTab === "mct") && categorizedComparisons.mct.length > 0 && (
                                             <div className="space-y-2">
-                                                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                                <h3 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                                                     <span className="h-2 w-2 rounded-full bg-foreground"></span>
                                                     MCT vs MCT Comparison
-                                                </h4>
+                                                </h3>
                                                 <div className="grid gap-2">
                                                     {categorizedComparisons.mct.map((comp, idx) => (
-                                                        <div key={idx} className="rounded-lg border border-border/50 bg-muted/20 p-3.5 flex items-center justify-between flex-wrap gap-3">
+                                                        <div key={idx} className="rounded-lg bg-surface-sunken p-3.5 flex items-center justify-between flex-wrap gap-3">
                                                             <div className="flex items-center gap-3">
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.fromExam}</p>
-                                                                    <p className="text-base font-bold">{comp.fromPercentage.toFixed(2)}%</p>
-                                                                    <p className="text-[10px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
+                                                                    <p className="text-base font-semibold">{comp.fromPercentage.toFixed(2)}%</p>
+                                                                    <p className="text-[13px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
                                                                 </div>
                                                                 <div className="flex items-center px-1">
                                                                     {comp.direction === "up" && <ArrowUp size={18} className="text-[var(--success-text)]" />}
@@ -1327,8 +1337,8 @@ export function StudentProfileSheet({
                                                                 </div>
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.toExam}</p>
-                                                                    <p className="text-base font-bold">{comp.toPercentage.toFixed(2)}%</p>
-                                                                    <p className="text-[10px] text-muted-foreground">({comp.toTotalMarks} marks)</p>
+                                                                    <p className="text-base font-semibold">{comp.toPercentage.toFixed(2)}%</p>
+                                                                    <p className="text-[13px] text-muted-foreground">({comp.toTotalMarks} marks)</p>
                                                                 </div>
                                                             </div>
                                                             <div className="flex items-center gap-2">
@@ -1346,18 +1356,18 @@ export function StudentProfileSheet({
                                         {/* Semester vs Semester vs Standalone Comparison */}
                                         {(selectedCategoryTab === "all" || selectedCategoryTab === "semesterAndStandalone") && categorizedComparisons.semesterAndStandalone.length > 0 && (
                                             <div className="space-y-2 pt-1">
-                                                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                                    <span className="h-2 w-2 rounded-full bg-muted-foreground"></span>
+                                                <h3 className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
+                                                    <span className="h-2 w-2 rounded-full bg-text-muted"></span>
                                                     Semester vs Semester vs Standalone Comparison
-                                                </h4>
+                                                </h3>
                                                 <div className="grid gap-2">
                                                     {categorizedComparisons.semesterAndStandalone.map((comp, idx) => (
-                                                        <div key={idx} className="rounded-lg border border-border/50 bg-muted/20 p-3.5 flex items-center justify-between flex-wrap gap-3">
+                                                        <div key={idx} className="rounded-lg bg-surface-sunken p-3.5 flex items-center justify-between flex-wrap gap-3">
                                                             <div className="flex items-center gap-3">
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.fromExam}</p>
-                                                                    <p className="text-base font-bold">{comp.fromPercentage.toFixed(2)}%</p>
-                                                                    <p className="text-[10px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
+                                                                    <p className="text-base font-semibold">{comp.fromPercentage.toFixed(2)}%</p>
+                                                                    <p className="text-[13px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
                                                                 </div>
                                                                 <div className="flex items-center px-1">
                                                                     {comp.direction === "up" && <ArrowUp size={18} className="text-[var(--success-text)]" />}
@@ -1366,8 +1376,8 @@ export function StudentProfileSheet({
                                                                 </div>
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.toExam}</p>
-                                                                    <p className="text-base font-bold">{comp.toPercentage.toFixed(2)}%</p>
-                                                                    <p className="text-[10px] text-muted-foreground">({comp.toTotalMarks} marks)</p>
+                                                                    <p className="text-base font-semibold">{comp.toPercentage.toFixed(2)}%</p>
+                                                                    <p className="text-[13px] text-muted-foreground">({comp.toTotalMarks} marks)</p>
                                                                 </div>
                                                             </div>
                                                             <div className="flex items-center gap-2">
@@ -1433,7 +1443,7 @@ export function StudentProfileSheet({
                                                                                             {mark.total}
                                                                                         </span>
                                                                                         {mark.change !== null && (
-                                                                                            <span className={`text-[11px] font-semibold flex items-center gap-0.5 px-1.5 py-0.5 rounded tabular-nums ${mark.change > 0
+                                                                                            <span className={`text-[13px] font-semibold flex items-center gap-0.5 px-1.5 py-0.5 rounded tabular-nums ${mark.change > 0
                                                                                                 ? 'bg-[var(--success-bg)] text-[var(--success-text)]'
                                                                                                 : mark.change < 0
                                                                                                     ? 'bg-[var(--danger-bg)] text-[var(--danger-text)]'
@@ -1471,13 +1481,13 @@ export function StudentProfileSheet({
                                     <CardContent className="space-y-3">
                                         {results.length === 0 && <p className="text-sm text-muted-foreground">No exam records.</p>}
                                         {results.map((r) => (
-                                            <div key={r.id} className="flex items-center justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0">
+                                            <div key={r.id} className="flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0">
                                                 <div>
                                                     <p className="font-semibold text-foreground">{exams.find((e) => e.id === r.exam_id)?.name || r.exam_id}</p>
                                                     <p className="text-xs text-muted-foreground font-medium">Year {r.academic_year}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="text-base font-bold text-foreground">{Number(r.percentage).toFixed(2)}%</p>
+                                                    <p className="text-base font-semibold text-foreground">{Number(r.percentage).toFixed(2)}%</p>
                                                     <p className="text-xs text-muted-foreground font-medium">GPA {Number(r.gpa).toFixed(2)}</p>
                                                 </div>
                                             </div>
@@ -1561,7 +1571,7 @@ export function StudentProfileSheet({
                                             <p className="text-sm text-text-muted py-3 text-center">No attendance records found for this student.</p>
                                         ) : (
                                             Object.entries(attendanceSummary.monthly).sort((a, b) => b[0].localeCompare(a[0])).map(([month, v]) => (
-                                                <div key={month} className="flex items-center justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0">
+                                                <div key={month} className="flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0">
                                                     <span className="font-medium text-foreground font-mono tabular-nums">{month}</span>
                                                     <span className="text-sm font-medium tabular-nums">
                                                         <span className="text-[var(--success-text)]">P: {v.present}</span>
@@ -1578,10 +1588,10 @@ export function StudentProfileSheet({
                             <TabsContent value="fees" className="space-y-4">
                                 <Card>
                                     <CardHeader className="flex flex-row items-center justify-between pb-2">
-                                        <CardTitle className="text-sm font-bold">Financial Summary ({new Date().getFullYear()})</CardTitle>
+                                        <CardTitle className="text-sm font-semibold">Financial Summary ({new Date().getFullYear()})</CardTitle>
                                         <Button
                                             size="sm"
-                                            className="h-8 bg-primary text-primary-foreground hover:bg-primary/90 text-xs"
+                                            className="h-8 bg-primary text-primary-foreground hover:bg-primary-hover"
                                             onClick={() => {
                                                 if (student) {
                                                     window.location.href = `/finance/tuition/collect?student_id=${student.id}`;
@@ -1593,45 +1603,45 @@ export function StudentProfileSheet({
                                     </CardHeader>
                                     <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                                         <div className="rounded-lg border border-border bg-surface p-3.5">
-                                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Annual Fee</p>
-                                            <p className="text-lg font-bold font-mono text-foreground">{formatTaka(financialStats.annualAssigned)}</p>
+                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Annual Fee</p>
+                                            <p className="text-lg font-semibold font-mono text-foreground">{formatTaka(financialStats.annualAssigned)}</p>
                                         </div>
                                         <div className="rounded-lg border border-border bg-surface p-3.5">
-                                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Total Paid</p>
-                                            <p className="text-lg font-bold text-[var(--success-text)] tabular-nums">{formatTaka(financialStats.totalPaid)}</p>
+                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Total Paid</p>
+                                            <p className="text-lg font-semibold text-[var(--success-text)] tabular-nums">{formatTaka(financialStats.totalPaid)}</p>
                                         </div>
                                         <div className="rounded-lg border border-border bg-surface p-3.5">
-                                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Total Discount</p>
-                                            <p className="text-lg font-bold text-[var(--warning-text)] tabular-nums">{formatTaka(financialStats.totalDiscount)}</p>
+                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Total Discount</p>
+                                            <p className="text-lg font-semibold text-[var(--warning-text)] tabular-nums">{formatTaka(financialStats.totalDiscount)}</p>
                                         </div>
                                         <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5">
-                                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--danger-text)] mb-1">Pending Due</p>
+                                            <p className="text-[13px] font-semibold text-[var(--danger-text)] mb-1">Pending Due</p>
                                             <p className="text-lg font-semibold font-mono text-[var(--danger-text)] tabular-nums">{formatTaka(financialStats.pendingDue)}</p>
                                         </div>
                                     </CardContent>
                                 </Card>
 
                                 <Card>
-                                    <CardHeader className="pb-3"><CardTitle className="text-sm font-bold">Fee Payment History ({fees.length})</CardTitle></CardHeader>
+                                    <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold">Fee Payment History ({fees.length})</CardTitle></CardHeader>
                                     <CardContent className="space-y-3">
                                         {fees.length === 0 && <p className="text-sm text-muted-foreground py-4 text-center">No payment history found for this student.</p>}
                                         {fees.map((f) => {
                                             const isVoid = isPaymentVoid(f);
                                             return (
-                                                <div key={f.id || f.receipt_number} className={`flex items-center justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0 ${isVoid ? 'opacity-50 line-through' : ''}`}>
+                                                <div key={f.id || f.receipt_number} className={`flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0 ${isVoid ? 'opacity-50 line-through' : ''}`}>
                                                     <div>
                                                         <div className="flex items-center gap-2">
-                                                            <p className="text-sm font-bold text-foreground">{f.fee_type}</p>
+                                                            <p className="text-sm font-semibold text-foreground">{f.fee_type}</p>
                                                             {isVoid ? (
-                                                                <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[10px] font-semibold px-1.5 h-4">VOIDED</Badge>
+                                                                <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px] font-semibold px-1.5 h-4">VOIDED</Badge>
                                                             ) : (
-                                                                <Badge className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[10px] font-semibold px-1.5 h-4">PAID</Badge>
+                                                                <Badge className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[13px] font-semibold px-1.5 h-4">PAID</Badge>
                                                             )}
                                                         </div>
                                                         <p className="text-xs text-muted-foreground font-mono mt-0.5">{f.receipt_number}</p>
                                                     </div>
                                                     <div className="text-right text-sm">
-                                                        <p className="font-mono font-bold text-foreground">{formatTaka(f.amount_paid)}</p>
+                                                        <p className="font-mono font-semibold text-foreground">{formatTaka(f.amount_paid)}</p>
                                                         <p className="text-xs text-muted-foreground mt-0.5">{formatDhakaDate(f.payment_date)}</p>
                                                     </div>
                                                 </div>

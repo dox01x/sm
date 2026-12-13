@@ -117,14 +117,14 @@ export default function YearlyReportPage() {
           icon={BarChart2}
           title="Yearly Financial Report"
           actions={
-            <div className="inline-flex items-center rounded-lg border border-border bg-surface-sunken p-1 gap-0.5 text-xs font-medium">
+            <div className="inline-flex items-center rounded-lg bg-surface-sunken p-1 gap-0.5 text-xs font-medium">
               <Link
                 href="/finance/report/monthly"
                 className="rounded-md px-3 py-1.5 text-text-secondary hover:text-foreground transition-colors"
               >
                 Monthly
               </Link>
-              <span className="rounded-md bg-card px-3 py-1.5 text-foreground shadow-xs border border-border/70">
+              <span className="rounded-md bg-card px-3 py-1.5 text-foreground border border-border">
                 Yearly
               </span>
             </div>
@@ -133,12 +133,12 @@ export default function YearlyReportPage() {
       </div>
 
       {/* Filters */}
-      <Card className="print:hidden border border-border rounded-lg shadow-none">
+      <Card className="print:hidden border border-border">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:w-36">
-            <Label className="text-xs text-muted-foreground font-semibold px-0.5">Year</Label>
+            <Label className="text-muted-foreground font-semibold px-0.5">Year</Label>
             <Select value={form.year} onValueChange={(v) => setForm({ ...form, year: v })}>
-              <SelectTrigger className="h-9 bg-background border-border font-semibold text-foreground shadow-none">
+              <SelectTrigger className="font-semibold text-foreground shadow-none">
                 <SelectValue placeholder="Select Year" />
               </SelectTrigger>
               <SelectContent>
@@ -148,11 +148,11 @@ export default function YearlyReportPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={loadReport} disabled={loading} size="sm" className="w-full md:w-auto h-9">
+          <Button onClick={loadReport} disabled={loading} size="sm" className="w-full md:w-auto">
             {loading ? <Loader2 size={15} strokeWidth={2} className="mr-2 animate-spin" /> : <Search size={15} strokeWidth={2} className="mr-2" />}
             Generate
           </Button>
-          <Button onClick={handlePrint} variant="outline" size="sm" className="w-full md:w-auto md:ml-auto h-9 border-border bg-background hover:bg-muted text-foreground shadow-none" disabled={!report}>
+          <Button onClick={handlePrint} variant="outline" size="sm" className="w-full md:w-auto md:ml-auto border-border bg-background hover:bg-surface-hover text-foreground shadow-none" disabled={!report}>
             <Printer size={15} strokeWidth={2} className="mr-2" /> Print
           </Button>
         </CardContent>
@@ -162,7 +162,7 @@ export default function YearlyReportPage() {
       {loading ? (
         <div className="flex justify-center p-12"><Loader2 size={32} strokeWidth={1.5} className="animate-spin text-muted-foreground/40" /></div>
       ) : loadError ? (
-        <Card className="print:hidden bg-card rounded-lg border border-[var(--danger-border)] shadow-none">
+        <Card className="print:hidden bg-card border border-[var(--danger-border)]">
           <CardContent className="py-12 px-4 text-center space-y-3">
             <AlertTriangle className="w-8 h-8 mx-auto text-[var(--danger-text)] opacity-80" />
             <div className="space-y-1">
@@ -177,26 +177,26 @@ export default function YearlyReportPage() {
       ) : report ? (
         <div className="print:block bg-card text-foreground space-y-6 pt-4 rounded-lg print:rounded-none">
           <div className="text-center border-b border-border pb-4 mb-6">
-            <h2 className="text-xl font-bold text-foreground tracking-tight">Yearly Financial Report</h2>
-            <p className="text-muted-foreground font-bold mt-1 text-sm">Year: {report.year}</p>
+            <h2 className="text-xl font-medium text-foreground tracking-tight">Yearly Financial Report</h2>
+            <p className="text-muted-foreground font-semibold mt-1 text-sm">Year: {report.year}</p>
           </div>
 
           {/* Top KPI Strip */}
-          <div className="bg-card border border-border rounded-lg grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border mb-8 shadow-none">
+          <div className="bg-card border border-border rounded-xl grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border mb-8 shadow-none">
             <div className="p-5 text-center flex flex-col justify-center items-center">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Starting Bal.</p>
+              <p className="text-[13px] text-muted-foreground font-semibold mb-1">Starting Bal.</p>
               <p className="kpi-value text-xl font-sans font-semibold text-foreground tabular-nums">{formatTaka(report.start_balance)}</p>
             </div>
             <div className="p-5 text-center flex flex-col justify-center items-center">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Total Income</p>
+              <p className="text-[13px] text-muted-foreground font-semibold mb-1">Total Income</p>
               <p className="kpi-value text-xl font-sans font-semibold text-foreground tabular-nums">{formatTaka(report.total_income)}</p>
             </div>
             <div className="p-5 text-center flex flex-col justify-center items-center">
-              <p className="text-[11px] uppercase tracking-wider text-[var(--danger-text)] font-semibold mb-1">Total Expense</p>
+              <p className="text-[13px] text-[var(--danger-text)] font-semibold mb-1">Total Expense</p>
               <p className="kpi-value text-xl font-sans font-semibold text-[var(--danger-text)] tabular-nums">{formatTaka(report.total_expense)}</p>
             </div>
             <div className="p-5 text-center flex flex-col justify-center items-center">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Net Balance</p>
+              <p className="text-[13px] text-muted-foreground font-semibold mb-1">Net Balance</p>
               <p className={`kpi-value text-xl font-sans font-semibold tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
                 {report.net_balance > 0 ? '+' : ''}{formatTaka(report.net_balance)}
               </p>
@@ -205,29 +205,29 @@ export default function YearlyReportPage() {
 
           {/* Month by Month Breakdown */}
           <div className="space-y-4">
-            <h3 className="text-[12px] font-bold uppercase tracking-widest text-muted-foreground border-b border-border pb-2">Monthly Breakdown</h3>
+            <h3 className="text-[13px] font-medium text-muted-foreground border-b border-border pb-2">Monthly Breakdown</h3>
             <Table>
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent">
-                  <TableHead className=" tracking-widest py-3">Month</TableHead>
-                  <TableHead className=" tracking-widest py-3 text-right">Income</TableHead>
-                  <TableHead className=" tracking-widest text-[var(--danger-text)] py-3 text-right">Expense</TableHead>
-                  <TableHead className=" tracking-widest py-3 text-right">Net Balance</TableHead>
+                  <TableHead className="py-3">Month</TableHead>
+                  <TableHead className="py-3 text-right">Income</TableHead>
+                  <TableHead className="text-[var(--danger-text)] py-3 text-right">Expense</TableHead>
+                  <TableHead className="py-3 text-right">Net Balance</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {report.monthly_summary.map((m, i) => (
                   <TableRow key={i} className="border-border">
-                    <TableCell className="font-bold text-[11px] text-muted-foreground">{getMonthName(m.month)}</TableCell>
-                    <TableCell className="text-right text-foreground font-mono font-bold">{m.income > 0 ? `+${formatTaka(m.income)}` : formatTaka(m.income)}</TableCell>
-                    <TableCell className="text-right text-[var(--danger-text)] font-mono font-bold">{m.expense > 0 ? `-${formatTaka(m.expense)}` : formatTaka(m.expense)}</TableCell>
-                    <TableCell className={`text-right font-mono font-bold ${m.balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
+                    <TableCell className="font-semibold text-[13px] text-muted-foreground">{getMonthName(m.month)}</TableCell>
+                    <TableCell className="text-right text-foreground font-mono font-semibold">{m.income > 0 ? `+${formatTaka(m.income)}` : formatTaka(m.income)}</TableCell>
+                    <TableCell className="text-right text-[var(--danger-text)] font-mono font-semibold">{m.expense > 0 ? `-${formatTaka(m.expense)}` : formatTaka(m.expense)}</TableCell>
+                    <TableCell className={`text-right font-mono font-semibold ${m.balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
                       {m.balance > 0 ? '+' : ''}{formatTaka(m.balance)}
                     </TableCell>
                   </TableRow>
                 ))}
-                <TableRow className="bg-muted/30 hover:bg-muted/30 border-border">
-                  <TableCell className="font-bold text-[11px] text-foreground uppercase tracking-widest">Total</TableCell>
+                <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
+                  <TableCell className="font-semibold text-[13px] text-foreground">Total</TableCell>
                   <TableCell className="text-right font-semibold font-mono text-foreground">{formatTaka(report.total_income)}</TableCell>
                   <TableCell className="text-right font-semibold font-mono text-[var(--danger-text)]">{formatTaka(report.total_expense)}</TableCell>
                   <TableCell className={`text-right font-semibold font-mono text-base tracking-tight ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>

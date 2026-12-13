@@ -94,7 +94,7 @@ export function PortalBottomNav({
                 type="button"
                 onClick={() => onSelectTab(item.id)}
                 className={cn(
-                  "relative flex flex-col items-center justify-center flex-1 h-full min-h-[48px] py-1 text-[11px] font-medium transition-colors cursor-pointer select-none",
+                  "relative flex flex-col items-center justify-center flex-1 h-full min-h-[48px] py-1 text-[13px] font-medium transition-colors cursor-pointer select-none",
                   isActiveTab ? "text-primary font-semibold" : "text-text-secondary"
                 )}
               >
@@ -133,7 +133,7 @@ export function PortalBottomNav({
             type="button"
             onClick={() => setMoreOpen(true)}
             className={cn(
-              "relative flex flex-col items-center justify-center flex-1 h-full min-h-[48px] py-1 text-[11px] font-medium transition-colors cursor-pointer select-none",
+              "relative flex flex-col items-center justify-center flex-1 h-full min-h-[48px] py-1 text-[13px] font-medium transition-colors cursor-pointer select-none",
               isMoreActive ? "text-primary font-semibold" : "text-text-secondary"
             )}
           >
@@ -153,13 +153,13 @@ export function PortalBottomNav({
         onOpenChange={setMoreOpen}
         side="bottom"
         ariaLabel="More portal options"
-        className="rounded-t-2xl px-4 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+        className="rounded-t-xl px-4 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
       >
         <div
           className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border-strong"
           aria-hidden="true"
         />
-        <p className="text-xs font-semibold uppercase tracking-wider text-text-muted px-2 mb-2">
+        <p className="text-xs font-semibold text-text-muted px-2 mb-2">
           More Sections
         </p>
         <div className="space-y-1.5">
@@ -188,7 +188,7 @@ export function PortalBottomNav({
                   <div className="text-sm font-semibold leading-tight flex items-center gap-2">
                     <span>{item.label}</span>
                     {item.id === "notices" && noticeCount > 0 && (
-                      <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground tabular-nums">
+                      <span className="rounded-full bg-primary px-1.5 py-0.5 text-[13px] font-semibold text-primary-foreground tabular-nums">
                         {noticeCount}
                       </span>
                     )}

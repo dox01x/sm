@@ -44,18 +44,18 @@ export function PortalProfileDrawer({
 
         <DrawerBody className="space-y-5 text-xs">
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[11px] uppercase tracking-wider">
+            <span className="font-mono font-semibold text-primary block text-[13px]">
               Academic &amp; Student Profile
             </span>
-            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-lg bg-surface-sunken/60 border border-border">
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-lg bg-surface-sunken/60">
               <div>
-                <span className="text-text-muted block text-[11px]">Full Name</span>
+                <span className="text-text-muted block text-[13px]">Full Name</span>
                 <span className="font-semibold text-foreground block mt-0.5">
                   {student.name}
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Student ID
                 </span>
                 <span className="font-semibold text-foreground font-mono block mt-0.5">
@@ -63,7 +63,7 @@ export function PortalProfileDrawer({
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Class &amp; Section
                 </span>
                 <span className="font-semibold text-foreground block mt-0.5">
@@ -71,19 +71,19 @@ export function PortalProfileDrawer({
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">Blood Group</span>
+                <span className="text-text-muted block text-[13px]">Blood Group</span>
                 <span className="font-semibold text-[var(--danger-text)] block mt-0.5">
                   {student.blood_group || "N/A"}
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">Date of Birth</span>
+                <span className="text-text-muted block text-[13px]">Date of Birth</span>
                 <span className="font-semibold text-foreground font-mono block mt-0.5">
                   {student.date_of_birth || "N/A"}
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Residence Status
                 </span>
                 <span className="font-semibold text-foreground capitalize block mt-0.5">
@@ -96,12 +96,12 @@ export function PortalProfileDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[11px] uppercase tracking-wider">
+            <span className="font-mono font-semibold text-primary block text-[13px]">
               Guardian &amp; Family Contacts
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-lg bg-surface-sunken/60 border border-border">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-lg bg-surface-sunken/60">
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Father&apos;s Name
                 </span>
                 <span className="font-semibold text-foreground block mt-0.5">
@@ -109,7 +109,7 @@ export function PortalProfileDrawer({
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Mother&apos;s Name
                 </span>
                 <span className="font-semibold text-foreground block mt-0.5">
@@ -117,7 +117,7 @@ export function PortalProfileDrawer({
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Registered Phone
                 </span>
                 <span className="font-semibold text-foreground font-mono block mt-0.5">
@@ -128,12 +128,12 @@ export function PortalProfileDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[11px] uppercase tracking-wider">
+            <span className="font-mono font-semibold text-primary block text-[13px]">
               Address Records
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-lg bg-surface-sunken/60 border border-border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-lg bg-surface-sunken/60">
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Present Address
                 </span>
                 <span className="font-medium text-foreground block mt-0.5">
@@ -141,7 +141,7 @@ export function PortalProfileDrawer({
                 </span>
               </div>
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Permanent Address
                 </span>
                 <span className="font-medium text-foreground block mt-0.5">
@@ -152,12 +152,12 @@ export function PortalProfileDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[11px] uppercase tracking-wider">
+            <span className="font-mono font-semibold text-primary block text-[13px]">
               Transport &amp; Logistics
             </span>
-            <div className="p-3.5 rounded-lg bg-surface-sunken/60 border border-border flex flex-wrap gap-4">
+            <div className="p-3.5 rounded-lg bg-surface-sunken/60 flex flex-wrap gap-4">
               <div>
-                <span className="text-text-muted block text-[11px]">
+                <span className="text-text-muted block text-[13px]">
                   Transport Status
                 </span>
                 <span className="font-semibold text-foreground block mt-0.5">
@@ -168,7 +168,7 @@ export function PortalProfileDrawer({
               </div>
               {student.transport_route && (
                 <div>
-                  <span className="text-text-muted block text-[11px]">Route</span>
+                  <span className="text-text-muted block text-[13px]">Route</span>
                   <span className="font-semibold text-foreground block mt-0.5">
                     {student.transport_route}
                   </span>
@@ -176,7 +176,7 @@ export function PortalProfileDrawer({
               )}
               {student.pickup_point && (
                 <div>
-                  <span className="text-text-muted block text-[11px]">
+                  <span className="text-text-muted block text-[13px]">
                     Pickup Point
                   </span>
                   <span className="font-semibold text-foreground block mt-0.5">
@@ -187,7 +187,7 @@ export function PortalProfileDrawer({
             </div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-surface-sunken border border-border space-y-1">
+          <div className="p-3.5 rounded-lg bg-surface-sunken space-y-1">
             <span className="font-semibold text-foreground block">
               {schoolInfo?.name?.trim() || INSTITUTION_DEFAULTS.name}
             </span>

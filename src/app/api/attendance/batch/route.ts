@@ -136,6 +136,21 @@ export async function POST(req: NextRequest) {
         }
     }
 
+    // Reject attendance upserts for future dates (Asia/Dhaka institutional calendar)
+    const todayBD = getBangladeshLocalDateString();
+    const futureDates = Array.from(
+        new Set(records.filter((r) => r.att_date > todayBD).map((r) => r.att_date))
+    ).sort();
+    if (futureDates.length > 0) {
+        return NextResponse.json(
+            {
+                success: false,
+                error: `Cannot save attendance for future dates (${futureDates.slice(0, 5).join(", ")}). Attendance can only be recorded up to today (${todayBD}).`,
+            },
+            { status: 400 }
+        );
+    }
+
     // Upsert in chunks
     const chunkSize = 500;
     let total = 0;
@@ -190,7 +205,6 @@ export async function POST(req: NextRequest) {
 
     // Asynchronously send absence SMS alerts ONLY for today's date (Asia/Dhaka) when enabled,
     // wrapped in runInBackground() so Cloudflare Workers waits for SMS dispatch via ctx.waitUntil().
-    const todayBD = getBangladeshLocalDateString();
     const shouldSendSms = sendAbsenceSms === true;
     const absentRecords = shouldSendSms
         ? records.filter((r) => r.status === "A" && r.att_date === todayBD)

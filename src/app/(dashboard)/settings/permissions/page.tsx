@@ -60,7 +60,7 @@ export default function PermissionsMatrixPage() {
         }
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border bg-surface-sunken/60 px-4 py-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg bg-surface-sunken/60 px-4 py-3">
         <div className="flex items-start gap-2.5 text-xs text-text-secondary">
           <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
           <p>
@@ -79,7 +79,7 @@ export default function PermissionsMatrixPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter modules..."
             aria-label="Filter permission modules"
-            className="h-8 pl-8 text-xs bg-card"
+            className="h-8 pl-8"
           />
         </div>
       </div>
@@ -89,7 +89,7 @@ export default function PermissionsMatrixPage() {
         {filteredRows.map((row) => (
           <Card
             key={row.module}
-            className="rounded-lg border border-border overflow-hidden bg-card"
+            className="border border-border overflow-hidden bg-card"
           >
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -97,7 +97,7 @@ export default function PermissionsMatrixPage() {
                   {row.module}
                 </h2>
                 {row.category && (
-                  <Badge variant="outline" className="text-[10px] shrink-0">
+                  <Badge variant="outline" className="text-[13px] shrink-0">
                     {row.category}
                   </Badge>
                 )}
@@ -108,7 +108,7 @@ export default function PermissionsMatrixPage() {
                   return (
                     <div
                       key={col.key}
-                      className="flex items-center justify-between py-1.5 px-2.5 rounded-[var(--r-sm)] bg-surface-sunken/70 border border-border/60"
+                      className="flex items-center justify-between py-1.5 px-2.5 rounded-[var(--r-sm)] bg-surface-sunken/70 border border-border"
                     >
                       <span className="text-xs font-medium text-text-secondary">
                         {col.label}
@@ -134,11 +134,11 @@ export default function PermissionsMatrixPage() {
       </div>
 
       {/* Desktop Matrix Table (>= 768px) */}
-      <Card className="hidden md:block rounded-lg border-border overflow-hidden">
+      <Card className="hidden md:block border-border overflow-hidden">
         <CardContent className="p-0">
           <Table containerClassName="border-0 rounded-none bg-transparent">
             <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40 border-border">
+              <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
                 <TableHead>Module</TableHead>
                 {ROLE_COLUMNS.map((col) => (
                   <TableHead key={col.key} className="text-center">
@@ -151,7 +151,7 @@ export default function PermissionsMatrixPage() {
               {filteredRows.map((row) => (
                 <TableRow
                   key={row.module}
-                  className="border-border hover:bg-muted/30"
+                  className="border-border hover:bg-surface-hover"
                 >
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -159,7 +159,7 @@ export default function PermissionsMatrixPage() {
                         {row.module}
                       </span>
                       {row.category && (
-                        <Badge variant="outline" className="text-[10px] font-medium">
+                        <Badge variant="outline" className="text-[13px] font-medium">
                           {row.category}
                         </Badge>
                       )}

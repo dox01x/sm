@@ -219,7 +219,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
             variant="outline"
             size="sm"
             onClick={() => void fetchStaff()}
-            className="h-7 text-xs shrink-0"
+            className="h-7 shrink-0"
           >
             Retry
           </Button>
@@ -227,9 +227,9 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <Card className="lg:col-span-8 shadow-none border border-border rounded-lg overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border">
-            <CardTitle className="text-lg font-bold text-foreground">
+        <Card className="lg:col-span-8 border border-border overflow-hidden">
+          <CardHeader className="bg-surface-sunken border-b border-border">
+            <CardTitle className="text-lg font-semibold text-foreground">
               {isTeacher ? "Teacher Configuration" : "Staff Configuration"}
             </CardTitle>
           </CardHeader>
@@ -238,7 +238,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
               <div className="space-y-2">
                 <Label>{entityLabel}</Label>
                 <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
-                  <SelectTrigger className="w-full h-11 sm:h-10">
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder={`Select ${entityLabel.toLowerCase()}...`} />
                   </SelectTrigger>
                   <SelectContent>
@@ -259,7 +259,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
                       type="number"
                       value={basicSalary}
                       onChange={(e) => setBasicSalary(e.target.value)}
-                      className="h-11 sm:h-10 font-mono"
+                      className="font-mono"
                       required
                     />
                   </div>
@@ -274,12 +274,12 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
                     </div>
 
                     {allowances.map((item, idx) => (
-                      <div key={idx} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 sm:items-center p-3 sm:p-0 rounded-lg sm:rounded-none border sm:border-0 border-border bg-muted/20 sm:bg-transparent">
+                      <div key={idx} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 sm:items-center p-3 sm:p-0 rounded-lg sm:rounded-none border sm:border-0 border-border bg-surface-sunken sm:bg-transparent">
                         <Input
                           placeholder="Allowance Name (e.g. Medical)"
                           value={item.name}
                           onChange={(e) => updateComponent('allowance', idx, 'name', e.target.value)}
-                          className="h-11 sm:h-10 flex-1"
+                          className="flex-1"
                         />
                         <div className="flex gap-2 items-center sm:w-44">
                           <Input
@@ -287,7 +287,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
                             placeholder="Amount (BDT)"
                             value={item.amount}
                             onChange={(e) => updateComponent('allowance', idx, 'amount', e.target.value)}
-                            className="h-11 sm:h-10 font-mono flex-1"
+                            className="font-mono flex-1"
                           />
                           <Button
                             type="button"
@@ -314,12 +314,12 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
                     </div>
 
                     {deductions.map((item, idx) => (
-                      <div key={idx} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 sm:items-center p-3 sm:p-0 rounded-lg sm:rounded-none border sm:border-0 border-border bg-muted/20 sm:bg-transparent">
+                      <div key={idx} className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 sm:items-center p-3 sm:p-0 rounded-lg sm:rounded-none border sm:border-0 border-border bg-surface-sunken sm:bg-transparent">
                         <Input
                           placeholder="Deduction Name (e.g. Tax)"
                           value={item.name}
                           onChange={(e) => updateComponent('deduction', idx, 'name', e.target.value)}
-                          className="h-11 sm:h-10 flex-1"
+                          className="flex-1"
                         />
                         <div className="flex gap-2 items-center sm:w-44">
                           <Input
@@ -327,7 +327,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
                             placeholder="Amount (BDT)"
                             value={item.amount}
                             onChange={(e) => updateComponent('deduction', idx, 'amount', e.target.value)}
-                            className="h-11 sm:h-10 font-mono flex-1"
+                            className="font-mono flex-1"
                           />
                           <Button
                             type="button"
@@ -357,16 +357,16 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
         </Card>
 
         {/* Live Preview */}
-        <Card className="lg:col-span-4 h-fit shadow-none border border-border rounded-lg overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border">
-            <CardTitle className="text-lg font-bold text-foreground">Monthly Estimate</CardTitle>
+        <Card className="lg:col-span-4 h-fit border border-border overflow-hidden">
+          <CardHeader className="bg-surface-sunken border-b border-border">
+            <CardTitle className="text-lg font-semibold text-foreground">Monthly Estimate</CardTitle>
           </CardHeader>
           <CardContent className="p-4 sm:p-6 space-y-4">
             <div className="flex justify-between items-center text-sm">
               <span className="text-muted-foreground">Basic:</span>
               <span className="font-mono font-semibold tabular-nums">{formatTaka(basicSalary)}</span>
             </div>
-            <div className="flex justify-between items-center text-sm text-emerald-600 dark:text-emerald-400">
+            <div className="flex justify-between items-center text-sm text-[var(--success-text)]">
               <span>Total Allowances:</span>
               <span className="font-mono font-semibold tabular-nums">+{formatTaka(totalAllowances)}</span>
             </div>
@@ -374,7 +374,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
               <span>Total Deductions:</span>
               <span className="font-mono font-semibold tabular-nums">-{formatTaka(totalDed)}</span>
             </div>
-            <div className="border-t border-border pt-4 flex justify-between items-center text-base font-bold text-primary">
+            <div className="border-t border-border pt-4 flex justify-between items-center text-base font-semibold text-primary">
               <span>Net Salary:</span>
               <span className="font-mono tabular-nums">{formatTaka(net)}</span>
             </div>

@@ -1,33 +1,33 @@
 "use client";
 
 import * as React from "react";
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AlertCircle, ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import {
-  Loader2,
-  AlertCircle,
-  ArrowLeft,
-  MailCheck,
-} from "lucide-react";
-import {
-  AuthSplitLayout,
+  AUTH_ERR,
+  AUTH_FIELD,
+  AUTH_LABEL,
+  GatewayAuthLayout,
   type InstitutionBrandingProps,
 } from "@/components/auth/auth-shell";
 import { EASE_CALM } from "@/components/auth/password-strength";
 import {
+  GW_BTN_PRIMARY,
+  GW_BTN_SECONDARY,
+} from "@/components/landing/gateway-chrome";
+import {
   TurnstileWidget,
   isTurnstileClientEnabled,
 } from "@/components/security/turnstile-widget";
+import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 const forgotPasswordSchema = z.object({
   email: z
@@ -40,6 +40,7 @@ const forgotPasswordSchema = z.object({
 type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 
 export function ForgotPasswordShell({
+  branding,
   institutionName,
   institutionLogoUrl,
   establishedYear,
@@ -91,8 +92,11 @@ export function ForgotPasswordShell({
         }),
       });
       if (!guardRes.ok) {
-        const guardJson = (await guardRes.json().catch(() => ({}))) as { error?: string };
-        const guardMsg = guardJson.error || "Too many requests. Please try again later.";
+        const guardJson = (await guardRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        const guardMsg =
+          guardJson.error || "Too many requests. Please try again later.";
         setServerError(guardMsg);
         toast.error(guardMsg);
         setTurnstileResetSignal((n) => n + 1);
@@ -129,11 +133,15 @@ export function ForgotPasswordShell({
     : { duration: 0.2, ease: EASE_CALM };
 
   return (
-    <AuthSplitLayout
+    <GatewayAuthLayout
+      audience="staff"
+      eyebrow="Account recovery"
+      heading="Account recovery"
+      description="Reset your faculty or office account password to restore access to campus administration."
+      branding={branding}
       institutionName={institutionName}
       institutionLogoUrl={institutionLogoUrl}
       establishedYear={establishedYear}
-      canvasMotto="Reset your faculty or staff account password"
     >
       <AnimatePresence mode="wait" initial={false}>
         {submittedEmail ? (
@@ -145,39 +153,36 @@ export function ForgotPasswordShell({
             transition={motionTransition}
             className="space-y-5"
           >
-            <div className="size-11 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
+            <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]">
               <MailCheck className="size-5" aria-hidden="true" />
             </div>
 
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
+              <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
                 Check your inbox
-              </h1>
-              <p className="text-sm text-text-muted break-all">
+              </h2>
+              <p className="break-all text-[14.5px] leading-[1.55] text-text-secondary">
                 Recovery link sent to{" "}
                 <span className="font-semibold text-foreground">{submittedEmail}</span>
               </p>
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <Button asChild className="w-full h-10">
-                <Link href="/login" className="gap-2">
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  <span>Back to Sign In</span>
-                </Link>
-              </Button>
+              <Link href="/login" className={cn(GW_BTN_PRIMARY, "w-full gap-2")}>
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span>Back to sign in</span>
+              </Link>
 
-              <Button
+              <button
                 type="button"
-                variant="outline"
                 onClick={() => {
                   setSubmittedEmail(null);
                   setServerError(null);
                 }}
-                className="w-full h-10"
+                className={cn(GW_BTN_SECONDARY, "w-full cursor-pointer")}
               >
                 Use a different email
-              </Button>
+              </button>
             </div>
           </m.div>
         ) : (
@@ -190,28 +195,30 @@ export function ForgotPasswordShell({
             className="space-y-5"
           >
             <div>
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-                Account Recovery
-              </h1>
-              <p className="mt-1 text-[13.5px] text-text-muted">
-                Enter your institutional email and we&apos;ll send you a reset link.
+              <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
+                Send a reset link
+              </h2>
+              <p className="mt-1 text-[14.5px] leading-[1.55] text-text-secondary">
+                Enter your institutional email address to receive password reset instructions.
               </p>
             </div>
 
             {serverError && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-[13px] text-[var(--danger-text)] leading-snug"
+                className="flex items-start gap-2.5 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 text-[14px] leading-snug text-[var(--danger-text)]"
               >
-                <AlertCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>{serverError}</span>
               </div>
             )}
 
             <form onSubmit={onSubmit} method="post" noValidate className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="recovery-email">Email Address</Label>
-                <Input
+              <div className="space-y-2">
+                <label htmlFor="recovery-email" className={AUTH_LABEL}>
+                  Email address
+                </label>
+                <input
                   id="recovery-email"
                   type="email"
                   autoComplete="email"
@@ -222,14 +229,11 @@ export function ForgotPasswordShell({
                   aria-describedby={
                     form.formState.errors.email ? "recovery-email-error" : undefined
                   }
+                  className={AUTH_FIELD}
                   {...form.register("email")}
                 />
                 {form.formState.errors.email && (
-                  <p
-                    id="recovery-email-error"
-                    role="alert"
-                    className="text-xs font-medium text-[var(--danger-text)]"
-                  >
+                  <p id="recovery-email-error" role="alert" className={AUTH_ERR}>
                     {form.formState.errors.email.message}
                   </p>
                 )}
@@ -241,37 +245,39 @@ export function ForgotPasswordShell({
                 resetSignal={turnstileResetSignal}
               />
 
-              <Button
-                type="submit"
-                disabled={form.formState.isSubmitting}
-                className="group w-full h-10"
-              >
-                {form.formState.isSubmitting ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    <span>Sending Reset Link...</span>
-                  </>
-                ) : (
-                  <span>Send Reset Link</span>
-                )}
-              </Button>
+              <div className="pt-1">
+                <button
+                  type="submit"
+                  disabled={form.formState.isSubmitting}
+                  className={cn(
+                    GW_BTN_PRIMARY,
+                    "w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                  )}
+                >
+                  {form.formState.isSubmitting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      <span>Sending reset link...</span>
+                    </>
+                  ) : (
+                    <span>Send reset link</span>
+                  )}
+                </button>
+              </div>
             </form>
 
-            <div className="pt-3 border-t border-border text-center">
+            <div className="border-t border-border pt-4 text-center">
               <Link
                 href="/login"
-                className="group inline-flex min-h-[36px] items-center justify-center gap-2 px-3 text-sm font-medium text-text-muted hover:text-primary transition-colors"
+                className="taste-link min-h-11 px-2 text-[14.5px] font-medium text-text-secondary hover:text-[var(--gw-link)]"
               >
-                <ArrowLeft
-                  className="size-4 transition-transform duration-150 group-hover:-translate-x-0.5"
-                  aria-hidden="true"
-                />
-                <span>Back to Sign In</span>
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span>Back to sign in</span>
               </Link>
             </div>
           </m.div>
         )}
       </AnimatePresence>
-    </AuthSplitLayout>
+    </GatewayAuthLayout>
   );
 }

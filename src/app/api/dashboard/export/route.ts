@@ -11,6 +11,7 @@ import {
 } from "@/lib/dashboard/dashboard-service";
 import { APP_ROLES } from "@/lib/schemas/api";
 import type { UserRole } from "@/lib/rbac";
+import { getBangladeshLocalDateString, isPaymentVoid } from "@/lib/finance-utils";
 import { csvRow } from "@/lib/csv";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,8 @@ interface ExportPaymentRow {
   payment_method: string | null;
   payment_date: string | null;
   status: string | null;
+  note: string | null;
+  void_reason: string | null;
 }
 
 export async function GET(request: NextRequest) {
@@ -73,7 +76,7 @@ export async function GET(request: NextRequest) {
       for (let from = 0; ; from += PAGE_SIZE) {
         const { data, error } = await supabase
           .from("tuition_payments")
-          .select("id, receipt_number, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status")
+          .select("id, receipt_number, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason")
           .gte("payment_date", bounds.current.startIso)
           .lte("payment_date", bounds.current.endIso)
           .order("payment_date", { ascending: false })
@@ -87,7 +90,7 @@ export async function GET(request: NextRequest) {
         if (page.length < PAGE_SIZE) break;
       }
 
-      const payments = rawPayments.filter((p) => p.status !== "void");
+      const payments = rawPayments.filter((p) => !isPaymentVoid(p));
 
       if (format === "json") {
         return NextResponse.json({ success: true, data: payments });
@@ -103,7 +106,7 @@ export async function GET(request: NextRequest) {
         p.fee_type,
         p.amount_paid,
         (p.payment_method || "cash").toUpperCase(),
-        p.payment_date ? new Date(p.payment_date).toISOString().slice(0, 10) : "",
+        p.payment_date ? getBangladeshLocalDateString(p.payment_date) : "",
       ]));
 
       const csvContent = [headers, ...rows].join("\n");
@@ -161,12 +164,18 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ success: true, data: summary });
       }
 
+      const attRateDisplay = attendance.isWeeklyHoliday
+        ? "Holiday"
+        : attendance.today.total === 0
+          ? "Not marked"
+          : `${attendance.today.rate}%`;
+      const attDateScope = attendance.today.dateLabel || "Today";
       const headers = ["Metric", "Value"];
       const rows: [string, string | number][] = [
         ["Total Students", students.totalStudents],
-        ["Today Attendance Rate", `${attendance.today.rate}%`],
-        ["Today Present", attendance.today.present],
-        ["Today Absent", attendance.today.absent],
+        [`Attendance Rate (${attDateScope})`, attRateDisplay],
+        [`Present (${attDateScope})`, attendance.today.present],
+        [`Absent (${attDateScope})`, attendance.today.absent],
       ];
 
       if (finance) {

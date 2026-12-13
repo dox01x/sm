@@ -44,15 +44,18 @@ export function AttendanceFilters({
     loading,
     compact,
 }: Props) {
-    const currentYear = getDhakaYearMonth().year;
-    const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
+    const { year: currentYear, month: currentMonth } = getDhakaYearMonth();
+    const baseYears = [currentYear - 2, currentYear - 1, currentYear];
+    const yearOptions = baseYears.includes(filters.year)
+        ? baseYears
+        : [...baseYears, filters.year].sort((a, b) => a - b);
 
     return (
         <div className={`grid gap-3 ${compact ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1 sm:grid-cols-2 md:grid-cols-4"}`}>
             <div className="space-y-1.5">
-                <Label htmlFor="attendance-filter-class" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Class</Label>
+                <Label htmlFor="attendance-filter-class" className="text-[13px] text-muted-foreground">Class</Label>
                 <Select value={filters.selectedClass} onValueChange={onClassChange} disabled={loading}>
-                    <SelectTrigger id="attendance-filter-class" className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-class" className="w-full sm:text-sm">
                         <SelectValue placeholder="Select class" />
                     </SelectTrigger>
                     <SelectContent>
@@ -65,9 +68,9 @@ export function AttendanceFilters({
                 </Select>
             </div>
             <div className="space-y-1.5">
-                <Label htmlFor="attendance-filter-section" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Section</Label>
+                <Label htmlFor="attendance-filter-section" className="text-[13px] text-muted-foreground">Section</Label>
                 <Select value={filters.selectedSection} onValueChange={onSectionChange} disabled={!filters.selectedClass || loading}>
-                    <SelectTrigger id="attendance-filter-section" className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-section" className="w-full sm:text-sm">
                         <SelectValue placeholder={filters.selectedClass ? "Select section" : "Select class first"} />
                     </SelectTrigger>
                     <SelectContent>
@@ -79,13 +82,13 @@ export function AttendanceFilters({
                     </SelectContent>
                 </Select>
                 {filters.selectedClass && sections.length === 0 && !loading && (
-                    <p className="text-[10px] text-muted-foreground mt-1">No sections found</p>
+                    <p className="text-[13px] text-muted-foreground mt-1">No sections found</p>
                 )}
             </div>
             <div className="space-y-1.5">
-                <Label htmlFor="attendance-filter-year" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Year</Label>
+                <Label htmlFor="attendance-filter-year" className="text-[13px] text-muted-foreground">Year</Label>
                 <Select value={String(filters.year)} onValueChange={(v) => onYearChange(Number(v))}>
-                    <SelectTrigger id="attendance-filter-year" className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-year" className="w-full sm:text-sm">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -96,17 +99,22 @@ export function AttendanceFilters({
                 </Select>
             </div>
             <div className="space-y-1.5">
-                <Label htmlFor="attendance-filter-month" className="text-[10.5px] uppercase font-bold text-muted-foreground tracking-wider">Month</Label>
+                <Label htmlFor="attendance-filter-month" className="text-[13px] text-muted-foreground">Month</Label>
                 <Select value={String(filters.month)} onValueChange={(v) => onMonthChange(Number(v))}>
-                    <SelectTrigger id="attendance-filter-month" className="w-full text-xs sm:text-sm">
+                    <SelectTrigger id="attendance-filter-month" className="w-full sm:text-sm">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        {MONTHS.map((m) => (
-                            <SelectItem key={m.v} value={String(m.v)}>
-                                {m.l}
-                            </SelectItem>
-                        ))}
+                        {MONTHS.map((m) => {
+                            const isFutureMonth =
+                                filters.year > currentYear ||
+                                (filters.year === currentYear && m.v > currentMonth);
+                            return (
+                                <SelectItem key={m.v} value={String(m.v)} disabled={isFutureMonth}>
+                                    {m.l}
+                                </SelectItem>
+                            );
+                        })}
                     </SelectContent>
                 </Select>
             </div>

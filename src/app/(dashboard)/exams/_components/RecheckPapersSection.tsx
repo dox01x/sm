@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import {
@@ -15,10 +15,8 @@ import {
   Send,
   Users,
   FileCheck2,
-  Filter,
   AlertTriangle,
   List,
-  BookOpen,
 } from "lucide-react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { getDhakaDateString, formatDhakaDate } from "@/lib/date-utils";
@@ -30,7 +28,15 @@ import {
   renderSignatureBlocks,
   wrapInPrintHtml,
 } from "@/lib/print-document-builder";
-import { escapeHtml } from "@/lib/utils";
+import { cn, escapeHtml } from "@/lib/utils";
+import {
+  DASH_CARD,
+  DASH_SECTION_TITLE,
+} from "@/components/dashboard/dashboard-chrome";
+import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { DatePicker } from "@/components/ui/date-picker";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { Exam, SchoolInfo } from "@/lib/database.types";
 import {
   type PaperClassInfo,
@@ -49,7 +55,6 @@ import {
   filterRecheckTeacherSummaries,
 } from "@/lib/exams/paper-recheck";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -109,7 +114,8 @@ function createEmptyRecheckForm(): RecheckFormState {
 interface RecheckPapersSectionProps {
   exams: Exam[];
   selectedExam: string;
-  onSelectExam: (examId: string) => void;
+  onSelectExam?: (examId: string) => void;
+  showExamSelector?: boolean;
   distributions: PaperDistributionRecord[];
   classes: PaperClassInfo[];
   sections: PaperSectionInfo[];
@@ -126,6 +132,7 @@ export function RecheckPapersSection({
   exams,
   selectedExam,
   onSelectExam,
+  showExamSelector = false,
   distributions,
   classes,
   sections,
@@ -138,28 +145,50 @@ export function RecheckPapersSection({
   onRefresh,
 }: RecheckPapersSectionProps) {
   const [viewMode, setViewMode] = useState<"register" | "teachers">("register");
-  const [statusFilter, setStatusFilter] = useState<RecheckStatusFilter>("assigned");
+  const [statusFilter, setStatusFilter] =
+    useState<RecheckStatusFilter>("assigned");
   const [selectedClassFilter, setSelectedClassFilter] = useState<string>("all");
-  const [selectedTeacherFilter, setSelectedTeacherFilter] = useState<string>("all");
+  const [selectedTeacherFilter, setSelectedTeacherFilter] =
+    useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearch = useDebounce(searchQuery, 250);
 
-  // Dialog & mutation state
   const [saving, setSaving] = useState(false);
   const [updatingRowId, setUpdatingRowId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDistId, setEditingDistId] = useState<string | null>(null);
   const [lockClassSubject, setLockClassSubject] = useState(false);
   const [form, setForm] = useState<RecheckFormState>(createEmptyRecheckForm);
+  const [removeTarget, setRemoveTarget] =
+    useState<PaperDistributionRecord | null>(null);
 
-  // Remove recheck confirmation
-  const [removeTarget, setRemoveTarget] = useState<PaperDistributionRecord | null>(null);
+  useEffect(() => {
+    setSelectedClassFilter("all");
+    setSelectedTeacherFilter("all");
+    setSearchQuery("");
+    setStatusFilter("assigned");
+    setDialogOpen(false);
+    setEditingDistId(null);
+    setRemoveTarget(null);
+    setForm(createEmptyRecheckForm());
+  }, [selectedExam]);
 
-  // Fast lookup maps
-  const classMap = useMemo(() => new Map(classes.map((c) => [c.id, c])), [classes]);
-  const sectionMap = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
-  const subjectMap = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
-  const teacherMap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
+  const classMap = useMemo(
+    () => new Map(classes.map((c) => [c.id, c])),
+    [classes]
+  );
+  const sectionMap = useMemo(
+    () => new Map(sections.map((s) => [s.id, s])),
+    [sections]
+  );
+  const subjectMap = useMemo(
+    () => new Map(subjects.map((s) => [s.id, s])),
+    [subjects]
+  );
+  const teacherMap = useMemo(
+    () => new Map(teachers.map((t) => [t.id, t])),
+    [teachers]
+  );
 
   const getClassName = useCallback(
     (classId: string) => classMap.get(classId)?.name || "—",
@@ -215,19 +244,57 @@ export function RecheckPapersSection({
     return formatDhakaDate(clean);
   }, []);
 
-  // Only saved distributions (exclude virtual rows)
   const savedDistributions = useMemo(
     () => distributions.filter((d) => d.status !== "pending_distribution"),
     [distributions]
   );
 
-  // Recheck KPI stats across the selected exam
   const stats = useMemo(
     () => computeRecheckStats(savedDistributions),
     [savedDistributions]
   );
 
-  // Teacher-wise summaries across assigned recheck records
+  const kpiItems: ExamKpiItem[] = useMemo(
+    () => [
+      {
+        id: "recheck-subjects",
+        label: "Recheck subjects",
+        value: stats.totalSubjects.toLocaleString(),
+        primaryFact: `${stats.totalCopies.toLocaleString()} total copies`,
+      },
+      {
+        id: "recheck-teachers",
+        label: "Recheck teachers",
+        value: stats.teacherCount.toLocaleString(),
+        primaryFact: `${stats.classesCovered} ${
+          stats.classesCovered === 1 ? "class" : "classes"
+        } covered`,
+      },
+      {
+        id: "recheck-pending",
+        label: "Pending return",
+        value: stats.pendingSubjects.toLocaleString(),
+        badge:
+          stats.pendingSubjects > 0
+            ? { text: "In progress", tone: "warning" }
+            : { text: "Clear", tone: "success" },
+        primaryFact: `${stats.pendingCopies.toLocaleString()} unreturned copies`,
+      },
+      {
+        id: "recheck-returned",
+        label: "Returned papers",
+        value: stats.returnedSubjects.toLocaleString(),
+        badge:
+          stats.totalSubjects > 0 &&
+          stats.returnedSubjects === stats.totalSubjects
+            ? { text: "Complete", tone: "success" }
+            : undefined,
+        primaryFact: `${stats.returnedCopies.toLocaleString()} rechecked copies`,
+      },
+    ],
+    [stats]
+  );
+
   const allTeacherSummaries = useMemo(
     () =>
       buildRecheckTeacherSummaries(savedDistributions, {
@@ -239,7 +306,6 @@ export function RecheckPapersSection({
     [savedDistributions, classes, sections, subjects, teachers]
   );
 
-  // Sort distributions by class numeric_value, then section name, then subject name
   const sortedDistributions = useMemo(() => {
     return [...savedDistributions].sort((a, b) => {
       const valA = classMap.get(a.class_id)?.numeric_value ?? 999;
@@ -256,7 +322,6 @@ export function RecheckPapersSection({
     });
   }, [savedDistributions, classMap, sectionMap, subjectMap]);
 
-  // Effective teacher filter automatically guards against stale IDs across exam switches or unassigned view
   const effectiveTeacherFilter = useMemo(() => {
     if (selectedTeacherFilter === "all" || statusFilter === "unassigned") {
       return "all";
@@ -273,12 +338,11 @@ export function RecheckPapersSection({
       setSelectedTeacherFilter("all");
       setSearchQuery("");
       setStatusFilter("assigned");
-      onSelectExam(examId);
+      onSelectExam?.(examId);
     },
     [onSelectExam]
   );
 
-  // Filtered rows for the Subject Register view
   const filteredRegisterRows = useMemo(() => {
     return sortedDistributions.filter((row) => {
       const state = resolveRecheckState(row);
@@ -288,7 +352,10 @@ export function RecheckPapersSection({
       if (statusFilter === "returned" && state !== "returned") return false;
       if (statusFilter === "unassigned" && state !== "unassigned") return false;
 
-      if (selectedClassFilter !== "all" && row.class_id !== selectedClassFilter) {
+      if (
+        selectedClassFilter !== "all" &&
+        row.class_id !== selectedClassFilter
+      ) {
         return false;
       }
 
@@ -301,12 +368,17 @@ export function RecheckPapersSection({
 
       if (debouncedSearch.trim()) {
         const q = debouncedSearch.toLowerCase().trim();
-        const clsLabel = getClassSectionLabel(row.class_id, row.section_id).toLowerCase();
+        const clsLabel = getClassSectionLabel(
+          row.class_id,
+          row.section_id
+        ).toLowerCase();
         const subName = getSubjectName(row.subject_id).toLowerCase();
         const recheckName = row.recheck_teacher_id
           ? getTeacherName(row.recheck_teacher_id).toLowerCase()
           : "";
-        const mainName = row.teacher_id ? getTeacherName(row.teacher_id).toLowerCase() : "";
+        const mainName = row.teacher_id
+          ? getTeacherName(row.teacher_id).toLowerCase()
+          : "";
         const notes = (row.notes || "").toLowerCase();
 
         if (
@@ -333,7 +405,6 @@ export function RecheckPapersSection({
     getTeacherName,
   ]);
 
-  // Filtered teacher summaries for the Teacher Summary view (recalculates items & totals per filter)
   const filteredTeacherSummaries = useMemo(
     () =>
       filterRecheckTeacherSummaries(allTeacherSummaries, {
@@ -372,21 +443,27 @@ export function RecheckPapersSection({
     );
   }, [filteredTeacherSummaries]);
 
-  // Form derived options
   const formSections = useMemo(
-    () => (form.class_id ? sections.filter((s) => s.class_id === form.class_id) : []),
+    () =>
+      form.class_id
+        ? sections.filter((s) => s.class_id === form.class_id)
+        : [],
     [sections, form.class_id]
   );
 
   const formSubjects = useMemo(
-    () => (form.class_id ? subjects.filter((s) => s.class_id === form.class_id) : []),
+    () =>
+      form.class_id
+        ? subjects.filter((s) => s.class_id === form.class_id)
+        : [],
     [subjects, form.class_id]
   );
 
-  // Detect if the form's (class, section, subject) matches an existing saved distribution
   const matchedExistingDist = useMemo(() => {
     if (editingDistId) {
-      return savedDistributions.find((d) => d.id === editingDistId) || null;
+      return (
+        savedDistributions.find((d) => d.id === editingDistId) || null
+      );
     }
     if (!form.class_id || !form.subject_id) return null;
     const targetSection = form.section_id || null;
@@ -398,9 +475,16 @@ export function RecheckPapersSection({
           d.subject_id === form.subject_id
       ) || null
     );
-  }, [editingDistId, savedDistributions, form.class_id, form.section_id, form.subject_id]);
+  }, [
+    editingDistId,
+    savedDistributions,
+    form.class_id,
+    form.section_id,
+    form.subject_id,
+  ]);
 
-  const effectiveMainTeacherId = matchedExistingDist?.teacher_id || form.teacher_id || "";
+  const effectiveMainTeacherId =
+    matchedExistingDist?.teacher_id || form.teacher_id || "";
   const isSameAsMainExaminer = Boolean(
     form.recheck_teacher_id &&
       effectiveMainTeacherId &&
@@ -420,7 +504,6 @@ export function RecheckPapersSection({
     setStatusFilter("assigned");
   };
 
-  // Dialog openers
   const handleOpenAssignNew = () => {
     setEditingDistId(null);
     setLockClassSubject(false);
@@ -440,13 +523,17 @@ export function RecheckPapersSection({
       total_copies: dist.total_copies ? String(dist.total_copies) : "",
       date_recheck_given:
         normalizePaperDate(dist.date_recheck_given) || getDhakaDateString(),
-      date_recheck_returned: normalizePaperDate(dist.date_recheck_returned) || "",
+      date_recheck_returned:
+        normalizePaperDate(dist.date_recheck_returned) || "",
       notes: dist.notes || "",
     });
     setDialogOpen(true);
   };
 
-  const handleFormFieldChange = (field: keyof RecheckFormState, value: string) => {
+  const handleFormFieldChange = (
+    field: keyof RecheckFormState,
+    value: string
+  ) => {
     setForm((prev) => {
       const next = { ...prev, [field]: value };
 
@@ -475,10 +562,13 @@ export function RecheckPapersSection({
 
         if (existing) {
           next.teacher_id = existing.teacher_id || "";
-          next.total_copies = existing.total_copies ? String(existing.total_copies) : "";
+          next.total_copies = existing.total_copies
+            ? String(existing.total_copies)
+            : "";
           next.recheck_teacher_id = existing.recheck_teacher_id || "";
           next.date_recheck_given =
-            normalizePaperDate(existing.date_recheck_given) || getDhakaDateString();
+            normalizePaperDate(existing.date_recheck_given) ||
+            getDhakaDateString();
           next.date_recheck_returned =
             normalizePaperDate(existing.date_recheck_returned) || "";
           next.notes = existing.notes || "";
@@ -500,7 +590,6 @@ export function RecheckPapersSection({
     });
   };
 
-  // Save recheck assignment (updates existing distribution or creates one if absent)
   const handleSaveRecheck = async () => {
     if (!selectedExam) {
       toast.error("Select an exam first.");
@@ -515,7 +604,9 @@ export function RecheckPapersSection({
       !form.recheck_teacher_id ||
       !form.date_recheck_given
     ) {
-      toast.error("Please fill all required fields (Class, Subject, Recheck Teacher, and Date Given).");
+      toast.error(
+        "Please fill all required fields (Class, Subject, Recheck teacher, and Date given)."
+      );
       return;
     }
 
@@ -530,7 +621,9 @@ export function RecheckPapersSection({
       form.date_recheck_given &&
       form.date_recheck_returned < form.date_recheck_given
     ) {
-      toast.error("Return date cannot be earlier than the date given for recheck.");
+      toast.error(
+        "Return date cannot be earlier than the date given for recheck."
+      );
       return;
     }
 
@@ -562,23 +655,25 @@ export function RecheckPapersSection({
           editingDistId ? "Recheck record updated." : "Recheck teacher assigned."
         );
       } else {
-        const { error } = await supabase.from("exam_paper_distributions").insert({
-          exam_id: selectedExam,
-          class_id: form.class_id,
-          section_id: form.section_id || null,
-          subject_id: form.subject_id,
-          teacher_id: form.teacher_id,
-          recheck_teacher_id: form.recheck_teacher_id,
-          total_copies: copiesNum,
-          date_given: "1970-01-01",
-          date_returned: null,
-          date_received_from_hall: null,
-          date_recheck_given: form.date_recheck_given,
-          date_recheck_returned: form.date_recheck_returned || null,
-          status: "pending",
-          recheck_status: resolvedStatus,
-          notes: form.notes.trim() || null,
-        });
+        const { error } = await supabase
+          .from("exam_paper_distributions")
+          .insert({
+            exam_id: selectedExam,
+            class_id: form.class_id,
+            section_id: form.section_id || null,
+            subject_id: form.subject_id,
+            teacher_id: form.teacher_id,
+            recheck_teacher_id: form.recheck_teacher_id,
+            total_copies: copiesNum,
+            date_given: "1970-01-01",
+            date_returned: null,
+            date_received_from_hall: null,
+            date_recheck_given: form.date_recheck_given,
+            date_recheck_returned: form.date_recheck_returned || null,
+            status: "pending",
+            recheck_status: resolvedStatus,
+            notes: form.notes.trim() || null,
+          });
 
         if (error) throw error;
         toast.success("Recheck paper record created.");
@@ -594,7 +689,6 @@ export function RecheckPapersSection({
     }
   };
 
-  // Inline quick action: Mark Given Today
   const handleMarkRecheckGiven = async (dist: PaperDistributionRecord) => {
     const today = getDhakaDateString();
     setUpdatingRowId(dist.id);
@@ -619,7 +713,6 @@ export function RecheckPapersSection({
     }
   };
 
-  // Inline quick action: Mark Returned Today
   const handleMarkRecheckReturned = async (dist: PaperDistributionRecord) => {
     const today = getDhakaDateString();
     const safeDates = resolveMarkReturnedDates(dist.date_recheck_given, today);
@@ -644,7 +737,6 @@ export function RecheckPapersSection({
     }
   };
 
-  // Remove recheck assignment (preserves main distribution)
   const handleConfirmRemoveRecheck = async () => {
     if (!removeTarget) return;
     setSaving(true);
@@ -670,7 +762,6 @@ export function RecheckPapersSection({
     }
   };
 
-  // Print: Recheck Register (All / Pending / Returned)
   const handlePrintRegister = (scope: "assigned" | "pending" | "returned") => {
     if (!selectedExam) {
       toast.error("Select an exam first.");
@@ -689,15 +780,19 @@ export function RecheckPapersSection({
       return;
     }
 
-    const examName = exams.find((e) => e.id === selectedExam)?.name || "Examination";
+    const examName =
+      exams.find((e) => e.id === selectedExam)?.name || "Examination";
     const docTitle =
       scope === "pending"
         ? "PENDING PAPER RECHECK REGISTER"
         : scope === "returned"
-        ? "RETURNED PAPER RECHECK REGISTER"
-        : "PAPER RECHECK DISTRIBUTION REGISTER";
+          ? "RETURNED PAPER RECHECK REGISTER"
+          : "PAPER RECHECK DISTRIBUTION REGISTER";
 
-    const totalCopies = rowsToPrint.reduce((sum, r) => sum + (Number(r.total_copies) || 0), 0);
+    const totalCopies = rowsToPrint.reduce(
+      (sum, r) => sum + (Number(r.total_copies) || 0),
+      0
+    );
     const uniqueTeachers = new Set(
       rowsToPrint.map((r) => r.recheck_teacher_id).filter(Boolean)
     ).size;
@@ -713,18 +808,38 @@ export function RecheckPapersSection({
 
         return `
           <tr>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;">${idx + 1}</td>
-            <td style="font-weight:700;color:var(--p-ink);">${escapeHtml(getClassSectionLabel(row.class_id, row.section_id))}</td>
+            <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;">${
+              idx + 1
+            }</td>
+            <td style="font-weight:700;color:var(--p-ink);">${escapeHtml(
+              getClassSectionLabel(row.class_id, row.section_id)
+            )}</td>
             <td>${escapeHtml(getSubjectName(row.subject_id))}</td>
             <td>
               <div style="font-weight:600;">${escapeHtml(recheckName)}</div>
-              ${recheckPhone ? `<div style="font-size:7.5pt;color:var(--p-ink-3);font-variant-numeric:tabular-nums;">${escapeHtml(recheckPhone)}</div>` : ""}
+              ${
+                recheckPhone
+                  ? `<div style="font-size:7.5pt;color:var(--p-ink-3);font-variant-numeric:tabular-nums;">${escapeHtml(
+                      recheckPhone
+                    )}</div>`
+                  : ""
+              }
             </td>
-            <td style="font-size:8.5pt;color:var(--p-ink-2);">${escapeHtml(mainName)}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${row.total_copies}</td>
-            <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(formatDateDisplay(row.date_recheck_given))}</td>
-            <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(formatDateDisplay(row.date_recheck_returned))}</td>
-            <td style="text-align:center;font-size:8.5pt;font-weight:600;">${state === "returned" ? "Returned" : "Pending"}</td>
+            <td style="font-size:8.5pt;color:var(--p-ink-2);">${escapeHtml(
+              mainName
+            )}</td>
+            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${
+              row.total_copies
+            }</td>
+            <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
+              formatDateDisplay(row.date_recheck_given)
+            )}</td>
+            <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
+              formatDateDisplay(row.date_recheck_returned)
+            )}</td>
+            <td style="text-align:center;font-size:8.5pt;font-weight:600;">${
+              state === "returned" ? "Returned" : "Pending"
+            }</td>
           </tr>
         `;
       })
@@ -769,7 +884,9 @@ export function RecheckPapersSection({
         <tbody>
           ${rowsHtml}
           <tr class="pd-total-row">
-            <td colspan="5" style="text-align:right;padding-right:10px;font-weight:700;">TOTAL (${rowsToPrint.length} SUBJECTS)</td>
+            <td colspan="5" style="text-align:right;padding-right:10px;font-weight:700;">TOTAL (${
+              rowsToPrint.length
+            } SUBJECTS)</td>
             <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${totalCopies}</td>
             <td colspan="3"></td>
           </tr>
@@ -791,7 +908,6 @@ export function RecheckPapersSection({
     );
   };
 
-  // Print: Teacher-Wise Recheck Summary Sheet
   const handlePrintTeacherSummary = () => {
     if (!selectedExam) {
       toast.error("Select an exam first.");
@@ -802,28 +918,51 @@ export function RecheckPapersSection({
       return;
     }
 
-    const examName = exams.find((e) => e.id === selectedExam)?.name || "Examination";
+    const examName =
+      exams.find((e) => e.id === selectedExam)?.name || "Examination";
     const rowsHtml = allTeacherSummaries
       .map((teacher, idx) => {
         const subjectListHtml = teacher.items
           .map(
             (i) =>
-              `<div><strong>${escapeHtml(i.classLabel)}</strong>: ${escapeHtml(i.subjectName)} (${i.copies}) — ${i.state === "returned" ? "Returned" : "Pending"}</div>`
+              `<div><strong>${escapeHtml(i.classLabel)}</strong>: ${escapeHtml(
+                i.subjectName
+              )} (${i.copies}) — ${
+                i.state === "returned" ? "Returned" : "Pending"
+              }</div>`
           )
           .join("");
 
         return `
           <tr>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;vertical-align:top;">${idx + 1}</td>
+            <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;vertical-align:top;">${
+              idx + 1
+            }</td>
             <td style="vertical-align:top;">
-              <div style="font-weight:700;">${escapeHtml(teacher.teacherName)}</div>
-              ${teacher.designation ? `<div style="font-size:7.5pt;color:var(--p-ink-3);">${escapeHtml(teacher.designation)}</div>` : ""}
+              <div style="font-weight:700;">${escapeHtml(
+                teacher.teacherName
+              )}</div>
+              ${
+                teacher.designation
+                  ? `<div style="font-size:7.5pt;color:var(--p-ink-3);">${escapeHtml(
+                      teacher.designation
+                    )}</div>`
+                  : ""
+              }
             </td>
             <td style="font-size:8pt;line-height:1.45;">${subjectListHtml}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:top;">${teacher.totalSubjects}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:top;">${teacher.totalCopies}</td>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${teacher.pendingSubjects}</td>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${teacher.returnedSubjects}</td>
+            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:top;">${
+              teacher.totalSubjects
+            }</td>
+            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:top;">${
+              teacher.totalCopies
+            }</td>
+            <td style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${
+              teacher.pendingSubjects
+            }</td>
+            <td style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${
+              teacher.returnedSubjects
+            }</td>
             <td style="vertical-align:bottom;border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
           </tr>
         `;
@@ -893,22 +1032,34 @@ export function RecheckPapersSection({
     );
   };
 
-  // Print: Individual Teacher Recheck Handover Slip
   const handlePrintTeacherSlip = (teacher: RecheckTeacherSummary) => {
-    const examName = exams.find((e) => e.id === selectedExam)?.name || "Examination";
+    const examName =
+      exams.find((e) => e.id === selectedExam)?.name || "Examination";
 
     const rowsHtml = teacher.items
       .map(
         (item, idx) => `
         <tr>
-          <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;">${idx + 1}</td>
+          <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;">${
+            idx + 1
+          }</td>
           <td style="font-weight:600;">${escapeHtml(item.classLabel)}</td>
           <td>${escapeHtml(item.subjectName)}</td>
-          <td style="font-size:8.5pt;color:var(--p-ink-2);">${escapeHtml(item.mainTeacherName)}</td>
-          <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${item.copies}</td>
-          <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(formatDateDisplay(item.dateGiven))}</td>
-          <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(formatDateDisplay(item.dateReturned))}</td>
-          <td style="text-align:center;font-size:8.5pt;font-weight:600;">${item.state === "returned" ? "Returned" : "Pending"}</td>
+          <td style="font-size:8.5pt;color:var(--p-ink-2);">${escapeHtml(
+            item.mainTeacherName
+          )}</td>
+          <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${
+            item.copies
+          }</td>
+          <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
+            formatDateDisplay(item.dateGiven)
+          )}</td>
+          <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
+            formatDateDisplay(item.dateReturned)
+          )}</td>
+          <td style="text-align:center;font-size:8.5pt;font-weight:600;">${
+            item.state === "returned" ? "Returned" : "Pending"
+          }</td>
         </tr>
       `
       )
@@ -921,11 +1072,12 @@ export function RecheckPapersSection({
       { title: "Exam Controller" },
       { title: "Principal", name: schoolInfo?.principal_name || undefined },
     ]);
-    const safeTeacherCode = teacher.teacherName
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 14) || "TEACHER";
+    const safeTeacherCode =
+      teacher.teacherName
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 14) || "TEACHER";
     const footerHtml = renderDocFooter({
       docNo: `RECHECK-SLIP-${safeTeacherCode}`,
       timestamp: new Date().toLocaleString(),
@@ -936,7 +1088,9 @@ export function RecheckPapersSection({
       ${headerHtml}
       ${titleHtml}
       <div class="pd-meta-row">
-        <div><strong>RECHECK TEACHER:</strong> ${escapeHtml(teacher.teacherName)}</div>
+        <div><strong>RECHECK TEACHER:</strong> ${escapeHtml(
+          teacher.teacherName
+        )}</div>
         <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
         <div><strong>TOTAL SUBJECTS:</strong> ${teacher.totalSubjects}</div>
         <div><strong>TOTAL COPIES:</strong> ${teacher.totalCopies}</div>
@@ -957,9 +1111,15 @@ export function RecheckPapersSection({
         <tbody>
           ${rowsHtml}
           <tr class="pd-total-row">
-            <td colspan="4" style="text-align:right;padding-right:10px;font-weight:700;">TOTAL (${teacher.totalSubjects} SUBJECTS)</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${teacher.totalCopies}</td>
-            <td colspan="3" style="text-align:center;font-size:8.5pt;">Pending: ${teacher.pendingSubjects} • Returned: ${teacher.returnedSubjects}</td>
+            <td colspan="4" style="text-align:right;padding-right:10px;font-weight:700;">TOTAL (${
+              teacher.totalSubjects
+            } SUBJECTS)</td>
+            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${
+              teacher.totalCopies
+            }</td>
+            <td colspan="3" style="text-align:center;font-size:8.5pt;">Pending: ${
+              teacher.pendingSubjects
+            } • Returned: ${teacher.returnedSubjects}</td>
           </tr>
         </tbody>
       </table>
@@ -982,28 +1142,29 @@ export function RecheckPapersSection({
   return (
     <div className="space-y-5 w-full max-w-full min-w-0">
       {/* Toolbar & Filters */}
-      <div className="flex flex-col gap-3 bg-card p-3 sm:p-4 rounded-lg border border-border">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-          {/* Exam Selector */}
-          <Select value={selectedExam} onValueChange={handleExamChange}>
-            <SelectTrigger
-              aria-label="Select examination for recheck papers"
-              className="w-full lg:w-[210px] h-10 sm:h-9 text-xs"
-            >
-              <SelectValue placeholder="Select Exam" />
-            </SelectTrigger>
-            <SelectContent>
-              {exams.map((e) => (
-                <SelectItem key={e.id} value={e.id} className="text-xs">
-                  {e.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {(selectedExam || showExamSelector) && (
+        <div className={cn(DASH_CARD, "p-4 space-y-3")}>
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 flex-wrap">
+          {showExamSelector && (
+            <Select value={selectedExam} onValueChange={handleExamChange}>
+              <SelectTrigger
+                aria-label="Select examination for recheck papers"
+                className="w-full lg:w-[210px] h-10 rounded-lg border-border-strong bg-card"
+              >
+                <SelectValue placeholder="Select examination" />
+              </SelectTrigger>
+              <SelectContent>
+                {exams.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {e.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
           {selectedExam && (
             <>
-              {/* Class & Recheck Teacher Filters — 2-column grid on mobile to halve toolbar height */}
               <div className="grid grid-cols-2 gap-2 lg:contents">
                 <Select
                   value={selectedClassFilter}
@@ -1011,16 +1172,14 @@ export function RecheckPapersSection({
                 >
                   <SelectTrigger
                     aria-label="Filter rechecks by class"
-                    className="w-full min-w-0 lg:w-[155px] h-10 sm:h-9 text-xs"
+                    className="w-full min-w-0 lg:w-[155px] h-10 rounded-lg border-border-strong bg-card"
                   >
-                    <SelectValue placeholder="All Classes" />
+                    <SelectValue placeholder="All classes" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all" className="text-xs">
-                      All Classes
-                    </SelectItem>
+                    <SelectItem value="all">All classes</SelectItem>
                     {classes.map((c) => (
-                      <SelectItem key={c.id} value={c.id} className="text-xs">
+                      <SelectItem key={c.id} value={c.id}>
                         {c.name}
                       </SelectItem>
                     ))}
@@ -1038,16 +1197,14 @@ export function RecheckPapersSection({
                 >
                   <SelectTrigger
                     aria-label="Filter by recheck teacher"
-                    className="w-full min-w-0 lg:w-[195px] h-10 sm:h-9 text-xs"
+                    className="w-full min-w-0 lg:w-[200px] h-10 rounded-lg border-border-strong bg-card"
                   >
-                    <SelectValue placeholder="All Teachers" />
+                    <SelectValue placeholder="All recheck teachers" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all" className="text-xs">
-                      All Recheck Teachers
-                    </SelectItem>
+                    <SelectItem value="all">All recheck teachers</SelectItem>
                     {allTeacherSummaries.map((t) => (
-                      <SelectItem key={t.teacherId} value={t.teacherId} className="text-xs">
+                      <SelectItem key={t.teacherId} value={t.teacherId}>
                         {t.teacherName} ({t.totalSubjects})
                       </SelectItem>
                     ))}
@@ -1055,67 +1212,72 @@ export function RecheckPapersSection({
                 </Select>
               </div>
 
-              {/* Search Input */}
-              <div className="relative w-full lg:w-[210px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+              <div className="relative w-full lg:w-[220px]">
+                <Search
+                  className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                  strokeWidth={1.75}
+                />
                 <Input
                   id="recheck-papers-search"
                   name="recheck_search"
-                  type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   aria-label="Search recheck papers by teacher, class, or subject"
                   placeholder="Search teacher, class, subject..."
-                  className="w-full h-10 sm:h-9 pl-8 pr-8 border border-input bg-card hover:bg-accent/40 transition-colors text-xs"
+                  className="w-full pl-9 pr-8 h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-destructive transition-colors cursor-pointer"
                     aria-label="Clear search"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="size-4" />
                   </button>
                 )}
               </div>
 
-              {/* Right-aligned primary actions — side-by-side on mobile */}
               <div
-                className={`${
-                  stats.totalSubjects > 0 ? "grid grid-cols-2" : "flex"
-                } sm:flex sm:flex-row items-center gap-2 lg:ml-auto`}
+                className={cn(
+                  stats.totalSubjects > 0 ? "grid grid-cols-2" : "flex",
+                  "sm:flex sm:flex-row items-center gap-2 lg:ml-auto"
+                )}
               >
                 {stats.totalSubjects > 0 && (
                   <DropdownMenu
                     align="right"
                     className="w-full sm:w-auto"
-                    triggerClassName="w-full sm:w-auto justify-center h-10 sm:h-9 px-3 text-xs border-border shadow-none"
+                    triggerClassName="w-full sm:w-auto justify-center h-10 rounded-lg border-border-strong bg-card px-3 text-[13.5px]"
                     options={[
                       {
-                        label: "Print All Recheck Papers",
+                        label: "Print all recheck papers",
                         onClick: () => handlePrintRegister("assigned"),
-                        Icon: <FileCheck2 className="h-4 w-4 text-primary" />,
+                        Icon: <FileCheck2 className="size-4 text-primary" />,
                       },
                       {
-                        label: "Print Pending Rechecks",
+                        label: "Print pending rechecks",
                         onClick: () => handlePrintRegister("pending"),
-                        Icon: <Clock className="h-4 w-4 text-[var(--warning)]" />,
+                        Icon: (
+                          <Clock className="size-4 text-[var(--warning-text)]" />
+                        ),
                       },
                       {
-                        label: "Print Returned Rechecks",
+                        label: "Print returned rechecks",
                         onClick: () => handlePrintRegister("returned"),
-                        Icon: <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />,
+                        Icon: (
+                          <CheckCircle2 className="size-4 text-[var(--success-text)]" />
+                        ),
                       },
                       {
-                        label: "Print Teacher-Wise Summary",
+                        label: "Print teacher-wise summary",
                         onClick: handlePrintTeacherSummary,
-                        Icon: <Users className="h-4 w-4 text-primary" />,
+                        Icon: <Users className="size-4 text-primary" />,
                       },
                     ]}
                   >
                     <span className="inline-flex items-center gap-1.5">
-                      <Printer className="h-3.5 w-3.5 shrink-0" />
+                      <Printer className="size-4 shrink-0" strokeWidth={1.75} />
                       <span>Print</span>
                     </span>
                   </DropdownMenu>
@@ -1124,186 +1286,119 @@ export function RecheckPapersSection({
                 <Button
                   type="button"
                   onClick={handleOpenAssignNew}
-                  className="w-full sm:w-auto h-10 sm:h-9 px-3.5 text-xs bg-primary text-primary-foreground hover:bg-primary/90 shadow-none gap-1.5"
+                  className="w-full sm:w-auto h-10 px-4 rounded-lg gap-1.5 font-semibold"
                 >
-                  <Plus className="h-4 w-4 shrink-0" />
-                  Assign Recheck
+                  <Plus className="size-4 shrink-0" strokeWidth={1.75} />
+                  <span>Assign recheck</span>
                 </Button>
               </div>
             </>
           )}
         </div>
 
-        {/* Quick Status Filter Bar — single swipeable row on mobile */}
+        {/* Status Filter Chips */}
         {selectedExam && (
-          <div className="flex items-center gap-1.5 pt-2.5 border-t border-border/50 overflow-x-auto pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap sm:overflow-visible thin-scrollbar">
-            <span className="hidden sm:inline-flex text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mr-1 items-center gap-1 shrink-0">
-              <Filter className="h-3 w-3" /> Status:
-            </span>
+          <div className="flex items-center gap-1.5 pt-3 border-t border-border overflow-x-auto no-scrollbar sm:flex-wrap">
             <Button
               type="button"
-              variant={statusFilter === "assigned" ? "default" : "ghost"}
+              variant={statusFilter === "assigned" ? "default" : "outline"}
               size="sm"
               onClick={() => setStatusFilter("assigned")}
-              className={`h-9 sm:h-8 shrink-0 whitespace-nowrap rounded-lg text-xs px-3 tabular-nums ${
-                statusFilter === "assigned"
-                  ? "shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={cn(
+                "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 tabular-nums",
+                statusFilter !== "assigned" && "border-border-strong bg-card"
+              )}
             >
-              All Rechecks ({stats.totalSubjects})
+              All rechecks ({stats.totalSubjects})
             </Button>
             <Button
               type="button"
-              variant={statusFilter === "pending" ? "outline" : "ghost"}
+              variant={statusFilter === "pending" ? "default" : "outline"}
               size="sm"
               onClick={() => setStatusFilter("pending")}
-              className={`h-9 sm:h-8 shrink-0 whitespace-nowrap rounded-lg text-xs px-3 gap-1.5 tabular-nums ${
-                statusFilter === "pending"
-                  ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)] hover:bg-[var(--warning-bg)]/80 font-semibold"
-                  : "text-[var(--warning-text)] hover:bg-[var(--warning-bg)]"
-              }`}
+              className={cn(
+                "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
+                statusFilter !== "pending" && "border-border-strong bg-card"
+              )}
             >
-              <Clock className="h-3 w-3 shrink-0" />
-              Pending ({stats.pendingSubjects})
+              <Clock className="size-3.5 shrink-0" />
+              <span>Pending ({stats.pendingSubjects})</span>
             </Button>
             <Button
               type="button"
-              variant={statusFilter === "returned" ? "outline" : "ghost"}
+              variant={statusFilter === "returned" ? "default" : "outline"}
               size="sm"
               onClick={() => setStatusFilter("returned")}
-              className={`h-9 sm:h-8 shrink-0 whitespace-nowrap rounded-lg text-xs px-3 gap-1.5 tabular-nums ${
-                statusFilter === "returned"
-                  ? "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)] hover:bg-[var(--success-bg)]/80 font-semibold"
-                  : "text-[var(--success-text)] hover:bg-[var(--success-bg)]"
-              }`}
+              className={cn(
+                "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
+                statusFilter !== "returned" && "border-border-strong bg-card"
+              )}
             >
-              <CheckCircle2 className="h-3 w-3 shrink-0" />
-              Returned ({stats.returnedSubjects})
+              <CheckCircle2 className="size-3.5 shrink-0" />
+              <span>Returned ({stats.returnedSubjects})</span>
             </Button>
             {viewMode === "register" && (
               <Button
                 type="button"
-                variant={statusFilter === "unassigned" ? "default" : "ghost"}
+                variant={statusFilter === "unassigned" ? "default" : "outline"}
                 size="sm"
                 onClick={() => {
                   setSelectedTeacherFilter("all");
                   setStatusFilter("unassigned");
                 }}
-                className={`h-9 sm:h-8 shrink-0 whitespace-nowrap rounded-lg text-xs px-3 gap-1.5 tabular-nums ${
-                  statusFilter === "unassigned"
-                    ? "bg-foreground text-background hover:bg-foreground/90"
-                    : "text-muted-foreground hover:bg-muted"
-                }`}
+                className={cn(
+                  "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
+                  statusFilter !== "unassigned" &&
+                    "border-border-strong bg-card"
+                )}
               >
                 Unassigned ({stats.unassignedCount})
               </Button>
             )}
           </div>
         )}
-      </div>
-
-      {/* Empty State: No Exam Selected */}
-      {!selectedExam ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center rounded-lg border border-dashed border-border-strong bg-card">
-          <FileCheck2 className="h-11 w-11 text-text-muted mb-3" />
-          <p className="text-sm font-medium text-foreground">
-            Select an exam to manage recheck paper records
-          </p>
-          <p className="text-xs text-muted-foreground mt-1 max-w-md">
-            Track which teacher received each class and subject for rechecking, handover and return dates, and total subjects assigned.
-          </p>
         </div>
+      )}
+
+      {!selectedExam ? (
+        <EmptyState
+          icon={FileCheck2}
+          title="Select an exam to manage recheck records"
+          description="Track which teacher received each class and subject for rechecking, handover dates, and return status."
+        />
       ) : loading ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
-          </div>
-          <Skeleton className="h-72 rounded-lg" />
+          <Skeleton className="h-32 rounded-2xl" />
+          <Skeleton className="h-72 rounded-2xl" />
         </div>
       ) : (
         <>
-          {/* Summary KPI Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
-            <Card className="shadow-none border-border rounded-lg bg-card">
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-[10.5px] sm:text-[11px] uppercase tracking-wide sm:tracking-wider leading-tight text-muted-foreground font-semibold mb-1 inline-flex items-center justify-center gap-1">
-                  <BookOpen className="h-3 w-3 shrink-0" /> Recheck Subjects
-                </p>
-                <p className="kpi-value text-xl sm:text-2xl font-sans text-foreground tabular-nums">
-                  {stats.totalSubjects}
-                </p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 tabular-nums">
-                  {stats.totalCopies.toLocaleString()} total copies
-                </p>
-              </CardContent>
-            </Card>
+          <ExamKpiStrip items={kpiItems} ariaLabel="Recheck papers summary" />
 
-            <Card className="shadow-none border-border rounded-lg bg-card">
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-[10.5px] sm:text-[11px] uppercase tracking-wide sm:tracking-wider leading-tight text-muted-foreground font-semibold mb-1 inline-flex items-center justify-center gap-1">
-                  <Users className="h-3 w-3 shrink-0" /> Recheck Teachers
-                </p>
-                <p className="kpi-value text-xl sm:text-2xl font-sans text-foreground tabular-nums">
-                  {stats.teacherCount}
-                </p>
-                <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 tabular-nums">
-                  {stats.classesCovered} {stats.classesCovered === 1 ? "class" : "classes"} covered
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="shadow-none rounded-lg bg-[var(--warning-bg)] border-[var(--warning-border)]">
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-[10.5px] sm:text-[11px] uppercase tracking-wide sm:tracking-wider leading-tight text-[var(--warning-text)] font-semibold mb-1 inline-flex items-center justify-center gap-1">
-                  <Clock className="h-3 w-3 shrink-0" /> Pending Return
-                </p>
-                <p className="kpi-value text-xl sm:text-2xl font-sans text-[var(--warning-text)] tabular-nums">
-                  {stats.pendingSubjects}
-                </p>
-                <p className="text-[11px] sm:text-xs text-[var(--warning-text)] opacity-85 font-medium mt-0.5 tabular-nums">
-                  {stats.pendingCopies.toLocaleString()} unreturned copies
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="shadow-none rounded-lg bg-[var(--success-bg)] border-[var(--success-border)]">
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-[10.5px] sm:text-[11px] uppercase tracking-wide sm:tracking-wider leading-tight text-[var(--success-text)] font-semibold mb-1 inline-flex items-center justify-center gap-1">
-                  <CheckCircle2 className="h-3 w-3 shrink-0" /> Returned Papers
-                </p>
-                <p className="kpi-value text-xl sm:text-2xl font-sans text-[var(--success-text)] tabular-nums">
-                  {stats.returnedSubjects}
-                </p>
-                <p className="text-[11px] sm:text-xs text-[var(--success-text)] opacity-85 font-medium mt-0.5 tabular-nums">
-                  {stats.returnedCopies.toLocaleString()} rechecked copies
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Main Ledger / Teacher Summary Card */}
-          <Card className="shadow-none border border-border rounded-lg overflow-hidden bg-card">
-            <CardHeader className="py-3 px-3.5 sm:px-4 bg-muted/30 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 rounded-none">
+          <section
+            aria-label={
+              viewMode === "register"
+                ? "Recheck paper register"
+                : "Teacher-wise recheck summary"
+            }
+            className={cn(DASH_CARD, "overflow-hidden")}
+          >
+            <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <FileCheck2 className="h-4 w-4 text-primary shrink-0" />
+                <h2 className={DASH_SECTION_TITLE}>
                   {viewMode === "register"
-                    ? "Recheck Paper Register"
-                    : "Teacher-Wise Recheck Summary"}
-                </CardTitle>
+                    ? "Recheck paper register"
+                    : "Teacher-wise recheck summary"}
+                </h2>
 
                 {selectedClassFilter !== "all" && (
-                  <Badge variant="outline" className="text-xs">
+                  <Badge variant="outline">
                     Class: {getClassName(selectedClassFilter)}
                   </Badge>
                 )}
 
                 {effectiveTeacherFilter !== "all" && (
-                  <Badge variant="default" className="text-xs">
+                  <Badge variant="default">
                     Teacher: {getTeacherName(effectiveTeacherFilter)}
                   </Badge>
                 )}
@@ -1314,812 +1409,908 @@ export function RecheckPapersSection({
                     variant="ghost"
                     size="sm"
                     onClick={handleClearFilters}
-                    className="h-8 sm:h-7 text-xs text-muted-foreground hover:text-foreground px-2"
+                    className="h-8 text-text-muted hover:text-foreground px-2"
                   >
-                    Clear Filters
+                    Clear filters
                   </Button>
                 )}
               </div>
 
-              {/* View Mode Switcher — full-width 2-col segmented control on mobile */}
-              <div
-                role="tablist"
-                aria-label="Recheck ledger view"
-                className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center gap-1 bg-muted p-1 rounded-lg"
-              >
-                <Button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === "register"}
-                  variant={viewMode === "register" ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setViewMode("register")}
-                  className="h-9 sm:h-7 text-xs rounded-md px-2.5 gap-1.5 justify-center"
-                >
-                  <List className="h-3.5 w-3.5 shrink-0" />
-                  Subject Register
-                </Button>
-                <Button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === "teachers"}
-                  variant={viewMode === "teachers" ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => {
-                    if (statusFilter === "unassigned") setStatusFilter("assigned");
-                    setViewMode("teachers");
-                  }}
-                  className="h-9 sm:h-7 text-xs rounded-md px-2.5 gap-1.5 justify-center tabular-nums"
-                >
-                  <Users className="h-3.5 w-3.5 shrink-0" />
-                  By Teacher ({allTeacherSummaries.length})
-                </Button>
-              </div>
-            </CardHeader>
+              <SegmentedControl<"register" | "teachers">
+                ariaLabel="Recheck ledger view"
+                size="sm"
+                value={viewMode}
+                onValueChange={(next) => {
+                  if (next === "teachers" && statusFilter === "unassigned") {
+                    setStatusFilter("assigned");
+                  }
+                  setViewMode(next);
+                }}
+                options={[
+                  {
+                    value: "register",
+                    label: "Subject register",
+                    icon: <List className="size-3.5" />,
+                  },
+                  {
+                    value: "teachers",
+                    label: "By teacher",
+                    badge: allTeacherSummaries.length,
+                    icon: <Users className="size-3.5" />,
+                  },
+                ]}
+              />
+            </div>
 
-            <CardContent className="p-0 sm:p-0">
-              {/* VIEW 1: SUBJECT REGISTER */}
-              {viewMode === "register" && (
-                <>
-                  {filteredRegisterRows.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
-                      <FileCheck2 className="h-9 w-9 text-text-muted mb-3" />
-                      {stats.totalSubjects === 0 && !hasActiveFilters ? (
-                        <>
-                          <p className="text-sm font-medium text-foreground">
-                            No papers have been assigned for recheck yet
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                            Assign a recheck teacher to any distributed exam subject or log a new recheck entry directly.
-                          </p>
-                          <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={handleOpenAssignNew}
-                              className="h-9 text-xs gap-1.5"
-                            >
-                              <Plus className="h-3.5 w-3.5" /> Assign Recheck
-                            </Button>
-                            {stats.unassignedCount > 0 && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setStatusFilter("unassigned")}
-                                className="h-9 text-xs"
-                              >
-                                Browse Unassigned Papers ({stats.unassignedCount})
-                              </Button>
-                            )}
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-sm text-muted-foreground">
-                            No recheck records match the selected filters
-                          </p>
+            {viewMode === "register" && (
+              <>
+                {filteredRegisterRows.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
+                    <FileCheck2
+                      className="size-9 text-text-muted mb-3"
+                      strokeWidth={1.5}
+                    />
+                    {stats.totalSubjects === 0 && !hasActiveFilters ? (
+                      <>
+                        <p className="text-[14.5px] font-medium text-foreground">
+                          No papers have been assigned for recheck yet
+                        </p>
+                        <p className="text-[13.5px] text-text-muted mt-1 max-w-sm">
+                          Assign a recheck teacher to any distributed exam
+                          subject or log a new recheck entry directly.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
                           <Button
                             type="button"
-                            variant="link"
                             size="sm"
-                            onClick={handleClearFilters}
-                            className="mt-1 text-xs h-9"
+                            onClick={handleOpenAssignNew}
+                            className="gap-1.5"
                           >
-                            Reset Filters
+                            <Plus className="size-4" />
+                            <span>Assign recheck</span>
                           </Button>
-                        </>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      {/* Desktop Register Table */}
-                      <div className="hidden md:block w-full max-w-full overflow-x-auto">
-                        <Table
-                          variant="plain"
-                          className="w-full"
-                          containerClassName="w-full max-w-full overflow-x-auto"
-                        >
-                          <TableHeader>
-                            <TableRow className="hover:bg-transparent">
-                              <TableHead className="w-9 text-center px-2">#</TableHead>
-                              <TableHead className="px-2.5">Class &amp; Section</TableHead>
-                              <TableHead className="px-2.5">Subject</TableHead>
-                              <TableHead className="px-2.5">Recheck Teacher</TableHead>
-                              <TableHead className="text-center w-16 px-2">Copies</TableHead>
-                              <TableHead className="px-2.5">Date Given</TableHead>
-                              <TableHead className="px-2.5">Date Returned</TableHead>
-                              <TableHead className="text-center px-2.5">Status</TableHead>
-                              <TableHead className="px-2.5">Remarks</TableHead>
-                              <TableHead className="text-center w-[96px] sticky right-0 bg-muted z-20 border-l border-border">
-                                Actions
-                              </TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {filteredRegisterRows.map((row, idx) => {
-                              const state = resolveRecheckState(row);
-                              const isAssigned = state !== "unassigned";
-                              const givenDate = normalizePaperDate(row.date_recheck_given);
-                              const returnedDate = normalizePaperDate(row.date_recheck_returned);
-                              const sameAsMain = Boolean(
-                                row.teacher_id &&
-                                  row.recheck_teacher_id &&
-                                  row.teacher_id === row.recheck_teacher_id
-                              );
-                              const isBusy = updatingRowId === row.id;
-
-                              return (
-                                <TableRow
-                                  key={row.id}
-                                  className="group/row hover:bg-muted/50 transition-colors"
-                                >
-                                  <TableCell className="text-xs text-center text-muted-foreground tabular-nums px-2">
-                                    {idx + 1}
-                                  </TableCell>
-                                  <TableCell className="text-xs font-semibold text-foreground px-2.5 whitespace-nowrap">
-                                    {getClassSectionLabel(row.class_id, row.section_id)}
-                                  </TableCell>
-                                  <TableCell className="text-xs text-foreground px-2.5">
-                                    {getSubjectName(row.subject_id)}
-                                  </TableCell>
-                                  <TableCell className="text-xs px-2.5">
-                                    {isAssigned ? (
-                                      <div className="space-y-0.5">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="font-semibold text-foreground">
-                                            {getTeacherName(row.recheck_teacher_id)}
-                                          </span>
-                                          {sameAsMain && (
-                                            <Badge
-                                              variant="warning"
-                                              className="h-5 px-1.5 text-[10px]"
-                                              title="Recheck teacher is the same as the main examiner"
-                                            >
-                                              Same as Main
-                                            </Badge>
-                                          )}
-                                        </div>
-                                        <div className="text-[11px] text-muted-foreground">
-                                          {getTeacherDesignation(row.recheck_teacher_id)
-                                            ? `${getTeacherDesignation(row.recheck_teacher_id)} • `
-                                            : ""}
-                                          Main: {getTeacherName(row.teacher_id)}
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="space-y-0.5">
-                                        <span className="text-muted-foreground">Not Assigned</span>
-                                        <div className="text-[11px] text-muted-foreground">
-                                          Main: {getTeacherName(row.teacher_id)}
-                                        </div>
-                                      </div>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="text-xs text-center tabular-nums font-semibold px-2">
-                                    {row.total_copies}
-                                  </TableCell>
-                                  <TableCell className="text-xs px-2.5 whitespace-nowrap tabular-nums">
-                                    {!isAssigned ? (
-                                      <span className="text-text-muted">—</span>
-                                    ) : givenDate ? (
-                                      <span>{formatDateDisplay(givenDate)}</span>
-                                    ) : (
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={isBusy}
-                                        onClick={() => handleMarkRecheckGiven(row)}
-                                        className="h-7 rounded-md text-[11px] px-2 border-dashed border-[var(--info-border)] text-[var(--info-text)] hover:bg-[var(--info-bg)] gap-1"
-                                        title="Mark recheck papers as given today"
-                                      >
-                                        <Send className="h-3 w-3" /> Mark Given
-                                      </Button>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="text-xs px-2.5 whitespace-nowrap tabular-nums">
-                                    {!isAssigned ? (
-                                      <span className="text-text-muted">—</span>
-                                    ) : returnedDate ? (
-                                      <span className="text-[var(--success-text)] font-medium">
-                                        {formatDateDisplay(returnedDate)}
-                                      </span>
-                                    ) : (
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={isBusy}
-                                        onClick={() => handleMarkRecheckReturned(row)}
-                                        className="h-7 rounded-md text-[11px] px-2 text-[var(--warning-text)] hover:bg-[var(--warning-bg)] font-medium"
-                                      >
-                                        Mark Returned
-                                      </Button>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="text-xs text-center px-2.5 whitespace-nowrap">
-                                    {state === "returned" ? (
-                                      <Badge variant="success" dot className="text-[11px]">
-                                        Returned
-                                      </Badge>
-                                    ) : state === "pending" ? (
-                                      <Badge variant="warning" dot className="text-[11px]">
-                                        Pending Return
-                                      </Badge>
-                                    ) : (
-                                      <Badge variant="neutral" className="text-[11px]">
-                                        Unassigned
-                                      </Badge>
-                                    )}
-                                  </TableCell>
-                                  <TableCell
-                                    className="text-xs text-muted-foreground max-w-[140px] truncate px-2.5"
-                                    title={row.notes || undefined}
-                                  >
-                                    {row.notes || "—"}
-                                  </TableCell>
-                                  <TableCell className="text-xs text-center px-1.5 sticky right-0 bg-card group-hover/row:bg-muted/50 transition-colors z-10 border-l border-border/60">
-                                    {isAssigned ? (
-                                      <div className="flex items-center justify-center gap-1">
-                                        <Button
-                                          type="button"
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                                          onClick={() => handleOpenAssignForRow(row)}
-                                          aria-label={`Edit recheck details for ${getClassSectionLabel(row.class_id, row.section_id)} ${getSubjectName(row.subject_id)}`}
-                                          title="Edit Recheck"
-                                        >
-                                          <Pencil className="h-3.5 w-3.5" />
-                                        </Button>
-                                        <Button
-                                          type="button"
-                                          variant="ghost"
-                                          size="icon"
-                                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                          onClick={() => setRemoveTarget(row)}
-                                          aria-label={`Remove recheck assignment for ${getClassSectionLabel(row.class_id, row.section_id)} ${getSubjectName(row.subject_id)}`}
-                                          title="Remove Recheck"
-                                        >
-                                          <Trash2 className="h-3.5 w-3.5" />
-                                        </Button>
-                                      </div>
-                                    ) : (
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => handleOpenAssignForRow(row)}
-                                        className="h-8 text-[11px] px-2.5 hover:bg-primary hover:text-primary-foreground transition-colors"
-                                      >
-                                        Assign
-                                      </Button>
-                                    )}
-                                  </TableCell>
-                                </TableRow>
-                              );
-                            })}
-                          </TableBody>
-                          <TableFooter>
-                            <TableRow className="bg-muted/60 font-semibold border-t border-border text-foreground">
-                              <TableCell colSpan={4} className="text-xs text-right px-2.5 py-2.5">
-                                Showing {filteredRegisterTotals.count}{" "}
-                                {filteredRegisterTotals.count === 1 ? "Subject" : "Subjects"}
-                              </TableCell>
-                              <TableCell className="text-xs text-center tabular-nums px-2 py-2.5">
-                                {filteredRegisterTotals.totalCopies.toLocaleString()}
-                              </TableCell>
-                              <TableCell colSpan={5} className="px-2.5 py-2.5" />
-                            </TableRow>
-                          </TableFooter>
-                        </Table>
-                      </div>
-
-                      {/* Mobile Card View */}
-                      <div className="md:hidden divide-y divide-border">
-                        {filteredRegisterRows.map((row, idx) => {
-                          const state = resolveRecheckState(row);
-                          const isAssigned = state !== "unassigned";
-                          const givenDate = normalizePaperDate(row.date_recheck_given);
-                          const returnedDate = normalizePaperDate(row.date_recheck_returned);
-                          const sameAsMain = Boolean(
-                            row.teacher_id &&
-                              row.recheck_teacher_id &&
-                              row.teacher_id === row.recheck_teacher_id
-                          );
-                          const recheckDesig = getTeacherDesignation(row.recheck_teacher_id);
-                          const isBusy = updatingRowId === row.id;
-
-                          return (
-                            <div key={row.id} className="p-3.5 space-y-3">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="space-y-0.5 min-w-0">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-xs text-muted-foreground tabular-nums">
-                                      #{idx + 1}
-                                    </span>
-                                    <span className="font-semibold text-sm text-foreground">
-                                      {getClassSectionLabel(row.class_id, row.section_id)}
-                                    </span>
-                                  </div>
-                                  <div className="text-sm font-semibold text-primary break-words">
-                                    {getSubjectName(row.subject_id)}
-                                  </div>
-                                </div>
-                                {state === "returned" ? (
-                                  <Badge variant="success" dot className="text-[11px] shrink-0">
-                                    Returned
-                                  </Badge>
-                                ) : state === "pending" ? (
-                                  <Badge variant="warning" dot className="text-[11px] shrink-0">
-                                    Pending
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="neutral" className="text-[11px] shrink-0">
-                                    Unassigned
-                                  </Badge>
-                                )}
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-2.5 text-xs bg-muted/40 p-3 rounded-lg border border-border/50">
-                                <div className="min-w-0">
-                                  <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">
-                                    Recheck Teacher
-                                  </span>
-                                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                                    <span className="font-semibold text-foreground break-words">
-                                      {isAssigned ? getTeacherName(row.recheck_teacher_id) : "Not Assigned"}
-                                    </span>
-                                    {sameAsMain && (
-                                      <Badge variant="warning" className="h-5 px-1.5 text-[10px]">
-                                        Same as Main
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  {isAssigned && recheckDesig && (
-                                    <span className="text-[11px] text-muted-foreground block mt-0.5">
-                                      {recheckDesig}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="min-w-0">
-                                  <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">
-                                    Copies
-                                  </span>
-                                  <span className="font-semibold tabular-nums text-foreground block mt-0.5">
-                                    {row.total_copies}
-                                  </span>
-                                </div>
-                                <div className="min-w-0">
-                                  <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">
-                                    Date Given
-                                  </span>
-                                  <span className="tabular-nums text-foreground block mt-0.5">
-                                    {formatDateDisplay(givenDate)}
-                                  </span>
-                                </div>
-                                <div className="min-w-0">
-                                  <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">
-                                    Date Returned
-                                  </span>
-                                  <span
-                                    className={`tabular-nums block mt-0.5 ${
-                                      returnedDate
-                                        ? "text-[var(--success-text)] font-medium"
-                                        : "text-foreground"
-                                    }`}
-                                  >
-                                    {formatDateDisplay(returnedDate)}
-                                  </span>
-                                </div>
-                                <div className="col-span-2 pt-1.5 border-t border-border/40 text-[11px] text-muted-foreground">
-                                  Main Examiner:{" "}
-                                  <span className="text-foreground font-medium">
-                                    {getTeacherName(row.teacher_id)}
-                                  </span>
-                                </div>
-                              </div>
-
-                              {row.notes && (
-                                <p className="text-xs text-muted-foreground bg-muted/20 px-2.5 py-2 rounded-md break-words">
-                                  {row.notes}
-                                </p>
-                              )}
-
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40">
-                                {isAssigned ? (
-                                  <>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      {!givenDate && (
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          disabled={isBusy}
-                                          onClick={() => handleMarkRecheckGiven(row)}
-                                          className="h-10 px-3 text-xs text-[var(--info-text)] border-[var(--info-border)] gap-1.5"
-                                        >
-                                          <Send className="h-3.5 w-3.5" /> Mark Given
-                                        </Button>
-                                      )}
-                                      {state === "pending" && (
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          disabled={isBusy}
-                                          onClick={() => handleMarkRecheckReturned(row)}
-                                          className="h-10 px-3 text-xs text-[var(--success-text)] border-[var(--success-border)] gap-1.5"
-                                        >
-                                          <CheckCircle2 className="h-3.5 w-3.5" /> Mark Returned
-                                        </Button>
-                                      )}
-                                    </div>
-                                    <div className="flex items-center gap-1 ml-auto">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => handleOpenAssignForRow(row)}
-                                        className="h-10 px-2.5 text-xs gap-1"
-                                      >
-                                        <Pencil className="h-3.5 w-3.5" /> Edit
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setRemoveTarget(row)}
-                                        className="h-10 px-2.5 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" /> Remove
-                                      </Button>
-                                    </div>
-                                  </>
-                                ) : (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleOpenAssignForRow(row)}
-                                    className="h-10 w-full text-xs hover:bg-primary hover:text-primary-foreground"
-                                  >
-                                    Assign Recheck Teacher
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                        <div className="p-3.5 bg-muted/60 flex items-center justify-between text-xs font-semibold tabular-nums">
-                          <span>
-                            Total ({filteredRegisterTotals.count}{" "}
-                            {filteredRegisterTotals.count === 1 ? "subject" : "subjects"})
-                          </span>
-                          <span>{filteredRegisterTotals.totalCopies.toLocaleString()} copies</span>
+                          {stats.unassignedCount > 0 && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStatusFilter("unassigned")}
+                              className="border-border-strong"
+                            >
+                              Browse unassigned ({stats.unassignedCount})
+                            </Button>
+                          )}
                         </div>
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
-
-              {/* VIEW 2: TEACHER-WISE SUMMARY */}
-              {viewMode === "teachers" && (
-                <>
-                  {filteredTeacherSummaries.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
-                      <Users className="h-9 w-9 text-text-muted mb-3" />
-                      <p className="text-sm text-muted-foreground">
-                        {allTeacherSummaries.length === 0
-                          ? "No recheck teachers assigned for this exam yet"
-                          : "No teachers match the selected filters"}
-                      </p>
-                      {allTeacherSummaries.length === 0 ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={handleOpenAssignNew}
-                          className="mt-3 h-9 text-xs gap-1.5"
-                        >
-                          <Plus className="h-3.5 w-3.5" /> Assign Recheck
-                        </Button>
-                      ) : (
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[14px] text-text-muted">
+                          No recheck records match the selected filters.
+                        </p>
                         <Button
                           type="button"
                           variant="link"
                           size="sm"
                           onClick={handleClearFilters}
-                          className="mt-1 text-xs h-9"
+                          className="mt-1"
                         >
-                          Reset Filters
+                          Reset filters
                         </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      {/* Desktop Teacher Summary Table */}
-                      <div className="hidden md:block w-full max-w-full overflow-x-auto">
-                        <Table
-                          variant="plain"
-                          className="w-full"
-                          containerClassName="w-full max-w-full overflow-x-auto"
-                        >
-                          <TableHeader>
-                            <TableRow className="hover:bg-transparent">
-                              <TableHead className="w-9 text-center px-2">#</TableHead>
-                              <TableHead className="px-2.5 min-w-[170px]">Recheck Teacher</TableHead>
-                              <TableHead className="text-center w-24 px-2">Subjects</TableHead>
-                              <TableHead className="px-2.5 min-w-[260px]">
-                                Classes &amp; Subjects Assigned
-                              </TableHead>
-                              <TableHead className="text-center w-20 px-2">Copies</TableHead>
-                              <TableHead className="text-center w-20 px-2">Pending</TableHead>
-                              <TableHead className="text-center w-20 px-2">Returned</TableHead>
-                              <TableHead className="text-center w-[150px] px-2">Actions</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {filteredTeacherSummaries.map((teacher, idx) => (
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* Desktop Register Table */}
+                    <div className="hidden md:block w-full max-w-full overflow-x-auto thin-scrollbar">
+                      <Table variant="plain" className="w-full">
+                        <TableHeader>
+                          <TableRow className="border-b border-border-strong hover:bg-transparent">
+                            <TableHead className="w-10 text-center px-2">
+                              #
+                            </TableHead>
+                            <TableHead className="px-2.5">
+                              Class &amp; section
+                            </TableHead>
+                            <TableHead className="px-2.5">Subject</TableHead>
+                            <TableHead className="px-2.5">
+                              Recheck teacher
+                            </TableHead>
+                            <TableHead className="text-center w-16 px-2">
+                              Copies
+                            </TableHead>
+                            <TableHead className="px-2.5">Date given</TableHead>
+                            <TableHead className="px-2.5">
+                              Date returned
+                            </TableHead>
+                            <TableHead className="text-center px-2.5">
+                              Status
+                            </TableHead>
+                            <TableHead className="px-2.5">Remarks</TableHead>
+                            <TableHead className="text-center w-[96px] sticky right-0 bg-card z-20 border-l border-border">
+                              Actions
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredRegisterRows.map((row, idx) => {
+                            const state = resolveRecheckState(row);
+                            const isAssigned = state !== "unassigned";
+                            const givenDate = normalizePaperDate(
+                              row.date_recheck_given
+                            );
+                            const returnedDate = normalizePaperDate(
+                              row.date_recheck_returned
+                            );
+                            const sameAsMain = Boolean(
+                              row.teacher_id &&
+                                row.recheck_teacher_id &&
+                                row.teacher_id === row.recheck_teacher_id
+                            );
+                            const isBusy = updatingRowId === row.id;
+
+                            return (
                               <TableRow
-                                key={teacher.teacherId}
-                                className="hover:bg-muted/40 transition-colors"
+                                key={row.id}
+                                className="group/row hover:bg-surface-hover transition-colors"
                               >
-                                <TableCell className="text-xs text-center text-muted-foreground tabular-nums px-2 align-top py-3">
+                                <TableCell className="text-[13px] text-center text-text-muted tabular-nums px-2">
                                   {idx + 1}
                                 </TableCell>
-                                <TableCell className="text-xs px-2.5 align-top py-3">
-                                  <div className="font-semibold text-foreground">
-                                    {teacher.teacherName}
-                                  </div>
-                                  {teacher.designation && (
-                                    <div className="text-[11px] text-muted-foreground">
-                                      {teacher.designation}
-                                    </div>
+                                <TableCell className="text-[13.5px] font-semibold text-foreground px-2.5 whitespace-nowrap">
+                                  {getClassSectionLabel(
+                                    row.class_id,
+                                    row.section_id
                                   )}
-                                  {teacher.phone && (
-                                    <div className="text-[11px] text-muted-foreground tabular-nums mt-0.5">
-                                      {teacher.phone}
+                                </TableCell>
+                                <TableCell className="text-[13.5px] text-foreground px-2.5">
+                                  {getSubjectName(row.subject_id)}
+                                </TableCell>
+                                <TableCell className="text-[13px] px-2.5">
+                                  {isAssigned ? (
+                                    <div className="space-y-0.5">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="font-semibold text-foreground">
+                                          {getTeacherName(
+                                            row.recheck_teacher_id
+                                          )}
+                                        </span>
+                                        {sameAsMain && (
+                                          <Badge
+                                            variant="warning"
+                                            className="h-5 px-1.5"
+                                            title="Recheck teacher is the same as the main examiner"
+                                          >
+                                            Same as main
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      <div className="text-[12.5px] text-text-muted">
+                                        {getTeacherDesignation(
+                                          row.recheck_teacher_id
+                                        )
+                                          ? `${getTeacherDesignation(
+                                              row.recheck_teacher_id
+                                            )} · `
+                                          : ""}
+                                        Main: {getTeacherName(row.teacher_id)}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-0.5">
+                                      <span className="text-text-muted">
+                                        Not assigned
+                                      </span>
+                                      <div className="text-[12.5px] text-text-muted">
+                                        Main: {getTeacherName(row.teacher_id)}
+                                      </div>
                                     </div>
                                   )}
                                 </TableCell>
-                                <TableCell className="text-xs text-center align-top py-3">
-                                  <span className="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-md bg-[var(--primary-tint)] text-[var(--accent-foreground)] font-semibold tabular-nums">
-                                    {teacher.totalSubjects}
-                                  </span>
+                                <TableCell className="text-[13.5px] text-center tabular-nums font-semibold px-2">
+                                  {row.total_copies}
                                 </TableCell>
-                                <TableCell className="text-xs px-2.5 align-top py-3">
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {teacher.items.map((item) => (
-                                      <Badge
-                                        key={item.distributionId}
-                                        variant={item.state === "returned" ? "success" : "warning"}
-                                        dot
-                                        className="text-[11px] h-auto py-0.5 px-2 whitespace-normal text-left max-w-full leading-snug"
+                                <TableCell className="text-[13px] px-2.5 whitespace-nowrap tabular-nums">
+                                  {!isAssigned ? (
+                                    <span className="text-text-muted">—</span>
+                                  ) : givenDate ? (
+                                    <span>{formatDateDisplay(givenDate)}</span>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        void handleMarkRecheckGiven(row)
+                                      }
+                                      className="h-7 text-[12.5px] px-2 border-border-strong text-[var(--info-text)] gap-1"
+                                      title="Mark recheck papers as given today"
+                                    >
+                                      <Send className="size-3" /> Mark given
+                                    </Button>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-[13px] px-2.5 whitespace-nowrap tabular-nums">
+                                  {!isAssigned ? (
+                                    <span className="text-text-muted">—</span>
+                                  ) : returnedDate ? (
+                                    <span className="text-[var(--success-text)] font-medium">
+                                      {formatDateDisplay(returnedDate)}
+                                    </span>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        void handleMarkRecheckReturned(row)
+                                      }
+                                      className="h-7 text-[12.5px] px-2 text-[var(--warning-text)] hover:bg-[var(--warning-bg)] font-medium"
+                                    >
+                                      Mark returned
+                                    </Button>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-center px-2.5 whitespace-nowrap">
+                                  {state === "returned" ? (
+                                    <Badge variant="success" dot>
+                                      Returned
+                                    </Badge>
+                                  ) : state === "pending" ? (
+                                    <Badge variant="warning" dot>
+                                      Pending
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="neutral">Unassigned</Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell
+                                  className="text-[13px] text-text-muted max-w-[140px] truncate px-2.5"
+                                  title={row.notes || undefined}
+                                >
+                                  {row.notes || "—"}
+                                </TableCell>
+                                <TableCell className="text-center px-1.5 sticky right-0 bg-card group-hover/row:bg-[var(--primary-pale)] dark:group-hover/row:bg-[var(--accent)] transition-colors z-10 border-l border-border">
+                                  {isAssigned ? (
+                                    <div className="flex items-center justify-center gap-1">
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        className="size-8 text-text-secondary hover:text-foreground"
+                                        onClick={() =>
+                                          handleOpenAssignForRow(row)
+                                        }
+                                        aria-label={`Edit recheck details for ${getClassSectionLabel(
+                                          row.class_id,
+                                          row.section_id
+                                        )} ${getSubjectName(row.subject_id)}`}
+                                        title="Edit recheck"
                                       >
-                                        {item.classLabel} • {item.subjectName} ({item.copies})
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                </TableCell>
-                                <TableCell className="text-xs text-center font-semibold tabular-nums px-2 align-top py-3">
-                                  {teacher.totalCopies.toLocaleString()}
-                                </TableCell>
-                                <TableCell className="text-xs text-center tabular-nums px-2 align-top py-3">
-                                  <span
-                                    className={
-                                      teacher.pendingSubjects > 0
-                                        ? "font-semibold text-[var(--warning-text)]"
-                                        : "text-muted-foreground"
-                                    }
-                                  >
-                                    {teacher.pendingSubjects}
-                                  </span>
-                                </TableCell>
-                                <TableCell className="text-xs text-center tabular-nums px-2 align-top py-3">
-                                  <span
-                                    className={
-                                      teacher.returnedSubjects > 0
-                                        ? "font-semibold text-[var(--success-text)]"
-                                        : "text-muted-foreground"
-                                    }
-                                  >
-                                    {teacher.returnedSubjects}
-                                  </span>
-                                </TableCell>
-                                <TableCell className="text-xs text-center px-2 align-top py-3">
-                                  <div className="flex items-center justify-center gap-1">
+                                        <Pencil className="size-3.5" />
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        className="size-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                        onClick={() => setRemoveTarget(row)}
+                                        aria-label={`Remove recheck assignment for ${getClassSectionLabel(
+                                          row.class_id,
+                                          row.section_id
+                                        )} ${getSubjectName(row.subject_id)}`}
+                                        title="Remove recheck"
+                                      >
+                                        <Trash2 className="size-3.5" />
+                                      </Button>
+                                    </div>
+                                  ) : (
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
-                                      onClick={() => {
-                                        setSelectedTeacherFilter(teacher.teacherId);
-                                        setStatusFilter("assigned");
-                                        setViewMode("register");
-                                      }}
-                                      className="h-8 px-2 text-xs text-foreground hover:bg-muted"
+                                      onClick={() => handleOpenAssignForRow(row)}
+                                      className="h-8 text-[12.5px] px-2.5 border-border-strong"
                                     >
-                                      Ledger
+                                      Assign
                                     </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => handlePrintTeacherSlip(teacher)}
-                                      className="h-8 px-2 text-xs text-primary hover:bg-primary/10 gap-1"
-                                      title="Print Recheck Handover Slip"
-                                    >
-                                      <Printer className="h-3.5 w-3.5" /> Slip
-                                    </Button>
-                                  </div>
+                                  )}
                                 </TableCell>
                               </TableRow>
-                            ))}
-                          </TableBody>
-                          <TableFooter>
-                            <TableRow className="bg-muted/60 font-semibold border-t border-border text-foreground">
-                              <TableCell colSpan={2} className="text-xs text-right px-2.5 py-2.5">
-                                GRAND TOTAL ({filteredTeacherTotals.teachers}{" "}
-                                {filteredTeacherTotals.teachers === 1 ? "Teacher" : "Teachers"})
-                              </TableCell>
-                              <TableCell className="text-xs text-center tabular-nums px-2 py-2.5">
-                                {filteredTeacherTotals.subjects}
-                              </TableCell>
-                              <TableCell className="text-xs text-muted-foreground px-2.5 py-2.5">
-                                All assigned recheck subjects
-                              </TableCell>
-                              <TableCell className="text-xs text-center tabular-nums px-2 py-2.5">
-                                {filteredTeacherTotals.copies.toLocaleString()}
-                              </TableCell>
-                              <TableCell className="text-xs text-center tabular-nums text-[var(--warning-text)] px-2 py-2.5">
-                                {filteredTeacherTotals.pending}
-                              </TableCell>
-                              <TableCell className="text-xs text-center tabular-nums text-[var(--success-text)] px-2 py-2.5">
-                                {filteredTeacherTotals.returned}
-                              </TableCell>
-                              <TableCell className="px-2 py-2.5" />
-                            </TableRow>
-                          </TableFooter>
-                        </Table>
-                      </div>
+                            );
+                          })}
+                        </TableBody>
+                        <TableFooter>
+                          <TableRow className="border-t border-border-strong font-semibold text-foreground">
+                            <TableCell
+                              colSpan={4}
+                              className="text-[13px] text-right px-2.5 py-2.5"
+                            >
+                              Showing {filteredRegisterTotals.count}{" "}
+                              {filteredRegisterTotals.count === 1
+                                ? "subject"
+                                : "subjects"}
+                            </TableCell>
+                            <TableCell className="text-[13px] text-center tabular-nums px-2 py-2.5">
+                              {filteredRegisterTotals.totalCopies.toLocaleString()}
+                            </TableCell>
+                            <TableCell colSpan={5} className="px-2.5 py-2.5" />
+                          </TableRow>
+                        </TableFooter>
+                      </Table>
+                    </div>
 
-                      {/* Mobile Teacher Summary Cards */}
-                      <div className="md:hidden divide-y divide-border">
-                        {filteredTeacherSummaries.map((teacher, idx) => (
-                          <div key={teacher.teacherId} className="p-3.5 space-y-3">
+                    {/* Mobile Card View */}
+                    <div className="md:hidden divide-y divide-border">
+                      {filteredRegisterRows.map((row, idx) => {
+                        const state = resolveRecheckState(row);
+                        const isAssigned = state !== "unassigned";
+                        const givenDate = normalizePaperDate(
+                          row.date_recheck_given
+                        );
+                        const returnedDate = normalizePaperDate(
+                          row.date_recheck_returned
+                        );
+                        const sameAsMain = Boolean(
+                          row.teacher_id &&
+                            row.recheck_teacher_id &&
+                            row.teacher_id === row.recheck_teacher_id
+                        );
+                        const recheckDesig = getTeacherDesignation(
+                          row.recheck_teacher_id
+                        );
+                        const isBusy = updatingRowId === row.id;
+
+                        return (
+                          <div key={row.id} className="p-4 space-y-3">
                             <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-xs text-muted-foreground tabular-nums">
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-[13px] text-text-muted tabular-nums">
                                     #{idx + 1}
                                   </span>
-                                  <span className="text-sm font-semibold text-foreground break-words">
-                                    {teacher.teacherName}
+                                  <span className="font-semibold text-[14.5px] text-foreground">
+                                    {getClassSectionLabel(
+                                      row.class_id,
+                                      row.section_id
+                                    )}
                                   </span>
                                 </div>
+                                <div className="text-[14px] font-semibold text-[var(--link)] break-words">
+                                  {getSubjectName(row.subject_id)}
+                                </div>
+                              </div>
+                              {state === "returned" ? (
+                                <Badge variant="success" dot>
+                                  Returned
+                                </Badge>
+                              ) : state === "pending" ? (
+                                <Badge variant="warning" dot>
+                                  Pending
+                                </Badge>
+                              ) : (
+                                <Badge variant="neutral">Unassigned</Badge>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5 text-[13px] bg-background border border-border p-3 rounded-xl">
+                              <div className="min-w-0">
+                                <span className="text-text-muted block text-[12px] font-semibold">
+                                  Recheck teacher
+                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                  <span className="font-semibold text-foreground break-words">
+                                    {isAssigned
+                                      ? getTeacherName(row.recheck_teacher_id)
+                                      : "Not assigned"}
+                                  </span>
+                                  {sameAsMain && (
+                                    <Badge
+                                      variant="warning"
+                                      className="h-5 px-1.5"
+                                    >
+                                      Same as main
+                                    </Badge>
+                                  )}
+                                </div>
+                                {isAssigned && recheckDesig && (
+                                  <span className="text-[12px] text-text-muted block mt-0.5">
+                                    {recheckDesig}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <span className="text-text-muted block text-[12px] font-semibold">
+                                  Copies
+                                </span>
+                                <span className="font-semibold tabular-nums text-foreground block mt-0.5">
+                                  {row.total_copies}
+                                </span>
+                              </div>
+                              <div className="min-w-0">
+                                <span className="text-text-muted block text-[12px] font-semibold">
+                                  Date given
+                                </span>
+                                <span className="tabular-nums text-foreground block mt-0.5">
+                                  {formatDateDisplay(givenDate)}
+                                </span>
+                              </div>
+                              <div className="min-w-0">
+                                <span className="text-text-muted block text-[12px] font-semibold">
+                                  Date returned
+                                </span>
+                                <span
+                                  className={cn(
+                                    "tabular-nums block mt-0.5",
+                                    returnedDate
+                                      ? "text-[var(--success-text)] font-medium"
+                                      : "text-foreground"
+                                  )}
+                                >
+                                  {formatDateDisplay(returnedDate)}
+                                </span>
+                              </div>
+                              <div className="col-span-2 pt-1.5 border-t border-border text-[12.5px] text-text-muted">
+                                Main examiner:{" "}
+                                <span className="text-foreground font-medium">
+                                  {getTeacherName(row.teacher_id)}
+                                </span>
+                              </div>
+                            </div>
+
+                            {row.notes && (
+                              <p className="text-[13px] text-text-muted bg-background border border-border px-3 py-2 rounded-lg break-words">
+                                {row.notes}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                              {isAssigned ? (
+                                <>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {!givenDate && (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isBusy}
+                                        onClick={() =>
+                                          void handleMarkRecheckGiven(row)
+                                        }
+                                        className="px-3 border-border-strong text-[var(--info-text)] gap-1.5"
+                                      >
+                                        <Send className="size-3.5" />
+                                        <span>Mark given</span>
+                                      </Button>
+                                    )}
+                                    {state === "pending" && (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isBusy}
+                                        onClick={() =>
+                                          void handleMarkRecheckReturned(row)
+                                        }
+                                        className="px-3 border-border-strong text-[var(--success-text)] gap-1.5"
+                                      >
+                                        <CheckCircle2 className="size-3.5" />
+                                        <span>Mark returned</span>
+                                      </Button>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1 ml-auto">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() =>
+                                        handleOpenAssignForRow(row)
+                                      }
+                                      className="px-2.5 gap-1"
+                                    >
+                                      <Pencil className="size-3.5" /> Edit
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setRemoveTarget(row)}
+                                      className="px-2.5 text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
+                                    >
+                                      <Trash2 className="size-3.5" /> Remove
+                                    </Button>
+                                  </div>
+                                </>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleOpenAssignForRow(row)}
+                                  className="w-full border-border-strong"
+                                >
+                                  Assign recheck teacher
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <div className="p-4 bg-background flex items-center justify-between text-[13px] font-semibold tabular-nums">
+                        <span>
+                          Total ({filteredRegisterTotals.count}{" "}
+                          {filteredRegisterTotals.count === 1
+                            ? "subject"
+                            : "subjects"}
+                          )
+                        </span>
+                        <span>
+                          {filteredRegisterTotals.totalCopies.toLocaleString()}{" "}
+                          copies
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {viewMode === "teachers" && (
+              <>
+                {filteredTeacherSummaries.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
+                    <Users className="size-9 text-text-muted mb-3" />
+                    <p className="text-[14px] text-text-muted">
+                      {allTeacherSummaries.length === 0
+                        ? "No recheck teachers assigned for this exam yet."
+                        : "No teachers match the selected filters."}
+                    </p>
+                    {allTeacherSummaries.length === 0 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleOpenAssignNew}
+                        className="mt-3 gap-1.5"
+                      >
+                        <Plus className="size-4" />
+                        <span>Assign recheck</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={handleClearFilters}
+                        className="mt-1"
+                      >
+                        Reset filters
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* Desktop Teacher Summary Table */}
+                    <div className="hidden md:block w-full max-w-full overflow-x-auto thin-scrollbar">
+                      <Table variant="plain" className="w-full">
+                        <TableHeader>
+                          <TableRow className="border-b border-border-strong hover:bg-transparent">
+                            <TableHead className="w-10 text-center px-2">
+                              #
+                            </TableHead>
+                            <TableHead className="px-2.5 min-w-[170px]">
+                              Recheck teacher
+                            </TableHead>
+                            <TableHead className="text-center w-24 px-2">
+                              Subjects
+                            </TableHead>
+                            <TableHead className="px-2.5 min-w-[260px]">
+                              Classes &amp; subjects assigned
+                            </TableHead>
+                            <TableHead className="text-center w-20 px-2">
+                              Copies
+                            </TableHead>
+                            <TableHead className="text-center w-20 px-2">
+                              Pending
+                            </TableHead>
+                            <TableHead className="text-center w-20 px-2">
+                              Returned
+                            </TableHead>
+                            <TableHead className="text-center w-[150px] px-2">
+                              Actions
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredTeacherSummaries.map((teacher, idx) => (
+                            <TableRow
+                              key={teacher.teacherId}
+                              className="hover:bg-surface-hover transition-colors"
+                            >
+                              <TableCell className="text-[13px] text-center text-text-muted tabular-nums px-2 align-top py-3">
+                                {idx + 1}
+                              </TableCell>
+                              <TableCell className="text-[13.5px] px-2.5 align-top py-3">
+                                <div className="font-semibold text-foreground">
+                                  {teacher.teacherName}
+                                </div>
                                 {teacher.designation && (
-                                  <div className="text-xs text-muted-foreground mt-0.5">
+                                  <div className="text-[12.5px] text-text-muted">
                                     {teacher.designation}
                                   </div>
                                 )}
-                              </div>
-                              <Badge variant="default" className="text-xs tabular-nums shrink-0">
-                                {teacher.totalSubjects}{" "}
-                                {teacher.totalSubjects === 1 ? "Subject" : "Subjects"}
-                              </Badge>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-2 text-center text-xs bg-muted/40 p-2.5 rounded-lg border border-border/50 tabular-nums">
-                              <div>
-                                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                                  Copies
-                                </div>
-                                <div className="font-semibold text-foreground mt-0.5">
-                                  {teacher.totalCopies}
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-[10px] uppercase tracking-wider text-[var(--warning-text)] font-semibold">
-                                  Pending
-                                </div>
-                                <div className="font-semibold text-[var(--warning-text)] mt-0.5">
-                                  {teacher.pendingSubjects}
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-[10px] uppercase tracking-wider text-[var(--success-text)] font-semibold">
-                                  Returned
-                                </div>
-                                <div className="font-semibold text-[var(--success-text)] mt-0.5">
-                                  {teacher.returnedSubjects}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap gap-1.5">
-                              {teacher.items.map((item) => (
-                                <Badge
-                                  key={item.distributionId}
-                                  variant={item.state === "returned" ? "success" : "warning"}
-                                  dot
-                                  className="text-[11px] h-auto py-1 px-2 whitespace-normal text-left max-w-full leading-snug"
-                                >
-                                  {item.classLabel} • {item.subjectName} ({item.copies})
+                                {teacher.phone && (
+                                  <div className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
+                                    {teacher.phone}
+                                  </div>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-center align-top py-3">
+                                <Badge variant="default" className="tabular-nums">
+                                  {teacher.totalSubjects}
                                 </Badge>
-                              ))}
-                            </div>
+                              </TableCell>
+                              <TableCell className="px-2.5 align-top py-3">
+                                <div className="flex flex-wrap gap-1.5">
+                                  {teacher.items.map((item) => (
+                                    <Badge
+                                      key={item.distributionId}
+                                      variant={
+                                        item.state === "returned"
+                                          ? "success"
+                                          : "warning"
+                                      }
+                                      dot
+                                      className="h-auto py-0.5 px-2 whitespace-normal text-left max-w-full leading-snug"
+                                    >
+                                      {item.classLabel} · {item.subjectName} (
+                                      {item.copies})
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-[13.5px] text-center font-semibold tabular-nums px-2 align-top py-3">
+                                {teacher.totalCopies.toLocaleString()}
+                              </TableCell>
+                              <TableCell className="text-[13.5px] text-center tabular-nums px-2 align-top py-3">
+                                <span
+                                  className={
+                                    teacher.pendingSubjects > 0
+                                      ? "font-semibold text-[var(--warning-text)]"
+                                      : "text-text-muted"
+                                  }
+                                >
+                                  {teacher.pendingSubjects}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-[13.5px] text-center tabular-nums px-2 align-top py-3">
+                                <span
+                                  className={
+                                    teacher.returnedSubjects > 0
+                                      ? "font-semibold text-[var(--success-text)]"
+                                      : "text-text-muted"
+                                  }
+                                >
+                                  {teacher.returnedSubjects}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-center px-2 align-top py-3">
+                                <div className="flex items-center justify-center gap-1">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedTeacherFilter(
+                                        teacher.teacherId
+                                      );
+                                      setStatusFilter("assigned");
+                                      setViewMode("register");
+                                    }}
+                                    className="h-8 px-2 text-foreground"
+                                  >
+                                    Ledger
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      handlePrintTeacherSlip(teacher)
+                                    }
+                                    className="h-8 px-2 text-[var(--link)] gap-1"
+                                    title="Print recheck handover slip"
+                                  >
+                                    <Printer className="size-3.5" /> Slip
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                        <TableFooter>
+                          <TableRow className="border-t border-border-strong font-semibold text-foreground">
+                            <TableCell
+                              colSpan={2}
+                              className="text-[13px] text-right px-2.5 py-2.5"
+                            >
+                              Grand total ({filteredTeacherTotals.teachers}{" "}
+                              {filteredTeacherTotals.teachers === 1
+                                ? "teacher"
+                                : "teachers"}
+                              )
+                            </TableCell>
+                            <TableCell className="text-[13px] text-center tabular-nums px-2 py-2.5">
+                              {filteredTeacherTotals.subjects}
+                            </TableCell>
+                            <TableCell className="text-[13px] text-text-muted px-2.5 py-2.5">
+                              All assigned recheck subjects
+                            </TableCell>
+                            <TableCell className="text-[13px] text-center tabular-nums px-2 py-2.5">
+                              {filteredTeacherTotals.copies.toLocaleString()}
+                            </TableCell>
+                            <TableCell className="text-[13px] text-center tabular-nums text-[var(--warning-text)] px-2 py-2.5">
+                              {filteredTeacherTotals.pending}
+                            </TableCell>
+                            <TableCell className="text-[13px] text-center tabular-nums text-[var(--success-text)] px-2 py-2.5">
+                              {filteredTeacherTotals.returned}
+                            </TableCell>
+                            <TableCell className="px-2 py-2.5" />
+                          </TableRow>
+                        </TableFooter>
+                      </Table>
+                    </div>
 
-                            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/40">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedTeacherFilter(teacher.teacherId);
-                                  setStatusFilter("assigned");
-                                  setViewMode("register");
-                                }}
-                                className="h-10 w-full px-3 text-xs"
-                              >
-                                View Ledger
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handlePrintTeacherSlip(teacher)}
-                                className="h-10 w-full px-3 text-xs text-primary border-border gap-1.5"
-                              >
-                                <Printer className="h-3.5 w-3.5 shrink-0" /> Print Slip
-                              </Button>
+                    {/* Mobile Teacher Summary Cards */}
+                    <div className="md:hidden divide-y divide-border">
+                      {filteredTeacherSummaries.map((teacher, idx) => (
+                        <div key={teacher.teacherId} className="p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[13px] text-text-muted tabular-nums">
+                                  #{idx + 1}
+                                </span>
+                                <span className="text-[14.5px] font-semibold text-foreground break-words">
+                                  {teacher.teacherName}
+                                </span>
+                              </div>
+                              {teacher.designation && (
+                                <div className="text-[13px] text-text-muted mt-0.5">
+                                  {teacher.designation}
+                                </div>
+                              )}
+                            </div>
+                            <Badge variant="default" className="tabular-nums shrink-0">
+                              {teacher.totalSubjects}{" "}
+                              {teacher.totalSubjects === 1
+                                ? "subject"
+                                : "subjects"}
+                            </Badge>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 text-center text-[13px] bg-background border border-border p-2.5 rounded-xl tabular-nums">
+                            <div>
+                              <div className="text-[12px] text-text-muted font-semibold">
+                                Copies
+                              </div>
+                              <div className="font-semibold text-foreground mt-0.5">
+                                {teacher.totalCopies}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[12px] text-[var(--warning-text)] font-semibold">
+                                Pending
+                              </div>
+                              <div className="font-semibold text-[var(--warning-text)] mt-0.5">
+                                {teacher.pendingSubjects}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[12px] text-[var(--success-text)] font-semibold">
+                                Returned
+                              </div>
+                              <div className="font-semibold text-[var(--success-text)] mt-0.5">
+                                {teacher.returnedSubjects}
+                              </div>
                             </div>
                           </div>
-                        ))}
-                        <div className="p-3.5 bg-muted/60 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
-                          <span>
-                            Total: {filteredTeacherTotals.teachers}{" "}
-                            {filteredTeacherTotals.teachers === 1 ? "teacher" : "teachers"} •{" "}
-                            {filteredTeacherTotals.subjects}{" "}
-                            {filteredTeacherTotals.subjects === 1 ? "subject" : "subjects"}
-                          </span>
-                          <span>
-                            {filteredTeacherTotals.copies.toLocaleString()} copies (
-                            <span className="text-[var(--warning-text)]">
-                              {filteredTeacherTotals.pending} pending
-                            </span>
-                            {" / "}
-                            <span className="text-[var(--success-text)]">
-                              {filteredTeacherTotals.returned} returned
-                            </span>
-                            )
-                          </span>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            {teacher.items.map((item) => (
+                              <Badge
+                                key={item.distributionId}
+                                variant={
+                                  item.state === "returned"
+                                    ? "success"
+                                    : "warning"
+                                }
+                                dot
+                                className="h-auto py-1 px-2 whitespace-normal text-left max-w-full leading-snug"
+                              >
+                                {item.classLabel} · {item.subjectName} (
+                                {item.copies})
+                              </Badge>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedTeacherFilter(teacher.teacherId);
+                                setStatusFilter("assigned");
+                                setViewMode("register");
+                              }}
+                              className="w-full px-3 border-border-strong"
+                            >
+                              View ledger
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handlePrintTeacherSlip(teacher)}
+                              className="w-full px-3 border-border-strong text-[var(--link)] gap-1.5"
+                            >
+                              <Printer className="size-3.5 shrink-0" />
+                              <span>Print slip</span>
+                            </Button>
+                          </div>
                         </div>
+                      ))}
+                      <div className="p-4 bg-background flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold tabular-nums">
+                        <span>
+                          Total: {filteredTeacherTotals.teachers}{" "}
+                          {filteredTeacherTotals.teachers === 1
+                            ? "teacher"
+                            : "teachers"}{" "}
+                          · {filteredTeacherTotals.subjects}{" "}
+                          {filteredTeacherTotals.subjects === 1
+                            ? "subject"
+                            : "subjects"}
+                        </span>
+                        <span>
+                          {filteredTeacherTotals.copies.toLocaleString()} copies
+                          (
+                          <span className="text-[var(--warning-text)]">
+                            {filteredTeacherTotals.pending} pending
+                          </span>
+                          {" / "}
+                          <span className="text-[var(--success-text)]">
+                            {filteredTeacherTotals.returned} returned
+                          </span>
+                          )
+                        </span>
                       </div>
-                    </>
-                  )}
-                </>
-              )}
-            </CardContent>
-          </Card>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </section>
         </>
       )}
 
       {/* Assign / Edit Recheck Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg p-4 sm:p-6">
+        <DialogContent className="sm:max-w-lg p-5 sm:p-6">
           <DialogHeader>
-            <DialogTitle>
-              {editingDistId ? "Edit Recheck Paper Record" : "Assign Paper for Recheck"}
+            <DialogTitle className="text-[17px] font-semibold">
+              {editingDistId
+                ? "Edit recheck paper record"
+                : "Assign paper for recheck"}
             </DialogTitle>
           </DialogHeader>
 
           <div className="grid gap-4 py-1 sm:py-2">
-            {/* Class, Section, Subject */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5 min-w-0">
-                <Label htmlFor="recheck-class" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <Label htmlFor="recheck-class" className="font-semibold">
                   Class *
                 </Label>
                 <Select
@@ -2128,8 +2319,11 @@ export function RecheckPapersSection({
                   onValueChange={(v) => handleFormFieldChange("class_id", v)}
                   disabled={lockClassSubject}
                 >
-                  <SelectTrigger id="recheck-class" className="h-10">
-                    <SelectValue placeholder="Select Class" />
+                  <SelectTrigger
+                    id="recheck-class"
+                    className="h-11 rounded-lg border-border-strong bg-card"
+                  >
+                    <SelectValue placeholder="Select class" />
                   </SelectTrigger>
                   <SelectContent>
                     {classes.map((c) => (
@@ -2142,19 +2336,28 @@ export function RecheckPapersSection({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="recheck-section" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <Label htmlFor="recheck-section" className="font-semibold">
                   Section {formSections.length > 0 && "*"}
                 </Label>
                 <Select
                   name="recheck_section_id"
                   value={form.section_id}
                   onValueChange={(v) => handleFormFieldChange("section_id", v)}
-                  disabled={lockClassSubject || !form.class_id || formSections.length === 0}
+                  disabled={
+                    lockClassSubject ||
+                    !form.class_id ||
+                    formSections.length === 0
+                  }
                 >
-                  <SelectTrigger id="recheck-section" className="h-10">
+                  <SelectTrigger
+                    id="recheck-section"
+                    className="h-11 rounded-lg border-border-strong bg-card"
+                  >
                     <SelectValue
                       placeholder={
-                        formSections.length === 0 ? "No Sections" : "Select Section"
+                        formSections.length === 0
+                          ? "No sections"
+                          : "Select section"
                       }
                     />
                   </SelectTrigger>
@@ -2169,7 +2372,7 @@ export function RecheckPapersSection({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="recheck-subject" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <Label htmlFor="recheck-subject" className="font-semibold">
                   Subject *
                 </Label>
                 <Select
@@ -2178,8 +2381,11 @@ export function RecheckPapersSection({
                   onValueChange={(v) => handleFormFieldChange("subject_id", v)}
                   disabled={lockClassSubject || !form.class_id}
                 >
-                  <SelectTrigger id="recheck-subject" className="h-10">
-                    <SelectValue placeholder="Select Subject" />
+                  <SelectTrigger
+                    id="recheck-subject"
+                    className="h-11 rounded-lg border-border-strong bg-card"
+                  >
+                    <SelectValue placeholder="Select subject" />
                   </SelectTrigger>
                   <SelectContent>
                     {formSubjects.map((s) => (
@@ -2192,35 +2398,43 @@ export function RecheckPapersSection({
               </div>
             </div>
 
-            {/* Existing distribution linkage context */}
             {matchedExistingDist && (
-              <div className="rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-3 py-2 text-xs text-[var(--info-text)] flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-3.5 py-2.5 text-[13px] text-[var(--info-text)] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  Main Examiner:{" "}
-                  <strong>{getTeacherName(matchedExistingDist.teacher_id)}</strong>
+                  Main examiner:{" "}
+                  <strong>
+                    {getTeacherName(matchedExistingDist.teacher_id)}
+                  </strong>
                 </span>
-                <span className="tabular-nums">
+                <span>
                   Main status:{" "}
                   <strong>
-                    {matchedExistingDist.status === "returned" ? "Returned" : "Pending"}
+                    {matchedExistingDist.status === "returned"
+                      ? "Returned"
+                      : "Pending"}
                   </strong>
                 </span>
               </div>
             )}
 
-            {/* Main examiner selector only when no existing distribution exists */}
             {!matchedExistingDist && form.class_id && form.subject_id && (
               <div className="space-y-1.5">
-                <Label htmlFor="recheck-main-examiner" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Main Examiner *
+                <Label
+                  htmlFor="recheck-main-examiner"
+                  className="font-semibold"
+                >
+                  Main examiner *
                 </Label>
                 <Select
                   name="recheck_main_teacher_id"
                   value={form.teacher_id}
                   onValueChange={(v) => handleFormFieldChange("teacher_id", v)}
                 >
-                  <SelectTrigger id="recheck-main-examiner" className="h-10">
-                    <SelectValue placeholder="Select Main Examiner" />
+                  <SelectTrigger
+                    id="recheck-main-examiner"
+                    className="h-11 rounded-lg border-border-strong bg-card"
+                  >
+                    <SelectValue placeholder="Select main examiner" />
                   </SelectTrigger>
                   <SelectContent>
                     {teachers.map((t) => (
@@ -2230,25 +2444,30 @@ export function RecheckPapersSection({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-[11px] text-muted-foreground">
-                  This subject has no distribution record yet; saving will also register its main examiner.
+                <p className="text-[12.5px] text-text-muted">
+                  This subject has no distribution record yet; saving will also
+                  register its main examiner.
                 </p>
               </div>
             )}
 
-            {/* Recheck Teacher & Copies */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2 space-y-1.5">
-                <Label htmlFor="recheck-teacher" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Recheck Teacher *
+                <Label htmlFor="recheck-teacher" className="font-semibold">
+                  Recheck teacher *
                 </Label>
                 <Select
                   name="recheck_teacher_id"
                   value={form.recheck_teacher_id}
-                  onValueChange={(v) => handleFormFieldChange("recheck_teacher_id", v)}
+                  onValueChange={(v) =>
+                    handleFormFieldChange("recheck_teacher_id", v)
+                  }
                 >
-                  <SelectTrigger id="recheck-teacher" className="h-10">
-                    <SelectValue placeholder="Select Recheck Teacher" />
+                  <SelectTrigger
+                    id="recheck-teacher"
+                    className="h-11 rounded-lg border-border-strong bg-card"
+                  >
+                    <SelectValue placeholder="Select recheck teacher" />
                   </SelectTrigger>
                   <SelectContent>
                     {teachers.map((t) => {
@@ -2256,7 +2475,7 @@ export function RecheckPapersSection({
                       return (
                         <SelectItem key={t.id} value={t.id}>
                           {t.name} — {t.designation}
-                          {isMain ? " (Main Examiner)" : ""}
+                          {isMain ? " (Main examiner)" : ""}
                         </SelectItem>
                       );
                     })}
@@ -2265,7 +2484,7 @@ export function RecheckPapersSection({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="recheck-copies" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <Label htmlFor="recheck-copies" className="font-semibold">
                   Copies *
                 </Label>
                 <Input
@@ -2274,63 +2493,65 @@ export function RecheckPapersSection({
                   type="number"
                   min="1"
                   value={form.total_copies}
-                  onChange={(e) => handleFormFieldChange("total_copies", e.target.value)}
-                  className="h-10 tabular-nums"
+                  onChange={(e) =>
+                    handleFormFieldChange("total_copies", e.target.value)
+                  }
+                  className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
                   placeholder="e.g. 40"
                 />
               </div>
             </div>
 
             {isSameAsMainExaminer && (
-              <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)] flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
+              <div className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-[13px] text-[var(--warning-text)] flex items-center gap-2">
+                <AlertTriangle className="size-4 shrink-0" />
                 <span>
-                  The selected recheck teacher is the same as the main examiner for this subject.
+                  The selected recheck teacher is the same as the main examiner
+                  for this subject.
                 </span>
               </div>
             )}
 
-            {/* Date Given & Date Returned */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="recheck-date-given" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Date Given for Recheck *
+                <Label htmlFor="recheck-date-given" className="font-semibold">
+                  Date given for recheck *
                 </Label>
-                <Input
+                <DatePicker
                   id="recheck-date-given"
                   name="date_recheck_given"
-                  type="date"
                   value={form.date_recheck_given}
-                  onChange={(e) =>
-                    handleFormFieldChange("date_recheck_given", e.target.value)
+                  onChange={(val) =>
+                    handleFormFieldChange("date_recheck_given", val)
                   }
-                  className="h-10 tabular-nums"
+                  required
+                  className="h-11 border-border-strong bg-background"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="recheck-date-returned" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Date Returned from Recheck
+                <Label
+                  htmlFor="recheck-date-returned"
+                  className="font-semibold"
+                >
+                  Date returned from recheck
                 </Label>
-                <Input
+                <DatePicker
                   id="recheck-date-returned"
                   name="date_recheck_returned"
-                  type="date"
                   value={form.date_recheck_returned}
-                  onChange={(e) =>
-                    handleFormFieldChange("date_recheck_returned", e.target.value)
+                  onChange={(val) =>
+                    handleFormFieldChange("date_recheck_returned", val)
                   }
-                  className="h-10 tabular-nums"
+                  min={form.date_recheck_given || undefined}
+                  placeholder="Leave empty while pending"
+                  className="h-11 border-border-strong bg-background"
                 />
-                <p className="text-[11px] text-muted-foreground">
-                  Leave empty while pending; entering a date marks it Returned.
-                </p>
               </div>
             </div>
 
-            {/* Remarks */}
             <div className="space-y-1.5">
-              <Label htmlFor="recheck-remarks" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <Label htmlFor="recheck-remarks" className="font-semibold">
                 Remarks
               </Label>
               <Input
@@ -2338,25 +2559,33 @@ export function RecheckPapersSection({
                 name="recheck_notes"
                 value={form.notes}
                 onChange={(e) => handleFormFieldChange("notes", e.target.value)}
-                className="h-10"
                 placeholder="Any notes about this recheck..."
+                className="h-11 rounded-lg border-border-strong bg-background text-base md:text-sm"
               />
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2 pt-2">
             <DialogClose asChild>
-              <Button type="button" variant="outline" className="h-10 w-full sm:w-auto">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto border-border-strong"
+              >
                 Cancel
               </Button>
             </DialogClose>
             <Button
               type="button"
-              onClick={handleSaveRecheck}
+              onClick={() => void handleSaveRecheck()}
               disabled={saving}
-              className="h-10 w-full sm:w-auto"
+              className="w-full sm:w-auto"
             >
-              {saving ? "Saving..." : editingDistId ? "Update Recheck" : "Save Recheck"}
+              {saving
+                ? "Saving..."
+                : editingDistId
+                  ? "Update recheck"
+                  : "Save recheck"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2371,34 +2600,41 @@ export function RecheckPapersSection({
       >
         <DialogContent className="sm:max-w-[420px] p-6 border-border">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-foreground">
-              Remove Recheck Assignment
+            <DialogTitle className="text-[17px] font-semibold text-foreground">
+              Remove recheck assignment
             </DialogTitle>
           </DialogHeader>
           <div className="py-3">
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <p className="text-[14px] text-text-muted leading-relaxed">
               {removeTarget
-                ? `Unassign ${getTeacherName(removeTarget.recheck_teacher_id)} and clear recheck dates for ${getClassSectionLabel(removeTarget.class_id, removeTarget.section_id)} — ${getSubjectName(removeTarget.subject_id)}? The main paper distribution record will remain intact.`
+                ? `Unassign ${getTeacherName(
+                    removeTarget.recheck_teacher_id
+                  )} and clear recheck dates for ${getClassSectionLabel(
+                    removeTarget.class_id,
+                    removeTarget.section_id
+                  )} — ${getSubjectName(
+                    removeTarget.subject_id
+                  )}? The main paper distribution record will remain intact.`
                 : ""}
             </p>
           </div>
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-2 gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setRemoveTarget(null)}
-              className="h-10 w-full sm:w-auto px-4"
+              className="w-full sm:w-auto px-4 border-border-strong"
             >
               Cancel
             </Button>
             <Button
               type="button"
               variant="destructive"
-              onClick={handleConfirmRemoveRecheck}
+              onClick={() => void handleConfirmRemoveRecheck()}
               disabled={saving}
-              className="h-10 w-full sm:w-auto px-4"
+              className="w-full sm:w-auto px-4"
             >
-              {saving ? "Removing..." : "Remove Recheck"}
+              {saving ? "Removing..." : "Remove recheck"}
             </Button>
           </DialogFooter>
         </DialogContent>

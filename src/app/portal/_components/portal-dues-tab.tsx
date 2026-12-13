@@ -12,6 +12,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PartitionBar } from "@/components/ui/stat-card-group";
 import { formatTaka } from "@/lib/finance-utils";
 import { formatDhakaDate } from "@/lib/date-utils";
@@ -126,9 +133,9 @@ export function PortalDuesTab({
           <div className="flex items-start gap-3">
             <AlertCircle className="size-5 shrink-0 mt-0.5" strokeWidth={1.75} />
             <div>
-              <h3 className="text-sm sm:text-base font-semibold">
+              <h2 className="text-[17px] font-semibold tracking-[-0.015em]">
                 Outstanding Tuition Dues: {formatTaka(dues.totalOutstanding)}
-              </h3>
+              </h2>
               <p className="text-xs sm:text-sm opacity-90 mt-0.5">
                 Please settle tuition dues for Academic Year {dues.academicYear} at
                 the school accounts desk or via official payment channels.
@@ -136,24 +143,29 @@ export function PortalDuesTab({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
-            <select
-              aria-label="Select payment gateway"
+            <Select
               value={gateway}
-              onChange={(e) => setGateway(e.target.value as "sslcommerz" | "bkash")}
+              onValueChange={(val) => setGateway(val as "sslcommerz" | "bkash")}
               disabled={paying}
-              className="min-h-[44px] sm:min-h-0 h-11 sm:h-9 rounded-lg border border-[var(--danger-border)] bg-card px-2.5 text-base sm:text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="sslcommerz">Card</option>
-              <option value="bkash">bKash</option>
-            </select>
+              <SelectTrigger
+                aria-label="Select payment gateway"
+                className="w-[116px] border-[var(--danger-border)]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sslcommerz">Card</SelectItem>
+                <SelectItem value="bkash">bKash</SelectItem>
+              </SelectContent>
+            </Select>
             <Button
               type="button"
-              size="sm"
               onClick={() => void handlePayOnline()}
               disabled={paying}
-              className="h-9 px-3.5 text-xs font-semibold gap-1.5"
+              className="gap-1.5"
             >
-              {paying ? <Loader2 className="size-3.5 animate-spin" /> : <CreditCard className="size-3.5" />}
+              {paying ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
               {paying ? "Redirecting..." : "Pay Online"}
             </Button>
           </div>
@@ -166,15 +178,15 @@ export function PortalDuesTab({
           <div className="flex items-center gap-3">
             <CheckCircle2 className="size-5 shrink-0" strokeWidth={1.75} />
             <div>
-              <h3 className="text-sm sm:text-base font-semibold">
+              <h2 className="text-[17px] font-semibold tracking-[-0.015em]">
                 Tuition Account Cleared
-              </h3>
+              </h2>
               <p className="text-xs sm:text-sm opacity-90">
                 All scheduled tuition fees up to the current month have been settled.
               </p>
             </div>
           </div>
-          <Badge variant="success" dot className="self-start sm:self-auto font-mono uppercase">
+          <Badge variant="success" dot className="self-start sm:self-auto font-mono">
             Cleared
           </Badge>
         </div>
@@ -184,9 +196,9 @@ export function PortalDuesTab({
       <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
-            <h3 className="text-base font-semibold text-foreground">
+            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
               Academic Year {dues.academicYear} Tuition Schedule
-            </h3>
+            </h2>
             <p className="text-xs text-text-secondary mt-0.5">
               Monthly rate:{" "}
               <strong className="text-foreground font-mono">
@@ -196,10 +208,10 @@ export function PortalDuesTab({
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="neutral" className="font-mono text-xs h-7 px-2.5">
+            <Badge variant="neutral" className="font-mono h-7 px-2.5">
               Scheduled: {formatTaka(dues.totalScheduled)}
             </Badge>
-            <Badge variant="success" className="font-mono text-xs h-7 px-2.5">
+            <Badge variant="success" className="font-mono h-7 px-2.5">
               Paid: {formatTaka(dues.totalPaid)}
             </Badge>
           </div>
@@ -251,7 +263,7 @@ export function PortalDuesTab({
                               ? "info"
                               : "neutral"
                     }
-                    className="text-[10px] font-mono h-5 px-1.5 uppercase"
+                    className="text-[13px] font-mono h-5 px-1.5"
                   >
                     {m.status}
                   </Badge>
@@ -270,7 +282,7 @@ export function PortalDuesTab({
                       {formatTaka(m.paid)}
                     </span>
                   </div>
-                  <div className="flex justify-between pt-1.5 border-t border-border/80">
+                  <div className="flex justify-between pt-1.5 border-t border-border">
                     <span className="font-medium text-foreground">Balance</span>
                     <span
                       className={`font-mono font-semibold tabular-nums ${
@@ -293,9 +305,9 @@ export function PortalDuesTab({
       {dues.nonMonthlyFees.length > 0 && (
         <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35">
-            <h3 className="text-sm sm:text-base font-semibold text-foreground">
+            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
               Annual &amp; Institutional Fees
-            </h3>
+            </h2>
             <p className="text-xs text-text-secondary mt-0.5">
               Session admission, term exam fees, and facility charges.
             </p>
@@ -316,7 +328,7 @@ export function PortalDuesTab({
                   <span className="font-semibold text-foreground block">
                     {displayTitle}
                   </span>
-                  <span className="text-[11.5px] text-text-muted">
+                  <span className="text-[13px] text-text-muted">
                     {formattedType}
                   </span>
                 </div>
@@ -327,7 +339,7 @@ export function PortalDuesTab({
                   <Badge
                     variant={fee.isPaid ? "success" : "warning"}
                     dot
-                    className="text-[10.5px] font-mono uppercase"
+                    className="text-[13px] font-mono"
                   >
                     {fee.isPaid ? "PAID" : "PENDING"}
                   </Badge>
@@ -342,9 +354,9 @@ export function PortalDuesTab({
       {/* Verified Payment Receipts */}
       <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35">
-          <h3 className="text-sm sm:text-base font-semibold text-foreground">
+          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
             Verified Payment Receipts
-          </h3>
+          </h2>
           <p className="text-xs text-text-secondary mt-0.5">
             Official payment transactions recorded on student account.
           </p>
@@ -394,7 +406,7 @@ export function PortalDuesTab({
                         type="button"
                         variant="outline"
                         size="default"
-                        className="h-10 px-3.5 text-xs font-medium gap-1.5"
+                        className="px-3.5 font-medium gap-1.5"
                       >
                         <Printer className="size-3.5 text-primary" />
                         <span>Print Receipt</span>

@@ -255,10 +255,10 @@ const MarkInputCell = React.memo(function MarkInputCell({
                     rounded-md border transition-colors duration-150 text-foreground font-medium
                     outline-none focus-visible:ring-2 focus-visible:ring-primary
                     ${isFocused
-                        ? "bg-background border-primary ring-2 ring-primary/30 shadow-xs z-10 relative"
+                        ?"bg-background border-primary ring-2 ring-primary/30 z-10 relative"
                         : hasError
                             ? "border-destructive bg-destructive/5 text-destructive ring-1 ring-destructive/20"
-                            : "bg-muted/40 border-transparent hover:border-border/80 hover:bg-muted/60"
+                            : "bg-surface-sunken border-transparent hover:border-border hover:bg-surface-hover"
                     }
                     ${hasError ? "error-shake" : ""}
                 `}

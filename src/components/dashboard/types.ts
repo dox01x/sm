@@ -69,6 +69,22 @@ export interface GpaDistributionItem {
   color: string;
 }
 
+export interface PublishedNoticeItem {
+  id: string;
+  title: string;
+  priority: string;
+  createdAt: string;
+  formattedDate: string;
+}
+
+export interface PendingLeaveItem {
+  id: string;
+  teacherName: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+}
+
 export interface DashboardData {
   timestamp: string;
   roleContext: {
@@ -92,6 +108,7 @@ export interface DashboardData {
   students: {
     totalStudents: number;
     activeStudents: number;
+    newInPeriod?: number;
     genderDistribution: {
       male: number;
       female: number;
@@ -113,6 +130,12 @@ export interface DashboardData {
       total: number;
       rate: number;
     };
+    isWeeklyHoliday?: boolean;
+    classAttendanceScope?: "today" | "period";
+    periodAverageRate?: number;
+    classesMarkedToday?: number;
+    totalActiveClasses?: number;
+    unmarkedClasses?: string[];
     classAttendance: {
       className: string;
       rate: number;
@@ -145,6 +168,13 @@ export interface DashboardData {
     todayCollection: number | { total: number; cash: number; online: number };
     todayCollectionBreakdown?: { total: number; cash: number; online: number };
     totalOutstandingDue: number;
+    totalExpected?: number;
+    totalCollectedForSession?: number;
+    collectionRatePct?: number | null;
+    otherIncome?: number;
+    totalExpenses?: number;
+    totalPayroll?: number;
+    netCashflow?: number;
     dueByClass: {
       className: string;
       due: number;
@@ -177,8 +207,15 @@ export interface DashboardData {
     totalExams: number;
     upcomingExams: UpcomingExamItem[];
     totalResultsPublished: number;
+    aPlusCount?: number;
+    passRate?: number | null;
     gpaDistribution: GpaDistributionItem[];
     configuredSubjectsCount: number;
+  };
+  operations?: {
+    pendingLeaveCount: number;
+    pendingLeaves: PendingLeaveItem[];
+    publishedNotices: PublishedNoticeItem[];
   };
   activity: ActivityItem[];
   alerts: DashboardAlert[];

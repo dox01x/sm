@@ -20,18 +20,20 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WidgetErrorBoundary } from "@/components/feedback/widget-error-boundary";
 import { filterDisplayClasses } from "@/lib/class-normalization";
 import { formatDhakaDate } from "@/lib/date-utils";
 import { isNavItemVisible, isValidRole } from "@/lib/rbac";
 import type { DateRangePreset } from "@/lib/dashboard/dashboard-service";
+import { SURFACE_ALERT_DANGER } from "@/components/ui/surface";
+import { DASH_CARD } from "./dashboard-chrome";
 import { DashboardHeader } from "./dashboard-header";
-import { KpiGrid } from "./kpi-grid";
 import { QuickActionsWidget } from "./quick-actions-widget";
-import { HeroAnalyticsBento } from "./hero-analytics-bento";
-import { StudentWidgets } from "./student-widgets";
-import { AcademicWidgets } from "./academic-widgets";
+import { AttentionStrip } from "./attention-strip";
+import { KpiGrid } from "./kpi-grid";
+import { FinancePulseCard } from "./finance-pulse-card";
+import { ClassOverviewTable } from "./class-overview-table";
+import { RecentReceiptsCard } from "./recent-receipts-card";
 import { DrilldownModal } from "./drilldown-modal";
 import type {
   DashboardClassOption,
@@ -39,34 +41,29 @@ import type {
   TransactionItem,
 } from "./types";
 
-const FinanceWidgets = dynamic(
-  () => import("./finance-widgets").then((mod) => mod.FinanceWidgets),
+const PerformanceTimelineCard = dynamic(
+  () =>
+    import("./performance-timeline-card").then(
+      (mod) => mod.PerformanceTimelineCard
+    ),
   {
     ssr: false,
-    loading: () => (
-      <div className="space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Skeleton className="lg:col-span-8 h-80 rounded-xl" />
-          <Skeleton className="lg:col-span-4 h-80 rounded-xl" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <Skeleton className="h-44 rounded-xl" />
-          <Skeleton className="h-44 rounded-xl" />
-          <Skeleton className="h-44 rounded-xl" />
-        </div>
-      </div>
-    ),
+    loading: () => <Skeleton className="h-[390px] w-full rounded-2xl" />,
   }
 );
 
-const AttendanceWidgets = dynamic(
-  () => import("./attendance-widgets").then((mod) => mod.AttendanceWidgets),
+const InstitutionalPulseRow = dynamic(
+  () =>
+    import("./institutional-pulse-row").then(
+      (mod) => mod.InstitutionalPulseRow
+    ),
   {
     ssr: false,
     loading: () => (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Skeleton className="lg:col-span-6 h-80 rounded-xl" />
-        <Skeleton className="lg:col-span-6 h-80 rounded-xl" />
+        <Skeleton className="lg:col-span-4 h-72 rounded-2xl" />
+        <Skeleton className="lg:col-span-4 h-72 rounded-2xl" />
+        <Skeleton className="lg:col-span-4 h-72 rounded-2xl" />
       </div>
     ),
   }
@@ -118,19 +115,20 @@ export function DashboardView({ initialData, role, userName }: Props) {
     initialData?.timestamp ? new Date(initialData.timestamp) : new Date(0)
   );
   const [selectedTx, setSelectedTx] = useState<TransactionItem | null>(null);
-  const [domainTab, setDomainTab] = useState("overview");
   const [checklistDismissed, setChecklistDismissed] = useState(true);
   const [checklistOpen, setChecklistOpen] = useState(true);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try {
-      const dismissed = window.localStorage.getItem("dashboard_onboarding_dismissed") === "true";
+      const dismissed =
+        window.localStorage.getItem("dashboard_onboarding_dismissed") === "true";
       setChecklistDismissed(dismissed);
     } catch {
       setChecklistDismissed(false);
     }
   }, []);
+
   const activeClassIdRef = useRef<string | undefined>(activeClassId);
   activeClassIdRef.current = activeClassId;
 
@@ -210,7 +208,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
         const message =
           err instanceof Error ? err.message : "An unexpected error occurred";
         setError(message);
-        toast.error("Dashboard update failed. Click retry to reload.");
+        toast.error("Dashboard update failed. Click refresh to try again.");
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -313,11 +311,11 @@ export function DashboardView({ initialData, role, userName }: Props) {
   if (loading && !data) {
     return (
       <div className="space-y-6">
-        <div className="h-14 w-80 bg-surface-sunken rounded-xl animate-pulse" />
-        <Skeleton className="h-28 rounded-xl" />
+        <div className="h-14 w-80 bg-skeleton rounded-2xl animate-pulse" />
+        <Skeleton className="h-32 rounded-2xl" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Skeleton className="lg:col-span-8 h-80 rounded-xl" />
-          <Skeleton className="lg:col-span-4 h-80 rounded-xl" />
+          <Skeleton className="lg:col-span-8 h-96 rounded-2xl" />
+          <Skeleton className="lg:col-span-4 h-96 rounded-2xl" />
         </div>
       </div>
     );
@@ -325,13 +323,13 @@ export function DashboardView({ initialData, role, userName }: Props) {
 
   if (error && !data) {
     return (
-      <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-8 text-center">
+      <div className={`${SURFACE_ALERT_DANGER} p-8 text-center`}>
         <div className="size-11 rounded-xl bg-card text-[var(--danger-text)] flex items-center justify-center mx-auto mb-3 border border-[var(--danger-border)]">
           <AlertCircle className="size-5" strokeWidth={1.75} />
         </div>
-        <h3 className="text-base font-semibold text-foreground mb-1">
-          Failed to Load Dashboard
-        </h3>
+        <h2 className="text-base font-semibold text-foreground mb-1">
+          Failed to load dashboard
+        </h2>
         <p className="text-sm text-text-secondary mb-4">{error}</p>
         <Button
           size="default"
@@ -359,40 +357,37 @@ export function DashboardView({ initialData, role, userName }: Props) {
   const recentTxs = data?.finance?.recentTransactions?.slice(0, 6) ?? [];
   const headerClasses =
     availableClasses.length > 0 ? availableClasses : data?.classes || [];
-  const attendanceSpark = data?.attendance?.attendanceTrend
-    ?.slice(-10)
-    .map((d) => d.rate);
 
   const isAdminUser = role === "super_admin" || role === "admin";
   const setupMilestones = data
     ? [
         {
           id: "school",
-          label: "Configure School Profile",
+          label: "Configure school profile",
           done: Boolean(data.school?.name?.trim()),
           href: "/settings",
         },
         {
           id: "classes",
-          label: "Set Up Classes & Sections",
+          label: "Set up classes & sections",
           done: (data.classes?.length ?? 0) > 0,
           href: "/classes",
         },
         {
           id: "staff",
-          label: "Add Teachers & Staff",
+          label: "Add teachers & staff",
           done: (data.staff?.totalEmployees ?? 0) > 0,
           href: "/teachers",
         },
         {
           id: "students",
-          label: "Enroll First Students",
+          label: "Enroll first students",
           done: (data.students?.totalStudents ?? 0) > 0,
           href: "/students?action=new",
         },
         {
           id: "exams",
-          label: "Create Exam & Schedule",
+          label: "Create exam & schedule",
           done: (data.academic?.totalExams ?? 0) > 0,
           href: "/exams",
         },
@@ -406,8 +401,8 @@ export function DashboardView({ initialData, role, userName }: Props) {
     completedMilestones < setupMilestones.length;
 
   return (
-    <div className="space-y-5">
-      {/* 1. Executive Header & Quick Timeframe Controls */}
+    <div className="space-y-6">
+      {/* 1. Institutional Masthead & Filter Controls */}
       <DashboardHeader
         role={role}
         userName={userName}
@@ -427,12 +422,12 @@ export function DashboardView({ initialData, role, userName }: Props) {
       {isEmpty && (
         <EmptyState
           icons={[Building2]}
-          title="No Classes Configured"
-          description="Set up your academic classes and sections to begin admitting students and tracking attendance."
+          title="No classes configured"
+          description="Set up academic classes and sections to begin admitting students and tracking attendance."
           action={
             canManageClasses
               ? {
-                  label: "Create First Class",
+                  label: "Create first class",
                   href: "/classes",
                   icon: ArrowRight,
                   variant: "default",
@@ -442,47 +437,53 @@ export function DashboardView({ initialData, role, userName }: Props) {
         />
       )}
 
-      {/* Collapsible Institution Setup Checklist (Admin Onboarding) */}
+      {/* Collapsible Setup Checklist (only when institution setup is incomplete) */}
       {showOnboardingChecklist && (
         <section
-          aria-label="Institution Setup Checklist"
-          className="rounded-xl border border-primary/25 bg-card shadow-[var(--shadow-card)] overflow-hidden"
+          aria-label="Institution setup checklist"
+          className={`${DASH_CARD} overflow-hidden`}
         >
-          <div className="px-4 sm:px-5 py-3 bg-[var(--primary-tint)]/60 border-b border-border flex items-center justify-between gap-3">
+          <div className="px-5 py-3 border-b border-border flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setChecklistOpen((v) => !v)}
               className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
             >
-              <ClipboardCheck className="size-4 text-primary shrink-0" strokeWidth={2} />
-              <span className="text-sm font-semibold text-foreground truncate">
-                Institution Setup Checklist
+              <ClipboardCheck
+                className="size-4 text-primary shrink-0"
+                strokeWidth={1.75}
+              />
+              <span className="text-[14.5px] font-semibold text-foreground truncate">
+                Institution setup checklist
               </span>
-              <Badge variant="outline" className="font-mono text-[11px] bg-card">
-                {completedMilestones}/{setupMilestones.length} Complete
+              <Badge variant="outline" className="text-[13px] tabular-nums">
+                {completedMilestones}/{setupMilestones.length} complete
               </Badge>
               {checklistOpen ? (
-                <ChevronUp className="size-4 text-muted-foreground shrink-0" />
+                <ChevronUp className="size-4 text-text-muted shrink-0" />
               ) : (
-                <ChevronDown className="size-4 text-muted-foreground shrink-0" />
+                <ChevronDown className="size-4 text-text-muted shrink-0" />
               )}
             </button>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+              className="size-8 text-text-muted hover:text-foreground shrink-0"
               aria-label="Dismiss setup checklist"
               onClick={() => {
                 setChecklistDismissed(true);
                 try {
-                  window.localStorage.setItem("dashboard_onboarding_dismissed", "true");
+                  window.localStorage.setItem(
+                    "dashboard_onboarding_dismissed",
+                    "true"
+                  );
                 } catch {
                   // ignore storage errors
                 }
               }}
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </Button>
           </div>
           {checklistOpen && (
@@ -491,21 +492,20 @@ export function DashboardView({ initialData, role, userName }: Props) {
                 <Link
                   key={item.id}
                   href={item.href}
-                  className={`rounded-lg border px-3 py-2.5 text-xs flex items-center justify-between gap-2 transition-colors ${
+                  className={`rounded-lg border px-3 py-2.5 min-h-11 text-[13px] flex items-center justify-between gap-2 transition-colors ${
                     item.done
                       ? "border-[var(--success-border)] bg-[var(--success-bg)]/50 text-[var(--success-text)]"
-                      : "border-border bg-background hover:bg-surface-hover text-foreground"
+                      : "border-border-strong bg-card hover:border-[var(--link)] hover:text-[var(--link)] text-foreground"
                   }`}
                 >
                   <span className="flex items-center gap-2 font-medium truncate">
                     {item.done ? (
-                      <CheckCircle2 className="size-3.5 shrink-0" />
+                      <CheckCircle2 className="size-4 shrink-0" />
                     ) : (
-                      <span className="size-3.5 rounded-full border border-muted-foreground/50 shrink-0" />
+                      <span className="size-4 rounded-full border border-border-strong shrink-0" />
                     )}
                     <span className="truncate">{item.label}</span>
                   </span>
-                  {!item.done && <ArrowRight className="size-3 shrink-0 text-primary" />}
                 </Link>
               ))}
             </div>
@@ -513,249 +513,118 @@ export function DashboardView({ initialData, role, userName }: Props) {
         </section>
       )}
 
-      {/* 2. Unified Hairline KPI Strip + Slim Action Bar */}
+      {/* 2. Live Operational Alerts (shown only when real items need attention) */}
+      {!isEmpty && data && data.alerts.length > 0 && (
+        <AttentionStrip alerts={data.alerts} />
+      )}
+
+      {/* 3. Unified Hairline KPI Strip + Role Quick Actions */}
       {!isEmpty && data && (
         <div className="space-y-3">
-          <KpiGrid
-            role={role}
-            studentsCount={data.students.totalStudents}
-            activeStudentsCount={data.students.activeStudents}
-            staffCount={data.staff.totalEmployees}
-            staffMetrics={data.staff}
-            attendanceToday={data.attendance.today}
-            attendanceSparkline={attendanceSpark}
-            financeMetrics={data.finance}
-            academicMetrics={data.academic}
-          />
+          <KpiGrid role={role} data={data} />
           <QuickActionsWidget role={role} />
         </div>
       )}
 
-      {/* 3. Hero Split Bento (Above-the-Fold Analytics + Alerts/Receipts Rail) */}
+      {/* 4. Primary Operational Split */}
       {!isEmpty && data && (
-        <WidgetErrorBoundary
-          title="Unable to render Executive Overview"
-          resetKeys={[activeRange, activeClassId]}
-        >
-          <HeroAnalyticsBento
-            canViewFinance={canViewFinance}
-            collectionTrend={data.finance?.collectionTrend ?? []}
-            attendanceTrend={data.attendance.attendanceTrend}
-            alerts={data.alerts ?? []}
-            recentTransactions={recentTxs}
-            onSelectTransaction={setSelectedTx}
-            onDateClick={(d) => {
-              toast.info(`Collections on ${formatDhakaDate(d)}`);
-            }}
-          />
-        </WidgetErrorBoundary>
-      )}
-
-      {/* 4. Modular Domain Workspace (replaces 16-card endless scroll wall) */}
-      {!isEmpty && data && (
-        <Tabs value={domainTab} onValueChange={setDomainTab} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList indicatorVariant="pill">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              {canViewFinance && <TabsTrigger value="finance">Finance</TabsTrigger>}
-              <TabsTrigger value="attendance">Attendance</TabsTrigger>
-            </TabsList>
-          </div>
-
-          <TabsContent value="overview" className="space-y-5">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-5">
-                <StudentWidgets
-                  role={role}
-                  totalStudents={data.students.totalStudents}
-                  classDistribution={data.students.classDistribution}
-                  genderDistribution={data.students.genderDistribution}
-                />
-              </div>
-              <div className="lg:col-span-7">
-                <AcademicWidgets
-                  role={role}
-                  totalExams={data.academic.totalExams}
-                  upcomingExams={data.academic.upcomingExams}
-                  totalResultsPublished={data.academic.totalResultsPublished}
-                  gpaDistribution={data.academic.gpaDistribution}
-                  configuredSubjectsCount={data.academic.configuredSubjectsCount}
-                  activity={data.activity}
-                />
-              </div>
-            </div>
-
-            {canViewFinance && data.finance && (
-              <section
-                aria-label="Recent Collection Records"
-                className="bg-card text-card-foreground rounded-xl border border-border overflow-hidden shadow-[var(--shadow-card)]"
-              >
-                <div className="min-h-[52px] px-5 sm:px-6 py-3 flex items-center justify-between gap-2 border-b border-border bg-surface-sunken/40">
-                  <h3 className="text-[15px] font-semibold text-card-foreground">
-                    Recent Collection Records
-                  </h3>
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="xs"
-                    className="h-8 px-2.5 text-[12.5px]"
-                  >
-                    <Link href="/finance/payments" className="gap-1.5">
-                      Full Ledger{" "}
-                      <ArrowRight className="size-3.5" strokeWidth={1.75} />
-                    </Link>
-                  </Button>
-                </div>
-
-                {recentTxs.length === 0 ? (
-                  <div className="py-10 px-5 text-center text-sm text-text-muted">
-                    No collection transactions recorded in this period.
-                  </div>
-                ) : (
-                  <>
-                    <div className="sm:hidden divide-y divide-border">
-                      {recentTxs.map((tx) => (
-                        <button
-                          key={tx.id}
-                          type="button"
-                          onClick={() => setSelectedTx(tx)}
-                          className="group w-full text-left px-5 py-3.5 min-h-[60px] flex items-center justify-between gap-3 hover:bg-surface-hover transition-colors cursor-pointer"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[14px] font-medium text-card-foreground truncate">
-                              {tx.studentName}
-                            </p>
-                            <p className="text-[12px] text-text-muted truncate mt-0.5 tabular-nums">
-                              {tx.className}
-                              {tx.roll ? ` (${tx.roll})` : ""} · #{tx.receiptNumber}
-                            </p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className="text-[13.5px] font-semibold font-mono text-foreground tabular-nums">
-                              BDT {tx.amount.toLocaleString()}
-                            </p>
-                            <Badge variant="outline" className="text-[10.5px] mt-1 h-5 px-1.5">
-                              {tx.method}
-                            </Badge>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="hidden sm:block overflow-x-auto thin-scrollbar">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="bg-surface-sunken/70 border-b border-border h-10">
-                            <th className="px-6 text-[11.5px] uppercase tracking-[0.045em] font-medium text-text-muted">
-                              Student
-                            </th>
-                            <th className="px-4 text-[11.5px] uppercase tracking-[0.045em] font-medium text-text-muted">
-                              Class
-                            </th>
-                            <th className="px-4 text-[11.5px] uppercase tracking-[0.045em] font-medium text-text-muted">
-                              Receipt
-                            </th>
-                            <th className="px-4 text-[11.5px] uppercase tracking-[0.045em] font-medium text-text-muted">
-                              Mode
-                            </th>
-                            <th className="px-6 text-[11.5px] uppercase tracking-[0.045em] font-medium text-text-muted text-right">
-                              Amount
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {recentTxs.map((tx) => (
-                            <tr
-                              key={tx.id}
-                              className="group h-11.5 hover:bg-surface-hover transition-colors"
-                            >
-                              <td className="px-6 text-[13.5px] font-medium text-card-foreground whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedTx(tx)}
-                                  className="text-left font-medium text-card-foreground hover:text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
-                                >
-                                  {tx.studentName}
-                                </button>
-                              </td>
-                              <td className="px-4 text-[13px] text-text-secondary whitespace-nowrap">
-                                {tx.className}
-                                {tx.roll ? ` (${tx.roll})` : ""}
-                              </td>
-                              <td className="px-4 text-[13px] font-mono text-text-muted tabular-nums whitespace-nowrap">
-                                {tx.receiptNumber}
-                              </td>
-                              <td className="px-4 whitespace-nowrap">
-                                <Badge variant="outline" className="text-[11px]">
-                                  {tx.method}
-                                </Badge>
-                              </td>
-                              <td className="px-6 text-[13.5px] font-semibold font-mono text-foreground text-right tabular-nums whitespace-nowrap">
-                                BDT {tx.amount.toLocaleString()}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
-          </TabsContent>
-
-          {canViewFinance && data.finance && (
-            <TabsContent value="finance">
-              <WidgetErrorBoundary
-                title="Unable to render Financial Analytics"
-                resetKeys={[activeRange, activeClassId]}
-              >
-                <FinanceWidgets
-                  totalCollection={data.finance.totalCollection}
-                  cashCollection={data.finance.cashCollection}
-                  onlineCollection={data.finance.onlineCollection}
-                  todayCollection={data.finance.todayCollection}
-                  todayCollectionBreakdown={data.finance.todayCollectionBreakdown}
-                  totalOutstandingDue={data.finance.totalOutstandingDue}
-                  dueByClass={data.finance.dueByClass}
-                  onlineGateways={data.finance.onlineGateways}
-                  collectionTrend={data.finance.collectionTrend}
-                  methodDistribution={data.finance.methodDistribution}
-                  onDateClick={(d) => {
-                    toast.info(`Collections on ${formatDhakaDate(d)}`);
-                  }}
-                />
-              </WidgetErrorBoundary>
-            </TabsContent>
-          )}
-
-          <TabsContent value="attendance">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+          <div
+            className={
+              canViewFinance && data.finance
+                ? "xl:col-span-8 flex"
+                : "xl:col-span-7 flex"
+            }
+          >
             <WidgetErrorBoundary
-              title="Unable to render Attendance Analytics"
+              title="Unable to render performance timeline"
               resetKeys={[activeRange, activeClassId]}
             >
-              <AttendanceWidgets
-                role={role}
-                today={data.attendance.today}
-                classAttendance={data.attendance.classAttendance}
-                lowAttendanceClasses={data.attendance.lowAttendanceClasses}
+              <PerformanceTimelineCard
+                className="w-full"
+                canViewFinance={canViewFinance}
+                collectionTrend={data.finance?.collectionTrend ?? []}
                 attendanceTrend={data.attendance.attendanceTrend}
-                onClassClick={(className) => {
-                  const found = headerClasses.find((c) => c.name === className);
-                  if (found) {
-                    if (activeClassId === found.id) {
-                      handleClassChange(undefined);
-                      toast.info("Cleared class filter");
-                    } else {
-                      handleClassChange(found.id);
-                      toast.info(`Filtered by ${found.name}`);
-                    }
-                  }
+                cashCollection={data.finance?.cashCollection ?? 0}
+                onlineCollection={data.finance?.onlineCollection ?? 0}
+                periodAverageRate={data.attendance.periodAverageRate ?? 0}
+                onDateClick={(d) => {
+                  toast.info(`Collections on ${formatDhakaDate(d)}`);
                 }}
               />
             </WidgetErrorBoundary>
-          </TabsContent>
-        </Tabs>
+          </div>
+
+          <div
+            className={
+              canViewFinance && data.finance
+                ? "xl:col-span-4 flex"
+                : "xl:col-span-5 flex"
+            }
+          >
+            {canViewFinance && data.finance ? (
+              <FinancePulseCard
+                finance={data.finance}
+                isClassFiltered={Boolean(activeClassId)}
+              />
+            ) : (
+              <ClassOverviewTable
+                className="w-full"
+                role={role}
+                canViewFinance={false}
+                selectedClassId={activeClassId}
+                students={data.students}
+                attendance={data.attendance}
+                onSelectClass={handleClassChange}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 5. Class Register & Recent Receipts (for finance-authorized roles) */}
+      {!isEmpty && data && canViewFinance && data.finance && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+          <div className="xl:col-span-6 flex">
+            <ClassOverviewTable
+              className="w-full"
+              role={role}
+              canViewFinance={canViewFinance}
+              selectedClassId={activeClassId}
+              students={data.students}
+              attendance={data.attendance}
+              finance={data.finance}
+              onSelectClass={handleClassChange}
+            />
+          </div>
+          <div className="xl:col-span-6 flex">
+            <RecentReceiptsCard
+              className="w-full"
+              transactions={recentTxs}
+              onSelectTransaction={setSelectedTx}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* 6. Academic Results, Upcoming Exams & Campus Notices/Activity */}
+      {!isEmpty && data && (
+        <WidgetErrorBoundary
+          title="Unable to render academic and notice summary"
+          resetKeys={[activeRange, activeClassId]}
+        >
+          <InstitutionalPulseRow
+            role={role}
+            totalExams={data.academic.totalExams}
+            upcomingExams={data.academic.upcomingExams}
+            totalResultsPublished={data.academic.totalResultsPublished}
+            passRate={data.academic.passRate}
+            gpaDistribution={data.academic.gpaDistribution}
+            configuredSubjectsCount={data.academic.configuredSubjectsCount}
+            publishedNotices={data.operations?.publishedNotices ?? []}
+            activity={data.activity}
+          />
+        </WidgetErrorBoundary>
       )}
 
       <DrilldownModal

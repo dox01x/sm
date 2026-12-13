@@ -152,7 +152,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
           "relative flex items-center max-w-full min-w-0",
           variant === "underline"
             ? "w-full"
-            : "inline-flex rounded-lg bg-surface-sunken p-1 border border-border/70",
+            : "inline-flex rounded-lg border border-border-strong bg-background p-1",
           className
         )}
         {...props}
@@ -211,8 +211,10 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                   className={cn(
                     "group relative flex shrink-0 whitespace-nowrap items-center gap-1.5 h-full px-2.5 text-[13px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
                     isActive
-                      ? "text-foreground font-semibold"
-                      : "text-text-secondary hover:text-foreground",
+                      ? variant === "pill"
+                        ? "text-primary-foreground font-semibold"
+                        : "text-foreground font-semibold"
+                      : "text-text-secondary hover:text-[var(--link)]",
                     tab.disabled &&
                       "opacity-40 cursor-not-allowed hover:text-text-muted"
                   )}
@@ -228,7 +230,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                   {variant === "underline" && isHovered && !tab.disabled && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-surface-hover pointer-events-none"
+                      className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-[var(--primary-pale)] dark:bg-[var(--accent)] pointer-events-none"
                     />
                   )}
 
@@ -236,7 +238,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                     (variant === "pill" ? (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-md bg-card border border-border/80 shadow-xs pointer-events-none"
+                        className="absolute inset-0 rounded-md bg-primary shadow-xs pointer-events-none"
                       />
                     ) : (
                       <span
@@ -250,8 +252,10 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                       className={cn(
                         "relative z-10 shrink-0 size-4 flex items-center justify-center transition-colors",
                         isActive
-                          ? "text-primary"
-                          : "text-text-muted group-hover:text-foreground"
+                          ? variant === "pill"
+                            ? "text-primary-foreground"
+                            : "text-primary"
+                          : "text-text-muted group-hover:text-[var(--link)]"
                       )}
                     >
                       {tab.icon}
@@ -261,10 +265,12 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
                   {tab.badge !== undefined && (
                     <span
                       className={cn(
-                        "relative z-10 ml-0.5 text-[11px] px-1.5 py-0.5 rounded-md font-medium leading-none tabular-nums border",
+                        "relative z-10 ml-0.5 text-[13px] px-1.5 py-0.5 rounded-md font-medium leading-none tabular-nums",
                         isActive
-                          ? "bg-[var(--primary-tint)] text-[var(--accent-foreground)] border-primary/20"
-                          : "bg-surface-sunken text-text-secondary border-border"
+                          ? variant === "pill"
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : "bg-[var(--primary-tint)] text-[var(--accent-foreground)]"
+                          : "bg-surface-sunken text-text-secondary"
                       )}
                     >
                       {tab.badge}

@@ -701,7 +701,7 @@ export default function RoutinePage() {
     const activeSubjects = viewMode === "teacher" ? dialogSubjects : subjects;
 
     return (
-        <div className="space-y-5 min-w-0">
+        <div className="space-y-6 min-w-0">
             {/* Header */}
             <PageHeader
                 icon={CalendarCheck}
@@ -803,17 +803,17 @@ export default function RoutinePage() {
                         <Select value={selectedClass} onValueChange={setSelectedClass}><SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Select Class" /></SelectTrigger><SelectContent>{classes.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}</SelectContent></Select>
                         <Select value={selectedSection} onValueChange={setSelectedSection}><SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Select Section" /></SelectTrigger><SelectContent>{sections.map((s) => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent></Select>
                         {selectedClass && selectedSection && (
-                            <div className="flex items-center gap-1.5 flex-wrap border border-border rounded-lg px-2 py-1 bg-card">
+                            <div className="flex items-center gap-1.5 flex-wrap border border-border rounded-xl px-2 py-1 bg-card">
                                 <span className="text-xs text-muted-foreground font-medium">Copy Day:</span>
                                 <Select value={copyFromDay} onValueChange={setCopyFromDay}>
-                                    <SelectTrigger className="h-7 w-[105px] text-xs"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-7 w-[105px]"><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         {workingDays.map((d, idx) => (<SelectItem key={idx} value={String(idx)}>{d}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
                                 <span className="text-xs text-muted-foreground">to</span>
                                 <Select value={copyToDay} onValueChange={setCopyToDay}>
-                                    <SelectTrigger className="h-7 w-[105px] text-xs"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-7 w-[105px]"><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         {workingDays.map((d, idx) => (<SelectItem key={idx} value={String(idx)}>{d}</SelectItem>))}
                                     </SelectContent>
@@ -834,7 +834,7 @@ export default function RoutinePage() {
                 ) : (
                     <Select value={selectedTeacher} onValueChange={setSelectedTeacher}><SelectTrigger className="w-full sm:w-[220px]"><SelectValue placeholder="Select Teacher" /></SelectTrigger><SelectContent>{teachers.map((t) => (<SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>))}</SelectContent></Select>
                 )}
-                {teachers.length === 0 && (<div className="flex items-center gap-1.5 text-amber-600 text-sm"><WarningCircle size={16} strokeWidth={1.5} /><span>Add teachers first</span></div>)}
+                {teachers.length === 0 && (<div className="flex items-center gap-1.5 text-[var(--warning-text)] text-sm"><WarningCircle size={16} strokeWidth={1.5} /><span>Add teachers first</span></div>)}
             </div>
 
             {/* Print Header with School Info */}
@@ -876,13 +876,13 @@ export default function RoutinePage() {
                                     onClick={() => setSelectedMobileDay(dayIdx)}
                                     className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                                         active
-                                            ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                                            ?"bg-primary text-primary-foreground border-primary"
                                             : "bg-card text-text-secondary border-border hover:text-foreground"
                                     }`}
                                 >
                                     <span>{dayName.slice(0, 3)}</span>
                                     {dayCount > 0 && (
-                                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono tabular-nums ${active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                                        <span className={`rounded-full px-1.5 py-0.5 text-[13px] font-mono tabular-nums ${active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-surface-sunken text-muted-foreground"}`}>
                                             {dayCount}
                                         </span>
                                     )}
@@ -912,7 +912,7 @@ export default function RoutinePage() {
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-2">
-                                                <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                                                <Badge variant="secondary" className="font-mono text-[13px] tabular-nums">
                                                     Period {slot.period}
                                                 </Badge>
                                                 <span className="text-xs font-mono text-text-muted tabular-nums">
@@ -948,7 +948,7 @@ export default function RoutinePage() {
                                                     return (
                                                         <div
                                                             key={entry.id}
-                                                            className="flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-background px-3 py-2.5"
+                                                            className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5"
                                                         >
                                                             <button
                                                                 type="button"
@@ -1013,7 +1013,7 @@ export default function RoutinePage() {
                         <tbody>
                             {workingDays.map((dayName, dayIndex) => (
                                 <tr key={dayIndex}>
-                                    <td className="day-cell"><span className="font-semibold text-xs uppercase tracking-wide">{dayName}</span></td>
+                                    <td className="day-cell"><span className="font-semibold text-xs">{dayName}</span></td>
                                     {periodSlots.map((slot) => {
                                         const entries = findRoutinesForSlot(dayIndex, slot);
                                         const anyConflict = entries.some((e) => hasConflict(e));
@@ -1032,8 +1032,8 @@ export default function RoutinePage() {
                                                             const teacher = getTeacher(entry.teacher_id);
                                                             return (
                                                                 <div key={entry.id} className={`multi-entry ${idx > 0 ? "multi-entry-border" : ""}`}>
-                                                                    {conflict && <Warning size={10} strokeWidth={1.5} className="text-red-500 absolute top-0 right-0 no-print" />}
-                                                                    {warning && <Warning size={10} strokeWidth={1.5} className="text-amber-500 absolute top-0 right-0 no-print" />}
+                                                                    {conflict && <Warning size={10} strokeWidth={1.5} className="text-[var(--danger-text)] absolute top-0 right-0 no-print" />}
+                                                                    {warning && <Warning size={10} strokeWidth={1.5} className="text-[var(--warning-text)] absolute top-0 right-0 no-print" />}
                                                                     <button
                                                                         type="button"
                                                                         className="multi-entry-content text-left w-full"
@@ -1089,7 +1089,7 @@ export default function RoutinePage() {
 
                 </>
             ) : (
-                <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed rounded-lg no-print">
+                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-xl bg-card shadow-[var(--shadow-card)] no-print">
                     <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
                     <h3 className="font-semibold text-lg mb-1">{viewMode === "class" ? "Select Class & Section" : "Select a Teacher"}</h3>
                     <p className="text-sm text-muted-foreground max-w-sm">{viewMode === "class" ? "Choose a class and section to view or manage the weekly routine." : "Choose a teacher to view their weekly schedule."}</p>
@@ -1099,7 +1099,7 @@ export default function RoutinePage() {
             {/* Teacher Quick Overview */}
             {viewMode === "class" && !selectedClass && teachers.length > 0 && (
                 <div className="no-print">
-                    <h3 className="text-sm font-semibold mb-3 flex items-center gap-2"><Users size={16} strokeWidth={1.5} className=" text-muted-foreground" /> Teacher Overview</h3>
+                    <h3 className="text-sm font-semibold mb-3 flex items-center gap-2"><Users size={16} strokeWidth={1.5} className="text-muted-foreground" /> Teacher Overview</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                         {teachers.map((t) => {
                             const count = allRoutines.filter((r) => r.teacher_id === t.id).length;
@@ -1109,10 +1109,10 @@ export default function RoutinePage() {
                                     className={`text-left rounded-lg p-3 transition-colors ${conflict ? "bg-[var(--danger-bg)] border border-[var(--danger-border)] hover:opacity-90" : "bg-accent/50 hover:bg-accent"}`}>
                                     <div className="flex items-center justify-between">
                                         <span className="text-sm font-medium truncate">{t.name}</span>
-                                        <Badge variant="secondary" className="text-[10px] ml-2 shrink-0">{count}</Badge>
+                                        <Badge variant="secondary" className="text-[13px] ml-2 shrink-0">{count}</Badge>
                                     </div>
-                                    <div className="text-[11px] text-muted-foreground mt-0.5">{t.designation || t.subject_specialty || "Teacher"}</div>
-                                    {conflict && (<div className="flex items-center gap-1 mt-1"><Warning size={12} strokeWidth={1.5} className="text-[var(--danger-text)]" /><span className="text-[10px] text-[var(--danger-text)] font-medium">Has conflicts</span></div>)}
+                                    <div className="text-[13px] text-muted-foreground mt-0.5">{t.designation || t.subject_specialty || "Teacher"}</div>
+                                    {conflict && (<div className="flex items-center gap-1 mt-1"><Warning size={12} strokeWidth={1.5} className="text-[var(--danger-text)]" /><span className="text-[13px] text-[var(--danger-text)] font-medium">Has conflicts</span></div>)}
                                 </button>
                             );
                         })}

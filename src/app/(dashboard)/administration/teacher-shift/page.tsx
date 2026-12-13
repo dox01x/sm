@@ -522,7 +522,7 @@ export default function TeacherShiftPage() {
                             <Clock className="h-4 w-4" strokeWidth={1.5} />
                             Leave Requests
                             {leaveRequests.filter((l) => l.status === "pending").length > 0 && (
-                                <Badge variant="secondary" className="ml-1.5 h-5 px-1.5 text-[10px] bg-primary/10 text-primary border-0 font-mono">
+                                <Badge variant="secondary" className="ml-1.5 h-6 px-1.5 text-[13px] bg-primary/10 text-primary border-0 font-mono">
                                     {leaveRequests.filter((l) => l.status === "pending").length}
                                 </Badge>
                             )}
@@ -543,11 +543,11 @@ export default function TeacherShiftPage() {
                                     onChange={(e) => setShiftSearch(e.target.value)}
                                     placeholder="Search teacher or notes..."
                                     aria-label="Search duty shifts"
-                                    className="h-9 pl-8 text-xs"
+                                    className="pl-8"
                                 />
                             </div>
                             <Select name="shift_type_filter" value={shiftTypeFilter} onValueChange={setShiftTypeFilter}>
-                                <SelectTrigger id="shift-type-filter" aria-label="Filter shifts by duty type" className="h-9 w-[140px] text-xs">
+                                <SelectTrigger id="shift-type-filter" aria-label="Filter shifts by duty type" className="w-[140px]">
                                     <SelectValue placeholder="All Types" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -564,14 +564,14 @@ export default function TeacherShiftPage() {
                                 value={shiftDateFilter}
                                 onChange={(e) => setShiftDateFilter(e.target.value)}
                                 aria-label="Filter shifts by date"
-                                className="h-9 w-[150px] text-xs"
+                                className="w-[150px]"
                             />
                             {(shiftSearch || shiftTypeFilter !== "all" || shiftDateFilter) && (
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    className="h-9 text-xs"
+                                    
                                     onClick={() => {
                                         setShiftSearch("");
                                         setShiftTypeFilter("all");
@@ -584,7 +584,7 @@ export default function TeacherShiftPage() {
                         </div>
                         <Button
                             type="button"
-                            className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-200 shrink-0"
+                            className="bg-primary text-primary-foreground hover:bg-primary-hover transition-all duration-200 shrink-0"
                             onClick={() => {
                                 setShiftErrors({});
                                 setShiftForm({ id: "", teacher_id: "", shift_date: "", start_time: "08:00", end_time: "14:00", duty_type: "regular", notes: "" });
@@ -596,12 +596,12 @@ export default function TeacherShiftPage() {
                     </div>
 
                     {filteredShifts.length === 0 ? (
-                        <Card className="border-dashed border-2 border-border bg-transparent shadow-none">
+                        <Card className="border-dashed border-2 border-border bg-transparent">
                             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
                                 <UserCog className="h-12 w-12 text-text-muted mb-4" strokeWidth={1.75} />
-                                <h3 className="font-semibold text-lg text-foreground mb-1">
+                                <h2 className="font-semibold text-lg text-foreground mb-1">
                                     {shifts.length === 0 ? "No Shifts Assigned" : "No Matching Shifts"}
-                                </h3>
+                                </h2>
                                 <p className="text-sm text-muted-foreground max-w-sm">
                                     {shifts.length === 0
                                         ? 'Click "Add Shift" to assign a duty shift to a teacher.'
@@ -615,7 +615,7 @@ export default function TeacherShiftPage() {
                                 <CardTitle className="text-sm flex items-center gap-2 text-foreground">
                                     <UserCog className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                                     Duty Roster
-                                    <Badge variant="secondary" className="text-[10px] px-1.5 bg-muted text-muted-foreground border-0">{filteredShifts.length}</Badge>
+                                    <Badge variant="secondary" className="text-[13px] px-1.5 bg-surface-sunken text-muted-foreground border-0">{filteredShifts.length}</Badge>
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
@@ -676,11 +676,11 @@ export default function TeacherShiftPage() {
                                     onChange={(e) => setLeaveSearch(e.target.value)}
                                     placeholder="Search teacher or reason..."
                                     aria-label="Search leave requests"
-                                    className="h-9 pl-8 text-xs"
+                                    className="pl-8"
                                 />
                             </div>
                             <Select name="leave_status_filter" value={leaveStatusFilter} onValueChange={setLeaveStatusFilter}>
-                                <SelectTrigger id="leave-status-filter" aria-label="Filter leave requests by status" className="h-9 w-[140px] text-xs">
+                                <SelectTrigger id="leave-status-filter" aria-label="Filter leave requests by status" className="w-[140px]">
                                     <SelectValue placeholder="All Statuses" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -697,14 +697,14 @@ export default function TeacherShiftPage() {
                                 value={leaveDateFilter}
                                 onChange={(e) => setLeaveDateFilter(e.target.value)}
                                 aria-label="Filter leaves by date"
-                                className="h-9 w-[150px] text-xs"
+                                className="w-[150px]"
                             />
                             {(leaveSearch || leaveStatusFilter !== "all" || leaveDateFilter) && (
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    className="h-9 text-xs"
+                                    
                                     onClick={() => {
                                         setLeaveSearch("");
                                         setLeaveStatusFilter("all");
@@ -717,7 +717,7 @@ export default function TeacherShiftPage() {
                         </div>
                         <Button
                             type="button"
-                            className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-200 shrink-0"
+                            className="bg-primary text-primary-foreground hover:bg-primary-hover transition-all duration-200 shrink-0"
                             onClick={() => {
                                 setLeaveErrors({});
                                 setLeaveForm({ teacher_id: "", start_date: "", end_date: "", reason: "" });
@@ -730,12 +730,12 @@ export default function TeacherShiftPage() {
                     </div>
 
                     {filteredLeaves.length === 0 ? (
-                        <Card className="border-dashed border-2 border-border bg-transparent shadow-none">
+                        <Card className="border-dashed border-2 border-border bg-transparent">
                             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
                                 <UserCog className="h-12 w-12 text-text-muted mb-4" strokeWidth={1.75} />
-                                <h3 className="font-semibold text-lg text-foreground mb-1">
+                                <h2 className="font-semibold text-lg text-foreground mb-1">
                                     {leaveRequests.length === 0 ? "No Leave Requests" : "No Matching Leave Requests"}
-                                </h3>
+                                </h2>
                                 <p className="text-sm text-muted-foreground max-w-sm">
                                     {leaveRequests.length === 0
                                         ? "No leave requests have been submitted."
@@ -907,7 +907,7 @@ export default function TeacherShiftPage() {
                             <Label htmlFor="shift-notes">Notes</Label>
                             <Textarea id="shift-notes" name="notes" value={shiftForm.notes} onChange={(e) => setShiftForm((p) => ({ ...p, notes: e.target.value }))} placeholder="Optional notes..." rows={2} />
                         </div>
-                        <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-border/50">
+                        <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-border">
                             <Button type="button" variant="outline" onClick={() => setShiftDialogOpen(false)}>
                                 Cancel
                             </Button>
@@ -1016,13 +1016,13 @@ export default function TeacherShiftPage() {
                                         subjectItem
                                     );
                                     return (
-                                        <div key={i} className="flex flex-col gap-2 p-3 rounded-lg bg-muted/50 border-0">
+                                        <div key={i} className="flex flex-col gap-2 p-3 rounded-lg bg-surface-sunken border-0">
                                             <div className="flex justify-between items-center text-xs text-muted-foreground font-medium">
                                                 <span>{c.date} ({c.routine.start_time} - {c.routine.end_time})</span>
-                                                <Badge variant="outline" className="text-[10px] bg-card border border-border text-foreground">{classItem} - {subjectItem}</Badge>
+                                                <Badge variant="outline" className="text-[13px] bg-card border border-border text-foreground">{classItem} - {subjectItem}</Badge>
                                             </div>
                                             <Select name={`proxy_${key}`} value={proxyAssignments[key] || "unassigned"} onValueChange={(v) => setProxyAssignments(p => ({ ...p, [key]: v }))}>
-                                                <SelectTrigger id={`proxy-teacher-${key}`} aria-label={`Select proxy teacher for ${classItem} ${subjectItem} on ${c.date}`} className="h-9 text-xs border border-border bg-card shadow-xs font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
+                                                <SelectTrigger id={`proxy-teacher-${key}`} aria-label={`Select proxy teacher for ${classItem} ${subjectItem} on ${c.date}`} className="border font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="unassigned" disabled>Select Proxy Teacher</SelectItem>
                                                     {rankedSubs.map(({ teacher: t, isFree, subjectMatch, proxyCount }) => (
@@ -1038,7 +1038,7 @@ export default function TeacherShiftPage() {
                             </div>
                         )}
 
-                        <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-border/50">
+                        <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-border">
                             <Button type="button" variant="outline" onClick={() => setLeaveDialogOpen(false)}>
                                 Cancel
                             </Button>

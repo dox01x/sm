@@ -2,186 +2,169 @@
 
 import * as React from "react";
 import { BookOpen, CalendarCheck, FileCheck2 } from "lucide-react";
-import { InstitutionCrest } from "@/components/layout/public-shell";
+import { getDhakaYear } from "@/components/landing/gateway-chrome";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { cn, formatInstitutionName } from "@/lib/utils";
+import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
+import { cn } from "@/lib/utils";
 
 export interface AcademicVectorCanvasProps {
-  variant?: "full" | "compact";
-  audience?: "staff" | "portal";
-  institutionName?: string;
+  audience: "staff" | "portal";
+  eyebrow?: string;
+  heading?: string;
+  description?: string;
+  branding?: Partial<PublicSchoolBranding> | null;
+  institutionName?: string | null;
   institutionLogoUrl?: string | null;
   establishedYear?: string | null;
   motto?: string;
   className?: string;
 }
 
+const STAFF_ITEMS = [
+  {
+    icon: CalendarCheck,
+    title: "Daily registers",
+    text: "Record class attendance and monitor monthly summaries.",
+  },
+  {
+    icon: BookOpen,
+    title: "Examinations and marksheets",
+    text: "Enter subject marks, manage grading, and publish term results.",
+  },
+  {
+    icon: FileCheck2,
+    title: "Finance and official records",
+    text: "Collect tuition fees, run payroll, and issue verified documents.",
+  },
+] as const;
+
+const PORTAL_ITEMS = [
+  {
+    icon: CalendarCheck,
+    title: "Attendance overview",
+    text: "View daily presence, absences, and monthly class attendance.",
+  },
+  {
+    icon: BookOpen,
+    title: "Published report cards",
+    text: "Access term examination marksheets, grades, and admit cards.",
+  },
+  {
+    icon: FileCheck2,
+    title: "Fee receipts and notices",
+    text: "Review paid tuition receipts, upcoming dues, and official circulars.",
+  },
+] as const;
+
+function deriveShortLocation(address: string): string {
+  const parts = address
+    .split(",")
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return parts.slice(-2).join(", ");
+  }
+  return address;
+}
+
 /**
- * Calm institutional identity panel for authentication screens.
- * Uses hairline structure and real institutional details without decorative graphics.
+ * Editorial institutional context column for authentication screens.
+ * Strictly audience-scoped so staff and guardian surfaces remain independent.
  */
 export function AcademicVectorCanvas({
-  variant = "full",
-  audience = "staff",
-  institutionName = INSTITUTION_DEFAULTS.name,
-  institutionLogoUrl,
+  audience,
+  eyebrow,
+  heading,
+  description,
+  branding,
   establishedYear,
   motto,
   className,
 }: AcademicVectorCanvasProps) {
-  const formattedName = formatInstitutionName(
-    institutionName,
-    INSTITUTION_DEFAULTS.name
-  );
-
-  const resolvedMotto =
-    motto?.trim() ||
+  const resolvedEyebrow =
+    eyebrow?.trim() ||
     (audience === "portal"
-      ? "Student attendance, results, and fee records"
-      : "Faculty and administration office portal");
+      ? "Student and guardian access"
+      : "Faculty and administration");
+
+  const resolvedHeading =
+    heading?.trim() ||
+    motto?.trim() ||
+    (audience === "portal" ? "Guardian Portal" : "Staff Sign In");
 
   const resolvedDescription =
-    audience === "portal"
-      ? "Students and registered guardians can review daily attendance, published marksheets, admit cards, fee receipts, and official notices."
-      : "Authorized faculty and office staff manage daily roll call, examination marksheets, fee collection, and campus administration.";
+    description?.trim() ||
+    (audience === "portal"
+      ? "Check daily attendance, published report cards, examination admit cards, class routines, and tuition fee receipts with email verification."
+      : "Sign in with your faculty or office account to manage daily attendance, examination marks, tuition records, and school administration.");
 
-  const formattedEstablishedYear = React.useMemo(() => {
-    const trimmed = establishedYear?.trim();
-    if (!trimmed) return null;
-    const stripped = trimmed.replace(/^est\.?\s*/i, "").trim();
-    return stripped ? `Est. ${stripped}` : null;
-  }, [establishedYear]);
+  const items = audience === "portal" ? PORTAL_ITEMS : STAFF_ITEMS;
 
-  if (variant === "compact") {
-    return (
-      <div
-        className={cn(
-          "relative w-full bg-sidebar text-foreground border-b border-border",
-          className
-        )}
-      >
-        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <InstitutionCrest
-              logoUrl={institutionLogoUrl}
-              institutionName={formattedName}
-              size="sm"
-            />
-            <p
-              data-heading="true"
-              className="text-sm font-semibold tracking-[-0.015em] text-foreground truncate"
-            >
-              {formattedName}
-            </p>
-          </div>
+  const rawEst = branding?.established_year ?? establishedYear;
+  const estYear =
+    rawEst?.trim().replace(/^est\.?\s*/i, "").trim() ||
+    INSTITUTION_DEFAULTS.establishedYear;
+  const academicSession =
+    branding?.current_academic_year?.trim() || getDhakaYear();
+  const eiin = branding?.eiin?.trim() || "";
+  const address = branding?.address?.trim() || INSTITUTION_DEFAULTS.address;
+  const shortLocation = deriveShortLocation(address);
 
-          {formattedEstablishedYear && (
-            <span className="shrink-0 text-xs text-text-muted tabular-nums">
-              {formattedEstablishedYear}
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const facts = [
+    { label: "Established", value: estYear },
+    { label: "Academic session", value: academicSession },
+    eiin
+      ? { label: "EIIN", value: eiin }
+      : { label: "Location", value: shortLocation },
+  ];
 
   return (
-    <aside
-      aria-label="Institutional overview"
-      className={cn(
-        "relative flex h-full min-h-dvh w-full flex-col justify-between bg-sidebar text-foreground border-r border-border px-10 py-10 xl:px-14 xl:py-12",
-        className
-      )}
-    >
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <InstitutionCrest
-            logoUrl={institutionLogoUrl}
-            institutionName={formattedName}
-            size="md"
-          />
-          <div className="min-w-0">
-            <p
-              data-heading="true"
-              className="text-[15px] font-semibold tracking-[-0.015em] text-foreground truncate"
-            >
-              {formattedName}
-            </p>
-            <p className="text-[12.5px] text-text-muted truncate">
-              Basurhat, Companiganj, Noakhali
-            </p>
-          </div>
-        </div>
-
-        {formattedEstablishedYear && (
-          <span className="shrink-0 text-[12.5px] text-text-muted tabular-nums">
-            {formattedEstablishedYear}
-          </span>
-        )}
-      </div>
-
-      <div className="my-auto py-12 max-w-md space-y-6">
-        <div className="space-y-2.5">
-          <h2 className="text-[1.625rem] font-semibold tracking-[-0.025em] leading-[1.2] text-foreground text-balance">
-            {resolvedMotto}
-          </h2>
-          <p className="text-[14.5px] text-text-secondary leading-relaxed">
-            {resolvedDescription}
-          </p>
-        </div>
-
-        <div className="divide-y divide-border border-y border-border">
-          <div className="flex items-start gap-3 py-3.5">
-            <CalendarCheck
-              className="size-4 text-primary shrink-0 mt-0.5"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <div>
-              <p className="text-[13.5px] font-medium text-foreground">
-                Attendance &amp; Daily Registers
-              </p>
-              <p className="text-[12.5px] text-text-muted mt-0.5">
-                Class roll call and monthly attendance summaries
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3 py-3.5">
-            <BookOpen
-              className="size-4 text-primary shrink-0 mt-0.5"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <div>
-              <p className="text-[13.5px] font-medium text-foreground">
-                Examinations &amp; Marksheets
-              </p>
-              <p className="text-[12.5px] text-text-muted mt-0.5">
-                Subject marks tabulation, grading, and published results
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3 py-3.5">
-            <FileCheck2
-              className="size-4 text-primary shrink-0 mt-0.5"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <div>
-              <p className="text-[13.5px] font-medium text-foreground">
-                Verified Institutional Documents
-              </p>
-              <p className="text-[12.5px] text-text-muted mt-0.5">
-                Fee receipts, payslips, admit cards, and certificates
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <p className="text-[12.5px] text-text-muted leading-relaxed">
-        {INSTITUTION_DEFAULTS.address}
+    <div className={cn("bg-transparent text-foreground", className)}>
+      <p className="text-[13.5px] font-semibold text-[var(--gw-link)]">
+        {resolvedEyebrow}
       </p>
-    </aside>
+
+      <h1 className="gw-display mt-3 text-[clamp(2.125rem,3.8vw,3.15rem)] leading-[1.06] text-foreground text-balance">
+        {resolvedHeading}
+      </h1>
+
+      <p className="mt-4 max-w-[46ch] text-[16px] leading-[1.65] text-text-secondary sm:text-[17.5px]">
+        {resolvedDescription}
+      </p>
+
+      <ul className="mt-8 hidden max-w-[46ch] divide-y divide-border border-t border-border lg:block">
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li key={item.title} className="flex items-start gap-3.5 py-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--gw-tint)] text-accent-foreground">
+                <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold leading-snug text-foreground">
+                  {item.title}
+                </p>
+                <p className="mt-0.5 text-[14.5px] leading-[1.55] text-text-secondary">
+                  {item.text}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <dl className="mt-8 hidden flex-wrap gap-x-8 gap-y-3 border-t border-border pt-6 lg:flex">
+        {facts.map((fact) => (
+          <div key={fact.label}>
+            <dt className="text-[13px] font-semibold text-text-muted">
+              {fact.label}
+            </dt>
+            <dd className="mt-1 text-[15.5px] font-semibold text-foreground tabular-nums">
+              {fact.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

@@ -43,7 +43,7 @@ export function PortalPerformanceTab({
       {/* 3-Column Standing Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-12 bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="sm:col-span-5 p-4 sm:p-5 border-b sm:border-b-0 sm:border-r border-border">
-          <span className="text-[11px] font-mono font-medium text-text-muted uppercase tracking-[0.05em]">
+          <span className="text-[13px] font-mono font-medium text-text-muted">
             Academic Standing
           </span>
           <p className="text-lg sm:text-xl font-semibold text-foreground mt-1.5">
@@ -59,7 +59,7 @@ export function PortalPerformanceTab({
         </div>
 
         <div className="sm:col-span-4 p-4 sm:p-5 border-b sm:border-b-0 sm:border-r border-border">
-          <span className="text-[11px] font-mono font-medium text-text-muted uppercase tracking-[0.05em]">
+          <span className="text-[13px] font-mono font-medium text-text-muted">
             Cumulative GPA
           </span>
           <p className="kpi-value text-2xl font-mono text-primary mt-1.5">
@@ -71,7 +71,7 @@ export function PortalPerformanceTab({
         </div>
 
         <div className="sm:col-span-3 p-4 sm:p-5">
-          <span className="text-[11px] font-mono font-medium text-text-muted uppercase tracking-[0.05em]">
+          <span className="text-[13px] font-mono font-medium text-text-muted">
             Attendance
           </span>
           <p className="kpi-value text-2xl font-mono text-[var(--success-text)] mt-1.5">
@@ -88,9 +88,9 @@ export function PortalPerformanceTab({
         <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-foreground">
+              <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
                 GPA Progression Across Examinations
-              </h3>
+              </h2>
               <p className="text-xs text-text-secondary mt-0.5">
                 Track term-over-term grade point average and score percentage.
               </p>
@@ -175,9 +175,9 @@ export function PortalPerformanceTab({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left border-collapse">
+                <table className="w-full text-[13.5px] text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border bg-surface-sunken/60 text-text-secondary font-medium uppercase tracking-[0.04em]">
+                    <tr className="border-b border-border bg-surface-sunken/85 text-text-muted text-[13px] font-medium">
                       <th className="py-2.5 px-3">Examination</th>
                       <th className="py-2.5 px-3 text-center">Term</th>
                       <th className="py-2.5 px-3 text-center">Total Marks</th>
@@ -202,7 +202,7 @@ export function PortalPerformanceTab({
                           {item.percentage.toFixed(1)}%
                         </td>
                         <td className="py-2 px-3 text-center">
-                          <Badge variant="neutral" className="font-mono text-[10.5px]">
+                          <Badge variant="neutral" className="font-mono text-[13px]">
                             {item.grade}
                           </Badge>
                         </td>
@@ -223,9 +223,9 @@ export function PortalPerformanceTab({
       {subjectPerformance.length > 0 ? (
         <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] p-4 sm:p-6 space-y-4">
           <div>
-            <h3 className="text-base font-semibold text-foreground">
+            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
               Subject Strengths &amp; Focus Areas
-            </h3>
+            </h2>
             <p className="text-xs text-text-secondary mt-0.5">
               Evaluation based on marks obtained in published term examinations.
             </p>
@@ -247,7 +247,7 @@ export function PortalPerformanceTab({
                             ? "destructive"
                             : "neutral"
                       }
-                      className="text-[10px] font-mono uppercase h-5 px-1.5"
+                      className="text-[13px] font-mono h-5 px-1.5"
                     >
                       {subj.status === "strength"
                         ? "Strength"
