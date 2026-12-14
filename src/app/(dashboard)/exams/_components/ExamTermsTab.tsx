@@ -597,53 +597,55 @@ export function ExamTermsTab({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0 flex-wrap">
+        <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto pt-2.5 sm:pt-0 border-t sm:border-t-0 border-border shrink-0">
           {onOpenTabWithExam && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onOpenTabWithExam(exam.id, "subjectConfig")}
-              className="h-9 rounded-lg border-border-strong bg-card gap-1.5 text-[13px]"
+              className="flex-1 sm:flex-none h-9 min-h-0 rounded-lg border-border-strong bg-card gap-1.5 text-[13px]"
             >
               <SlidersHorizontal className="size-3.5" strokeWidth={1.75} />
               <span>Subjects</span>
             </Button>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-9 px-2.5 gap-1.5 text-text-secondary hover:text-foreground"
-            onClick={() => openClone(exam)}
-            title="Duplicate this exam configuration"
-            aria-label={`Duplicate ${exam.name}`}
-          >
-            <Copy className="size-3.5" strokeWidth={1.75} />
-            <span className="hidden md:inline">Duplicate</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-9 text-text-secondary hover:text-foreground"
-            onClick={() => openEdit(exam)}
-            title="Edit exam"
-            aria-label={`Edit ${exam.name}`}
-          >
-            <Pencil className="size-3.5" strokeWidth={1.75} />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => void initiateDelete(exam)}
-            title="Delete exam"
-            aria-label={`Delete ${exam.name}`}
-          >
-            <Trash2 className="size-3.5" strokeWidth={1.75} />
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 min-h-0 px-2.5 gap-1.5 text-text-secondary hover:text-foreground"
+              onClick={() => openClone(exam)}
+              title="Duplicate this exam configuration"
+              aria-label={`Duplicate ${exam.name}`}
+            >
+              <Copy className="size-3.5" strokeWidth={1.75} />
+              <span className="hidden md:inline">Duplicate</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-9 min-h-0 min-w-0 text-text-secondary hover:text-foreground"
+              onClick={() => openEdit(exam)}
+              title="Edit exam"
+              aria-label={`Edit ${exam.name}`}
+            >
+              <Pencil className="size-3.5" strokeWidth={1.75} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-9 min-h-0 min-w-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => void initiateDelete(exam)}
+              title="Delete exam"
+              aria-label={`Delete ${exam.name}`}
+            >
+              <Trash2 className="size-3.5" strokeWidth={1.75} />
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -798,42 +800,44 @@ export function ExamTermsTab({
                 </div>
 
                 {showQuickAdd && (
-                  <div className="px-5 sm:px-6 py-3 border-t border-border bg-background/50 flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] text-text-muted">
+                  <div className="px-5 sm:px-6 py-3 border-t border-border bg-background/50 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <span className="text-[13px] text-text-muted shrink-0">
                       Quick add missing slot:
                     </span>
-                    {!hasMctInTerm && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() =>
-                          openCreatePreset("mct", term, `${ord} MCT`)
-                        }
-                        className="h-8 rounded-lg border-border-strong bg-card gap-1 text-[13px]"
-                      >
-                        <Plus className="size-3.5" strokeWidth={1.75} />
-                        <span>Add {ord} MCT</span>
-                      </Button>
-                    )}
-                    {!hasSemesterInTerm && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() =>
-                          openCreatePreset(
-                            "semester",
-                            term,
-                            `${ord} Semester Exam`
-                          )
-                        }
-                        className="h-8 rounded-lg border-border-strong bg-card gap-1 text-[13px]"
-                      >
-                        <Plus className="size-3.5" strokeWidth={1.75} />
-                        <span>Add {ord} Semester</span>
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                      {!hasMctInTerm && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() =>
+                            openCreatePreset("mct", term, `${ord} MCT`)
+                          }
+                          className="flex-auto sm:flex-none min-w-fit h-9 sm:h-8 min-h-0 rounded-lg border-border-strong bg-card gap-1 text-[13px]"
+                        >
+                          <Plus className="size-3.5" strokeWidth={1.75} />
+                          <span>Add {ord} MCT</span>
+                        </Button>
+                      )}
+                      {!hasSemesterInTerm && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() =>
+                            openCreatePreset(
+                              "semester",
+                              term,
+                              `${ord} Semester Exam`
+                            )
+                          }
+                          className="flex-auto sm:flex-none min-w-fit h-9 sm:h-8 min-h-0 rounded-lg border-border-strong bg-card gap-1 text-[13px]"
+                        >
+                          <Plus className="size-3.5" strokeWidth={1.75} />
+                          <span>Add {ord} Semester</span>
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 )}
               </section>

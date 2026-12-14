@@ -83,7 +83,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
                 )}
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
                 {autoSaving && (
                     <span className="text-xs text-primary flex items-center gap-1 font-medium">
                         <Loader2 size={12} className="animate-spin" /> Saving…
@@ -99,27 +99,29 @@ const MarksToolbar = React.memo(function MarksToolbar({
                         Unsaved edits
                     </span>
                 )}
-                <Button type="button" onClick={onSave} disabled={saving || hasErrors} size="sm" className="h-8 px-3.5">
-                    {saving ? (
-                        <Loader2 size={13} className="mr-1.5 animate-spin" />
-                    ) : (
-                        <Save size={13} className="mr-1.5" />
-                    )}
-                    {saving ? "Saving…" : "Save All"}
-                </Button>
-                {onNextSubject && (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={onNextSubject}
-                        disabled={saving || !hasNextSubject}
-                        title={hasNextSubject && nextSubjectName ? `Save & switch to ${nextSubjectName}` : "Last subject in list"}
-                        className={`h-8 px-3 ${ hasNextSubject ? "border-primary/40 text-primary hover:bg-primary/5 font-semibold" : "" }`}
-                    >
-                        {hasNextSubject ? "Save & Next Subject" : "Next Subject"}
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <Button type="button" onClick={onSave} disabled={saving || hasErrors} size="sm" className="flex-auto sm:flex-none min-w-fit min-h-0 h-10 sm:h-8.5 px-3.5">
+                        {saving ? (
+                            <Loader2 size={13} className="mr-1.5 animate-spin" />
+                        ) : (
+                            <Save size={13} className="mr-1.5" />
+                        )}
+                        {saving ? "Saving…" : "Save All"}
                     </Button>
-                )}
+                    {onNextSubject && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={onNextSubject}
+                            disabled={saving || !hasNextSubject}
+                            title={hasNextSubject && nextSubjectName ? `Save & switch to ${nextSubjectName}` : "Last subject in list"}
+                            className={`flex-auto sm:flex-none min-w-fit min-h-0 h-10 sm:h-8.5 px-3.5 ${ hasNextSubject ? "border-primary/40 text-primary hover:bg-primary/5 font-semibold" : "" }`}
+                        >
+                            {hasNextSubject ? "Save & Next Subject" : "Next Subject"}
+                        </Button>
+                    )}
+                </div>
             </div>
         </div>
     );

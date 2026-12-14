@@ -1788,21 +1788,26 @@ export default function ResultsReportsPage() {
         icon={BarChart2}
         title={ROUTE_TERMINOLOGY["/reports/results"].title}
         actions={
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className={`w-full sm:w-auto min-w-0 gap-1.5 ${!(analyzed && classOverview) ? "col-span-2 sm:col-span-1" : ""}`}
+            >
               <Link href="/reports">
                 <ArrowLeft className="w-4 h-4" /> All Reports
               </Link>
             </Button>
             {analyzed && classOverview && (
               <>
-                <Button variant="outline" size="sm" onClick={handleExportCSV} className="gap-1.5" >
+                <Button variant="outline" size="sm" onClick={handleExportCSV} className="w-full sm:w-auto min-w-0 gap-1.5" >
                   <Download className="w-3.5 h-3.5" /> Export CSV
                 </Button>
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="default" size="sm" className="gap-1.5" >
+                    <Button variant="default" size="sm" className="col-span-2 sm:col-span-1 w-full sm:w-auto gap-1.5" >
                       <Printer className="w-3.5 h-3.5" /> Print A4 Report <ChevronDown className="w-3 h-3 opacity-70" />
                     </Button>
                   </DropdownMenuTrigger>

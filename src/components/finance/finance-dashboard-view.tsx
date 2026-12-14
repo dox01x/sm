@@ -179,10 +179,10 @@ export function FinanceDashboardView({ data }: Props) {
         icon={Wallet}
         title={ROUTE_TERMINOLOGY["/finance"].title}
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             <Badge
               variant="outline"
-              className="px-3 py-1.5 h-8 font-semibold bg-card border-border text-foreground"
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto justify-center px-3 py-1.5 h-9 sm:h-8 font-semibold bg-card border-border text-foreground"
             >
               <CalendarDays size={13} className="mr-1 text-text-muted" />
               {monthName} {year}
@@ -192,6 +192,7 @@ export function FinanceDashboardView({ data }: Props) {
               asChild
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto min-w-0"
             >
               <Link href="/finance/ledger?type=expense">
                 <TrendingDown className="mr-1.5 h-4 w-4 text-[var(--danger)]" />
@@ -202,6 +203,7 @@ export function FinanceDashboardView({ data }: Props) {
             <Button
               asChild
               size="sm"
+              className="w-full sm:w-auto min-w-0"
             >
               <Link href="/finance/tuition/collect">
                 <Receipt className="mr-1.5 h-4 w-4" />

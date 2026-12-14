@@ -1866,59 +1866,68 @@ export function RecheckPapersSection({
                               </p>
                             )}
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div className="pt-2 border-t border-border space-y-2">
                               {isAssigned ? (
                                 <>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    {!givenDate && (
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={isBusy}
-                                        onClick={() =>
-                                          void handleMarkRecheckGiven(row)
-                                        }
-                                        className="px-3 border-border-strong text-[var(--info-text)] gap-1.5"
-                                      >
-                                        <Send className="size-3.5" />
-                                        <span>Mark given</span>
-                                      </Button>
-                                    )}
-                                    {state === "pending" && (
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={isBusy}
-                                        onClick={() =>
-                                          void handleMarkRecheckReturned(row)
-                                        }
-                                        className="px-3 border-border-strong text-[var(--success-text)] gap-1.5"
-                                      >
-                                        <CheckCircle2 className="size-3.5" />
-                                        <span>Mark returned</span>
-                                      </Button>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center gap-1 ml-auto">
+                                  {(!givenDate || state === "pending") && (
+                                    <div
+                                      className={cn(
+                                        "grid gap-2",
+                                        !givenDate && state === "pending"
+                                          ? "grid-cols-2"
+                                          : "grid-cols-1"
+                                      )}
+                                    >
+                                      {!givenDate && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            void handleMarkRecheckGiven(row)
+                                          }
+                                          className="w-full min-w-0 h-10 min-h-0 px-2.5 border-border-strong text-[var(--info-text)] gap-1.5"
+                                        >
+                                          <Send className="size-3.5 shrink-0" />
+                                          <span>Mark given</span>
+                                        </Button>
+                                      )}
+                                      {state === "pending" && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            void handleMarkRecheckReturned(row)
+                                          }
+                                          className="w-full min-w-0 h-10 min-h-0 px-2.5 border-border-strong text-[var(--success-text)] gap-1.5"
+                                        >
+                                          <CheckCircle2 className="size-3.5 shrink-0" />
+                                          <span>Mark returned</span>
+                                        </Button>
+                                      )}
+                                    </div>
+                                  )}
+                                  <div className="grid grid-cols-2 gap-2">
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
                                       onClick={() =>
                                         handleOpenAssignForRow(row)
                                       }
-                                      className="px-2.5 gap-1"
+                                      className="w-full h-10 min-h-0 px-2.5 border-border-strong gap-1"
                                     >
                                       <Pencil className="size-3.5" /> Edit
                                     </Button>
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
                                       onClick={() => setRemoveTarget(row)}
-                                      className="px-2.5 text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
+                                      className="w-full h-10 min-h-0 px-2.5 border-border-strong text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
                                     >
                                       <Trash2 className="size-3.5" /> Remove
                                     </Button>
@@ -1930,7 +1939,7 @@ export function RecheckPapersSection({
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleOpenAssignForRow(row)}
-                                  className="w-full border-border-strong"
+                                  className="w-full h-10 min-h-0 border-border-strong"
                                 >
                                   Assign recheck teacher
                                 </Button>
@@ -2218,7 +2227,7 @@ export function RecheckPapersSection({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="space-y-1.5">
                             {teacher.items.map((item) => (
                               <Badge
                                 key={item.distributionId}
@@ -2228,10 +2237,14 @@ export function RecheckPapersSection({
                                     : "warning"
                                 }
                                 dot
-                                className="h-auto py-1 px-2 whitespace-normal text-left max-w-full leading-snug"
+                                className="flex w-full min-w-0 justify-between h-auto min-h-7 py-1 px-2.5 text-left leading-snug"
                               >
-                                {item.classLabel} · {item.subjectName} (
-                                {item.copies})
+                                <span className="truncate flex-1">
+                                  {item.classLabel} · {item.subjectName}
+                                </span>
+                                <span className="shrink-0 font-semibold tabular-nums">
+                                  {item.copies}
+                                </span>
                               </Badge>
                             ))}
                           </div>

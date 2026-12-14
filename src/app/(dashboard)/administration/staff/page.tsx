@@ -226,11 +226,12 @@ export default function StaffPage() {
         icon={Briefcase}
         title="Administrative Staff"
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto min-w-0 px-2.5 sm:px-3"
               disabled={filteredStaff.length === 0}
               onClick={() => {
                 void (async () => {
@@ -256,6 +257,7 @@ export default function StaffPage() {
             <Button
               type="button"
               size="sm"
+              className="w-full sm:w-auto min-w-0 px-2.5 sm:px-3"
               onClick={() => {
                 setStaffForm(EMPTY_STAFF_FORM);
                 setStaffDialogOpen(true);

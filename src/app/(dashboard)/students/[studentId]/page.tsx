@@ -959,12 +959,14 @@ export default function StudentDetailPage({
             <span className="font-semibold text-foreground">{student.classes?.name || "N/A"}</span> ({student.sections?.name || "N/A"})
           </span>
         }
+        actionsClassName="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full xl:w-auto"
         actions={
           <>
             <DropdownMenu
               align="end"
               buttonSize="sm"
-              triggerClassName={SURFACE_MASTHEAD_OUTLINE}
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto"
+              triggerClassName={`${SURFACE_MASTHEAD_OUTLINE} w-full sm:w-auto justify-center`}
               options={[
                 {
                   label: "Academic Progress Report",
@@ -1011,7 +1013,7 @@ export default function StudentDetailPage({
                 <span>Print documents</span>
               </span>
             </DropdownMenu>
-            <Button asChild variant="outline" size="sm" className={SURFACE_MASTHEAD_OUTLINE}>
+            <Button asChild variant="outline" size="sm" className={`${SURFACE_MASTHEAD_OUTLINE} w-full sm:w-auto min-w-0 px-2.5 sm:px-3`}>
               <Link
                 href={`/students?classId=${encodeURIComponent(student.class_id || "")}&q=${encodeURIComponent(student.roll || student.name || "")}`}
               >
@@ -1019,7 +1021,7 @@ export default function StudentDetailPage({
                 <span>Edit in directory</span>
               </Link>
             </Button>
-            <Button asChild variant="outline" size="sm" className={SURFACE_MASTHEAD_OUTLINE}>
+            <Button asChild variant="outline" size="sm" className={`${SURFACE_MASTHEAD_OUTLINE} w-full sm:w-auto min-w-0 px-2.5 sm:px-3`}>
               <Link href="/students">
                 <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
                 <span>All students</span>
@@ -1156,12 +1158,12 @@ export default function StudentDetailPage({
               ) : (
                 <div className="divide-y divide-border/80">
                   {marks.map((m) => (
-                    <div key={m.id} className="py-3 flex items-center justify-between text-sm">
-                      <div>
+                    <div key={m.id} className="py-3 flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
                         <span className="font-semibold text-foreground">{m.subjects?.name}</span>
                         <span className="text-[13px] text-text-muted block">{m.exams?.name}</span>
                       </div>
-                      <div className="font-mono tabular-nums font-semibold text-primary">
+                      <div className="font-mono tabular-nums font-semibold text-primary shrink-0 text-right">
                         {m.total ?? "—"}
                       </div>
                     </div>
@@ -1287,12 +1289,12 @@ export default function StudentDetailPage({
               ) : (
                 <div className="divide-y divide-border/80">
                   {payments.map((p) => (
-                    <div key={p.id} className="py-3 flex items-center justify-between text-sm">
-                      <div>
+                    <div key={p.id} className="py-3 flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
                         <span className="font-mono font-semibold text-foreground">Receipt #{p.receipt_number}</span>
                         <span className="text-[13px] text-text-muted block">{formatDate(p.payment_date)}</span>
                       </div>
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums block">{formatCurrency(p.amount_paid)}</span>
                         <Badge variant="outline" className="text-[13px]">
                           {p.status || "Paid"}

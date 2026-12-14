@@ -334,7 +334,7 @@ export default function FeeStructurePage() {
         icon={CircleDollarSign}
         title={ROUTE_TERMINOLOGY["/finance/fee-structure"].title}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {canManage && (
               <Button
                 type="button"
@@ -342,7 +342,7 @@ export default function FeeStructurePage() {
                 size="sm"
                 disabled={loading || cloningYear || !isAcademicYearValid}
                 onClick={() => void handleClonePreviousYear()}
-                className="gap-1.5 min-h-[44px] sm:min-h-0"
+                className="flex-auto sm:flex-none min-w-fit gap-1.5 min-h-[44px] sm:min-h-0"
               >
                 {cloningYear ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
                 Clone From {isAcademicYearValid ? parseInt(form.academic_year.trim(), 10) - 1 : "Prev Year"}
@@ -354,7 +354,7 @@ export default function FeeStructurePage() {
               size="sm"
               disabled={loading || fees.length === 0}
               onClick={() => void handlePrintFeeStructure()}
-              className="gap-1.5 min-h-[44px] sm:min-h-0"
+              className="flex-auto sm:flex-none min-w-fit gap-1.5 min-h-[44px] sm:min-h-0"
             >
               <Printer className="h-4 w-4" />
               Print Fee Structure

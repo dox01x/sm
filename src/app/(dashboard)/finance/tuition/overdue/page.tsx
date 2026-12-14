@@ -321,8 +321,8 @@ function OverdueTuitionContent() {
         title="Outstanding Dues"
         actions={
           overdueList.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-col items-end gap-0.5">
+            <div className="flex flex-col sm:flex-row sm:items-start gap-2 w-full sm:w-auto">
+              <div className="flex flex-col items-stretch sm:items-end gap-0.5">
                 <Button
                   type="button"
                   variant="default"
@@ -330,7 +330,7 @@ function OverdueTuitionContent() {
                   disabled={bulkReminding || bulkTargetCount === 0}
                   onClick={() => setBulkConfirmOpen(true)}
                   title="Sends SMS reminders via the configured SMS gateway (standard SMS charges apply)"
-                  className="gap-1.5 min-h-[44px] sm:min-h-0"
+                  className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
                 >
                   {bulkReminding ? (
                     <SpinnerGap className="h-4 w-4 animate-spin" />
@@ -354,7 +354,7 @@ function OverdueTuitionContent() {
                 variant="outline"
                 size="sm"
                 onClick={() => void handlePrintReport()}
-                className="gap-1.5 min-h-[44px] sm:min-h-0"
+                className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
               >
                 <Printer className="h-4 w-4" />
                 Print Report

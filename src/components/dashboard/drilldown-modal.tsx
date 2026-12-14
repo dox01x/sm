@@ -57,35 +57,35 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
           </div>
 
           <div className="divide-y divide-border border-b border-border">
-            <div className="flex justify-between items-center py-3 text-[14px]">
-              <span className="text-text-muted">Student name</span>
-              <span className="font-semibold text-foreground">
+            <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
+              <span className="text-text-muted shrink-0">Student name</span>
+              <span className="font-semibold text-foreground text-right break-words min-w-0">
                 {transaction.studentName}
               </span>
             </div>
             {transaction.roll && (
-              <div className="flex justify-between items-center py-3 text-[14px]">
-                <span className="text-text-muted">Roll number</span>
-                <span className="font-medium text-foreground tabular-nums">
+              <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
+                <span className="text-text-muted shrink-0">Roll number</span>
+                <span className="font-medium text-foreground tabular-nums text-right break-words min-w-0">
                   {transaction.roll}
                 </span>
               </div>
             )}
-            <div className="flex justify-between items-center py-3 text-[14px]">
-              <span className="text-text-muted">Class</span>
-              <span className="font-medium text-foreground">
+            <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
+              <span className="text-text-muted shrink-0">Class</span>
+              <span className="font-medium text-foreground text-right break-words min-w-0">
                 {transaction.className}
               </span>
             </div>
-            <div className="flex justify-between items-center py-3 text-[14px]">
-              <span className="text-text-muted">Fee type</span>
-              <span className="font-medium text-foreground capitalize">
+            <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
+              <span className="text-text-muted shrink-0">Fee type</span>
+              <span className="font-medium text-foreground capitalize text-right break-words min-w-0">
                 {transaction.feeType}
               </span>
             </div>
-            <div className="flex justify-between items-center py-3 text-[14px]">
-              <span className="text-text-muted">Status</span>
-              <Badge variant="success" dot className="text-[13px] capitalize">
+            <div className="flex justify-between items-center gap-4 py-3 text-[14px]">
+              <span className="text-text-muted shrink-0">Status</span>
+              <Badge variant="success" dot className="text-[13px] capitalize shrink-0">
                 {transaction.status}
               </Badge>
             </div>

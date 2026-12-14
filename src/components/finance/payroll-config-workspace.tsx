@@ -362,21 +362,21 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
             <CardTitle className="text-lg font-semibold text-foreground">Monthly Estimate</CardTitle>
           </CardHeader>
           <CardContent className="p-4 sm:p-6 space-y-4">
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">Basic:</span>
-              <span className="font-mono font-semibold tabular-nums">{formatTaka(basicSalary)}</span>
+            <div className="flex justify-between items-center gap-3 text-sm">
+              <span className="text-muted-foreground shrink-0">Basic:</span>
+              <span className="font-mono font-semibold tabular-nums shrink-0 text-right">{formatTaka(basicSalary)}</span>
             </div>
-            <div className="flex justify-between items-center text-sm text-[var(--success-text)]">
-              <span>Total Allowances:</span>
-              <span className="font-mono font-semibold tabular-nums">+{formatTaka(totalAllowances)}</span>
+            <div className="flex justify-between items-center gap-3 text-sm text-[var(--success-text)]">
+              <span className="shrink-0">Total Allowances:</span>
+              <span className="font-mono font-semibold tabular-nums shrink-0 text-right">+{formatTaka(totalAllowances)}</span>
             </div>
-            <div className="flex justify-between items-center text-sm text-[var(--danger-text)]">
-              <span>Total Deductions:</span>
-              <span className="font-mono font-semibold tabular-nums">-{formatTaka(totalDed)}</span>
+            <div className="flex justify-between items-center gap-3 text-sm text-[var(--danger-text)]">
+              <span className="shrink-0">Total Deductions:</span>
+              <span className="font-mono font-semibold tabular-nums shrink-0 text-right">-{formatTaka(totalDed)}</span>
             </div>
-            <div className="border-t border-border pt-4 flex justify-between items-center text-base font-semibold text-primary">
-              <span>Net Salary:</span>
-              <span className="font-mono tabular-nums">{formatTaka(net)}</span>
+            <div className="border-t border-border pt-4 flex justify-between items-center gap-3 text-base font-semibold text-primary">
+              <span className="shrink-0">Net Salary:</span>
+              <span className="font-mono tabular-nums shrink-0 text-right">{formatTaka(net)}</span>
             </div>
           </CardContent>
         </Card>

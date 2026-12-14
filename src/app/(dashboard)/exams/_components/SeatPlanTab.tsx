@@ -1933,14 +1933,14 @@ export function SeatPlanTab({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full xl:w-auto xl:justify-end">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
                   disabled={students.length === 0}
-                  className="h-10 rounded-lg border-border-strong bg-card gap-1.5"
+                  className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
                 >
                   <Printer className="size-4" strokeWidth={1.75} />
                   <span>Print reports</span>
@@ -2024,7 +2024,7 @@ export function SeatPlanTab({
               variant="outline"
               onClick={() => setIsVisualPreviewOpen(true)}
               disabled={!selectedShift || allocations.length === 0}
-              className="h-10 rounded-lg border-border-strong bg-card gap-1.5"
+              className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
             >
               <Eye className="size-4 text-primary" strokeWidth={1.75} />
               <span>Visual map</span>
@@ -2035,36 +2035,38 @@ export function SeatPlanTab({
               variant="outline"
               onClick={handleAutoAllocate}
               disabled={!selectedShift || loading || rooms.length === 0}
-              className="h-10 rounded-lg border-primary/40 bg-[var(--primary-tint)] text-[var(--accent-foreground)] hover:bg-[var(--primary-tint)]/80 gap-1.5 font-semibold"
+              className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-primary/40 bg-[var(--primary-tint)] text-[var(--accent-foreground)] hover:bg-[var(--primary-tint)]/80 gap-1.5 font-semibold"
             >
               <LayoutGrid className="size-4" strokeWidth={1.75} />
               <span>Auto-allocate</span>
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsManualDialogOpen(true)}
-              disabled={!selectedShift || loading}
-              className="h-10 rounded-lg border-border-strong bg-card gap-1.5"
-            >
-              <Plus className="size-4" strokeWidth={1.75} />
-              <span>Add</span>
-            </Button>
-
-            {allocations.length > 0 && (
+            <div className="flex items-center gap-2 w-full sm:contents">
               <Button
                 type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleClearAllocations}
-                title="Clear shift allocations"
-                aria-label="Clear shift allocations"
-                className="size-10 text-text-muted hover:text-destructive"
+                variant="outline"
+                onClick={() => setIsManualDialogOpen(true)}
+                disabled={!selectedShift || loading}
+                className="flex-1 sm:flex-none min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
               >
-                <RotateCcw className="size-4" strokeWidth={1.75} />
+                <Plus className="size-4" strokeWidth={1.75} />
+                <span>Add</span>
               </Button>
-            )}
+
+              {allocations.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={handleClearAllocations}
+                  title="Clear shift allocations"
+                  aria-label="Clear shift allocations"
+                  className="size-11 sm:size-10 min-w-11 sm:min-w-10 shrink-0 rounded-lg border-border-strong bg-card text-text-muted hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5"
+                >
+                  <RotateCcw className="size-4" strokeWidth={1.75} />
+                </Button>
+              )}
+            </div>
 
             <Button
               type="button"
@@ -2074,7 +2076,7 @@ export function SeatPlanTab({
                 saving ||
                 (allocations.length === 0 && !hasUnsavedChanges)
               }
-              className="h-10 px-4 rounded-lg gap-1.5 font-semibold"
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto h-11 sm:h-10 px-4 text-[13.5px] rounded-lg gap-1.5 font-semibold"
             >
               <Save className="size-4" strokeWidth={1.75} />
               <span>{saving ? "Saving..." : "Save seat plan"}</span>
@@ -2088,40 +2090,44 @@ export function SeatPlanTab({
               <span className="text-[13px] font-semibold text-text-muted">
                 Seating strategy
               </span>
-              <SegmentedControl<SeatingStrategy>
-                ariaLabel="Seating allocation strategy"
-                size="sm"
-                value={seatingStrategy}
-                onValueChange={setSeatingStrategy}
-                options={[
-                  { value: "interleave", label: "Anti-cheating interleaved" },
-                  { value: "sequential", label: "Sequential by class" },
-                ]}
-              />
+              <div className="overflow-x-auto no-scrollbar max-w-full">
+                <SegmentedControl<SeatingStrategy>
+                  ariaLabel="Seating allocation strategy"
+                  size="sm"
+                  value={seatingStrategy}
+                  onValueChange={setSeatingStrategy}
+                  options={[
+                    { value: "interleave", label: "Anti-cheating interleaved" },
+                    { value: "sequential", label: "Sequential by class" },
+                  ]}
+                />
+              </div>
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="text-[13px] font-semibold text-text-muted">
                 Audit view
               </span>
-              <SegmentedControl<SeatAuditViewMode>
-                ariaLabel="Seat audit diagram view"
-                size="sm"
-                value={visualViewMode}
-                onValueChange={setVisualViewMode}
-                options={[
-                  {
-                    value: "isometric3d",
-                    label: "3D isometric",
-                    icon: <Box className="size-3.5" />,
-                  },
-                  {
-                    value: "topdown2d",
-                    label: "2D architectural",
-                    icon: <LayoutGrid className="size-3.5" />,
-                  },
-                ]}
-              />
+              <div className="overflow-x-auto no-scrollbar max-w-full">
+                <SegmentedControl<SeatAuditViewMode>
+                  ariaLabel="Seat audit diagram view"
+                  size="sm"
+                  value={visualViewMode}
+                  onValueChange={setVisualViewMode}
+                  options={[
+                    {
+                      value: "isometric3d",
+                      label: "3D isometric",
+                      icon: <Box className="size-3.5" />,
+                    },
+                    {
+                      value: "topdown2d",
+                      label: "2D architectural",
+                      icon: <LayoutGrid className="size-3.5" />,
+                    },
+                  ]}
+                />
+              </div>
             </div>
           </div>
         )}

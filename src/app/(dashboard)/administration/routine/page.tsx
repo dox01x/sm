@@ -708,14 +708,19 @@ export default function RoutinePage() {
                 title="Class Routine"
                 className="no-print"
                 actions={
-                    <div className="flex items-center gap-2">
-                        <Button asChild variant="outline" size="sm" className="gap-1.5">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                        <Button
+                            asChild
+                            variant="outline"
+                            size="sm"
+                            className={`w-full sm:w-auto min-w-0 gap-1.5 ${!hasSelection ? "col-span-2 sm:col-span-1" : ""}`}
+                        >
                             <Link href="/administration/routine/settings">
                                 <Settings size={15} strokeWidth={1.5} /> Settings
                             </Link>
                         </Button>
                         {hasSelection && (
-                            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
+                            <Button variant="outline" size="sm" onClick={handlePrint} className="w-full sm:w-auto min-w-0 gap-1.5">
                                 <Printer size={16} strokeWidth={1.5} /> Print
                             </Button>
                         )}

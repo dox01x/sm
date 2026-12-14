@@ -137,29 +137,29 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                 </div>
 
                 <div className="space-y-1 text-[11px] border-b border-dashed border-[var(--p-ink-2)] pb-2 mb-2">
-                    <div className="flex justify-between gap-2">
-                        <span className="text-[var(--p-ink-2)]">Receipt No:</span>
-                        <strong className="font-mono tabular-nums text-[var(--p-ink)]">{data.receipt_number}</strong>
+                    <div className="flex justify-between items-start gap-2">
+                        <span className="text-[var(--p-ink-2)] shrink-0">Receipt No:</span>
+                        <strong className="font-mono tabular-nums text-[var(--p-ink)] text-right">{data.receipt_number}</strong>
                     </div>
-                    <div className="flex justify-between gap-2">
-                        <span className="text-[var(--p-ink-2)]">Date:</span>
-                        <span className="font-sans tabular-nums">{formattedDate}</span>
+                    <div className="flex justify-between items-start gap-2">
+                        <span className="text-[var(--p-ink-2)] shrink-0">Date:</span>
+                        <span className="font-sans tabular-nums text-right">{formattedDate}</span>
                     </div>
-                    <div className="flex justify-between gap-2">
-                        <span className="text-[var(--p-ink-2)]">Student:</span>
+                    <div className="flex justify-between items-start gap-2">
+                        <span className="text-[var(--p-ink-2)] shrink-0">Student:</span>
                         <strong className="text-right truncate">{data.student.name}</strong>
                     </div>
-                    <div className="flex justify-between gap-2">
-                        <span className="text-[var(--p-ink-2)]">Class & Roll:</span>
+                    <div className="flex justify-between items-start gap-2">
+                        <span className="text-[var(--p-ink-2)] shrink-0">Class & Roll:</span>
                         <span className="text-right">
                             {data.student.class_name}
                             {data.student.section ? ` (${data.student.section})` : ''} •{' '}
                             <strong className="font-sans tabular-nums">{data.student.roll || '—'}</strong>
                         </span>
                     </div>
-                    <div className="flex justify-between gap-2">
-                        <span className="text-[var(--p-ink-2)]">Method:</span>
-                        <span>{formatPaymentMethodLabel(data.payment_method)}</span>
+                    <div className="flex justify-between items-start gap-2">
+                        <span className="text-[var(--p-ink-2)] shrink-0">Method:</span>
+                        <span className="text-right">{formatPaymentMethodLabel(data.payment_method)}</span>
                     </div>
                 </div>
 
@@ -195,37 +195,37 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
 
                 <div className="border-t border-dashed border-[var(--p-ink-2)] pt-2 space-y-1 text-[11px]">
                     {hasAdjustmentOrBalance && (
-                        <div className="flex justify-between">
-                            <span className="text-[var(--p-ink-2)]">Subtotal:</span>
-                            <span className="font-sans tabular-nums">{formatTaka(data.amount_due)}</span>
+                        <div className="flex justify-between gap-2">
+                            <span className="text-[var(--p-ink-2)] shrink-0">Subtotal:</span>
+                            <span className="font-sans tabular-nums text-right shrink-0">{formatTaka(data.amount_due)}</span>
                         </div>
                     )}
                     {Number(data.fine) > 0 && (
-                        <div className="flex justify-between">
-                            <span className="text-[var(--p-ink-2)]">Late Fine:</span>
-                            <span className="font-sans tabular-nums">+{formatTaka(data.fine)}</span>
+                        <div className="flex justify-between gap-2">
+                            <span className="text-[var(--p-ink-2)] shrink-0">Late Fine:</span>
+                            <span className="font-sans tabular-nums text-right shrink-0">+{formatTaka(data.fine)}</span>
                         </div>
                     )}
                     {Number(data.discount) > 0 && (
-                        <div className="flex justify-between text-[var(--p-accent)]">
-                            <span>Discount:</span>
-                            <span className="font-sans tabular-nums">-{formatTaka(data.discount)}</span>
+                        <div className="flex justify-between gap-2 text-[var(--p-accent)]">
+                            <span className="shrink-0">Discount:</span>
+                            <span className="font-sans tabular-nums text-right shrink-0">-{formatTaka(data.discount)}</span>
                         </div>
                     )}
                     {hasAdjustmentOrBalance && (
-                        <div className="flex justify-between font-bold border-t border-dotted border-[var(--p-hair)] pt-1">
-                            <span>Net Payable:</span>
-                            <span className="font-sans tabular-nums">{formatTaka(netPayable)}</span>
+                        <div className="flex justify-between gap-2 font-bold border-t border-dotted border-[var(--p-hair)] pt-1">
+                            <span className="shrink-0">Net Payable:</span>
+                            <span className="font-sans tabular-nums text-right shrink-0">{formatTaka(netPayable)}</span>
                         </div>
                     )}
-                    <div className="flex justify-between font-semibold text-[13px] pt-0.5 text-[var(--p-ink)]">
-                        <span>{hasAdjustmentOrBalance ? 'AMOUNT PAID:' : 'TOTAL PAID:'}</span>
-                        <span className="font-sans tabular-nums">{formatTaka(amountPaid)}</span>
+                    <div className="flex justify-between gap-2 font-semibold text-[13px] pt-0.5 text-[var(--p-ink)]">
+                        <span className="shrink-0">{hasAdjustmentOrBalance ? 'AMOUNT PAID:' : 'TOTAL PAID:'}</span>
+                        <span className="font-sans tabular-nums text-right shrink-0">{formatTaka(amountPaid)}</span>
                     </div>
                     {remainingDue > 0 && (
-                        <div className="flex justify-between font-bold text-[var(--p-danger)]">
-                            <span>Remaining Due:</span>
-                            <span className="font-sans tabular-nums">{formatTaka(remainingDue)}</span>
+                        <div className="flex justify-between gap-2 font-bold text-[var(--p-danger)]">
+                            <span className="shrink-0">Remaining Due:</span>
+                            <span className="font-sans tabular-nums text-right shrink-0">{formatTaka(remainingDue)}</span>
                         </div>
                     )}
                 </div>

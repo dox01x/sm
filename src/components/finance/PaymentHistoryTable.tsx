@@ -208,11 +208,11 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
           )}
         </div>
 
-        <div className="flex justify-between items-center text-sm pt-2 border-t border-border">
-          <span className="text-xs text-text-muted capitalize">
+        <div className="flex justify-between items-center gap-3 text-sm pt-2 border-t border-border">
+          <span className="text-xs text-text-muted capitalize min-w-0 truncate">
             {p.fee_type.replace(/_/g, " ")} • {p.payment_method.replace(/_/g, " ")}
           </span>
-          <span className="font-semibold font-mono tabular-nums text-foreground">
+          <span className="font-semibold font-mono tabular-nums text-foreground shrink-0 text-right">
             {formatTaka(p.amount_paid)}
           </span>
         </div>

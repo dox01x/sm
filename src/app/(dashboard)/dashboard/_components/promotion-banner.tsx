@@ -24,11 +24,11 @@ export function PromotionBanner({ academicYear }: Props) {
           {academicYear}.
         </p>
       </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <Button size="sm" asChild>
+      <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+        <Button size="sm" asChild className="w-full sm:w-auto min-w-0">
           <Link href="/promotion">Promote students</Link>
         </Button>
-        <Button size="sm" variant="outline" onClick={dismiss}>
+        <Button size="sm" variant="outline" className="w-full sm:w-auto min-w-0" onClick={dismiss}>
           Dismiss
         </Button>
       </div>

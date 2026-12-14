@@ -386,8 +386,8 @@ export function RoomsTab() {
               </Badge>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
-              <div className="relative flex-1 sm:w-60">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 min-w-0 sm:w-60">
                 <Search
                   className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
                   strokeWidth={1.75}
@@ -396,7 +396,7 @@ export function RoomsTab() {
                   type="search"
                   aria-label="Search rooms"
                   placeholder="Search rooms..."
-                  className="pl-9 h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
+                  className="pl-9 h-11 sm:h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -406,7 +406,7 @@ export function RoomsTab() {
                 type="button"
                 size="sm"
                 onClick={openAddRoom}
-                className="h-10 px-4 rounded-lg gap-1.5 font-semibold shrink-0"
+                className="h-11 sm:h-10 px-3.5 sm:px-4 rounded-lg gap-1.5 font-semibold shrink-0"
               >
                 <Plus className="size-4" strokeWidth={1.75} />
                 <span>Add room</span>

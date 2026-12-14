@@ -591,11 +591,11 @@ export function AttendanceReportTab({ filters }: Props) {
                         </div>
 
                         {/* Footer summary */}
-                        <div className="border-t border-border bg-surface-sunken px-4 py-3 flex items-center justify-between text-[13px] font-semibold">
+                        <div className="border-t border-border bg-surface-sunken px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold">
                             <span className="text-muted-foreground tracking-tight">
                                 {filtered.length} student{filtered.length !== 1 ? "s" : ""} • {stats.totalDays} school day{stats.totalDays !== 1 ? "s" : ""}
                             </span>
-                            <div className="flex items-center gap-4 text-muted-foreground">
+                            <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
                                 <span className="flex items-center gap-1.5">
                                     <span className="inline-block h-2 w-2 rounded-full bg-primary" />
                                     Present

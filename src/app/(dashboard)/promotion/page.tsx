@@ -894,11 +894,11 @@ export default function PromotionPage() {
                         </Card>
                     )}
 
-                    <div className="flex gap-3">
-                        <Button type="button" variant="outline" onClick={() => setStep(0)} className="h-11 border-border shadow-none hover:bg-surface-hover text-foreground px-6">
+                    <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                        <Button type="button" variant="outline" onClick={() => setStep(0)} className="flex-auto sm:flex-none min-w-fit h-11 border-border shadow-none hover:bg-surface-hover text-foreground px-6">
                             <ArrowLeft className="size-4 mr-1.5" />Back
                         </Button>
-                        <Button type="button" onClick={() => setStep(2)} disabled={adjustedPreview.transitions.length === 0 && adjustedPreview.toArchive === 0} className="bg-primary text-primary-foreground shadow-none hover:bg-primary-hover h-11 px-6">
+                        <Button type="button" onClick={() => setStep(2)} disabled={adjustedPreview.transitions.length === 0 && adjustedPreview.toArchive === 0} className="flex-auto sm:flex-none min-w-fit bg-primary text-primary-foreground shadow-none hover:bg-primary-hover h-11 px-6">
                             Continue to Confirm <ArrowRight size={16} strokeWidth={2} className="ml-2" />
                         </Button>
                     </div>
@@ -924,11 +924,11 @@ export default function PromotionPage() {
                                 <p className="text-sm text-[var(--danger-text)] font-semibold">Type &quot;PROMOTE&quot; to confirm this action:</p>
                                 <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value.toUpperCase())} placeholder="Type PROMOTE here" className="max-w-xs font-mono font-semibold" />
                             </div>
-                            <div className="flex gap-3">
-                                <Button type="button" variant="outline" size="lg" onClick={() => { setStep(1); setConfirmText(""); }} className="px-6">
+                            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                                <Button type="button" variant="outline" size="lg" onClick={() => { setStep(1); setConfirmText(""); }} className="flex-auto sm:flex-none min-w-fit px-6">
                                     <ArrowLeft className="size-4 mr-1.5" />Back
                                 </Button>
-                                <Button type="button" variant="destructive" size="lg" onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="px-6">
+                                <Button type="button" variant="destructive" size="lg" onClick={executePromotion} disabled={confirmText !== "PROMOTE" || promoting} className="flex-auto sm:flex-none min-w-fit px-6">
                                     {promoting ? <><Loader2 size={16} strokeWidth={2} className="mr-2 animate-spin" />Promoting...</> : <>Execute Promotion</>}
                                 </Button>
                             </div>
@@ -957,8 +957,8 @@ export default function PromotionPage() {
                         <Card className="border border-border bg-card"><CardContent className="py-6 text-center"><p className="kpi-value text-3xl font-medium text-text-muted tabular-nums">{result.archived}</p><p className="text-[13px] font-semibold text-text-muted mt-2">Archived</p></CardContent></Card>
                     </div>
 
-                    <div className="flex gap-3">
-                        <Button type="button" variant="outline" onClick={downloadCSV} className="h-11 border border-border shadow-none hover:bg-surface-hover text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
+                    <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                        <Button type="button" variant="outline" onClick={downloadCSV} className="flex-auto sm:flex-none min-w-fit h-11 border border-border shadow-none hover:bg-surface-hover text-foreground px-6"><Download size={18} strokeWidth={2} className="mr-2" />Download CSV</Button>
                         {!undone && (
                             <Button
                                 type="button"
@@ -975,12 +975,12 @@ export default function PromotionPage() {
                                     })
                                 }
                                 disabled={undoing}
-                                className="h-11 border border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]/80 shadow-none px-6"
+                                className="flex-auto sm:flex-none min-w-fit h-11 border border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]/80 shadow-none px-6"
                             >
                                 <RotateCcw size={18} strokeWidth={2} className="mr-2" />{undoing ? "Undoing..." : "Undo Promotion (24h)"}
                             </Button>
                         )}
-                        {undone && <Badge variant="danger" className="h-11 px-6 text-sm flex items-center">Promotion Undone</Badge>}
+                        {undone && <Badge variant="danger" className="flex-auto sm:flex-none min-w-fit justify-center h-11 px-6 text-sm flex items-center">Promotion Undone</Badge>}
                     </div>
                 </div>
             )}

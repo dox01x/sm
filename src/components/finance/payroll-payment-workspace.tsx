@@ -549,24 +549,24 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
           {isTeacher ? "Teacher Salary Payment" : "Staff Salary Payment"}
         </h2>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-2 w-full sm:w-auto">
           <Button
             type="button"
             variant="outline"
             onClick={() => void handleExportBankCsv()}
             disabled={staffList.length === 0}
-            className="min-h-[44px] sm:min-h-0 border-border bg-background hover:bg-surface-hover text-foreground font-medium shadow-none px-3 gap-1.5"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 border-border bg-background hover:bg-surface-hover text-foreground font-medium shadow-none px-3 gap-1.5"
           >
             <Download size={14} strokeWidth={1.75} />
             Export Bank CSV
           </Button>
-          <div className="flex flex-col items-end gap-0.5">
+          <div className="flex flex-col items-stretch sm:items-end gap-0.5">
             <Button
               type="button"
               onClick={() => void handleBatchPayUnpaid()}
               disabled={batchPaying || staffList.length === 0 || configuredCount === 0}
               title={configuredCount === 0 ? "Configure at least one salary structure first" : undefined}
-              className="min-h-[44px] sm:min-h-0 shadow-none px-3 gap-1.5"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 shadow-none px-3 gap-1.5"
             >
               {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
               {batchPaying ? 'Processing Batch...' : 'Batch Pay Unpaid'}
@@ -771,18 +771,18 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                   </div>
 
                   <div className="space-y-2 border-t border-border pt-3">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Basic Salary</span>
-                      <span className="font-semibold text-foreground font-mono tabular-nums">{formatTaka(salaryConfig.basic_salary)}</span>
+                    <div className="flex justify-between items-center gap-3 text-xs">
+                      <span className="text-muted-foreground shrink-0">Basic Salary</span>
+                      <span className="font-semibold text-foreground font-mono tabular-nums shrink-0 text-right">{formatTaka(salaryConfig.basic_salary)}</span>
                     </div>
 
                     {salaryConfig.allowances && Object.keys(salaryConfig.allowances).length > 0 && (
                       <div className="space-y-1.5 pt-1 border-t border-border">
                         <span className="text-[13px] font-semibold text-foreground/70 block">Allowances</span>
                         {Object.entries(salaryConfig.allowances).map(([k, v]) => (
-                          <div key={k} className="flex justify-between items-center text-xs pl-2">
-                            <span className="text-muted-foreground capitalize">{k}</span>
-                            <span className="font-mono text-[var(--success-text)] tabular-nums">+{formatTaka(Number(v))}</span>
+                          <div key={k} className="flex justify-between items-center gap-3 text-xs pl-2">
+                            <span className="text-muted-foreground capitalize min-w-0 truncate">{k}</span>
+                            <span className="font-mono text-[var(--success-text)] tabular-nums shrink-0 text-right">+{formatTaka(Number(v))}</span>
                           </div>
                         ))}
                       </div>
@@ -792,17 +792,17 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                       <div className="space-y-1.5 pt-1 border-t border-border">
                         <span className="text-[13px] font-semibold text-foreground/70 block">Deductions</span>
                         {Object.entries(salaryConfig.deductions).map(([k, v]) => (
-                          <div key={k} className="flex justify-between items-center text-xs pl-2">
-                            <span className="text-muted-foreground capitalize">{k}</span>
-                            <span className="font-mono text-[var(--danger-text)] tabular-nums">-{formatTaka(Number(v))}</span>
+                          <div key={k} className="flex justify-between items-center gap-3 text-xs pl-2">
+                            <span className="text-muted-foreground capitalize min-w-0 truncate">{k}</span>
+                            <span className="font-mono text-[var(--danger-text)] tabular-nums shrink-0 text-right">-{formatTaka(Number(v))}</span>
                           </div>
                         ))}
                       </div>
                     )}
 
-                    <div className="pt-3 border-t-2 border-border flex justify-between items-center">
-                      <span className="text-xs font-semibold text-foreground">Net Payable</span>
-                      <span className="text-sm font-semibold text-primary font-mono tabular-nums">{formatTaka(net)}</span>
+                    <div className="pt-3 border-t-2 border-border flex justify-between items-center gap-3">
+                      <span className="text-xs font-semibold text-foreground shrink-0">Net Payable</span>
+                      <span className="text-sm font-semibold text-primary font-mono tabular-nums shrink-0 text-right">{formatTaka(net)}</span>
                     </div>
                   </div>
                 </div>

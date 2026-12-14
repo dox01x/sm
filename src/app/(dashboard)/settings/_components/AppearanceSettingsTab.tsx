@@ -276,7 +276,7 @@ export function AppearanceSettingsTab({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
             {isDirty && (
               <Button
                 type="button"
@@ -284,7 +284,7 @@ export function AppearanceSettingsTab({
                 size="sm"
                 onClick={handleDiscardPreview}
                 disabled={saving}
-                className="gap-1.5"
+                className="flex-auto sm:flex-none min-w-fit gap-1.5"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Discard preview
@@ -296,7 +296,7 @@ export function AppearanceSettingsTab({
               size="sm"
               onClick={handleResetDefaults}
               disabled={saving || isDefaultSelected}
-              className="gap-1.5"
+              className="flex-auto sm:flex-none min-w-fit gap-1.5"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset to defaults
@@ -306,7 +306,7 @@ export function AppearanceSettingsTab({
               size="sm"
               onClick={handleSaveAppearance}
               disabled={saving || !isDirty}
-              className="gap-1.5"
+              className="flex-auto sm:flex-none min-w-fit gap-1.5"
             >
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
               {saving ? "Saving..." : "Save appearance"}

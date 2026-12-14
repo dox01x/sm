@@ -241,10 +241,11 @@ export default function TeachersPage() {
         icon={Users}
         title="Faculty & Teachers"
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             <Button
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto min-w-0 px-2.5 sm:px-3"
               disabled={filteredTeachers.length === 0}
               onClick={() => {
                 void (async () => {
@@ -270,6 +271,7 @@ export default function TeachersPage() {
             </Button>
             <Button
               size="sm"
+              className="w-full sm:w-auto min-w-0 px-2.5 sm:px-3"
               onClick={() => {
                 setFormErrors({});
                 setTeacherForm(EMPTY_TEACHER_FORM);

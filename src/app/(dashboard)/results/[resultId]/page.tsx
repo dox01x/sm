@@ -583,25 +583,27 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
           {availableCohorts.length > 1 && (
-            <Select value={effectiveCohortKey} onValueChange={setSelectedCohortKey}>
-              <SelectTrigger className="w-full sm:w-[230px]">
-                <SelectValue placeholder="Select examination" />
-              </SelectTrigger>
-              <SelectContent>
-                {availableCohorts.map((c) => (
-                  <SelectItem key={c.key} value={c.key}>
-                    {c.examName} ({c.academicYear})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="col-span-2 sm:w-auto">
+              <Select value={effectiveCohortKey} onValueChange={setSelectedCohortKey}>
+                <SelectTrigger className="w-full sm:w-[230px]">
+                  <SelectValue placeholder="Select examination" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableCohorts.map((c) => (
+                    <SelectItem key={c.key} value={c.key}>
+                      {c.examName} ({c.academicYear})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
-          <Button onClick={() => void handlePrintMarksheet()} variant="outline" size="sm" className="gap-1.5 min-h-[44px] sm:min-h-0">
+          <Button onClick={() => void handlePrintMarksheet()} variant="outline" size="sm" className="w-full sm:w-auto min-w-0 gap-1.5 min-h-[44px] sm:min-h-0">
             <Printer className="w-4 h-4" /> Print Marksheet
           </Button>
-          <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0">
+          <Button asChild variant="outline" size="sm" className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-0">
             <Link href="/results">
               <ArrowLeft className="w-4 h-4 mr-1.5" /> All Results
             </Link>

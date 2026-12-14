@@ -234,8 +234,8 @@ export function PortalPerformanceTab({
           <div className="space-y-3.5 pt-1">
             {subjectPerformance.map((subj) => (
               <div key={subj.subjectName} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span className="font-semibold text-[13.5px] text-foreground">
                       {subj.subjectName}
                     </span>
@@ -256,7 +256,7 @@ export function PortalPerformanceTab({
                           : "Solid"}
                     </Badge>
                   </div>
-                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                  <span className="font-mono font-semibold text-foreground tabular-nums shrink-0 text-right">
                     {subj.averagePercentage}%
                   </span>
                 </div>

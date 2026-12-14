@@ -498,13 +498,13 @@ export function LongitudinalGrowthTab({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
                 <Button
                   type="button"
                   onClick={() => setViewMode("deteriorating")}
                   variant={viewMode === "deteriorating" ? "default" : "outline"}
                   size="sm"
-                  className={`h-8 gap-1.5 ${ viewMode === "deteriorating" ? "bg-[var(--danger-solid)] hover:bg-[var(--danger-solid-hover)] text-white" : "border-[var(--danger-border)] text-foreground" }`}
+                  className={`w-full md:w-auto min-h-0 h-10 md:h-8.5 gap-1.5 ${ viewMode === "deteriorating" ? "bg-[var(--danger-solid)] hover:bg-[var(--danger-solid-hover)] text-white" : "border-[var(--danger-border)] text-foreground" }`}
                 >
                   <span>{viewMode === "deteriorating" ? "Viewing Deteriorating Failures" : "Inspect Deteriorating Failures"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -517,70 +517,70 @@ export function LongitudinalGrowthTab({
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 flex-wrap">
             {/* Trajectory Category Pills / Sub-filter Pills */}
             {viewMode === "deteriorating" ? (
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
                 <Button variant={chronicStatusFilter === "deteriorated" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("deteriorated")}
- className={`h-8 px-3 ${ chronicStatusFilter === "deteriorated" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ chronicStatusFilter === "deteriorated" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
  >
                   Deteriorated Failures ({chronicAnalytics?.deterioratedCount || 0})
                 </Button>
                 <Button variant={chronicStatusFilter === "improved_fail" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("improved_fail")}
- className={`h-8 px-3 ${ chronicStatusFilter === "improved_fail" ?"bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground" :"text-[var(--warning-text)] hover:bg-[var(--warning-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ chronicStatusFilter === "improved_fail" ?"bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground" :"text-[var(--warning-text)] hover:bg-[var(--warning-bg)]" }`}
  >
                   Failed with Marks Gain ({chronicAnalytics?.improvedFailCount || 0})
                 </Button>
                 <Button variant={chronicStatusFilter === "recovered" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("recovered")}
- className={`h-8 px-3 ${ chronicStatusFilter === "recovered" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ chronicStatusFilter === "recovered" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
  >
                   Recovered to Pass ({chronicAnalytics?.recoveredCount || 0})
                 </Button>
                 <Button variant={chronicStatusFilter === "all" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("all")}
- className="h-8 px-3"
+ className="min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap"
  >
                   All Baseline Failures ({chronicAnalytics?.totalBaselineFailures || 0})
                 </Button>
               </div>
             ) : viewMode === "marginal" ? (
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
                 <Button variant={marginalStatusFilter === "all" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("all")}
- className="h-8 px-3"
+ className="min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap"
  >
                   All Marginal ({marginalAnalytics?.totalMarginalCases || 0})
                 </Button>
                 <Button variant={marginalStatusFilter === "improved" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("improved")}
- className={`h-8 px-3 ${ marginalStatusFilter === "improved" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ marginalStatusFilter === "improved" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
  >
                   Solid Pass ({marginalAnalytics?.improvedCount || 0})
                 </Button>
                 <Button variant={marginalStatusFilter === "retained" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("retained")}
- className={`h-8 px-3 ${ marginalStatusFilter === "retained" ?"bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground" :"text-[var(--warning-text)] hover:bg-[var(--warning-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ marginalStatusFilter === "retained" ?"bg-[var(--warning)] hover:bg-[var(--warning)] text-primary-foreground" :"text-[var(--warning-text)] hover:bg-[var(--warning-bg)]" }`}
  >
                   Still Marginal ({marginalAnalytics?.retainedCount || 0})
                 </Button>
                 <Button variant={marginalStatusFilter === "regressed" ? "default" : "outline"} size="sm" onClick={() => setMarginalStatusFilter("regressed")}
- className={`h-8 px-3 ${ marginalStatusFilter === "regressed" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ marginalStatusFilter === "regressed" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
  >
                   Regressed ({marginalAnalytics?.regressedCount || 0})
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
                 <Button variant={filterTrajectory === "all" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("all")}
- className="h-8 px-3"
+ className="min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap"
  >
                   All Students ({totalCount})
                 </Button>
                 <Button variant={filterTrajectory === "improved" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("improved")}
- className={`h-8 px-3 ${ filterTrajectory === "improved" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ filterTrajectory === "improved" ?"bg-[var(--success)] hover:bg-[var(--success)] text-primary-foreground" :"text-[var(--success-text)] hover:bg-[var(--success-bg)]" }`}
  >
                   Improved ({growth.improvedCount})
                 </Button>
                 <Button variant={filterTrajectory === "declined" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("declined")}
- className={`h-8 px-3 ${ filterTrajectory === "declined" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ filterTrajectory === "declined" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
  >
                   Declined ({growth.declinedCount})
                 </Button>
                 <Button variant={filterTrajectory === "unchanged" ? "default" : "outline"} size="sm" onClick={() => setFilterTrajectory("unchanged")}
- className="h-8 px-3"
+ className="min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap"
  >
                   Stable ({growth.unchangedCount})
                 </Button>
@@ -652,21 +652,21 @@ export function LongitudinalGrowthTab({
               {/* View Switcher */}
               <div className="flex items-center rounded-lg bg-surface-sunken p-0.5 shrink-0">
                 <Button variant={viewMode === "roster" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("roster")}
- className="h-7 px-2.5 gap-1"
+ className="min-h-0 h-8 sm:h-7 px-2.5 gap-1"
  title="Full Cohort Roster (Sorted by Roll)"
  >
                   <LayoutList className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Roster</span>
                 </Button>
                 <Button variant={viewMode === "split" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("split")}
- className="h-7 px-2.5 gap-1"
+ className="min-h-0 h-8 sm:h-7 px-2.5 gap-1"
  title="Highlights Split View"
  >
                   <Columns2 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Highlights</span>
                 </Button>
                 <Button variant={viewMode === "marginal" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("marginal")}
- className="h-7 px-2.5 gap-1.5 relative"
+ className="min-h-0 h-8 sm:h-7 px-2.5 gap-1.5 relative"
  title="Marginal-Pass Subject Trajectory Tracker"
  >
                   <Target className="w-3.5 h-3.5 text-[var(--warning-text)]" />
@@ -678,7 +678,7 @@ export function LongitudinalGrowthTab({
                   )}
                 </Button>
                 <Button variant={viewMode === "deteriorating" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("deteriorating")}
- className="h-7 px-2.5 gap-1.5 relative"
+ className="min-h-0 h-8 sm:h-7 px-2.5 gap-1.5 relative"
  title="Persistent Deteriorating Failures Tracker"
  >
                   <AlertCircle className="w-3.5 h-3.5 text-[var(--danger-text)]" />

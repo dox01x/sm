@@ -106,13 +106,13 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
                   </div>
 
                   <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center justify-between gap-3 text-xs">
                       <span className="text-muted-foreground flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success-text)]" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success-text)] shrink-0" />
                         Pass Rate:
                       </span>
                       <span
-                        className={`font-mono font-semibold ${
+                        className={`font-mono font-semibold shrink-0 text-right tabular-nums ${
                           isHighPass ?"text-[var(--success-text)]" : isLowPass ?"text-[var(--danger-text)]" :"text-foreground"
                         }`}
                       >
@@ -120,19 +120,19 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center justify-between gap-3 text-xs">
                       <span className="text-muted-foreground flex items-center gap-1.5">
-                        <XCircle className="w-3.5 h-3.5 text-[var(--danger-text)]" />
+                        <XCircle className="w-3.5 h-3.5 text-[var(--danger-text)] shrink-0" />
                         Failure Rate:
                       </span>
-                      <span className="font-mono font-semibold text-[var(--danger-text)]">
+                      <span className="font-mono font-semibold text-[var(--danger-text)] shrink-0 text-right tabular-nums">
                         {sec.failRate}% ({sec.failCount})
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border">
+                    <div className="flex items-center justify-between gap-3 text-xs pt-1 border-t border-border">
                       <span className="text-muted-foreground">Golden A+ Achievers:</span>
-                      <span className="font-mono font-semibold text-[var(--warning-text)]">
+                      <span className="font-mono font-semibold text-[var(--warning-text)] shrink-0 text-right tabular-nums">
                         {sec.goldenAplusCount}
                       </span>
                     </div>

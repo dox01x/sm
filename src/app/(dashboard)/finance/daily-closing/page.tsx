@@ -583,14 +583,14 @@ export default function DailyClosingPage() {
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     {!signoff && hasCount && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="xs"
                         onClick={clearDenomCounts}
-                        className="text-xs h-7"
+                        className="flex-auto sm:flex-none min-w-fit min-h-0 h-9 sm:h-8 text-xs"
                       >
                         Clear Counter
                       </Button>
@@ -601,7 +601,7 @@ export default function DailyClosingPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleUnlockSignOff}
-                        className="h-8 gap-1.5"
+                        className="flex-auto sm:flex-none min-w-fit min-h-0 h-9 sm:h-8 gap-1.5"
                       >
                         <Unlock size={13} strokeWidth={2} />
                         Unlock
@@ -612,7 +612,7 @@ export default function DailyClosingPage() {
                         variant="default"
                         size="sm"
                         onClick={() => handleSignOff(countedTotal, expectedCash, variance)}
-                        className="h-8 gap-1.5"
+                        className="flex-auto sm:flex-none min-w-fit min-h-0 h-9 sm:h-8 gap-1.5"
                       >
                         <Lock size={13} strokeWidth={2} />
                         Sign Off &amp; Lock Closing
@@ -649,18 +649,18 @@ export default function DailyClosingPage() {
                       );
                     })}
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-sunken px-4 py-2.5 text-xs">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 rounded-lg bg-surface-sunken px-4 py-2.5 text-xs">
+                    <div className="flex items-center justify-between sm:block gap-2">
                       <span className="text-muted-foreground">System Net Cash: </span>
-                      <strong className="font-mono text-foreground">{formatTaka(expectedCash)}</strong>
+                      <strong className="font-mono text-foreground tabular-nums text-right">{formatTaka(expectedCash)}</strong>
                     </div>
-                    <div>
+                    <div className="flex items-center justify-between sm:block sm:text-center gap-2">
                       <span className="text-muted-foreground">Physical Cash Counted: </span>
-                      <strong className="font-mono text-foreground">{formatTaka(countedTotal)}</strong>
+                      <strong className="font-mono text-foreground tabular-nums text-right">{formatTaka(countedTotal)}</strong>
                     </div>
-                    <div>
+                    <div className="flex items-center justify-between sm:block sm:text-right gap-2">
                       <span className="text-muted-foreground">Variance: </span>
-                      <strong className={`font-mono ${!hasCount ?"text-muted-foreground" : variance === 0 ?"text-[var(--success-text)]" :"text-destructive"}`}>
+                      <strong className={`font-mono tabular-nums text-right ${!hasCount ? "text-muted-foreground" : variance === 0 ? "text-[var(--success-text)]" : "text-destructive"}`}>
                         {variance > 0 ? `+${formatTaka(variance)}` : formatTaka(variance)}
                       </strong>
                     </div>

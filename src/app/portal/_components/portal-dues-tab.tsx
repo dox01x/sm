@@ -247,7 +247,7 @@ export function PortalDuesTab({
                 key={m.month}
                 className="p-3.5 rounded-lg border border-border bg-background/55 flex flex-col justify-between hover:border-border-strong transition-colors"
               >
-                <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
                   <span className="font-semibold text-[13px] text-foreground">
                     {m.monthName}
                   </span>
@@ -263,29 +263,29 @@ export function PortalDuesTab({
                               ? "info"
                               : "neutral"
                     }
-                    className="text-[13px] font-mono h-5 px-1.5"
+                    className="text-[13px] font-mono h-5 px-1.5 shrink-0"
                   >
                     {m.status}
                   </Badge>
                 </div>
 
                 <div className="text-xs space-y-1">
-                  <div className="flex justify-between text-text-secondary">
-                    <span>Scheduled</span>
-                    <span className="font-mono text-foreground tabular-nums">
+                  <div className="flex justify-between gap-3 text-text-secondary">
+                    <span className="shrink-0">Scheduled</span>
+                    <span className="font-mono text-foreground tabular-nums text-right shrink-0">
                       {formatTaka(m.scheduled)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-text-secondary">
-                    <span>Paid</span>
-                    <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums">
+                  <div className="flex justify-between gap-3 text-text-secondary">
+                    <span className="shrink-0">Paid</span>
+                    <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums text-right shrink-0">
                       {formatTaka(m.paid)}
                     </span>
                   </div>
-                  <div className="flex justify-between pt-1.5 border-t border-border">
-                    <span className="font-medium text-foreground">Balance</span>
+                  <div className="flex justify-between gap-3 pt-1.5 border-t border-border">
+                    <span className="font-medium text-foreground shrink-0">Balance</span>
                     <span
-                      className={`font-mono font-semibold tabular-nums ${
+                      className={`font-mono font-semibold tabular-nums text-right shrink-0 ${
                         m.remaining > 0
                           ? "text-[var(--danger-text)]"
                           : "text-[var(--success-text)]"

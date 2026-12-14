@@ -1791,11 +1791,11 @@ export function StudentsView({
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <Button
                       type="button"
                       size="sm"
-                      className="h-9 gap-1.5 rounded-lg font-semibold"
+                      className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg font-semibold"
                       onClick={() =>
                         void handlePrintBulkIdCards(
                           sortedStudents.filter((s) => selectedIds.has(s.id))
@@ -1809,7 +1809,7 @@ export function StudentsView({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-9 gap-1.5 rounded-lg border-border-strong bg-card"
+                      className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
                       onClick={() =>
                         handleExportCsv(
                           sortedStudents.filter((s) => selectedIds.has(s.id))
@@ -1823,7 +1823,7 @@ export function StudentsView({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-9 gap-1 rounded-lg text-[var(--accent-foreground)]"
+                      className="flex-auto sm:flex-none min-w-fit h-9 gap-1 rounded-lg text-[var(--accent-foreground)]"
                       onClick={() => setSelectedIds(new Set())}
                     >
                       <X className="size-3.5" />

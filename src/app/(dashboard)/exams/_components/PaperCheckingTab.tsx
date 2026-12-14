@@ -2195,7 +2195,7 @@ export function PaperCheckingTab({
                 {selectedExam && sortedDisplayRows.length > 0 && (
                   <DropdownMenu
                     align="end"
-                    triggerClassName="w-full sm:w-auto h-10 rounded-lg border-border-strong bg-card text-[13.5px]"
+                    triggerClassName="w-full sm:w-auto justify-center h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px]"
                     options={[
                       {
                         label: "Print filtered list",
@@ -2236,7 +2236,7 @@ export function PaperCheckingTab({
                     variant="outline"
                     onClick={() => void handleBulkDistribute()}
                     disabled={saving}
-                    className="w-full sm:w-auto h-10 rounded-lg border-border-strong bg-card gap-1.5"
+                    className="w-full sm:w-auto h-11 sm:h-10 rounded-lg border-border-strong bg-card gap-1.5"
                   >
                     <UserCheck className="size-4 text-primary" />
                     <span>Bulk distribute ({stats.unassigned})</span>
@@ -2247,7 +2247,7 @@ export function PaperCheckingTab({
                   <Button
                     type="button"
                     onClick={handleAdd}
-                    className="w-full sm:w-auto h-10 px-4 rounded-lg gap-1.5 font-semibold"
+                    className="w-full sm:w-auto h-11 sm:h-10 px-4 rounded-lg gap-1.5 font-semibold"
                   >
                     <Plus className="size-4" strokeWidth={1.75} />
                     <span>Add distribution</span>
@@ -2257,14 +2257,14 @@ export function PaperCheckingTab({
             </div>
 
             {selectedExam && sortedDisplayRows.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-border">
+              <div className="flex items-center gap-1.5 pt-3 border-t border-border overflow-x-auto no-scrollbar sm:flex-wrap">
                 <Button
                   type="button"
                   variant={selectedStatus === "all" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setSelectedStatus("all")}
                   className={cn(
-                    "h-9 rounded-lg px-3 tabular-nums",
+                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 tabular-nums",
                     selectedStatus !== "all" && "border-border-strong bg-card"
                   )}
                 >
@@ -2276,12 +2276,12 @@ export function PaperCheckingTab({
                   size="sm"
                   onClick={() => setSelectedStatus("pending")}
                   className={cn(
-                    "h-9 rounded-lg px-3 gap-1.5 tabular-nums",
+                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
                     selectedStatus !== "pending" &&
                       "border-border-strong bg-card"
                   )}
                 >
-                  <Clock className="size-3.5" />
+                  <Clock className="size-3.5 shrink-0" />
                   <span>Pending ({stats.pending})</span>
                 </Button>
                 <Button
@@ -2292,12 +2292,12 @@ export function PaperCheckingTab({
                   size="sm"
                   onClick={() => setSelectedStatus("returned")}
                   className={cn(
-                    "h-9 rounded-lg px-3 gap-1.5 tabular-nums",
+                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
                     selectedStatus !== "returned" &&
                       "border-border-strong bg-card"
                   )}
                 >
-                  <CheckCircle className="size-3.5" />
+                  <CheckCircle className="size-3.5 shrink-0" />
                   <span>Returned ({stats.returned})</span>
                 </Button>
                 <Button
@@ -2308,7 +2308,7 @@ export function PaperCheckingTab({
                   size="sm"
                   onClick={() => setSelectedStatus("unassigned")}
                   className={cn(
-                    "h-9 rounded-lg px-3 tabular-nums",
+                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 tabular-nums",
                     selectedStatus !== "unassigned" &&
                       "border-border-strong bg-card"
                   )}
@@ -2783,73 +2783,81 @@ export function PaperCheckingTab({
                               </div>
                             )}
 
-                            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                            <div className="pt-2 border-t border-border space-y-2">
                               {!isVirtual ? (
                                 <>
-                                  {!d.date_received_from_hall && (
+                                  {(!d.date_received_from_hall ||
+                                    !normalizePaperDate(d.date_given) ||
+                                    d.status === "pending") && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      {!d.date_received_from_hall && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          className="flex-auto min-w-fit h-10 min-h-0 px-3 border-border-strong text-[var(--success-text)] font-medium"
+                                          onClick={() =>
+                                            void handleMarkReceivedFromHall(d.id)
+                                          }
+                                        >
+                                          <CheckCircle className="size-3.5 mr-1" />{" "}
+                                          Received
+                                        </Button>
+                                      )}
+                                      {!normalizePaperDate(d.date_given) && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          className="flex-auto min-w-fit h-10 min-h-0 px-3 border-border-strong text-[var(--info-text)] font-medium"
+                                          onClick={() => void handleMarkGiven(d.id)}
+                                        >
+                                          <Send className="size-3.5 mr-1" /> Given
+                                        </Button>
+                                      )}
+                                      {d.status === "pending" && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          className="flex-auto min-w-fit h-10 min-h-0 px-3 border-border-strong text-[var(--success-text)] font-medium"
+                                          onClick={() =>
+                                            void handleMarkReturned(d.id)
+                                          }
+                                        >
+                                          <CheckCircle className="size-3.5 mr-1" />{" "}
+                                          Return
+                                        </Button>
+                                      )}
+                                    </div>
+                                  )}
+                                  <div className="grid grid-cols-2 gap-2">
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
-                                      className="text-[var(--success-text)] px-2.5 font-medium"
-                                      onClick={() =>
-                                        void handleMarkReceivedFromHall(d.id)
-                                      }
+                                      className="w-full h-10 min-h-0 px-3 border-border-strong"
+                                      onClick={() => handleEdit(d)}
                                     >
-                                      <CheckCircle className="size-3.5 mr-1" />{" "}
-                                      Received
+                                      <Pencil className="size-3.5 mr-1" /> Edit
                                     </Button>
-                                  )}
-                                  {!normalizePaperDate(d.date_given) && (
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
-                                      className="text-[var(--info-text)] px-2.5 font-medium"
-                                      onClick={() => void handleMarkGiven(d.id)}
+                                      className="w-full h-10 min-h-0 px-3 border-border-strong text-destructive hover:text-destructive hover:bg-destructive/10"
+                                      onClick={() => triggerDelete(d.id)}
                                     >
-                                      <Send className="size-3.5 mr-1" /> Given
+                                      <Trash2 className="size-3.5 mr-1" /> Delete
                                     </Button>
-                                  )}
-                                  {d.status === "pending" && (
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      className="text-[var(--success-text)] px-2.5 font-medium"
-                                      onClick={() =>
-                                        void handleMarkReturned(d.id)
-                                      }
-                                    >
-                                      <CheckCircle className="size-3.5 mr-1" />{" "}
-                                      Return
-                                    </Button>
-                                  )}
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="px-2.5"
-                                    onClick={() => handleEdit(d)}
-                                  >
-                                    <Pencil className="size-3.5 mr-1" /> Edit
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-destructive hover:text-destructive hover:bg-destructive/10 px-2.5"
-                                    onClick={() => triggerDelete(d.id)}
-                                  >
-                                    <Trash2 className="size-3.5 mr-1" /> Delete
-                                  </Button>
+                                  </div>
                                 </>
                               ) : (
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="w-full border-border-strong"
+                                  className="w-full h-10 min-h-0 border-border-strong"
                                   onClick={() => handleAssign(d)}
                                 >
                                   Assign distribution
@@ -2953,13 +2961,13 @@ export function PaperCheckingTab({
               )}
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={openClassRatesModal}
-                className="h-10 sm:h-10 rounded-lg border-border-strong bg-card gap-1.5"
+                className="flex-auto sm:flex-none min-w-fit h-11 sm:h-10 px-3 rounded-lg border-border-strong bg-card gap-1.5"
               >
                 <SlidersHorizontal className="size-4" strokeWidth={1.75} />
                 <span>Class rates</span>
@@ -2972,7 +2980,7 @@ export function PaperCheckingTab({
                     type="button"
                     onClick={handlePrintRemunerationBill}
                     size="sm"
-                    className="h-10 sm:h-10 px-4 rounded-lg gap-1.5 font-semibold"
+                    className="flex-auto sm:flex-none min-w-fit h-11 sm:h-10 px-4 rounded-lg gap-1.5 font-semibold"
                   >
                     <Printer className="size-4" strokeWidth={1.75} />
                     <span>Print remuneration bill</span>

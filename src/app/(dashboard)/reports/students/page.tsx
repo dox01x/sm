@@ -417,13 +417,13 @@ export default function StudentDemographicsReportPage() {
         icon={GraduationCap}
         title={ROUTE_TERMINOLOGY["/reports/students"].title}
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             <Button
               variant="outline"
               size="sm"
               onClick={handleExportCsv}
               disabled={loading || filteredRows.length === 0}
-              className="gap-1.5"
+              className="w-full sm:w-auto min-w-0 gap-1.5"
             >
               <Download className="w-4 h-4" /> Export CSV
             </Button>
@@ -432,11 +432,11 @@ export default function StudentDemographicsReportPage() {
               size="sm"
               onClick={() => void handlePrintReport()}
               disabled={loading || filteredRows.length === 0}
-              className="gap-1.5"
+              className="w-full sm:w-auto min-w-0 gap-1.5"
             >
               <Printer className="w-4 h-4" /> Print Report
             </Button>
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Button asChild variant="outline" size="sm" className="col-span-2 sm:col-span-1 w-full sm:w-auto gap-1.5">
               <Link href="/reports">
                 <ArrowLeft className="w-4 h-4" /> All Reports
               </Link>

@@ -503,24 +503,24 @@ export function GradingTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto sm:justify-end shrink-0">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleReset}
-            className="flex-1 sm:flex-none h-10 rounded-lg border-border-strong bg-card gap-1.5"
+            className="flex-auto sm:flex-none min-w-fit h-10 sm:h-10 px-3 rounded-lg border-border-strong bg-card gap-1.5"
           >
-            <RotateCcw className="size-4" strokeWidth={1.75} />
+            <RotateCcw className="size-4 shrink-0" strokeWidth={1.75} />
             <span>Reset NCTB defaults</span>
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={openAdd}
-            className="flex-1 sm:flex-none h-10 px-4 rounded-lg gap-1.5 font-semibold"
+            className="flex-auto sm:flex-none min-w-fit h-10 sm:h-10 px-4 rounded-lg gap-1.5 font-semibold"
           >
-            <Plus className="size-4" strokeWidth={1.75} />
+            <Plus className="size-4 shrink-0" strokeWidth={1.75} />
             <span>Add rule</span>
           </Button>
         </div>

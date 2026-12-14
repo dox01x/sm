@@ -2150,14 +2150,14 @@ export function ExamDutiesTab({
             </Select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto lg:justify-end shrink-0">
             {selectedShift && duties.length > 0 && (
               <Button
                 type="button"
                 variant="outline"
                 onClick={openShiftNotifyDialog}
                 disabled={notifying}
-                className="h-10 rounded-lg border-border-strong bg-card gap-1.5"
+                className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
               >
                 {notifying ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -2173,7 +2173,7 @@ export function ExamDutiesTab({
                 type="button"
                 variant="outline"
                 onClick={handlePrint}
-                className="h-10 rounded-lg border-border-strong bg-card gap-1.5"
+                className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
               >
                 <Printer className="size-4" strokeWidth={1.75} />
                 <span>Print duty list</span>
@@ -2185,7 +2185,7 @@ export function ExamDutiesTab({
                 type="button"
                 variant="outline"
                 onClick={handlePrintTotalDutyCounts}
-                className="h-10 rounded-lg border-border-strong bg-card gap-1.5"
+                className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
                 title={
                   hasDutyRate
                     ? "Print total duty & remuneration bill"
@@ -2205,7 +2205,10 @@ export function ExamDutiesTab({
               disabled={
                 !selectedShift || saving || loadedScopeKey !== currentScopeKey
               }
-              className="h-10 px-4 rounded-lg gap-1.5 font-semibold"
+              className={cn(
+                "w-full sm:w-auto min-w-0 h-11 sm:h-10 px-3 sm:px-4 text-[13px] sm:text-[13.5px] rounded-lg gap-1.5 font-semibold",
+                !selectedExam && "col-span-2 sm:col-span-1"
+              )}
             >
               {saving ? (
                 <>
@@ -2258,22 +2261,28 @@ export function ExamDutiesTab({
 
           {/* Shift Subjects Reference */}
           {shiftSubjectsSummary.length > 0 && (
-            <div className={cn(DASH_CARD, "px-5 py-3.5 flex flex-wrap items-center gap-2")}>
-              <span className="text-[13px] font-semibold text-text-muted mr-1">
+            <div className={cn(DASH_CARD, "px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2")}>
+              <span className="text-[13px] font-semibold text-text-muted shrink-0 sm:mr-1">
                 Papers in this shift:
               </span>
-              {shiftSubjectsSummary.map((s, idx) => {
-                const teacherSuffix =
-                  s.teacher_names.length > 0
-                    ? ` (${s.teacher_names.join(", ")})`
-                    : "";
-                return (
-                  <Badge key={idx} variant="info">
-                    {s.class_name}: {s.subject_name}
-                    {teacherSuffix}
-                  </Badge>
-                );
-              })}
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                {shiftSubjectsSummary.map((s, idx) => {
+                  const teacherSuffix =
+                    s.teacher_names.length > 0
+                      ? ` (${s.teacher_names.join(", ")})`
+                      : "";
+                  return (
+                    <Badge
+                      key={idx}
+                      variant="info"
+                      className="flex sm:inline-flex w-full sm:w-auto justify-start h-auto min-h-7 py-1 px-2.5 whitespace-normal text-left leading-snug"
+                    >
+                      {s.class_name}: {s.subject_name}
+                      {teacherSuffix}
+                    </Badge>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -2315,65 +2324,105 @@ export function ExamDutiesTab({
                         </div>
 
                         {detail.seatedClasses.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {detail.seatedClasses.map((sc, idx) => (
-                              <Badge
-                                key={idx}
-                                variant="outline"
-                                className="h-6 px-2 text-[12.5px] font-normal tabular-nums"
-                              >
-                                {sc.class_name}
-                                {sc.section_name
-                                  ? ` (${sc.section_name})`
-                                  : ""}{" "}
-                                · {sc.allocated_students}
-                              </Badge>
-                            ))}
+                          <div
+                            className={cn(
+                              "grid gap-1.5",
+                              detail.seatedClasses.length > 1
+                                ? "grid-cols-2"
+                                : "grid-cols-1"
+                            )}
+                          >
+                            {detail.seatedClasses.map((sc, idx) => {
+                              const label = `${sc.class_name}${
+                                sc.section_name ? ` (${sc.section_name})` : ""
+                              }`;
+                              const isLastOdd =
+                                detail.seatedClasses.length > 1 &&
+                                detail.seatedClasses.length % 2 === 1 &&
+                                idx === detail.seatedClasses.length - 1;
+                              return (
+                                <Badge
+                                  key={idx}
+                                  variant="outline"
+                                  title={`${label} · ${sc.allocated_students}`}
+                                  className={cn(
+                                    "flex w-full min-w-0 justify-between h-7 px-2.5 text-[12.5px] font-normal tabular-nums",
+                                    isLastOdd && "col-span-2"
+                                  )}
+                                >
+                                  <span className="truncate">{label}</span>
+                                  <span className="shrink-0 font-semibold text-foreground">
+                                    {sc.allocated_students}
+                                  </span>
+                                </Badge>
+                              );
+                            })}
                           </div>
                         )}
 
-                        {detail.examSubjects.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {(() => {
-                              const grouped = new Map<
-                                string,
-                                { className: string; subjects: string[] }
-                              >();
-                              detail.examSubjects.forEach((es) => {
-                                const key = es.class_name.trim();
-                                if (!grouped.has(key)) {
-                                  grouped.set(key, {
-                                    className: es.class_name.trim(),
-                                    subjects: [],
-                                  });
-                                }
-                                const sub = es.subject_name.trim();
-                                if (
-                                  sub &&
-                                  !grouped.get(key)!.subjects.includes(sub)
-                                ) {
-                                  grouped.get(key)!.subjects.push(sub);
-                                }
+                        {detail.examSubjects.length > 0 && (() => {
+                          const grouped = new Map<
+                            string,
+                            { className: string; subjects: string[] }
+                          >();
+                          detail.examSubjects.forEach((es) => {
+                            const key = es.class_name.trim();
+                            if (!grouped.has(key)) {
+                              grouped.set(key, {
+                                className: es.class_name.trim(),
+                                subjects: [],
                               });
-                              return Array.from(grouped.values()).flatMap(
-                                (g, idx) =>
-                                  g.subjects.map((sub, sIdx) => (
-                                    <Badge
-                                      key={`${idx}-${sIdx}`}
-                                      variant="success"
-                                      className="h-6 px-2 text-[12.5px] font-normal"
-                                    >
-                                      {g.className}: {sub}
-                                    </Badge>
-                                  ))
-                              );
-                            })()}
-                          </div>
-                        )}
+                            }
+                            const sub = es.subject_name.trim();
+                            if (
+                              sub &&
+                              !grouped.get(key)!.subjects.includes(sub)
+                            ) {
+                              grouped.get(key)!.subjects.push(sub);
+                            }
+                          });
+                          const subjectItems = Array.from(grouped.values()).flatMap(
+                            (g, idx) =>
+                              g.subjects.map((sub, sIdx) => ({
+                                key: `${idx}-${sIdx}`,
+                                text: `${g.className}: ${sub}`,
+                              }))
+                          );
+                          return (
+                            <div
+                              className={cn(
+                                "grid gap-1.5",
+                                subjectItems.length > 1
+                                  ? "grid-cols-2"
+                                  : "grid-cols-1"
+                              )}
+                            >
+                              {subjectItems.map((item, itemIdx) => {
+                                const isLastOdd =
+                                  subjectItems.length > 1 &&
+                                  subjectItems.length % 2 === 1 &&
+                                  itemIdx === subjectItems.length - 1;
+                                return (
+                                  <Badge
+                                    key={item.key}
+                                    variant="success"
+                                    title={item.text}
+                                    className={cn(
+                                      "flex w-full min-w-0 justify-start h-7 px-2.5 text-[12.5px] font-normal",
+                                      isLastOdd && "col-span-2"
+                                    )}
+                                  >
+                                    <span className="truncate">{item.text}</span>
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="p-5 space-y-3">
-                        <div className="flex flex-wrap gap-2 min-h-[30px]">
+                        <div className="space-y-1.5 min-h-[36px]">
                           {roomDutiesList.map((d) => {
                             const teacher = teachers.find(
                               (t) => t.id === d.teacher_id
@@ -2382,7 +2431,7 @@ export function ExamDutiesTab({
                             return (
                               <div
                                 key={d.teacher_id}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-background px-2.5 py-1 text-[13px] font-medium text-foreground"
+                                className="flex w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-background px-3 py-1.5 text-[13.5px] font-medium text-foreground"
                               >
                                 <button
                                   type="button"
@@ -2390,45 +2439,47 @@ export function ExamDutiesTab({
                                     teacher &&
                                     setSelectedTeacherForModal(teacher)
                                   }
-                                  className="text-left hover:text-[var(--link)] transition-colors cursor-pointer"
+                                  className="min-w-0 flex-1 truncate text-left hover:text-[var(--link)] transition-colors cursor-pointer"
                                   title="View full duty schedule"
                                 >
                                   {teacher?.name || "Unknown"}
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    teacher &&
-                                    setSelectedTeacherForModal(teacher)
-                                  }
-                                  className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[12px] font-semibold rounded bg-[var(--primary-tint)] text-[var(--accent-foreground)] tabular-nums cursor-pointer"
-                                  title={`${count} total ${count === 1 ? "duty" : "duties"
-                                    }`}
-                                >
-                                  {count}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleRemoveTeacher(
-                                      detail.room.id,
-                                      d.teacher_id
-                                    )
-                                  }
-                                  className="ml-0.5 rounded p-0.5 text-text-muted hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
-                                  aria-label={`Remove ${teacher?.name || "teacher"
-                                    } from ${detail.room.name}`}
-                                  title="Remove from room"
-                                >
-                                  <X className="size-3.5" />
-                                </button>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      teacher &&
+                                      setSelectedTeacherForModal(teacher)
+                                    }
+                                    className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[12px] font-semibold rounded bg-[var(--primary-tint)] text-[var(--accent-foreground)] tabular-nums cursor-pointer"
+                                    title={`${count} total ${count === 1 ? "duty" : "duties"
+                                      }`}
+                                  >
+                                    {count}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleRemoveTeacher(
+                                        detail.room.id,
+                                        d.teacher_id
+                                      )
+                                    }
+                                    className="inline-flex items-center justify-center size-6 rounded text-text-muted hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
+                                    aria-label={`Remove ${teacher?.name || "teacher"
+                                      } from ${detail.room.name}`}
+                                    title="Remove from room"
+                                  >
+                                    <X className="size-3.5" />
+                                  </button>
+                                </div>
                               </div>
                             );
                           })}
                           {roomDutiesList.length === 0 && (
-                            <span className="text-[13px] text-text-muted">
+                            <div className="flex items-center min-h-[36px] text-[13px] text-text-muted">
                               No invigilator assigned yet
-                            </span>
+                            </div>
                           )}
                         </div>
 
@@ -2814,15 +2865,15 @@ export function ExamDutiesTab({
                     )}
                   </div>
 
-                  <div className="p-4 px-5 border-t border-border flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <div className="p-4 px-5 border-t border-border grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2">
+                    <div className="contents sm:flex sm:items-center sm:gap-2">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         disabled={tDuties.length === 0}
                         onClick={() => handlePrintTeacherDutySlip(t)}
-                        className="gap-1.5 px-4 border-border-strong"
+                        className="w-full sm:w-auto min-w-0 h-11 sm:h-9.5 px-3 sm:px-4 gap-1.5 border-border-strong"
                       >
                         <Printer className="size-4" />
                         <span>Print duty slip</span>
@@ -2833,7 +2884,7 @@ export function ExamDutiesTab({
                         size="sm"
                         disabled={tDuties.length === 0}
                         onClick={() => openTeacherScheduleNotifyDialog(t)}
-                        className="gap-1.5 px-4 border-border-strong"
+                        className="w-full sm:w-auto min-w-0 h-11 sm:h-9.5 px-3 sm:px-4 gap-1.5 border-border-strong"
                       >
                         <MessageSquare className="size-4" />
                         <span>Notify</span>
@@ -2844,7 +2895,7 @@ export function ExamDutiesTab({
                       variant="secondary"
                       size="sm"
                       onClick={() => setSelectedTeacherForModal(null)}
-                      className="px-5"
+                      className="col-span-2 sm:col-span-1 w-full sm:w-auto h-11 sm:h-9.5 px-5"
                     >
                       Close
                     </Button>

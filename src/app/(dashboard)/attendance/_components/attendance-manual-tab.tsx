@@ -766,7 +766,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             aria-label="Previous day"
                             disabled={effectiveActionDay <= 1}
                             onClick={() => setSelectedActionDay(Math.max(1, effectiveActionDay - 1))}
-                            className="h-8 w-8 bg-card"
+                            className="min-h-0 min-w-0 h-9 w-9 sm:h-8 sm:w-8 bg-card"
                         >
                             <ChevronLeft className="h-3.5 w-3.5" />
                         </Button>
@@ -775,7 +775,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             value={String(effectiveActionDay)}
                             onValueChange={(val) => setSelectedActionDay(Number(val))}
                         >
-                            <SelectTrigger id="attendance-action-day" aria-label="Select attendance day" className="h-8 w-[125px] font-semibold px-2.5">
+                            <SelectTrigger id="attendance-action-day" aria-label="Select attendance day" className="h-9 sm:h-8 w-[125px] font-semibold px-2.5">
                                 <SelectValue placeholder={`Day ${effectiveActionDay}`} />
                             </SelectTrigger>
                             <SelectContent className="max-h-60">
@@ -799,19 +799,19 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             aria-label="Next day"
                             disabled={effectiveActionDay >= daysInMonth}
                             onClick={() => setSelectedActionDay(Math.min(daysInMonth, effectiveActionDay + 1))}
-                            className="h-8 w-8 bg-card"
+                            className="min-h-0 min-w-0 h-9 w-9 sm:h-8 sm:w-8 bg-card"
                         >
                             <ChevronRight className="h-3.5 w-3.5" />
                         </Button>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:flex-wrap w-full sm:w-auto">
                         <Button
                             type="button"
                             variant="outline"
                             size="sm"
                             disabled={isActiveDayFuture}
-                            className="h-8 px-2.5 bg-card whitespace-nowrap"
+                            className="w-full sm:w-auto min-w-0 min-h-0 h-9 sm:h-8 px-2.5 text-[12.5px] sm:text-[13px] bg-card whitespace-nowrap"
                             onClick={() => markAllForDay(effectiveActionDay, "P")}
                         >
                             Mark All Present
@@ -821,7 +821,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             variant="outline"
                             size="sm"
                             disabled={isActiveDayFuture}
-                            className="h-8 px-2.5 bg-card text-primary border-primary/30 hover:bg-primary/10 whitespace-nowrap"
+                            className="w-full sm:w-auto min-w-0 min-h-0 h-9 sm:h-8 px-2.5 text-[12.5px] sm:text-[13px] bg-card text-primary border-primary/30 hover:bg-primary/10 whitespace-nowrap"
                             onClick={() => markUnmarkedPresent(effectiveActionDay)}
                         >
                             Mark Unmarked Present
@@ -831,7 +831,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             variant="outline"
                             size="sm"
                             disabled={isActiveDayFuture}
-                            className="h-8 px-2.5 bg-card text-destructive hover:bg-destructive/10 whitespace-nowrap"
+                            className="w-full sm:w-auto min-w-0 min-h-0 h-9 sm:h-8 px-2.5 text-[12.5px] sm:text-[13px] bg-card text-destructive hover:bg-destructive/10 whitespace-nowrap"
                             onClick={() => markAllForDay(effectiveActionDay, "A")}
                         >
                             Mark All Absent
@@ -840,7 +840,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 px-2.5 bg-card text-muted-foreground hover:text-foreground whitespace-nowrap"
+                            className="w-full sm:w-auto min-w-0 min-h-0 h-9 sm:h-8 px-2.5 text-[12.5px] sm:text-[13px] bg-card text-muted-foreground hover:text-foreground whitespace-nowrap"
                             onClick={() => clearAllForDay(effectiveActionDay)}
                             title="Clear attendance for this day (set as off-day/holiday)"
                         >
@@ -1008,7 +1008,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                         })}
                     </div>
 
-                    <div className="border-t border-border bg-surface-sunken px-4 py-3 flex items-center justify-between text-xs font-semibold text-text-muted">
+                    <div className="border-t border-border bg-surface-sunken px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-text-muted">
                         <span>
                             {filtered.length} student{filtered.length !== 1 ? "s" : ""}
                         </span>
@@ -1133,7 +1133,7 @@ export function AttendanceManualTab({ filters, onSaveComplete }: Props) {
                             </tbody>
                         </table>
                     </div>
-                    <div className="border-t border-border bg-surface-sunken px-4 py-3 flex items-center justify-between text-xs font-semibold text-text-muted">
+                    <div className="border-t border-border bg-surface-sunken px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-text-muted">
                         <span>{filtered.length} student{filtered.length !== 1 ? "s" : ""}</span>
                     </div>
                 </div>

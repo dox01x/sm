@@ -314,28 +314,28 @@ export default function PublishResultsPage() {
 
           {confirmExam && (
             <div className="rounded-lg bg-surface-sunken p-3.5 space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-start sm:items-center justify-between gap-3">
                 <span className="text-muted-foreground font-medium">Computed Results</span>
-                <Badge variant="outline" className="font-mono font-semibold tabular-nums">
+                <Badge variant="outline" className="font-mono font-semibold tabular-nums shrink-0">
                   {resultCounts[confirmExam.id] ?? 0}{" "}
                   {(resultCounts[confirmExam.id] ?? 0) === 1 ? "result" : "results"}
                 </Badge>
               </div>
               {!confirmExam.is_published && (
                 <>
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
+                  <div className="flex items-start sm:items-center justify-between gap-3 pt-1.5 border-t border-border">
                     <span className="text-muted-foreground font-medium">
                       Auto-post announcement notice
                     </span>
-                    <Badge variant={isAutoPostEnabled(confirmExam.id) ? "success" : "secondary"}>
+                    <Badge variant={isAutoPostEnabled(confirmExam.id) ? "success" : "secondary"} className="shrink-0">
                       {isAutoPostEnabled(confirmExam.id) ? "Enabled" : "Off"}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
+                  <div className="flex items-start sm:items-center justify-between gap-3 pt-1.5 border-t border-border">
                     <span className="text-muted-foreground font-medium">
                       Send Guardian SMS alert (Paid SMS)
                     </span>
-                    <Badge variant={isSmsEnabled(confirmExam.id) ? "warning" : "secondary"}>
+                    <Badge variant={isSmsEnabled(confirmExam.id) ? "warning" : "secondary"} className="shrink-0">
                       {isSmsEnabled(confirmExam.id) ? "Enabled (Charges apply)" : "Off"}
                     </Badge>
                   </div>

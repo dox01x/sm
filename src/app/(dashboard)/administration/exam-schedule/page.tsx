@@ -786,9 +786,9 @@ export default function ExamSchedulePage() {
                 title="Exam Schedule"
                 className="no-print"
                 actions={
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                         {schedules.length > 0 && selectedExam && (
-                            <Button variant="destructive" size="sm" onClick={handleDeleteRoutine} className="gap-1.5">
+                            <Button variant="destructive" size="sm" onClick={handleDeleteRoutine} className="flex-auto sm:flex-none min-w-fit gap-1.5">
                                 <Trash size={15} strokeWidth={1.5} /> Delete Schedule
                             </Button>
                         )}
@@ -799,7 +799,7 @@ export default function ExamSchedulePage() {
                                 size="sm"
                                 disabled={loading || schedulesLoading || configLoading}
                                 onClick={handlePrint}
-                                className="gap-1.5 bg-background hover:bg-surface-hover"
+                                className="flex-auto sm:flex-none min-w-fit gap-1.5 bg-background hover:bg-surface-hover"
                             >
                                 <Printer size={15} strokeWidth={1.5} /> Print
                             </Button>

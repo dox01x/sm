@@ -177,9 +177,9 @@ export function PortalAttendanceTab({
               return (
                 <div
                   key={rec.id}
-                  className="p-3.5 sm:px-5 flex items-center justify-between text-xs"
+                  className="p-3.5 sm:px-5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-semibold text-[13.5px] text-foreground block">
                       {formatDhakaDate(rec.att_date, {
                         weekday: "short",
@@ -192,7 +192,7 @@ export function PortalAttendanceTab({
                       {rec.source || "Daily Roster"}
                     </span>
                   </div>
-                  <div>
+                  <div className="shrink-0">
                     {isPres ? (
                       <Badge
                         variant="success"

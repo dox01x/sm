@@ -392,14 +392,14 @@ export default function NoticeBoardPage() {
                             </CardHeader>
                             <CardContent className="pt-1 pb-3 sm:pb-4">
                                 <p className="text-[13.5px] text-text-muted whitespace-pre-wrap line-clamp-3 leading-relaxed">{n.content}</p>
-                                <div className="flex flex-wrap items-center gap-2 mt-3 pt-2.5 border-t border-border">
-                                    <Button variant="outline" size="xs" onClick={() => openEditDialog(n)}>
+                                <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 mt-3 pt-2.5 border-t border-border">
+                                    <Button variant="outline" size="xs" className="w-full sm:w-auto min-h-0 h-9 sm:h-8" onClick={() => openEditDialog(n)}>
                                         <Pencil size={13} className="mr-1" /> Edit
                                     </Button>
-                                    <Button variant="outline" size="xs" onClick={() => handlePrintNotice(n)}>
+                                    <Button variant="outline" size="xs" className="w-full sm:w-auto min-h-0 h-9 sm:h-8" onClick={() => handlePrintNotice(n)}>
                                         <Printer size={13} className="mr-1" /> Print
                                     </Button>
-                                    <Button variant="ghost" size="xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive ml-auto" onClick={() => setDeleteNoticeConfirm({ open: true, notice: n, loading: false })}>
+                                    <Button variant="ghost" size="xs" className="w-full sm:w-auto min-h-0 h-9 sm:h-8 text-destructive hover:bg-destructive/10 hover:text-destructive sm:ml-auto" onClick={() => setDeleteNoticeConfirm({ open: true, notice: n, loading: false })}>
                                         <Trash size={13} className="mr-1" /> Delete
                                     </Button>
                                 </div>

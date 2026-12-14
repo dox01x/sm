@@ -941,13 +941,13 @@ export default function SettingsPage() {
                             </p>
                         </div>
                     </div>
-                    <div className="flex gap-2 shrink-0">
-                        <Button asChild size="sm">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full md:w-auto shrink-0">
+                        <Button asChild size="sm" className="w-full sm:w-auto min-w-0">
                             <Link href="/promotion">
                                 Promote Students <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                             </Link>
                         </Button>
-                        <Button variant="secondary" size="sm" onClick={dismissReminder}>
+                        <Button variant="secondary" size="sm" className="w-full sm:w-auto min-w-0" onClick={dismissReminder}>
                             Dismiss
                         </Button>
                     </div>
@@ -1206,8 +1206,8 @@ export default function SettingsPage() {
                         {/* Detailed Marks Entry Switch */}
                         <Card className="border border-border bg-card">
                             <CardContent className="p-5 flex items-start justify-between gap-4">
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center gap-2">
+                                <div className="space-y-1.5 min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         <Label className="text-sm text-foreground">Detailed Marks Entry</Label>
                                         <Badge variant={detailedMarks ? "default" : "secondary"} className="text-[13px] font-semibold">
                                             {detailedMarks ? "Enabled" : "Simple Total"}
@@ -1218,6 +1218,7 @@ export default function SettingsPage() {
                                     </p>
                                 </div>
                                 <Switch
+                                    className="shrink-0"
                                     aria-label="Detailed Marks Entry"
                                     checked={detailedMarks}
                                     disabled={savingPrefs}
@@ -1251,8 +1252,8 @@ export default function SettingsPage() {
                         {/* Promotion Pre-check Switch */}
                         <Card className="border border-border bg-card">
                             <CardContent className="p-5 flex items-start justify-between gap-4">
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center gap-2">
+                                <div className="space-y-1.5 min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         <Label className="text-sm text-foreground">Promotion Eligibility Validation</Label>
                                         <Badge variant={promotionCheckEnabled ? "default" : "secondary"} className="text-[13px] font-semibold">
                                             {promotionCheckEnabled ? "Enabled" : "Bypassed"}
@@ -1263,6 +1264,7 @@ export default function SettingsPage() {
                                     </p>
                                 </div>
                                 <Switch
+                                    className="shrink-0"
                                     aria-label="Promotion Eligibility Validation"
                                     checked={promotionCheckEnabled}
                                     onCheckedChange={(checked) => {
@@ -1626,8 +1628,8 @@ export default function SettingsPage() {
                                                     key={pair.name}
                                                     className="flex items-center justify-between p-3.5 rounded-lg bg-surface-sunken gap-3"
                                                 >
-                                                    <div className="space-y-0.5">
-                                                        <div className="flex items-center gap-2">
+                                                    <div className="space-y-0.5 min-w-0 flex-1">
+                                                        <div className="flex flex-wrap items-center gap-2">
                                                             <h3 className="text-[13.5px] font-medium text-foreground">{pair.name}</h3>
                                                             <Badge variant="outline" className="text-[13px] font-mono">
                                                                 {pair.fullMarks} Marks &bull; Pass: {pair.passMarks}
@@ -1638,6 +1640,7 @@ export default function SettingsPage() {
                                                         </p>
                                                     </div>
                                                     <Switch
+                                                        className="shrink-0"
                                                         aria-label={`Enable ${pair.name} pairing`}
                                                         checked={pair.enabled !== false}
                                                         onCheckedChange={(checked) => {
@@ -1838,12 +1841,12 @@ export default function SettingsPage() {
                                             Select all subjects that represent oral/viva exams. The policy switch above applies specifically to these subjects.
                                         </p>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <Button type="button" variant="outline" size="sm" onClick={handleAutoDetectOralSubjects} className="h-8 px-3 gap-1.5 shadow-none border-border" >
+                                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                                        <Button type="button" variant="outline" size="sm" onClick={handleAutoDetectOralSubjects} className="flex-auto sm:flex-none min-w-fit min-h-0 h-9 sm:h-8 px-3 gap-1.5 shadow-none border-border" >
                                             <Search className="h-3.5 w-3.5 text-primary" />
                                             Auto-Detect
                                         </Button>
-                                        <Button type="button" variant="ghost" size="sm" onClick={handleClearOralSubjects} disabled={oralSubjectNames.length === 0} className="h-8 px-2.5 text-muted-foreground hover:text-destructive shadow-none" >
+                                        <Button type="button" variant="ghost" size="sm" onClick={handleClearOralSubjects} disabled={oralSubjectNames.length === 0} className="flex-auto sm:flex-none min-w-fit min-h-0 h-9 sm:h-8 px-2.5 text-muted-foreground hover:text-destructive shadow-none" >
                                             Clear All
                                         </Button>
                                     </div>
@@ -1919,31 +1922,31 @@ export default function SettingsPage() {
                                     <p className="text-[13px] text-muted-foreground">Quickly set uniform rates across all classes at once.</p>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <div className="flex items-center gap-1.5">
-                                        <div className="relative w-28">
+                                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
+                                    <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                                        <div className="relative flex-1 sm:flex-none sm:w-28">
                                             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground font-semibold">
                                                 BDT
                                             </span>
                                             <Input type="number" min="0" step="0.01" placeholder="Main" value={batchMainRate} onChange={(e) => setBatchMainRate(e.target.value)}
-                                                className="pl-11 h-8 font-mono font-semibold"
+                                                className="pl-11 h-9 sm:h-8 font-mono font-semibold"
                                             />
                                         </div>
-                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchMainRate} className="h-8 px-2.5 border-border shadow-none" >
+                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchMainRate} className="min-h-0 h-9 sm:h-8 px-3 shrink-0 border-border shadow-none" >
                                             Set All Main
                                         </Button>
                                     </div>
 
-                                    <div className="flex items-center gap-1.5">
-                                        <div className="relative w-28">
+                                    <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                                        <div className="relative flex-1 sm:flex-none sm:w-28">
                                             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-primary font-semibold">
                                                 BDT
                                             </span>
                                             <Input type="number" min="0" step="0.01" placeholder="Recheck" value={batchRecheckRate} onChange={(e) => setBatchRecheckRate(e.target.value)}
-                                                className="pl-11 h-8 font-mono font-semibold text-primary"
+                                                className="pl-11 h-9 sm:h-8 font-mono font-semibold text-primary"
                                             />
                                         </div>
-                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchRecheckRate} className="h-8 px-2.5 border-border shadow-none" >
+                                        <Button type="button" size="sm" variant="outline" onClick={handleApplyBatchRecheckRate} className="min-h-0 h-9 sm:h-8 px-3 shrink-0 border-border shadow-none" >
                                             Set All Recheck
                                         </Button>
                                     </div>
@@ -2031,7 +2034,7 @@ export default function SettingsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* User Accounts Card — super_admin only (matches API/route guard) */}
                         {role === "super_admin" && (
-                            <Card className="border border-border bg-card">
+                            <Card className="border border-border bg-card flex flex-col">
                                 <CardHeader className="pb-3 border-b border-border">
                                     <div className="p-2.5 rounded-lg bg-primary/10 text-primary w-fit mb-2">
                                         <Users className="h-5 w-5" />
@@ -2040,17 +2043,17 @@ export default function SettingsPage() {
                                         User Management &amp; Role Accounts
                                     </CardTitle>
                                 </CardHeader>
-                                <CardContent className="pt-5 space-y-4">
-                                    <div className="p-3.5 rounded-lg bg-surface-sunken space-y-2 text-xs">
-                                        <div className="flex justify-between items-center gap-4">
-                                            <span className="text-muted-foreground font-medium shrink-0">Supported Roles:</span>
-                                            <span className="font-semibold text-foreground text-right">{Object.values(ROLE_LABELS_EN).join(", ")}</span>
+                                <CardContent className="pt-5 flex-1 flex flex-col justify-between gap-4">
+                                    <dl className="p-3.5 rounded-lg bg-surface-sunken divide-y divide-border/70 text-xs">
+                                        <div className="flex flex-col sm:grid sm:grid-cols-[155px_1fr] sm:items-baseline gap-0.5 sm:gap-4 py-2 first:pt-0 last:pb-0">
+                                            <dt className="text-muted-foreground font-medium">Supported Roles</dt>
+                                            <dd className="font-semibold text-foreground leading-snug">{Object.values(ROLE_LABELS_EN).join(", ")}</dd>
                                         </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-muted-foreground font-medium">Class Teacher Linking:</span>
-                                            <span className="font-semibold text-foreground">Class &amp; Section Assignment</span>
+                                        <div className="flex flex-col sm:grid sm:grid-cols-[155px_1fr] sm:items-baseline gap-0.5 sm:gap-4 py-2 first:pt-0 last:pb-0">
+                                            <dt className="text-muted-foreground font-medium">Class Teacher Linking</dt>
+                                            <dd className="font-semibold text-foreground leading-snug">Class &amp; Section Assignment</dd>
                                         </div>
-                                    </div>
+                                    </dl>
                                     <Button asChild className="w-full bg-primary text-primary-foreground gap-1.5 shadow-none">
                                         <Link href="/settings/users">
                                             Manage User Accounts <ExternalLink className="h-3.5 w-3.5 ml-1" />
@@ -2061,7 +2064,7 @@ export default function SettingsPage() {
                         )}
 
                         {/* Permissions Matrix Card */}
-                        <Card className="border border-border bg-card">
+                        <Card className="border border-border bg-card flex flex-col">
                             <CardHeader className="pb-3 border-b border-border">
                                 <div className="p-2.5 rounded-lg bg-primary/10 text-primary w-fit mb-2">
                                     <Shield className="h-5 w-5" />
@@ -2070,17 +2073,17 @@ export default function SettingsPage() {
                                     Role-Based Permissions Matrix
                                 </CardTitle>
                             </CardHeader>
-                            <CardContent className="pt-5 space-y-4">
-                                <div className="p-3.5 rounded-lg bg-surface-sunken space-y-2 text-xs">
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-muted-foreground font-medium">RBAC Status:</span>
-                                        <span className="font-semibold text-foreground">Strict Server &amp; Client Enforced</span>
+                            <CardContent className="pt-5 flex-1 flex flex-col justify-between gap-4">
+                                <dl className="p-3.5 rounded-lg bg-surface-sunken divide-y divide-border/70 text-xs">
+                                    <div className="flex flex-col sm:grid sm:grid-cols-[155px_1fr] sm:items-baseline gap-0.5 sm:gap-4 py-2 first:pt-0 last:pb-0">
+                                        <dt className="text-muted-foreground font-medium">RBAC Status</dt>
+                                        <dd className="font-semibold text-foreground leading-snug">Strict Server &amp; Client Enforced</dd>
                                     </div>
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-muted-foreground font-medium">Access Control:</span>
-                                        <span className="font-semibold text-foreground">{CANONICAL_PERMISSION_MATRIX.length} Module Access Policies</span>
+                                    <div className="flex flex-col sm:grid sm:grid-cols-[155px_1fr] sm:items-baseline gap-0.5 sm:gap-4 py-2 first:pt-0 last:pb-0">
+                                        <dt className="text-muted-foreground font-medium">Access Control</dt>
+                                        <dd className="font-semibold text-foreground leading-snug tabular-nums">{CANONICAL_PERMISSION_MATRIX.length} Module Access Policies</dd>
                                     </div>
-                                </div>
+                                </dl>
                                 <Button asChild variant="outline" className="w-full border-border gap-1.5 shadow-none">
                                     <Link href="/settings/permissions">
                                         View Permissions Matrix <ExternalLink className="h-3.5 w-3.5 ml-1" />

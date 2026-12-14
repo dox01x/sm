@@ -1259,11 +1259,11 @@ export function StudentProfileSheet({
                             <TabsContent value="academic" className="space-y-4">
                                 {/* Action & Filter Bar for Academic Tab */}
                                 <div className="flex items-center justify-between flex-wrap gap-3 bg-surface-sunken p-3.5 rounded-lg">
-                                    <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border flex-wrap">
+                                    <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border overflow-x-auto no-scrollbar max-w-full sm:flex-wrap">
                                         <Button
                                             size="sm"
                                             variant={selectedCategoryTab === "all" ? "default" : "ghost"}
-                                            className="h-8 px-3"
+                                            className="min-h-0 h-8 px-3 shrink-0 whitespace-nowrap"
                                             onClick={() => setSelectedCategoryTab("all")}
                                         >
                                             All Examinations
@@ -1271,7 +1271,7 @@ export function StudentProfileSheet({
                                         <Button
                                             size="sm"
                                             variant={selectedCategoryTab === "mct" ? "default" : "ghost"}
-                                            className="h-8 px-3"
+                                            className="min-h-0 h-8 px-3 shrink-0 whitespace-nowrap"
                                             onClick={() => setSelectedCategoryTab("mct")}
                                         >
                                             MCT vs MCT
@@ -1279,13 +1279,13 @@ export function StudentProfileSheet({
                                         <Button
                                             size="sm"
                                             variant={selectedCategoryTab === "semesterAndStandalone" ? "default" : "ghost"}
-                                            className="h-8 px-3"
+                                            className="min-h-0 h-8 px-3 shrink-0 whitespace-nowrap"
                                             onClick={() => setSelectedCategoryTab("semesterAndStandalone")}
                                         >
                                             Semester vs Semester vs Standalone
                                         </Button>
                                     </div>
-                                    <Button size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="gap-1.5">
+                                    <Button size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="w-full sm:w-auto min-h-0 h-9 sm:h-8.5 gap-1.5">
                                         <Printer className="h-4 w-4" />
                                         Print
                                     </Button>
@@ -1481,12 +1481,12 @@ export function StudentProfileSheet({
                                     <CardContent className="space-y-3">
                                         {results.length === 0 && <p className="text-sm text-muted-foreground">No exam records.</p>}
                                         {results.map((r) => (
-                                            <div key={r.id} className="flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0">
-                                                <div>
+                                            <div key={r.id} className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0">
+                                                <div className="min-w-0">
                                                     <p className="font-semibold text-foreground">{exams.find((e) => e.id === r.exam_id)?.name || r.exam_id}</p>
                                                     <p className="text-xs text-muted-foreground font-medium">Year {r.academic_year}</p>
                                                 </div>
-                                                <div className="text-right">
+                                                <div className="shrink-0 text-right tabular-nums">
                                                     <p className="text-base font-semibold text-foreground">{Number(r.percentage).toFixed(2)}%</p>
                                                     <p className="text-xs text-muted-foreground font-medium">GPA {Number(r.gpa).toFixed(2)}</p>
                                                 </div>

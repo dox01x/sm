@@ -499,11 +499,11 @@ export default function PaymentsPage() {
         icon={Banknote}
         title="Payment Receipts"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5"
+              className="flex-auto sm:flex-none min-w-fit gap-1.5"
               onClick={handleRunReconciliation}
               disabled={reconciling}
             >
@@ -514,7 +514,7 @@ export default function PaymentsPage() {
               )}
               Reconciliation Scan
             </Button>
-            <Button asChild size="sm" className="gap-1.5">
+            <Button asChild size="sm" className="flex-auto sm:flex-none min-w-fit gap-1.5">
               <Link href="/finance/tuition/collect">
                 <PlusCircle className="w-4 h-4" />
                 Collect Fees
@@ -671,13 +671,13 @@ export default function PaymentsPage() {
                     {totalPaymentsCount.toLocaleString()} receipts · Page {page}{" "}
                     of {totalPages}
                   </p>
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                     <Button
                       variant="outline"
                       size="sm"
                       disabled={page <= 1 || loading}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="gap-1 min-h-[36px]"
+                      className="w-full sm:w-auto gap-1 min-h-[36px]"
                     >
                       <ChevronLeft className="w-4 h-4" />
                       Previous
@@ -687,7 +687,7 @@ export default function PaymentsPage() {
                       size="sm"
                       disabled={page >= totalPages || loading}
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      className="gap-1 min-h-[36px]"
+                      className="w-full sm:w-auto gap-1 min-h-[36px]"
                     >
                       Next
                       <ChevronRight className="w-4 h-4" />

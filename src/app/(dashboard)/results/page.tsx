@@ -1523,7 +1523,7 @@ export default function ResultsPage() {
                                 {emptyReason || "No examination marks were found for the selected cohort and session."}
                             </p>
                         </div>
-                        <div className="pt-1 flex items-center justify-center gap-2">
+                        <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                             <Button asChild variant="outline" size="sm">
                                 <Link href="/marks">Enter Marks</Link>
                             </Button>

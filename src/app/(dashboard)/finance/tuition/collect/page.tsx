@@ -1060,26 +1060,28 @@ export default function CollectTuitionPage() {
               </button>
             </div>
 
-            <Button type="button" variant="outline" className="border-border bg-background hover:bg-surface-hover text-foreground" onClick={handleBackToForm}>
-              Back to Form
-            </Button>
-            <Button type="button" variant="outline" className="border-border bg-background hover:bg-surface-hover text-foreground" onClick={handleNewCollection}>
-              New Collection
-            </Button>
-            <Button type="button" className="bg-primary text-primary-foreground hover:bg-primary-hover shadow-none px-5" onClick={handlePrint}>
-              <Printer size={16} strokeWidth={2} className="mr-2" /> Print Receipt
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="shadow-none px-4"
-              onClick={() => {
-                handlePrint();
-                handleNewCollection();
-              }}
-            >
-              <Printer size={15} strokeWidth={2} className="mr-2" /> Print &amp; Collect Next
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+              <Button type="button" variant="outline" className="flex-auto sm:flex-none min-w-fit border-border bg-background hover:bg-surface-hover text-foreground" onClick={handleBackToForm}>
+                Back to Form
+              </Button>
+              <Button type="button" variant="outline" className="flex-auto sm:flex-none min-w-fit border-border bg-background hover:bg-surface-hover text-foreground" onClick={handleNewCollection}>
+                New Collection
+              </Button>
+              <Button type="button" className="flex-auto sm:flex-none min-w-fit bg-primary text-primary-foreground hover:bg-primary-hover shadow-none px-5" onClick={handlePrint}>
+                <Printer size={16} strokeWidth={2} className="mr-2" /> Print Receipt
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="flex-auto sm:flex-none min-w-fit shadow-none px-4"
+                onClick={() => {
+                  handlePrint();
+                  handleNewCollection();
+                }}
+              >
+                <Printer size={15} strokeWidth={2} className="mr-2" /> Print &amp; Collect Next
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -1267,7 +1269,7 @@ export default function CollectTuitionPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setSearchMatches([])}
-                className="h-7 px-2 text-text-muted hover:text-foreground gap-1"
+                className="min-h-0 h-7 px-2 text-text-muted hover:text-foreground gap-1 shrink-0"
               >
                 <X size={13} aria-hidden="true" />
                 Dismiss
@@ -1371,11 +1373,11 @@ export default function CollectTuitionPage() {
                         ? `Unpaid Dues (${unpaidMonthsCount} mo)`
                         : 'Clear (No Arrears)';
                     return (
-                      <div className={`rounded-lg p-3.5 flex justify-between items-center ${hasOutstanding ? 'bg-[var(--danger-bg)] border border-[var(--danger-border)]' : 'bg-surface-sunken'}`}>
-                        <span className={`text-sm font-semibold tracking-tight ${hasOutstanding ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>
+                      <div className={`rounded-lg p-3.5 flex justify-between items-center gap-3 ${hasOutstanding ? 'bg-[var(--danger-bg)] border border-[var(--danger-border)]' : 'bg-surface-sunken'}`}>
+                        <span className={`text-sm font-semibold tracking-tight min-w-0 ${hasOutstanding ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>
                           {labelText}
                         </span>
-                        <span className={`text-xl font-semibold font-mono tracking-tighter tabular-nums ${hasOutstanding ? 'text-[var(--danger-text)]' : 'text-muted-foreground'}`}>
+                        <span className={`text-xl font-semibold font-mono tracking-tighter tabular-nums shrink-0 text-right ${hasOutstanding ? 'text-[var(--danger-text)]' : 'text-muted-foreground'}`}>
                           {formatTaka(summaryOutstanding)}
                         </span>
                       </div>
@@ -1426,15 +1428,15 @@ export default function CollectTuitionPage() {
 
                           return (
                             <div key={p.id || p.receipt_number} className={`p-3 rounded-lg border text-xs ${isVoid ? 'bg-surface-sunken border-dashed border-[var(--danger-border)] opacity-60' : 'bg-surface-sunken border-border'}`}>
-                              <div className="flex justify-between items-start">
-                                <div>
+                              <div className="flex justify-between items-start gap-3">
+                                <div className="min-w-0">
                                   <div className="flex items-center gap-1.5">
                                     <p className="font-semibold text-foreground">{formatDhakaDate(p.payment_date)}</p>
                                     {isVoid && <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px] font-semibold px-1.5 h-4">VOIDED</Badge>}
                                   </div>
                                   <p className="text-[13px] text-muted-foreground font-mono mt-0.5">{p.receipt_number}</p>
                                 </div>
-                                <div className="text-right">
+                                <div className="text-right shrink-0">
                                   <p className={`font-mono font-semibold text-sm tabular-nums ${isVoid ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{formatTaka(p.amount_paid)}</p>
                                   {!isVoid && remaining > 0 && (
                                     <p className="text-[13px] text-[var(--danger-text)] font-semibold">Due: {formatTaka(remaining)}</p>
@@ -1681,14 +1683,14 @@ export default function CollectTuitionPage() {
                 <h2 className="text-[15px] font-semibold text-foreground px-1">Payment Summary</h2>
 
                 <div className="bg-surface-sunken p-5 rounded-lg space-y-4">
-                  <div className="flex justify-between items-center text-sm">
+                  <div className="flex justify-between items-center gap-3 text-sm">
                     <span className="text-muted-foreground font-semibold tracking-tight">Fee Total</span>
-                    <span className="font-mono font-semibold text-foreground tabular-nums">{formatTaka(totalDue)}</span>
+                    <span className="font-mono font-semibold text-foreground tabular-nums shrink-0 text-right">{formatTaka(totalDue)}</span>
                   </div>
 
                   {/* Arrears */}
-                  <div className="flex justify-between items-center text-sm border-t border-border pt-4">
-                    <div className="flex flex-col">
+                  <div className="flex justify-between items-center gap-3 text-sm border-t border-border pt-4">
+                    <div className="flex flex-col min-w-0">
                       <Label htmlFor="collect-arrears-amount" className="text-[var(--danger-text)] tracking-tight text-sm cursor-pointer">
                         Arrears
                       </Label>
@@ -1702,7 +1704,7 @@ export default function CollectTuitionPage() {
                       type="number"
                       inputMode="decimal"
                       min="0"
-                      className="w-28 text-base sm:text-sm text-right tabular-nums text-[var(--warning-text)] font-mono font-semibold"
+                      className="w-28 shrink-0 text-base sm:text-sm text-right tabular-nums text-[var(--warning-text)] font-mono font-semibold"
                       value={arrearsToPayStr}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1716,7 +1718,7 @@ export default function CollectTuitionPage() {
                   </div>
 
                   {/* Discount */}
-                  <div className="flex justify-between items-center text-sm border-t border-border pt-4">
+                  <div className="flex justify-between items-center gap-3 text-sm border-t border-border pt-4">
                     <Label htmlFor="collect-discount-amount" className="text-muted-foreground tracking-tight text-sm cursor-pointer">
                       Authorized Discount
                     </Label>
@@ -1726,7 +1728,7 @@ export default function CollectTuitionPage() {
                       type="number"
                       inputMode="decimal"
                       min="0"
-                      className="w-28 text-base sm:text-sm text-right tabular-nums text-[var(--danger-text)] font-mono font-semibold"
+                      className="w-28 shrink-0 text-base sm:text-sm text-right tabular-nums text-[var(--danger-text)] font-mono font-semibold"
                       value={discount}
                       onChange={(e) => setDiscount(e.target.value)}
                       placeholder="0"
@@ -1734,7 +1736,7 @@ export default function CollectTuitionPage() {
                   </div>
 
                   {/* Late Fine (Optional) */}
-                  <div className="flex justify-between items-center text-sm border-t border-border pt-4">
+                  <div className="flex justify-between items-center gap-3 text-sm border-t border-border pt-4">
                     <Label htmlFor="collect-late-fine" className="text-muted-foreground tracking-tight text-sm cursor-pointer">
                       Late Fine <span className="text-[13px] font-semibold text-text-muted ml-1">(optional)</span>
                     </Label>
@@ -1744,16 +1746,16 @@ export default function CollectTuitionPage() {
                       type="number"
                       inputMode="decimal"
                       min="0"
-                      className="w-28 text-base sm:text-sm text-right tabular-nums text-foreground font-mono font-semibold"
+                      className="w-28 shrink-0 text-base sm:text-sm text-right tabular-nums text-foreground font-mono font-semibold"
                       value={lateFineStr}
                       onChange={(e) => setLateFineStr(e.target.value)}
                       placeholder="0"
                     />
                   </div>
 
-                  <div className="flex justify-between items-center text-sm border-t border-border pt-4">
+                  <div className="flex justify-between items-center gap-3 text-sm border-t border-border pt-4">
                     <span className="font-semibold text-foreground tracking-tight">Net Payable</span>
-                    <span className="font-mono font-semibold text-lg text-foreground tracking-tighter tabular-nums">{formatTaka(netPayable)}</span>
+                    <span className="font-mono font-semibold text-lg text-foreground tracking-tighter tabular-nums shrink-0 text-right">{formatTaka(netPayable)}</span>
                   </div>
 
                   <div className="space-y-1.5 border-t border-border pt-4">
@@ -1773,9 +1775,9 @@ export default function CollectTuitionPage() {
                   </div>
 
                   {remainingDue > 0 && (
-                    <div className="flex justify-between items-center pt-3 border-t border-dashed border-[var(--danger-border)]">
+                    <div className="flex justify-between items-center gap-3 pt-3 border-t border-dashed border-[var(--danger-border)]">
                       <span className="text-sm font-semibold text-[var(--danger-text)] tracking-tight">Remaining Due</span>
-                      <span className="text-xl font-semibold text-[var(--danger-text)] font-mono tracking-tighter tabular-nums">{formatTaka(remainingDue)}</span>
+                      <span className="text-xl font-semibold text-[var(--danger-text)] font-mono tracking-tighter tabular-nums shrink-0 text-right">{formatTaka(remainingDue)}</span>
                     </div>
                   )}
                 </div>
@@ -1841,20 +1843,20 @@ export default function CollectTuitionPage() {
 
           {student && (
             <div className="rounded-lg bg-surface-sunken p-4 space-y-2.5 text-sm">
-              <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Student</span>
-                <span className="font-semibold text-foreground text-right">{student.name}</span>
+              <div className="flex justify-between items-start gap-4">
+                <span className="text-text-muted shrink-0">Student</span>
+                <span className="font-semibold text-foreground text-right min-w-0 break-words">{student.name}</span>
               </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Class / Roll</span>
-                <span className="font-medium text-foreground text-right">
+              <div className="flex justify-between items-start gap-4">
+                <span className="text-text-muted shrink-0">Class / Roll</span>
+                <span className="font-medium text-foreground text-right min-w-0 break-words">
                   {getJoinedName(student.classes) || 'N/A'}
                   {getJoinedName(student.sections) ? ` (${getJoinedName(student.sections)})` : ''} • Roll {student.roll || student.student_id || 'N/A'}
                 </span>
               </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-text-muted">Items</span>
-                <span className="font-medium text-foreground text-right">
+              <div className="flex justify-between items-start gap-4">
+                <span className="text-text-muted shrink-0">Items</span>
+                <span className="font-medium text-foreground text-right min-w-0 break-words">
                   {selectedFeeItemCount} fee {selectedFeeItemCount === 1 ? 'item' : 'items'}
                   {hasMonthlyFeeSelected && activeMonths.length > 0
                     ? ` • ${activeMonths.length} ${activeMonths.length === 1 ? 'month' : 'months'} (${selectedMonthNamesSummary})`
@@ -1863,48 +1865,48 @@ export default function CollectTuitionPage() {
               </div>
 
               <div className="border-t border-border pt-2.5 space-y-1.5">
-                <div className="flex justify-between gap-3">
-                  <span className="text-text-muted">Fee Total</span>
-                  <span className="font-mono font-medium text-foreground tabular-nums">{formatTaka(totalDue)}</span>
+                <div className="flex justify-between items-baseline gap-4">
+                  <span className="text-text-muted shrink-0">Fee Total</span>
+                  <span className="font-mono font-medium text-foreground tabular-nums text-right shrink-0">{formatTaka(totalDue)}</span>
                 </div>
                 {arrearsToPayNum > 0 && (
-                  <div className="flex justify-between gap-3">
-                    <span className="text-text-muted">Arrears</span>
-                    <span className="font-mono font-medium text-foreground tabular-nums">{formatTaka(arrearsToPayNum)}</span>
+                  <div className="flex justify-between items-baseline gap-4">
+                    <span className="text-text-muted shrink-0">Arrears</span>
+                    <span className="font-mono font-medium text-foreground tabular-nums text-right shrink-0">{formatTaka(arrearsToPayNum)}</span>
                   </div>
                 )}
                 {numDiscount > 0 && (
-                  <div className="flex justify-between gap-3">
-                    <span className="text-text-muted">Authorized Discount</span>
-                    <span className="font-mono font-medium text-[var(--danger-text)] tabular-nums">-{formatTaka(numDiscount)}</span>
+                  <div className="flex justify-between items-baseline gap-4">
+                    <span className="text-text-muted shrink-0">Authorized Discount</span>
+                    <span className="font-mono font-medium text-[var(--danger-text)] tabular-nums text-right shrink-0">-{formatTaka(numDiscount)}</span>
                   </div>
                 )}
                 {numFine > 0 && (
-                  <div className="flex justify-between gap-3">
-                    <span className="text-text-muted">Late Fine</span>
-                    <span className="font-mono font-medium text-foreground tabular-nums">+{formatTaka(numFine)}</span>
+                  <div className="flex justify-between items-baseline gap-4">
+                    <span className="text-text-muted shrink-0">Late Fine</span>
+                    <span className="font-mono font-medium text-foreground tabular-nums text-right shrink-0">+{formatTaka(numFine)}</span>
                   </div>
                 )}
               </div>
 
               <div className="border-t border-border pt-2.5 space-y-1.5">
-                <div className="flex justify-between gap-3">
-                  <span className="font-semibold text-foreground">Net Payable</span>
-                  <span className="font-mono font-semibold text-foreground tabular-nums">{formatTaka(netPayable)}</span>
+                <div className="flex justify-between items-baseline gap-4">
+                  <span className="font-semibold text-foreground shrink-0">Net Payable</span>
+                  <span className="font-mono font-semibold text-foreground tabular-nums text-right shrink-0">{formatTaka(netPayable)}</span>
                 </div>
-                <div className="flex justify-between gap-3">
-                  <span className="font-semibold text-foreground">Amount Paid</span>
-                  <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums">{formatTaka(actualPaid)}</span>
+                <div className="flex justify-between items-baseline gap-4">
+                  <span className="font-semibold text-foreground shrink-0">Amount Paid</span>
+                  <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums text-right shrink-0">{formatTaka(actualPaid)}</span>
                 </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-text-muted">Remaining Due</span>
-                  <span className={`font-mono font-semibold tabular-nums ${remainingDue > 0 ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>
+                <div className="flex justify-between items-baseline gap-4">
+                  <span className="text-text-muted shrink-0">Remaining Due</span>
+                  <span className={`font-mono font-semibold tabular-nums text-right shrink-0 ${remainingDue > 0 ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>
                     {formatTaka(remainingDue)}
                   </span>
                 </div>
-                <div className="flex justify-between gap-3 pt-1">
-                  <span className="text-text-muted">Payment Method</span>
-                  <span className="font-medium text-foreground">{PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod}</span>
+                <div className="flex justify-between items-baseline gap-4 pt-1">
+                  <span className="text-text-muted shrink-0">Payment Method</span>
+                  <span className="font-medium text-foreground text-right">{PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod}</span>
                 </div>
               </div>
             </div>
@@ -1948,17 +1950,17 @@ export default function CollectTuitionPage() {
           {paymentToVoid && (
             <div className="space-y-3 py-2 px-4 sm:px-0">
               <div className="p-3 bg-surface-sunken rounded-md text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground font-semibold">Receipt:</span>
-                  <span className="font-mono font-semibold text-foreground">{paymentToVoid.receipt_number}</span>
+                <div className="flex justify-between items-baseline gap-4">
+                  <span className="text-muted-foreground font-semibold shrink-0">Receipt:</span>
+                  <span className="font-mono font-semibold text-foreground text-right">{paymentToVoid.receipt_number}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground font-semibold">Amount Paid:</span>
-                  <span className="font-mono font-semibold text-foreground">{formatTaka(paymentToVoid.amount_paid)}</span>
+                <div className="flex justify-between items-baseline gap-4">
+                  <span className="text-muted-foreground font-semibold shrink-0">Amount Paid:</span>
+                  <span className="font-mono font-semibold text-foreground text-right">{formatTaka(paymentToVoid.amount_paid)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground font-semibold">Date:</span>
-                  <span>{formatDhakaDate(paymentToVoid.payment_date)}</span>
+                <div className="flex justify-between items-baseline gap-4">
+                  <span className="text-muted-foreground font-semibold shrink-0">Date:</span>
+                  <span className="text-right">{formatDhakaDate(paymentToVoid.payment_date)}</span>
                 </div>
               </div>
 

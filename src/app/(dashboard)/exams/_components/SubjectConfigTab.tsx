@@ -795,14 +795,14 @@ export function SubjectConfigTab({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-10 rounded-lg border-border-strong bg-card gap-1.5"
+                  className="flex-auto sm:flex-none min-w-fit h-11 sm:h-10 px-3 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
                   disabled={
                     loadingSubjects ||
                     !selectedExamId ||
@@ -880,7 +880,7 @@ export function SubjectConfigTab({
                 !selectedClassId ||
                 subjects.length === 0
               }
-              className="h-10 px-4 rounded-lg gap-1.5 font-semibold"
+              className="flex-auto sm:flex-none min-w-fit h-11 sm:h-10 px-3.5 sm:px-4 text-[13px] sm:text-[13.5px] rounded-lg gap-1.5 font-semibold"
             >
               <Save className="size-4" strokeWidth={1.75} />
               <span>{saving ? "Saving..." : "Save configuration"}</span>
@@ -1254,22 +1254,24 @@ export function SubjectConfigTab({
                     <span>Restore all</span>
                   </Button>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                   {removedSubjects.map((sub) => (
                     <Button
                       key={sub.id}
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-9 gap-1.5 border-border-strong bg-card text-foreground hover:border-[var(--link)] hover:text-[var(--link)]"
+                      className="w-full sm:w-auto justify-between sm:justify-start h-10 sm:h-9 min-h-0 gap-1.5 border-border-strong bg-card text-foreground hover:border-[var(--link)] hover:text-[var(--link)]"
                       onClick={() => handleReAddSubject(sub)}
                     >
-                      <Plus
-                        className="size-3.5 text-primary"
-                        strokeWidth={1.75}
-                      />
-                      <span>{sub.name}</span>
-                      <span className="text-[13px] text-text-muted tabular-nums">
+                      <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                        <Plus
+                          className="size-3.5 text-primary shrink-0"
+                          strokeWidth={1.75}
+                        />
+                        <span className="truncate">{sub.name}</span>
+                      </span>
+                      <span className="text-[13px] text-text-muted tabular-nums shrink-0">
                         ({sub.full_marks})
                       </span>
                     </Button>

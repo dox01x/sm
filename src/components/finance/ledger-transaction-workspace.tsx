@@ -403,14 +403,14 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
         icon={isIncome ? TrendingUp : TrendingDown}
         title={isIncome ? "Income Records" : "Expense Vouchers"}
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleExportCsv}
               disabled={loading || records.length === 0}
-              className="gap-1.5 border-border bg-background hover:bg-surface-hover text-foreground shadow-none"
+              className="w-full sm:w-auto min-w-0 gap-1.5 border-border bg-background hover:bg-surface-hover text-foreground shadow-none"
             >
               <Download size={14} strokeWidth={1.75} /> Export CSV
             </Button>
@@ -420,7 +420,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
               size="sm"
               onClick={() => void handlePrintStatement()}
               disabled={loading || records.length === 0}
-              className="gap-1.5 border-border bg-background hover:bg-surface-hover text-foreground shadow-none"
+              className="w-full sm:w-auto min-w-0 gap-1.5 border-border bg-background hover:bg-surface-hover text-foreground shadow-none"
             >
               <Printer size={14} strokeWidth={1.75} /> Print
             </Button>
@@ -432,7 +432,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
               }}
             >
               <DialogTrigger asChild>
-                <Button size="sm" className="gap-1.5 font-medium bg-primary text-primary-foreground">
+                <Button size="sm" className="col-span-2 sm:col-span-1 w-full sm:w-auto gap-1.5 font-medium bg-primary text-primary-foreground">
                   <Plus size={15} strokeWidth={2} /> Add {isIncome ? "Income" : "Expense"}
                 </Button>
               </DialogTrigger>
