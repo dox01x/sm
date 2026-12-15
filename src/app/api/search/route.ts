@@ -5,6 +5,7 @@ import { APP_ROLES } from "@/lib/schemas/api";
 import type { GlobalSearchHit } from "@/lib/global-search-types";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { cleanSearchQuery, buildLikePattern } from "@/lib/search-utils";
+import { sortByEnglishName } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -130,6 +131,7 @@ export async function GET(request: NextRequest) {
                           .from("teachers")
                           .select("id, name, email, subject_specialty")
                           .or(`name.ilike.${pat},email.ilike.${pat}`)
+                          .order("name")
                           .limit(6)
                     : Promise.resolve(emptyResult),
                 canStaff
@@ -195,7 +197,9 @@ export async function GET(request: NextRequest) {
         });
     }
 
-    const teacherRows = (teachersRes.data || []) as unknown as TeacherSearchRow[];
+    const teacherRows = sortByEnglishName(
+        (teachersRes.data || []) as unknown as TeacherSearchRow[]
+    );
     for (const t of teacherRows) {
         add({
             type: "teacher",

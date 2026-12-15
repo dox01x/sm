@@ -32,6 +32,7 @@ import { prefetchTeacherProfile } from "@/components/teachers/teacher-profile-sh
 import { printHtml } from "@/lib/print-utils";
 import { generateBulkStaffIdCardsHtml } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { sortByEnglishName } from "@/lib/utils";
 
 const TeacherProfileSheet = dynamic(
   () =>
@@ -106,7 +107,7 @@ export default function TeachersPage() {
       setLoadError(msg);
       toast.error(msg);
     } else {
-      setTeachers((data as Teacher[] | null) ?? []);
+      setTeachers(sortByEnglishName((data as Teacher[] | null) ?? []));
     }
     setLoading(false);
   }, [supabase]);

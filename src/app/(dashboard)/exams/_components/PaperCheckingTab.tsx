@@ -15,7 +15,7 @@ import {
 } from "@/lib/print-document-builder";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
-import { cn, escapeHtml } from "@/lib/utils";
+import { cn, compareEnglishNames, escapeHtml, sortByEnglishName } from "@/lib/utils";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
@@ -403,7 +403,7 @@ export function PaperCheckingTab({
       setEditingClassRecheckRates(initialRecheckMap);
 
       if (subjectRes.data) setSubjects(subjectRes.data);
-      if (teacherRes.data) setTeachers(teacherRes.data);
+      if (teacherRes.data) setTeachers(sortByEnglishName(teacherRes.data));
       if (sectionRes.data) setSections(sectionRes.data);
       if (routineRes.data) setRoutines(routineRes.data);
       if (cachedSchool) {
@@ -1043,7 +1043,8 @@ export function PaperCheckingTab({
               : 1;
             if (aMatch !== bMatch) return aMatch - bMatch;
             return (
-              (loadByTeacher.get(a.id) ?? 0) - (loadByTeacher.get(b.id) ?? 0)
+              (loadByTeacher.get(a.id) ?? 0) - (loadByTeacher.get(b.id) ?? 0) ||
+              compareEnglishNames(a.name, b.name)
             );
           });
           chosenTeacherId = candidates[0]?.id || teachers[0].id;
@@ -1511,7 +1512,7 @@ export function PaperCheckingTab({
 
     let result = Array.from(map.values())
       .filter((r) => r.items.length > 0)
-      .sort((a, b) => a.teacherName.localeCompare(b.teacherName));
+      .sort((a, b) => compareEnglishNames(a.teacherName, b.teacherName));
     if (debouncedSearch.trim()) {
       const q = debouncedSearch.toLowerCase().trim();
       result = result.filter(

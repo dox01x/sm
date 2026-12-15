@@ -43,7 +43,7 @@ import { CANONICAL_PERMISSION_MATRIX } from "@/lib/rbac/permissions-map";
 import { safeAssetUrlSchema, safeHttpUrlSchema } from "@/lib/schemas/api";
 import { createClient } from "@/lib/supabase/client";
 import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
-import { cn, sanitizeInstitutionalPhone } from "@/lib/utils";
+import { cn, sanitizeInstitutionalPhone, sortByEnglishName } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -351,7 +351,9 @@ export default function SettingsPage() {
         const loadedGuests =
           schoolData.guest_invigilators &&
           Array.isArray(schoolData.guest_invigilators)
-            ? (schoolData.guest_invigilators as GuestInvigilatorConfig[])
+            ? sortByEnglishName(
+                schoolData.guest_invigilators as GuestInvigilatorConfig[]
+              )
             : [];
         setExamDutyRate(loadedDutyRate);
         setGuestInvigilators(loadedGuests);
@@ -1134,7 +1136,7 @@ export default function SettingsPage() {
       phone: sanitizedGuestPhone,
       default_duties: Math.max(1, Number.parseInt(guest.defaultDuties, 10) || 1),
     };
-    const updatedList = [...guestInvigilators, newGuest];
+    const updatedList = sortByEnglishName([...guestInvigilators, newGuest]);
     setGuestInvigilators(updatedList);
     const saved = await persistGuestInvigilators(updatedList);
     if (saved) {

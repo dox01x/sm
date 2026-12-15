@@ -32,6 +32,31 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/**
+ * Case-insensitive English alphabetical comparator (A–Z) for names.
+ * Trims surrounding whitespace so inconsistent casing or spacing never breaks A–Z order.
+ */
+export function compareEnglishNames(
+  a: string | null | undefined,
+  b: string | null | undefined
+): number {
+  return (a ?? "")
+    .trim()
+    .localeCompare((b ?? "").trim(), "en", {
+      sensitivity: "base",
+      numeric: true,
+    });
+}
+
+/**
+ * Returns a new array sorted alphabetically (English A–Z) by each item's `name` field.
+ */
+export function sortByEnglishName<T extends { name?: string | null }>(
+  items: readonly T[]
+): T[] {
+  return [...items].sort((a, b) => compareEnglishNames(a.name, b.name));
+}
+
 const BENGALI_SCRIPT_PATTERN = /[\u0980-\u09FF]/;
 
 /**

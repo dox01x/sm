@@ -13,6 +13,7 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { Loader2, Plus, Trash, CheckCircle2, AlertTriangle } from "lucide-react";
 import { formatTaka } from '@/lib/finance-utils';
 import { getDhakaDateString } from '@/lib/date-utils';
+import { sortByEnglishName } from '@/lib/utils';
 import type { PayrollEmployee } from './payroll-payment-workspace';
 
 export interface SalaryComponentItem {
@@ -70,7 +71,7 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
       toast.error(msg);
       return;
     }
-    if (data) setStaffList(data as PayrollEmployee[]);
+    if (data) setStaffList(sortByEnglishName(data as PayrollEmployee[]));
   }, [supabase, isTeacher, entityLabel]);
 
   useEffect(() => {

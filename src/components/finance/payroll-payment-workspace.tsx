@@ -18,7 +18,7 @@ import { generateIdempotencyKey } from '@/lib/payment/idempotency';
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
 import { INSTITUTION_DEFAULTS } from '@/config/terminology';
-import { sanitizeInstitutionalPhone } from '@/lib/utils';
+import { sanitizeInstitutionalPhone, sortByEnglishName } from '@/lib/utils';
 import PrintSlip from '@/components/finance/PrintSlip';
 import { generateSalarySlipHtml } from '@/lib/finance-receipt-template';
 import type { SalarySlipData } from '@/types/finance';
@@ -132,7 +132,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         setLoadError(msg);
         toast.error(msg);
       } else if (empRes.data) {
-        loadedStaff = empRes.data as PayrollEmployee[];
+        loadedStaff = sortByEnglishName(empRes.data as PayrollEmployee[]);
         setStaffList(loadedStaff);
       }
 

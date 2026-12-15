@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/page-header";
 import { UserCog, Plus, Trash2, CheckCircle, XCircle, Calendar, Clock, UserCheck, Search, AlertCircle, RotateCcw } from "lucide-react";
 import { formatDhakaDate } from "@/lib/date-utils";
+import { compareEnglishNames, sortByEnglishName } from "@/lib/utils";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -161,7 +162,7 @@ export default function TeacherShiftPage() {
         if (routinesRes.error) {
             throw new Error(routinesRes.error.message || "Failed to load class routines.");
         }
-        setTeachers(teachersRes.data || []);
+        setTeachers(sortByEnglishName(teachersRes.data || []));
         setAllRoutines(routinesRes.data || []);
     }, [supabase]);
 
@@ -244,7 +245,10 @@ export default function TeacherShiftPage() {
                 .sort((a, b) => {
                     if (a.isFree !== b.isFree) return a.isFree ? -1 : 1;
                     if (a.subjectMatch !== b.subjectMatch) return a.subjectMatch ? -1 : 1;
-                    return a.proxyCount - b.proxyCount;
+                    return (
+                        a.proxyCount - b.proxyCount ||
+                        compareEnglishNames(a.teacher.name, b.teacher.name)
+                    );
                 });
         },
         [allRoutines, teachers, leaveForm.teacher_id]
@@ -1025,7 +1029,9 @@ export default function TeacherShiftPage() {
                                                 <SelectTrigger id={`proxy-teacher-${key}`} aria-label={`Select proxy teacher for ${classItem} ${subjectItem} on ${c.date}`} className="border font-medium"><SelectValue placeholder="Select Proxy Teacher" /></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="unassigned" disabled>Select Proxy Teacher</SelectItem>
-                                                    {rankedSubs.map(({ teacher: t, isFree, subjectMatch, proxyCount }) => (
+                                                    {[...rankedSubs]
+                                                        .sort((a, b) => compareEnglishNames(a.teacher.name, b.teacher.name))
+                                                        .map(({ teacher: t, isFree, subjectMatch, proxyCount }) => (
                                                         <SelectItem key={t.id} value={t.id}>
                                                             {t.name}{isFree ? " (Free)" : " (Busy)"}{subjectMatch ? " ★" : ""}{proxyCount > 0 ? ` [${proxyCount}x]` : ""}
                                                         </SelectItem>

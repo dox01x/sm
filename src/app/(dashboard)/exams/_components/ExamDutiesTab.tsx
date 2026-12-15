@@ -14,7 +14,7 @@ import {
 } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import type { SchoolInfo } from "@/lib/database.types";
-import { cn, escapeHtml } from "@/lib/utils";
+import { cn, compareEnglishNames, escapeHtml, sortByEnglishName } from "@/lib/utils";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
@@ -358,12 +358,14 @@ export function ExamDutiesTab({
 
         setRooms(roomsRes.data || []);
         setTeachers(
-          (teachersRes.data || []).map((t) => ({
-            id: t.id,
-            name: t.name,
-            designation: t.designation || "",
-            phone: t.phone || "",
-          }))
+          sortByEnglishName(
+            (teachersRes.data || []).map((t) => ({
+              id: t.id,
+              name: t.name,
+              designation: t.designation || "",
+              phone: t.phone || "",
+            }))
+          )
         );
         setClasses(classesRes.data || []);
         setSections(sectionsRes.data || []);
@@ -376,19 +378,21 @@ export function ExamDutiesTab({
             const guests =
               cachedSchool.guest_invigilators as GuestInvigilatorJson[];
             setGuestTeachers(
-              guests
-                .filter((g) => Boolean(g?.id && g?.name))
-                .map((g) => ({
-                  id: String(g.id),
-                  name: String(g.name),
-                  designation: g.designation || "Guest Invigilator",
-                  phone: g.phone || "",
-                  duties:
-                    typeof g.default_duties === "number"
-                      ? g.default_duties
-                      : Number.parseInt(String(g.default_duties ?? "1"), 10) ||
-                      1,
-                }))
+              sortByEnglishName(
+                guests
+                  .filter((g) => Boolean(g?.id && g?.name))
+                  .map((g) => ({
+                    id: String(g.id),
+                    name: String(g.name),
+                    designation: g.designation || "Guest Invigilator",
+                    phone: g.phone || "",
+                    duties:
+                      typeof g.default_duties === "number"
+                        ? g.default_duties
+                        : Number.parseInt(String(g.default_duties ?? "1"), 10) ||
+                        1,
+                  }))
+              )
             );
           }
         }
@@ -668,7 +672,8 @@ export function ExamDutiesTab({
             );
             const names = teacherIds
               .map((tid) => teachers.find((t) => t.id === tid)?.name)
-              .filter((name): name is string => !!name);
+              .filter((name): name is string => !!name)
+              .sort(compareEnglishNames);
 
             return {
               class_id: es.class_id,
@@ -679,7 +684,14 @@ export function ExamDutiesTab({
             };
           });
 
-        const roomDutiesList = duties.filter((d) => d.room_id === room.id);
+        const roomDutiesList = duties
+          .filter((d) => d.room_id === room.id)
+          .sort((a, b) =>
+            compareEnglishNames(
+              teachers.find((t) => t.id === a.teacher_id)?.name,
+              teachers.find((t) => t.id === b.teacher_id)?.name
+            )
+          );
         const assignedTeachers = roomDutiesList.map((d) => d.teacher_id);
 
         return { room, seatedClasses, examSubjects, assignedTeachers };
@@ -989,7 +1001,7 @@ export function ExamDutiesTab({
     [selectedExam, examConfig, availableShifts]
   );
 
-  // Sort available teachers with fewest total duties first for rapid balanced assignment
+  // Sort available teachers strictly alphabetically (English A-Z)
   const getAvailableTeachers = (roomId: string) => {
     const assignedTeacherIds = new Set(duties.map((d) => d.teacher_id));
     const inThisRoom = new Set(
@@ -997,11 +1009,7 @@ export function ExamDutiesTab({
     );
     return teachers
       .filter((t) => !assignedTeacherIds.has(t.id) || inThisRoom.has(t.id))
-      .sort(
-        (a, b) =>
-          (liveDutyCounts[a.id] || 0) - (liveDutyCounts[b.id] || 0) ||
-          a.name.localeCompare(b.name)
-      );
+      .sort((a, b) => compareEnglishNames(a.name, b.name));
   };
 
   const shiftSubjectsSummary = useMemo(() => {
@@ -1025,7 +1033,8 @@ export function ExamDutiesTab({
         );
         const names = teacherIds
           .map((tid) => teachers.find((t) => t.id === tid)?.name)
-          .filter((name): name is string => !!name);
+          .filter((name): name is string => !!name)
+          .sort(compareEnglishNames);
 
         result.push({
           class_name: cls.name,
@@ -1133,6 +1142,8 @@ export function ExamDutiesTab({
         message,
       });
     }
+
+    items.sort((a, b) => compareEnglishNames(a.teacherName, b.teacherName));
 
     return {
       examName,
@@ -1515,14 +1526,16 @@ export function ExamDutiesTab({
       const subjectText =
         subjectLines.length > 0 ? subjectLines.join("<br />") : "—";
 
-      const teacherList = detail.assignedTeachers.map((tid) => {
-        const t = teachers.find((x) => x.id === tid);
-        return {
-          name: t?.name || "Unknown",
-          designation: t?.designation || "—",
-          phone: t?.phone || "—",
-        };
-      });
+      const teacherList = detail.assignedTeachers
+        .map((tid) => {
+          const t = teachers.find((x) => x.id === tid);
+          return {
+            name: t?.name || "Unknown",
+            designation: t?.designation || "—",
+            phone: t?.phone || "—",
+          };
+        })
+        .sort((a, b) => compareEnglishNames(a.name, b.name));
 
       rows.push({
         roomName: detail.room.name,
@@ -1683,7 +1696,9 @@ export function ExamDutiesTab({
         isGuest: true,
       }));
 
-    const combinedEntries = [...regularEntries, ...guestEntries];
+    const combinedEntries = [...regularEntries, ...guestEntries].sort((a, b) =>
+      compareEnglishNames(a.name, b.name)
+    );
     const totalDuties = combinedEntries.reduce(
       (sum, item) => sum + item.count,
       0
@@ -2291,9 +2306,14 @@ export function ExamDutiesTab({
             <div className="lg:col-span-8 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 {displayRoomDetails.map((detail) => {
-                  const roomDutiesList = duties.filter(
-                    (d) => d.room_id === detail.room.id
-                  );
+                  const roomDutiesList = duties
+                    .filter((d) => d.room_id === detail.room.id)
+                    .sort((a, b) =>
+                      compareEnglishNames(
+                        teachers.find((t) => t.id === a.teacher_id)?.name,
+                        teachers.find((t) => t.id === b.teacher_id)?.name
+                      )
+                    );
                   const availableForRoom = getAvailableTeachers(
                     detail.room.id
                   ).filter(

@@ -119,7 +119,10 @@ export interface RecheckTeacherSummary {
  * Sorts teacher names alphabetically in English (case-insensitive).
  */
 function compareTeacherNamesAlphabetically(a: string, b: string): number {
-  return a.localeCompare(b, "en", { sensitivity: "base" });
+  return (a ?? "").trim().localeCompare((b ?? "").trim(), "en", {
+    sensitivity: "base",
+    numeric: true,
+  });
 }
 
 /**

@@ -28,7 +28,7 @@ import {
   renderSignatureBlocks,
   wrapInPrintHtml,
 } from "@/lib/print-document-builder";
-import { cn, escapeHtml } from "@/lib/utils";
+import { cn, escapeHtml, sortByEnglishName } from "@/lib/utils";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
@@ -191,10 +191,7 @@ export function RecheckPapersSection({
   );
 
   const sortedTeachers = useMemo(
-    () =>
-      [...teachers].sort((a, b) =>
-        a.name.localeCompare(b.name, "en", { sensitivity: "base" })
-      ),
+    () => sortByEnglishName(teachers),
     [teachers]
   );
 

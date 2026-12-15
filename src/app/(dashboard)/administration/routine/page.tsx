@@ -9,7 +9,7 @@ import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { formatTime12, getDhakaDayIndex } from "@/lib/date-utils";
-import { escapeHtml, timesOverlap } from "@/lib/utils";
+import { escapeHtml, sortByEnglishName, timesOverlap } from "@/lib/utils";
 import {
     CLASS_COLUMNS,
     CLASS_ROUTINE_COLUMNS,
@@ -159,7 +159,7 @@ export default function RoutinePage() {
             if (subRes.error) throw new Error(subRes.error.message || "Failed to load subjects");
 
             const loadedClasses = cRes.data || [];
-            const loadedTeachers = tRes.data || [];
+            const loadedTeachers = sortByEnglishName(tRes.data || []);
             const loadedAllSections = (secRes.data || []).sort((a, b) => a.name.localeCompare(b.name));
             setClasses(loadedClasses);
             setTeachers(loadedTeachers);

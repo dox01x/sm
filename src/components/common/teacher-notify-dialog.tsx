@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +26,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, compareEnglishNames } from "@/lib/utils";
 
 export interface TeacherNotifyRecipient {
   id: string;
@@ -59,6 +59,14 @@ export function TeacherNotifyDialog({
   const [channel, setChannel] = useState<TeacherNotifyChannel>("sim_sms");
   const [sentIds, setSentIds] = useState<Set<string>>(() => new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const sortedRecipients = useMemo(
+    () =>
+      [...recipients].sort((a, b) =>
+        compareEnglishNames(a.teacherName, b.teacherName)
+      ),
+    [recipients]
+  );
 
   useEffect(() => {
     if (!open) {
@@ -180,20 +188,20 @@ export function TeacherNotifyDialog({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-foreground">
-                  Recipients ({recipients.length})
+                  Recipients ({sortedRecipients.length})
                 </p>
                 <span className="text-[13px] text-muted-foreground">
-                  {sentIds.size} of {recipients.length} opened
+                  {sentIds.size} of {sortedRecipients.length} opened
                 </span>
               </div>
 
-              {recipients.length === 0 ? (
+              {sortedRecipients.length === 0 ? (
                 <div className="text-center py-8 text-[13.5px] text-muted-foreground border border-border rounded-xl bg-card shadow-[var(--shadow-card)]">
                   No teachers selected to notify.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {recipients.map((recipient) => {
+                  {sortedRecipients.map((recipient) => {
                     const smsUri = buildSimSmsUri(recipient.phone, recipient.message);
                     const waUrl = buildWhatsAppUrl(recipient.phone, recipient.message);
                     const actionUrl = channel === "sim_sms" ? smsUri : waUrl;
@@ -319,10 +327,10 @@ export function TeacherNotifyDialog({
 
           <DialogFooter className="p-4 px-5 bg-surface-sunken border-t border-border flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="text-xs text-muted-foreground">
-              {sentIds.size} of {recipients.length} teacher(s) notified
+              {sentIds.size} of {sortedRecipients.length} teacher(s) notified
             </div>
             <div className="flex items-center gap-2 justify-end flex-wrap">
-              {onSendBulkGateway && recipients.length > 0 && (
+              {onSendBulkGateway && sortedRecipients.length > 0 && (
                 <Button
                   type="button"
                   variant="outline"
