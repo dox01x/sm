@@ -152,13 +152,13 @@ export function KpiStrip({
               </div>
 
               <div className="space-y-0.5 text-[13px] leading-snug">
-                <p className="font-medium text-text-secondary tabular-nums truncate">
+                <p className="font-medium text-text-secondary tabular-nums break-words sm:truncate">
                   {cell.primaryFact}
                 </p>
                 {cell.secondaryFact && (
                   <p
                     className={cn(
-                      "tabular-nums truncate",
+                      "tabular-nums break-words sm:truncate",
                       cell.secondaryFactClassName || "text-text-muted"
                     )}
                   >
@@ -170,7 +170,7 @@ export function KpiStrip({
           );
 
           const cellClass =
-            "flex flex-col justify-between gap-3 p-5 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none";
+            "flex flex-col justify-between gap-2.5 sm:gap-3 p-4 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none";
 
           if (cell.href) {
             return (

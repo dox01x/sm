@@ -84,7 +84,7 @@ export function ClassOverviewTable({
       )}
     >
       <div>
-        <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className={DASH_SECTION_TITLE}>Class-wise status</h2>
             <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
@@ -101,14 +101,14 @@ export function ClassOverviewTable({
             </p>
           </div>
           {canViewStudents && (
-            <Link href="/students" className={DASH_LINK}>
+            <Link href="/students" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
               Student directory
             </Link>
           )}
         </div>
 
         {rows.length === 0 ? (
-          <div className="py-12 px-5 text-center text-[14px] text-text-muted">
+          <div className="py-12 px-4 sm:px-5 text-center text-[14px] text-text-muted">
             No classes or enrolled students found.
           </div>
         ) : (
@@ -125,7 +125,7 @@ export function ClassOverviewTable({
                   <div
                     key={row.classId || row.className}
                     className={cn(
-                      "px-5 py-3.5 space-y-2",
+                      "px-4 sm:px-5 py-3.5 space-y-2",
                       isSelected && "bg-[var(--accent)]/40"
                     )}
                   >
@@ -140,16 +140,16 @@ export function ClassOverviewTable({
                               isSelected ? undefined : row.classId
                             )
                           }
-                          className="text-left text-[14.5px] font-semibold text-[var(--link)] hover:underline cursor-pointer min-h-9"
+                          className="text-left text-[14.5px] font-semibold text-[var(--link)] hover:underline cursor-pointer min-h-10 inline-flex items-center min-w-0 truncate"
                         >
-                          {row.className}
+                          <span className="truncate">{row.className}</span>
                         </button>
                       ) : (
-                        <span className="text-[14.5px] font-semibold text-foreground">
+                        <span className="text-[14.5px] font-semibold text-foreground min-w-0 truncate">
                           {row.className}
                         </span>
                       )}
-                      <span className="text-[13.5px] font-semibold text-foreground tabular-nums">
+                      <span className="text-[13.5px] font-semibold text-foreground tabular-nums shrink-0 whitespace-nowrap">
                         {row.studentCount} students
                       </span>
                     </div>
@@ -330,13 +330,13 @@ export function ClassOverviewTable({
         )}
       </div>
 
-      <div className="px-5 sm:px-6 py-3.5 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
+      <div className="px-4 sm:px-6 py-3.5 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
         <span className="text-text-muted tabular-nums">
           {students.totalStudents.toLocaleString()} total across{" "}
           {rows.length} {rows.length === 1 ? "class" : "classes"}
         </span>
         {canViewClasses && (
-          <Link href="/classes" className={DASH_LINK}>
+          <Link href="/classes" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
             Manage classes
           </Link>
         )}

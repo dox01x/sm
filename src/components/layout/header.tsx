@@ -367,7 +367,7 @@ function NotificationPopover({
         className="w-[calc(100vw-24px)] max-w-88 sm:w-[360px] p-0 overflow-hidden mr-2 sm:mr-0 rounded-2xl border-border bg-card shadow-[var(--shadow-menu)]"
       >
         <div className="px-4 py-3.5 border-b border-border bg-card space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <div className="flex items-center gap-2 min-w-0">
               <span
                 data-heading="true"
@@ -790,10 +790,10 @@ function UserDropdown({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-72 mr-2 sm:mr-0 p-2 rounded-2xl"
+        className="w-[min(18rem,calc(100vw-24px))] mr-2 sm:mr-0 p-2 rounded-2xl"
       >
         <div className="px-2.5 pt-1.5 pb-3 mb-2 border-b border-border">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <p className="font-semibold text-[14px] text-foreground truncate">
               {displayName}
             </p>

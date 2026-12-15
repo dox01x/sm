@@ -14,6 +14,7 @@ import {
   BookOpenCheck,
   Send,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { isNavItemVisible, isValidRole, type UserRole } from "@/lib/rbac";
 import { getDashboardPrimaryAction } from "./dashboard-header";
 
@@ -153,7 +154,7 @@ export function QuickActionsWidget({
   return (
     <nav
       aria-label="Quick actions"
-      className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible"
+      className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
       {visibleActions.map((action) => {
         const Icon = action.Icon;
@@ -161,14 +162,17 @@ export function QuickActionsWidget({
           <Link
             key={action.id}
             href={action.href}
-            className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={cn(
+              "group inline-flex min-w-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3 py-2 sm:px-3.5 sm:py-0 min-h-11 sm:min-h-10 text-[13px] sm:text-[13.5px] font-medium leading-snug text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              visibleActions.length === 3 && "last:col-span-2 sm:last:col-span-1"
+            )}
           >
             <Icon
               className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span className="whitespace-nowrap">{action.label}</span>
+            <span className="leading-snug sm:whitespace-nowrap">{action.label}</span>
           </Link>
         );
       })}

@@ -105,10 +105,10 @@ export function InstitutionalPulseRow({
       {/* 1. Grade Distribution */}
       <section
         aria-label="Published grade distribution"
-        className={`${DASH_CARD} xl:col-span-4 p-5 sm:p-6 flex flex-col justify-between`}
+        className={`${DASH_CARD} xl:col-span-4 p-4 sm:p-6 flex flex-col justify-between`}
       >
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-3 mb-4 border-b border-border">
             <h2 className={DASH_SECTION_TITLE}>Grade distribution</h2>
             <div className="flex items-center gap-1.5 shrink-0">
               {passRate !== null && passRate !== undefined && (
@@ -133,7 +133,7 @@ export function InstitutionalPulseRow({
               <ResponsiveContainer width="100%" height={192} minWidth={0}>
                 <BarChart
                   data={gpaDistribution}
-                  margin={{ top: 8, right: 6, left: -22, bottom: 0 }}
+                  margin={{ top: 8, right: 6, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid
                     stroke="var(--border)"
@@ -147,6 +147,7 @@ export function InstitutionalPulseRow({
                     axisLine={false}
                   />
                   <YAxis
+                    width={32}
                     allowDecimals={false}
                     tick={CHART_AXIS_TICK}
                     tickLine={false}
@@ -181,12 +182,12 @@ export function InstitutionalPulseRow({
           )}
         </div>
 
-        <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between gap-2 text-[13.5px]">
+        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
           <span className="text-text-muted tabular-nums">
             {totalExams} exams · {configuredSubjectsCount} subject configs
           </span>
           {canViewResults && (
-            <Link href="/results" className={DASH_LINK}>
+            <Link href="/results" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
               Results
             </Link>
           )}
@@ -196,13 +197,13 @@ export function InstitutionalPulseRow({
       {/* 2. Upcoming Examination Schedule */}
       <section
         aria-label="Upcoming examination schedule"
-        className={`${DASH_CARD} xl:col-span-4 p-5 sm:p-6 flex flex-col justify-between`}
+        className={`${DASH_CARD} xl:col-span-4 p-4 sm:p-6 flex flex-col justify-between`}
       >
         <div>
-          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-border">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-3 mb-3 border-b border-border">
             <h2 className={DASH_SECTION_TITLE}>Upcoming exams</h2>
             {canViewRoutines && (
-              <Link href="/administration/exam-schedule" className={DASH_LINK}>
+              <Link href="/administration/exam-schedule" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
                 Exam schedule
               </Link>
             )}
@@ -223,13 +224,13 @@ export function InstitutionalPulseRow({
                     <p className="text-[14px] font-medium text-foreground truncate">
                       {e.subject}
                     </p>
-                    <div className="flex items-center gap-1.5 mt-0.5 text-[13px] text-text-muted tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[13px] text-text-muted tabular-nums">
                       <Clock className="size-3.5 shrink-0" strokeWidth={1.75} />
                       <span>{e.formattedDate}</span>
                       {e.time && <span>· {e.time}</span>}
                     </div>
                   </div>
-                  <Badge variant="outline" className="shrink-0">
+                  <Badge variant="outline" className="shrink-0 max-w-[120px] truncate">
                     {e.className}
                   </Badge>
                 </div>
@@ -238,12 +239,12 @@ export function InstitutionalPulseRow({
           )}
         </div>
 
-        <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between gap-2 text-[13.5px]">
+        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
           <span className="text-text-muted tabular-nums">
             {upcomingExams.length} scheduled ahead
           </span>
           {canViewMarks && (
-            <Link href="/marks" className={DASH_LINK}>
+            <Link href="/marks" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
               Enter marks
             </Link>
           )}
@@ -253,10 +254,10 @@ export function InstitutionalPulseRow({
       {/* 3. Published Notices & Activity */}
       <section
         aria-label="Notices and recent activity"
-        className={`${DASH_CARD} md:col-span-2 xl:col-span-4 p-5 sm:p-6 flex flex-col justify-between`}
+        className={`${DASH_CARD} md:col-span-2 xl:col-span-4 p-4 sm:p-6 flex flex-col justify-between`}
       >
         <div>
-          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-border">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-3 mb-3 border-b border-border">
             <div
               role="tablist"
               aria-label="Campus updates"
@@ -268,7 +269,7 @@ export function InstitutionalPulseRow({
                 aria-selected={feedTab === "notices"}
                 onClick={() => setFeedTab("notices")}
                 className={cn(
-                  "px-2.5 min-h-7.5 rounded-md text-[13px] transition-colors cursor-pointer",
+                  "px-3 sm:px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
                   feedTab === "notices"
                     ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
@@ -282,7 +283,7 @@ export function InstitutionalPulseRow({
                 aria-selected={feedTab === "activity"}
                 onClick={() => setFeedTab("activity")}
                 className={cn(
-                  "px-2.5 min-h-7.5 rounded-md text-[13px] transition-colors cursor-pointer",
+                  "px-3 sm:px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
                   feedTab === "activity"
                     ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
@@ -293,7 +294,7 @@ export function InstitutionalPulseRow({
             </div>
 
             {canViewNotices && (
-              <Link href="/administration/notice" className={DASH_LINK}>
+              <Link href="/administration/notice" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
                 Notice board
               </Link>
             )}
@@ -358,7 +359,7 @@ export function InstitutionalPulseRow({
                     <p className="text-[14px] font-medium text-foreground leading-snug line-clamp-2">
                       {item.description || item.title}
                     </p>
-                    <div className="flex items-center justify-between gap-2 text-[13px] text-text-muted tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px] text-text-muted tabular-nums">
                       <span>{item.title}</span>
                       <span>{item.formattedTime}</span>
                     </div>
@@ -380,13 +381,13 @@ export function InstitutionalPulseRow({
           )}
         </div>
 
-        <div className="pt-3.5 mt-4 border-t border-border flex items-center justify-between gap-2 text-[13.5px]">
+        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
           <span className="text-text-muted tabular-nums">
             {feedTab === "notices"
               ? `${publishedNotices.length} published notice${publishedNotices.length === 1 ? "" : "s"}`
               : `${activity.length} recent event${activity.length === 1 ? "" : "s"}`}
           </span>
-          <Link href="/administration" className={DASH_LINK}>
+          <Link href="/administration" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
             Administration
           </Link>
         </div>

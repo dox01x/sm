@@ -51,7 +51,7 @@ export function PageHeader({
               {badge}
             </div>
             {meta ? (
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[14px] text-text-secondary tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] sm:text-[14px] text-text-secondary tabular-nums">
                 {meta}
               </div>
             ) : (

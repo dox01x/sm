@@ -101,60 +101,72 @@ export function PerformanceTimelineCard({
       aria-label="Institutional performance timeline"
       className={cn(
         DASH_CARD,
-        "p-5 sm:p-6 flex flex-col justify-between",
+        "p-4 sm:p-6 flex flex-col justify-between",
         className
       )}
     >
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-border">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {canViewFinance ? (
-              <div
-                role="tablist"
-                aria-label="Timeline dataset"
-                className="inline-flex rounded-lg border border-border-strong bg-background p-0.5"
+        <div
+          className={cn(
+            "pb-4 mb-4 border-b border-border",
+            canViewFinance
+              ? "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+              : "flex flex-wrap items-center justify-between gap-2.5"
+          )}
+        >
+          {canViewFinance ? (
+            <div
+              role="tablist"
+              aria-label="Timeline dataset"
+              className="grid grid-cols-2 w-full sm:inline-flex sm:w-auto rounded-lg border border-border-strong bg-background p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "finance"}
+                onClick={() => setMetricMode("finance")}
+                className={cn(
+                  "px-3 min-h-10 sm:min-h-8 rounded-md text-[13.5px] whitespace-nowrap transition-colors cursor-pointer",
+                  effectiveMode === "finance"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                )}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveMode === "finance"}
-                  onClick={() => setMetricMode("finance")}
-                  className={cn(
-                    "px-3 min-h-8 rounded-md text-[13.5px] transition-colors cursor-pointer",
-                    effectiveMode === "finance"
-                      ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                      : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
-                  )}
-                >
-                  Fee collection
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveMode === "attendance"}
-                  onClick={() => setMetricMode("attendance")}
-                  className={cn(
-                    "px-3 min-h-8 rounded-md text-[13.5px] transition-colors cursor-pointer",
-                    effectiveMode === "attendance"
-                      ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                      : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
-                  )}
-                >
-                  Attendance rate
-                </button>
-              </div>
-            ) : (
-              <h2 className={DASH_SECTION_TITLE}>Attendance rate timeline</h2>
-            )}
+                Fee collection
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "attendance"}
+                onClick={() => setMetricMode("attendance")}
+                className={cn(
+                  "px-3 min-h-10 sm:min-h-8 rounded-md text-[13.5px] whitespace-nowrap transition-colors cursor-pointer",
+                  effectiveMode === "attendance"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                )}
+              >
+                Attendance rate
+              </button>
+            </div>
+          ) : (
+            <h2 className={DASH_SECTION_TITLE}>Attendance rate timeline</h2>
+          )}
 
+          <div
+            className={cn(
+              "flex items-center justify-between gap-2",
+              canViewFinance ? "sm:flex-1 sm:justify-end" : "shrink-0"
+            )}
+          >
             {effectiveMode === "finance" && viewMode === "chart" && (
-              <div className="hidden sm:flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 sm:mr-auto">
                 <button
                   type="button"
                   onClick={() => setShowCash((v) => !v)}
                   aria-pressed={showCash}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 min-h-8 text-[13px] font-medium transition-opacity cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 min-h-9 sm:min-h-8 text-[13px] font-medium transition-opacity cursor-pointer whitespace-nowrap",
                     showCash
                       ? "border-border-strong bg-card text-foreground"
                       : "border-border bg-background text-text-muted opacity-60"
@@ -171,7 +183,7 @@ export function PerformanceTimelineCard({
                   onClick={() => setShowOnline((v) => !v)}
                   aria-pressed={showOnline}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 min-h-8 text-[13px] font-medium transition-opacity cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 min-h-9 sm:min-h-8 text-[13px] font-medium transition-opacity cursor-pointer whitespace-nowrap",
                     showOnline
                       ? "border-border-strong bg-card text-foreground"
                       : "border-border bg-background text-text-muted opacity-60"
@@ -185,41 +197,46 @@ export function PerformanceTimelineCard({
                 </button>
               </div>
             )}
-          </div>
 
-          <div
-            role="group"
-            aria-label="Chart or table view"
-            className="inline-flex rounded-lg border border-border-strong bg-background p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode("chart")}
-              aria-pressed={viewMode === "chart"}
+            <div
+              role="group"
+              aria-label="Chart or table view"
               className={cn(
-                "inline-flex items-center gap-1.5 px-2.5 min-h-8 rounded-md text-[13px] transition-colors cursor-pointer",
-                viewMode === "chart"
-                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                  : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                "inline-flex rounded-lg border border-border-strong bg-background p-0.5 shrink-0",
+                canViewFinance &&
+                  !(effectiveMode === "finance" && viewMode === "chart") &&
+                  "ml-auto sm:ml-0"
               )}
             >
-              <BarChart3 className="size-3.5" strokeWidth={1.75} />
-              <span className="hidden sm:inline">Chart</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("table")}
-              aria-pressed={viewMode === "table"}
-              className={cn(
-                "inline-flex items-center gap-1.5 px-2.5 min-h-8 rounded-md text-[13px] transition-colors cursor-pointer",
-                viewMode === "table"
-                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                  : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
-              )}
-            >
-              <Table2 className="size-3.5" strokeWidth={1.75} />
-              <span className="hidden sm:inline">Table</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("chart")}
+                aria-pressed={viewMode === "chart"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-8 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
+                  viewMode === "chart"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                )}
+              >
+                <BarChart3 className="size-3.5" strokeWidth={1.75} />
+                <span>Chart</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                aria-pressed={viewMode === "table"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-8 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
+                  viewMode === "table"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                )}
+              >
+                <Table2 className="size-3.5" strokeWidth={1.75} />
+                <span>Table</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -236,7 +253,7 @@ export function PerformanceTimelineCard({
                 <ResponsiveContainer width="100%" height={268} minWidth={0}>
                   <AreaChart
                     data={collectionTrend}
-                    margin={{ top: 10, right: 8, left: -12, bottom: 0 }}
+                    margin={{ top: 10, right: 8, left: 0, bottom: 0 }}
                     onClick={(state) => {
                       if (
                         state &&
@@ -275,6 +292,7 @@ export function PerformanceTimelineCard({
                       interval="preserveStartEnd"
                     />
                     <YAxis
+                      width={44}
                       domain={[0, (dataMax: number) => Math.max(dataMax || 0, 100)]}
                       tick={CHART_AXIS_TICK}
                       tickLine={false}
@@ -336,7 +354,7 @@ export function PerformanceTimelineCard({
               <ResponsiveContainer width="100%" height={268} minWidth={0}>
                 <AreaChart
                   data={attendanceTrend}
-                  margin={{ top: 10, right: 8, left: -16, bottom: 0 }}
+                  margin={{ top: 10, right: 8, left: 0, bottom: 0 }}
                 >
                   <defs>
                     <linearGradient id="dashAttGrad" x1="0" y1="0" x2="0" y2="1">
@@ -358,6 +376,7 @@ export function PerformanceTimelineCard({
                     interval="preserveStartEnd"
                   />
                   <YAxis
+                    width={40}
                     domain={[0, 100]}
                     ticks={[0, 50, 100]}
                     tick={CHART_AXIS_TICK}
@@ -576,7 +595,7 @@ export function PerformanceTimelineCard({
                 ? "/finance/payments"
                 : "/attendance?tab=report"
             }
-            className={DASH_LINK}
+            className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
           >
             {effectiveMode === "finance" ? "Open payment ledger" : "Open attendance report"}
           </Link>

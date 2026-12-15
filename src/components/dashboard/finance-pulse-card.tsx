@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { DASH_CARD, DASH_LINK, DASH_SECTION_TITLE } from "./dashboard-chrome";
 import type { DashboardData } from "./types";
 
@@ -38,13 +39,13 @@ export function FinancePulseCard({
   return (
     <section
       aria-label="Finance & cashflow summary"
-      className={`${DASH_CARD} w-full p-5 sm:p-6 flex flex-col justify-between divide-y divide-border`}
+      className={`${DASH_CARD} w-full p-4 sm:p-6 flex flex-col justify-between divide-y divide-border`}
     >
       {/* 1. Today's Cash Desk */}
       <div className="pb-4 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <h2 className={DASH_SECTION_TITLE}>Today&apos;s cash desk</h2>
-          <Link href="/finance/daily-closing" className={DASH_LINK}>
+          <Link href="/finance/daily-closing" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
             Daily closing
           </Link>
         </div>
@@ -52,9 +53,14 @@ export function FinancePulseCard({
           <p className="kpi-value text-[24px] leading-tight text-foreground tabular-nums whitespace-nowrap">
             BDT {todayBreakdown.total.toLocaleString()}
           </p>
-          <span className="text-[13px] text-text-muted tabular-nums whitespace-nowrap">
-            Cash {todayBreakdown.cash.toLocaleString()} · Digital{" "}
-            {todayBreakdown.online.toLocaleString()}
+          <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-text-muted tabular-nums">
+            <span className="whitespace-nowrap">
+              Cash {todayBreakdown.cash.toLocaleString()}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">
+              Digital {todayBreakdown.online.toLocaleString()}
+            </span>
           </span>
         </div>
       </div>
@@ -74,27 +80,27 @@ export function FinancePulseCard({
 
         <dl className="space-y-1.5 text-[13.5px] tabular-nums">
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-text-secondary">Tuition collected</dt>
-            <dd className="font-medium text-foreground">
+            <dt className="text-text-secondary min-w-0">Tuition collected</dt>
+            <dd className="font-medium text-foreground shrink-0 whitespace-nowrap">
               BDT {finance.totalCollection.toLocaleString()}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-text-secondary">Other income</dt>
-            <dd className="font-medium text-foreground">
+            <dt className="text-text-secondary min-w-0">Other income</dt>
+            <dd className="font-medium text-foreground shrink-0 whitespace-nowrap">
               BDT {otherIncome.toLocaleString()}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-text-secondary">Expenses &amp; payroll</dt>
-            <dd className="font-medium text-foreground">
+            <dt className="text-text-secondary min-w-0">Expenses &amp; payroll</dt>
+            <dd className="font-medium text-foreground shrink-0 whitespace-nowrap">
               BDT {(totalExpenses + totalPayroll).toLocaleString()}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
-            <dt className="font-semibold text-foreground">Net cashflow</dt>
+            <dt className="font-semibold text-foreground min-w-0">Net cashflow</dt>
             <dd
-              className={`font-semibold ${
+              className={`font-semibold shrink-0 whitespace-nowrap ${
                 netCashflow >= 0
                   ? "text-[var(--success-text)]"
                   : "text-[var(--danger-text)]"
@@ -141,11 +147,11 @@ export function FinancePulseCard({
       </div>
 
       {/* 4. Quick Finance Ledger Links */}
-      <div className="pt-4 flex items-center justify-between gap-3">
-        <Link href="/finance/ledger" className={DASH_LINK}>
+      <div className="pt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <Link href="/finance/ledger" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
           Income &amp; expense
         </Link>
-        <Link href="/finance/tuition/overdue?month=all" className={DASH_LINK}>
+        <Link href="/finance/tuition/overdue?month=all" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
           Overdue register
         </Link>
       </div>

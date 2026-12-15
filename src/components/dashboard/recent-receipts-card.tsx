@@ -29,20 +29,20 @@ export function RecentReceiptsCard({
       )}
     >
       <div>
-        <div className="px-5 sm:px-6 py-4 border-b border-border flex items-center justify-between gap-3">
-          <div>
+        <div className="px-4 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0 flex-1">
             <h2 className={DASH_SECTION_TITLE}>Recent fee receipts</h2>
             <p className="text-[13px] text-text-muted mt-0.5">
               Select a student to inspect receipt details
             </p>
           </div>
-          <Link href="/finance/payments" className={DASH_LINK}>
+          <Link href="/finance/payments" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
             All receipts
           </Link>
         </div>
 
         {recentTxs.length === 0 ? (
-          <div className="py-12 px-5 text-center text-[14px] text-text-muted">
+          <div className="py-12 px-4 sm:px-5 text-center text-[14px] text-text-muted">
             No collection receipts recorded yet.
           </div>
         ) : (
@@ -53,7 +53,7 @@ export function RecentReceiptsCard({
                   key={tx.id}
                   type="button"
                   onClick={() => onSelectTransaction(tx)}
-                  className="w-full text-left px-5 py-3.5 min-h-[60px] flex items-center justify-between gap-3 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors cursor-pointer"
+                  className="w-full text-left px-4 sm:px-5 py-3.5 min-h-[60px] flex items-center justify-between gap-3 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors cursor-pointer"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-medium text-foreground truncate">
@@ -136,11 +136,11 @@ export function RecentReceiptsCard({
         )}
       </div>
 
-      <div className="px-5 sm:px-6 py-3.5 border-t border-border flex items-center justify-between gap-2 text-[13.5px]">
+      <div className="px-4 sm:px-6 py-3.5 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
         <span className="text-text-muted tabular-nums">
           Latest {recentTxs.length} verified receipts
         </span>
-        <Link href="/finance/tuition/collect" className={DASH_LINK}>
+        <Link href="/finance/tuition/collect" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
           Collect fee
         </Link>
       </div>

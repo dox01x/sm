@@ -159,7 +159,7 @@ export default async function DashboardLayout({
       >
         <Sidebar schoolInfo={schoolInfo} />
         <div className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 flex flex-col min-w-0 bg-background lg:border-l lg:border-border lg:overflow-x-clip">
+          <div className="flex-1 flex flex-col min-w-0 bg-background lg:border-l lg:border-border overflow-x-clip">
             <Header
               initialNoticeCount={noticeCount}
               schoolInfo={schoolInfo}

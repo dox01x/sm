@@ -463,7 +463,7 @@ export function MobileSearchTrigger() {
       type="button"
       onClick={openCommandPalette}
       aria-label="Search commands and records"
-      className="flex size-9.5 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer shrink-0"
+      className="flex size-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--accent)] hover:text-[var(--link)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer shrink-0"
     >
       <Search size={17} strokeWidth={1.8} aria-hidden="true" />
     </button>

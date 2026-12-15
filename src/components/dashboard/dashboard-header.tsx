@@ -180,8 +180,16 @@ export function DashboardHeader({
       title={getMastheadTitle(role)}
       meta={
         <>
-          <span>
-            {displaySchoolName} · Session {sessionYear} · {todayLabel}
+          <span className="w-full sm:w-auto font-medium text-foreground/85">
+            {displaySchoolName}
+          </span>
+          <span aria-hidden="true" className="hidden sm:inline text-text-disabled">
+            ·
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span>Session {sessionYear}</span>
+            <span aria-hidden="true" className="text-text-disabled">·</span>
+            <span>{todayLabel}</span>
           </span>
           {selectedClassName && (
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-foreground)]">
@@ -198,7 +206,7 @@ export function DashboardHeader({
           )}
         </>
       }
-      actionsClassName="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 shrink-0"
+      actionsClassName="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto shrink-0"
       actions={
         showExport ? (
           <>
@@ -212,7 +220,7 @@ export function DashboardHeader({
                 <SelectTrigger
                   size="sm"
                   aria-label="Filter by class"
-                  className={cn(SURFACE_MASTHEAD_SELECT, "w-full sm:w-[152px]")}
+                  className={cn(SURFACE_MASTHEAD_SELECT, "min-w-0 w-full sm:w-[152px]")}
                 >
                   <SelectValue placeholder="All classes" />
                 </SelectTrigger>
@@ -236,7 +244,7 @@ export function DashboardHeader({
                 aria-label="Select date range"
                 className={cn(
                   SURFACE_MASTHEAD_SELECT,
-                  "w-full sm:w-[152px]",
+                  "min-w-0 w-full sm:w-[152px]",
                   !showClassFilter && "col-span-2 sm:col-span-1"
                 )}
               >
@@ -254,19 +262,15 @@ export function DashboardHeader({
               </SelectContent>
             </Select>
 
-            <div
-              className={cn(
-                "flex items-center gap-2 sm:contents",
-                !primaryAction && "col-span-2"
-              )}
-            >
+            <div className="col-span-2 flex items-center gap-2 sm:contents">
               <DropdownMenu
                 align="end"
                 buttonSize="sm"
-                className="flex-1 min-w-0 sm:flex-initial"
+                className={cn(primaryAction ? "shrink-0" : "flex-1 min-w-0", "sm:flex-initial")}
                 triggerClassName={cn(
                   SURFACE_MASTHEAD_OUTLINE,
-                  "w-full sm:w-auto justify-between sm:justify-center px-3 sm:px-3.5"
+                  primaryAction ? "px-3 sm:px-3.5" : "w-full justify-between px-3",
+                  "sm:w-auto sm:justify-center"
                 )}
                 options={exportOptions}
               >
@@ -293,20 +297,23 @@ export function DashboardHeader({
                   strokeWidth={1.75}
                 />
               </Button>
-            </div>
 
-            {primaryAction && (
-              <Button
-                asChild
-                size="sm"
-                className={cn(SURFACE_MASTHEAD_PRIMARY, "w-full sm:w-auto")}
-              >
-                <Link href={primaryAction.href}>
-                  <primaryAction.Icon className="size-4" strokeWidth={1.75} />
-                  <span>{primaryAction.label}</span>
-                </Link>
-              </Button>
-            )}
+              {primaryAction && (
+                <Button
+                  asChild
+                  size="sm"
+                  className={cn(
+                    SURFACE_MASTHEAD_PRIMARY,
+                    "flex-1 min-w-0 justify-center px-3.5 sm:flex-initial sm:w-auto whitespace-nowrap"
+                  )}
+                >
+                  <Link href={primaryAction.href}>
+                    <primaryAction.Icon className="size-4" strokeWidth={1.75} />
+                    <span>{primaryAction.label}</span>
+                  </Link>
+                </Button>
+              )}
+            </div>
           </>
         ) : (
           <>

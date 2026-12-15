@@ -311,7 +311,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
   if (loading && !data) {
     return (
       <div className="space-y-6">
-        <div className="h-14 w-80 bg-skeleton rounded-2xl animate-pulse" />
+        <div className="h-14 w-full max-w-80 bg-skeleton rounded-2xl animate-pulse" />
         <Skeleton className="h-32 rounded-2xl" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <Skeleton className="lg:col-span-8 h-96 rounded-2xl" />
@@ -443,17 +443,17 @@ export function DashboardView({ initialData, role, userName }: Props) {
           aria-label="Institution setup checklist"
           className={`${DASH_CARD} overflow-hidden`}
         >
-          <div className="px-5 py-3 border-b border-border flex items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-3 border-b border-border flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setChecklistOpen((v) => !v)}
-              className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-left min-w-0 flex-1 cursor-pointer"
             >
               <ClipboardCheck
                 className="size-4 text-primary shrink-0"
                 strokeWidth={1.75}
               />
-              <span className="text-[14.5px] font-semibold text-foreground truncate">
+              <span className="text-[14.5px] font-semibold text-foreground">
                 Institution setup checklist
               </span>
               <Badge variant="outline" className="text-[13px] tabular-nums">

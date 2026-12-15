@@ -13,7 +13,6 @@ import {
   FileText,
   GraduationCap,
   LayoutGrid,
-  MoreHorizontal,
   PenLine,
   Receipt,
   Wallet,
@@ -37,23 +36,30 @@ interface MobileNavCandidate {
 /**
  * Prioritized primary mobile navigation candidates.
  * Every slot is strictly filtered through `isNavItemVisible(role, href)`
- * so no role ever sees a tab it cannot access:
- * - super_admin / admin: Dashboard, Students, Exams, Finance (+ More)
- * - class_teacher: Dashboard, Students, Attendance, Marks (+ More)
- * - exam_controller: Dashboard, Exams, Marks, Results (+ More)
- * - accountant: Dashboard, Finance, Collect, Ledger (+ More)
+ * so no role ever sees a tab it cannot access, with Dashboard centered:
+ * - super_admin / admin: Students, Attendance, Dashboard, Exams, Finance
+ * - class_teacher: Students, Dashboard, Attendance, Marks
+ * - exam_controller: Exams, Marks, Dashboard, Results, Reports
+ * - accountant: Finance, Collect, Dashboard, Ledger, Reports
  */
-const PRIMARY_CANDIDATES: MobileNavCandidate[] = [
-  {
-    label: ROUTE_TERMINOLOGY["/dashboard"].title,
-    icon: LayoutGrid,
-    href: "/dashboard",
-    exact: true,
-  },
+const DASHBOARD_ITEM: MobileNavCandidate = {
+  label: ROUTE_TERMINOLOGY["/dashboard"].title,
+  icon: LayoutGrid,
+  href: "/dashboard",
+  exact: true,
+};
+
+const SECONDARY_CANDIDATES: MobileNavCandidate[] = [
   {
     label: ROUTE_TERMINOLOGY["/students"].title,
     icon: GraduationCap,
     href: "/students",
+  },
+  {
+    label: "Attendance",
+    fullTitle: ROUTE_TERMINOLOGY["/attendance"].title,
+    icon: CalendarCheck,
+    href: "/attendance",
   },
   {
     label: "Exams",
@@ -68,12 +74,6 @@ const PRIMARY_CANDIDATES: MobileNavCandidate[] = [
     icon: Wallet,
     href: "/finance",
     matchPrefixes: ["/finance"],
-  },
-  {
-    label: "Attendance",
-    fullTitle: ROUTE_TERMINOLOGY["/attendance"].title,
-    icon: CalendarCheck,
-    href: "/attendance",
   },
   {
     label: "Marks",
@@ -107,16 +107,21 @@ const PRIMARY_CANDIDATES: MobileNavCandidate[] = [
   },
 ];
 
-export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
+export function MobileBottomNav() {
   const pathname = usePathname();
   const { role, loading } = useUserRole();
   const prefersReducedMotion = useReducedMotion();
 
   const navItems = useMemo(() => {
     if (loading || !role) return [];
-    const visible = PRIMARY_CANDIDATES.filter((item) =>
+    const others = SECONDARY_CANDIDATES.filter((item) =>
       isNavItemVisible(role, item.href)
     ).slice(0, 4);
+
+    const visible = [...others];
+    if (isNavItemVisible(role, DASHBOARD_ITEM.href)) {
+      visible.splice(Math.floor(others.length / 2), 0, DASHBOARD_ITEM);
+    }
 
     const visibleHrefs = visible.map((v) => v.href);
 
@@ -142,13 +147,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
     });
   }, [role, loading, pathname]);
 
-  const handleOpenMenu = () => {
-    if (onOpenMenu) {
-      onOpenMenu();
-    } else {
-      window.dispatchEvent(new CustomEvent("open-mobile-sidebar"));
-    }
-  };
+  if (navItems.length === 0) return null;
 
   return (
     <nav
@@ -156,7 +155,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
       className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card text-card-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
     >
       <LayoutGroup id="mobile-bottom-nav">
-        <div className="flex items-center justify-around h-[64px] px-1">
+        <div className="grid grid-flow-col auto-cols-fr items-stretch h-[64px] px-1 gap-0.5 max-w-full">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -167,54 +166,45 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                 aria-label={item.fullTitle ?? item.label}
                 aria-current={item.active ? "page" : undefined}
                 className={cn(
-                  "relative flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] py-1 text-[13px] font-medium transition-colors select-none",
+                  "group relative flex flex-col items-center justify-center min-w-0 w-full h-full min-h-[48px] px-0.5 py-1.5 rounded-lg transition-colors select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:scale-[0.97]",
                   item.active
-                    ? "text-primary font-semibold"
-                    : "text-text-secondary hover:text-foreground"
+                    ? "text-[var(--link)] font-semibold"
+                    : "text-text-secondary hover:text-foreground font-medium"
                 )}
               >
-                {item.active &&
-                  (prefersReducedMotion ? (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-1.5 inset-y-1.5 rounded-[var(--r-md)] bg-[var(--primary-tint)]"
-                    />
-                  ) : (
-                    <m.span
-                      layoutId="mobile-bottom-nav-indicator"
-                      transition={SPRING_GENTLE}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-1.5 inset-y-1.5 rounded-[var(--r-md)] bg-[var(--primary-tint)]"
-                    />
-                  ))}
-                <Icon
-                  size={21}
-                  strokeWidth={1.75}
-                  className={cn(
-                    "relative z-10 mb-1 transition-colors",
-                    item.active ? "text-primary" : "text-text-muted"
-                  )}
-                />
-                <span className="relative z-10 truncate max-w-[68px] leading-none">
+                <span className="relative flex items-center justify-center w-12 h-7 rounded-lg mb-1">
+                  {item.active &&
+                    (prefersReducedMotion ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--primary-tint)]"
+                      />
+                    ) : (
+                      <m.span
+                        layoutId="mobile-bottom-nav-indicator"
+                        transition={SPRING_GENTLE}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--primary-tint)]"
+                      />
+                    ))}
+                  <Icon
+                    size={19}
+                    strokeWidth={item.active ? 2 : 1.75}
+                    className={cn(
+                      "relative z-10 transition-colors",
+                      item.active
+                        ? "text-[var(--accent-foreground)]"
+                        : "text-text-muted group-hover:text-foreground"
+                    )}
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="w-full px-0.5 text-center truncate text-[11.5px] leading-none tracking-[-0.01em]">
                   {item.label}
                 </span>
               </Link>
             );
           })}
-
-          <button
-            type="button"
-            onClick={handleOpenMenu}
-            className="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] py-1 text-[13px] font-medium text-text-secondary hover:text-foreground transition-colors select-none cursor-pointer"
-            aria-label="Open more navigation options"
-          >
-            <MoreHorizontal
-              size={21}
-              strokeWidth={1.75}
-              className="mb-1 text-text-muted"
-            />
-            <span className="leading-none">More</span>
-          </button>
         </div>
       </LayoutGroup>
     </nav>
