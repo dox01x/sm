@@ -177,14 +177,20 @@ export async function GET(req: NextRequest) {
     const headerSecret = req.headers.get("x-cron-secret");
     const querySecret = process.env.NODE_ENV !== "production" ? searchParams.get("secret") : null;
     const providedSecret = bearerSecret || headerSecret || querySecret;
+    const expectedSecret = process.env.CRON_SECRET?.trim();
 
-    if (process.env.CRON_SECRET) {
+    if (expectedSecret) {
         // Constant-time comparison to prevent timing attacks.
         const a = createHash("sha256").update(providedSecret || "").digest();
-        const b = createHash("sha256").update(process.env.CRON_SECRET).digest();
+        const b = createHash("sha256").update(expectedSecret).digest();
         if (a.length !== b.length || !timingSafeEqual(a, b)) {
             return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
         }
+    } else if (process.env.NODE_ENV === "production") {
+        return NextResponse.json(
+            { success: false, error: "CRON_SECRET is not configured on this server" },
+            { status: 503 }
+        );
     } else if (!isDevAuthDisabled()) {
         const sessionClient = await createServerSupabaseClient();
         const {
@@ -284,4 +290,8 @@ export async function GET(req: NextRequest) {
             { status: 500 }
         );
     }
+}
+
+export async function POST(req: NextRequest) {
+    return GET(req);
 }

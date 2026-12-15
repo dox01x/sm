@@ -28,7 +28,7 @@ import {
 } from "@/components/security/turnstile-widget";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
+import { cn, sanitizeNextPath } from "@/lib/utils";
 
 const REMEMBER_EMAIL_STORAGE_KEY = "auth_remembered_staff_email";
 
@@ -56,13 +56,7 @@ export function StaffLoginForm({
   const searchParams = useSearchParams();
   const turnstileEnabled = isTurnstileClientEnabled();
 
-  const rawNext = searchParams.get("next") ?? "/dashboard";
-  const nextPath =
-    rawNext.startsWith("/") &&
-    !rawNext.startsWith("//") &&
-    !rawNext.startsWith("/\\")
-      ? rawNext
-      : "/dashboard";
+  const nextPath = sanitizeNextPath(searchParams.get("next"), "/dashboard");
 
   const authError = searchParams.get("error");
   const reason = searchParams.get("reason");
@@ -168,6 +162,7 @@ export function StaffLoginForm({
       const { error } = await supabase.auth.signInWithPassword({
         email: values.email,
         password: values.password,
+        ...(turnstileToken ? { options: { captchaToken: turnstileToken } } : {}),
       });
 
       if (error) {

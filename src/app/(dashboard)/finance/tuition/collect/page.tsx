@@ -32,6 +32,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
+import { cleanSearchQuery } from '@/lib/search-utils';
 import { 
   Loader2, Search, UserCircle, CheckCircle2, Check,
   Receipt, Printer, AlertCircle as WarningCircle, RotateCcw as ClockCounterClockwise, 
@@ -510,15 +511,16 @@ export default function CollectTuitionPage() {
       if (isUUID || (trimmed.length > 20 && trimmed.includes('-'))) {
         query = query.eq('id', trimmed).limit(1);
       } else {
-        const safeVal = trimmed.replace(/["(),]/g, '').trim();
+        const safeVal = cleanSearchQuery(trimmed);
         if (!safeVal) {
           toast.error("Enter a valid student ID, roll number, or name");
           return;
         }
+        const safeLike = safeVal.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
         if (/^\d+$/.test(safeVal)) {
-          query = query.or(`roll.eq."${safeVal}",name.ilike."%${safeVal}%",student_id.eq."${safeVal}"`);
+          query = query.or(`roll.eq."${safeVal}",name.ilike."%${safeLike}%",student_id.eq."${safeVal}"`);
         } else {
-          query = query.or(`student_id.ilike."${safeVal}",name.ilike."%${safeVal}%",roll.eq."${safeVal}"`);
+          query = query.or(`student_id.ilike."${safeLike}",name.ilike."%${safeLike}%",roll.eq."${safeVal}"`);
         }
         query = query.order('roll', { ascending: true }).limit(10);
       }

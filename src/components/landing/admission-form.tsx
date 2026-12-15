@@ -665,7 +665,7 @@ export function AdmissionForm({
       {/* 1. Student Information */}
       <fieldset className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
         <legend className="gw-display mb-5 text-[24px] leading-tight sm:col-span-2">
-          Student Information
+          Student information
         </legend>
 
         <div>
@@ -852,7 +852,7 @@ export function AdmissionForm({
       {/* 2. Parents and Address */}
       <fieldset className="mt-9 grid gap-x-6 gap-y-5 border-t border-border pt-8 sm:grid-cols-2">
         <legend className="gw-display mb-5 text-[24px] leading-tight sm:col-span-2">
-          Parents and Address
+          Parents and address
         </legend>
 
         <div>
@@ -962,7 +962,7 @@ export function AdmissionForm({
       {/* 3. Academic Information */}
       <fieldset className="mt-9 grid gap-x-6 gap-y-5 border-t border-border pt-8 sm:grid-cols-2">
         <legend className="gw-display mb-5 text-[24px] leading-tight sm:col-span-2">
-          Academic Information
+          Academic information
         </legend>
 
         <div>
@@ -1098,7 +1098,7 @@ export function AdmissionForm({
       {/* 4. Local or Secondary Guardian */}
       <fieldset className="mt-9 grid gap-x-6 gap-y-5 border-t border-border pt-8 sm:grid-cols-2">
         <legend className="gw-display mb-5 text-[24px] leading-tight sm:col-span-2">
-          Local or Secondary Guardian{" "}
+          Local or secondary guardian{" "}
           <span className="font-sans text-[15px] font-normal text-text-secondary">
             (optional)
           </span>
@@ -1163,7 +1163,7 @@ export function AdmissionForm({
       {/* 5. Quota Information */}
       <fieldset className="mt-9 border-t border-border pt-8">
         <legend className="gw-display mb-4 text-[24px] leading-tight">
-          Quota Information{" "}
+          Quota information{" "}
           <span className="font-sans text-[15px] font-normal text-text-secondary">
             (optional)
           </span>
@@ -1218,7 +1218,7 @@ export function AdmissionForm({
       {/* 6. Attached Files & Notes */}
       <fieldset className="mt-9 grid gap-x-6 gap-y-5 border-t border-border pt-8">
         <legend className="gw-display mb-4 text-[24px] leading-tight">
-          Attached Files
+          Attached files
         </legend>
 
         <FileAttachmentCard

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { APP_ROLES } from "@/lib/schemas/api";
+import { isUuid } from "@/lib/validation";
 import { filterDisplayClasses } from "@/lib/class-normalization";
 import {
   calculateDateRangeBounds,
@@ -76,8 +77,16 @@ export async function GET(request: NextRequest) {
     const startDate = rawStartDate && /^\d{4}-\d{2}-\d{2}$/.test(rawStartDate) ? rawStartDate : undefined;
     const endDate = rawEndDate && /^\d{4}-\d{2}-\d{2}$/.test(rawEndDate) ? rawEndDate : undefined;
     const academicYear = searchParams.get("academicYear") || undefined;
-    const classId = searchParams.get("classId") || undefined;
-    const sectionId = searchParams.get("sectionId") || undefined;
+    const rawClassId = searchParams.get("classId")?.trim() || undefined;
+    const rawSectionId = searchParams.get("sectionId")?.trim() || undefined;
+    if (rawClassId && !isUuid(rawClassId)) {
+      return NextResponse.json({ success: false, error: "Invalid classId" }, { status: 400 });
+    }
+    if (rawSectionId && !isUuid(rawSectionId)) {
+      return NextResponse.json({ success: false, error: "Invalid sectionId" }, { status: 400 });
+    }
+    const classId = rawClassId;
+    const sectionId = rawSectionId;
     const paymentMethod = searchParams.get("paymentMethod") || undefined;
 
     const filters: DashboardFilters = {

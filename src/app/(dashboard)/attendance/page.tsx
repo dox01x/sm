@@ -1,13 +1,20 @@
+import type { Metadata } from "next";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { filterDisplayClasses } from "@/lib/class-normalization";
+import { getDhakaYearMonth } from "@/lib/date-utils";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import {
     CLASS_COLUMNS,
     SECTION_COLUMNS,
 } from "@/lib/supabase/select-columns";
 import type { Class, Section } from "@/lib/database.types";
 import { AttendanceClient } from "./_components/attendance-client";
+
+export const metadata: Metadata = {
+    title: ROUTE_TERMINOLOGY["/attendance"].title,
+};
 
 export const revalidate = 0;
 
@@ -17,14 +24,15 @@ interface StudentCountRow {
 }
 
 /**
- * Server-first attendance workspace. Classes, sections, and paginated student
- * counts are fetched on the server in parallel; empty duplicate seeded classes
- * are suppressed and the first populated class/section are chosen as defaults.
+ * Server-first attendance workspace. Classes, sections, school academic year,
+ * and paginated student counts are fetched on the server in parallel; empty
+ * duplicate seeded classes are suppressed and the first populated class/section
+ * are chosen as defaults.
  */
 export default async function AttendancePage() {
     const supabase = await createServerSupabaseClient();
 
-    const [classesRes, sectionsRes, countsRes] = await Promise.all([
+    const [classesRes, sectionsRes, countsRes, schoolRes] = await Promise.all([
         supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
         supabase.from("sections").select(SECTION_COLUMNS).order("name"),
         fetchAllPages<StudentCountRow>((from, to) =>
@@ -37,6 +45,11 @@ export default async function AttendancePage() {
                 error: PostgrestError | null;
             }>
         ),
+        supabase
+            .from("school_info")
+            .select("current_academic_year")
+            .limit(1)
+            .maybeSingle(),
     ]);
 
     const errors: string[] = [];
@@ -86,6 +99,10 @@ export default async function AttendancePage() {
         sectionCounts[k] = v;
     });
 
+    const academicYear =
+        schoolRes.data?.current_academic_year?.trim() ||
+        String(getDhakaYearMonth().year);
+
     return (
         <AttendanceClient
             classes={displayClasses}
@@ -94,6 +111,7 @@ export default async function AttendancePage() {
             sectionCounts={sectionCounts}
             initialClassId={firstPopulatedClass?.id ?? null}
             initialSectionId={firstPopulatedSection?.id ?? null}
+            academicYear={academicYear}
             loadError={errors.length > 0 ? errors.join(" • ") : null}
         />
     );

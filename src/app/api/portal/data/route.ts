@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { sanitizeApiError } from "@/lib/api-auth";
+import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import {
   ATTENDANCE_COLUMNS,
   EXAM_COLUMNS,
@@ -138,6 +139,19 @@ export async function GET(request: NextRequest) {
     }
     const { studentId } = session;
 
+    const ip = extractClientIp(request.headers);
+    const rl = await checkDistributedRateLimit({
+      key: `portal_data:student:${studentId}:${ip}`,
+      maxAttempts: 60,
+      windowSeconds: 60,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+      );
+    }
+
     let supabase: SupabaseClient<Database>;
     try {
       supabase = createAdminClient();
@@ -212,7 +226,8 @@ export async function GET(request: NextRequest) {
           "id, receipt_number, student_id, student_name, roll, class_name, section, fee_type, fee_details, month, year, amount_due, amount_paid, discount, fine, payment_method, payment_date, note, is_printed, status, void_reason"
         )
         .eq("student_id", studentId)
-        .order("payment_date", { ascending: false }),
+        .order("payment_date", { ascending: false })
+        .limit(500),
       supabase
         .from("fee_structure")
         .select(FEE_STRUCTURE_COLUMNS)

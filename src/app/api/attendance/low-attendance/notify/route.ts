@@ -102,7 +102,35 @@ export async function POST(req: NextRequest) {
 
     const schoolName = schoolInfo?.name || "School";
     const todayBD = getBangladeshLocalDateString();
-    const smsTag = `low_attendance:${monthLabel}`;
+    const canonicalMonthKey = todayBD.slice(0, 7);
+    const smsTag = `low_attendance:${canonicalMonthKey}`;
+    const safeMonthLabel = monthLabel.replace(/[\r\n]/g, " ").trim();
+
+    // Compute authoritative 30-day attendance rate server-side rather than trusting client-supplied rates
+    const thirtyDaysAgoBD = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Dhaka",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000));
+
+    const { data: attRows } = await supabase
+      .from("attendance_records")
+      .select("student_id, status")
+      .in("student_id", studentIds)
+      .gte("att_date", thirtyDaysAgoBD)
+      .lte("att_date", todayBD);
+
+    const serverAttMap = new Map<string, { attended: number; total: number }>();
+    for (const r of attRows || []) {
+      const cur = serverAttMap.get(r.student_id) || { attended: 0, total: 0 };
+      cur.total += 1;
+      const st = (r.status || "").trim().toUpperCase();
+      if (st === "P" || st === "PRESENT" || st === "L" || st === "LATE") {
+        cur.attended += 1;
+      }
+      serverAttMap.set(r.student_id, cur);
+    }
 
     const cooldownSet = new Set<string>();
     try {
@@ -141,8 +169,12 @@ export async function POST(req: NextRequest) {
       }
       const clsRel = Array.isArray(s.classes) ? s.classes[0] : s.classes;
       const verifiedClassName = clsRel?.name?.trim() || className;
-      const rate = rateById.get(s.id) ?? 0;
-      const msg = `${schoolName}: Attendance Alert for ${s.name} (${verifiedClassName}). Attendance in ${monthLabel} is ${rate}% (below 75%). Please ensure regular class attendance.`;
+      const serverStats = serverAttMap.get(s.id);
+      const rate =
+        serverStats && serverStats.total > 0
+          ? Math.round((serverStats.attended / serverStats.total) * 100)
+          : (rateById.get(s.id) ?? 0);
+      const msg = `${schoolName}: Attendance Alert for ${s.name} (${verifiedClassName}). Attendance in ${safeMonthLabel} is ${rate}% (below 75%). Please ensure regular class attendance.`;
       const res = await sendSms(phone, msg);
       if (res.success) {
         sentCount++;

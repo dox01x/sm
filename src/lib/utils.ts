@@ -32,6 +32,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+const BENGALI_SCRIPT_PATTERN = /[\u0980-\u09FF]/;
+
+/**
+ * Returns true if the provided string contains Bengali Unicode characters.
+ */
+export function hasBengaliScript(text: string | null | undefined): boolean {
+  return Boolean(text && BENGALI_SCRIPT_PATTERN.test(text));
+}
+
 /** Escape HTML special characters to prevent XSS in template strings */
 export function escapeHtml(str: unknown): string {
   if (str === null || str === undefined) return "";
@@ -259,7 +268,7 @@ export function printHtmlDirectly(html: string) {
       }
 
       const systemFallbackSans =
-        '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+        '"SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
       const fallbackSans = `"Google Sans", ${systemFallbackSans}`;
       const computedBodyFont = window.getComputedStyle(document.body).fontFamily?.trim() || "";
       const hasGoogleSans = computedBodyFont.toLowerCase().includes("google sans");
@@ -537,18 +546,70 @@ export function timesOverlap(
   return a1 < b2 && a2 < b1;
 }
 
+const CONTROL_CHAR_REGEX = /[\x00-\x1f\x7f]/;
+
+/**
+ * Validates post-login / OAuth callback redirect targets so control-character
+ * smuggling (e.g. `/\t/evil.com`) or protocol-relative URLs never redirect off-site.
+ */
+export function sanitizeNextPath(
+  raw: string | null | undefined,
+  fallback = "/dashboard"
+): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (
+    !trimmed ||
+    CONTROL_CHAR_REGEX.test(trimmed) ||
+    trimmed.includes("\\") ||
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//")
+  ) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(trimmed, "https://safe.local");
+    if (
+      parsed.origin !== "https://safe.local" ||
+      !parsed.pathname.startsWith("/") ||
+      parsed.pathname.startsWith("//")
+    ) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
 /**
  * Validates and normalizes institution logo URLs so only safe local paths or HTTP(S) URLs render.
  */
 export function sanitizeLogoUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
-  if (
-    (trimmed.startsWith("/") && !trimmed.startsWith("//")) ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("http://")
-  ) {
-    return trimmed;
+  if (!trimmed || CONTROL_CHAR_REGEX.test(trimmed)) return null;
+
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//") || trimmed.includes("\\")) return null;
+    try {
+      const parsed = new URL(trimmed, "https://safe.local");
+      if (parsed.origin !== "https://safe.local" || parsed.pathname.startsWith("//")) {
+        return null;
+      }
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      return null;
+    }
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return trimmed;
+    }
+  } catch {
+    return null;
   }
   return null;
 }

@@ -43,7 +43,7 @@
  * Honor Certificates, and Class Rosters.
  */
 
-import { escapeHtml, sanitizeInstitutionalPhone, sanitizeLogoUrl } from "@/lib/utils";
+import { escapeHtml, hasBengaliScript, sanitizeInstitutionalPhone, sanitizeLogoUrl } from "@/lib/utils";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import {
   type SchoolInfo,
@@ -2404,15 +2404,24 @@ export function generateOfficialNoticeHtml(
     .map((p) => p.trim())
     .filter(Boolean);
 
+  const hasBengaliTitle = hasBengaliScript(data.title);
+  const hasBengaliContent = hasBengaliScript(data.content);
+  const paragraphTypography = hasBengaliContent
+    ? "line-height: 1.85; letter-spacing: 0; font-size: 11pt;"
+    : "line-height: 1.72; font-size: 10.5pt;";
+  const subjectTypography = hasBengaliTitle
+    ? "font-size: 11.5pt; letter-spacing: 0; line-height: 1.6;"
+    : "font-size: 11pt;";
+
   const bodyParagraphsHtml =
     paragraphs.length > 0
       ? paragraphs
         .map(
           (para) =>
-            `<p style="margin: 0 0 4mm 0; text-align: justify; line-height: 1.72; font-size: 10.5pt; color: var(--p-ink);">${escapeHtml(para).replace(/\r?\n/g, "<br/>")}</p>`
+            `<p style="margin: 0 0 4mm 0; text-align: justify; ${paragraphTypography} color: var(--p-ink);">${escapeHtml(para).replace(/\r?\n/g, "<br/>")}</p>`
         )
         .join("")
-      : `<p style="margin: 0 0 4mm 0; line-height: 1.72; font-size: 10.5pt; color: var(--p-ink);">—</p>`;
+      : `<p style="margin: 0 0 4mm 0; ${paragraphTypography} color: var(--p-ink);">—</p>`;
 
   const ccList =
     data.copyForwardedTo && data.copyForwardedTo.length > 0
@@ -2439,7 +2448,7 @@ export function generateOfficialNoticeHtml(
           <div><strong>DATE:</strong> ${escapeHtml(dateText)}</div>
         </div>
 
-        <div class="pd-section-title" style="font-size: 11pt; color: var(--p-ink); border-bottom: 0.5pt solid var(--p-hair); padding-bottom: 2mm; margin-bottom: 4mm;">
+        <div class="pd-section-title" style="${subjectTypography} color: var(--p-ink); border-bottom: 0.5pt solid var(--p-hair); padding-bottom: 2mm; margin-bottom: 4mm;">
           Subject: ${escapeHtml(data.title)}
         </div>
 

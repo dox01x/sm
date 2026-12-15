@@ -2,7 +2,7 @@
  * Official SSLCOMMERZ Hosted Checkout (v4) Gateway Adapter
  */
 
-import { randomUUID } from "crypto";
+import { createHash, randomUUID, timingSafeEqual } from "crypto";
 import {
   PaymentOrder,
   PaymentInitiationResult,
@@ -35,8 +35,11 @@ interface SslCommerzRefundResponse {
   errorReason?: string;
 }
 
-function getErrorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message : fallback;
+function safeGatewayError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) {
+    console.error("[SSLCommerz]", err.message);
+  }
+  return fallback;
 }
 
 const SSLCOMMERZ_TIMEOUT_MS = 15_000;
@@ -51,6 +54,9 @@ export class SSLCommerzGateway {
   }
 
   private get isSandbox(): boolean {
+    if (process.env.NODE_ENV === "production") {
+      return process.env.SSLCOMMERZ_IS_SANDBOX === "true";
+    }
     return process.env.SSLCOMMERZ_IS_SANDBOX !== "false";
   }
 
@@ -133,7 +139,7 @@ export class SSLCommerzGateway {
         success: false,
         order_id: order.order_id,
         status: "VERIFICATION_REQUIRED",
-        message: getErrorMessage(err, "Failed to connect to SSLCOMMERZ gateway"),
+        message: safeGatewayError(err, "Failed to connect to SSLCOMMERZ gateway"),
       };
     }
   }
@@ -160,14 +166,25 @@ export class SSLCommerzGateway {
       const data = (await res.json()) as SslCommerzValidationResponse;
 
       if (data && (data.status === "VALID" || data.status === "VALIDATED")) {
+        const parsedAmount = Number(data.amount);
+        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+          return {
+            success: true,
+            verified: false,
+            order_id: data.tran_id,
+            status: "FAILED",
+            message: "Invalid payment amount returned by SSLCOMMERZ",
+            raw_response: data,
+          };
+        }
         return {
           success: true,
           verified: true,
           status: "SUCCESS",
           order_id: data.tran_id,
           gateway_transaction_id: data.bank_tran_id || data.tran_id,
-          amount_paid: parseFloat(data.amount || "0"),
-          currency: data.currency || "BDT",
+          amount_paid: parsedAmount,
+          currency: (data.currency || "").trim().toUpperCase(),
           payment_time: data.tran_date,
           raw_response: data,
         };
@@ -186,7 +203,7 @@ export class SSLCommerzGateway {
         success: false,
         verified: false,
         status: "VERIFICATION_REQUIRED",
-        message: getErrorMessage(err, "SSLCOMMERZ validation API failed"),
+        message: safeGatewayError(err, "SSLCOMMERZ validation API failed"),
       };
     }
   }
@@ -249,13 +266,45 @@ export class SSLCommerzGateway {
         refund_id: "",
         amount: payload.amount,
         status: "FAILED",
-        message: getErrorMessage(err, "Error processing SSLCOMMERZ refund"),
+        message: safeGatewayError(err, "Error processing SSLCOMMERZ refund"),
       };
     }
   }
 
+  private verifyIpnSignature(payload: Record<string, unknown>): boolean {
+    const verifySign = typeof payload.verify_sign === "string" ? payload.verify_sign.trim() : "";
+    const verifyKey = typeof payload.verify_key === "string" ? payload.verify_key.trim() : "";
+    if (!verifySign && !verifyKey) {
+      return true;
+    }
+    if (!verifySign || !verifyKey || !this.storePass) {
+      return false;
+    }
+
+    const keys = verifyKey
+      .split(",")
+      .map((k) => k.trim())
+      .filter(Boolean);
+    if (keys.length === 0) return false;
+
+    const passHash = createHash("md5").update(this.storePass, "utf8").digest("hex");
+    const entries: Array<[string, string]> = keys.map((k) => [
+      k,
+      typeof payload[k] === "string" || typeof payload[k] === "number" ? String(payload[k]) : "",
+    ]);
+    entries.push(["store_passwd", passHash]);
+    entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+    const preHashString = entries.map(([k, v]) => `${k}=${v}`).join("&");
+    const computed = createHash("md5").update(preHashString, "utf8").digest("hex");
+
+    const actualBuf = Buffer.from(computed.toLowerCase(), "utf8");
+    const expectedBuf = Buffer.from(verifySign.toLowerCase(), "utf8");
+    return actualBuf.length === expectedBuf.length && timingSafeEqual(actualBuf, expectedBuf);
+  }
+
   /**
-   * Validates IPN webhook by executing Order Validation API with received `val_id`.
+   * Validates IPN webhook by verifying optional MD5 signature and executing Order Validation API with received `val_id`.
    * Binds `order_id` exclusively from the authoritative SSLCOMMERZ validation response (`tran_id`).
    */
   async verifyWebhook(payload: Record<string, unknown>): Promise<WebhookValidationResult> {
@@ -264,6 +313,10 @@ export class SSLCommerzGateway {
 
     if (!valId) {
       return { is_valid: false, error: "Missing val_id in SSLCOMMERZ IPN payload" };
+    }
+
+    if (!this.verifyIpnSignature(payload)) {
+      return { is_valid: false, error: "Invalid SSLCOMMERZ IPN verify_sign signature" };
     }
 
     // Server-to-server Order Validation (authoritative source of truth)

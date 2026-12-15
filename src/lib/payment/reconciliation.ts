@@ -96,14 +96,17 @@ export async function reconcileSinglePayment(
     };
   }
 
-  // When an authoritative gateway_payment_id is already stored on the order (e.g. bKash),
-  // never let an untrusted callback override it to force a bogus query failure.
+  // For SSLCommerz, `order.gateway_payment_id` holds `sessionkey` rather than `val_id`,
+  // so prefer `gatewayPaymentIdOverride` (`val_id`) when supplied; validateOrder() still
+  // binds `tran_id === order.order_id` authoritatively.
   const effectiveOverride =
-    options?.fromUntrustedCallback && order.gateway_payment_id
+    options?.fromUntrustedCallback && order.gateway_payment_id && normalizedGateway !== "sslcommerz"
       ? order.gateway_payment_id
       : gatewayPaymentIdOverride;
   const paymentId =
-    order.gateway_payment_id || effectiveOverride || order.gateway_transaction_id;
+    normalizedGateway === "sslcommerz"
+      ? effectiveOverride || order.gateway_transaction_id || order.gateway_payment_id
+      : order.gateway_payment_id || effectiveOverride || order.gateway_transaction_id;
 
   if (!paymentId) {
     return { success: false, status: order.status, message: "No gateway identifier on record" };
@@ -134,24 +137,30 @@ export async function reconcileSinglePayment(
       );
     }
 
-    // Defense-in-depth: the gateway-confirmed amount must be present and match the order amount.
+    // Defense-in-depth: the gateway-confirmed amount & currency must be present and match the order.
+    const expectedCurrency = (order.currency || "BDT").trim().toUpperCase();
+    const gatewayCurrency = (queryRes.currency || "").trim().toUpperCase();
+    const numericGatewayAmount = Number(queryRes.amount_paid);
     if (
       queryRes.amount_paid == null ||
+      !Number.isFinite(numericGatewayAmount) ||
       order.amount_paid == null ||
-      roundCurrency(Number(queryRes.amount_paid)) !== roundCurrency(Number(order.amount_paid))
+      roundCurrency(numericGatewayAmount) !== roundCurrency(Number(order.amount_paid)) ||
+      !gatewayCurrency ||
+      gatewayCurrency !== expectedCurrency
     ) {
       await supabase
         .from("payment_orders")
         .update({
           status: "VERIFICATION_REQUIRED",
-          failure_reason: "Gateway amount missing or mismatch — manual review required",
+          failure_reason: "Gateway amount or currency mismatch — manual review required",
           updated_at: new Date().toISOString(),
         })
         .eq("order_id", orderId)
         .eq("status", order.status);
       throw new PaymentError(
         "AMOUNT_MISMATCH",
-        `Gateway amount ${queryRes.amount_paid ?? "missing"} does not match order amount ${order.amount_paid}`
+        `Gateway amount/currency mismatch for order ${order.order_id}`
       );
     }
 
@@ -280,10 +289,17 @@ export async function reconcileSinglePayment(
   }
 
   if (queryRes.status === "FAILED") {
-    // Never allow an untrusted browser callback or mismatched override to lock a live order into terminal FAILED.
-    const nextFailureStatus = options?.fromUntrustedCallback
-      ? "VERIFICATION_REQUIRED"
-      : queryRes.order_id && queryRes.order_id.trim() === order.order_id
+    // Unauthenticated browser callbacks must never mutate live payment_orders state.
+    if (options?.fromUntrustedCallback) {
+      return {
+        success: false,
+        status: order.status,
+        message: "Pending authoritative verification",
+      };
+    }
+
+    const nextFailureStatus =
+      queryRes.order_id && queryRes.order_id.trim() === order.order_id
         ? "FAILED"
         : "VERIFICATION_REQUIRED";
 
@@ -292,7 +308,7 @@ export async function reconcileSinglePayment(
       .from("payment_orders")
       .update({
         status: nextFailureStatus,
-        failure_reason: queryRes.message || "Payment declined or requires verification at gateway",
+        failure_reason: "Payment declined or requires verification at gateway",
         updated_at: new Date().toISOString(),
       })
       .eq("order_id", orderId)
@@ -370,13 +386,16 @@ export async function runUnsettledPaymentsScan(
         }
       } else {
         report.mismatchCount++;
-        const errMsg =
-          outcome.reason instanceof Error ? outcome.reason.message : "Reconciliation failed";
+        console.error("[Reconciliation] Order reconciliation failed:", order.order_id, outcome.reason);
+        const safeReason =
+          outcome.reason instanceof PaymentError
+            ? `Reconciliation failed (${outcome.reason.code})`
+            : "Reconciliation failed — manual review required";
         report.details.push({
           order_id: order.order_id,
           previous_status: order.status,
           resolved_status: "ERROR",
-          action_taken: errMsg,
+          action_taken: safeReason,
         });
       }
     });

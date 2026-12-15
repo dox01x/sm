@@ -156,7 +156,35 @@ export async function POST(request: Request) {
 
     const parsedYear = year ?? new Date().getFullYear();
     const parsedDiscount = isPortalSession ? 0 : roundCurrency(discount);
-    const parsedFine = roundCurrency(fine);
+    const parsedFine = isPortalSession ? 0 : roundCurrency(fine);
+
+    // Reject disallowed or unconfigured online gateways BEFORE locking/creating DB rows
+    let resolvedOnlineGateway: ReturnType<typeof PaymentGatewayManager.resolveGateway> | null = null;
+    if (gateway !== "counter") {
+      if (
+        (gateway === "mock" || gateway === "mock_sandbox") &&
+        !PaymentGatewayManager.isMockAllowed()
+      ) {
+        return NextResponse.json(
+          { success: false, error: "Mock payment gateway is disabled in production" },
+          { status: 400 }
+        );
+      }
+      try {
+        resolvedOnlineGateway = PaymentGatewayManager.resolveGateway(gateway);
+      } catch (gwErr) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              gwErr instanceof Error && gwErr.message
+                ? gwErr.message
+                : "Selected payment gateway is unavailable",
+          },
+          { status: 400 }
+        );
+      }
+    }
 
     // 1. Check & Acquire Idempotency Lock
     if (idempotencyKey) {
@@ -180,6 +208,10 @@ export async function POST(request: Request) {
             status: lock.cachedResponse.status,
           });
         }
+        return NextResponse.json(
+          { success: false, error: lock.error || "Idempotency conflict" },
+          { status: lock.error?.toLowerCase().includes("unable to verify") ? 503 : 409 }
+        );
       }
     }
 
@@ -227,6 +259,44 @@ export async function POST(request: Request) {
       feeMap.set(f.fee_type.toLowerCase().trim(), Number(f.amount));
     });
 
+    const canonicalFeeKey = (rawType: string): string => {
+      const norm = rawType.toLowerCase().trim();
+      if (norm === "tuition fee") return "tuition";
+      if (norm === "boarding") return "hostel";
+      return norm;
+    };
+
+    const resolveScheduledRate = (rawType: string): number | undefined => {
+      const norm = rawType.toLowerCase().trim();
+      const canonical = canonicalFeeKey(rawType);
+      return feeMap.get(norm) ?? feeMap.get(canonical);
+    };
+
+    // Check existing active unexpired online payment orders to prevent concurrent double-settlement
+    const activeOrderKeys = new Set<string>();
+    const { data: activeOrders } = await supabase
+      .from("payment_orders")
+      .select("fee_details, status, expires_at")
+      .eq("student_id", student_id)
+      .eq("year", parsedYear)
+      .in("status", ["CREATED", "INITIATED", "PENDING", "PROCESSING"]);
+
+    const nowMs = Date.now();
+    for (const ord of activeOrders || []) {
+      const expiresAt = (ord as { expires_at?: string | null }).expires_at;
+      if (expiresAt && new Date(expiresAt).getTime() <= nowMs) continue;
+      const details = Array.isArray((ord as { fee_details?: unknown }).fee_details)
+        ? ((ord as { fee_details: FeeItemDetail[] }).fee_details)
+        : [];
+      for (const fd of details) {
+        if (!fd?.type || fd.type === "arrears") continue;
+        const fKey = canonicalFeeKey(fd.type);
+        if (fd.month) activeOrderKeys.add(`${fKey}__${fd.month}__${fd.year || parsedYear}`);
+        else if (fd.exam_name) activeOrderKeys.add(`${fKey}__${fd.exam_name.toLowerCase().trim()}__${fd.year || parsedYear}`);
+        else activeOrderKeys.add(`${fKey}__yearly__${fd.year || parsedYear}`);
+      }
+    }
+
     // Check existing settled tuition payments for this student & year
     const { data: rawExistingPayments } = await supabase
       .from("tuition_payments")
@@ -268,13 +338,14 @@ export async function POST(request: Request) {
 
       for (const fd of details) {
         if (fd.type === "arrears") continue;
+        const fKey = canonicalFeeKey(fd.type);
         let key: string;
         if (fd.month) {
-          key = `${fd.type.toLowerCase().trim()}__${fd.month}__${fd.year || parsedYear}`;
+          key = `${fKey}__${fd.month}__${fd.year || parsedYear}`;
         } else if (fd.exam_name) {
-          key = `${fd.type.toLowerCase().trim()}__${fd.exam_name.toLowerCase().trim()}__${fd.year || parsedYear}`;
+          key = `${fKey}__${fd.exam_name.toLowerCase().trim()}__${fd.year || parsedYear}`;
         } else {
-          key = `${fd.type.toLowerCase().trim()}__yearly__${fd.year || parsedYear}`;
+          key = `${fKey}__yearly__${fd.year || parsedYear}`;
         }
 
         const settledForItem = roundCurrency(Number(fd.amount || 0) * allocationRatio);
@@ -296,12 +367,25 @@ export async function POST(request: Request) {
     const validatedFeeDetails: FeeItemDetail[] = [];
 
     for (const item of fee_details) {
-      const fType = item.type.toLowerCase().trim();
-      const scheduledRate = feeMap.get(fType);
+      const fType = canonicalFeeKey(item.type);
+      const scheduledRate = resolveScheduledRate(item.type);
+
+      if (isPortalSession) {
+        if (fType === "arrears" || scheduledRate === undefined || scheduledRate <= 0) {
+          if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Fee type "${item.type}" is not configured for online portal payment`,
+            },
+            { status: 400 }
+          );
+        }
+      }
 
       let key = "";
       let alreadyPaid = 0;
-      if (item.type !== "arrears") {
+      if (fType !== "arrears") {
         if (item.month) {
           key = `${fType}__${item.month}__${item.year || parsedYear}`;
         } else if (item.exam_name) {
@@ -310,10 +394,15 @@ export async function POST(request: Request) {
           key = `${fType}__yearly__${item.year || parsedYear}`;
         }
         alreadyPaid = cumulativePaidByKey.get(key) || 0;
+
+        if (gateway !== "counter" && activeOrderKeys.has(key)) {
+          conflicts.push(`An online payment order is already in progress for ${item.type}`);
+          continue;
+        }
       }
 
       if (
-        item.type !== "arrears" &&
+        fType !== "arrears" &&
         scheduledRate !== undefined &&
         scheduledRate > 0 &&
         alreadyPaid >= scheduledRate
@@ -330,7 +419,7 @@ export async function POST(request: Request) {
         continue;
       }
 
-      // Enforce scheduled rate (capped to remaining balance) unless custom item / arrears
+      // Enforce scheduled rate (capped to remaining balance) unless custom staff item / arrears
       const itemRate =
         scheduledRate !== undefined && scheduledRate > 0
           ? roundCurrency(Math.max(0, scheduledRate - alreadyPaid))
@@ -346,7 +435,7 @@ export async function POST(request: Request) {
 
       totalAmountDue = roundCurrency(totalAmountDue + itemRate);
       validatedFeeDetails.push({
-        type: item.type,
+        type: fType === "tuition" ? "tuition" : item.type,
         amount: itemRate,
         month: item.month ?? undefined,
         year: item.year ?? parsedYear,
@@ -381,6 +470,13 @@ export async function POST(request: Request) {
     }
 
     const netPayable = roundCurrency(grossPayable - parsedDiscount);
+    if (gateway !== "counter" && netPayable <= 0) {
+      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      return NextResponse.json(
+        { success: false, error: "Online payment amount must be greater than zero" },
+        { status: 400 }
+      );
+    }
 
     // 4. Generate Collision-Free Unique Order ID via crypto.randomUUID()
     const uniqueSuffix = randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
@@ -437,7 +533,7 @@ export async function POST(request: Request) {
     };
 
     if (gateway !== "counter") {
-      const gatewayInfo = PaymentGatewayManager.resolveGateway(gateway);
+      const gatewayInfo = resolvedOnlineGateway ?? PaymentGatewayManager.resolveGateway(gateway);
       const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
       const origin = configuredAppUrl && /^https?:\/\//i.test(configuredAppUrl)
         ? configuredAppUrl.replace(/\/+$/, "")
@@ -488,7 +584,7 @@ export async function POST(request: Request) {
           .from("payment_orders")
           .update({
             status: "FAILED",
-            failure_reason: gResult.message || "Failed to initiate gateway payment",
+            failure_reason: "Failed to initiate gateway payment",
           })
           .eq("id", insertedOrder.id);
 
@@ -496,7 +592,7 @@ export async function POST(request: Request) {
           success: false,
           order_id: orderId,
           status: "FAILED",
-          error: gResult.message || "Failed to initiate gateway payment",
+          error: "Failed to initiate gateway payment",
         };
       }
     }

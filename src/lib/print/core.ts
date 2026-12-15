@@ -194,9 +194,27 @@ export const PRINT_DOCS_CSS = `
    Prefix: .pd- (strictly namespaced to prevent any interference)
    ========================================================================== */
 
+@font-face {
+  font-family: "SolaimanLipi";
+  src: local("SolaimanLipi"), url("/fonts/SolaimanLipi.woff") format("woff");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: "Nikosh";
+  src: local("Nikosh"), local("NikoshBAN");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+}
+
 :root {
   /* Institutional Typography Families */
-  --p-font-sans: var(--font-sans-stack, "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --p-font-sans: var(--font-sans-stack, "Google Sans", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   --p-font-mono: var(--p-font-sans);
 
   --p-paper: #ffffff;   /* Crisp white document paper */

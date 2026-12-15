@@ -29,13 +29,25 @@ export function PrintPreviewModal({
 }: PrintPreviewModalProps) {
   const [printing, setPrinting] = useState(false);
 
-  const sanitizedHtml = useMemo(
-    () =>
-      html
-        ? html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-        : "",
-    [html]
-  );
+  const sanitizedHtml = useMemo(() => {
+    if (!html) return "";
+    let cleaned = html
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+      .replace(/<script\b[^>]*\/?>/gi, "")
+      .replace(/<(iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+      .replace(/<(iframe|object|embed)\b[^>]*\/?>/gi, "")
+      .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/gi, "")
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    if (
+      typeof window !== "undefined" &&
+      window.location?.origin &&
+      !/<base\b/i.test(cleaned)
+    ) {
+      const originHref = `${window.location.origin}/`.replace(/"/g, "&quot;");
+      cleaned = cleaned.replace(/<head\b[^>]*>/i, (match) => `${match}<base href="${originHref}">`);
+    }
+    return cleaned;
+  }, [html]);
 
   const handlePrint = useCallback(() => {
     if (!sanitizedHtml) return;
@@ -96,7 +108,7 @@ export function PrintPreviewModal({
               <iframe
                 title={title}
                 srcDoc={sanitizedHtml}
-                sandbox="allow-same-origin"
+                sandbox=""
                 className="w-full h-full min-h-[70vh] border-0 bg-white block"
               />
             ) : null}

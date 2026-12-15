@@ -6,6 +6,7 @@ import {
   admissionSchema,
   collectCrossFieldErrors,
   getTodayDhakaIso,
+  inspectAdmissionFileMagicBytes,
   isGroupSelectable,
   validateAdmissionFile,
 } from "@/lib/admission";
@@ -36,20 +37,6 @@ function makeReference(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   const code = Array.from(bytes, (b) => REFERENCE_ALPHABET[b % REFERENCE_ALPHABET.length]).join("");
   return `ADM-${getTodayDhakaIso().slice(0, 4)}-${code}`;
-}
-
-function resolveExtension(file: File): string {
-  const mime = (file.type || "").toLowerCase();
-  if (mime === "image/jpeg") return "jpg";
-  if (mime === "image/png") return "png";
-  if (mime === "image/webp") return "webp";
-  if (mime === "application/pdf") return "pdf";
-  const dotIdx = file.name.lastIndexOf(".");
-  if (dotIdx >= 0) {
-    const ext = file.name.slice(dotIdx + 1).toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (ext) return ext;
-  }
-  return "bin";
 }
 
 function asNonEmptyFile(entry: FormDataEntryValue | null): File | null {
@@ -183,16 +170,20 @@ export async function POST(request: NextRequest) {
 
   const uploadAttachment = async (
     file: File | null,
-    key: "student_photo" | "birth_certificate" | "other_document"
+    key: "student_photo" | "birth_certificate" | "other_document",
+    kind: "photo" | "document"
   ): Promise<string | null> => {
     if (!file) return null;
-    const ext = resolveExtension(file);
-    const storagePath = `admissions/${reference}/${key}.${ext}`;
     const bytes = new Uint8Array(await file.arrayBuffer());
+    const detected = inspectAdmissionFileMagicBytes(bytes, kind);
+    if (!detected) {
+      throw new Error(`INVALID_FILE_CONTENT:${key}`);
+    }
+    const storagePath = `admissions/${reference}/${key}.${detected.ext}`;
     const { error: uploadError } = await client.storage
       .from("attachments")
       .upload(storagePath, bytes, {
-        contentType: file.type || undefined,
+        contentType: detected.mime,
         upsert: false,
       });
     if (uploadError) {
@@ -207,13 +198,29 @@ export async function POST(request: NextRequest) {
   let otherDocPath: string | null = null;
 
   try {
-    studentPhotoPath = await uploadAttachment(studentPhoto, "student_photo");
-    birthCertPath = await uploadAttachment(birthCertFile, "birth_certificate");
-    otherDocPath = await uploadAttachment(otherDocFile, "other_document");
+    studentPhotoPath = await uploadAttachment(studentPhoto, "student_photo", "photo");
+    birthCertPath = await uploadAttachment(birthCertFile, "birth_certificate", "document");
+    otherDocPath = await uploadAttachment(otherDocFile, "other_document", "document");
   } catch (err) {
     console.error("[Admission] file upload failed:", err);
     if (uploadedPaths.length > 0) {
       await client.storage.from("attachments").remove(uploadedPaths).catch(() => undefined);
+    }
+    if (err instanceof Error && err.message.startsWith("INVALID_FILE_CONTENT:")) {
+      const fieldKey = err.message.split(":")[1];
+      const fieldName =
+        fieldKey === "student_photo"
+          ? "student_photo"
+          : fieldKey === "birth_certificate"
+            ? "birth_certificate_file"
+            : "other_document_file";
+      return NextResponse.json(
+        {
+          error: "Please upload a valid image or PDF file.",
+          fields: { [fieldName]: "File content does not match an allowed format." },
+        },
+        { status: 400 }
+      );
     }
     return NextResponse.json(
       { error: "We could not upload the attached files. Please try again." },

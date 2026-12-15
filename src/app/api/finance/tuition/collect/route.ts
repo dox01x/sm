@@ -124,6 +124,10 @@ export async function POST(request: Request) {
             status: lock.cachedResponse.status,
           });
         }
+        return NextResponse.json(
+          { success: false, error: lock.error || 'Idempotency conflict' },
+          { status: lock.error?.toLowerCase().includes('unable to verify') ? 503 : 409 }
+        );
       }
     }
 

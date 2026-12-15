@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const data = await getSiteAppearance({ bypassCache: true });
+    const data = await getSiteAppearance();
     return NextResponse.json({ success: true, data });
   } catch (error: unknown) {
     return NextResponse.json(

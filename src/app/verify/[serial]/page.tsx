@@ -3,9 +3,11 @@ import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
+import { getPublicStaffSignedIn } from "@/lib/supabase/public-staff-session";
 import { formatDhakaDate } from "@/lib/date-utils";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
+import { GW_CARD } from "@/components/landing/gateway-chrome";
 import { landingDisplay } from "@/components/landing/landing-fonts";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { cn, formatInstitutionName } from "@/lib/utils";
@@ -78,10 +80,11 @@ export default async function VerifyDocumentPage({
 }: {
   params: Promise<{ serial: string }>;
 }) {
-  const [{ serial }, branding, reqHeaders] = await Promise.all([
+  const [{ serial }, branding, reqHeaders, isStaffSignedIn] = await Promise.all([
     params,
     getPublicSchoolBranding(),
     headers(),
+    getPublicStaffSignedIn(),
   ]);
   const decodedSerial = safeDecodeSerial(serial);
 
@@ -142,7 +145,7 @@ export default async function VerifyDocumentPage({
         "gw min-h-dvh flex flex-col bg-background text-foreground"
       )}
     >
-      <PublicHeader branding={branding} />
+      <PublicHeader branding={branding} isStaffSignedIn={isStaffSignedIn} />
 
       <main
         id="main-content"
@@ -152,16 +155,16 @@ export default async function VerifyDocumentPage({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="gw-display text-[28px] font-normal text-foreground leading-tight">
-              Verification Result
+              Verification result
             </h1>
             <p className="mt-1 text-[13.5px] text-text-muted">{institutionName}</p>
           </div>
           <Button asChild variant="outline" size="sm">
-            <Link href="/verify">Verify Another</Link>
+            <Link href="/verify">Verify another</Link>
           </Button>
         </div>
 
-        <section className="rounded-xl bg-card border border-border shadow-[var(--shadow-card)] overflow-hidden">
+        <section className={cn(GW_CARD, "overflow-hidden")}>
           {rateLimited ? (
             <div className="px-5 py-4 sm:px-6 sm:py-5 bg-[var(--warning-bg)] border-b border-[var(--warning-border)] flex items-start gap-3">
               <AlertTriangle className="size-5 text-[var(--warning-text)] shrink-0 mt-0.5" />
@@ -299,14 +302,14 @@ export default async function VerifyDocumentPage({
             <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
               <Link
                 href="/verify"
-                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--link)] hover:underline min-h-[36px]"
+                className="taste-link inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--gw-link)] min-h-11"
               >
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
                 <span>Check another serial</span>
               </Link>
               <Link
                 href="/"
-                className="inline-flex items-center text-[13px] font-medium text-text-secondary hover:text-foreground min-h-[36px]"
+                className="taste-link inline-flex items-center text-[14px] font-medium text-text-secondary hover:text-[var(--gw-link)] min-h-11"
               >
                 Return home
               </Link>
@@ -315,7 +318,7 @@ export default async function VerifyDocumentPage({
         </section>
       </main>
 
-      <PublicFooter branding={branding} />
+      <PublicFooter branding={branding} isStaffSignedIn={isStaffSignedIn} />
     </div>
   );
 }

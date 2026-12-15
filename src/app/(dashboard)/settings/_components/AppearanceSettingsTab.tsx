@@ -41,8 +41,11 @@ import {
 } from "@/components/providers/site-appearance-sync";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SURFACE_ALERT_WARNING } from "@/components/ui/surface";
+import {
+  SURFACE_ALERT_WARNING,
+  SURFACE_CARD,
+  SURFACE_SECTION_TITLE,
+} from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
 function readDomAppearance(): SiteAppearanceConfig {
@@ -255,28 +258,28 @@ export function AppearanceSettingsTab({
 
   return (
     <div className="space-y-6">
-      {/* Live preview and save bar */}
-      <Card>
-        <CardContent className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
+      {/* Unified global theme, typography & live component preview */}
+      <section className={SURFACE_CARD}>
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Sparkles
-                className="h-4 w-4 text-[var(--link)] shrink-0"
+                className="size-4 text-[var(--link)] shrink-0"
                 aria-hidden="true"
               />
-              <span className="text-sm font-semibold text-foreground">
+              <h2 className={SURFACE_SECTION_TITLE}>
                 Global theme and typography
-              </span>
-              <Badge variant={isDirty ? "default" : "secondary"} className="text-xs">
-                {isDirty ? "Live preview active (unsaved)" : "Saved and active"}
+              </h2>
+              <Badge variant={isDirty ? "default" : "success"}>
+                {isDirty ? "Unsaved preview" : "Active site-wide"}
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+            <p className="text-[13.5px] text-text-secondary leading-relaxed max-w-2xl">
               Changes apply across the public gateway, staff ERP, and Guardian Portal. Selecting any option previews it immediately in this browser before saving.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto shrink-0">
             {isDirty && (
               <Button
                 type="button"
@@ -284,9 +287,9 @@ export function AppearanceSettingsTab({
                 size="sm"
                 onClick={handleDiscardPreview}
                 disabled={saving}
-                className="flex-auto sm:flex-none min-w-fit gap-1.5"
+                className="h-11 sm:h-9.5 w-full sm:w-auto justify-center px-3.5 rounded-lg border-border-strong bg-card gap-1.5"
               >
-                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <Undo2 className="size-3.5" aria-hidden="true" />
                 Discard preview
               </Button>
             )}
@@ -296,35 +299,63 @@ export function AppearanceSettingsTab({
               size="sm"
               onClick={handleResetDefaults}
               disabled={saving || isDefaultSelected}
-              className="flex-auto sm:flex-none min-w-fit gap-1.5"
+              className="h-11 sm:h-9.5 w-full sm:w-auto justify-center px-3.5 rounded-lg border-border-strong bg-card gap-1.5"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset to defaults
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Reset defaults
             </Button>
             <Button
               type="button"
               size="sm"
               onClick={handleSaveAppearance}
               disabled={saving || !isDirty}
-              className="flex-auto sm:flex-none min-w-fit gap-1.5"
+              className="h-11 sm:h-9.5 w-full sm:w-auto justify-center px-4 rounded-lg gap-1.5 font-semibold"
             >
-              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+              <Save className="size-3.5" aria-hidden="true" />
               {saving ? "Saving..." : "Save appearance"}
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          <div className="rounded-xl border border-border bg-background p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="gw-display text-[28px] leading-snug text-foreground break-words">
+                {displaySchoolName}
+              </p>
+              <p className="text-[13.5px] text-text-secondary tabular-nums">
+                Academic session {displayAcademicYear} · Total collected:{" "}
+                <span className="kpi-value text-[17px] text-foreground font-semibold">
+                  BDT 12,450
+                </span>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm">
+                Primary action
+              </Button>
+              <Button type="button" variant="secondary" size="sm">
+                Secondary
+              </Button>
+              <Button type="button" variant="outline" size="sm">
+                Outline
+              </Button>
+              <Badge variant="destructive">Alert badge</Badge>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {loadError && (
         <div
           role="alert"
           className={cn(
             SURFACE_ALERT_WARNING,
-            "p-4 flex items-center justify-between gap-3"
+            "p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           )}
         >
-          <div className="flex items-center gap-2.5 text-xs">
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 text-[13.5px]">
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{loadError}</span>
           </div>
           <Button
@@ -333,61 +364,25 @@ export function AppearanceSettingsTab({
             size="sm"
             onClick={() => void fetchAppearance()}
             disabled={loading}
+            className="h-11 sm:h-9 w-full sm:w-auto justify-center px-3.5 rounded-lg border-border-strong bg-card shrink-0"
           >
             Retry
           </Button>
         </div>
       )}
 
-      {/* Compact live token preview strip */}
-      <Card>
-        <CardHeader className="pb-3 border-b border-border">
-          <CardTitle className="flex items-center justify-between gap-2">
-            <span>Live component preview</span>
-            <span className="text-xs font-normal text-muted-foreground">
-              Reflects currently selected theme and fonts
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="gw-display text-xl text-foreground">
-              {displaySchoolName}
-            </p>
-            <p className="text-sm text-text-secondary">
-              Academic session {displayAcademicYear} · Total collected:{" "}
-              <span className="kpi-value text-base text-foreground font-semibold">
-                BDT 12,450
-              </span>
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm">
-              Primary action
-            </Button>
-            <Button type="button" variant="secondary" size="sm">
-              Secondary
-            </Button>
-            <Button type="button" variant="outline" size="sm">
-              Outline
-            </Button>
-            <Badge variant="destructive">Alert badge</Badge>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Section 1: Color themes */}
-      <Card>
-        <CardHeader className="pb-4 border-b border-border">
-          <CardTitle className="flex items-center gap-2">
+      <section className={SURFACE_CARD}>
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
+          <h2 className={cn(SURFACE_SECTION_TITLE, "flex items-center gap-2")}>
             <Palette
-              className="h-5 w-5 text-[var(--link)]"
+              className="size-5 text-[var(--link)]"
               aria-hidden="true"
             />
             Color theme ({SITE_THEMES.length} palettes)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-5">
+          </h2>
+        </div>
+        <div className="p-5 sm:p-6">
           <div
             role="radiogroup"
             aria-label="Site color theme"
@@ -419,10 +414,10 @@ export function AppearanceSettingsTab({
                     )
                   }
                   className={cn(
-                    "group text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col gap-3.5 bg-card",
+                    "group text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col gap-3.5 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isSelected
-                      ? "border-primary ring-2 ring-primary/25"
-                      : "border-border hover:border-border-strong hover:bg-surface-hover"
+                      ? "border-primary ring-2 ring-primary/20"
+                      : "border-border hover:border-border-strong hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
                   )}
                 >
                   {/* Mini geometric UI swatch preview */}
@@ -511,21 +506,21 @@ export function AppearanceSettingsTab({
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className="text-[14px] font-semibold text-foreground">
                           {themeItem.name}
                         </span>
                         {themeItem.isDefault && (
-                          <Badge variant="outline" className="text-xs px-1.5 py-0">
+                          <Badge variant="outline" className="text-[13px] px-1.5 py-0">
                             Default
                           </Badge>
                         )}
                         {isSaved && (
-                          <Badge variant="secondary" className="text-xs px-1.5 py-0">
+                          <Badge variant="secondary" className="text-[13px] px-1.5 py-0">
                             Active
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
+                      <p className="text-[13.5px] text-text-secondary leading-relaxed">
                         {themeItem.description}
                       </p>
                     </div>
@@ -537,12 +532,12 @@ export function AppearanceSettingsTab({
                           : "border-border-strong bg-background"
                       )}
                     >
-                      {isSelected && <Check className="h-3 w-3" aria-hidden="true" />}
+                      {isSelected && <Check className="size-3" aria-hidden="true" />}
                     </span>
                   </div>
 
                   {/* Color dots strip */}
-                  <div className="flex items-center gap-1.5 pt-1 border-t border-border">
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-border">
                     {[
                       { label: "Background", color: s.background },
                       { label: "Card", color: s.card },
@@ -564,18 +559,18 @@ export function AppearanceSettingsTab({
               );
             })}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Section 2: Interface and body font */}
-      <Card>
-        <CardHeader className="pb-4 border-b border-border">
-          <CardTitle className="flex items-center gap-2">
-            <Type className="h-5 w-5 text-[var(--link)]" aria-hidden="true" />
+      <section className={SURFACE_CARD}>
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
+          <h2 className={cn(SURFACE_SECTION_TITLE, "flex items-center gap-2")}>
+            <Type className="size-5 text-[var(--link)]" aria-hidden="true" />
             Interface and body font ({SITE_FONTS.length} fonts)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-5">
+          </h2>
+        </div>
+        <div className="p-5 sm:p-6">
           <div
             role="radiogroup"
             aria-label="Interface and body font"
@@ -606,28 +601,28 @@ export function AppearanceSettingsTab({
                     )
                   }
                   className={cn(
-                    "text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-card",
+                    "text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isSelected
-                      ? "border-primary ring-2 ring-primary/25"
-                      : "border-border hover:border-border-strong hover:bg-surface-hover"
+                      ? "border-primary ring-2 ring-primary/20"
+                      : "border-border hover:border-border-strong hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
                   )}
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="text-sm font-semibold text-foreground"
+                          className="text-[14px] font-semibold text-foreground"
                           style={{ fontFamily: fontItem.previewFamily }}
                         >
                           {fontItem.name}
                         </span>
                         {fontItem.isDefault && (
-                          <Badge variant="outline" className="text-xs px-1.5 py-0">
+                          <Badge variant="outline" className="text-[13px] px-1.5 py-0">
                             Default
                           </Badge>
                         )}
                         {isSaved && (
-                          <Badge variant="secondary" className="text-xs px-1.5 py-0">
+                          <Badge variant="secondary" className="text-[13px] px-1.5 py-0">
                             Active
                           </Badge>
                         )}
@@ -640,16 +635,16 @@ export function AppearanceSettingsTab({
                             : "border-border-strong bg-background"
                         )}
                       >
-                        {isSelected && <Check className="h-3 w-3" aria-hidden="true" />}
+                        {isSelected && <Check className="size-3" aria-hidden="true" />}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
+                    <p className="text-[13.5px] text-text-secondary leading-relaxed">
                       {fontItem.description}
                     </p>
                   </div>
 
                   <div
-                    className="rounded-lg bg-surface-sunken px-3 py-2 text-[13px] text-foreground border border-border/60 truncate"
+                    className="rounded-lg bg-background px-3 py-2 text-[13px] text-foreground border border-border truncate tabular-nums"
                     style={{ fontFamily: fontItem.previewFamily }}
                   >
                     {displaySchoolName} · BDT 12,450 · Class 10
@@ -658,21 +653,21 @@ export function AppearanceSettingsTab({
               );
             })}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Section 3: Display and heading font */}
-      <Card>
-        <CardHeader className="pb-4 border-b border-border">
-          <CardTitle className="flex items-center gap-2">
+      <section className={SURFACE_CARD}>
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
+          <h2 className={cn(SURFACE_SECTION_TITLE, "flex items-center gap-2")}>
             <Heading
-              className="h-5 w-5 text-[var(--link)]"
+              className="size-5 text-[var(--link)]"
               aria-hidden="true"
             />
             Display and heading font ({SITE_DISPLAY_FONTS.length} styles)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-5">
+          </h2>
+        </div>
+        <div className="p-5 sm:p-6">
           <div
             role="radiogroup"
             aria-label="Display and heading font"
@@ -703,25 +698,25 @@ export function AppearanceSettingsTab({
                     )
                   }
                   className={cn(
-                    "text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-card",
+                    "text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isSelected
-                      ? "border-primary ring-2 ring-primary/25"
-                      : "border-border hover:border-border-strong hover:bg-surface-hover"
+                      ? "border-primary ring-2 ring-primary/20"
+                      : "border-border hover:border-border-strong hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
                   )}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className="text-[14px] font-semibold text-foreground">
                           {headingFont.name}
                         </span>
                         {headingFont.isDefault && (
-                          <Badge variant="outline" className="text-xs px-1.5 py-0">
+                          <Badge variant="outline" className="text-[13px] px-1.5 py-0">
                             Default
                           </Badge>
                         )}
                         {isSaved && (
-                          <Badge variant="secondary" className="text-xs px-1.5 py-0">
+                          <Badge variant="secondary" className="text-[13px] px-1.5 py-0">
                             Active
                           </Badge>
                         )}
@@ -734,16 +729,16 @@ export function AppearanceSettingsTab({
                             : "border-border-strong bg-background"
                         )}
                       >
-                        {isSelected && <Check className="h-3 w-3" aria-hidden="true" />}
+                        {isSelected && <Check className="size-3" aria-hidden="true" />}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
+                    <p className="text-[13.5px] text-text-secondary leading-relaxed">
                       {headingFont.description}
                     </p>
                   </div>
 
                   <div
-                    className="rounded-lg bg-surface-sunken px-3 py-2 text-lg leading-tight text-foreground border border-border/60 truncate"
+                    className="rounded-lg bg-background px-3 py-2 text-lg leading-tight text-foreground border border-border truncate"
                     style={{ fontFamily: headingFont.previewFamily }}
                   >
                     {displaySchoolName}
@@ -752,8 +747,8 @@ export function AppearanceSettingsTab({
               );
             })}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

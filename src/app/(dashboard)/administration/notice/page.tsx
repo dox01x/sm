@@ -21,8 +21,7 @@ import { Megaphone, Plus, Trash2 as Trash, Pencil, Printer, Search, AlertCircle,
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-
-const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
+import { cn, hasBengaliScript } from "@/lib/utils";
 
 const AUDIENCES = [
     { value: "all", label: "All" },
@@ -111,21 +110,13 @@ export default function NoticeBoardPage() {
         const nextErrors: { title?: string; content?: string } = {};
         if (!formData.title.trim()) {
             nextErrors.title = "Please enter a notice title.";
-        } else if (BENGALI_SCRIPT_REGEX.test(formData.title)) {
-            nextErrors.title = "Notice title must be written in English only (Bengali characters are not allowed).";
         }
         if (!formData.content.trim()) {
             nextErrors.content = "Please write the notice content.";
-        } else if (BENGALI_SCRIPT_REGEX.test(formData.content)) {
-            nextErrors.content = "Notice content must be written in English only (Bengali characters are not allowed).";
         }
         if (nextErrors.title || nextErrors.content) {
             setFormErrors(nextErrors);
-            toast.error(
-                BENGALI_SCRIPT_REGEX.test(formData.title) || BENGALI_SCRIPT_REGEX.test(formData.content)
-                    ? "Notices must be written strictly in English."
-                    : "Title and content are required"
-            );
+            toast.error("Title and content are required");
             return;
         }
         setFormErrors({});
@@ -375,7 +366,15 @@ export default function NoticeBoardPage() {
                             <CardHeader className="pb-2">
                                 <div className="flex items-start justify-between gap-3 flex-wrap">
                                     <div className="min-w-0 flex-1">
-                                        <CardTitle className="text-sm font-semibold text-foreground truncate">{n.title}</CardTitle>
+                                        <CardTitle
+                                            lang={hasBengaliScript(n.title) ? "bn" : undefined}
+                                            className={cn(
+                                                "text-sm font-semibold text-foreground truncate",
+                                                hasBengaliScript(n.title) && "font-bengali"
+                                            )}
+                                        >
+                                            {n.title}
+                                        </CardTitle>
                                         <p className="text-[13px] text-muted-foreground mt-0.5">
                                             Posted on {formatDhakaDate(n.created_at)}
                                         </p>
@@ -391,7 +390,15 @@ export default function NoticeBoardPage() {
                                 </div>
                             </CardHeader>
                             <CardContent className="pt-1 pb-3 sm:pb-4">
-                                <p className="text-[13.5px] text-text-muted whitespace-pre-wrap line-clamp-3 leading-relaxed">{n.content}</p>
+                                <p
+                                    lang={hasBengaliScript(n.content) ? "bn" : undefined}
+                                    className={cn(
+                                        "text-[13.5px] text-text-muted whitespace-pre-wrap line-clamp-3 leading-relaxed",
+                                        hasBengaliScript(n.content) && "font-bengali"
+                                    )}
+                                >
+                                    {n.content}
+                                </p>
                                 <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 mt-3 pt-2.5 border-t border-border">
                                     <Button variant="outline" size="xs" className="w-full sm:w-auto min-h-0 h-9 sm:h-8" onClick={() => openEditDialog(n)}>
                                         <Pencil size={13} className="mr-1" /> Edit
@@ -431,7 +438,10 @@ export default function NoticeBoardPage() {
                                     if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: undefined }));
                                 }}
                                 placeholder="Notice title"
-                                className={formErrors.title ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
+                                className={cn(
+                                    hasBengaliScript(formData.title) && "font-bengali",
+                                    formErrors.title && "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]"
+                                )}
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("notice-content")?.focus(); }}}
                             />
                             {formErrors.title && (
@@ -453,7 +463,11 @@ export default function NoticeBoardPage() {
                                 placeholder="Write the notice content..."
                                 rows={5}
                                 onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleSave(); }}}
-                                className={`min-h-[100px] resize-none ${formErrors.content ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : ""}`}
+                                className={cn(
+                                    "min-h-[100px] resize-none",
+                                    hasBengaliScript(formData.content) && "font-bengali",
+                                    formErrors.content && "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]"
+                                )}
                             />
                             {formErrors.content && (
                                 <p id="notice-content-error" role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.content}</p>

@@ -151,9 +151,13 @@ async function lookupStudentPortalTokenVersion(
       return { status: "error" };
     }
 
-    const raw = data?.portal_token_version;
+    if (!data) {
+      return { status: "error" };
+    }
+
+    const raw = data.portal_token_version;
     if (raw === undefined || raw === null) {
-      return { status: "unmigrated_or_missing" };
+      return { status: "ok", version: 1 };
     }
     const parsed = Number(raw);
     return {

@@ -18,8 +18,6 @@ import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { landingDisplay } from "@/components/landing/landing-fonts";
 import type { UserRole } from "@/lib/rbac";
 
-const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
-
 export interface ShellSchoolInfo {
   name: string;
   logo_url: string | null;
@@ -103,11 +101,7 @@ export default async function DashboardLayout({
           .eq("is_published", true),
         loadSchoolBranding(),
       ]);
-      noticeCount = (noticesRes.data || []).filter(
-        (n) =>
-          !BENGALI_SCRIPT_REGEX.test(n.title || "") &&
-          !BENGALI_SCRIPT_REGEX.test(n.content || "")
-      ).length;
+      noticeCount = (noticesRes.data || []).length;
       schoolInfo = branding;
     } catch (error: unknown) {
       // Re-throw Next.js control-flow exceptions so the framework handles them.

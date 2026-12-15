@@ -305,7 +305,7 @@ export async function PATCH(request: Request) {
   if ("response" in adminResult) return adminResult.response;
   const { admin } = adminResult;
 
-  // Snapshot previous role so we can revoke active sessions on role change/downgrade
+  // Snapshot previous role so we can protect the last super_admin and revoke active sessions
   let previousRole: string | null = null;
   if (role !== undefined) {
     const { data: prevProfile } = await admin
@@ -314,6 +314,19 @@ export async function PATCH(request: Request) {
       .eq("id", user_id)
       .maybeSingle();
     previousRole = prevProfile?.role ?? null;
+
+    if (previousRole === "super_admin" && role !== "super_admin") {
+      const { count: superAdminCount } = await admin
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "super_admin");
+      if ((superAdminCount ?? 0) <= 1) {
+        return NextResponse.json(
+          { error: "Cannot demote the last remaining Super Admin account" },
+          { status: 400 }
+        );
+      }
+    }
   }
 
   // Update profile
@@ -334,14 +347,14 @@ export async function PATCH(request: Request) {
   // Revoke active refresh/access sessions if the user's role changed
   if (role !== undefined && previousRole && previousRole !== role) {
     try {
-      const authAdmin = admin.auth.admin as unknown as {
-        signOut?: (uid: string, scope?: string) => Promise<unknown>;
-      };
-      if (typeof authAdmin.signOut === "function") {
-        await authAdmin.signOut(user_id);
+      const { error: revokeErr } = await (admin as unknown as {
+        rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message?: string } | null }>;
+      }).rpc("revoke_user_sessions", { p_user_id: user_id });
+      if (revokeErr) {
+        console.warn("[Users PATCH] revoke_user_sessions warning:", revokeErr.message);
       }
     } catch (signOutErr) {
-      console.warn("[Users PATCH] session signOut warning:", signOutErr);
+      console.warn("[Users PATCH] session revocation warning:", signOutErr);
     }
   }
 
@@ -438,6 +451,26 @@ export async function DELETE(request: Request) {
   const adminResult = getAdminClient();
   if ("response" in adminResult) return adminResult.response;
   const { admin } = adminResult;
+
+  // Prevent deleting the last remaining super_admin account
+  const { data: targetProfile } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", user_id)
+    .maybeSingle();
+
+  if (targetProfile?.role === "super_admin") {
+    const { count: superAdminCount } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "super_admin");
+    if ((superAdminCount ?? 0) <= 1) {
+      return NextResponse.json(
+        { error: "Cannot delete the last remaining Super Admin account" },
+        { status: 400 }
+      );
+    }
+  }
 
   // Delete auth user (cascade will handle profiles and assignments)
   const { error } = await admin.auth.admin.deleteUser(user_id);

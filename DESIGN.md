@@ -111,6 +111,12 @@ typography:
     fontWeight: 600
     lineHeight: 1.4
     letterSpacing: "0em"
+  bengali-notice:
+    fontFamily: "SolaimanLipi, Nikosh, Google Sans, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.72
+    letterSpacing: "0em"
 rounded:
   xs: "4px"
   sm: "6px"
@@ -238,6 +244,7 @@ A disciplined Slate and Indigo palette where neutrals own structural space and I
 
 **Display & Masthead Font:** `Young Serif` (with Georgia, Times New Roman, serif fallbacks) via `--font-landing-display`.
 **Body, Data & UI Font:** `Google Sans` variable font (with `GRAD` axis, system-ui, sans-serif fallbacks) via `--font-app-sans`.
+**Bengali Script Fallback (`U+0980–09FF`):** Self-hosted `SolaimanLipi` (`/fonts/SolaimanLipi.woff`) with `Nikosh` local fallback via `--font-bengali-stack` and `.font-bengali` for notices, circulars, and printed notice PDFs authored in Bengali.
 
 **Character:** Warm, authoritative serif display headings establish institutional permanence for Basurhat Model Madrasah on public gateways and every operational page masthead (`PageHeader`), while clean geometric `Google Sans` handles forms, navigation, KPI metrics (`GRAD 25`), tables, and tabular numbers (`tabular-nums`) for dates, serial numbers, currency (`BDT` / `Tk`), and GPA scales.
 

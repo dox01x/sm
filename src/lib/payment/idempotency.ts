@@ -189,11 +189,22 @@ export async function acquireIdempotencyLock(
     // 1. Check if key already exists
     const { data: existingRecord, error: selectErr } = await supabase
       .from("payment_idempotency_keys")
-      .select("key, request_hash, status, locked_at, response_status, response_body")
+      .select("key, scope, user_id, request_hash, status, locked_at, response_status, response_body")
       .eq("key", trimmedKey)
       .maybeSingle();
 
     if (!selectErr && existingRecord) {
+      if (
+        (existingRecord.scope && existingRecord.scope !== scope) ||
+        (existingRecord.user_id && userId && existingRecord.user_id !== userId)
+      ) {
+        return {
+          isDuplicate: true,
+          inProgress: false,
+          error: "Idempotency key belongs to a different operation or user.",
+        };
+      }
+
       // Check payload hash match
       if (existingRecord.request_hash !== currentHash) {
         return {
@@ -261,9 +272,21 @@ export async function acquireIdempotencyLock(
       // insert, OR it is a stale lock we intended to recover. Re-read and decide.
       const { data: record } = await supabase
         .from("payment_idempotency_keys")
-        .select("key, request_hash, status, locked_at, response_status, response_body")
+        .select("key, scope, user_id, request_hash, status, locked_at, response_status, response_body")
         .eq("key", trimmedKey)
         .maybeSingle();
+
+      if (
+        record &&
+        ((record.scope && record.scope !== scope) ||
+          (record.user_id && userId && record.user_id !== userId))
+      ) {
+        return {
+          isDuplicate: true,
+          inProgress: false,
+          error: "Idempotency key belongs to a different operation or user.",
+        };
+      }
 
       if (record && record.request_hash !== currentHash) {
         return {

@@ -22,12 +22,27 @@ export async function GET(request: Request) {
     const to = searchParams.get('to');
     const type = searchParams.get('type');
 
+    let parsedMonth: number | null = null;
+    if (month !== null && month.trim() !== '') {
+      parsedMonth = Number(month);
+      if (!Number.isInteger(parsedMonth) || parsedMonth < 1 || parsedMonth > 12) {
+        return NextResponse.json({ success: false, error: 'Invalid month filter' }, { status: 400 });
+      }
+    }
+    let parsedYear: number | null = null;
+    if (year !== null && year.trim() !== '') {
+      parsedYear = Number(year);
+      if (!Number.isInteger(parsedYear) || parsedYear < 2000 || parsedYear > 2100) {
+        return NextResponse.json({ success: false, error: 'Invalid year filter' }, { status: 400 });
+      }
+    }
+
     const { data: rawData, error } = await fetchAllPages<ExpenseEntry>((rangeFrom, rangeTo) => {
       let query = supabase.from('expense_entries').select('*');
 
       if (category) query = query.eq('category', category);
-      if (month) query = query.eq('month', parseInt(month, 10));
-      if (year) query = query.eq('year', parseInt(year, 10));
+      if (parsedMonth !== null) query = query.eq('month', parsedMonth);
+      if (parsedYear !== null) query = query.eq('year', parsedYear);
       if (from) query = query.gte('expense_date', from);
       if (to) query = query.lte('expense_date', to);
 
@@ -180,6 +195,16 @@ export async function DELETE(request: Request) {
           success: false,
           error:
             'This expense entry is linked to a staff/teacher salary payment. Please manage through the salary payroll section.',
+        },
+        { status: 400 }
+      );
+    }
+    if (raw.reference_type === 'tuition_payment') {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'This expense entry is linked to a tuition payment refund and cannot be deleted directly.',
         },
         { status: 400 }
       );

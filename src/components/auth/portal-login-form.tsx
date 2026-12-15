@@ -609,20 +609,21 @@ export function PortalLoginForm({
               </div>
 
               <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <label htmlFor="portal-guardian-email" className={AUTH_LABEL}>
-                    Registered guardian email
-                  </label>
-                  <span className="text-[13px] text-text-muted">
-                    Auto-detected if blank
+                <label
+                  htmlFor="portal-guardian-email"
+                  className={cn(AUTH_LABEL, "flex items-center gap-1.5")}
+                >
+                  <span>Registered guardian email</span>
+                  <span className="font-normal text-[13px] text-text-muted">
+                    (optional)
                   </span>
-                </div>
+                </label>
                 <input
                   id="portal-guardian-email"
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  placeholder="Leave blank to use email on file"
+                  placeholder="Optional — leave blank to use email on file"
                   disabled={busy}
                   aria-invalid={Boolean(form.formState.errors.guardianEmail)}
                   aria-describedby={
@@ -634,7 +635,7 @@ export function PortalLoginForm({
                   {...form.register("guardianEmail")}
                 />
                 <p id="portal-guardian-email-hint" className={AUTH_HINT}>
-                  A 6-digit code is sent to the guardian email on file.
+                  We send the 6-digit code to the guardian email registered at the office. Enter an email only to confirm it matches your record. If none is on file, contact the campus office.
                 </p>
                 {form.formState.errors.guardianEmail && (
                   <p

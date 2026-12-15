@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import {
   calculateDateRangeBounds,
   getFinanceMetrics,
@@ -13,6 +14,7 @@ import { APP_ROLES } from "@/lib/schemas/api";
 import type { UserRole } from "@/lib/rbac";
 import { getBangladeshLocalDateString, isPaymentVoid } from "@/lib/finance-utils";
 import { csvRow } from "@/lib/csv";
+import { isUuid } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,18 @@ export async function GET(request: NextRequest) {
     const { user, supabase } = auth;
     const role = auth.role as UserRole;
 
+    const rl = await checkDistributedRateLimit({
+      key: `dashboard_export:user:${user.id}`,
+      maxAttempts: 15,
+      windowSeconds: 60,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many export requests. Please try again shortly." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+      );
+    }
+
     let assignedClasses: { class_id: string; section_id: string }[] | undefined;
     if (role === "class_teacher") {
       const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
@@ -58,22 +72,39 @@ export async function GET(request: NextRequest) {
     const range = (searchParams.get("range") || "30d") as DateRangePreset;
     const startDate = searchParams.get("startDate") || undefined;
     const endDate = searchParams.get("endDate") || undefined;
-    const classId = searchParams.get("classId") || undefined;
-    const sectionId = searchParams.get("sectionId") || undefined;
+    const rawClassId = searchParams.get("classId")?.trim() || undefined;
+    const rawSectionId = searchParams.get("sectionId")?.trim() || undefined;
+    if (rawClassId && !isUuid(rawClassId)) {
+      return NextResponse.json({ error: "Invalid classId" }, { status: 400 });
+    }
+    if (rawSectionId && !isUuid(rawSectionId)) {
+      return NextResponse.json({ error: "Invalid sectionId" }, { status: 400 });
+    }
+    const classId = rawClassId;
+    const sectionId = rawSectionId;
 
     const filters: DashboardFilters = { range, startDate, endDate, classId, sectionId };
     const bounds = calculateDateRangeBounds(range, startDate, endDate);
+
+    const startMs = new Date(`${bounds.current.startDateStr}T00:00:00Z`).getTime();
+    const endMs = new Date(`${bounds.current.endDateStr}T00:00:00Z`).getTime();
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && (endMs - startMs) / 86_400_000 > 366) {
+      return NextResponse.json(
+        { error: "Export date range cannot exceed 366 days" },
+        { status: 400 }
+      );
+    }
 
     if (type === "transactions") {
       if (role === "class_teacher" || role === "exam_controller") {
         return NextResponse.json({ error: "Unauthorized to export financial transactions" }, { status: 403 });
       }
 
-      // PostgREST caps a single response at 1,000 rows by default. Walk all pages
-      // so a large date range cannot silently truncate the exported CSV.
+      // Walk pages up to a bounded cap so large exports never exhaust Worker memory.
       const PAGE_SIZE = 1000;
+      const MAX_EXPORT_ROWS = 10_000;
       const rawPayments: ExportPaymentRow[] = [];
-      for (let from = 0; ; from += PAGE_SIZE) {
+      for (let from = 0; rawPayments.length < MAX_EXPORT_ROWS; from += PAGE_SIZE) {
         const { data, error } = await supabase
           .from("tuition_payments")
           .select("id, receipt_number, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason")
@@ -86,7 +117,7 @@ export async function GET(request: NextRequest) {
         if (error) throw error;
 
         const page = (data || []) as unknown as ExportPaymentRow[];
-        rawPayments.push(...page);
+        rawPayments.push(...page.slice(0, MAX_EXPORT_ROWS - rawPayments.length));
         if (page.length < PAGE_SIZE) break;
       }
 
@@ -139,19 +170,22 @@ export async function GET(request: NextRequest) {
         },
       });
     } else {
-      // General summary export: getStudentMetrics & getAttendanceMetrics fail closed (0 counts) when assignedClasses is empty
+      // General summary export: gate attendance & finance strictly by role permissions
       const canViewFinance = role !== "class_teacher" && role !== "exam_controller";
+      const canViewAttendance = role === "super_admin" || role === "admin" || role === "class_teacher";
       const [students, finance, attendance] = await Promise.all([
         getStudentMetrics(supabase, filters, roleContext),
         canViewFinance ? getFinanceMetrics(supabase, bounds, filters, roleContext) : Promise.resolve(null),
-        getAttendanceMetrics(supabase, bounds, filters, roleContext),
+        canViewAttendance ? getAttendanceMetrics(supabase, bounds, filters, roleContext) : Promise.resolve(null),
       ]);
 
       const summary = {
         generatedAt: new Date().toISOString(),
         dateRange: { start: bounds.current.startDateStr, end: bounds.current.endDateStr },
         students: { total: students.totalStudents, active: students.activeStudents },
-        attendance: { todayRate: attendance.today.rate, present: attendance.today.present, absent: attendance.today.absent },
+        attendance: attendance
+          ? { todayRate: attendance.today.rate, present: attendance.today.present, absent: attendance.today.absent }
+          : null,
         finance: finance ? {
           totalCollection: finance.totalCollection,
           cashCollection: finance.cashCollection,
@@ -164,19 +198,22 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ success: true, data: summary });
       }
 
-      const attRateDisplay = attendance.isWeeklyHoliday
-        ? "Holiday"
-        : attendance.today.total === 0
-          ? "Not marked"
-          : `${attendance.today.rate}%`;
-      const attDateScope = attendance.today.dateLabel || "Today";
       const headers = ["Metric", "Value"];
       const rows: [string, string | number][] = [
         ["Total Students", students.totalStudents],
-        [`Attendance Rate (${attDateScope})`, attRateDisplay],
-        [`Present (${attDateScope})`, attendance.today.present],
-        [`Absent (${attDateScope})`, attendance.today.absent],
       ];
+
+      if (attendance) {
+        const attRateDisplay = attendance.isWeeklyHoliday
+          ? "Holiday"
+          : attendance.today.total === 0
+            ? "Not marked"
+            : `${attendance.today.rate}%`;
+        const attDateScope = attendance.today.dateLabel || "Today";
+        rows.push([`Attendance Rate (${attDateScope})`, attRateDisplay]);
+        rows.push([`Present (${attDateScope})`, attendance.today.present]);
+        rows.push([`Absent (${attDateScope})`, attendance.today.absent]);
+      }
 
       if (finance) {
         rows.push(["Period Total Collection (BDT)", finance.totalCollection]);

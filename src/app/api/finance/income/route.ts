@@ -22,12 +22,27 @@ export async function GET(request: Request) {
     const to = searchParams.get('to');
     const type = searchParams.get('type');
 
+    let parsedMonth: number | null = null;
+    if (month !== null && month.trim() !== '') {
+      parsedMonth = Number(month);
+      if (!Number.isInteger(parsedMonth) || parsedMonth < 1 || parsedMonth > 12) {
+        return NextResponse.json({ success: false, error: 'Invalid month filter' }, { status: 400 });
+      }
+    }
+    let parsedYear: number | null = null;
+    if (year !== null && year.trim() !== '') {
+      parsedYear = Number(year);
+      if (!Number.isInteger(parsedYear) || parsedYear < 2000 || parsedYear > 2100) {
+        return NextResponse.json({ success: false, error: 'Invalid year filter' }, { status: 400 });
+      }
+    }
+
     const { data: rawData, error } = await fetchAllPages<IncomeEntry>((rangeFrom, rangeTo) => {
       let query = supabase.from('income_entries').select('*');
 
       if (category) query = query.eq('category', category);
-      if (month) query = query.eq('month', parseInt(month, 10));
-      if (year) query = query.eq('year', parseInt(year, 10));
+      if (parsedMonth !== null) query = query.eq('month', parsedMonth);
+      if (parsedYear !== null) query = query.eq('year', parsedYear);
       if (from) query = query.gte('income_date', from);
       if (to) query = query.lte('income_date', to);
 

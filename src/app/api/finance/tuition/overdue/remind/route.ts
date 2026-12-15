@@ -160,7 +160,11 @@ export async function POST(req: NextRequest) {
                 }
                 return NextResponse.json({ success: true, message: res.message });
             }
-            return NextResponse.json({ success: false, error: res.message });
+            console.error("[OverdueRemind] SMS dispatch failed:", res.message);
+            return NextResponse.json(
+                { success: false, error: "Failed to dispatch overdue reminder SMS" },
+                { status: 502 }
+            );
         }
 
         // Bulk reminder dispatch

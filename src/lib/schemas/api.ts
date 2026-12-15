@@ -32,15 +32,25 @@ export function formatZodError(error: z.ZodError): string {
     .join("; ");
 }
 
+const CONTROL_CHAR_REGEX = /[\x00-\x1f\x7f]/;
+const MAX_CURRENCY_AMOUNT = 99_999_999.99;
+
 /**
  * Validates that a URL uses an allowed protocol (http/https or relative path for assets)
- * and blocks javascript:, data:, vbscript:, and other dangerous schemes.
+ * and blocks javascript:, data:, vbscript:, control-char, and backslash bypasses.
  */
 function isSafeUrl(value: string, allowRelative: boolean): boolean {
   const trimmed = value.trim();
   if (!trimmed) return true;
-  if (allowRelative && trimmed.startsWith("/") && !trimmed.startsWith("//")) {
-    return true;
+  if (CONTROL_CHAR_REGEX.test(trimmed)) return false;
+  if (allowRelative && trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//") || trimmed.includes("\\")) return false;
+    try {
+      const parsed = new URL(trimmed, "https://safe.local");
+      return parsed.origin === "https://safe.local" && !parsed.pathname.startsWith("//");
+    } catch {
+      return false;
+    }
   }
   try {
     const parsed = new URL(trimmed);
@@ -118,7 +128,12 @@ export const normalizedPaymentMethodSchema = z
 
 const feeDetailItemSchema = z.object({
   type: z.string().trim().min(1, "Fee type is required").max(80),
-  amount: z.coerce.number().finite("Amount must be a finite number").min(0, "Amount cannot be negative").default(0),
+  amount: z.coerce
+    .number()
+    .finite("Amount must be a finite number")
+    .min(0, "Amount cannot be negative")
+    .max(MAX_CURRENCY_AMOUNT, "Amount exceeds maximum allowed limit")
+    .default(0),
   month: z.coerce.number().int().min(1).max(12).optional().nullable(),
   year: z.coerce.number().int().min(2000).max(2100).optional().nullable(),
   exam_name: z.string().trim().max(120).optional().nullable(),
@@ -131,9 +146,25 @@ export const tuitionCollectSchema = z.object({
   section: z.string().trim().max(80).optional().nullable(),
   fee_details: z.array(feeDetailItemSchema).min(1, "At least one fee item is required").max(100),
   year: z.coerce.number().int().min(2000).max(2100).optional(),
-  amount_paid: z.coerce.number().finite().positive("amount_paid must be greater than zero"),
-  discount: z.coerce.number().finite().min(0, "Discount cannot be negative").optional().default(0),
-  fine: z.coerce.number().finite().min(0, "Fine cannot be negative").optional().default(0),
+  amount_paid: z.coerce
+    .number()
+    .finite()
+    .positive("amount_paid must be greater than zero")
+    .max(MAX_CURRENCY_AMOUNT, "Amount exceeds maximum allowed limit"),
+  discount: z.coerce
+    .number()
+    .finite()
+    .min(0, "Discount cannot be negative")
+    .max(MAX_CURRENCY_AMOUNT, "Discount exceeds maximum allowed limit")
+    .optional()
+    .default(0),
+  fine: z.coerce
+    .number()
+    .finite()
+    .min(0, "Fine cannot be negative")
+    .max(MAX_CURRENCY_AMOUNT, "Fine exceeds maximum allowed limit")
+    .optional()
+    .default(0),
   payment_method: normalizedPaymentMethodSchema,
   note: z.string().trim().max(1000).optional().nullable(),
 });
@@ -152,8 +183,20 @@ export const paymentCreateSchema = z.object({
     .optional()
     .default("counter"),
   payment_method: normalizedPaymentMethodSchema,
-  discount: z.coerce.number().finite().min(0, "Discount cannot be negative").optional().default(0),
-  fine: z.coerce.number().finite().min(0, "Fine cannot be negative").optional().default(0),
+  discount: z.coerce
+    .number()
+    .finite()
+    .min(0, "Discount cannot be negative")
+    .max(MAX_CURRENCY_AMOUNT, "Discount exceeds maximum allowed limit")
+    .optional()
+    .default(0),
+  fine: z.coerce
+    .number()
+    .finite()
+    .min(0, "Fine cannot be negative")
+    .max(MAX_CURRENCY_AMOUNT, "Fine exceeds maximum allowed limit")
+    .optional()
+    .default(0),
   note: z.string().trim().max(1000).optional().nullable(),
   client_redirect_url: z.string().trim().max(2048).optional().nullable(),
   _client_redirect_url: z.string().trim().max(2048).optional().nullable(),
@@ -165,7 +208,11 @@ export const paymentRefundSchema = z
   .object({
     payment_order_id: optionalNullableUuid,
     tuition_payment_id: optionalNullableUuid,
-    amount: z.coerce.number().finite().positive("Refund amount must be greater than zero"),
+    amount: z.coerce
+      .number()
+      .finite()
+      .positive("Refund amount must be greater than zero")
+      .max(MAX_CURRENCY_AMOUNT, "Amount exceeds maximum allowed limit"),
     reason: z.string().trim().min(3, "Reason must be at least 3 characters").max(500),
   })
   .refine((data) => Boolean(data.payment_order_id || data.tuition_payment_id), {
@@ -576,7 +623,11 @@ export const salarySlipSchema = z.object({
 
 export const expenseCreateSchema = z.object({
   category: z.string().trim().min(1, "Category is required").max(80),
-  amount: z.coerce.number().finite().positive("Amount must be greater than zero"),
+  amount: z.coerce
+    .number()
+    .finite()
+    .positive("Amount must be greater than zero")
+    .max(MAX_CURRENCY_AMOUNT, "Amount exceeds maximum allowed limit"),
   description: z.string().trim().min(1, "Description is required").max(1000),
   vendor: z.string().trim().max(200).optional().nullable(),
   payment_method: normalizedPaymentMethodSchema,
@@ -586,7 +637,11 @@ export const expenseCreateSchema = z.object({
 
 export const incomeCreateSchema = z.object({
   category: z.string().trim().min(1, "Category is required").max(80),
-  amount: z.coerce.number().finite().positive("Amount must be greater than zero"),
+  amount: z.coerce
+    .number()
+    .finite()
+    .positive("Amount must be greater than zero")
+    .max(MAX_CURRENCY_AMOUNT, "Amount exceeds maximum allowed limit"),
   description: z.string().trim().min(1, "Description is required").max(1000),
   received_from: z.string().trim().max(200).optional().nullable(),
   payment_method: normalizedPaymentMethodSchema,
@@ -596,14 +651,22 @@ export const incomeCreateSchema = z.object({
 export const feeStructureCreateSchema = z.object({
   class_name: z.string().trim().min(1, "class_name is required").max(80),
   fee_type: z.string().trim().min(1, "fee_type is required").max(80),
-  amount: z.coerce.number().finite().min(0, "Amount cannot be negative"),
+  amount: z.coerce
+    .number()
+    .finite()
+    .min(0, "Amount cannot be negative")
+    .max(MAX_CURRENCY_AMOUNT, "Amount exceeds maximum allowed limit"),
   description: z.string().trim().max(500).optional().nullable(),
   academic_year: z.string().trim().min(1, "academic_year is required").max(20),
 });
 
 export const feeStructureUpdateSchema = z.object({
   id: z.uuid("Valid fee structure id is required"),
-  amount: z.coerce.number().finite().min(0, "Amount cannot be negative"),
+  amount: z.coerce
+    .number()
+    .finite()
+    .min(0, "Amount cannot be negative")
+    .max(MAX_CURRENCY_AMOUNT, "Amount exceeds maximum allowed limit"),
   description: z.string().trim().max(500).optional().nullable(),
 });
 

@@ -2,6 +2,7 @@
  * Official bKash Tokenized Checkout (v1.2.0-beta) Gateway Adapter
  */
 
+import { createHash, timingSafeEqual } from "crypto";
 import {
   PaymentOrder,
   PaymentInitiationResult,
@@ -52,8 +53,11 @@ interface BkashRefundResponse {
   statusMessage?: string;
 }
 
-function getErrorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message : fallback;
+function safeGatewayError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) {
+    console.error("[bKash]", err.message);
+  }
+  return fallback;
 }
 
 const BKASH_TIMEOUT_MS = 15_000;
@@ -78,11 +82,16 @@ export class BkashGateway {
   }
 
   private get baseUrl(): string {
-    return process.env.BKASH_BASE_URL || "https://tokenized.sandbox.bka.sh/v1.2.0-beta";
+    const configured = (process.env.BKASH_BASE_URL || "").trim();
+    if (configured) return configured.replace(/\/+$/, "");
+    if (process.env.NODE_ENV === "production") {
+      return "";
+    }
+    return "https://tokenized.sandbox.bka.sh/v1.2.0-beta";
   }
 
   public isConfigured(): boolean {
-    return Boolean(this.appKey && this.appSecret && this.username && this.password);
+    return Boolean(this.appKey && this.appSecret && this.username && this.password && this.baseUrl);
   }
 
   /**
@@ -185,7 +194,7 @@ export class BkashGateway {
         success: false,
         order_id: order.order_id,
         status: "VERIFICATION_REQUIRED",
-        message: getErrorMessage(err, "Failed to communicate with bKash API"),
+        message: safeGatewayError(err, "Failed to communicate with bKash API"),
       };
     }
   }
@@ -239,7 +248,7 @@ export class BkashGateway {
         status: "VERIFICATION_REQUIRED",
         amount_paid: 0,
         currency: "BDT",
-        message: getErrorMessage(err, "bKash execution timeout or error"),
+        message: safeGatewayError(err, "bKash execution timeout or error"),
       };
     }
   }
@@ -265,14 +274,25 @@ export class BkashGateway {
       const data = (await res.json()) as BkashQueryResponse;
 
       if (data && data.transactionStatus === "Completed" && data.trxID) {
+        const parsedAmount = Number(data.amount);
+        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+          return {
+            success: true,
+            verified: false,
+            order_id: data.merchantInvoiceNumber,
+            status: "FAILED",
+            message: "Invalid payment amount returned by bKash",
+            raw_response: data,
+          };
+        }
         return {
           success: true,
           verified: true,
           status: "SUCCESS",
           order_id: data.merchantInvoiceNumber,
           gateway_transaction_id: data.trxID,
-          amount_paid: parseFloat(data.amount || "0"),
-          currency: data.currency || "BDT",
+          amount_paid: parsedAmount,
+          currency: (data.currency || "").trim().toUpperCase(),
           payment_time: data.verificationTime || data.paymentExecuteTime,
           raw_response: data,
         };
@@ -291,7 +311,7 @@ export class BkashGateway {
         success: false,
         verified: false,
         status: "VERIFICATION_REQUIRED",
-        message: getErrorMessage(err, "bKash status query failed"),
+        message: safeGatewayError(err, "bKash status query failed"),
       };
     }
   }
@@ -351,7 +371,7 @@ export class BkashGateway {
         refund_id: "",
         amount: payload.amount,
         status: "FAILED",
-        message: getErrorMessage(err, "Failed to process bKash refund"),
+        message: safeGatewayError(err, "Failed to process bKash refund"),
       };
     }
   }
@@ -360,7 +380,23 @@ export class BkashGateway {
    * Validates webhook payload via server-to-server status query.
    * Binds `order_id` exclusively from the authoritative bKash response (`merchantInvoiceNumber`).
    */
-  async verifyWebhook(payload: Record<string, unknown>): Promise<WebhookValidationResult> {
+  async verifyWebhook(
+    payload: Record<string, unknown>,
+    signatureHeader?: string | null
+  ): Promise<WebhookValidationResult> {
+    const webhookSecret = (process.env.BKASH_WEBHOOK_SECRET || "").trim();
+    if (webhookSecret) {
+      const provided = (signatureHeader || "").trim();
+      if (!provided) {
+        return { is_valid: false, error: "Missing bKash webhook signature" };
+      }
+      const expectedBuf = createHash("sha256").update(webhookSecret, "utf8").digest();
+      const providedBuf = createHash("sha256").update(provided, "utf8").digest();
+      if (!timingSafeEqual(expectedBuf, providedBuf)) {
+        return { is_valid: false, error: "Invalid bKash webhook signature" };
+      }
+    }
+
     const paymentId = typeof payload.paymentID === "string" ? payload.paymentID.trim() : "";
     const status = typeof payload.status === "string" ? payload.status : undefined;
     const inboundInvoice =

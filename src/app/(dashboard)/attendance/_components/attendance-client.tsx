@@ -1,19 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Class, Section } from "@/lib/database.types";
-import { getDhakaYearMonth } from "@/lib/date-utils";
+import { getDhakaDateString, getDhakaYearMonth } from "@/lib/date-utils";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AlertCircle, BarChart3 as ChartBar, Download as DownloadSimple, PenLine as PencilSimpleLine, CalendarCheck, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { PageHeader } from "@/components/layout/page-header";
-import { AttendanceFilters, type AttendanceFilterState } from "./attendance-filters";
-import { AttendanceReportTab } from "./attendance-report-tab";
-import { AttendanceImportTab } from "./attendance-import-tab";
+import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import {
+    SURFACE_ALERT_DANGER,
+    SURFACE_MASTHEAD_OUTLINE,
+    SURFACE_MASTHEAD_SELECT,
+} from "@/components/ui/surface";
+import {
+    AlertCircle,
+    BarChart3,
+    CalendarCheck,
+    ListChecks,
+    Plus,
+    RotateCw,
+} from "lucide-react";
+import type { AttendanceFilterState } from "./attendance-filters";
 import { AttendanceManualTab } from "./attendance-manual-tab";
+import { AttendanceReportTab } from "./attendance-report-tab";
 
 interface AttendanceClientProps {
     classes: Class[];
@@ -22,13 +42,26 @@ interface AttendanceClientProps {
     sectionCounts?: Record<string, number>;
     initialClassId?: string | null;
     initialSectionId?: string | null;
+    academicYear?: string;
     loadError?: string | null;
+}
+
+type PendingScopeSwitch =
+    | { type: "class"; value: string }
+    | { type: "section"; value: string }
+    | { type: "tab"; value: "manual" | "report" }
+    | { type: "yearMonth"; year: number; month: number }
+    | { type: "date"; isoDate: string }
+    | null;
+
+function getDaysInMonthUtc(year: number, month: number): number {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
 function getDefaultClassId(
     classes: Class[],
     classCounts: Record<string, number>,
-    initialClassId?: string | null,
+    initialClassId?: string | null
 ): string {
     if (classes.length === 0) return "";
     const hasPopulatedClass = classes.some((c) => (classCounts[c.id] ?? 0) > 0);
@@ -49,13 +82,15 @@ function getDefaultSectionId(
     allSections: Section[],
     classId: string,
     sectionCounts: Record<string, number> = {},
-    initialSectionId?: string | null,
+    initialSectionId?: string | null
 ): string {
     if (!classId) return "";
     const classSections = allSections.filter((s) => s.class_id === classId);
     if (classSections.length === 0) return "";
 
-    const hasPopulatedSection = classSections.some((s) => (sectionCounts[s.id] ?? 0) > 0);
+    const hasPopulatedSection = classSections.some(
+        (s) => (sectionCounts[s.id] ?? 0) > 0
+    );
 
     if (
         initialSectionId &&
@@ -79,39 +114,45 @@ export function AttendanceClient({
     sectionCounts = {},
     initialClassId,
     initialSectionId,
+    academicYear,
     loadError,
 }: AttendanceClientProps) {
     const router = useRouter();
-    const initialDate = getDhakaYearMonth();
+    const initialDate = useMemo(() => getDhakaYearMonth(), []);
 
-    // Deterministic SSR-safe initial values (no localStorage reads during render)
     const defaultClass = getDefaultClassId(classes, classCounts, initialClassId);
     const defaultSection = getDefaultSectionId(
         allSections,
         defaultClass,
         sectionCounts,
-        initialSectionId,
+        initialSectionId
     );
 
-    // Shared filter state
     const [selectedClass, setSelectedClass] = useState(defaultClass);
     const [selectedSection, setSelectedSection] = useState(defaultSection);
     const [year, setYear] = useState(initialDate.year);
     const [month, setMonth] = useState(initialDate.month);
-    const [activeTab, setActiveTab] = useUrlTab(["manual", "report", "import"] as const, "manual");
+    const [selectedDay, setSelectedDay] = useState(initialDate.day);
+    const [activeTab, setActiveTab] = useUrlTab(
+        ["manual", "report"] as const,
+        "manual"
+    );
 
-    // Key to force refresh report tab when import/manual save completes
     const [reportRefreshKey, setReportRefreshKey] = useState(0);
+    const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
+    const [pendingSwitch, setPendingSwitch] = useState<PendingScopeSwitch>(null);
 
-    // Track whether saved localStorage preferences have been restored on the client
     const hasRestoredStorageRef = useRef(false);
 
-    // Sections of the currently selected class (derived — no extra fetch)
-    const sections = selectedClass
-        ? allSections.filter((s) => s.class_id === selectedClass)
-        : [];
+    const sections = useMemo(
+        () =>
+            selectedClass
+                ? allSections.filter((s) => s.class_id === selectedClass)
+                : [],
+        [allSections, selectedClass]
+    );
 
-    // Restore last selection after hydration on the client to avoid SSR mismatches
+    // Restore saved class/section preferences after hydration without SSR mismatch
     useEffect(() => {
         if (hasRestoredStorageRef.current || classes.length === 0) return;
         let cancelled = false;
@@ -121,36 +162,47 @@ export function AttendanceClient({
             hasRestoredStorageRef.current = true;
 
             try {
-                const savedClassId = window.localStorage.getItem("attendance:selectedClass");
-                const hasPopulatedClass = classes.some((c) => (classCounts[c.id] ?? 0) > 0);
+                const savedClassId = window.localStorage.getItem(
+                    "attendance:selectedClass"
+                );
+                const hasPopulatedClass = classes.some(
+                    (c) => (classCounts[c.id] ?? 0) > 0
+                );
                 const preferredClass =
                     savedClassId &&
-                        classes.some((c) => c.id === savedClassId) &&
-                        (!hasPopulatedClass || (classCounts[savedClassId] ?? 0) > 0)
+                    classes.some((c) => c.id === savedClassId) &&
+                    (!hasPopulatedClass || (classCounts[savedClassId] ?? 0) > 0)
                         ? savedClassId
                         : getDefaultClassId(classes, classCounts, initialClassId);
 
-                const classSections = allSections.filter((s) => s.class_id === preferredClass);
+                const classSections = allSections.filter(
+                    (s) => s.class_id === preferredClass
+                );
                 const hasPopulatedSection = classSections.some(
-                    (s) => (sectionCounts[s.id] ?? 0) > 0,
+                    (s) => (sectionCounts[s.id] ?? 0) > 0
                 );
                 const savedSectionId = window.localStorage.getItem(
-                    `attendance:selectedSection:${preferredClass}`,
+                    `attendance:selectedSection:${preferredClass}`
                 );
                 const preferredSection =
                     savedSectionId &&
-                        classSections.some((s) => s.id === savedSectionId) &&
-                        (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
+                    classSections.some((s) => s.id === savedSectionId) &&
+                    (!hasPopulatedSection ||
+                        (sectionCounts[savedSectionId] ?? 0) > 0)
                         ? savedSectionId
                         : getDefaultSectionId(
-                            allSections,
-                            preferredClass,
-                            sectionCounts,
-                            initialSectionId,
-                        );
+                              allSections,
+                              preferredClass,
+                              sectionCounts,
+                              initialSectionId
+                          );
 
-                setSelectedClass((prev) => (prev === preferredClass ? prev : preferredClass));
-                setSelectedSection((prev) => (prev === preferredSection ? prev : preferredSection));
+                setSelectedClass((prev) =>
+                    prev === preferredClass ? prev : preferredClass
+                );
+                setSelectedSection((prev) =>
+                    prev === preferredSection ? prev : preferredSection
+                );
             } catch {
                 // Storage may be unavailable in restricted browsing contexts
             }
@@ -159,29 +211,213 @@ export function AttendanceClient({
         return () => {
             cancelled = true;
         };
-    }, [classes, allSections, classCounts, sectionCounts, initialClassId, initialSectionId]);
+    }, [
+        classes,
+        allSections,
+        classCounts,
+        sectionCounts,
+        initialClassId,
+        initialSectionId,
+    ]);
 
-    // Persist selections after initial hydration restoration
     useEffect(() => {
         if (!hasRestoredStorageRef.current || !selectedClass) return;
         try {
-            window.localStorage.setItem("attendance:selectedClass", selectedClass);
+            window.localStorage.setItem(
+                "attendance:selectedClass",
+                selectedClass
+            );
         } catch {
-            // Ignore storage quota / privacy errors
+            // Ignore storage quota errors
         }
     }, [selectedClass]);
 
     useEffect(() => {
-        if (!hasRestoredStorageRef.current || !selectedClass || !selectedSection) return;
+        if (
+            !hasRestoredStorageRef.current ||
+            !selectedClass ||
+            !selectedSection
+        ) {
+            return;
+        }
         try {
             window.localStorage.setItem(
                 `attendance:selectedSection:${selectedClass}`,
-                selectedSection,
+                selectedSection
             );
         } catch {
-            // Ignore storage quota / privacy errors
+            // Ignore storage quota errors
         }
     }, [selectedClass, selectedSection]);
+
+    const applyClassChange = useCallback(
+        (classId: string) => {
+            setSelectedClass(classId);
+            const classSections = allSections.filter(
+                (s) => s.class_id === classId
+            );
+            let nextSection = "";
+            if (classSections.length > 0) {
+                const hasPopulatedSection = classSections.some(
+                    (s) => (sectionCounts[s.id] ?? 0) > 0
+                );
+                let savedSectionId: string | null = null;
+                try {
+                    savedSectionId = window.localStorage.getItem(
+                        `attendance:selectedSection:${classId}`
+                    );
+                } catch {
+                    savedSectionId = null;
+                }
+                nextSection =
+                    savedSectionId &&
+                    classSections.some((s) => s.id === savedSectionId) &&
+                    (!hasPopulatedSection ||
+                        (sectionCounts[savedSectionId] ?? 0) > 0)
+                        ? savedSectionId
+                        : getDefaultSectionId(
+                              allSections,
+                              classId,
+                              sectionCounts,
+                              initialSectionId
+                          );
+            }
+            setSelectedSection(nextSection);
+            setHasUnsavedEdits(false);
+        },
+        [allSections, sectionCounts, initialSectionId]
+    );
+
+    const handleClassSelect = (classId: string) => {
+        if (classId === selectedClass) return;
+        if (hasUnsavedEdits) {
+            setPendingSwitch({ type: "class", value: classId });
+            return;
+        }
+        applyClassChange(classId);
+    };
+
+    const handleSectionSelect = (sectionId: string) => {
+        if (sectionId === selectedSection) return;
+        if (hasUnsavedEdits) {
+            setPendingSwitch({ type: "section", value: sectionId });
+            return;
+        }
+        setSelectedSection(sectionId);
+        setHasUnsavedEdits(false);
+    };
+
+    const handleTabSelect = (nextTabId: string) => {
+        const nextTab = nextTabId === "report" ? "report" : "manual";
+        if (nextTab === activeTab) return;
+        if (hasUnsavedEdits && activeTab === "manual") {
+            setPendingSwitch({ type: "tab", value: nextTab });
+            return;
+        }
+        setActiveTab(nextTab);
+    };
+
+    const applyYearMonthChange = useCallback(
+        (nextYear: number, nextMonth: number) => {
+            const now = getDhakaYearMonth();
+            const safeYear = Math.min(nextYear, now.year);
+            const maxMonth = safeYear === now.year ? now.month : 12;
+            const safeMonth = Math.max(1, Math.min(nextMonth, maxMonth));
+            const maxDayInMonth = getDaysInMonthUtc(safeYear, safeMonth);
+            const maxAllowedDay =
+                safeYear === now.year && safeMonth === now.month
+                    ? Math.min(now.day, maxDayInMonth)
+                    : maxDayInMonth;
+
+            setYear(safeYear);
+            setMonth(safeMonth);
+            setSelectedDay((prev) => Math.max(1, Math.min(prev, maxAllowedDay)));
+        },
+        []
+    );
+
+    const applyDateSelect = useCallback((isoDate: string) => {
+        const todayIso = getDhakaDateString();
+        const clampedIso = isoDate > todayIso ? todayIso : isoDate;
+        const parts = clampedIso.split("-").map(Number);
+        if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+            return;
+        }
+        const [nextYear, nextMonth, nextDay] = parts;
+        setYear(nextYear);
+        setMonth(nextMonth);
+        setSelectedDay(nextDay);
+    }, []);
+
+    const handleConfirmDiscardAndSwitch = () => {
+        if (!pendingSwitch) return;
+        const target = pendingSwitch;
+        setPendingSwitch(null);
+        setHasUnsavedEdits(false);
+        if (target.type === "class") {
+            applyClassChange(target.value);
+        } else if (target.type === "section") {
+            setSelectedSection(target.value);
+        } else if (target.type === "tab") {
+            setActiveTab(target.value);
+        } else if (target.type === "yearMonth") {
+            applyYearMonthChange(target.year, target.month);
+        } else {
+            applyDateSelect(target.isoDate);
+        }
+    };
+
+    // Synchronize Year/Month changes cleanly while clamping future months/days
+    const handleYearMonthChange = useCallback(
+        (nextYear: number, nextMonth: number) => {
+            const now = getDhakaYearMonth();
+            const safeYear = Math.min(nextYear, now.year);
+            const maxMonth = safeYear === now.year ? now.month : 12;
+            const safeMonth = Math.max(1, Math.min(nextMonth, maxMonth));
+
+            if (
+                hasUnsavedEdits &&
+                activeTab === "manual" &&
+                (safeYear !== year || safeMonth !== month)
+            ) {
+                setPendingSwitch({
+                    type: "yearMonth",
+                    year: safeYear,
+                    month: safeMonth,
+                });
+                return;
+            }
+            applyYearMonthChange(safeYear, safeMonth);
+        },
+        [hasUnsavedEdits, activeTab, year, month, applyYearMonthChange]
+    );
+
+    // Synchronize full YYYY-MM-DD selection from DatePicker or prev/next day arrows
+    const handleDateSelect = useCallback(
+        (isoDate: string) => {
+            const todayIso = getDhakaDateString();
+            const clampedIso = isoDate > todayIso ? todayIso : isoDate;
+            const parts = clampedIso.split("-").map(Number);
+            if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+                return;
+            }
+            const [nextYear, nextMonth] = parts;
+            if (
+                hasUnsavedEdits &&
+                activeTab === "manual" &&
+                (nextYear !== year || nextMonth !== month)
+            ) {
+                setPendingSwitch({ type: "date", isoDate: clampedIso });
+                return;
+            }
+            applyDateSelect(clampedIso);
+        },
+        [hasUnsavedEdits, activeTab, year, month, applyDateSelect]
+    );
+
+    const handleDataChange = useCallback(() => {
+        setReportRefreshKey((k) => k + 1);
+    }, []);
 
     const filters: AttendanceFilterState = {
         selectedClass,
@@ -190,156 +426,218 @@ export function AttendanceClient({
         month,
     };
 
-    // Class change handler resolves the preferred populated section for the new class
-    function handleClassChange(classId: string) {
-        setSelectedClass(classId);
-        const classSections = allSections.filter((s) => s.class_id === classId);
-        let nextSection = "";
-        if (classSections.length > 0) {
-            const hasPopulatedSection = classSections.some(
-                (s) => (sectionCounts[s.id] ?? 0) > 0,
-            );
-            let savedSectionId: string | null = null;
-            try {
-                savedSectionId = window.localStorage.getItem(
-                    `attendance:selectedSection:${classId}`,
-                );
-            } catch {
-                savedSectionId = null;
-            }
-            nextSection =
-                savedSectionId &&
-                    classSections.some((s) => s.id === savedSectionId) &&
-                    (!hasPopulatedSection || (sectionCounts[savedSectionId] ?? 0) > 0)
-                    ? savedSectionId
-                    : getDefaultSectionId(allSections, classId, sectionCounts, initialSectionId);
-        }
-        setSelectedSection(nextSection);
-    }
+    const selectedClassObj = useMemo(
+        () => classes.find((c) => c.id === selectedClass) ?? null,
+        [classes, selectedClass]
+    );
+    const selectedSectionObj = useMemo(
+        () => sections.find((s) => s.id === selectedSection) ?? null,
+        [sections, selectedSection]
+    );
 
-    // Clamp month when switching to the current year so future months cannot stay selected
-    function handleYearChange(nextYear: number) {
-        setYear(nextYear);
-        const now = getDhakaYearMonth();
-        if (nextYear === now.year && month > now.month) {
-            setMonth(now.month);
-        } else if (nextYear > now.year) {
-            setYear(now.year);
-            if (month > now.month) setMonth(now.month);
-        }
-    }
+    const enrolledInScope = selectedSection
+        ? sectionCounts[selectedSection] ?? 0
+        : selectedClass
+          ? classCounts[selectedClass] ?? 0
+          : 0;
 
-    // Trigger report refresh
-    function handleDataChange() {
-        setReportRefreshKey((k) => k + 1);
-    }
-
-    const loading = classes.length === 0;
+    const tabs: Tab[] = useMemo(
+        () => [
+            {
+                id: "manual",
+                label: "Take attendance",
+                icon: <ListChecks className="size-4" strokeWidth={1.75} />,
+            },
+            {
+                id: "report",
+                label: "Monthly report",
+                icon: <BarChart3 className="size-4" strokeWidth={1.75} />,
+            },
+        ],
+        []
+    );
 
     return (
-        <div className="space-y-5">
-            {/* Page Header */}
+        <div className="space-y-6">
             <PageHeader
                 icon={CalendarCheck}
-                title="Daily Attendance"
+                title={ROUTE_TERMINOLOGY["/attendance"].title}
+                meta={
+                    classes.length > 0 ? (
+                        <>
+                            {selectedClassObj && (
+                                <span className="font-medium text-foreground">
+                                    {selectedClassObj.name}
+                                    {selectedSectionObj
+                                        ? ` · ${selectedSectionObj.name}`
+                                        : ""}
+                                </span>
+                            )}
+                            {selectedClassObj && (
+                                <span aria-hidden="true" className="text-border-strong">
+                                    ·
+                                </span>
+                            )}
+                            <span>
+                                {enrolledInScope}{" "}
+                                {enrolledInScope === 1 ? "student" : "students"}
+                            </span>
+                            {academicYear && (
+                                <>
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-border-strong"
+                                    >
+                                        ·
+                                    </span>
+                                    <span>Session {academicYear}</span>
+                                </>
+                            )}
+                        </>
+                    ) : (
+                        "Record daily roll call and review monthly attendance registers"
+                    )
+                }
+                actions={
+                    classes.length > 0 ? (
+                        <>
+                            <Select
+                                value={selectedClass}
+                                onValueChange={handleClassSelect}
+                            >
+                                <SelectTrigger
+                                    id="attendance-masthead-class"
+                                    aria-label="Class"
+                                    className={`${SURFACE_MASTHEAD_SELECT} w-[150px] sm:w-[165px]`}
+                                >
+                                    <SelectValue placeholder="Select class" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {classes.map((c) => (
+                                        <SelectItem key={c.id} value={c.id}>
+                                            {c.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+
+                            <Select
+                                value={selectedSection}
+                                onValueChange={handleSectionSelect}
+                                disabled={!selectedClass || sections.length === 0}
+                            >
+                                <SelectTrigger
+                                    id="attendance-masthead-section"
+                                    aria-label="Section"
+                                    className={`${SURFACE_MASTHEAD_SELECT} w-[140px] sm:w-[155px]`}
+                                >
+                                    <SelectValue
+                                        placeholder={
+                                            sections.length === 0
+                                                ? "No sections"
+                                                : "Select section"
+                                        }
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {sections.map((s) => (
+                                        <SelectItem key={s.id} value={s.id}>
+                                            {s.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </>
+                    ) : undefined
+                }
             />
 
             {loadError && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex items-center justify-between gap-3"
+                    className={`${SURFACE_ALERT_DANGER} px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}
                 >
-                    <div className="flex items-center gap-2.5 text-sm text-destructive">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
+                    <div className="flex items-start sm:items-center gap-2.5 text-sm">
+                        <AlertCircle className="size-4.5 shrink-0 mt-0.5 sm:mt-0" />
                         <span>Failed to load attendance filters: {loadError}</span>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => router.refresh()}>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => router.refresh()}
+                        className={`${SURFACE_MASTHEAD_OUTLINE} shrink-0`}
+                    >
+                        <RotateCw className="size-3.5" />
                         Retry
                     </Button>
                 </div>
             )}
 
             {classes.length === 0 && !loadError ? (
-                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
-                    <div className="text-muted-foreground mb-3 flex items-center justify-center">
-                        <CalendarCheck className="w-10 h-10 text-muted-foreground" strokeWidth={1.5} />
-                    </div>
-                    <h2 className="font-semibold text-base text-foreground mb-1">No classes created yet</h2>
-                    <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
-                        To take attendance or generate reports, please create at least one class and section first.
-                    </p>
-                    <Button asChild size="default" className="gap-2">
-                        <Link href="/classes">
-                            <Plus size={16} /> Add First Class
-                        </Link>
-                    </Button>
-                </div>
+                <EmptyState
+                    icon={CalendarCheck}
+                    title="No classes set up yet"
+                    description="Create at least one class and section before taking daily roll call or generating attendance registers."
+                    action={{
+                        label: "Create first class",
+                        href: "/classes",
+                        icon: Plus,
+                        variant: "default",
+                    }}
+                />
             ) : classes.length > 0 ? (
-                <>
-                    {/* Shared Filters */}
-                    <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-4 sm:p-5">
-                        <AttendanceFilters
-                            classes={classes}
-                            sections={sections}
-                            classCounts={classCounts}
-                            sectionCounts={sectionCounts}
-                            filters={filters}
-                            onClassChange={handleClassChange}
-                            onSectionChange={setSelectedSection}
-                            onYearChange={handleYearChange}
-                            onMonthChange={setMonth}
-                            loading={loading}
-                        />
-                    </div>
+                <div className="space-y-5">
+                    <VercelTabs
+                        tabs={tabs}
+                        activeTab={activeTab}
+                        onTabChange={handleTabSelect}
+                        panelIdPrefix="attendance-panel"
+                    />
 
-                    {/* Tabs */}
-                    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-6">
-                        <div className="w-full overflow-x-auto no-scrollbar">
-                            <TabsList className="w-full flex flex-wrap sm:flex-nowrap h-auto justify-start gap-1">
-                                <TabsTrigger value="manual" className="gap-2">
-                                    <PencilSimpleLine className="h-4 w-4" strokeWidth={1.5} />
-                                    Manual Entry
-                                </TabsTrigger>
-                                <TabsTrigger value="report" className="gap-2">
-                                    <ChartBar className="h-4 w-4" strokeWidth={1.5} />
-                                    Report
-                                </TabsTrigger>
-                                <TabsTrigger value="import" className="gap-2">
-                                    <DownloadSimple className="h-4 w-4" strokeWidth={1.5} />
-                                    Google Sheets Import
-                                </TabsTrigger>
-                            </TabsList>
+                    {activeTab === "manual" ? (
+                        <div
+                            id="attendance-panel-manual"
+                            role="tabpanel"
+                            aria-labelledby="tab-manual"
+                        >
+                            <AttendanceManualTab
+                                filters={filters}
+                                selectedDay={selectedDay}
+                                onYearMonthChange={handleYearMonthChange}
+                                onDateSelect={handleDateSelect}
+                                onDirtyChange={setHasUnsavedEdits}
+                                onSaveComplete={handleDataChange}
+                            />
                         </div>
-
-                        <TabsContent value="report" className="space-y-4">
-                            {activeTab === "report" && (
-                                <AttendanceReportTab
-                                    key={reportRefreshKey}
-                                    filters={filters}
-                                />
-                            )}
-                        </TabsContent>
-
-                        <TabsContent value="import" className="space-y-4">
-                            {activeTab === "import" && (
-                                <AttendanceImportTab
-                                    filters={filters}
-                                    onImportComplete={handleDataChange}
-                                />
-                            )}
-                        </TabsContent>
-
-                        <TabsContent value="manual" className="space-y-4">
-                            {activeTab === "manual" && (
-                                <AttendanceManualTab
-                                    filters={filters}
-                                    onSaveComplete={handleDataChange}
-                                />
-                            )}
-                        </TabsContent>
-                    </Tabs>
-                </>
+                    ) : (
+                        <div
+                            id="attendance-panel-report"
+                            role="tabpanel"
+                            aria-labelledby="tab-report"
+                        >
+                            <AttendanceReportTab
+                                key={reportRefreshKey}
+                                filters={filters}
+                                onYearMonthChange={handleYearMonthChange}
+                            />
+                        </div>
+                    )}
+                </div>
             ) : null}
+
+            <ConfirmDialog
+                open={pendingSwitch !== null}
+                onOpenChange={(open) => {
+                    if (!open) setPendingSwitch(null);
+                }}
+                title="Discard unsaved attendance?"
+                description="You have unsaved roll-call changes on this screen. Switching now will discard those edits."
+                confirmLabel="Discard and switch"
+                cancelLabel="Keep editing"
+                variant="destructive"
+                onConfirm={handleConfirmDiscardAndSwitch}
+            />
         </div>
     );
 }

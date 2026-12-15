@@ -32,6 +32,7 @@ import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import {
   cn,
   formatInstitutionName,
+  hasBengaliScript,
   sanitizeInstitutionalPhone,
   sanitizeLogoUrl,
 } from "@/lib/utils";
@@ -60,9 +61,9 @@ interface InstitutionalGatewayProps {
 }
 
 const NAV_LINKS = [
-  { href: "#programmes", id: "programmes", label: "Programmes" },
-  { href: "#services", id: "services", label: "Services" },
   { href: "#notices", id: "notices", label: "Notices" },
+  { href: "#services", id: "services", label: "Services" },
+  { href: "#programmes", id: "programmes", label: "Programmes" },
   { href: "#contact", id: "contact", label: "Contact" },
 ] as const;
 
@@ -248,7 +249,10 @@ export function InstitutionalGateway({
       href: "#notices",
       icon: Bell,
       title: "Notice board",
-      text: "Circulars, exam dates, and holidays",
+      text:
+        publicNotices.length > 0
+          ? `${publicNotices.length} recent ${publicNotices.length === 1 ? "notice" : "notices"} posted`
+          : "Circulars, exam dates, and holidays",
     },
     {
       href: staffHref,
@@ -280,7 +284,7 @@ export function InstitutionalGateway({
     if (typeof IntersectionObserver === "undefined") {
       return () => window.removeEventListener("scroll", onScroll);
     }
-    const sectionIds = ["programmes", "services", "notices", "contact"];
+    const sectionIds = ["notices", "services", "programmes", "contact"];
     const elements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -529,112 +533,118 @@ export function InstitutionalGateway({
           </dl>
         </section>
 
-        {/* ───────── About ───────── */}
+        {/* ───────── Notice board ───────── */}
         <section
-          id="about"
-          aria-labelledby="about-heading"
-          className="scroll-mt-20 bg-card py-16 sm:py-20"
+          id="notices"
+          aria-labelledby="notices-heading"
+          className={cn(
+            "scroll-mt-20 bg-card",
+            publicNotices.length > 0 ? "py-16 sm:py-20" : "py-14 sm:py-16"
+          )}
         >
-          <div className={GW_WRAP}>
-            <div className="grid gap-8 lg:grid-cols-12 lg:gap-14">
-              <div className="lg:col-span-5">
-                <h2 id="about-heading" className={GW_H2}>
-                  Islamic and general education under one roof
-                </h2>
-              </div>
-              <div className="space-y-4 text-[16px] leading-[1.7] text-text-secondary sm:text-[17px] lg:col-span-7">
-                <p>
-                  {schoolName} has served families in {shortLocation} since{" "}
-                  {establishedYear}. From Noorani classes through Ebtedayee, Dakhil, and
-                  Hifz ul-Quran, students learn the Quran and Sunnah alongside Bangla,
-                  English, mathematics, science, and ICT.
-                </p>
-                <p>
-                  Our teachers focus on steady daily study, honest conduct, and personal
-                  care in orderly classrooms, preparing students with clear records from
-                  admission through board examinations.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-12 grid gap-x-10 gap-y-7 border-t border-border pt-8 md:grid-cols-3">
-              {PRINCIPLES.map((p) => (
-                <div key={p.title}>
-                  <h3 className="text-[19px] font-semibold leading-snug">{p.title}</h3>
-                  <p className="mt-2 text-[15.5px] leading-[1.65] text-text-secondary">{p.text}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-10 border-t border-border pt-7">
-              <h3 className="text-[19px] font-semibold leading-snug">
-                The Basurhat Model family
-              </h3>
-              <ul className="mt-4 grid gap-x-8 gap-y-2.5 text-[15.5px] text-text-secondary md:grid-cols-3">
-                {BRANCHES.map((b) => (
-                  <li key={b} className="flex items-start gap-2.5">
-                    <Check
-                      className="mt-1 size-4 shrink-0 text-[var(--gw-link)]"
-                      strokeWidth={2.25}
-                      aria-hidden="true"
-                    />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* ───────── Programmes ───────── */}
-        <section
-          id="programmes"
-          aria-labelledby="programmes-heading"
-          className="scroll-mt-20 bg-card pb-16 sm:pb-20"
-        >
-          <div className={GW_WRAP}>
-            <div className="grid gap-10 border-t border-border pt-16 sm:pt-20 lg:grid-cols-12 lg:gap-14">
+          <div className={cn(GW_WRAP, "grid gap-10 lg:grid-cols-12 lg:gap-14")}>
             <div className="lg:col-span-4">
               <div className="lg:sticky lg:top-28">
-                <h2 id="programmes-heading" className={GW_H2}>
-                  Programmes
+                <h2 id="notices-heading" className={GW_H2}>
+                  Notice board
                 </h2>
                 <p className="mt-4 max-w-[34ch] text-[16px] leading-[1.6] text-text-secondary">
-                  Four divisions of study, from foundational Noorani classes through
-                  Ebtedayee, Dakhil, and full Hifz ul-Quran.
+                  Circulars, examination dates, and holiday announcements, posted by the
+                  administration office.
                 </p>
                 <Link
-                  href="/admission"
+                  href="/notices"
                   className="taste-link mt-5 min-h-11 text-[15px] font-semibold text-[var(--gw-link)]"
                 >
-                  <span>Apply online</span>
+                  <span>All notices</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
-            <ul className="divide-y divide-border border-y border-border lg:col-span-8">
-              {PROGRAMMES.map((p) => (
-                <li key={p.name}>
-                  <Link
-                    href={`/admission?programme=${encodeURIComponent(p.name)}`}
-                    className="group flex items-start justify-between gap-4 px-2 py-6 transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:px-4"
-                  >
-                    <div>
-                      <h3 className="gw-display text-[25px] leading-tight transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none sm:text-[28px]">
-                        {p.name}
-                      </h3>
-                      <p className="mt-2 max-w-[60ch] text-[15.5px] leading-[1.65] text-text-secondary">
-                        {p.text}
-                      </p>
-                    </div>
-                    <ArrowRight
-                      className="mt-2 size-5 shrink-0 text-text-muted transition-[transform,color] group-hover:translate-x-1 group-hover:text-[var(--gw-link)] motion-reduce:transition-none"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+
+            <div className="lg:col-span-8">
+              {publicNotices.length > 0 ? (
+                <ul className="divide-y divide-border border-y border-border">
+                  {publicNotices.map((notice) => {
+                    const isHigh = notice.priority === "urgent" || notice.priority === "high";
+                    const parts = noticeDateParts(notice.created_at);
+                    const hasBnTitle = hasBengaliScript(notice.title);
+                    const hasBnContent = hasBengaliScript(notice.content);
+                    return (
+                      <li key={notice.id}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveNotice(notice)}
+                          className="group grid w-full cursor-pointer grid-cols-[64px_1fr_auto] items-start gap-4 px-2 py-5 text-left transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:grid-cols-[84px_1fr_auto] sm:gap-6 sm:px-4"
+                        >
+                          <span className="flex flex-col items-start leading-none tabular-nums">
+                            <span className="gw-display text-[32px] sm:text-[38px]">{parts.day}</span>
+                            <span className="mt-1.5 text-[13px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
+                              {parts.month} {parts.year}
+                            </span>
+                          </span>
+                          <span className="min-w-0">
+                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <span
+                                lang={hasBnTitle ? "bn" : undefined}
+                                className={cn(
+                                  "text-[19px] font-semibold leading-snug transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none",
+                                  hasBnTitle && "font-bengali"
+                                )}
+                              >
+                                {notice.title}
+                              </span>
+                              {isHigh && (
+                                <span className="rounded-md bg-[var(--danger-bg,#fde8e8)] px-2 py-0.5 text-[13px] font-semibold text-[var(--danger-text)]">
+                                  {notice.priority === "urgent" ? "Urgent" : "Important"}
+                                </span>
+                              )}
+                            </span>
+                            <span
+                              lang={hasBnContent ? "bn" : undefined}
+                              className={cn(
+                                "mt-1.5 line-clamp-2 max-w-[68ch] whitespace-pre-line text-[15.5px] leading-[1.6] text-text-secondary",
+                                hasBnContent && "font-bengali"
+                              )}
+                            >
+                              {notice.content}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            className="mt-1.5 size-5 text-text-muted transition-transform group-hover:translate-x-1 group-hover:text-[var(--gw-link)] motion-reduce:transition-none"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="rounded-2xl border border-border bg-background p-6 sm:p-8">
+                  <p className="gw-display text-[22px] leading-snug">
+                    No public notices at the moment
+                  </p>
+                  <p className="mt-2.5 max-w-[52ch] text-[15.5px] leading-[1.6] text-text-secondary">
+                    Exam schedules, holiday announcements, and circulars from {schoolName}{" "}
+                    appear here as soon as the office publishes them.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1">
+                    <Link
+                      href="/portal/login"
+                      className="taste-link min-h-11 text-[14.5px] font-semibold text-[var(--gw-link)]"
+                    >
+                      <span>Open Guardian Portal</span>
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </Link>
+                    <a
+                      href="#contact"
+                      className="taste-link min-h-11 text-[14.5px] font-semibold text-foreground hover:text-[var(--gw-link)]"
+                    >
+                      <span>Contact campus office</span>
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -769,104 +779,112 @@ export function InstitutionalGateway({
           </div>
         </section>
 
-        {/* ───────── Notice board ───────── */}
+        {/* ───────── About ───────── */}
         <section
-          id="notices"
-          aria-labelledby="notices-heading"
-          className={cn(
-            "scroll-mt-20 bg-card",
-            publicNotices.length > 0 ? "py-16 sm:py-20" : "py-14 sm:py-16"
-          )}
+          id="about"
+          aria-labelledby="about-heading"
+          className="scroll-mt-20 bg-card py-16 sm:py-20"
         >
-          <div className={cn(GW_WRAP, "grid gap-10 lg:grid-cols-12 lg:gap-14")}>
+          <div className={GW_WRAP}>
+            <div className="grid gap-8 lg:grid-cols-12 lg:gap-14">
+              <div className="lg:col-span-5">
+                <h2 id="about-heading" className={GW_H2}>
+                  Islamic and general education under one roof
+                </h2>
+              </div>
+              <div className="space-y-4 text-[16px] leading-[1.7] text-text-secondary sm:text-[17px] lg:col-span-7">
+                <p>
+                  {schoolName} has served families in {shortLocation} since{" "}
+                  {establishedYear}. From Noorani classes through Ebtedayee, Dakhil, and
+                  Hifz ul-Quran, students learn the Quran and Sunnah alongside Bangla,
+                  English, mathematics, science, and ICT.
+                </p>
+                <p>
+                  Our teachers focus on steady daily study, honest conduct, and personal
+                  care in orderly classrooms, preparing students with clear records from
+                  admission through board examinations.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-12 grid gap-x-10 gap-y-7 border-t border-border pt-8 md:grid-cols-3">
+              {PRINCIPLES.map((p) => (
+                <div key={p.title}>
+                  <h3 className="text-[19px] font-semibold leading-snug">{p.title}</h3>
+                  <p className="mt-2 text-[15.5px] leading-[1.65] text-text-secondary">{p.text}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-10 border-t border-border pt-7">
+              <h3 className="text-[19px] font-semibold leading-snug">
+                The Basurhat Model family
+              </h3>
+              <ul className="mt-4 grid gap-x-8 gap-y-2.5 text-[15.5px] text-text-secondary md:grid-cols-3">
+                {BRANCHES.map((b) => (
+                  <li key={b} className="flex items-start gap-2.5">
+                    <Check
+                      className="mt-1 size-4 shrink-0 text-[var(--gw-link)]"
+                      strokeWidth={2.25}
+                      aria-hidden="true"
+                    />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* ───────── Programmes ───────── */}
+        <section
+          id="programmes"
+          aria-labelledby="programmes-heading"
+          className="scroll-mt-20 bg-card pb-16 sm:pb-20"
+        >
+          <div className={GW_WRAP}>
+            <div className="grid gap-10 border-t border-border pt-16 sm:pt-20 lg:grid-cols-12 lg:gap-14">
             <div className="lg:col-span-4">
               <div className="lg:sticky lg:top-28">
-                <h2 id="notices-heading" className={GW_H2}>
-                  Notice board
+                <h2 id="programmes-heading" className={GW_H2}>
+                  Programmes
                 </h2>
                 <p className="mt-4 max-w-[34ch] text-[16px] leading-[1.6] text-text-secondary">
-                  Circulars, examination dates, and holiday announcements, posted by the
-                  administration office.
+                  Four divisions of study, from foundational Noorani classes through
+                  Ebtedayee, Dakhil, and full Hifz ul-Quran.
                 </p>
                 <Link
-                  href="/notices"
+                  href="/admission"
                   className="taste-link mt-5 min-h-11 text-[15px] font-semibold text-[var(--gw-link)]"
                 >
-                  <span>All notices</span>
+                  <span>Apply online</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
-
-            <div className="lg:col-span-8">
-              {publicNotices.length > 0 ? (
-                <ul className="divide-y divide-border border-y border-border">
-                  {publicNotices.map((notice) => {
-                    const isHigh = notice.priority === "urgent" || notice.priority === "high";
-                    const parts = noticeDateParts(notice.created_at);
-                    return (
-                      <li key={notice.id}>
-                        <button
-                          type="button"
-                          onClick={() => setActiveNotice(notice)}
-                          className="group grid w-full cursor-pointer grid-cols-[64px_1fr_auto] items-start gap-4 px-2 py-5 text-left transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:grid-cols-[84px_1fr_auto] sm:gap-6 sm:px-4"
-                        >
-                          <span className="flex flex-col items-start leading-none tabular-nums">
-                            <span className="gw-display text-[32px] sm:text-[38px]">{parts.day}</span>
-                            <span className="mt-1.5 text-[13px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-                              {parts.month} {parts.year}
-                            </span>
-                          </span>
-                          <span className="min-w-0">
-                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="text-[19px] font-semibold leading-snug transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none">
-                                {notice.title}
-                              </span>
-                              {isHigh && (
-                                <span className="rounded-md bg-[var(--danger-bg,#fde8e8)] px-2 py-0.5 text-[13px] font-semibold text-[var(--danger-text)]">
-                                  {notice.priority === "urgent" ? "Urgent" : "Important"}
-                                </span>
-                              )}
-                            </span>
-                            <span className="mt-1.5 line-clamp-2 max-w-[68ch] whitespace-pre-line text-[15.5px] leading-[1.6] text-text-secondary">
-                              {notice.content}
-                            </span>
-                          </span>
-                          <ChevronRight
-                            className="mt-1.5 size-5 text-text-muted transition-transform group-hover:translate-x-1 group-hover:text-[var(--gw-link)] motion-reduce:transition-none"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <div className="rounded-2xl border border-border bg-background p-6 sm:p-8">
-                  <p className="gw-display text-[22px] leading-snug">
-                    No public notices at the moment
-                  </p>
-                  <p className="mt-2.5 max-w-[52ch] text-[15.5px] leading-[1.6] text-text-secondary">
-                    Exam schedules, holiday announcements, and circulars from {schoolName}{" "}
-                    appear here as soon as the office publishes them.
-                  </p>
-                  <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1">
-                    <Link
-                      href="/portal/login"
-                      className="taste-link min-h-11 text-[14.5px] font-semibold text-[var(--gw-link)]"
-                    >
-                      <span>Open Guardian Portal</span>
-                      <ArrowRight className="size-4" aria-hidden="true" />
-                    </Link>
-                    <a
-                      href="#contact"
-                      className="taste-link min-h-11 text-[14.5px] font-semibold text-foreground hover:text-[var(--gw-link)]"
-                    >
-                      <span>Contact campus office</span>
-                    </a>
-                  </div>
-                </div>
-              )}
+            <ul className="divide-y divide-border border-y border-border lg:col-span-8">
+              {PROGRAMMES.map((p) => (
+                <li key={p.name}>
+                  <Link
+                    href={`/admission?programme=${encodeURIComponent(p.name)}`}
+                    className="group flex items-start justify-between gap-4 px-2 py-6 transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:px-4"
+                  >
+                    <div>
+                      <h3 className="gw-display text-[25px] leading-tight transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none sm:text-[28px]">
+                        {p.name}
+                      </h3>
+                      <p className="mt-2 max-w-[60ch] text-[15.5px] leading-[1.65] text-text-secondary">
+                        {p.text}
+                      </p>
+                    </div>
+                    <ArrowRight
+                      className="mt-2 size-5 shrink-0 text-text-muted transition-[transform,color] group-hover:translate-x-1 group-hover:text-[var(--gw-link)] motion-reduce:transition-none"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
             </div>
           </div>
         </section>
@@ -1112,11 +1130,23 @@ export function InstitutionalGateway({
                 <p className="text-[13px] tabular-nums text-text-muted">
                   {formatNoticeDate(activeNotice.created_at)}
                 </p>
-                <DialogTitle className="gw-display text-[24px] leading-snug">
+                <DialogTitle
+                  lang={hasBengaliScript(activeNotice.title) ? "bn" : undefined}
+                  className={cn(
+                    "gw-display text-[24px] leading-snug",
+                    hasBengaliScript(activeNotice.title) && "font-bengali"
+                  )}
+                >
                   {activeNotice.title}
                 </DialogTitle>
               </DialogHeader>
-              <div className="max-h-[60vh] overflow-y-auto whitespace-pre-line py-2 text-[16px] leading-[1.65] text-text-secondary">
+              <div
+                lang={hasBengaliScript(activeNotice.content) ? "bn" : undefined}
+                className={cn(
+                  "max-h-[60vh] overflow-y-auto whitespace-pre-line py-2 text-[16px] leading-[1.65] text-text-secondary",
+                  hasBengaliScript(activeNotice.content) && "font-bengali"
+                )}
+              >
                 {activeNotice.content}
               </div>
             </>

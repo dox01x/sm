@@ -43,6 +43,7 @@ async function runAll() {
     { name: "Paper Recheck Accounting & Policy Unit Tests", path: "./unit/paper-recheck.test.ts" },
     { name: "Site Appearance (Themes, Fonts & Super Admin RBAC) Unit Tests", path: "./unit/site-appearance.test.ts" },
     { name: "Site-Wide Heading & Card Surface Hierarchy Unit Tests", path: "./unit/site-hierarchy.test.ts" },
+    { name: "Deep Security Audit (2026-12) Regression Suite", path: "./unit/deep-security-audit-2026-12.test.ts" },
   ];
 
   for (const suite of testSuites) {

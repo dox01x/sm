@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { fetchGoogleSheetValues } from "@/lib/google-sheets";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { formatZodError, sheetsFetchSchema } from "@/lib/schemas/api";
@@ -36,19 +36,45 @@ export async function POST(req: NextRequest) {
 
         const { sheetId, range } = parsed.data;
 
-        if (role === "class_teacher") {
-            const { data: registered } = await supabase
+        if (role === "class_teacher" || role === "exam_controller") {
+            const { data: registeredRows, error: regErr } = await supabase
                 .from("sheet_configs")
-                .select("id")
-                .eq("sheet_id", sheetId)
-                .limit(1)
-                .maybeSingle();
+                .select("id, class_id, section_id")
+                .eq("sheet_id", sheetId);
 
-            if (!registered) {
+            if (regErr) {
+                return NextResponse.json(
+                    { error: sanitizeApiError(regErr, "Failed to verify sheet registration") },
+                    { status: 500 }
+                );
+            }
+
+            const rows = registeredRows || [];
+            if (rows.length === 0) {
                 return NextResponse.json(
                     { error: "Forbidden: sheet is not registered in institutional sheet_configs" },
                     { status: 403 }
                 );
+            }
+
+            if (role === "class_teacher") {
+                const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+                if (assignErr || assigned.length === 0) {
+                    return NextResponse.json(
+                        { error: "Forbidden: no assigned classes found for sheet access" },
+                        { status: 403 }
+                    );
+                }
+                const assignedKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+                const hasAssignedSheet = rows.some((r) =>
+                    assignedKeys.has(`${r.class_id}:${r.section_id}`)
+                );
+                if (!hasAssignedSheet) {
+                    return NextResponse.json(
+                        { error: "Forbidden: sheet is not assigned to your class and section" },
+                        { status: 403 }
+                    );
+                }
             }
         }
 

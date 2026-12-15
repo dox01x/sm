@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
-import { isMissingRpcError, withFinanceLock } from '@/lib/finance-utils';
+import { isMissingRpcError, isPaymentVoid, withFinanceLock } from '@/lib/finance-utils';
 import { writeFinanceAuditLog } from '@/lib/finance-audit';
 import { formatZodError, tuitionVoidSchema } from '@/lib/schemas/api';
 import { ApiResponse } from '@/types/finance';
@@ -78,14 +78,37 @@ export async function POST(request: Request) {
       }
 
       const rawPayment = payment as Record<string, unknown>;
-      if (rawPayment.status === 'void' || rawPayment.status === 'refunded') {
+      if (
+        isPaymentVoid({
+          status: typeof rawPayment.status === 'string' ? rawPayment.status : null,
+          note: typeof rawPayment.note === 'string' ? rawPayment.note : null,
+          void_reason: typeof rawPayment.void_reason === 'string' ? rawPayment.void_reason : null,
+        })
+      ) {
         return NextResponse.json(
           { success: false, error: 'This payment has already been voided or refunded' },
-          { status: 400 }
+          { status: 409 }
         );
       }
 
-      // 2. Mark payment as void
+      const { data: existingRefunds } = await supabase
+        .from('payment_refunds')
+        .select('id')
+        .eq('tuition_payment_id', payment_id)
+        .in('status', ['COMPLETED', 'PENDING'])
+        .limit(1);
+
+      if (existingRefunds && existingRefunds.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Payments with processed or pending refunds cannot be voided directly',
+          },
+          { status: 409 }
+        );
+      }
+
+      // 2. Mark payment as void with optimistic status guard
       const updatePayload: Record<string, unknown> = {
         status: 'void',
         void_reason: cleanReason,
@@ -100,11 +123,24 @@ export async function POST(request: Request) {
         .from('tuition_payments')
         .update(updatePayload as never)
         .eq('id', payment_id)
+        .not('status', 'in', '("void","voided","refunded")')
         .select()
-        .single();
+        .maybeSingle();
 
-      const updatedPayment =
-        res.data || { ...rawPayment, status: 'void', void_reason: cleanReason };
+      if (res.error) {
+        return NextResponse.json(
+          { success: false, error: sanitizeApiError(res.error, 'Failed to void tuition payment') },
+          { status: 500 }
+        );
+      }
+      if (!res.data) {
+        return NextResponse.json(
+          { success: false, error: 'This payment has already been voided or refunded' },
+          { status: 409 }
+        );
+      }
+
+      const updatedPayment = res.data;
 
       // 3. Synchronize with payment_orders if exists
       try {

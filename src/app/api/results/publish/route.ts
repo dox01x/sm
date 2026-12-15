@@ -8,6 +8,7 @@ import { runInBackground } from "@/lib/cloudflare-runtime";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { sendSms } from "@/lib/sms-gateway";
+import { isUuid } from "@/lib/validation";
 
 export async function POST(request: Request) {
   try {
@@ -53,6 +54,18 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    if (!isUuid(normalized.exam_id)) {
+      return NextResponse.json(
+        { success: false, error: "Valid exam_id UUID is required." },
+        { status: 400 }
+      );
+    }
+    if (normalized.class_id && !isUuid(normalized.class_id)) {
+      return NextResponse.json(
+        { success: false, error: "Valid class_id UUID is required." },
+        { status: 400 }
+      );
+    }
 
     const { data, error } = await supabase
       .from("exams")
@@ -78,14 +91,14 @@ export async function POST(request: Request) {
     let noticeCreated = false;
     if (normalized.is_published && normalized.autoPostNotice) {
       try {
-        await supabase.from("notices").insert({
+        const { error: noticeErr } = await supabase.from("notices").insert({
           title: `${data.name} Results Published`,
           content: `The official results for ${data.name} have been published. Students and guardians can now view marksheets and academic summaries on the Student Portal.`,
           audience: "all",
           priority: "high",
           is_published: true,
         });
-        noticeCreated = true;
+        noticeCreated = !noticeErr;
       } catch {
         // Non-blocking: ignore notice creation errors if notices schema differs
       }

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
 import { landingDisplay } from "@/components/landing/landing-fonts";
-import { GW_CARD, GW_WRAP } from "@/components/landing/gateway-chrome";
+import { GW_CARD, GW_WRAP, getDhakaYear } from "@/components/landing/gateway-chrome";
 import {
   TurnstileWidget,
   isTurnstileClientEnabled,
@@ -65,12 +65,15 @@ interface VerifyResultPayload {
 
 export function VerifyPageClient({
   branding,
+  isStaffSignedIn = false,
 }: {
   branding: PublicSchoolBranding;
+  isStaffSignedIn?: boolean;
 }) {
   const router = useRouter();
   const turnstileEnabled = isTurnstileClientEnabled();
   const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
+  const currentYear = getDhakaYear();
 
   const [serial, setSerial] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +141,7 @@ export function VerifyPageClient({
         "gw min-h-dvh flex flex-col bg-background text-foreground"
       )}
     >
-      <PublicHeader branding={branding} />
+      <PublicHeader branding={branding} isStaffSignedIn={isStaffSignedIn} />
 
       <main
         id="main-content"
@@ -146,8 +149,8 @@ export function VerifyPageClient({
         className={cn(GW_WRAP, "flex-1 py-10 sm:py-16 space-y-10 scroll-mt-20 outline-none")}
       >
         <header className="pb-6 border-b border-border space-y-2 max-w-[62ch]">
-          <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.1]">
-            Document Verification Registry
+          <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.12]">
+            Document verification
           </h1>
           <p className="text-[16px] text-text-secondary leading-[1.6]">
             Verify transfer certificates, marksheets, fee receipts, and payslips issued by {schoolName}.
@@ -164,7 +167,7 @@ export function VerifyPageClient({
                 htmlFor="verify-serial"
                 className="text-[14px] font-medium text-foreground block"
               >
-                Serial or Reference Number
+                Serial or reference number
               </label>
               <Input
                 id="verify-serial"
@@ -178,7 +181,7 @@ export function VerifyPageClient({
                 }}
                 aria-invalid={error ? "true" : undefined}
                 aria-describedby={error ? "verify-serial-error" : undefined}
-                placeholder="e.g. TC-2026-000042"
+                placeholder={`e.g. TC-${currentYear}-0001`}
                 className="h-12 font-mono text-[16px]"
               />
               {error && (
@@ -210,18 +213,18 @@ export function VerifyPageClient({
                   <span>Checking record...</span>
                 </>
               ) : (
-                <span>Verify Document</span>
+                <span>Verify document</span>
               )}
             </Button>
 
             <p className="text-[14px] text-text-muted leading-relaxed">
-              Printed on Transfer Certificates, Testimonials, Merit Certificates, Tuition Receipts, and Salary Payslips.
+              Printed on transfer certificates, testimonials, merit certificates, tuition receipts, and salary payslips.
             </p>
           </form>
 
           <div className="lg:col-span-6">
             {inlineResult ? (
-              <section className="rounded-xl border border-border bg-card overflow-hidden">
+              <section className={cn(GW_CARD, "overflow-hidden")}>
                 <div
                   className={`px-6 py-4 border-b flex items-center gap-3 ${
                     isValid
@@ -256,7 +259,7 @@ export function VerifyPageClient({
                 </div>
                 <dl className="p-6 divide-y divide-border text-[15px]">
                   <div className="py-3 flex justify-between gap-4 first:pt-0">
-                    <dt className="text-text-muted">Serial Number</dt>
+                    <dt className="text-text-muted">Serial number</dt>
                     <dd className="font-mono font-medium text-right break-all">
                       {inlineResult.serial_number || serial}
                     </dd>
@@ -264,13 +267,13 @@ export function VerifyPageClient({
                   {isFound && (
                     <>
                       <div className="py-3 flex justify-between gap-4">
-                        <dt className="text-text-muted">Document Type</dt>
+                        <dt className="text-text-muted">Document type</dt>
                         <dd className="font-medium text-right">
                           {formatDocumentType(inlineResult.document_type)}
                         </dd>
                       </div>
                       <div className="py-3 flex justify-between gap-4">
-                        <dt className="text-text-muted">Holder Name</dt>
+                        <dt className="text-text-muted">Holder name</dt>
                         <dd className="font-medium text-right">
                           {inlineResult.holder_name || "—"}
                         </dd>
@@ -285,14 +288,14 @@ export function VerifyPageClient({
                       )}
                       {inlineResult.academic_year && (
                         <div className="py-3 flex justify-between gap-4">
-                          <dt className="text-text-muted">Academic Year</dt>
+                          <dt className="text-text-muted">Academic year</dt>
                           <dd className="font-mono text-right">
                             {inlineResult.academic_year}
                           </dd>
                         </div>
                       )}
                       <div className="py-3 flex justify-between gap-4 last:pb-0">
-                        <dt className="text-text-muted">Issued Date</dt>
+                        <dt className="text-text-muted">Issued date</dt>
                         <dd className="font-mono text-right tabular-nums">
                           {formatIssuedDate(inlineResult.issued_at)}
                         </dd>
@@ -304,12 +307,12 @@ export function VerifyPageClient({
             ) : (
               <div className="space-y-4">
                 <h2 className="text-[20px] font-medium text-foreground">
-                  What You Can Verify
+                  What you can verify
                 </h2>
                 <dl className="border-t border-border divide-y divide-border text-[15px]">
                   <div className="py-3.5">
                     <dt className="font-medium text-foreground">
-                      Academic Certificates
+                      Academic certificates
                     </dt>
                     <dd className="text-text-secondary mt-0.5">
                       Transfer Certificates (TC), Character Certificates, Merit Certificates, and Testimonials.
@@ -317,7 +320,7 @@ export function VerifyPageClient({
                   </div>
                   <div className="py-3.5">
                     <dt className="font-medium text-foreground">
-                      Financial Documents
+                      Financial documents
                     </dt>
                     <dd className="text-text-secondary mt-0.5">
                       Official tuition fee money receipts and faculty or staff monthly salary payslips.
@@ -325,7 +328,7 @@ export function VerifyPageClient({
                   </div>
                   <div className="py-3.5">
                     <dt className="font-medium text-foreground">
-                      Examination Documents
+                      Examination documents
                     </dt>
                     <dd className="text-text-secondary mt-0.5">
                       Published term marksheets and examination admit cards carrying an office serial number.
@@ -338,7 +341,7 @@ export function VerifyPageClient({
         </div>
       </main>
 
-      <PublicFooter branding={branding} />
+      <PublicFooter branding={branding} isStaffSignedIn={isStaffSignedIn} />
     </div>
   );
 }

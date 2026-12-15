@@ -181,25 +181,29 @@ console.log("===================================================================
   });
 
   assert.equal(summaries.length, 2);
-  // Sorted by totalSubjects desc: t2 (2 subjects) before t1 (1 subject)
-  assert.equal(summaries[0].teacherId, "t2");
-  assert.equal(summaries[0].totalSubjects, 2);
-  assert.equal(summaries[0].totalCopies, 80);
-  assert.equal(summaries[0].pendingSubjects, 1);
-  assert.equal(summaries[0].returnedSubjects, 1);
-  assert.equal(summaries[0].earliestDateGiven, "2026-12-04");
-  assert.equal(summaries[0].latestDateReturned, "2026-12-06");
-  assert.equal(summaries[0].items[0].classLabel, "Class 6 - Section A");
-  assert.equal(summaries[0].items[1].classLabel, "Class 6 - Section B");
+  // Sorted alphabetically A-Z by teacher name (even though t2 has 2 subjects vs t1's 1)
+  assert.equal(summaries[0].teacherId, "t1");
+  assert.equal(summaries[0].teacherName, "Maulana Rahman");
+  assert.equal(summaries[0].totalSubjects, 1);
+  assert.equal(summaries[0].items[0].isSameAsMainExaminer, true);
 
-  assert.equal(summaries[1].teacherId, "t1");
-  assert.equal(summaries[1].totalSubjects, 1);
-  assert.equal(summaries[1].items[0].isSameAsMainExaminer, true);
-  console.log("  [PASS] computeRecheckStats & buildRecheckTeacherSummaries compute exact counts and teacher breakdowns");
+  assert.equal(summaries[1].teacherId, "t2");
+  assert.equal(summaries[1].teacherName, "Ustad Karim");
+  assert.equal(summaries[1].totalSubjects, 2);
+  assert.equal(summaries[1].totalCopies, 80);
+  assert.equal(summaries[1].pendingSubjects, 1);
+  assert.equal(summaries[1].returnedSubjects, 1);
+  assert.equal(summaries[1].earliestDateGiven, "2026-12-04");
+  assert.equal(summaries[1].latestDateReturned, "2026-12-06");
+  assert.equal(summaries[1].items[0].classLabel, "Class 6 - Section A");
+  assert.equal(summaries[1].items[1].classLabel, "Class 6 - Section B");
+  console.log("  [PASS] computeRecheckStats & buildRecheckTeacherSummaries compute exact counts and A-Z teacher order");
 
-  // 3b. Filtered teacher summaries recalculate items & totals consistently
+  // 3b. Filtered teacher summaries recalculate items & totals consistently and stay sorted A-Z
   const pendingOnly = filterRecheckTeacherSummaries(summaries, { statusFilter: "pending" });
   assert.equal(pendingOnly.length, 2);
+  assert.equal(pendingOnly[0].teacherId, "t1");
+  assert.equal(pendingOnly[1].teacherId, "t2");
   const t2Pending = pendingOnly.find((t) => t.teacherId === "t2");
   assert.ok(t2Pending);
   assert.equal(t2Pending.totalSubjects, 1);
@@ -208,6 +212,32 @@ console.log("===================================================================
   assert.equal(t2Pending.returnedSubjects, 0);
   assert.equal(t2Pending.items.length, 1);
   assert.equal(t2Pending.items[0].subjectName, "Mathematics");
+
+  // Case-insensitive alphabetical ordering overrides higher subject count
+  const caseSummaries = buildRecheckTeacherSummaries(
+    [
+      { ...distributions[0], id: "c1", recheck_teacher_id: "tz" },
+      { ...distributions[1], id: "c2", recheck_teacher_id: "tz" },
+      { ...distributions[2], id: "c3", recheck_teacher_id: "ta" },
+    ],
+    {
+      classes,
+      sections,
+      subjects,
+      teachers: [
+        { id: "ta", name: "abdul Aziz", designation: "Assistant Teacher", phone: "01711000010" },
+        { id: "tz", name: "Zahirul Islam", designation: "Senior Teacher", phone: "01711000011" },
+      ],
+    }
+  );
+  assert.deepEqual(
+    caseSummaries.map((s) => s.teacherId),
+    ["ta", "tz"]
+  );
+  assert.deepEqual(
+    filterRecheckTeacherSummaries(caseSummaries, { statusFilter: "assigned" }).map((s) => s.teacherId),
+    ["ta", "tz"]
+  );
 
   const returnedOnly = filterRecheckTeacherSummaries(summaries, { statusFilter: "returned" });
   assert.equal(returnedOnly.length, 1);

@@ -46,7 +46,7 @@ import {
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible, ROLE_LABELS_EN } from "@/lib/rbac";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatInstitutionName } from "@/lib/utils";
+import { cn, formatInstitutionName, hasBengaliScript } from "@/lib/utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import Link from "next/link";
 import type { SidebarSchoolInfo } from "@/components/layout/sidebar";
@@ -131,14 +131,6 @@ export function ThemeToggleButton({ className }: { className?: string }) {
 
 const READ_NOTICES_STORAGE_KEY = "erp_read_notice_ids";
 const MAX_STORED_READ_NOTICES = 50;
-const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
-
-function isEnglishNotice(notice: { title?: string | null; content?: string | null }): boolean {
-  return (
-    !BENGALI_SCRIPT_REGEX.test(notice.title || "") &&
-    !BENGALI_SCRIPT_REGEX.test(notice.content || "")
-  );
-}
 
 function HeaderThemeSwitch() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -221,11 +213,11 @@ function NotificationPopover({
           setNoticesError("Unable to load notices. Please try again.");
         } else {
           setNoticesError(null);
-          const englishRows = (noticeRes.data || []).filter(isEnglishNotice);
+          const rows = noticeRes.data || [];
           if (initialNoticeCount === undefined) {
-            setNoticeCount(englishRows.length);
+            setNoticeCount(rows.length);
           }
-          setRecentNoticeIds(englishRows.map((row) => String(row.id)));
+          setRecentNoticeIds(rows.map((row) => String(row.id)));
         }
         if (alertsRes && alertsRes.ok) {
           try {
@@ -259,7 +251,7 @@ function NotificationPopover({
         setNoticesLoaded(true);
         return;
       }
-      const rows = ((data as NoticeData[] | null) ?? []).filter(isEnglishNotice).slice(0, 8);
+      const rows = ((data as NoticeData[] | null) ?? []).slice(0, 8);
       setNoticesList(rows);
       setRecentNoticeIds(rows.map((r) => r.id));
       if (initialNoticeCount === undefined) {
@@ -565,8 +557,10 @@ function NotificationPopover({
                           )}
                         />
                         <span
+                          lang={hasBengaliScript(n.title) ? "bn" : undefined}
                           className={cn(
                             "text-[13px] leading-snug line-clamp-1",
+                            hasBengaliScript(n.title) && "font-bengali",
                             isUnread
                               ? "font-semibold text-foreground"
                               : "font-medium text-muted-foreground"
@@ -585,7 +579,13 @@ function NotificationPopover({
                       </span>
                     </div>
                     {n.content && (
-                      <p className="text-xs text-text-muted line-clamp-2 leading-relaxed pl-3.5">
+                      <p
+                        lang={hasBengaliScript(n.content) ? "bn" : undefined}
+                        className={cn(
+                          "text-xs text-text-muted line-clamp-2 leading-relaxed pl-3.5",
+                          hasBengaliScript(n.content) && "font-bengali"
+                        )}
+                      >
                         {n.content}
                       </p>
                     )}

@@ -13,7 +13,7 @@ import {
   getDhakaYear,
 } from "@/components/landing/gateway-chrome";
 import { landingDisplay } from "@/components/landing/landing-fonts";
-import { InstitutionCrest } from "@/components/layout/public-shell";
+import { InstitutionCrest, PublicHeader } from "@/components/layout/public-shell";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { cn, formatInstitutionName, sanitizeLogoUrl } from "@/lib/utils";
@@ -122,36 +122,40 @@ export function GatewayAuthLayout({
         "gw flex min-h-dvh flex-col bg-background text-foreground"
       )}
     >
-      <header className="sticky top-0 z-30 border-b border-border bg-background">
-        <div
-          className={cn(
-            GW_WRAP,
-            "flex h-[68px] items-center justify-between gap-3"
-          )}
-        >
-          <Link href="/" className="min-w-0 rounded-lg py-1">
-            <AuthInstitutionHeader
-              institutionName={resolvedName}
-              institutionLogoUrl={safeLogoUrl}
-            />
-          </Link>
-
-          <nav
-            aria-label="Authentication navigation"
-            className="flex shrink-0 items-center gap-1 sm:gap-2"
+      {audience === "portal" ? (
+        <PublicHeader branding={branding} />
+      ) : (
+        <header className="sticky top-0 z-30 border-b border-border bg-background">
+          <div
+            className={cn(
+              GW_WRAP,
+              "flex h-[68px] items-center justify-between gap-3"
+            )}
           >
-            <GatewayThemeSwitch />
-            <Link
-              href="/"
-              className="taste-link min-h-11 px-2 text-[14.5px] font-medium text-text-secondary hover:text-[var(--gw-link)]"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Back to home</span>
-              <span className="sm:hidden">Home</span>
+            <Link href="/" className="min-w-0 rounded-lg py-1">
+              <AuthInstitutionHeader
+                institutionName={resolvedName}
+                institutionLogoUrl={safeLogoUrl}
+              />
             </Link>
-          </nav>
-        </div>
-      </header>
+
+            <nav
+              aria-label="Authentication navigation"
+              className="flex shrink-0 items-center gap-1 sm:gap-2"
+            >
+              <GatewayThemeSwitch />
+              <Link
+                href="/"
+                className="taste-link min-h-11 px-2 text-[14.5px] font-medium text-text-secondary hover:text-[var(--gw-link)]"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Back to home</span>
+                <span className="sm:hidden">Home</span>
+              </Link>
+            </nav>
+          </div>
+        </header>
+      )}
 
       <main
         id="main-content"

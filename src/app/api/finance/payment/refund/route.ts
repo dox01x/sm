@@ -66,7 +66,21 @@ export async function POST(request: Request) {
 
     const { payment_order_id, tuition_payment_id, amount, reason } = parsed.data;
     const parsedAmount = roundCurrency(amount);
-    const lockKey = `payment_refund:${tuition_payment_id || payment_order_id || "global"}`;
+
+    // Resolve canonical lock key across both tuition_payment_id and payment_order_id
+    // so concurrent requests targeting the same payment via different IDs share one lock.
+    let canonicalLockTarget = tuition_payment_id || payment_order_id || "global";
+    if (!tuition_payment_id && payment_order_id) {
+      const { data: preOrder } = await supabase
+        .from("payment_orders")
+        .select("id, tuition_payment_id")
+        .eq("id", payment_order_id)
+        .maybeSingle();
+      if (preOrder?.tuition_payment_id) {
+        canonicalLockTarget = preOrder.tuition_payment_id;
+      }
+    }
+    const lockKey = `payment_refund:${canonicalLockTarget}`;
 
     return await withFinanceLock(lockKey, async () => {
       // 1. Idempotency Check & Lock
@@ -81,7 +95,7 @@ export async function POST(request: Request) {
         if (lock.isDuplicate) {
           if (lock.inProgress) {
             return NextResponse.json(
-              { success: false, error: "Refund request already processing" },
+              { success: false, error: lock.error || "Refund request already processing" },
               { status: 409 }
             );
           }
@@ -90,6 +104,10 @@ export async function POST(request: Request) {
               status: lock.cachedResponse.status,
             });
           }
+          return NextResponse.json(
+            { success: false, error: lock.error || "Idempotency conflict" },
+            { status: lock.error?.toLowerCase().includes("unable to verify") ? 503 : 409 }
+          );
         }
       }
 
@@ -150,7 +168,7 @@ export async function POST(request: Request) {
         );
       }
 
-      // 3. Fetch Previous Refunds (both COMPLETED and in-flight PENDING) to Check Cumulative Limit
+      // 3. Fetch Previous Refunds (COMPLETED and in-flight PENDING tracked separately)
       const { data: rawPreviousRefunds } = await supabase
         .from("payment_refunds")
         .select("amount, status")
@@ -160,20 +178,25 @@ export async function POST(request: Request) {
         .in("status", ["COMPLETED", "PENDING"]);
 
       const previousRefunds = (rawPreviousRefunds || []) as unknown as Array<PreviousRefundRow & { status?: string }>;
-      const totalPreviouslyRefunded = previousRefunds.reduce(
-        (sum, r) => roundCurrency(sum + Number(r.amount || 0)),
-        0
+      const completedPreviouslyRefunded = previousRefunds
+        .filter((r) => r.status === "COMPLETED")
+        .reduce((sum, r) => roundCurrency(sum + Number(r.amount || 0)), 0);
+      const pendingPreviouslyRefunded = previousRefunds
+        .filter((r) => r.status === "PENDING")
+        .reduce((sum, r) => roundCurrency(sum + Number(r.amount || 0)), 0);
+      const totalPreviouslyRefunded = roundCurrency(
+        completedPreviouslyRefunded + pendingPreviouslyRefunded
       );
 
-      // Compute original paid amount (if partial refunds previously decremented tuitionPayment.amount_paid, add back totalPreviouslyRefunded)
+      // Compute original paid amount (only COMPLETED partial refunds previously decremented tuitionPayment.amount_paid)
       const currentPaidField = roundCurrency(
         tuitionPayment?.amount_paid ?? paymentOrder?.amount_paid ?? 0
       );
       const hasPriorPartialDecrement =
         Boolean(tuitionPayment?.note && tuitionPayment.note.includes("[Partial Refund")) &&
-        totalPreviouslyRefunded > 0;
+        completedPreviouslyRefunded > 0;
       const originalPaidAmount = hasPriorPartialDecrement
-        ? roundCurrency(currentPaidField + totalPreviouslyRefunded)
+        ? roundCurrency(currentPaidField + completedPreviouslyRefunded)
         : currentPaidField;
 
       if (originalPaidAmount <= 0) {
@@ -271,8 +294,9 @@ export async function POST(request: Request) {
               await supabase.from("payment_refunds").delete().eq("id", preClaimedPendingId);
             }
             if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+            console.error("[PaymentRefund] Gateway rejected refund:", gatewayRefundResult.message);
             return NextResponse.json(
-              { success: false, error: gatewayRefundResult.message || "Gateway refund rejected" },
+              { success: false, error: "Gateway refund rejected" },
               { status: 502 }
             );
           }
@@ -284,12 +308,7 @@ export async function POST(request: Request) {
         }
       }
 
-      // Remove pre-claim placeholder immediately before atomic RPC inserts the finalized COMPLETED record
-      if (preClaimedPendingId) {
-        await supabase.from("payment_refunds").delete().eq("id", preClaimedPendingId);
-      }
-
-      // 7. Insert Refund Record atomically
+      // 7. Finalize Refund Record atomically (keep preClaimedPendingId intact until DB finalization succeeds)
       const bdDate = getBangladeshLocalDateString();
 
       let insertedRefund: Record<string, unknown> | null = null;
@@ -314,6 +333,15 @@ export async function POST(request: Request) {
       if (!rpcError && rpcData) {
         insertedRefund = rpcData as Record<string, unknown>;
       } else if (rpcError && !isMissingRpcError(rpcError)) {
+        if (preClaimedPendingId && gatewayRefundResult?.success) {
+          await supabase
+            .from("payment_refunds")
+            .update({
+              gateway_refund_id: gatewayRefundResult.gateway_refund_id || null,
+              gateway_response: (gatewayRefundResult.raw_response ?? null) as never,
+            })
+            .eq("id", preClaimedPendingId);
+        }
         if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
         const status =
           rpcError.code === "23505"
@@ -328,23 +356,43 @@ export async function POST(request: Request) {
           { status }
         );
       } else {
-        const { data: refundRow, error: refundErr } = await supabase
-          .from("payment_refunds")
-          .insert({
-            refund_id: refundId,
-            payment_order_id: paymentOrder?.id || null,
-            tuition_payment_id: tuitionPayment?.id || null,
-            amount: parsedAmount,
-            reason,
-            gateway,
-            gateway_refund_id: gatewayRefundResult?.gateway_refund_id || null,
-            gateway_response: (gatewayRefundResult?.raw_response ?? null) as never,
-            status: "COMPLETED",
-            refunded_by: user.id,
-            idempotency_key: idempotencyKey,
-          })
-          .select()
-          .single();
+        let refundRow: Record<string, unknown> | null = null;
+        let refundErr: unknown = null;
+
+        if (preClaimedPendingId) {
+          const updateRes = await supabase
+            .from("payment_refunds")
+            .update({
+              gateway_refund_id: gatewayRefundResult?.gateway_refund_id || null,
+              gateway_response: (gatewayRefundResult?.raw_response ?? null) as never,
+              status: "COMPLETED",
+            })
+            .eq("id", preClaimedPendingId)
+            .select()
+            .single();
+          refundRow = (updateRes.data as unknown as Record<string, unknown>) ?? null;
+          refundErr = updateRes.error;
+        } else {
+          const insertRes = await supabase
+            .from("payment_refunds")
+            .insert({
+              refund_id: refundId,
+              payment_order_id: paymentOrder?.id || null,
+              tuition_payment_id: tuitionPayment?.id || null,
+              amount: parsedAmount,
+              reason,
+              gateway,
+              gateway_refund_id: gatewayRefundResult?.gateway_refund_id || null,
+              gateway_response: (gatewayRefundResult?.raw_response ?? null) as never,
+              status: "COMPLETED",
+              refunded_by: user.id,
+              idempotency_key: idempotencyKey,
+            })
+            .select()
+            .single();
+          refundRow = (insertRes.data as unknown as Record<string, unknown>) ?? null;
+          refundErr = insertRes.error;
+        }
 
         if (refundErr || !refundRow) {
           if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
@@ -357,7 +405,7 @@ export async function POST(request: Request) {
           );
         }
 
-        insertedRefund = refundRow as unknown as Record<string, unknown>;
+        insertedRefund = refundRow;
 
         // 7. Update Statuses in Database
         if (paymentOrder?.id) {

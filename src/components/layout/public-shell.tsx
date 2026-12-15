@@ -91,12 +91,13 @@ export function PublicHeader({
   const schoolName = formatInstitutionName(branding?.name, INSTITUTION_DEFAULTS.name);
   const staffHref = isStaffSignedIn ? "/dashboard" : "/login";
   const staffLabel = isStaffSignedIn ? "Dashboard" : "Staff Sign In";
+  const isAdmissionActive = Boolean(pathname?.startsWith("/admission"));
 
   const navItems = [
     { href: "/", label: "Home", active: pathname === "/" },
     { href: "/notices", label: "Notices", active: pathname?.startsWith("/notices") },
     { href: "/verify", label: "Verify", active: pathname?.startsWith("/verify") },
-    { href: "/portal/login", label: "Portal", active: pathname?.startsWith("/portal") },
+    { href: "/portal/login", label: "Guardian Portal", active: pathname?.startsWith("/portal") },
   ];
 
   const closeMenu = () => setMobileMenuOpen(false);
@@ -152,8 +153,11 @@ export function PublicHeader({
 
           <Link
             href="/admission"
+            aria-current={isAdmissionActive ? "page" : undefined}
             className={cn(
-              GW_BTN_PRIMARY,
+              isAdmissionActive
+                ? cn(GW_BTN_SECONDARY, "border-[var(--gw-link)] text-[var(--gw-link)]")
+                : GW_BTN_PRIMARY,
               "hidden min-h-11 px-3.5 text-[14px] sm:inline-flex xl:px-4 xl:text-[14.5px]"
             )}
           >
@@ -199,7 +203,16 @@ export function PublicHeader({
               </Link>
             ))}
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:hidden">
-              <Link href="/admission" onClick={closeMenu} className={GW_BTN_PRIMARY}>
+              <Link
+                href="/admission"
+                onClick={closeMenu}
+                aria-current={isAdmissionActive ? "page" : undefined}
+                className={
+                  isAdmissionActive
+                    ? cn(GW_BTN_SECONDARY, "border-[var(--gw-link)] text-[var(--gw-link)]")
+                    : GW_BTN_PRIMARY
+                }
+              >
                 Apply online
               </Link>
               <Link href={staffHref} onClick={closeMenu} className={GW_BTN_SECONDARY}>

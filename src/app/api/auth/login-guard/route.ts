@@ -49,6 +49,20 @@ export async function POST(request: NextRequest) {
   const { action, email, turnstile_token } = parsed.data;
   const normalizedEmail = email.trim().toLowerCase();
 
+  // Verify Turnstile BEFORE per-email rate limiting so unauthenticated callers
+  // without a valid token cannot lock out a targeted staff member's email.
+  const turnstile = await verifyTurnstileToken({
+    token: turnstile_token,
+    expectedAction: action,
+    clientIp: ip,
+  });
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: turnstile.error || "Security verification failed." },
+      { status: 403 }
+    );
+  }
+
   const emailLimit = await checkDistributedRateLimit({
     key: `staff_auth_guard:${action}:email:${normalizedEmail}`,
     maxAttempts: action === "forgot_password" ? 5 : 12,
@@ -61,18 +75,6 @@ export async function POST(request: NextRequest) {
         status: 429,
         headers: { "Retry-After": String(emailLimit.retryAfter || 900) },
       }
-    );
-  }
-
-  const turnstile = await verifyTurnstileToken({
-    token: turnstile_token,
-    expectedAction: action,
-    clientIp: ip,
-  });
-  if (!turnstile.ok) {
-    return NextResponse.json(
-      { error: turnstile.error || "Security verification failed." },
-      { status: 403 }
     );
   }
 

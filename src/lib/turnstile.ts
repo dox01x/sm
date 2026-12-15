@@ -37,13 +37,16 @@ export async function verifyTurnstileToken(
   params: TurnstileVerifyParams
 ): Promise<TurnstileVerifyResult> {
   const secret = (process.env.TURNSTILE_SECRET || "").trim();
-  const required = process.env.TURNSTILE_REQUIRED === "true";
+  const required =
+    process.env.TURNSTILE_REQUIRED === "true" ||
+    (process.env.NODE_ENV === "production" &&
+      Boolean((process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "").trim()));
 
-  // Allow graceful operation until Cloudflare Turnstile keys are provisioned in env,
-  // unless TURNSTILE_REQUIRED=true is explicitly set.
+  // Allow graceful operation in dev/test until Cloudflare Turnstile keys are provisioned,
+  // unless TURNSTILE_REQUIRED=true or a site key is configured in production.
   if (!secret) {
     if (required) {
-      console.error("[Turnstile] TURNSTILE_REQUIRED=true but TURNSTILE_SECRET is missing.");
+      console.error("[Turnstile] TURNSTILE_SECRET is missing while Turnstile enforcement is enabled.");
       return { ok: false, error: "Security verification service is misconfigured." };
     }
     return { ok: true, skipped: true };
@@ -107,11 +110,7 @@ export async function verifyTurnstileToken(
     };
   }
 
-  if (
-    params.expectedAction &&
-    payload.action &&
-    payload.action !== params.expectedAction
-  ) {
+  if (params.expectedAction && payload.action !== params.expectedAction) {
     return {
       ok: false,
       error: "Security verification action mismatch. Please refresh and try again.",

@@ -27,7 +27,6 @@ import {
 const SHORT_DATE_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short" });
 const DATE_TIME_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const ACTIVITY_DATE_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric" });
-const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
 
 type NameRelation =
   | { name?: string | null; numeric_value?: number | null }
@@ -650,7 +649,11 @@ export async function getAttendanceMetrics(
     : SHORT_DATE_FMT.format(new Date(`${todayStr}T12:00:00+06:00`));
 
   const assignedSet = buildAssignedSectionSet(roleContext);
-  if (assignedSet && assignedSet.size === 0) {
+  const canViewAttendance =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "class_teacher";
+  if (!canViewAttendance || (assignedSet && assignedSet.size === 0)) {
     return {
       today: {
         dateLabel: attendanceDateLabel,
@@ -1364,14 +1367,49 @@ export async function getFinanceMetrics(
 export async function getAcademicMetrics(
   supabase: SupabaseClient<Database>,
   bounds: DateRangeBounds,
-  _roleContext: UserRoleContext
+  roleContext: UserRoleContext
 ) {
-  void _roleContext;
+  const gradeOrder = ["A+", "A", "A-", "B", "C", "D", "F"] as const;
+  const gradeColors: Record<string, string> = {
+    "A+": "var(--chart-1)",
+    "A":  "var(--chart-3)",
+    "A-": "var(--chart-2)",
+    "B":  "var(--chart-6)",
+    "C":  "var(--chart-7)",
+    "D":  "var(--chart-4)",
+    "F":  "var(--chart-5)",
+  };
+
+  if (roleContext.role === "accountant") {
+    return {
+      totalExams: 0,
+      upcomingExams: [],
+      totalResultsPublished: 0,
+      aPlusCount: 0,
+      passRate: null,
+      gpaDistribution: gradeOrder.map((grade) => ({
+        grade,
+        count: 0,
+        color: gradeColors[grade],
+      })),
+      configuredSubjectsCount: 0,
+    };
+  }
+
   const actualTodayIso = getDhakaDateString();
+  const canViewUnpublishedExams =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "exam_controller";
+
+  const examsQuery = supabase.from("exams").select("id, name, exam_type, term");
+  const scopedExamsQuery = canViewUnpublishedExams
+    ? examsQuery
+    : examsQuery.eq("is_published", true);
 
   const [examsRes, schedulesRes, resultsRes, pendingMarksRes] = await Promise.all([
-    // 1. Total configured exams
-    supabase.from("exams").select("id, name, exam_type, term"),
+    // 1. Total configured exams (published-only for class_teacher)
+    scopedExamsQuery,
 
     // 2. Upcoming exam schedules (anchored to actual Dhaka today)
     supabase
@@ -1415,16 +1453,6 @@ export async function getAcademicMetrics(
   }));
 
   // Academic Grade Distribution (Official Scale: A+, A, A-, B, C, D, F — Theme-adaptive tokens)
-  const gradeOrder = ["A+", "A", "A-", "B", "C", "D", "F"] as const;
-  const gradeColors: Record<string, string> = {
-    "A+": "var(--chart-1)",
-    "A":  "var(--chart-3)",
-    "A-": "var(--chart-2)",
-    "B":  "var(--chart-6)",
-    "C":  "var(--chart-7)",
-    "D":  "var(--chart-4)",
-    "F":  "var(--chart-5)",
-  };
 
   const gradeCounts: Record<string, number> = {
     "A+": 0,
@@ -1505,8 +1533,11 @@ export async function getActivityFeed(
       .order("created_at", { ascending: false })
       .limit(limit),
 
-    // 3. Recent admissions (fail-closed for class_teacher without assignments)
-    assignedSet && assignedSet.size === 0
+    // 3. Recent admissions (restricted to roles with student directory access; fail-closed for unassigned class_teacher)
+    (roleContext.role !== "super_admin" &&
+      roleContext.role !== "admin" &&
+      roleContext.role !== "class_teacher") ||
+    (assignedSet && assignedSet.size === 0)
       ? Promise.resolve({ data: [], error: null })
       : (() => {
           let q = supabase
@@ -1554,7 +1585,6 @@ export async function getActivityFeed(
   }
 
   for (const n of noticesRes.data || []) {
-    if (BENGALI_SCRIPT_REGEX.test(n.title || "")) continue;
     noticeItems.push({
       id: `not-${n.id}`,
       type: "notice",
@@ -1650,7 +1680,6 @@ export async function getOperationsMetrics(
   }
 
   const publishedNotices = (noticesRes.data || [])
-    .filter((n) => !BENGALI_SCRIPT_REGEX.test(n.title || ""))
     .slice(0, 5)
     .map((n) => ({
       id: n.id,

@@ -106,6 +106,7 @@ export function ForgotPasswordShell({
       const origin = window.location.origin;
       const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
         redirectTo: `${origin}/auth/callback?next=/reset-password`,
+        ...(turnstileToken ? { captchaToken: turnstileToken } : {}),
       });
 
       if (error) {

@@ -30,6 +30,7 @@ interface SiblingStudentRow {
   roll: string;
   student_id: string | null;
   phone: string | null;
+  guardian_email: string | null;
   classes: { name: string } | null;
   sections: { name: string } | null;
 }
@@ -44,11 +45,24 @@ async function getPortalSupabase(): Promise<SupabaseClient<Database>> {
 
 export async function GET(request: NextRequest) {
   try {
+    const ip = extractClientIp(request.headers);
     const session = verifyPortalSessionPayload(
       request.cookies.get(PORTAL_SESSION_COOKIE)?.value
     );
     if (!session) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    const rl = await checkDistributedRateLimit({
+      key: `portal_siblings:get:${session.studentId}:${ip}`,
+      maxAttempts: 30,
+      windowSeconds: 60,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+      );
     }
 
     const supabase = await getPortalSupabase();
@@ -60,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     const { data: currentStudent, error: currErr } = await supabase
       .from("students")
-      .select("id, name, roll, student_id, phone, classes(name), sections(name)")
+      .select("id, name, roll, student_id, phone, guardian_email, classes(name), sections(name)")
       .eq("id", session.studentId)
       .maybeSingle();
 
@@ -75,18 +89,19 @@ export async function GET(request: NextRequest) {
     }
 
     const cleanPhone = normalizePhoneNumber(currentStudent.phone);
-    if (!cleanPhone || cleanPhone.length < 6) {
+    const currEmail = (currentStudent.guardian_email || "").trim().toLowerCase();
+    if (!cleanPhone || cleanPhone.length < 6 || !currEmail || !currEmail.includes("@")) {
       return NextResponse.json({
         currentStudentId: currentStudent.id,
         siblings: [],
       });
     }
 
-    // Match siblings sharing the exact normalized guardian phone suffix/number
+    // Match siblings sharing BOTH the verified guardian email and normalized phone number
     const lastDigits = cleanPhone.slice(-8);
     const { data: candidates, error: sibErr } = await supabase
       .from("students")
-      .select("id, name, roll, student_id, phone, classes(name), sections(name)")
+      .select("id, name, roll, student_id, phone, guardian_email, classes(name), sections(name)")
       .ilike("phone", `%${lastDigits}%`)
       .order("name", { ascending: true })
       .limit(30);
@@ -99,7 +114,12 @@ export async function GET(request: NextRequest) {
     }
 
     const siblings = ((candidates || []) as unknown as SiblingStudentRow[])
-      .filter((row) => row.phone && normalizePhoneNumber(row.phone) === cleanPhone)
+      .filter(
+        (row) =>
+          row.phone &&
+          normalizePhoneNumber(row.phone) === cleanPhone &&
+          (row.guardian_email || "").trim().toLowerCase() === currEmail
+      )
       .map((row) => ({
         id: row.id,
         name: row.name,
@@ -166,8 +186,16 @@ export async function POST(request: NextRequest) {
 
     const [{ data: curr, error: currErr }, { data: target, error: targetErr }] =
       await Promise.all([
-        supabase.from("students").select("id, phone").eq("id", session.studentId).maybeSingle(),
-        supabase.from("students").select("id, name, phone").eq("id", targetId).maybeSingle(),
+        supabase
+          .from("students")
+          .select("id, phone, guardian_email")
+          .eq("id", session.studentId)
+          .maybeSingle(),
+        supabase
+          .from("students")
+          .select("id, name, phone, guardian_email")
+          .eq("id", targetId)
+          .maybeSingle(),
       ]);
 
     if (currErr || targetErr) {
@@ -183,8 +211,17 @@ export async function POST(request: NextRequest) {
 
     const currPhone = normalizePhoneNumber(curr.phone);
     const targetPhone = normalizePhoneNumber(target.phone);
+    const currEmail = (curr.guardian_email || "").trim().toLowerCase();
+    const targetEmail = (target.guardian_email || "").trim().toLowerCase();
 
-    if (!currPhone || currPhone.length < 6 || currPhone !== targetPhone) {
+    if (
+      !currPhone ||
+      currPhone.length < 6 ||
+      currPhone !== targetPhone ||
+      !currEmail ||
+      !currEmail.includes("@") ||
+      currEmail !== targetEmail
+    ) {
       return NextResponse.json(
         { error: "Forbidden: student does not share verified guardian contact" },
         { status: 403 }

@@ -190,6 +190,14 @@ export function RecheckPapersSection({
     [teachers]
   );
 
+  const sortedTeachers = useMemo(
+    () =>
+      [...teachers].sort((a, b) =>
+        a.name.localeCompare(b.name, "en", { sensitivity: "base" })
+      ),
+    [teachers]
+  );
+
   const getClassName = useCallback(
     (classId: string) => classMap.get(classId)?.name || "—",
     [classMap]
@@ -2450,7 +2458,7 @@ export function RecheckPapersSection({
                     <SelectValue placeholder="Select main examiner" />
                   </SelectTrigger>
                   <SelectContent>
-                    {teachers.map((t) => (
+                    {sortedTeachers.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
                         {t.name} — {t.designation}
                       </SelectItem>
@@ -2483,7 +2491,7 @@ export function RecheckPapersSection({
                     <SelectValue placeholder="Select recheck teacher" />
                   </SelectTrigger>
                   <SelectContent>
-                    {teachers.map((t) => {
+                    {sortedTeachers.map((t) => {
                       const isMain = effectiveMainTeacherId === t.id;
                       return (
                         <SelectItem key={t.id} value={t.id}>

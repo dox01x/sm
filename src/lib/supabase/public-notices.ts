@@ -10,7 +10,6 @@ export interface PublicNoticeItem {
   created_at: string;
 }
 
-const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 let cachedNotices: {
   data: PublicNoticeItem[];
@@ -38,20 +37,14 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
   const queryLimit = Math.max(limit * 2, 60);
 
   const mapRows = (rows: Array<Record<string, unknown>>): PublicNoticeItem[] =>
-    rows
-      .map((row) => ({
-        id: String(row.id),
-        title: String(row.title ?? ""),
-        content: String(row.content ?? ""),
-        audience: String(row.audience ?? "all"),
-        priority: String(row.priority ?? "normal"),
-        created_at: String(row.created_at ?? ""),
-      }))
-      .filter(
-        (item) =>
-          !BENGALI_SCRIPT_REGEX.test(item.title) &&
-          !BENGALI_SCRIPT_REGEX.test(item.content)
-      );
+    rows.map((row) => ({
+      id: String(row.id),
+      title: String(row.title ?? ""),
+      content: String(row.content ?? ""),
+      audience: String(row.audience ?? "all"),
+      priority: String(row.priority ?? "normal"),
+      created_at: String(row.created_at ?? ""),
+    }));
 
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {

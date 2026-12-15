@@ -22,7 +22,7 @@ import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
 import { landingDisplay } from "@/components/landing/landing-fonts";
 import { GW_WRAP } from "@/components/landing/gateway-chrome";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { cn, formatInstitutionName } from "@/lib/utils";
+import { cn, formatInstitutionName, hasBengaliScript } from "@/lib/utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import type { PublicNoticeItem } from "@/lib/supabase/public-notices";
@@ -30,11 +30,13 @@ import type { PublicNoticeItem } from "@/lib/supabase/public-notices";
 interface PublicNoticesPageClientProps {
   branding: PublicSchoolBranding;
   notices: PublicNoticeItem[];
+  isStaffSignedIn?: boolean;
 }
 
 export function PublicNoticesPageClient({
   branding,
   notices,
+  isStaffSignedIn = false,
 }: PublicNoticesPageClientProps) {
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -65,7 +67,7 @@ export function PublicNoticesPageClient({
         "gw min-h-dvh flex flex-col bg-background text-foreground"
       )}
     >
-      <PublicHeader branding={branding} />
+      <PublicHeader branding={branding} isStaffSignedIn={isStaffSignedIn} />
 
       <main
         id="main-content"
@@ -73,8 +75,8 @@ export function PublicNoticesPageClient({
         className={cn(GW_WRAP, "flex-1 py-10 sm:py-16 space-y-8 scroll-mt-20 outline-none")}
       >
         <header className="pb-6 border-b border-border space-y-2">
-          <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.1]">
-            Official Notice Board
+          <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.12]">
+            Official notice board
           </h1>
           <p className="text-[16px] text-text-secondary leading-[1.6] max-w-[60ch]">
             Public announcements, exam circulars, and updates published by {schoolName}.
@@ -92,15 +94,15 @@ export function PublicNoticesPageClient({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notices by title or keyword"
               aria-label="Search notices"
-              className="pl-10 h-12 text-[16px] sm:text-[15px]"
+              className={cn("pl-10 h-12 text-[16px] sm:text-[15px]", hasBengaliScript(search) && "font-bengali")}
             />
           </div>
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
             <SelectTrigger className="w-full sm:w-48 h-12 text-[15px]">
-              <SelectValue placeholder="All Priorities" />
+              <SelectValue placeholder="All priorities" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Priorities</SelectItem>
+              <SelectItem value="all">All priorities</SelectItem>
               <SelectItem value="urgent">Urgent</SelectItem>
               <SelectItem value="high">Important</SelectItem>
               <SelectItem value="normal">Normal</SelectItem>
@@ -124,7 +126,13 @@ export function PublicNoticesPageClient({
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-8">
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                          <h2 className="text-[18px] font-medium text-foreground group-hover:text-primary transition-colors leading-snug">
+                          <h2
+                            lang={hasBengaliScript(notice.title) ? "bn" : undefined}
+                            className={cn(
+                              "text-[18px] font-medium text-foreground group-hover:text-primary transition-colors leading-snug",
+                              hasBengaliScript(notice.title) && "font-bengali"
+                            )}
+                          >
                             {notice.title}
                           </h2>
                           {isHighPriority && (
@@ -133,7 +141,13 @@ export function PublicNoticesPageClient({
                             </Badge>
                           )}
                         </div>
-                        <p className="text-[16px] text-text-secondary leading-[1.6] line-clamp-3 max-w-[68ch] whitespace-pre-line">
+                        <p
+                          lang={hasBengaliScript(notice.content) ? "bn" : undefined}
+                          className={cn(
+                            "text-[16px] text-text-secondary leading-[1.6] line-clamp-3 max-w-[68ch] whitespace-pre-line",
+                            hasBengaliScript(notice.content) && "font-bengali"
+                          )}
+                        >
                           {notice.content}
                         </p>
                       </div>
@@ -203,11 +217,23 @@ export function PublicNoticesPageClient({
                       </Badge>
                     )}
                   </div>
-                  <DialogTitle className="font-display text-[22px] font-medium leading-snug">
+                  <DialogTitle
+                    lang={hasBengaliScript(activeNotice.title) ? "bn" : undefined}
+                    className={cn(
+                      "font-display text-[22px] font-medium leading-snug",
+                      hasBengaliScript(activeNotice.title) && "font-bengali"
+                    )}
+                  >
                     {activeNotice.title}
                   </DialogTitle>
                 </DialogHeader>
-                <div className="text-[16px] text-text-secondary leading-[1.65] whitespace-pre-line max-h-[60vh] overflow-y-auto py-2">
+                <div
+                  lang={hasBengaliScript(activeNotice.content) ? "bn" : undefined}
+                  className={cn(
+                    "text-[16px] text-text-secondary leading-[1.65] whitespace-pre-line max-h-[60vh] overflow-y-auto py-2",
+                    hasBengaliScript(activeNotice.content) && "font-bengali"
+                  )}
+                >
                   {activeNotice.content}
                 </div>
               </>
@@ -216,7 +242,7 @@ export function PublicNoticesPageClient({
         </Dialog>
       </main>
 
-      <PublicFooter branding={branding} />
+      <PublicFooter branding={branding} isStaffSignedIn={isStaffSignedIn} />
     </div>
   );
 }

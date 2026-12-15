@@ -44,7 +44,9 @@ export async function POST(request: Request) {
     const { searchParams } = new URL(request.url);
     const gatewayParam = (searchParams.get("gateway") || "").toLowerCase().trim();
     const signatureHeader =
-      request.headers.get("x-signature") || request.headers.get("signature");
+      request.headers.get("x-signature") ||
+      request.headers.get("signature") ||
+      request.headers.get("x-webhook-secret");
 
     // Webhooks must originate from a real configured gateway. The mock adapter
     // accepts every payload and must never settle real orders.
@@ -141,14 +143,14 @@ export async function POST(request: Request) {
 
     const eventId = valResult.event_id || `evt_${Date.now()}`;
 
-    // 2. Check Event Deduplication
+    // 2. Check Event Deduplication (recover stale unprocessed events rather than dropping retries)
     const { data: existingEvent } = await supabase
       .from("payment_webhook_events")
-      .select("id, processed")
+      .select("id, processed, received_at")
       .match({ gateway: gatewayParam, event_id: eventId })
       .maybeSingle();
 
-    if (existingEvent && existingEvent.processed) {
+    if (existingEvent?.processed) {
       // Return 200 OK to stop gateway retries
       return NextResponse.json({
         success: true,
@@ -156,33 +158,60 @@ export async function POST(request: Request) {
       });
     }
 
-    // 3. Record Webhook Event (insert-first dedup: rely on PK/unique conflict to detect replays)
-    const { error: eventInsertErr } = await supabase
-      .from("payment_webhook_events")
-      .insert({
-        gateway: gatewayParam,
-        event_id: eventId,
-        event_type: valResult.event_type || "PAYMENT_EVENT",
-        payload: payload as Record<string, never>,
-        signature: signatureHeader || null,
-        processed: false,
-      });
+    if (existingEvent && !existingEvent.processed) {
+      const staleCutoffIso = new Date(Date.now() - 30_000).toISOString();
+      const { data: reclaimed } = await supabase
+        .from("payment_webhook_events")
+        .update({ received_at: new Date().toISOString() })
+        .match({ gateway: gatewayParam, event_id: eventId })
+        .eq("processed", false)
+        .lte("received_at", staleCutoffIso)
+        .select("id")
+        .maybeSingle();
 
-    if (eventInsertErr) {
-      if (eventInsertErr.code === "23505" || eventInsertErr.message?.toLowerCase().includes("duplicate")) {
-        console.warn(
-          "[Webhook] Event record conflict (concurrent replay):",
-          eventInsertErr.message
+      if (!reclaimed) {
+        return NextResponse.json(
+          { success: false, error: "Webhook event is currently being processed" },
+          { status: 503 }
         );
-        return NextResponse.json({
-          success: true,
-          message: "Event already processed (idempotent)",
-        });
       }
-      return NextResponse.json(
-        { success: false, error: "Failed to persist webhook event" },
-        { status: 500 }
-      );
+    } else {
+      // 3. Record Webhook Event (insert-first dedup: rely on unique conflict to detect concurrent replays)
+      const { error: eventInsertErr } = await supabase
+        .from("payment_webhook_events")
+        .insert({
+          gateway: gatewayParam,
+          event_id: eventId,
+          event_type: valResult.event_type || "PAYMENT_EVENT",
+          payload: payload as Record<string, never>,
+          signature: signatureHeader || null,
+          processed: false,
+        });
+
+      if (eventInsertErr) {
+        if (eventInsertErr.code === "23505" || eventInsertErr.message?.toLowerCase().includes("duplicate")) {
+          const { data: racedEvent } = await supabase
+            .from("payment_webhook_events")
+            .select("processed")
+            .match({ gateway: gatewayParam, event_id: eventId })
+            .maybeSingle();
+
+          if (racedEvent?.processed) {
+            return NextResponse.json({
+              success: true,
+              message: "Event already processed (idempotent)",
+            });
+          }
+          return NextResponse.json(
+            { success: false, error: "Webhook event is currently being processed" },
+            { status: 503 }
+          );
+        }
+        return NextResponse.json(
+          { success: false, error: "Failed to persist webhook event" },
+          { status: 500 }
+        );
+      }
     }
 
     // 4. Fetch Payment Order using exclusively the authoritative gateway order_id
@@ -218,25 +247,43 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Defense-in-depth: reject amount mismatches between gateway payload and order
+    // 5. Defense-in-depth: fail closed on missing/non-finite amount or currency mismatch
+    if (order.status === "SUCCESS" || order.status === "REFUNDED") {
+      await supabase
+        .from("payment_webhook_events")
+        .update({ processed: true, processed_at: new Date().toISOString() })
+        .match({ gateway: gatewayParam, event_id: eventId });
+      return NextResponse.json({
+        success: true,
+        message: "Order already settled (idempotent)",
+      });
+    }
+
+    const expectedCurrency = (order.currency || "BDT").trim().toUpperCase();
+    const webhookCurrency = (valResult.currency || "").trim().toUpperCase();
+    const numericWebhookAmount = Number(valResult.amount);
     if (
-      valResult.amount != null &&
-      order.amount_paid != null &&
-      roundCurrency(Number(valResult.amount)) !== roundCurrency(Number(order.amount_paid))
+      valResult.amount == null ||
+      !Number.isFinite(numericWebhookAmount) ||
+      order.amount_paid == null ||
+      roundCurrency(numericWebhookAmount) !== roundCurrency(Number(order.amount_paid)) ||
+      !webhookCurrency ||
+      webhookCurrency !== expectedCurrency
     ) {
       console.warn(
-        `[Webhook Security Alert] Amount mismatch for ${authoritativeOrderId}: gateway=${valResult.amount} order=${order.amount_paid}`
+        `[Webhook Security Alert] Amount or currency mismatch for ${authoritativeOrderId}: gateway=${valResult.amount} ${webhookCurrency} order=${order.amount_paid} ${expectedCurrency}`
       );
       await supabase
         .from("payment_orders")
         .update({
           status: "VERIFICATION_REQUIRED",
-          failure_reason: "Gateway amount mismatch — manual review required",
+          failure_reason: "Gateway amount or currency mismatch — manual review required",
           updated_at: new Date().toISOString(),
         })
-        .eq("id", order.id);
+        .eq("id", order.id)
+        .eq("status", order.status);
       return NextResponse.json(
-        { success: false, error: "Amount mismatch detected" },
+        { success: false, error: "Amount or currency mismatch detected" },
         { status: 409 }
       );
     }

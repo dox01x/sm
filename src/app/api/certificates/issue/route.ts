@@ -78,10 +78,35 @@ export async function POST(request: Request) {
       metadata,
     } = parsed.data;
 
-    if (auth.role === "class_teacher" && !student_id) {
+    const restrictedCertificateTypes = new Set(["TC", "CHARACTER", "TESTIMONIAL"]);
+    if (
+      restrictedCertificateTypes.has(certificate_type) &&
+      auth.role !== "super_admin" &&
+      auth.role !== "admin"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Forbidden: only administrators can issue official Transfer, Character, or Testimonial certificates",
+        },
+        { status: 403 }
+      );
+    }
+
+    if ((auth.role === "class_teacher" || auth.role === "exam_controller") && !student_id) {
       return NextResponse.json(
         { success: false, error: "Forbidden: student_id is required to issue a certificate" },
         { status: 403 }
+      );
+    }
+
+    if (
+      Object.keys(metadata).length > 50 ||
+      JSON.stringify(metadata).length > 16_384
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Certificate metadata exceeds allowed size limit" },
+        { status: 400 }
       );
     }
 

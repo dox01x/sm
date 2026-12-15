@@ -116,6 +116,13 @@ export interface RecheckTeacherSummary {
 }
 
 /**
+ * Sorts teacher names alphabetically in English (case-insensitive).
+ */
+function compareTeacherNamesAlphabetically(a: string, b: string): number {
+  return a.localeCompare(b, "en", { sensitivity: "base" });
+}
+
+/**
  * Normalizes a date string, treating legacy placeholder "1970-01-01" as empty.
  */
 export function normalizePaperDate(value: string | null | undefined): string | null {
@@ -289,10 +296,9 @@ export function filterRecheckTeacherSummaries(
     })
     .filter((t): t is RecheckTeacherSummary => t !== null);
 
-  return recomputed.sort((a, b) => {
-    if (b.totalSubjects !== a.totalSubjects) return b.totalSubjects - a.totalSubjects;
-    return a.teacherName.localeCompare(b.teacherName);
-  });
+  return recomputed.sort((a, b) =>
+    compareTeacherNamesAlphabetically(a.teacherName, b.teacherName)
+  );
 }
 
 /**
@@ -400,8 +406,7 @@ export function buildRecheckTeacherSummaries(
         return a.subjectName.localeCompare(b.subjectName);
       }),
     }))
-    .sort((a, b) => {
-      if (b.totalSubjects !== a.totalSubjects) return b.totalSubjects - a.totalSubjects;
-      return a.teacherName.localeCompare(b.teacherName);
-    });
+    .sort((a, b) =>
+      compareTeacherNamesAlphabetically(a.teacherName, b.teacherName)
+    );
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sanitizeLogoUrl } from "@/lib/utils";
 import { normalizeBengaliDigits } from "@/lib/utils";
 import {
   ADMISSION_PROGRAMMES,
@@ -183,7 +184,10 @@ export const saveStudentSchema = z
       }),
     quotas: z.array(z.enum(ADMISSION_QUOTAS)).optional().default([]),
     other_quota_name: optionalText(100, "Other quota name"),
-    photo_url: optionalText(500, "Photo URL"),
+    photo_url: optionalText(500, "Photo URL").refine(
+      (v) => !v || sanitizeLogoUrl(v) !== null,
+      "Photo URL must use http://, https://, or a safe relative path"
+    ),
     birth_certificate_path: optionalText(300, "Birth certificate path"),
     other_document_path: optionalText(300, "Other document path"),
     notes: optionalText(600, "Notes"),

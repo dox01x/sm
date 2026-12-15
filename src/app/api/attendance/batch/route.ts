@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { sendAbsenceAlertSms } from "@/lib/sms-gateway";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
 import { runInBackground } from "@/lib/cloudflare-runtime";
@@ -13,6 +14,18 @@ export async function POST(req: NextRequest) {
     const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
     if (auth instanceof NextResponse) return auth;
     const { supabase, user, role } = auth;
+
+    const rl = await checkDistributedRateLimit({
+        key: `att_batch:user:${user.id}`,
+        maxAttempts: 30,
+        windowSeconds: 60,
+    });
+    if (!rl.allowed) {
+        return NextResponse.json(
+            { success: false, error: "Too many attendance submissions. Please wait a moment." },
+            { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+        );
+    }
 
     let rawBody: unknown;
     try {

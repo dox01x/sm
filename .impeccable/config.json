@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "cinzel",
+        "createdAt": "2026-12-15T02:37:22.552Z",
+        "reason": "AGENTS.md spec: ornate luxury serif certificates"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "cormorant garamond",
+        "createdAt": "2026-12-15T02:37:22.639Z",
+        "reason": "AGENTS.md spec: ornate luxury serif certificates"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "playfair display",
+        "createdAt": "2026-12-15T02:37:22.732Z",
+        "reason": "AGENTS.md spec: ornate luxury serif certificates"
+      }
+    ]
+  }
+}

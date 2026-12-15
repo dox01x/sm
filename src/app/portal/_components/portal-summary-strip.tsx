@@ -4,7 +4,8 @@ import { AlertCircle, ArrowRight, Bell, CheckCircle2, UserCheck } from "lucide-r
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SURFACE_CARD } from "@/components/ui/surface";
-import { cn } from "@/lib/utils";
+import { cn, hasBengaliScript } from "@/lib/utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { formatTaka } from "@/lib/finance-utils";
 import type { PortalTabId, StudentPortalData } from "@/lib/portal/types";
 
@@ -35,6 +36,10 @@ export function PortalSummaryStrip({
   const urgentNotice = notices.find(
     (n) => n.priority === "urgent" || n.priority === "high"
   );
+  const latestNotice = urgentNotice ?? notices[0] ?? null;
+  const latestIsHigh =
+    latestNotice !== null &&
+    (latestNotice.priority === "urgent" || latestNotice.priority === "high");
 
   const gpaDisplay = performance.overallGpa
     ? `${performance.overallGpa.toFixed(2)} GPA`
@@ -91,17 +96,14 @@ export function PortalSummaryStrip({
 
   return (
     <div className="space-y-4">
-      {/* Priority-First Action Band for Guardians (PDF §1 & §5) */}
-      {(dues.totalOutstanding > 0 || urgentNotice) && (
+      {/* Priority-First Action & Recent Notice Band for Guardians */}
+      {(dues.totalOutstanding > 0 || latestNotice) && (
         <section
-          aria-label="Today's Priority Actions"
-          className={cn(
-            SURFACE_CARD,
-            "p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          )}
+          aria-label="Today's Priority Actions and Recent Notice"
+          className={cn(SURFACE_CARD, "divide-y divide-border overflow-hidden")}
         >
-          {dues.totalOutstanding > 0 ? (
-            <>
+          {dues.totalOutstanding > 0 && (
+            <div className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
                 <div className="size-10 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] flex items-center justify-center shrink-0 mt-0.5">
                   <AlertCircle className="size-5" aria-hidden="true" />
@@ -131,25 +133,55 @@ export function PortalSummaryStrip({
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
               )}
-            </>
-          ) : urgentNotice ? (
-            <>
+            </div>
+          )}
+
+          {latestNotice && (
+            <div className="p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
-                <div className="size-10 rounded-lg bg-[var(--primary-tint)] border border-primary/20 text-[var(--link)] flex items-center justify-center shrink-0 mt-0.5">
+                <div
+                  className={cn(
+                    "size-10 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border",
+                    latestIsHigh
+                      ? "bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]"
+                      : "bg-[var(--primary-tint)] border-primary/20 text-[var(--link)]"
+                  )}
+                >
                   <Bell className="size-5" aria-hidden="true" />
                 </div>
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-[16px] font-semibold text-foreground leading-snug">
-                      {urgentNotice.title}
-                    </p>
-                    <Badge variant="destructive" withIcon>
-                      {urgentNotice.priority === "urgent" ? "Urgent" : "Important"}
-                    </Badge>
+                    {latestIsHigh ? (
+                      <Badge variant="destructive" withIcon>
+                        {latestNotice.priority === "urgent" ? "Urgent" : "Important"}
+                      </Badge>
+                    ) : (
+                      <Badge variant="default">Latest notice</Badge>
+                    )}
+                    <span className="text-[13px] font-medium text-text-muted tabular-nums">
+                      {formatDhakaDate(latestNotice.created_at)}
+                    </span>
                   </div>
-                  <p className="text-[15px] text-text-secondary leading-relaxed line-clamp-1">
-                    {urgentNotice.content}
+                  <p
+                    lang={hasBengaliScript(latestNotice.title) ? "bn" : undefined}
+                    className={cn(
+                      "text-[16px] font-semibold text-foreground leading-snug",
+                      hasBengaliScript(latestNotice.title) && "font-bengali"
+                    )}
+                  >
+                    {latestNotice.title}
                   </p>
+                  {latestNotice.content && (
+                    <p
+                      lang={hasBengaliScript(latestNotice.content) ? "bn" : undefined}
+                      className={cn(
+                        "text-[15px] text-text-secondary leading-relaxed line-clamp-1",
+                        hasBengaliScript(latestNotice.content) && "font-bengali"
+                      )}
+                    >
+                      {latestNotice.content}
+                    </p>
+                  )}
                 </div>
               </div>
               {activeTab !== "notices" && (
@@ -160,12 +192,16 @@ export function PortalSummaryStrip({
                   onClick={() => onSelectTab("notices")}
                   className="w-full sm:w-auto shrink-0"
                 >
-                  <span>Read Notice</span>
+                  <span>
+                    {notices.length > 1
+                      ? `All notices (${notices.length})`
+                      : "Read notice"}
+                  </span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
               )}
-            </>
-          ) : null}
+            </div>
+          )}
         </section>
       )}
 

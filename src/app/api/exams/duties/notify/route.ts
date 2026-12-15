@@ -70,24 +70,31 @@ export async function POST(req: NextRequest) {
     const { examId, examName, examDate, dayName, shiftName, startTime, endTime, assignments } = parsed.data;
     const teacherIds = Array.from(new Set(assignments.map((a) => a.teacherId)));
 
-    const [{ data: teachers, error: tErr }, { data: schoolInfo }] = await Promise.all([
+    const [{ data: examRow, error: examErr }, { data: teachers, error: tErr }, { data: schoolInfo }] = await Promise.all([
+      supabase.from("exams").select("id, name").eq("id", examId).maybeSingle(),
       supabase.from("teachers").select("id, name, phone").in("id", teacherIds),
       supabase.from("school_info").select("name").limit(1).maybeSingle(),
     ]);
 
-    if (tErr) {
+    if (examErr || tErr) {
       return NextResponse.json(
-        { success: false, error: sanitizeApiError(tErr, "Failed to load teacher contacts") },
+        { success: false, error: sanitizeApiError(examErr || tErr, "Failed to verify exam and teacher contacts") },
         { status: 500 }
       );
     }
+    if (!examRow) {
+      return NextResponse.json(
+        { success: false, error: "Exam not found" },
+        { status: 404 }
+      );
+    }
 
+    const verifiedExamName = examRow.name || examName;
     const schoolName = schoolInfo?.name || "School";
     const teacherMap = new Map((teachers || []).map((t) => [t.id, t]));
     const todayBD = getBangladeshLocalDateString();
 
-    const shiftDedupeKey = (shiftName || startTime || "shift").trim();
-    const dedupeTag = `exam_duty:${examId}:${examDate}:${shiftDedupeKey}`;
+    const dedupeTag = `exam_duty:${examId}:${examDate}`;
     const alreadySentPhones = new Set<string>();
     try {
       const { data: logs } = await (supabase as unknown as {
@@ -129,7 +136,7 @@ export async function POST(req: NextRequest) {
       const msg = buildExamDutyMessage({
         schoolName,
         teacherName: teacher?.name || "Faculty",
-        examName,
+        examName: verifiedExamName,
         examDate,
         dayName,
         shiftName,

@@ -212,10 +212,16 @@ function collectFiles(dirPath: string): string[] {
 
   const publicNotices = readSrc("src/lib/supabase/public-notices.ts");
   assert.ok(
-    publicNotices.includes("[\\u0980-\\u09FF]") &&
-      publicNotices.includes("BENGALI_SCRIPT_REGEX.test(item.title)") &&
-      publicNotices.includes("BENGALI_SCRIPT_REGEX.test(item.content)"),
-    "public-notices.ts must filter Bengali script [\\u0980-\\u09FF] from title and content"
+    publicNotices.includes('.eq("is_published", true)') &&
+      publicNotices.includes('.in("audience", ["all", "parents", "students"])') &&
+      !publicNotices.includes("BENGALI_SCRIPT_REGEX"),
+    "public-notices.ts must fetch published public notices without discarding Bengali notices"
+  );
+  const globalsCss = readSrc("src/styles/globals.css");
+  assert.ok(
+    fs.existsSync(path.join(rootDir, "public", "fonts", "SolaimanLipi.woff")) &&
+      globalsCss.includes('font-family: "SolaimanLipi"'),
+    "Self-hosted SolaimanLipi.woff and @font-face declaration must exist for Bengali notices"
   );
 
   const verifyPage = readSrc("src/app/verify/page.tsx");

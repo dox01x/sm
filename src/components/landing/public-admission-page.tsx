@@ -1,20 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowUpRight,
   Calendar,
   Check,
   Mail,
   MapPin,
-  Menu,
   Phone,
-  X,
 } from "lucide-react";
-import { InstitutionCrest } from "@/components/layout/public-shell";
+import { PublicHeader } from "@/components/layout/public-shell";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import type { AdmissionProgramme } from "@/lib/admission";
 import {
@@ -27,14 +22,11 @@ import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { landingDisplay } from "./landing-fonts";
 import { AdmissionForm } from "./admission-form";
 import {
-  GW_BRAND_TEXT,
   GW_BTN_PRIMARY,
   GW_BTN_SECONDARY,
   GW_WRAP,
   GatewayFooter,
-  GatewayThemeSwitch,
   getDhakaYear,
-  useGatewayDrawer,
 } from "./gateway-chrome";
 
 interface PublicAdmissionPageProps {
@@ -42,13 +34,6 @@ interface PublicAdmissionPageProps {
   isStaffSignedIn: boolean;
   initialProgramme?: AdmissionProgramme;
 }
-
-const ADMISSION_NAV = [
-  { href: "/", label: "Home" },
-  { href: "/notices", label: "Notices" },
-  { href: "/verify", label: "Verify" },
-  { href: "/portal/login", label: "Guardian Portal" },
-] as const;
 
 const ADMISSION_STEPS = [
   {
@@ -80,8 +65,6 @@ export function PublicAdmissionPage({
   isStaffSignedIn,
   initialProgramme,
 }: PublicAdmissionPageProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-
   const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
   const currentYear = getDhakaYear();
   const academicYear = branding.current_academic_year?.trim() || currentYear;
@@ -94,9 +77,6 @@ export function PublicAdmissionPage({
   const mainWebsiteUrl = sanitizeLogoUrl(branding.website);
   const admissionUrl = sanitizeLogoUrl(branding.admission_url) || mainWebsiteUrl;
   const staffHref = isStaffSignedIn ? "/dashboard" : "/login";
-  const closeMenu = () => setMenuOpen(false);
-
-  useGatewayDrawer(menuOpen, setMenuOpen);
 
   return (
     <div
@@ -105,98 +85,13 @@ export function PublicAdmissionPage({
         "gw flex min-h-dvh flex-col bg-background text-foreground"
       )}
     >
-      <header
-        className={cn(
-          menuOpen ? "fixed inset-x-0 top-0 z-50" : "sticky top-0 z-30",
-          "border-b border-border bg-background"
-        )}
-      >
-        <div className={cn(GW_WRAP, "flex h-[68px] items-center justify-between gap-3")}>
-          <Link href="/" onClick={closeMenu} className="flex min-w-0 items-center gap-2.5 rounded-lg py-1 xl:gap-3">
-            <InstitutionCrest
-              logoUrl={branding.logo_url}
-              institutionName={schoolName}
-              size="md"
-            />
-            <span className={GW_BRAND_TEXT}>{schoolName}</span>
-          </Link>
+      <PublicHeader branding={branding} isStaffSignedIn={isStaffSignedIn} />
 
-          <nav aria-label="Primary navigation" className="flex shrink-0 items-center gap-1">
-            <div className="mr-2 hidden items-center gap-5 lg:flex xl:mr-4 xl:gap-7">
-              {ADMISSION_NAV.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="taste-link whitespace-nowrap py-2 text-[14.5px] font-medium text-text-secondary hover:text-[var(--gw-link)] xl:text-[15px]"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-            <GatewayThemeSwitch />
-            <Link
-              href={staffHref}
-              className="hidden min-h-11 items-center whitespace-nowrap rounded-lg px-2.5 text-[14px] font-semibold text-foreground transition-colors hover:text-[var(--gw-link)] sm:inline-flex xl:px-3 xl:text-[14.5px] motion-reduce:transition-none"
-            >
-              {isStaffSignedIn ? "Dashboard" : "Staff Sign In"}
-            </Link>
-            <button
-              type="button"
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-expanded={menuOpen}
-              aria-controls="gw-admission-mobile-nav"
-              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-strong lg:hidden"
-            >
-              {menuOpen ? (
-                <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Menu className="size-5" strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-          </nav>
-        </div>
-
-        {menuOpen && (
-          <nav
-            id="gw-admission-mobile-nav"
-            aria-label="Mobile navigation"
-            className="fixed inset-x-0 top-[69px] bottom-0 z-40 overflow-y-auto overscroll-contain bg-background lg:hidden"
-          >
-            <div className={cn(GW_WRAP, "flex flex-col py-4")}>
-              {ADMISSION_NAV.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={closeMenu}
-                  className="flex min-h-12 items-center border-b border-border text-[16px] font-medium last:border-b-0"
-                >
-                  {item.label}
-                </Link>
-              ))}
-              <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:hidden">
-                <Link href={staffHref} onClick={closeMenu} className={GW_BTN_SECONDARY}>
-                  {isStaffSignedIn ? "Dashboard" : "Staff Sign In"}
-                </Link>
-              </div>
-            </div>
-          </nav>
-        )}
-      </header>
-
-      <main id="main-content" tabIndex={-1} className="flex-1 py-12 sm:py-16 lg:py-20 scroll-mt-20 outline-none">
+      <main id="main-content" tabIndex={-1} className="flex-1 py-10 sm:py-14 scroll-mt-20 outline-none">
         <div className={GW_WRAP}>
-          <Link
-            href="/"
-            className="taste-link min-h-11 text-[15px] font-semibold text-[var(--gw-link)]"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>Back to home</span>
-          </Link>
-
-          <div className="mt-6 max-w-[64ch]">
-            <h1 className="gw-display text-balance text-[clamp(2.25rem,4.8vw,4rem)] leading-[1.03]">
-              Online Admission
+          <div className="max-w-[64ch]">
+            <h1 className="gw-display text-balance text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.08]">
+              Online admission
             </h1>
             <p className="mt-5 text-pretty text-[18px] leading-[1.6] text-text-secondary sm:text-[19px]">
               Apply for the {academicYear} academic session at {schoolName}. A guardian

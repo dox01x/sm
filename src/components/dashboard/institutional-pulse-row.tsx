@@ -17,7 +17,7 @@ import { Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isNavItemVisible, isValidRole } from "@/lib/rbac";
-import { cn } from "@/lib/utils";
+import { cn, hasBengaliScript } from "@/lib/utils";
 import {
   CHART_AXIS_TICK,
   CHART_BAR_CURSOR,
@@ -302,7 +302,7 @@ export function InstitutionalPulseRow({
           {feedTab === "notices" ? (
             publishedNotices.length === 0 ? (
               <div className="py-12 text-center text-[14px] text-text-muted">
-                No published English notices yet.
+                No published notices yet.
               </div>
             ) : (
               <div className="divide-y divide-border">
@@ -311,7 +311,13 @@ export function InstitutionalPulseRow({
                   const inner = (
                     <div className="py-2.5 flex items-start justify-between gap-3 min-w-0">
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="text-[14px] font-medium text-foreground leading-snug line-clamp-2">
+                        <p
+                          lang={hasBengaliScript(n.title) ? "bn" : undefined}
+                          className={cn(
+                            "text-[14px] font-medium text-foreground leading-snug line-clamp-2",
+                            hasBengaliScript(n.title) && "font-bengali"
+                          )}
+                        >
                           {n.title}
                         </p>
                         <p className="text-[13px] text-text-muted tabular-nums">

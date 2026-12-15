@@ -13,6 +13,8 @@ import {
   compareStudentRoll,
   filterDisplayClasses,
 } from "@/lib/class-normalization";
+import { buildLikePattern, cleanSearchQuery } from "@/lib/search-utils";
+import { isUuid } from "@/lib/validation";
 import type { Class, Section, Student } from "@/lib/database.types";
 import { StudentsView } from "./_components/students-view";
 import type {
@@ -55,7 +57,7 @@ interface StudentCountRow {
 
 /** Escapes user input before embedding into PostgREST `or(...)` filters. */
 function sanitizeSearchTerm(raw: string): string {
-  return raw.replace(/[,()"\\]/g, "").trim();
+  return cleanSearchQuery(raw);
 }
 
 function normalizeGenderFilter(raw?: string): StudentGenderFilter {
@@ -137,7 +139,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
         .select("name, current_academic_year")
         .limit(1)
         .maybeSingle(),
-      sp.studentId
+      sp.studentId && isUuid(sp.studentId)
         ? supabase
             .from("students")
             .select(STUDENT_COLUMNS)
@@ -277,8 +279,9 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
         }
 
         if (searchTerm) {
+          const pat = buildLikePattern(searchTerm);
           q = q.or(
-            `name.ilike.%${searchTerm}%,roll.ilike.%${searchTerm}%,student_id.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%`
+            `name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat},phone.ilike.${pat}`
           );
         }
 

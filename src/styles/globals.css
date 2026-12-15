@@ -3,6 +3,24 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "SolaimanLipi";
+  src: local("SolaimanLipi"), url("/fonts/SolaimanLipi.woff") format("woff");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: "Nikosh";
+  src: local("Nikosh"), local("NikoshBAN");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -127,8 +145,9 @@
    ═════════════════════════════════════════════════════════════════ */
 :root {
   color-scheme: light;
-  --font-sans-stack: var(--font-app-sans), "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display-stack: var(--font-display-serif), "Newsreader", Georgia, "Times New Roman", serif;
+  --font-bengali-stack: "SolaimanLipi", "Nikosh", "Kalpurush", sans-serif;
+  --font-sans-stack: var(--font-app-sans), "Google Sans", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display-stack: var(--font-display-serif), "Newsreader", "SolaimanLipi", "Nikosh", Georgia, "Times New Roman", serif;
   --font-mono-stack: var(--font-sans-stack);
   --font-source-sans: var(--font-sans-stack);
   --font-ui: var(--font-sans-stack);
@@ -1131,68 +1150,68 @@ html.dark[data-site-theme="monochrome-ink"] {
    CUSTOM SITE FONTS (Super Admin configurable via Settings)
    ═════════════════════════════════════════════════════════════════ */
 html[data-site-font="inter"] {
-  --font-sans-stack: var(--font-preset-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-stack: var(--font-preset-inter), "Inter", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-variation: normal;
   --font-kpi-variation: normal;
   --font-body-variation: normal;
 }
 
 html[data-site-font="plus-jakarta-sans"] {
-  --font-sans-stack: var(--font-preset-plus-jakarta), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-stack: var(--font-preset-plus-jakarta), "Plus Jakarta Sans", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-variation: normal;
   --font-kpi-variation: normal;
   --font-body-variation: normal;
 }
 
 html[data-site-font="dm-sans"] {
-  --font-sans-stack: var(--font-preset-dm-sans), "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-stack: var(--font-preset-dm-sans), "DM Sans", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-variation: normal;
   --font-kpi-variation: normal;
   --font-body-variation: normal;
 }
 
 html[data-site-font="ibm-plex-sans"] {
-  --font-sans-stack: var(--font-preset-ibm-plex), "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-stack: var(--font-preset-ibm-plex), "IBM Plex Sans", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-variation: normal;
   --font-kpi-variation: normal;
   --font-body-variation: normal;
 }
 
 html[data-site-font="source-sans-3"] {
-  --font-sans-stack: var(--font-preset-source-sans), "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-stack: var(--font-preset-source-sans), "Source Sans 3", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-variation: normal;
   --font-kpi-variation: normal;
   --font-body-variation: normal;
 }
 
 html[data-site-font="geist"] {
-  --font-sans-stack: var(--font-preset-geist), "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-stack: var(--font-preset-geist), "Geist", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-variation: normal;
   --font-kpi-variation: normal;
   --font-body-variation: normal;
 }
 
 html[data-site-font="manrope"] {
-  --font-sans-stack: var(--font-preset-manrope), "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans-stack: var(--font-preset-manrope), "Manrope", "SolaimanLipi", "Nikosh", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-variation: normal;
   --font-kpi-variation: normal;
   --font-body-variation: normal;
 }
 
 html[data-site-display-font="newsreader"] {
-  --font-heading-display: var(--font-display-serif), "Newsreader", Georgia, "Times New Roman", serif;
+  --font-heading-display: var(--font-display-serif), "Newsreader", "SolaimanLipi", "Nikosh", Georgia, "Times New Roman", serif;
 }
 
 html[data-site-display-font="lora"] {
-  --font-heading-display: var(--font-preset-lora), "Lora", Georgia, "Times New Roman", serif;
+  --font-heading-display: var(--font-preset-lora), "Lora", "SolaimanLipi", "Nikosh", Georgia, "Times New Roman", serif;
 }
 
 html[data-site-display-font="merriweather"] {
-  --font-heading-display: var(--font-preset-merriweather), "Merriweather", Georgia, "Times New Roman", serif;
+  --font-heading-display: var(--font-preset-merriweather), "Merriweather", "SolaimanLipi", "Nikosh", Georgia, "Times New Roman", serif;
 }
 
 html[data-site-display-font="playfair-display"] {
-  --font-heading-display: var(--font-preset-playfair), "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-heading-display: var(--font-preset-playfair), "Playfair Display", "SolaimanLipi", "Nikosh", Georgia, "Times New Roman", serif;
 }
 
 html[data-site-display-font="match-sans"] {
@@ -2029,9 +2048,16 @@ html:has(.gw) {
 }
 
 .gw-display {
-  font-family: var(--font-heading-display, var(--font-landing-display), Georgia, "Times New Roman", serif);
+  font-family: var(--font-heading-display, var(--font-landing-display), "SolaimanLipi", "Nikosh", Georgia, "Times New Roman", serif);
   font-weight: 400;
   letter-spacing: -0.02em;
+}
+
+.font-bengali {
+  font-family: var(--font-bengali-stack, "SolaimanLipi", "Nikosh", sans-serif);
+  letter-spacing: 0 !important;
+  font-variation-settings: normal !important;
+  line-height: 1.72;
 }
 
 @media (prefers-reduced-motion: reduce) {
