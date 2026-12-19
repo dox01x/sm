@@ -1075,19 +1075,21 @@
 /* ==========================================================================
    Admission Form (Section 3.10)
    ========================================================================== */
+/* Admission Form section banner — dignified hairline rule strip */
 .pd-form-section-banner {
   background-color: var(--p-fill) !important;
   color: var(--p-ink) !important;
-  padding: 1.5mm 3mm;
+  padding: 1mm 2.5mm;
   font-family: var(--p-font-sans);
-  font-size: 9pt;
+  font-size: 8.2pt;
   font-weight: 660;
   font-variation-settings: "GRAD" 0;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-left: 2.5pt solid var(--p-accent);
-  margin-top: 2mm;
-  margin-bottom: 2mm;
+  letter-spacing: 0.05em;
+  border-top: 0.75pt solid var(--p-rule);
+  border-bottom: 0.5pt solid var(--p-hair);
+  margin-top: 1.8mm;
+  margin-bottom: 1.4mm;
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
 }
@@ -1095,8 +1097,8 @@
 .pd-form-row {
   display: flex;
   align-items: flex-end;
-  gap: 4mm;
-  margin-bottom: 2mm;
+  gap: 3.5mm;
+  margin-bottom: 1.4mm;
   font-family: var(--p-font-sans);
 }
 
@@ -1107,23 +1109,41 @@
 }
 
 .pd-form-field-label {
-  font-size: 8pt;
+  font-size: 7.5pt;
   font-weight: 450;
   color: var(--p-ink-2);
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  margin-bottom: 0.8mm;
+  margin-bottom: 0.5mm;
 }
 
 .pd-form-field-line {
-  min-height: 6.5mm;
-  border-bottom: 0.35pt solid var(--p-hair);
-  font-size: 9.5pt;
+  min-height: 6.4mm;
+  border-bottom: 0.4pt solid var(--p-hair);
+  font-size: 9.2pt;
   font-weight: 450;
   color: var(--p-ink);
   padding: 0 1mm 0.5mm 1mm;
   display: flex;
   align-items: flex-end;
+}
+
+.pd-form-check-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3.5mm;
+  width: 100%;
+  padding-bottom: 0.4mm;
+}
+
+.pd-form-check-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.3mm;
+  white-space: nowrap;
+  font-size: 8.8pt;
+  color: var(--p-ink);
 }
 
 .pd-checkbox-square {
@@ -1211,6 +1231,10 @@
 
 /* Semantic weight restoration inside .pd-page */
 .pd-page .pd-total-row td, .pd-page .pd-total-row td *,
+.pd-page .pd-summary-row.pd-net-payable, .pd-page .pd-summary-row.pd-net-payable *,
+.pd-page .pd-summary-row.pd-amount-paid, .pd-page .pd-summary-row.pd-amount-paid *,
+.pd-page .pd-summary-row.pd-remaining-due, .pd-page .pd-summary-row.pd-remaining-due *,
+.pd-page .pd-status-stamp, .pd-page .pd-status-stamp *,
 .pd-page .pd-summary-value, .pd-page .pd-summary-value *,
 .pd-page .pd-stat-num, .pd-page .pd-stat-num *,
 .pd-page .pd-amount, .pd-page .pd-amount *,
@@ -2338,7 +2362,7 @@
 .pd-minimal-surface .pd-table {
   background: transparent !important;
   border: 0.85pt solid var(--p-table-border);
-  border-top: 1.25pt solid var(--p-accent);
+  border-top: 1.25pt solid var(--p-rule);
 }
 
 .pd-page--minimal .pd-table th,
@@ -2357,7 +2381,7 @@
 .pd-minimal-shell .pd-table thead tr:first-child th,
 .pd-minimal-shell .pd-table-dense thead tr:first-child th,
 .pd-minimal-surface .pd-table thead tr:first-child th {
-  border-top: 1.25pt solid var(--p-accent) !important;
+  border-top: 1.25pt solid var(--p-rule) !important;
 }
 
 .pd-page--minimal .pd-table td,
@@ -2389,14 +2413,15 @@
 .pd-page--minimal .pd-words-box,
 .pd-minimal-shell .pd-words-box,
 .pd-minimal-surface .pd-words-box {
-  border-left: 1.5pt solid var(--p-accent);
+  border-left: 1.5pt solid var(--p-rule);
   background: transparent;
 }
 
 .pd-page--minimal .pd-form-section-banner,
 .pd-minimal-shell .pd-form-section-banner {
-  background-color: transparent !important;
-  border-left: 2pt solid var(--p-accent);
+  background-color: rgba(248, 250, 252, 0.9) !important;
+  border-left: none;
+  border-top: 0.75pt solid var(--p-rule);
   border-bottom: 0.5pt solid var(--p-hair);
   padding: 1.2mm 2.5mm;
 }
@@ -2457,7 +2482,7 @@
   overflow: hidden;
   background: #ffffff !important;
   border: 0.6pt solid #CBD5E1;
-  border-top: 1.6pt solid var(--p-accent);
+  border-top: 1.6pt solid var(--p-rule);
   position: relative;
 }
 
@@ -2475,4 +2500,30 @@
     width: 100% !important;
     height: 100% !important;
   }
+}
+
+/* Table density preferences synced to print output (comfortable / compact / dense) */
+html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) th {
+  padding: 1.1mm 1.8mm !important;
+  font-size: 8pt !important;
+  line-height: 1.25 !important;
+}
+html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) td {
+  padding: 0.95mm 1.8mm !important;
+  font-size: 8.5pt !important;
+  line-height: 1.28 !important;
+}
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) th {
+  padding: 0.75mm 1.5mm !important;
+  font-size: 7.4pt !important;
+  line-height: 1.2 !important;
+}
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) td {
+  padding: 0.55mm 1.5mm !important;
+  font-size: 7.8pt !important;
+  line-height: 1.2 !important;
+}
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) .pd-meta-row {
+  margin-bottom: 2mm !important;
+  font-size: 8.5pt !important;
 }

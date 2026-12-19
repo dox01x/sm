@@ -3,7 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { m, useReducedMotion } from "framer-motion";
-import { DURATIONS, EASE_SOFT } from "./tokens";
+import { EASE_SOFT } from "./tokens";
 
 export interface PageTransitionProps {
   children: React.ReactNode;
@@ -11,7 +11,7 @@ export interface PageTransitionProps {
 }
 
 /**
- * Subtle GPU-composited route transition (opacity + 8px vertical settle).
+ * Subtle, snappy GPU-composited route transition (opacity + 4px vertical settle).
  * Avoids filter blur and scale transforms so nested fixed/sticky surfaces remain unaffected.
  */
 export function PageTransition({ children, className }: PageTransitionProps) {
@@ -21,12 +21,12 @@ export function PageTransition({ children, className }: PageTransitionProps) {
   return (
     <m.div
       key={pathname}
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={
         prefersReducedMotion
           ? { duration: 0 }
-          : { duration: DURATIONS.page, ease: EASE_SOFT }
+          : { duration: 0.12, ease: EASE_SOFT }
       }
       className={className}
     >

@@ -798,30 +798,31 @@ export function RecheckPapersSection({
       (sum, r) => sum + (Number(r.total_copies) || 0),
       0
     );
-    const uniqueTeachers = new Set(
-      rowsToPrint.map((r) => r.recheck_teacher_id).filter(Boolean)
-    ).size;
+    const statusFilterLabel =
+      scope === "pending"
+        ? "PENDING"
+        : scope === "returned"
+          ? "RETURNED"
+          : "ASSIGNED";
 
     const rowsHtml = rowsToPrint
       .map((row, idx) => {
-        const state = resolveRecheckState(row);
         const recheckName = getTeacherName(row.recheck_teacher_id);
         const recheckPhone = row.recheck_teacher_id
           ? teacherMap.get(row.recheck_teacher_id)?.phone || ""
           : "";
-        const mainName = getTeacherName(row.teacher_id);
 
         return `
           <tr>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;">${
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${
               idx + 1
             }</td>
-            <td style="font-weight:700;color:var(--p-ink);">${escapeHtml(
+            <td data-emphasis="true" style="color:var(--p-ink);">${escapeHtml(
               getClassSectionLabel(row.class_id, row.section_id)
             )}</td>
             <td>${escapeHtml(getSubjectName(row.subject_id))}</td>
             <td>
-              <div style="font-weight:600;">${escapeHtml(recheckName)}</div>
+              <div data-emphasis="true">${escapeHtml(recheckName)}</div>
               ${
                 recheckPhone
                   ? `<div style="font-size:7.5pt;color:var(--p-ink-3);font-variant-numeric:tabular-nums;">${escapeHtml(
@@ -830,21 +831,15 @@ export function RecheckPapersSection({
                   : ""
               }
             </td>
-            <td style="font-size:8.5pt;color:var(--p-ink-2);">${escapeHtml(
-              mainName
-            )}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${
               row.total_copies
             }</td>
-            <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
+            <td style="text-align:center;font-size:8.5pt;white-space:nowrap;font-variant-numeric:tabular-nums;">${escapeHtml(
               formatDateDisplay(row.date_recheck_given)
             )}</td>
-            <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
+            <td style="text-align:center;font-size:8.5pt;white-space:nowrap;font-variant-numeric:tabular-nums;">${escapeHtml(
               formatDateDisplay(row.date_recheck_returned)
             )}</td>
-            <td style="text-align:center;font-size:8.5pt;font-weight:600;">${
-              state === "returned" ? "Returned" : "Pending"
-            }</td>
           </tr>
         `;
       })
@@ -857,9 +852,15 @@ export function RecheckPapersSection({
       { title: "Exam Controller" },
       { title: "Principal", name: schoolInfo?.principal_name || undefined },
     ]);
+    const footerDate = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Dhaka",
+    });
     const footerHtml = renderDocFooter({
       docNo: `RECHECK-${selectedExam.substring(0, 8).toUpperCase()}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
 
@@ -868,37 +869,32 @@ export function RecheckPapersSection({
       ${titleHtml}
       <div class="pd-meta-row">
         <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-        <div><strong>TOTAL SUBJECTS:</strong> ${rowsToPrint.length}</div>
-        <div><strong>RECHECK TEACHERS:</strong> ${uniqueTeachers}</div>
-        <div><strong>TOTAL COPIES:</strong> ${totalCopies}</div>
+        <div><strong>STATUS FILTER:</strong> ${statusFilterLabel}</div>
+        <div><strong>DATE:</strong> ${footerDate}</div>
       </div>
-      <table class="pd-table" style="margin-bottom:16px;width:100%;table-layout:fixed;">
+      <table class="pd-table" style="margin-bottom:8px;width:100%;table-layout:fixed;">
         <thead>
           <tr>
-            <th style="width:5%;text-align:center;">Sl.</th>
-            <th style="width:14%;">Class &amp; Sec</th>
-            <th style="width:15%;">Subject</th>
-            <th style="width:18%;">Recheck Teacher</th>
-            <th style="width:14%;">Main Examiner</th>
-            <th style="width:7%;text-align:center;">Copies</th>
-            <th style="width:10%;text-align:center;">Date Given</th>
-            <th style="width:10%;text-align:center;">Date Returned</th>
-            <th style="width:7%;text-align:center;">Status</th>
+            <th style="width:6%;text-align:center;">Sl.</th>
+            <th style="width:16%;">Class &amp; Sec</th>
+            <th style="width:19%;">Subject</th>
+            <th style="width:23%;">Recheck Teacher</th>
+            <th style="width:10%;text-align:center;">Copies</th>
+            <th style="width:13%;text-align:center;">Date Given</th>
+            <th style="width:13%;text-align:center;">Date Returned</th>
           </tr>
         </thead>
         <tbody>
           ${rowsHtml}
           <tr class="pd-total-row">
-            <td colspan="5" style="text-align:right;padding-right:10px;font-weight:700;">TOTAL (${
-              rowsToPrint.length
-            } SUBJECTS)</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${totalCopies}</td>
-            <td colspan="3"></td>
+            <td colspan="4" data-emphasis="true" style="text-align:right;padding-right:10px;">TOTAL COPIES</td>
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${totalCopies}</td>
+            <td colspan="2"></td>
           </tr>
         </tbody>
       </table>
-      <div style="margin-top:28px;page-break-inside:avoid;">${sigHtml}</div>
-      <div style="margin-top:14px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     printHtml(
@@ -940,11 +936,11 @@ export function RecheckPapersSection({
 
         return `
           <tr>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;vertical-align:top;">${
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${
               idx + 1
             }</td>
             <td style="vertical-align:top;">
-              <div style="font-weight:700;">${escapeHtml(
+              <div data-emphasis="true">${escapeHtml(
                 teacher.teacherName
               )}</div>
               ${
@@ -956,19 +952,13 @@ export function RecheckPapersSection({
               }
             </td>
             <td style="font-size:8pt;line-height:1.45;">${subjectListHtml}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:top;">${
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${
               teacher.totalSubjects
             }</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:top;">${
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${
               teacher.totalCopies
             }</td>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${
-              teacher.pendingSubjects
-            }</td>
-            <td style="text-align:center;font-variant-numeric:tabular-nums;vertical-align:top;">${
-              teacher.returnedSubjects
-            }</td>
-            <td style="vertical-align:bottom;border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
+            <td style="vertical-align:bottom;"></td>
           </tr>
         `;
       })
@@ -981,9 +971,15 @@ export function RecheckPapersSection({
       { title: "Exam Controller" },
       { title: "Principal", name: schoolInfo?.principal_name || undefined },
     ]);
+    const footerDate = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Dhaka",
+    });
     const footerHtml = renderDocFooter({
       docNo: `RECHECK-SUM-${selectedExam.substring(0, 8).toUpperCase()}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
 
@@ -992,37 +988,32 @@ export function RecheckPapersSection({
       ${titleHtml}
       <div class="pd-meta-row">
         <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-        <div><strong>RECHECK TEACHERS:</strong> ${allTeacherSummaries.length}</div>
-        <div><strong>TOTAL SUBJECTS:</strong> ${stats.totalSubjects}</div>
         <div><strong>TOTAL COPIES:</strong> ${stats.totalCopies}</div>
+        <div><strong>DATE:</strong> ${footerDate}</div>
       </div>
-      <table class="pd-table" style="margin-bottom:16px;width:100%;table-layout:fixed;">
+      <table class="pd-table" style="margin-bottom:8px;width:100%;table-layout:fixed;">
         <thead>
           <tr>
             <th style="width:5%;text-align:center;">Sl.</th>
-            <th style="width:19%;">Recheck Teacher</th>
-            <th style="width:34%;">Assigned Classes &amp; Subjects</th>
-            <th style="width:8%;text-align:center;">Subjects</th>
-            <th style="width:8%;text-align:center;">Copies</th>
-            <th style="width:8%;text-align:center;">Pending</th>
-            <th style="width:8%;text-align:center;">Returned</th>
-            <th style="width:10%;text-align:center;">Signature</th>
+            <th style="width:21%;">Recheck Teacher</th>
+            <th style="width:37%;">Assigned Classes &amp; Subjects</th>
+            <th style="width:10%;text-align:center;">Subjects</th>
+            <th style="width:9%;text-align:center;">Copies</th>
+            <th style="width:18%;text-align:center;">Signature</th>
           </tr>
         </thead>
         <tbody>
           ${rowsHtml}
           <tr class="pd-total-row">
-            <td colspan="3" style="text-align:right;padding-right:10px;font-weight:700;">GRAND TOTAL</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${stats.totalSubjects}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${stats.totalCopies}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${stats.pendingSubjects}</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${stats.returnedSubjects}</td>
+            <td colspan="3" data-emphasis="true" style="text-align:right;padding-right:10px;">GRAND TOTAL</td>
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${stats.totalSubjects}</td>
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${stats.totalCopies}</td>
             <td></td>
           </tr>
         </tbody>
       </table>
-      <div style="margin-top:28px;page-break-inside:avoid;">${sigHtml}</div>
-      <div style="margin-top:14px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     printHtml(
@@ -1045,15 +1036,15 @@ export function RecheckPapersSection({
       .map(
         (item, idx) => `
         <tr>
-          <td style="text-align:center;font-variant-numeric:tabular-nums;font-weight:700;">${
+          <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${
             idx + 1
           }</td>
-          <td style="font-weight:600;">${escapeHtml(item.classLabel)}</td>
+          <td data-emphasis="true">${escapeHtml(item.classLabel)}</td>
           <td>${escapeHtml(item.subjectName)}</td>
           <td style="font-size:8.5pt;color:var(--p-ink-2);">${escapeHtml(
             item.mainTeacherName
           )}</td>
-          <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${
+          <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${
             item.copies
           }</td>
           <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
@@ -1062,7 +1053,7 @@ export function RecheckPapersSection({
           <td style="text-align:center;font-size:8.5pt;font-variant-numeric:tabular-nums;">${escapeHtml(
             formatDateDisplay(item.dateReturned)
           )}</td>
-          <td style="text-align:center;font-size:8.5pt;font-weight:600;">${
+          <td data-emphasis="true" style="text-align:center;font-size:8.5pt;">${
             item.state === "returned" ? "Returned" : "Pending"
           }</td>
         </tr>
@@ -1083,9 +1074,15 @@ export function RecheckPapersSection({
         .replace(/[^A-Z0-9]+/g, "-")
         .replace(/^-|-$/g, "")
         .slice(0, 14) || "TEACHER";
+    const footerDate = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Dhaka",
+    });
     const footerHtml = renderDocFooter({
       docNo: `RECHECK-SLIP-${safeTeacherCode}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
 
@@ -1097,29 +1094,28 @@ export function RecheckPapersSection({
           teacher.teacherName
         )}</div>
         <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-        <div><strong>TOTAL SUBJECTS:</strong> ${teacher.totalSubjects}</div>
-        <div><strong>TOTAL COPIES:</strong> ${teacher.totalCopies}</div>
+        <div><strong>DATE:</strong> ${footerDate}</div>
       </div>
-      <table class="pd-table" style="margin-bottom:16px;width:100%;table-layout:fixed;">
+      <table class="pd-table" style="margin-bottom:8px;width:100%;table-layout:fixed;">
         <thead>
           <tr>
-            <th style="width:6%;text-align:center;">Sl.</th>
-            <th style="width:16%;">Class &amp; Sec</th>
+            <th style="width:5%;text-align:center;">Sl.</th>
+            <th style="width:14%;">Class &amp; Sec</th>
             <th style="width:18%;">Subject</th>
-            <th style="width:17%;">Main Examiner</th>
+            <th style="width:18%;">Main Examiner</th>
             <th style="width:9%;text-align:center;">Copies</th>
             <th style="width:12%;text-align:center;">Date Given</th>
             <th style="width:12%;text-align:center;">Date Returned</th>
-            <th style="width:10%;text-align:center;">Status</th>
+            <th style="width:12%;text-align:center;">Status</th>
           </tr>
         </thead>
         <tbody>
           ${rowsHtml}
           <tr class="pd-total-row">
-            <td colspan="4" style="text-align:right;padding-right:10px;font-weight:700;">TOTAL (${
+            <td colspan="4" data-emphasis="true" style="text-align:right;padding-right:10px;">TOTAL (${
               teacher.totalSubjects
             } SUBJECTS)</td>
-            <td style="text-align:center;font-weight:700;font-variant-numeric:tabular-nums;">${
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${
               teacher.totalCopies
             }</td>
             <td colspan="3" style="text-align:center;font-size:8.5pt;">Pending: ${
@@ -1128,8 +1124,8 @@ export function RecheckPapersSection({
           </tr>
         </tbody>
       </table>
-      <div style="margin-top:28px;page-break-inside:avoid;">${sigHtml}</div>
-      <div style="margin-top:14px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     printHtml(

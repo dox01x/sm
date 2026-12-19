@@ -85,9 +85,9 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                 </div>
             )}
             {Number(data.discount) > 0 && (
-                <div className="pd-summary-row text-[var(--p-accent)] font-medium">
+                <div className="pd-summary-row text-[#157A4A]" data-emphasis="true">
                     <span>Discount</span>
-                    <span className="pd-num tabular-nums font-bold">-{formatTaka(data.discount)}</span>
+                    <span className="pd-num tabular-nums">-{formatTaka(data.discount)}</span>
                 </div>
             )}
             {hasAdjustmentOrBalance && (
@@ -312,24 +312,30 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                     </div>
 
                     {/* Student & Academic Metadata Strip */}
-                    <div className="pd-info-grid pd-info-grid-3 pd-minimal-strip mb-3">
+                    <div
+                        className="pd-info-grid pd-minimal-strip mb-3"
+                        style={{
+                            gridTemplateColumns: data.student.student_id
+                                ? '1.6fr 0.45fr 0.88fr 0.86fr 0.92fr 0.56fr'
+                                : '1.7fr 0.55fr 0.86fr 0.98fr 0.65fr',
+                        }}
+                    >
                         <div className="pd-info-item">
                             <span className="pd-info-label">Student Name</span>
-                            <span className="pd-info-value">{data.student.name}</span>
-                        </div>
-                        <div className="pd-info-item">
-                            <span className="pd-info-label">Class &amp; Section</span>
-                            <span className="pd-info-value">
-                                {data.student.class_name}
-                                {data.student.section ? ` (${data.student.section})` : ''}
-                            </span>
+                            <span className="pd-info-value" data-emphasis="true">{data.student.name}</span>
                         </div>
                         <div className="pd-info-item">
                             <span className="pd-info-label">Roll</span>
-                            <span className="pd-info-value pd-num tabular-nums">
+                            <span className="pd-info-value pd-num tabular-nums" data-emphasis="true">
                                 {data.student.roll || data.student.student_id || 'N/A'}
                             </span>
                         </div>
+                        {data.student.student_id && (
+                            <div className="pd-info-item">
+                                <span className="pd-info-label">Student ID</span>
+                                <span className="pd-info-value pd-mono">{data.student.student_id}</span>
+                            </div>
+                        )}
                         <div className="pd-info-item">
                             <span className="pd-info-label">Academic Year</span>
                             <span className="pd-info-value pd-num tabular-nums">{data.year || new Date().getFullYear()}</span>
@@ -368,10 +374,10 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                                         <tr key={idx}>
                                             <td className="pd-text-center pd-num tabular-nums font-normal text-[var(--p-ink-3)]">{idx + 1}</td>
                                             <td>
-                                                <div className="font-semibold text-[var(--p-ink)]">{title}</div>
+                                                <div data-emphasis="true" className="text-[var(--p-ink)]">{title}</div>
                                                 {subtitle && <div className="text-[10px] font-normal text-[var(--p-ink-3)] mt-0.5">{subtitle}</div>}
                                             </td>
-                                            <td className="pd-text-right pd-num tabular-nums font-semibold text-[var(--p-ink)] whitespace-nowrap">
+                                            <td data-emphasis="true" className="pd-text-right pd-num tabular-nums text-[var(--p-ink)] whitespace-nowrap">
                                                 {formatCurrency(item.amount, false)}
                                             </td>
                                         </tr>
@@ -386,13 +392,13 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                             <div className="flex-1 flex flex-col justify-between gap-1.5">
                                 <div className="pd-words-box mb-0">
                                     <div className="pd-words-label">Amount in Words</div>
-                                    <div className="pd-words-text text-[10px]">{amountInWords(amountPaid)}</div>
+                                    <div className="pd-words-text text-[10px]" data-emphasis="true">{amountInWords(amountPaid)}</div>
+                                    {data.note && (
+                                        <div className="text-[9.5px] text-[var(--p-ink-2)] mt-1 pt-1 border-t border-dashed border-[var(--p-hair)]">
+                                            <span>Remarks:</span> {data.note}
+                                        </div>
+                                    )}
                                 </div>
-                                {data.note && (
-                                    <div className="text-[10px] text-[var(--p-ink-2)] pl-2 border-l-2 border-[var(--p-border)]">
-                                        <strong className="text-[var(--p-ink)]">Remarks:</strong> {data.note}
-                                    </div>
-                                )}
                             </div>
                             {renderSummaryBox(true)}
                         </div>
@@ -402,14 +408,13 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
 
                             <div className="pd-words-box mb-3">
                                 <div className="pd-words-label">Amount in Words</div>
-                                <div className="pd-words-text">{amountInWords(amountPaid)}</div>
+                                <div className="pd-words-text" data-emphasis="true">{amountInWords(amountPaid)}</div>
+                                {data.note && (
+                                    <div className="text-[10.5px] text-[var(--p-ink-2)] mt-1.5 pt-1.5 border-t border-dashed border-[var(--p-hair)]">
+                                        <span>Remarks:</span> {data.note}
+                                    </div>
+                                )}
                             </div>
-
-                            {data.note && (
-                                <div className="text-[11px] text-[var(--p-ink-2)] mb-3 pl-2.5 border-l-2 border-[var(--p-border)]">
-                                    <strong className="text-[var(--p-ink)]">Remarks:</strong> {data.note}
-                                </div>
-                            )}
                         </>
                     )}
 

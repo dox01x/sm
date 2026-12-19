@@ -12,6 +12,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { RoleProvider } from "@/lib/hooks/use-user-role";
 import { MotionProvider, PageTransition } from "@/components/motion";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
 import { isDevAuthDisabled } from "@/lib/api-auth";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
@@ -32,18 +33,11 @@ const DEFAULT_SCHOOL_INFO: ShellSchoolInfo = {
 
 const loadSchoolBranding = cache(async (): Promise<ShellSchoolInfo> => {
   try {
-    const supabase = await createServerSupabaseClient();
-    const { data } = await supabase
-      .from("school_info")
-      .select("name, logo_url, current_academic_year")
-      .limit(1)
-      .maybeSingle();
-
-    if (!data) return DEFAULT_SCHOOL_INFO;
+    const branding = await getPublicSchoolBranding();
     return {
-      name: data.name || DEFAULT_SCHOOL_INFO.name,
-      logo_url: data.logo_url || null,
-      current_academic_year: data.current_academic_year || null,
+      name: branding.name || DEFAULT_SCHOOL_INFO.name,
+      logo_url: branding.logo_url || null,
+      current_academic_year: branding.current_academic_year || null,
     };
   } catch {
     return DEFAULT_SCHOOL_INFO;
@@ -77,8 +71,17 @@ export default async function DashboardLayout({
 
   if (!authDisabled && hasSupabaseConfig) {
     try {
-      // Uses request-scoped React.cache() context shared with nested Server layouts & pages.
-      const userCtx = await getAuthenticatedUserContext();
+      // Start non-user-specific shell lookups in parallel with request-scoped auth context
+      // (RLS still governs notices; unauthenticated users still redirect before render).
+      const supabase = await createServerSupabaseClient();
+      const [userCtx, noticesRes, branding] = await Promise.all([
+        getAuthenticatedUserContext(),
+        supabase
+          .from("notices")
+          .select("id", { count: "exact", head: true })
+          .eq("is_published", true),
+        loadSchoolBranding(),
+      ]);
 
       if (!userCtx.user && !userCtx.isAuthBypassed) {
         redirect("/login");
@@ -92,16 +95,7 @@ export default async function DashboardLayout({
       }
       fullName = userCtx.profile?.full_name || null;
       assignments = userCtx.teacherAssignments;
-
-      const supabase = await createServerSupabaseClient();
-      const [noticesRes, branding] = await Promise.all([
-        supabase
-          .from("notices")
-          .select("id, title, content")
-          .eq("is_published", true),
-        loadSchoolBranding(),
-      ]);
-      noticeCount = (noticesRes.data || []).length;
+      noticeCount = noticesRes.count ?? 0;
       schoolInfo = branding;
     } catch (error: unknown) {
       // Re-throw Next.js control-flow exceptions so the framework handles them.

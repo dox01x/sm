@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { INSTITUTION_DEFAULTS, ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
 import { filterDisplayClasses } from "@/lib/class-normalization";
 import {
@@ -59,10 +60,28 @@ function resolveRangePreset(
 export default async function DashboardPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const [searchParams, userCtx, supabase] = await Promise.all([
+  const supabase = await createServerSupabaseClient();
+  const classesPromise = (async (): Promise<ClassOptionRow[]> => {
+    const res = await supabase
+      .from("classes")
+      .select("id, name, numeric_value")
+      .order("numeric_value");
+    if (res.error) {
+      console.error("[DashboardPage] classes fetch error:", res.error);
+    }
+    return (res.data || []) as ClassOptionRow[];
+  })();
+  const sharedNoticesPromise = supabase
+    .from("notices")
+    .select("id, title, priority, created_at")
+    .eq("is_published", true)
+    .order("created_at", { ascending: false })
+    .limit(8);
+  const schoolBrandingPromise = getPublicSchoolBranding();
+
+  const [searchParams, userCtx] = await Promise.all([
     props.searchParams,
     getAuthenticatedUserContext(),
-    createServerSupabaseClient(),
   ]);
 
   if (!userCtx.user && !userCtx.isAuthBypassed) {
@@ -93,19 +112,8 @@ export default async function DashboardPage(props: {
     ? fetchStudentRoster(supabase, { range }, roleContext)
     : sharedStudentRosterPromise;
 
-  const classesPromise = (async (): Promise<ClassOptionRow[]> => {
-    const res = await supabase
-      .from("classes")
-      .select("id, name, numeric_value")
-      .order("numeric_value");
-    if (res.error) {
-      console.error("[DashboardPage] classes fetch error:", res.error);
-    }
-    return (res.data || []) as ClassOptionRow[];
-  })();
-
   const [
-    schoolInfoRes,
+    schoolBranding,
     rawClasses,
     unfilteredRoster,
     studentMetrics,
@@ -116,13 +124,7 @@ export default async function DashboardPage(props: {
     operationsMetrics,
     activityFeed,
   ] = await Promise.all([
-    supabase
-      .from("school_info")
-      .select(
-        "name, address, phone, email, logo_url, current_academic_year, established_year"
-      )
-      .limit(1)
-      .maybeSingle(),
+    schoolBrandingPromise,
     classesPromise,
     unfilteredRosterPromise,
     getStudentMetrics(
@@ -150,13 +152,19 @@ export default async function DashboardPage(props: {
       sharedStudentRosterPromise
     ),
     getAcademicMetrics(supabase, bounds, roleContext),
-    getOperationsMetrics(supabase, roleContext),
-    getActivityFeed(supabase, roleContext, 8),
+    getOperationsMetrics(supabase, roleContext, sharedNoticesPromise),
+    getActivityFeed(supabase, roleContext, 8, sharedNoticesPromise),
   ]);
 
-  if (schoolInfoRes.error) {
-    console.error("[DashboardPage] school_info fetch error:", schoolInfoRes.error);
-  }
+  const schoolSummary = {
+    name: schoolBranding.name || INSTITUTION_DEFAULTS.name,
+    address: schoolBranding.address || "",
+    phone: schoolBranding.phone || "",
+    email: schoolBranding.email || "",
+    logo_url: schoolBranding.logo_url || "",
+    current_academic_year: schoolBranding.current_academic_year || "",
+    established_year: schoolBranding.established_year || "",
+  };
 
   const classCountMap = new Map<string, number>();
   for (const stu of unfilteredRoster) {
@@ -181,7 +189,7 @@ export default async function DashboardPage(props: {
       role: roleContext.role,
       assignedClasses: roleContext.assignedClasses || [],
     },
-    school: schoolInfoRes.data,
+    school: schoolSummary,
     classes: displayClasses.map((c) => ({
       id: c.id,
       name: c.name,
@@ -209,7 +217,7 @@ export default async function DashboardPage(props: {
       </Suspense>
       {isNavItemVisible(userCtx.role, "/promotion") && (
         <PromotionBanner
-          academicYear={schoolInfoRes.data?.current_academic_year}
+          academicYear={schoolSummary.current_academic_year ?? undefined}
         />
       )}
       <Suspense

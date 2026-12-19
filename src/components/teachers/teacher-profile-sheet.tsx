@@ -835,14 +835,14 @@ export function TeacherProfileSheet({
             .map((perf) => {
                 return `
                     <tr>
-                        <td style="text-align: left; font-weight: 600;">${escapeHtml(perf.subjectName)}</td>
+                        <td data-emphasis="true" style="text-align: left;">${escapeHtml(perf.subjectName)}</td>
                         <td class="pd-text-center">${escapeHtml(perf.className)} / ${escapeHtml(perf.sectionName)}</td>
-                        <td class="pd-num"><strong>${perf.totalStudents}</strong></td>
-                        <td class="pd-num" style="font-weight: 700;">${perf.passedCount}</td>
-                        <td class="pd-num" style="font-weight: 700;">${perf.failedCount}</td>
-                        <td class="pd-num" style="font-weight: 700;">${perf.passPercentage}%</td>
+                        <td class="pd-num" data-emphasis="true">${perf.totalStudents}</td>
+                        <td class="pd-num" data-emphasis="true" style="color: #157A4A;">${perf.passedCount}</td>
+                        <td class="pd-num" data-emphasis="true" style="${perf.failedCount > 0 ? "color: #B91C1C;" : ""}">${perf.failedCount}</td>
+                        <td class="pd-num" data-emphasis="true">${perf.passPercentage}%</td>
                         <td class="pd-num">${perf.averageMarks}</td>
-                        <td class="pd-num"><strong>${perf.highestMarks}</strong></td>
+                        <td class="pd-num" data-emphasis="true">${perf.highestMarks}</td>
                     </tr>
                 `;
             })
@@ -864,16 +864,16 @@ export function TeacherProfileSheet({
             <table class="pd-table" style="margin-bottom: 5mm; text-align: center;">
                 <tbody>
                     <tr style="background: var(--p-fill);">
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Total Students</td>
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Overall Pass Rate</td>
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Overall Avg Score</td>
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Subjects Taught</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Total Students</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Overall Pass Rate</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Overall Avg Score</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Subjects Taught</td>
                     </tr>
                     <tr>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${perfSummary.totalStudents}</td>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${perfSummary.overallPassRate}%</td>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${perfSummary.avgScore}</td>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-accent);">${subjectPerformance.length}</td>
+                        <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${perfSummary.totalStudents}</td>
+                        <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${perfSummary.overallPassRate}%</td>
+                        <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${perfSummary.avgScore}</td>
+                        <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${subjectPerformance.length}</td>
                     </tr>
                 </tbody>
             </table>

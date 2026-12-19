@@ -1277,19 +1277,21 @@ html, body {
 /* ==========================================================================
    Admission Form (Section 3.10)
    ========================================================================== */
+/* Admission Form section banner — dignified hairline rule strip */
 .pd-form-section-banner {
   background-color: var(--p-fill) !important;
   color: var(--p-ink) !important;
-  padding: 1.5mm 3mm;
+  padding: 1mm 2.5mm;
   font-family: var(--p-font-sans);
-  font-size: 9pt;
+  font-size: 8.2pt;
   font-weight: 660;
   font-variation-settings: "GRAD" 0;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-left: 2.5pt solid var(--p-accent);
-  margin-top: 2mm;
-  margin-bottom: 2mm;
+  letter-spacing: 0.05em;
+  border-top: 0.75pt solid var(--p-rule);
+  border-bottom: 0.5pt solid var(--p-hair);
+  margin-top: 1.8mm;
+  margin-bottom: 1.4mm;
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
 }
@@ -1297,8 +1299,8 @@ html, body {
 .pd-form-row {
   display: flex;
   align-items: flex-end;
-  gap: 4mm;
-  margin-bottom: 2mm;
+  gap: 3.5mm;
+  margin-bottom: 1.4mm;
   font-family: var(--p-font-sans);
 }
 
@@ -1309,23 +1311,41 @@ html, body {
 }
 
 .pd-form-field-label {
-  font-size: 8pt;
+  font-size: 7.5pt;
   font-weight: 450;
   color: var(--p-ink-2);
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  margin-bottom: 0.8mm;
+  margin-bottom: 0.5mm;
 }
 
 .pd-form-field-line {
-  min-height: 6.5mm;
-  border-bottom: 0.35pt solid var(--p-hair);
-  font-size: 9.5pt;
+  min-height: 6.4mm;
+  border-bottom: 0.4pt solid var(--p-hair);
+  font-size: 9.2pt;
   font-weight: 450;
   color: var(--p-ink);
   padding: 0 1mm 0.5mm 1mm;
   display: flex;
   align-items: flex-end;
+}
+
+.pd-form-check-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3.5mm;
+  width: 100%;
+  padding-bottom: 0.4mm;
+}
+
+.pd-form-check-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.3mm;
+  white-space: nowrap;
+  font-size: 8.8pt;
+  color: var(--p-ink);
 }
 
 .pd-checkbox-square {
@@ -1413,6 +1433,10 @@ th [data-regular="true"], th [data-regular="true"] *,
 
 /* Semantic weight restoration for totals, amounts, badges, signatures, and emphasized metadata */
 .pd-total-row td, .pd-total-row td *,
+.pd-summary-row.pd-net-payable, .pd-summary-row.pd-net-payable *,
+.pd-summary-row.pd-amount-paid, .pd-summary-row.pd-amount-paid *,
+.pd-summary-row.pd-remaining-due, .pd-summary-row.pd-remaining-due *,
+.pd-status-stamp, .pd-status-stamp *,
 .pd-summary-value, .pd-summary-value *,
 .pd-stat-num, .pd-stat-num *,
 .pd-amount, .pd-amount *,
@@ -2546,7 +2570,7 @@ export const PRINT_MINIMAL_CSS = `
 .pd-minimal-surface .pd-table {
   background: transparent !important;
   border: 0.85pt solid var(--p-table-border);
-  border-top: 1.25pt solid var(--p-accent);
+  border-top: 1.25pt solid var(--p-rule);
 }
 
 .pd-page--minimal .pd-table th,
@@ -2565,7 +2589,7 @@ export const PRINT_MINIMAL_CSS = `
 .pd-minimal-shell .pd-table thead tr:first-child th,
 .pd-minimal-shell .pd-table-dense thead tr:first-child th,
 .pd-minimal-surface .pd-table thead tr:first-child th {
-  border-top: 1.25pt solid var(--p-accent) !important;
+  border-top: 1.25pt solid var(--p-rule) !important;
 }
 
 .pd-page--minimal .pd-table td,
@@ -2597,14 +2621,15 @@ export const PRINT_MINIMAL_CSS = `
 .pd-page--minimal .pd-words-box,
 .pd-minimal-shell .pd-words-box,
 .pd-minimal-surface .pd-words-box {
-  border-left: 1.5pt solid var(--p-accent);
+  border-left: 1.5pt solid var(--p-rule);
   background: transparent;
 }
 
 .pd-page--minimal .pd-form-section-banner,
 .pd-minimal-shell .pd-form-section-banner {
-  background-color: transparent !important;
-  border-left: 2pt solid var(--p-accent);
+  background-color: rgba(248, 250, 252, 0.9) !important;
+  border-left: none;
+  border-top: 0.75pt solid var(--p-rule);
   border-bottom: 0.5pt solid var(--p-hair);
   padding: 1.2mm 2.5mm;
 }
@@ -2665,7 +2690,7 @@ export const PRINT_MINIMAL_CSS = `
   overflow: hidden;
   background: #ffffff !important;
   border: 0.6pt solid #CBD5E1;
-  border-top: 1.6pt solid var(--p-accent);
+  border-top: 1.6pt solid var(--p-rule);
   position: relative;
 }
 
@@ -3232,9 +3257,16 @@ export function renderDocTitle(title: string, subtitle?: string, _options: DocTi
 export function renderSignatureBlocks(blocks: SignatureBlockDef[], options: SignatureBlocksOptions = {}): string {
   if (!blocks || blocks.length === 0) return "";
 
-  const justifyStyle = options.justify
-    ? `justify-content: ${options.justify};`
-    : (blocks.length === 1 ? `justify-content: flex-end;` : "");
+  const justifyStyle =
+    blocks.length === 1 && options.justify === "flex-end"
+      ? `display: flex; justify-content: flex-end;`
+      : blocks.length === 1 && options.justify === "center"
+        ? `display: flex; justify-content: center;`
+        : options.justify
+          ? `justify-content: ${options.justify};`
+          : blocks.length === 1
+            ? `display: flex; justify-content: flex-end;`
+            : "";
 
   const useGoldSeal = Boolean(options.goldSeal || options.ornate);
 

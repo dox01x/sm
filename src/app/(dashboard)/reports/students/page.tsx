@@ -323,12 +323,12 @@ export default function StudentDemographicsReportPage() {
       .map(
         (cls, idx) => `
       <tr>
-        <td class="pd-text-center pd-mono" style="width: 12mm; font-weight: 400; color: var(--p-ink-3);">${idx + 1}</td>
-        <td style="font-weight: 600; color: var(--p-ink);">${escapeHtml(cls.name)}</td>
+        <td class="pd-text-center pd-mono" style="width: 12mm; color: var(--p-ink-3);">${idx + 1}</td>
+        <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(cls.name)}</td>
         <td>${escapeHtml(cls.sectionNames || "—")}</td>
         <td class="pd-text-center pd-num pd-mono">${cls.male}</td>
         <td class="pd-text-center pd-num pd-mono">${cls.female}</td>
-        <td class="pd-text-center pd-num pd-mono" style="font-weight: 600;">${cls.total}</td>
+        <td class="pd-text-center pd-num pd-mono" data-emphasis="true">${cls.total}</td>
       </tr>
     `
       )

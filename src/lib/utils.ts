@@ -213,6 +213,69 @@ export function printHtml(
   printHtmlDirectly(html);
 }
 
+export type PrintTableDensity = "comfortable" | "compact" | "dense";
+
+/**
+ * Reads the active UI table density preference (`comfortable` / `compact` / `dense`)
+ * from the root HTML attribute or localStorage so print materials match the user's choice.
+ */
+export function getActiveTableDensity(): PrintTableDensity {
+  if (typeof window === "undefined") return "comfortable";
+  const attr = document.documentElement?.dataset?.density;
+  if (attr === "comfortable" || attr === "compact" || attr === "dense") {
+    return attr;
+  }
+  try {
+    const saved = window.localStorage.getItem("ui-density");
+    if (saved === "comfortable" || saved === "compact" || saved === "dense") {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return "comfortable";
+}
+
+/**
+ * Returns print stylesheet overrides corresponding to the active table density.
+ * Leaves certificates, door notice cards, and default ("comfortable") layouts unchanged.
+ */
+export function getPrintTableDensityCss(density: PrintTableDensity): string {
+  if (density === "compact") {
+    return `
+html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) th {
+  padding: 1.1mm 1.8mm !important;
+  font-size: 8pt !important;
+  line-height: 1.25 !important;
+}
+html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) td {
+  padding: 0.95mm 1.8mm !important;
+  font-size: 8.5pt !important;
+  line-height: 1.28 !important;
+}
+`;
+  }
+  if (density === "dense") {
+    return `
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) th {
+  padding: 0.75mm 1.5mm !important;
+  font-size: 7.4pt !important;
+  line-height: 1.2 !important;
+}
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) td {
+  padding: 0.55mm 1.5mm !important;
+  font-size: 7.8pt !important;
+  line-height: 1.2 !important;
+}
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) .pd-meta-row {
+  margin-bottom: 2mm !important;
+  font-size: 8.5pt !important;
+}
+`;
+  }
+  return "";
+}
+
 /**
  * Print HTML content directly using a hidden iframe.
  * Reserved for PrintPreviewModal's explicit "Print" action.
@@ -239,6 +302,7 @@ export function printHtmlDirectly(html: string) {
     iframeDoc.close();
 
     try {
+      const activeDensity = getActiveTableDensity();
       if (iframeDoc.documentElement) {
         const existingClasses = new Set(
           iframeDoc.documentElement.className
@@ -254,6 +318,7 @@ export function printHtmlDirectly(html: string) {
         iframeDoc.documentElement.className = Array.from(existingClasses).join(" ");
         iframeDoc.documentElement.classList.remove("dark");
         iframeDoc.documentElement.style.colorScheme = "light";
+        iframeDoc.documentElement.dataset.density = activeDensity;
       }
 
       if (iframeDoc.head && !iframeDoc.head.querySelector("base") && window.location?.origin) {
@@ -397,6 +462,10 @@ th [data-regular="true"], th [data-regular="true"] *,
   font-variation-settings: "GRAD" 0 !important;
 }
 .pd-total-row td, .pd-total-row td *,
+.pd-summary-row.pd-net-payable, .pd-summary-row.pd-net-payable *,
+.pd-summary-row.pd-amount-paid, .pd-summary-row.pd-amount-paid *,
+.pd-summary-row.pd-remaining-due, .pd-summary-row.pd-remaining-due *,
+.pd-status-stamp, .pd-status-stamp *,
 .pd-summary-value, .pd-summary-value *,
 .pd-stat-num, .pd-stat-num *,
 .pd-amount, .pd-amount *,
@@ -468,6 +537,7 @@ th [data-regular="true"], th [data-regular="true"] *,
   font-style: italic !important;
   font-variation-settings: normal !important;
 }
+${getPrintTableDensityCss(activeDensity)}
         `;
         iframeDoc.head.appendChild(styleEl);
       }

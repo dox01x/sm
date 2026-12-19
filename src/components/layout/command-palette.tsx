@@ -395,42 +395,48 @@ export function CommandPalette() {
         </DialogContent>
       </Dialog>
 
-      <StudentProfileSheet
-        open={studentOpen}
-        onOpenChange={(o) => {
-          setStudentOpen(o);
-          if (!o) setStudentId(null);
-        }}
-        studentId={studentId}
-        onRequestEdit={(student) => {
-          setStudentOpen(false);
-          router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
-        }}
-        onRequestTransfer={(student) => {
-          setStudentOpen(false);
-          router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
-        }}
-        onRequestDelete={(student) => {
-          setStudentOpen(false);
-          router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
-        }}
-      />
-      <TeacherProfileSheet
-        open={teacherOpen}
-        onOpenChange={(o) => {
-          setTeacherOpen(o);
-          if (!o) setTeacherId(null);
-        }}
-        teacherId={teacherId}
-      />
-      <StaffProfileSheet
-        open={staffOpen}
-        onOpenChange={(o) => {
-          setStaffOpen(o);
-          if (!o) setStaffId(null);
-        }}
-        staffId={staffId}
-      />
+      {studentOpen && (
+        <StudentProfileSheet
+          open={studentOpen}
+          onOpenChange={(o) => {
+            setStudentOpen(o);
+            if (!o) setStudentId(null);
+          }}
+          studentId={studentId}
+          onRequestEdit={(student) => {
+            setStudentOpen(false);
+            router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
+          }}
+          onRequestTransfer={(student) => {
+            setStudentOpen(false);
+            router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
+          }}
+          onRequestDelete={(student) => {
+            setStudentOpen(false);
+            router.push(`/students?studentId=${encodeURIComponent(student.id)}`);
+          }}
+        />
+      )}
+      {teacherOpen && (
+        <TeacherProfileSheet
+          open={teacherOpen}
+          onOpenChange={(o) => {
+            setTeacherOpen(o);
+            if (!o) setTeacherId(null);
+          }}
+          teacherId={teacherId}
+        />
+      )}
+      {staffOpen && (
+        <StaffProfileSheet
+          open={staffOpen}
+          onOpenChange={(o) => {
+            setStaffOpen(o);
+            if (!o) setStaffId(null);
+          }}
+          staffId={staffId}
+        />
+      )}
     </>
   );
 }

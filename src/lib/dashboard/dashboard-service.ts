@@ -880,6 +880,40 @@ export async function getFinanceMetrics(
         return query.order("id", { ascending: true }).range(from, to);
       });
 
+  const periodCoversToday =
+    bounds.current.startIso <= todayIsoStart && bounds.current.endIso >= todayIsoEnd;
+
+  const periodTuitionPromise = fetchAllPages<TuitionPeriodRow>((from, to) =>
+    supabase
+      .from("tuition_payments")
+      .select("id, receipt_number, student_id, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason")
+      .gte("payment_date", bounds.current.startIso)
+      .lte("payment_date", bounds.current.endIso)
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
+
+  const todayTuitionPromise: Promise<{ data: TuitionMinimalRow[] | null; error?: unknown }> =
+    periodCoversToday
+      ? periodTuitionPromise.then((res) => ({
+          data: (res.data || []).filter(
+            (row) =>
+              Boolean(row.payment_date) &&
+              row.payment_date! >= todayIsoStart &&
+              row.payment_date! <= todayIsoEnd
+          ),
+          error: res.error,
+        }))
+      : fetchAllPages<TuitionMinimalRow>((from, to) =>
+          supabase
+            .from("tuition_payments")
+            .select("id, class_name, amount_paid, payment_method, status, note, void_reason")
+            .gte("payment_date", todayIsoStart)
+            .lte("payment_date", todayIsoEnd)
+            .order("id", { ascending: true })
+            .range(from, to)
+        );
+
   const [
     periodTuitionRes,
     prevTuitionRes,
@@ -897,15 +931,7 @@ export async function getFinanceMetrics(
     staffSalaryRes,
   ] = await Promise.all([
     // 1. Period tuition payments
-    fetchAllPages<TuitionPeriodRow>((from, to) =>
-      supabase
-        .from("tuition_payments")
-        .select("id, receipt_number, student_id, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason")
-        .gte("payment_date", bounds.current.startIso)
-        .lte("payment_date", bounds.current.endIso)
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
+    periodTuitionPromise,
 
     // 2. Previous period tuition for comparison
     bounds.previous
@@ -920,16 +946,8 @@ export async function getFinanceMetrics(
         )
       : Promise.resolve<{ data: TuitionMinimalRow[]; error?: unknown }>({ data: [], error: null }),
 
-    // 3. Today's collections
-    fetchAllPages<TuitionMinimalRow>((from, to) =>
-      supabase
-        .from("tuition_payments")
-        .select("id, class_name, amount_paid, payment_method, status, note, void_reason")
-        .gte("payment_date", todayIsoStart)
-        .lte("payment_date", todayIsoEnd)
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
+    // 3. Today's collections (derived from periodTuitionPromise when current range already covers today)
+    todayTuitionPromise,
 
     // 4. All active tuition payments for academic year (for outstanding due calculation)
     fetchAllPages<TuitionDueRow>((from, to) => {
@@ -1508,7 +1526,11 @@ export async function getAcademicMetrics(
 export async function getActivityFeed(
   supabase: SupabaseClient<Database>,
   roleContext: UserRoleContext,
-  limit = 8
+  limit = 8,
+  preloadedNotices?: PromiseLike<{
+    data: Array<{ id: string; title: string; priority: string | null; created_at: string }> | null;
+    error: unknown;
+  }>
 ) {
   const assignedSet = buildAssignedSectionSet(roleContext);
   const assignedClassIds = assignedSet
@@ -1525,13 +1547,14 @@ export async function getActivityFeed(
           .limit(limit)
       : Promise.resolve({ data: [], error: null }),
 
-    // 2. Recent notices
-    supabase
-      .from("notices")
-      .select("id, title, priority, created_at")
-      .eq("is_published", true)
-      .order("created_at", { ascending: false })
-      .limit(limit),
+    // 2. Recent notices (shared with getOperationsMetrics when provided)
+    preloadedNotices ??
+      supabase
+        .from("notices")
+        .select("id, title, priority, created_at")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(limit),
 
     // 3. Recent admissions (restricted to roles with student directory access; fail-closed for unassigned class_teacher)
     (roleContext.role !== "super_admin" &&
@@ -1652,17 +1675,22 @@ function formatActivityTime(iso: string): string {
  */
 export async function getOperationsMetrics(
   supabase: SupabaseClient<Database>,
-  roleContext: UserRoleContext
+  roleContext: UserRoleContext,
+  preloadedNotices?: PromiseLike<{
+    data: Array<{ id: string; title: string; priority: string | null; created_at: string }> | null;
+    error: unknown;
+  }>
 ) {
   const canReviewLeaves = roleContext.role === "super_admin" || roleContext.role === "admin";
 
   const [noticesRes, leavesRes] = await Promise.all([
-    supabase
-      .from("notices")
-      .select("id, title, priority, created_at")
-      .eq("is_published", true)
-      .order("created_at", { ascending: false })
-      .limit(8),
+    preloadedNotices ??
+      supabase
+        .from("notices")
+        .select("id, title, priority, created_at")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(8),
     canReviewLeaves
       ? supabase
           .from("leave_requests")

@@ -700,12 +700,12 @@ export default function StudentDetailPage({
         const examName = exams.find((e) => e.id === r.exam_id)?.name || "Examination";
         return `
           <tr>
-            <td style="font-weight: 600;">${escapeHtml(examName)}</td>
+            <td data-emphasis="true">${escapeHtml(examName)}</td>
             <td class="pd-text-center pd-mono">${escapeHtml(r.academic_year || currentYear)}</td>
             <td class="pd-text-center pd-mono">${Number(r.total_marks || 0)} / ${Number(r.total_full_marks || 0)}</td>
             <td class="pd-text-center pd-mono">${Number(r.percentage || 0).toFixed(2)}%</td>
-            <td class="pd-text-center pd-mono" style="font-weight: 700;">${Number(r.gpa || 0).toFixed(2)}</td>
-            <td class="pd-text-center" style="font-weight: 700;">${escapeHtml(r.grade || "—")}</td>
+            <td class="pd-text-center pd-mono" data-emphasis="true">${Number(r.gpa || 0).toFixed(2)}</td>
+            <td class="pd-text-center" data-emphasis="true">${escapeHtml(r.grade || "—")}</td>
           </tr>
         `;
       })
@@ -715,9 +715,9 @@ export default function StudentDetailPage({
       .map(
         (m) => `
           <tr>
-            <td style="font-weight: 600;">${escapeHtml(m.subjects?.name || "Subject")}</td>
+            <td data-emphasis="true">${escapeHtml(m.subjects?.name || "Subject")}</td>
             <td>${escapeHtml(m.exams?.name || "Examination")}</td>
-            <td class="pd-text-center pd-mono" style="font-weight: 700;">${m.total ?? "—"}</td>
+            <td class="pd-text-center pd-mono" data-emphasis="true">${m.total ?? "—"}</td>
           </tr>
         `
       )

@@ -443,7 +443,7 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
             <tr>
               <td class="pd-num" style="padding: 0.65mm 1.2mm;">${escapeHtml(item.date)}</td>
               ${hasDay ? `<td style="padding: 0.65mm 1mm;">${escapeHtml((item.day || "—").slice(0, 3))}</td>` : ""}
-              <td style="padding: 0.65mm 1.2mm; font-weight: 600;">${escapeHtml(item.subject)}</td>
+              <td style="padding: 0.65mm 1.2mm;" data-emphasis="true">${escapeHtml(item.subject)}</td>
               ${hasSubjectCode ? `<td class="pd-mono" style="padding: 0.65mm 1mm;">${escapeHtml(item.subjectCode || "—")}</td>` : ""}
               <td class="pd-num" style="padding: 0.65mm 1.2mm;">${escapeHtml(item.time)}</td>
               ${hasRoom ? `<td style="padding: 0.65mm 1mm;">${escapeHtml(item.room || "—")}</td>` : ""}
@@ -463,7 +463,7 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
       <tr>
         <td class="pd-num" style="padding: 0.9mm 2mm;">${escapeHtml(item.date)}</td>
         ${hasDay ? `<td style="padding: 0.9mm 2mm;">${escapeHtml(item.day || "—")}</td>` : ""}
-        <td style="font-weight: 600; padding: 0.9mm 2mm;">${escapeHtml(item.subject)}</td>
+        <td style="padding: 0.9mm 2mm;" data-emphasis="true">${escapeHtml(item.subject)}</td>
         ${hasSubjectCode ? `<td class="pd-mono" style="padding: 0.9mm 2mm;">${escapeHtml(item.subjectCode || "—")}</td>` : ""}
         <td class="pd-num" style="padding: 0.9mm 2mm;">${escapeHtml(item.time)}</td>
         ${hasRoom ? `<td style="padding: 0.9mm 2mm;">${escapeHtml(item.room || "—")}</td>` : ""}
@@ -491,61 +491,57 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
   const instructions = data.instructions && data.instructions.length > 0
     ? data.instructions
     : [
-      "Present this admit card at the examination hall entrance before each paper.",
-      "Be seated at least 20 minutes prior to commencement; electronic devices are strictly prohibited.",
+      "Present this admit card at the hall entrance for each exam.",
+      "Take your seat 20 minutes early; electronic devices are prohibited.",
     ];
 
   const instructionsHtml = instructions.map((ins, i) => `<span><strong>${i + 1}.</strong> ${escapeHtml(ins)}</span>`).join(" &nbsp;•&nbsp; ");
 
   return `
-    <div class="pd-admit-card" style="padding: 1.5mm 1mm; break-inside: avoid; page-break-inside: avoid; min-height: 130mm; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+    <div class="pd-admit-card" style="padding: 1mm 1mm; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
       ${renderMinimalGeometricPatternSvg({ variant: "compact", local: true })}
       <div class="pd-doc-content" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
       ${headerHtml}
 
-      <div class="pd-title-wrap" style="margin-top: 0.5mm; margin-bottom: 1.8mm;">
-        <h2 class="pd-doc-title pd-section-title" style="font-size: 11pt;">EXAMINATION ADMIT CARD</h2>
+      <div class="pd-title-wrap" style="margin-top: 0.4mm; margin-bottom: 1.4mm;">
+        <h2 class="pd-doc-title pd-section-title" style="font-size: 10.5pt;">EXAMINATION ADMIT CARD</h2>
       </div>
 
-      <div class="pd-meta-row" style="font-size: 8.2pt; margin-bottom: 2mm;">
+      <div class="pd-meta-row" style="font-size: 8pt; margin-bottom: 1.4mm;">
         <div><strong>EXAM:</strong> ${escapeHtml(data.examName)}</div>
         ${data.academicYear ? `<div><strong>SESSION:</strong> ${escapeHtml(data.academicYear)}</div>` : ""}
         <div><strong>CLASS:</strong> ${escapeHtml(data.className)}${data.sectionName ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.sectionName)}` : ""}</div>
         <div><strong>SERIAL NO:</strong> ${escapeHtml(serialNo)}</div>
       </div>
 
-      <div style="display: flex; gap: 3mm; margin-bottom: 1.8mm;">
-        <div style="flex: 1;">
-          <div class="pd-info-grid pd-info-grid-2 pd-minimal-strip" style="gap: 1mm 3mm; margin-bottom: 0; padding: 1.4mm 0;">
+      <div style="display: flex; gap: 3.5mm; align-items: stretch; margin-bottom: 1.6mm;">
+        <div style="flex: 1; display: flex; flex-direction: column;">
+          <div class="pd-info-grid pd-info-grid-2 pd-minimal-strip" style="flex: 1; gap: 1.2mm 4mm; margin-bottom: 0; padding: 1.4mm 0; align-content: space-between;">
             <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Candidate Name</span>
-              <span class="pd-info-value" style="font-size: 9.5pt;">${escapeHtml(data.studentName)}</span>
+              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Candidate Name</span>
+              <span class="pd-info-value" data-emphasis="true" style="font-size: 9.8pt;">${escapeHtml(data.studentName)}</span>
             </div>
             <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Father's Name</span>
+              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Father's Name</span>
               <span class="pd-info-value" style="font-size: 8.5pt;">${escapeHtml(data.fatherName || "—")}</span>
             </div>
             <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Class &amp; Section</span>
-              <span class="pd-info-value" style="font-size: 8.5pt;">${escapeHtml(data.className)}${data.sectionName ? ` (${escapeHtml(data.sectionName)})` : ""}</span>
+              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Roll Number</span>
+              <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 10pt; color: var(--p-ink);">${escapeHtml(data.roll)}</span>
             </div>
             <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Roll Number</span>
-              <span class="pd-info-value pd-num" style="font-size: 10pt; color: var(--p-ink);">${escapeHtml(data.roll)}</span>
-            </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Student ID</span>
+              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Student ID</span>
               <span class="pd-info-value pd-mono" style="font-size: 8.5pt;">${escapeHtml(data.studentId || "—")}</span>
             </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 7pt; margin-bottom: 0;">Exam Hall</span>
+            <div class="pd-info-item" style="grid-column: 1 / -1;">
+              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Exam Hall / Center</span>
               <span class="pd-info-value" style="font-size: 8.5pt;">${escapeHtml(data.hallOrCenter || "Main Campus")}</span>
             </div>
           </div>
         </div>
 
-        <div style="width: 24mm; display: flex; flex-direction: column; align-items: center; flex-shrink: 0;">
-          <div class="pd-admit-photo-box" style="width: 22.5mm; height: 28mm; aspect-ratio: 3 / 4; margin-bottom: 1mm; font-size: 7pt; background: transparent; overflow: hidden;">
+        <div style="width: 23mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; flex-shrink: 0;">
+          <div class="pd-admit-photo-box" style="width: 21mm; height: 24mm; margin-bottom: 1mm; font-size: 6.8pt; background: transparent; overflow: hidden;">
             ${(() => {
       const safeStudentPhoto = getSafeMediaUrl(data.studentPhotoUrl);
       return safeStudentPhoto
@@ -553,7 +549,7 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
         : `<span>Photo</span>`;
     })()}
           </div>
-          <div class="pd-admit-sig-box" style="width: 24mm; height: 7mm; font-size: 6pt; padding-bottom: 0.5mm; background: transparent;">
+          <div class="pd-admit-sig-box" style="width: 23mm; height: 8.5mm; font-size: 5.8pt; padding-bottom: 0.6mm; background: transparent;">
             <span>Candidate Sign</span>
           </div>
         </div>
@@ -561,24 +557,24 @@ export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInf
 
       ${scheduleBlockHtml}
 
-      <div style="border-top: 0.5pt solid var(--p-hair); padding-top: 1mm; font-family: var(--p-font-sans); font-size: 7pt; color: var(--p-ink-2); line-height: 1.3; margin-bottom: 1.5mm;">
+      <div style="border-top: 0.5pt solid var(--p-hair); padding-top: 0.8mm; font-family: var(--p-font-sans); font-size: 6.8pt; color: var(--p-ink-2); line-height: 1.25; margin-bottom: 1mm;">
         <strong style="text-transform: uppercase; color: var(--p-ink);">Instructions:</strong> ${instructionsHtml}
       </div>
 
       <div style="display: flex; justify-content: space-between; align-items: flex-end;">
         <div>
-          ${renderQrSvg(serialNo, "Verify", { sizeMm: 12, hideCodeText: true })}
+          ${renderQrSvg(serialNo, "Verify", { sizeMm: 11, hideCodeText: true })}
         </div>
         <div style="flex: 1; max-width: 115mm;">
-          <div class="pd-signatures" style="margin-top: 1mm; padding-top: 0;">
+          <div class="pd-signatures" style="margin-top: 0.5mm; padding-top: 0;">
             <div class="pd-sig-block" style="width: 40mm;">
-              <div class="pd-sig-space" style="height: 10mm;"></div>
+              <div class="pd-sig-space" style="height: 8mm;"></div>
               <div class="pd-sig-line">
                 <div class="pd-sig-title" style="font-size: 8pt;">Controller of Examinations</div>
               </div>
             </div>
             <div class="pd-sig-block" style="width: 40mm;">
-              <div class="pd-sig-space" style="height: 10mm;"></div>
+              <div class="pd-sig-space" style="height: 8mm;"></div>
               <div class="pd-sig-line">
                 <div class="pd-sig-title" style="font-size: 8pt;">Principal</div>
               </div>
@@ -601,6 +597,7 @@ export function generateAdmitCardHtml(data: AdmitCardData, school: SchoolInfo | 
     theme: "minimal",
     minimalVariant: "compact",
     school,
+    extraCss: `@page { size: 210mm 148.5mm; margin: 5mm 8mm; } .pd-admit-card .pd-header-compact-info h2 { font-size: 13pt; } .pd-admit-card .pd-header-compact-info p, .pd-admit-card .pd-header-compact-meta { font-size: 7.4pt; margin-top: 0.3mm; } .pd-admit-card .pd-header-compact { padding-bottom: 1.2mm; margin-bottom: 1.4mm; }`,
   });
 }
 
@@ -667,48 +664,48 @@ export function renderSingleIdCardFrontHtml(student: StudentIdCardData, school: 
       ${renderMinimalGeometricPatternSvg({ variant: "card", local: true })}
       <div class="pd-id-stripe" style="position: relative; z-index: 1;"></div>
       <div class="pd-doc-content" style="padding: 2mm 3mm; height: calc(100% - 1.5mm); display: flex; flex-direction: column; justify-content: space-between;">
-        <div style="display: flex; align-items: center; gap: 2mm; border-bottom: 0.35pt solid var(--p-hair); padding-bottom: 1.2mm;">
-          ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="width: 8mm; height: 8mm; object-fit: contain;" />` : ""}
-          <div style="flex: 1; text-align: center; min-width: 0;">
-            <h3 style="font-family: var(--p-font-sans); font-size: 8.2pt; font-weight: 700; color: var(--p-ink); margin: 0; line-height: 1.15; min-height: 9.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+        <div style="display: flex; align-items: center; gap: 2mm; border-bottom: 0.4pt solid var(--p-hair); padding-bottom: 1mm;">
+          ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="width: 7.5mm; height: 7.5mm; object-fit: contain; flex-shrink: 0;" />` : ""}
+          <div style="flex: 1; text-align: center; min-width: 0; ${logoUrl ? "padding-right: 7.5mm;" : ""}">
+            <h3 style="font-family: var(--p-font-sans); font-size: 8pt; color: var(--p-ink); margin: 0; line-height: 1.15;">
               ${escapeHtml(schoolName)}
             </h3>
-            <div style="font-size: 6pt; font-weight: 600; color: var(--p-accent); letter-spacing: 0.4px; text-transform: uppercase;">
+            <div data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink-2); letter-spacing: 0.45px; text-transform: uppercase; margin-top: 0.3mm;">
               Student Identity Card
             </div>
           </div>
         </div>
 
-        <div style="display: flex; gap: 2.5mm; align-items: flex-start; margin: 1mm 0;">
+        <div style="display: flex; gap: 2.5mm; align-items: flex-start; margin: 1.2mm 0 0.8mm;">
           <div class="pd-id-photo">
             ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="Photo" style="width:100%;height:100%;object-fit:cover;" />` : `Photo`}
           </div>
 
-          <div style="flex: 1; min-width: 0; font-family: var(--p-font-sans); font-size: 7pt; line-height: 1.35;">
-            <div class="pd-section-title" style="font-size: 8.5pt; font-weight: 700; color: var(--p-ink); margin-bottom: 0.8mm; line-height: 1.2; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <div style="flex: 1; min-width: 0; font-family: var(--p-font-sans); font-size: 6.9pt; line-height: 1.32;">
+            <div class="pd-section-title" style="font-size: 7.8pt; color: var(--p-ink); margin-bottom: 0.8mm; line-height: 1.18; text-transform: uppercase;">
               ${escapeHtml(student.name)}
             </div>
-            <div style="display: grid; grid-template-columns: 14mm 1fr; gap: 0.5mm 1mm;">
-              <span style="color: var(--p-ink-2); font-weight: 500;">Class:</span>
-              <strong style="color: var(--p-ink);">${escapeHtml(student.className)}${student.sectionName ? ` (${escapeHtml(student.sectionName)})` : ""}</strong>
+            <div style="display: grid; grid-template-columns: 14.5mm 1fr; gap: 0.45mm 1mm;">
+              <span style="color: var(--p-ink-2);">Class:</span>
+              <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(student.className)}${student.sectionName ? ` (${escapeHtml(student.sectionName)})` : ""}</strong>
 
-              <span style="color: var(--p-ink-2); font-weight: 500;">Roll No:</span>
-              <strong class="pd-num" style="color: var(--p-accent);">${escapeHtml(student.roll)}</strong>
+              <span style="color: var(--p-ink-2);">Roll No:</span>
+              <strong class="pd-num" data-emphasis="true" style="color: var(--p-accent);">${escapeHtml(student.roll)}</strong>
 
-              <span style="color: var(--p-ink-2); font-weight: 500;">Student ID:</span>
-              <strong class="pd-mono">${escapeHtml(student.studentId || student.roll)}</strong>
+              <span style="color: var(--p-ink-2);">Student ID:</span>
+              <strong class="pd-mono" data-emphasis="true">${escapeHtml(student.studentId || student.roll)}</strong>
 
-              <span style="color: var(--p-ink-2); font-weight: 500;">Blood Grp:</span>
-              <strong>${escapeHtml(student.bloodGroup || "—")}</strong>
+              <span style="color: var(--p-ink-2);">Blood Grp:</span>
+              <strong data-emphasis="true" style="color: ${student.bloodGroup ? "#B91C1C" : "var(--p-ink-3)"};">${escapeHtml(student.bloodGroup || "—")}</strong>
             </div>
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.25pt solid var(--p-hair); padding-top: 1mm;">
-          <span style="font-size: 6.5pt; color: var(--p-ink-2); font-weight: 600;">Session: ${escapeHtml(yearStr)}</span>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 2.8mm;">
+          <span data-emphasis="true" style="font-size: 6.2pt; color: var(--p-ink-2);">Session: ${escapeHtml(yearStr)}</span>
           <div style="text-align: center;">
-            <div style="width: 20mm; border-top: 0.35pt solid var(--p-rule); margin-bottom: 0.5mm;"></div>
-            <span style="font-size: 6pt; color: var(--p-ink); font-weight: 600;">Principal</span>
+            <div style="width: 20mm; border-top: 0.4pt solid var(--p-rule); margin-bottom: 0.45mm;"></div>
+            <span data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink);">Principal</span>
           </div>
         </div>
       </div>
@@ -734,23 +731,24 @@ export function renderSingleIdCardBackHtml(student: StudentIdCardData, school: S
             Emergency Contact Information
           </div>
           <div style="display: grid; grid-template-columns: 18mm 1fr; gap: 0.6mm 1mm;">
-            <span style="color: var(--p-ink-2); font-weight: 500;">Guardian:</span>
-            <strong style="color: var(--p-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(student.guardianName || "—")}</strong>
+            <span style="color: var(--p-ink-2);">Guardian:</span>
+            <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(student.guardianName || "—")}</strong>
 
             ${distinctEmergencyPhone ? `
-              <span style="color: var(--p-ink-2); font-weight: 500;">Emergency Tel:</span>
-              <strong class="pd-num" style="color: var(--p-ink);">${escapeHtml(distinctEmergencyPhone)}</strong>
+              <span style="color: var(--p-ink-2);">Emergency Tel:</span>
+              <strong class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(distinctEmergencyPhone)}</strong>
             ` : ""}
 
-            <span style="color: var(--p-ink-2); font-weight: 500;">Address:</span>
+            <span style="color: var(--p-ink-2);">Address:</span>
             <span style="color: var(--p-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(student.address || "—")}</span>
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 1.2mm; gap: 2mm;">
-          <div style="flex: 1; font-size: 5.8pt; color: var(--p-ink-3); line-height: 1.2;">
-            <strong>Notice:</strong> This identity card is institutional property. If found, please return to:
-            <div style="color: var(--p-ink-2); font-weight: 600; margin-top: 0.4mm;">${escapeHtml(schoolAddress)} ${schoolPhone ? `• Mobile: ${escapeHtml(schoolPhone)}` : ""}</div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 1.4mm; gap: 2.5mm;">
+          <div style="flex: 1; font-size: 5.6pt; color: var(--p-ink-3); line-height: 1.28;">
+            <strong data-emphasis="true" style="color: var(--p-ink);">If found, please return to:</strong>
+            <div style="color: var(--p-ink-2); margin-top: 0.35mm;">${escapeHtml(schoolAddress)}</div>
+            ${schoolPhone ? `<div class="pd-num" data-emphasis="true" style="color: var(--p-ink-2); margin-top: 0.25mm;">Mobile: ${escapeHtml(schoolPhone)}</div>` : ""}
           </div>
           <div style="flex-shrink: 0;">
             ${renderQrSvg(student.studentId || student.id, "Verify ID", { sizeMm: 12, hideCodeText: true })}
@@ -906,47 +904,48 @@ export function renderSingleStaffIdCardFrontHtml(
       ${renderMinimalGeometricPatternSvg({ variant: "card", local: true })}
       <div class="pd-id-stripe" style="position: relative; z-index: 1;"></div>
       <div class="pd-doc-content" style="padding: 2mm 3mm; height: calc(100% - 1.5mm); display: flex; flex-direction: column; justify-content: space-between;">
-        <div style="display: flex; align-items: center; gap: 2mm; border-bottom: 0.4pt solid var(--p-hair); padding-bottom: 1.1mm;">
+        <div style="display: flex; align-items: center; gap: 2mm; border-bottom: 0.4pt solid var(--p-hair); padding-bottom: 1mm;">
           ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="width: 7.5mm; height: 7.5mm; object-fit: contain; flex-shrink: 0;" />` : ""}
-          <div style="flex: 1; text-align: center; min-width: 0;">
-            <h3 style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; color: var(--p-ink); margin: 0; line-height: 1.15; min-height: 9.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <div style="flex: 1; text-align: center; min-width: 0; ${logoUrl ? "padding-right: 7.5mm;" : ""}">
+            <h3 style="font-family: var(--p-font-sans); font-size: 8pt; color: var(--p-ink); margin: 0; line-height: 1.15;">
               ${escapeHtml(schoolName)}
             </h3>
-            <div style="font-size: 5.8pt; font-weight: 700; color: var(--p-ink-2); letter-spacing: 0.45px; text-transform: uppercase;">
+            <div data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink-2); letter-spacing: 0.45px; text-transform: uppercase; margin-top: 0.3mm;">
               ${escapeHtml(cardLabel)}
             </div>
           </div>
         </div>
 
-        <div style="display: flex; gap: 2.5mm; align-items: flex-start; margin: 1mm 0;">
+        <div style="display: flex; gap: 2.5mm; align-items: flex-start; margin: 1.1mm 0 0.7mm;">
           <div class="pd-id-photo">
             ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="Photo" style="width:100%;height:100%;object-fit:cover;" />` : `Photo`}
           </div>
 
-          <div style="flex: 1; min-width: 0; font-family: var(--p-font-sans); font-size: 6.7pt; line-height: 1.32;">
-            <div class="pd-section-title" style="font-size: 8.2pt; font-weight: 700; color: var(--p-ink); margin-bottom: 0.5mm; line-height: 1.15; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <div style="flex: 1; min-width: 0; font-family: var(--p-font-sans); font-size: 6.7pt; line-height: 1.3;">
+            <div class="pd-section-title" style="font-size: 7.7pt; color: var(--p-ink); margin-bottom: 0.45mm; line-height: 1.16; text-transform: uppercase;">
               ${escapeHtml(person.name)}
             </div>
-            <div style="font-size: 6.8pt; font-weight: 600; color: var(--p-ink-2); margin-bottom: 1mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-size: 6.5pt; color: var(--p-ink-2); margin-bottom: 0.9mm; line-height: 1.2;">
               ${escapeHtml(person.designation || (person.roleType === "staff" ? "Staff Member" : "Teacher"))}
             </div>
-            <div style="display: grid; grid-template-columns: 15mm 1fr; gap: 0.45mm 1mm;">
-              <span style="color: var(--p-ink-3); font-weight: 500;">Emp ID:</span>
-              <strong class="pd-mono" style="color: var(--p-ink);">${escapeHtml(empId)}</strong>
+            <div style="display: grid; grid-template-columns: 14.5mm 1fr; gap: 0.4mm 1mm;">
+              <span style="color: var(--p-ink-3);">Emp ID:</span>
+              <strong class="pd-mono" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(empId)}</strong>
 
-              <span style="color: var(--p-ink-3); font-weight: 500;">Subject:</span>
-              <strong style="color: var(--p-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(deptOrSubject)}</strong>
+              <span style="color: var(--p-ink-3);">Subject:</span>
+              <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(deptOrSubject)}</strong>
 
-              <span style="color: var(--p-ink-3); font-weight: 500;">Blood Grp:</span>
-              <strong class="pd-sans" style="color: var(--p-ink);">${escapeHtml(person.bloodGroup || "—")}</strong>
+              <span style="color: var(--p-ink-3);">Blood Grp:</span>
+              <strong class="pd-sans" data-emphasis="true" style="color: ${person.bloodGroup ? "#B91C1C" : "var(--p-ink-3)"};">${escapeHtml(person.bloodGroup || "—")}</strong>
             </div>
           </div>
         </div>
 
-        <div style="display: flex; justify-content: flex-end; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 1mm;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 2.8mm;">
+          <span style="font-size: 5.8pt; color: var(--p-ink-3);">Official Faculty ID</span>
           <div style="text-align: center;">
-            <div style="width: 21mm; border-top: 0.4pt solid var(--p-rule); margin-bottom: 0.4mm;"></div>
-            <span style="font-size: 5.8pt; color: var(--p-ink); font-weight: 600;">Principal</span>
+            <div style="width: 21mm; border-top: 0.4pt solid var(--p-rule); margin-bottom: 0.45mm;"></div>
+            <span data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink);">Principal</span>
           </div>
         </div>
       </div>
@@ -990,27 +989,26 @@ export function renderSingleStaffIdCardBackHtml(
           ${instMeta ? `<div class="pd-mono" style="font-size: 5.8pt; color: var(--p-ink-2); margin-bottom: 0.7mm;">${escapeHtml(instMeta)}</div>` : ""}
           <div style="display: grid; grid-template-columns: 18mm 1fr; gap: 0.45mm 1mm; margin-top: 0.6mm;">
             ${distinctStaffPhone ? `
-              <span style="color: var(--p-ink-3); font-weight: 500;">Emergency Tel:</span>
-              <strong class="pd-num" style="color: var(--p-ink);">${escapeHtml(distinctStaffPhone)}</strong>
+              <span style="color: var(--p-ink-3);">Emergency Tel:</span>
+              <strong class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(distinctStaffPhone)}</strong>
             ` : ""}
 
-            <span style="color: var(--p-ink-3); font-weight: 500;">Valid Through:</span>
-            <strong class="pd-num" style="color: var(--p-ink);">${escapeHtml(validUntil)}</strong>
+            <span style="color: var(--p-ink-3);">Valid Through:</span>
+            <strong class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(validUntil)}</strong>
 
             ${person.email ? `
-              <span style="color: var(--p-ink-3); font-weight: 500;">Email:</span>
-              <span style="color: var(--p-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(person.email)}</span>
+              <span style="color: var(--p-ink-3);">Email:</span>
+              <span style="color: var(--p-ink); word-break: break-all;">${escapeHtml(person.email)}</span>
             ` : ""}
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 1mm; gap: 2mm;">
-          <div style="flex: 1; font-size: 5.5pt; color: var(--p-ink-3); line-height: 1.25;">
-            <strong style="color: var(--p-ink);">If found, please return to:</strong>
-            <div style="color: var(--p-ink-2); font-weight: 600; margin-top: 0.3mm;">
-              ${escapeHtml(schoolAddress)}${schoolPhone ? ` • Mobile: ${escapeHtml(schoolPhone)}` : ""}${schoolWebsite ? ` • ${escapeHtml(schoolWebsite)}` : ""}
-            </div>
-            <div style="margin-top: 0.8mm; font-size: 5.2pt; color: var(--p-ink-3);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 1.4mm; gap: 2.5mm;">
+          <div style="flex: 1; font-size: 5.5pt; color: var(--p-ink-3); line-height: 1.28;">
+            <strong data-emphasis="true" style="color: var(--p-ink);">If found, please return to:</strong>
+            <div style="color: var(--p-ink-2); margin-top: 0.35mm;">${escapeHtml(schoolAddress)}</div>
+            ${schoolPhone || schoolWebsite ? `<div class="pd-num" style="color: var(--p-ink-2); margin-top: 0.25mm;">${[schoolPhone ? `Mobile: ${escapeHtml(schoolPhone)}` : "", schoolWebsite ? escapeHtml(schoolWebsite) : ""].filter(Boolean).join(" &bull; ")}</div>` : ""}
+            <div style="margin-top: 0.6mm; font-size: 5.2pt; color: var(--p-ink-3);">
               Authorized institutional property. Non-transferable.
             </div>
           </div>
@@ -1153,7 +1151,7 @@ export interface AdmissionFormData {
 }
 
 export function generateAdmissionFormHtml(data: AdmissionFormData | null, school: SchoolInfo | null): string {
-  const formNo = data?.formNo || `ADM-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const formNo = data?.formNo || "";
   const dateStr = data?.applicationDate || new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const normalizedGender = (data?.gender || "").trim().toLowerCase();
   const isMale = normalizedGender === "male" || normalizedGender === "m";
@@ -1169,7 +1167,7 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
       ${renderDocTitle("APPLICATION FOR ADMISSION")}
 
       <div class="pd-meta-row">
-        <div><strong>FORM NO:</strong> ${escapeHtml(formNo)}</div>
+        <div><strong>FORM NO:</strong> ${formNo ? escapeHtml(formNo) : "____________"}</div>
         <div><strong>SEEKING CLASS:</strong> ${escapeHtml(data?.seekingClass || "__________")}</div>
         <div><strong>SESSION:</strong> ${new Date().getFullYear()}</div>
         <div><strong>DATE:</strong> ${escapeHtml(dateStr)}</div>
@@ -1201,23 +1199,25 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
       </div>
 
       <div class="pd-form-row">
-        <div class="pd-form-field">
+        <div class="pd-form-field" style="flex: 1.45;">
           <span class="pd-form-field-label">Gender</span>
-          <div class="pd-form-field-line">
-            <span class="pd-checkbox-square">${isMale ? "✓" : ""}</span> Male &nbsp;&nbsp;&nbsp;
-            <span class="pd-checkbox-square">${isFemale ? "✓" : ""}</span> Female &nbsp;&nbsp;&nbsp;
-            <span class="pd-checkbox-square">${isOther ? "✓" : ""}</span> Other
+          <div class="pd-form-field-line" style="border-bottom: none; padding-left: 0;">
+            <div class="pd-form-check-group">
+              <span class="pd-form-check-option"><span class="pd-checkbox-square" style="margin-right: 0;">${isMale ? "✓" : ""}</span>Male</span>
+              <span class="pd-form-check-option"><span class="pd-checkbox-square" style="margin-right: 0;">${isFemale ? "✓" : ""}</span>Female</span>
+              <span class="pd-form-check-option"><span class="pd-checkbox-square" style="margin-right: 0;">${isOther ? "✓" : ""}</span>Other</span>
+            </div>
           </div>
         </div>
-        <div class="pd-form-field">
+        <div class="pd-form-field" style="flex: 0.75;">
           <span class="pd-form-field-label">Blood Group</span>
           <div class="pd-form-field-line">${escapeHtml(data?.bloodGroup || "")}</div>
         </div>
-        <div class="pd-form-field">
-          <span class="pd-form-field-label">Religion</span>
+        <div class="pd-form-field" style="flex: 1.15;">
+          <span class="pd-form-field-label">Religion &amp; Nationality</span>
           <div class="pd-form-field-line">${data && (data.religion || data.nationality) ? `${escapeHtml(data.religion || "—")} • ${escapeHtml(data.nationality || "—")}` : "&nbsp;"}</div>
         </div>
-        <div class="pd-form-field">
+        <div class="pd-form-field" style="flex: 1.1;">
           <span class="pd-form-field-label">Birth Registration No.</span>
           <div class="pd-form-field-line pd-mono">${escapeHtml(data?.birthRegNo || "")}</div>
         </div>
@@ -1312,7 +1312,7 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
     ])}
 
       ${renderDocFooter({
-      docNo: `Admission Form #${formNo}`,
+      docNo: formNo ? `Admission Form #${formNo}` : `Admission Form — ${new Date().getFullYear()}`,
       website: school?.website || undefined,
     })}
       </div>
@@ -1320,12 +1320,13 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
   `;
 
   return wrapInPrintHtml({
-    title: `Admission_Form_${formNo}`,
+    title: formNo ? `Admission_Form_${formNo}` : `Admission_Form_${new Date().getFullYear()}`,
     body,
     orientation: "portrait",
     theme: "minimal",
     minimalVariant: "flow",
     school,
+    extraCss: `@page { size: A4 portrait; margin: 9mm 13mm 10mm; } .pd-signatures { margin-top: 4mm; } .pd-sig-space { height: 15mm; }`,
   });
 }
 
@@ -1475,8 +1476,8 @@ export function generateStudentRosterHtml(options: StudentRosterOptions): string
 
   const rows = studentsList.map((s, idx) => `
     <tr>
-      <td class="pd-text-center pd-num" style="width: 16mm; white-space: nowrap; color: var(--p-ink);">${escapeHtml(s.roll || String(idx + 1))}</td>
-      <td style="color: var(--p-ink);">${escapeHtml(s.name)}</td>
+      <td class="pd-text-center pd-num" data-emphasis="true" style="width: 16mm; white-space: nowrap; color: var(--p-ink);">${escapeHtml(s.roll || String(idx + 1))}</td>
+      <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(s.name)}</td>
       <td class="pd-mono" style="width: 28mm; white-space: nowrap;">${escapeHtml(s.student_id || "—")}</td>
       <td style="width: 18mm;">${escapeHtml(s.gender || "—")}</td>
       <td class="pd-num" style="width: 28mm; white-space: nowrap;">${escapeHtml(s.phone || "—")}</td>
@@ -1718,13 +1719,13 @@ export function renderSingleMarksheetBodyHtml(
   const subjectRowsHtml = data.subjects
     .map((sub, idx) => {
       const rowStyle = compactMode
-        ? "font-size: 8pt; padding: 1.2mm 1.8mm;"
+        ? "font-size: 7.4pt; padding: 0.8mm 1.4mm;"
         : "font-size: 8.5pt; padding: 1.6mm 2.2mm;";
 
       const pairedCellHtml =
         sub.pairedRowSpan && sub.pairedRowSpan > 0
           ? `
-            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" style="${rowStyle} vertical-align: middle; font-weight: 700; background: var(--p-fill);">
+            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} vertical-align: middle; background: var(--p-fill);">
               ${formatPrintNum(sub.pairedCombinedObtained)} / ${formatPrintNum(sub.pairedCombinedFullMarks, 0)}
             </td>
 
@@ -1781,22 +1782,22 @@ export function renderSingleMarksheetBodyHtml(
 
 
 
-            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" style="${rowStyle} vertical-align: middle; font-weight: 700; ${sub.pairedCombinedPassed === false ? "color: #991b1b;" : "color: var(--p-ink);"
+            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} vertical-align: middle; ${sub.pairedCombinedPassed === false ? "color: #991b1b;" : "color: var(--p-ink);"
           }">
               ${escapeHtml(sub.pairedCombinedGrade || sub.grade)}
             </td>
-            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" style="${rowStyle} vertical-align: middle; font-weight: 500;">
+            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" style="${rowStyle} vertical-align: middle;">
               ${Number(sub.pairedCombinedGradePoint ?? sub.gradePoint).toFixed(2)}
             </td>
           `
           : sub.isPaired
             ? ""
             : `
-            <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 700; ${!sub.isPassed ? "color: #991b1b;" : "color: var(--p-ink);"
+            <td class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} ${!sub.isPassed ? "color: #991b1b;" : "color: var(--p-ink);"
             }">
               ${escapeHtml(sub.grade)}
             </td>
-            <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 500;">
+            <td class="pd-text-center pd-num" style="${rowStyle}">
               ${Number(sub.gradePoint).toFixed(2)}
             </td>
           `;
@@ -1824,18 +1825,18 @@ export function renderSingleMarksheetBodyHtml(
 
       return `
         <tr>
-          <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 400; color: var(--p-ink-3); width: 7mm;">${idx + 1}</td>
+          <td class="pd-text-center pd-num" style="${rowStyle} color: var(--p-ink-3); width: 7mm;">${idx + 1}</td>
           <td style="${rowStyle}">
-            <div style="font-weight: 600; color: var(--p-ink);">
-              ${escapeHtml(sub.subjectName)}
-              ${sub.isOptional ? `<span style="font-size: 7pt; color: var(--p-ink-2); font-weight: 400;"> (4th / Optional)</span>` : ""}
+            <div data-emphasis="true" style="color: var(--p-ink);">
+              ${escapeHtml(sub.subjectName)}${compactMode && sub.subjectCode ? ` <span class="pd-mono" data-regular="true" style="font-size: 6.4pt; color: var(--p-ink-3);">(${escapeHtml(sub.subjectCode)})</span>` : ""}
+              ${sub.isOptional ? `<span style="font-size: 7pt; color: var(--p-ink-2);" data-regular="true"> (4th / Optional)</span>` : ""}
             </div>
-            ${sub.subjectCode ? `<div class="pd-mono" style="font-size: 7pt; font-weight: 400; color: var(--p-ink-3);">Code: ${escapeHtml(sub.subjectCode)}</div>` : ""}
+            ${!compactMode && sub.subjectCode ? `<div class="pd-mono" style="font-size: 7pt; color: var(--p-ink-3);">Code: ${escapeHtml(sub.subjectCode)}</div>` : ""}
           </td>
-          <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 400;">${formatPrintNum(sub.fullMarks, 0)}</td>
-          <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 400; color: var(--p-ink-3);">${formatPrintNum(sub.passMarks, 0)}</td>
+          <td class="pd-text-center pd-num" style="${rowStyle}">${formatPrintNum(sub.fullMarks, 0)}</td>
+          <td class="pd-text-center pd-num" style="${rowStyle} color: var(--p-ink-3);">${formatPrintNum(sub.passMarks, 0)}</td>
           ${mctCells}
-          <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 700; ${!sub.isPassed ? "color: #991b1b; background: #fef2f2;" : "color: var(--p-ink);"
+          <td class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} ${!sub.isPassed ? "color: #991b1b; background: #fef2f2;" : "color: var(--p-ink);"
         }">
             ${formatPrintNum(sub.obtainedMarks)}
           </td>
@@ -1871,11 +1872,11 @@ export function renderSingleMarksheetBodyHtml(
         .map(
           (sem) => `
                   <tr>
-                    <td style="font-weight: 600;">${escapeHtml(sem.examName)}</td>
-                    <td class="pd-text-center pd-num" style="font-weight: 400;">${sem.weightPercentage}%</td>
-                    <td class="pd-text-center pd-num" style="font-weight: 400;">${formatPrintNum(sem.obtainedMarks)} / ${formatPrintNum(sem.fullMarks, 0)}</td>
-                    <td class="pd-text-center pd-num" style="font-weight: 600;">${sem.gpa.toFixed(2)}</td>
-                    <td class="pd-text-center pd-num" style="font-weight: 400;">${sem.weightedScore !== undefined ? formatPrintNum(sem.weightedScore) : "—"}</td>
+                    <td data-emphasis="true">${escapeHtml(sem.examName)}</td>
+                    <td class="pd-text-center pd-num">${sem.weightPercentage}%</td>
+                    <td class="pd-text-center pd-num">${formatPrintNum(sem.obtainedMarks)} / ${formatPrintNum(sem.fullMarks, 0)}</td>
+                    <td class="pd-text-center pd-num" data-emphasis="true">${sem.gpa.toFixed(2)}</td>
+                    <td class="pd-text-center pd-num">${sem.weightedScore !== undefined ? formatPrintNum(sem.weightedScore) : "—"}</td>
                   </tr>
                 `
         )
@@ -1890,7 +1891,7 @@ export function renderSingleMarksheetBodyHtml(
     .map(
       (g) => `
       <tr>
-        <td class="pd-text-center pd-num" style="font-weight: 600; padding: 0.6mm 1.5mm;">${escapeHtml(g.grade)}</td>
+        <td class="pd-text-center pd-num" data-emphasis="true" style="padding: 0.6mm 1.5mm;">${escapeHtml(g.grade)}</td>
         <td class="pd-text-center pd-num" style="font-weight: 400; padding: 0.6mm 1.5mm;">${g.minPercentage}% – ${g.maxPercentage}%</td>
         <td class="pd-text-center pd-num" style="font-weight: 500; padding: 0.6mm 1.5mm;">${Number(g.gradePoint).toFixed(2)}</td>
       </tr>
@@ -1899,7 +1900,7 @@ export function renderSingleMarksheetBodyHtml(
     .join("");
 
   const thStyle = compactMode
-    ? "font-size: 7.2pt; padding: 1.4mm 1.6mm;"
+    ? "font-size: 6.8pt; padding: 1mm 1.3mm;"
     : "font-size: 7.5pt; padding: 1.8mm 2mm;";
 
   return `
@@ -1922,15 +1923,9 @@ export function renderSingleMarksheetBodyHtml(
               <tbody>
                 <tr>
                   <td style="width: 22%; color: var(--p-ink-2); padding: 0.5mm 0;">Student Name</td>
-                  <td style="width: 34%; color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.studentName)}</td>
-                  <td style="width: 19%; color: var(--p-ink-2); padding: 0.5mm 0;">Roll Number</td>
-                  <td class="pd-num" style="width: 25%; color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml(String(data.rollNumber ?? "—"))}</td>
-                </tr>
-                <tr>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Class &amp; Section</td>
-                  <td style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.className)}${data.sectionName ? ` (${escapeHtml(data.sectionName)})` : ""}</td>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Student ID</td>
-                  <td class="pd-mono" style="color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml(data.studentId || "—")}</td>
+                  <td data-emphasis="true" style="width: 34%; color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.studentName)}</td>
+                  <td style="width: 19%; color: var(--p-ink-2); padding: 0.5mm 0;">Student ID</td>
+                  <td class="pd-mono" data-emphasis="true" style="width: 25%; color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml(data.studentId || "—")}</td>
                 </tr>
                 <tr>
                   <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Father's Name</td>
@@ -2024,22 +2019,22 @@ export function renderSingleMarksheetBodyHtml(
         </table>
 
         <!-- Summary Metric Strip -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-top: 3mm; padding: 2mm 0; border-top: 0.5pt solid var(--p-hair); border-bottom: 0.5pt solid var(--p-hair);">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-top: ${compactMode ? "1.8mm" : "3mm"}; padding: ${compactMode ? "1.3mm 0" : "2.2mm 0"}; border-top: 0.75pt solid var(--p-rule); border-bottom: 0.75pt solid var(--p-rule); background: rgba(248, 250, 252, 0.72);">
           <div style="text-align: center;">
-            <div style="font-size: 7pt; text-transform: uppercase; color: var(--p-ink-3);">GPA</div>
-            <div class="pd-num" style="font-size: 9.5pt; color: var(--p-ink);">${data.gpa.toFixed(2)}</div>
+            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">GPA</div>
+            <div class="pd-num" data-emphasis="true" style="font-size: 11.5pt; color: var(--p-ink); margin-top: 0.4mm;">${data.gpa.toFixed(2)}</div>
           </div>
           <div style="text-align: center; border-left: 0.5pt solid var(--p-hair);">
-            <div style="font-size: 7pt; text-transform: uppercase; color: var(--p-ink-3);">Grade</div>
-            <div class="pd-num" style="font-size: 9.5pt; color: var(--p-ink);">${escapeHtml(data.overallGrade)} (${data.percentage.toFixed(2)}%)</div>
+            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">Grade</div>
+            <div class="pd-num" data-emphasis="true" style="font-size: 11pt; color: var(--p-ink); margin-top: 0.4mm;">${escapeHtml(data.overallGrade)} <span style="font-size: 8.5pt; color: var(--p-ink-2);" data-regular="true">(${data.percentage.toFixed(2)}%)</span></div>
           </div>
           <div style="text-align: center; border-left: 0.5pt solid var(--p-hair);">
-            <div style="font-size: 7pt; text-transform: uppercase; color: var(--p-ink-3);">Merit Position</div>
-            <div class="pd-num" style="font-size: 9pt; color: var(--p-ink);">${escapeHtml(meritText)}</div>
+            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">Merit Position</div>
+            <div class="pd-num" data-emphasis="true" style="font-size: 10.5pt; color: var(--p-ink); margin-top: 0.4mm;">${escapeHtml(meritText)}</div>
           </div>
           <div style="text-align: center; border-left: 0.5pt solid var(--p-hair);">
-            <div style="font-size: 7pt; text-transform: uppercase; color: var(--p-ink-3);">Result</div>
-            <div style="font-size: 9.5pt; letter-spacing: 0.05em; color: var(--p-ink);">${escapeHtml(statusText)}</div>
+            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">Result</div>
+            <div data-emphasis="true" style="font-size: 10.5pt; letter-spacing: 0.05em; margin-top: 0.4mm; color: ${data.isPassed ? "#157A4A" : "#B91C1C"};">${escapeHtml(statusText)}</div>
           </div>
         </div>
 
@@ -2063,10 +2058,9 @@ export function renderSingleMarksheetBodyHtml(
           </div>
         ` : ""}
 
-        <!-- Grading Reference (when photo is used) & QR Verification -->
-        <div style="display: flex; gap: 3mm; align-items: stretch; justify-content: flex-end; margin-top: ${compactMode ? "2mm" : "3mm"};">
-          ${safePhotoUrl
+        ${safePhotoUrl
       ? `
+          <div style="display: flex; justify-content: flex-start; margin-top: ${compactMode ? "2mm" : "2.5mm"};">
             <div style="width: 44mm; border: 0.5pt solid var(--p-hair); border-top: 1.25pt solid var(--p-rule); background: var(--p-paper);">
               <table style="width: 100%; border-collapse: collapse; font-size: 6.4pt; line-height: 1.15;">
                 <thead>
@@ -2079,17 +2073,18 @@ export function renderSingleMarksheetBodyHtml(
                 <tbody>${gradingScaleHtml}</tbody>
               </table>
             </div>
-          `
+          </div>
+        `
       : ""
     }
-          <div style="display: flex; align-items: center; justify-content: center;">
-            ${renderQrSvg(verificationCode, "Verify", { sizeMm: compactMode ? 12 : 14, hideCodeText: true })}
-          </div>
-        </div>
 
-        <!-- Official Signatures -->
-        <div style="margin-top: ${compactMode ? "2.5mm" : "5mm"};">
-          ${renderSignatureBlocks([
+        <!-- QR Verification & Official Signatures -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; margin-top: ${compactMode ? "2mm" : "7mm"};">
+          <div style="flex-shrink: 0;">
+            ${renderQrSvg(verificationCode, "Verify", { sizeMm: compactMode ? 11.5 : 15, hideCodeText: true })}
+          </div>
+          <div style="flex: 1; max-width: 142mm;">
+            ${renderSignatureBlocks([
       {
         title: "Class Teacher",
         name: data.classTeacherName || undefined,
@@ -2100,6 +2095,7 @@ export function renderSingleMarksheetBodyHtml(
         name: school?.principal_name || undefined,
       },
     ])}
+          </div>
         </div>
 
         ${renderDocFooter({
@@ -2123,6 +2119,7 @@ export function generateMarksheetHtml(
     theme: "minimal",
     minimalVariant: "document",
     school,
+    extraCss: `@page { size: A4 portrait; margin: 6.5mm 11mm 7mm; } .pd-signatures { margin-top: 2mm; } .pd-sig-space { height: 10mm; } .pd-footer { margin-top: 2mm; }`,
   });
 }
 
@@ -2241,10 +2238,9 @@ export function generateTabulationSheetHtml(
               ? "—"
               : formatPrintNum(sc.obtainedMarks);
           return `
-            <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: ${failed ? "700" : "400"
-            }; ${failed ? "color: #991b1b; text-decoration: underline; background: rgba(254, 242, 242, 0.72);" : "color: var(--p-ink);"
+            <td class="pd-text-center pd-num" ${failed ? 'data-emphasis="true"' : ""} style="padding: ${cellPad}; font-size: ${fontSize}; ${failed ? "color: #991b1b; text-decoration: underline; background: rgba(254, 242, 242, 0.72);" : "color: var(--p-ink);"
             }">
-              ${val}${sc.grade ? `<div style="font-size: 5.8pt; font-weight: 400; color: var(--p-ink-3);">${escapeHtml(sc.grade)}</div>` : ""}
+              ${val}${sc.grade ? `<div data-regular="true" style="font-size: 5.8pt; color: var(--p-ink-3);">${escapeHtml(sc.grade)}</div>` : ""}
             </td>
           `;
         })
@@ -2254,30 +2250,30 @@ export function generateTabulationSheetHtml(
 
       return `
         <tr style="break-inside: avoid; page-break-inside: avoid; ${isTopThree ? "background: rgba(248, 250, 252, 0.65);" : ""}">
-          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 600;">
+          <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${escapeHtml(String(row.rollNumber ?? idx + 1))}
           </td>
-          <td style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 600; color: var(--p-ink); white-space: nowrap; max-width: 36mm; overflow: hidden; text-overflow: ellipsis;">
-            ${escapeHtml(row.studentName)}
-            ${row.studentId ? `<div class="pd-mono" style="font-size: 6pt; color: var(--p-ink-3); font-weight: 400;">${escapeHtml(row.studentId)}</div>` : ""}
+          <td style="padding: ${cellPad}; font-size: ${fontSize}; color: var(--p-ink); white-space: nowrap; max-width: 40mm; overflow: hidden; text-overflow: ellipsis;">
+            <span data-emphasis="true">${escapeHtml(row.studentName)}</span>
+            ${row.studentId ? `<div class="pd-mono" style="font-size: 6pt; color: var(--p-ink-3);">${escapeHtml(row.studentId)}</div>` : ""}
           </td>
           ${subjectCells}
-          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 700; background: rgba(248, 250, 252, 0.65);">
+          <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize}; background: rgba(248, 250, 252, 0.65);">
             ${formatPrintNum(row.totalObtained)}
           </td>
-          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 400;">
+          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${row.percentage.toFixed(1)}%
           </td>
-          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 700;">
+          <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${row.gpa.toFixed(2)}
           </td>
-          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 700;">
+          <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${escapeHtml(row.overallGrade)}
           </td>
-          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 600;">
+          <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${row.meritPosition ? formatOrdinalRank(row.meritPosition) : "—"}
           </td>
-          <td class="pd-text-center" style="padding: ${cellPad}; font-size: ${fontSize}; font-weight: 700; color: ${row.isPassed ? "#166534" : "#991b1b"
+          <td class="pd-text-center" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize}; color: ${row.isPassed ? "#157A4A" : "#991b1b"
         };">
             ${row.isPassed ? "PASS" : "FAIL"}
           </td>

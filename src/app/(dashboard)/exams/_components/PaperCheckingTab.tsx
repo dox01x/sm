@@ -653,30 +653,60 @@ export function PaperCheckingTab({
     });
   }, [availableDates]);
 
+  const classMap = useMemo(
+    () => new Map(classes.map((c) => [c.id, c])),
+    [classes]
+  );
+  const sectionMap = useMemo(
+    () => new Map(sections.map((s) => [s.id, s])),
+    [sections]
+  );
+  const sectionsByClassMap = useMemo(() => {
+    const map = new Map<string, SectionInfo[]>();
+    for (const s of sections) {
+      const list = map.get(s.class_id);
+      if (list) list.push(s);
+      else map.set(s.class_id, [s]);
+    }
+    return map;
+  }, [sections]);
+  const subjectMap = useMemo(
+    () => new Map(subjects.map((s) => [s.id, s])),
+    [subjects]
+  );
+  const teacherMap = useMemo(
+    () => new Map(teachers.map((t) => [t.id, t])),
+    [teachers]
+  );
+  const routineTeacherMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of routines) {
+      const key = `${r.class_id}||${r.section_id}||${r.subject_id}`;
+      if (!map.has(key) && r.teacher_id) {
+        map.set(key, r.teacher_id);
+      }
+    }
+    return map;
+  }, [routines]);
+
   const getRoutineTeacherId = useCallback(
     (classId: string, sectionId: string | null, subjectId: string) => {
       if (!sectionId) return "";
-      const match = routines.find(
-        (r) =>
-          r.class_id === classId &&
-          r.section_id === sectionId &&
-          r.subject_id === subjectId
-      );
-      return match?.teacher_id || "";
+      return routineTeacherMap.get(`${classId}||${sectionId}||${subjectId}`) || "";
     },
-    [routines]
+    [routineTeacherMap]
   );
 
   const getClassName = useCallback(
-    (id: string) => classes.find((c) => c.id === id)?.name || "—",
-    [classes]
+    (id: string) => classMap.get(id)?.name || "—",
+    [classMap]
   );
   const getSectionName = useCallback(
     (id: string | null) => {
       if (!id) return "";
-      return sections.find((s) => s.id === id)?.name || "";
+      return sectionMap.get(id)?.name || "";
     },
-    [sections]
+    [sectionMap]
   );
   const getClassNameWithSection = useCallback(
     (dist: Distribution) => {
@@ -687,16 +717,16 @@ export function PaperCheckingTab({
     [getClassName, getSectionName]
   );
   const getSubjectName = useCallback(
-    (id: string) => subjects.find((s) => s.id === id)?.name || "—",
-    [subjects]
+    (id: string) => subjectMap.get(id)?.name || "—",
+    [subjectMap]
   );
   const getTeacherName = useCallback(
-    (id: string) => teachers.find((t) => t.id === id)?.name || "—",
-    [teachers]
+    (id: string) => teacherMap.get(id)?.name || "—",
+    [teacherMap]
   );
   const getTeacherDesignation = useCallback(
-    (id: string) => teachers.find((t) => t.id === id)?.designation || "—",
-    [teachers]
+    (id: string) => teacherMap.get(id)?.designation || "—",
+    [teacherMap]
   );
 
   const formatDate = useCallback((d: string | null | undefined) => {
@@ -707,16 +737,20 @@ export function PaperCheckingTab({
   }, []);
 
   const displayRows = useMemo(() => {
-    const matchedDists = distributions.filter(
-      (d) =>
-        selectedDate === "all" ||
-        schedules.some(
-          (s) =>
-            s.class_id === d.class_id &&
-            s.subject_id === d.subject_id &&
-            s.exam_date === selectedDate
+    const selectedScheduleKeys =
+      selectedDate === "all"
+        ? null
+        : new Set(
+            schedules
+              .filter((s) => s.exam_date === selectedDate)
+              .map((s) => `${s.class_id}||${s.subject_id}`)
+          );
+
+    const matchedDists = selectedScheduleKeys
+      ? distributions.filter((d) =>
+          selectedScheduleKeys.has(`${d.class_id}||${d.subject_id}`)
         )
-    );
+      : distributions;
 
     const processedDists: Distribution[] = [];
     const distsByClassSubj: { [key: string]: Distribution[] } = {};
@@ -729,7 +763,7 @@ export function PaperCheckingTab({
 
     Object.keys(distsByClassSubj).forEach((key) => {
       const [classId] = key.split("||");
-      const classSections = sections.filter((s) => s.class_id === classId);
+      const classSections = sectionsByClassMap.get(classId) ?? [];
       const list = distsByClassSubj[key];
 
       if (classSections.length === 0) {
@@ -778,19 +812,18 @@ export function PaperCheckingTab({
     });
 
     const rows = [...processedDists];
+    const existingRowKeys = new Set(
+      rows.map(
+        (r) => `${r.class_id}||${r.section_id || "none"}||${r.subject_id}`
+      )
+    );
 
     Object.values(uniqueActive).forEach((schedule) => {
-      const classSections = sections.filter(
-        (sec) => sec.class_id === schedule.class_id
-      );
+      const classSections = sectionsByClassMap.get(schedule.class_id) ?? [];
       if (classSections.length === 0) {
-        const hasDist = rows.some(
-          (r) =>
-            r.class_id === schedule.class_id &&
-            !r.section_id &&
-            r.subject_id === schedule.subject_id
-        );
-        if (!hasDist) {
+        const key = `${schedule.class_id}||none||${schedule.subject_id}`;
+        if (!existingRowKeys.has(key)) {
+          existingRowKeys.add(key);
           rows.push({
             id: `virtual||${schedule.id}||${schedule.class_id}||none||${schedule.subject_id}`,
             exam_id: selectedExam,
@@ -812,13 +845,9 @@ export function PaperCheckingTab({
         }
       } else {
         classSections.forEach((sec) => {
-          const hasDist = rows.some(
-            (r) =>
-              r.class_id === schedule.class_id &&
-              r.section_id === sec.id &&
-              r.subject_id === schedule.subject_id
-          );
-          if (!hasDist) {
+          const key = `${schedule.class_id}||${sec.id}||${schedule.subject_id}`;
+          if (!existingRowKeys.has(key)) {
+            existingRowKeys.add(key);
             rows.push({
               id: `virtual||${schedule.id}||${schedule.class_id}||${sec.id}||${schedule.subject_id}`,
               exam_id: selectedExam,
@@ -843,26 +872,31 @@ export function PaperCheckingTab({
     });
 
     return rows;
-  }, [schedules, distributions, sections, selectedDate, selectedExam]);
+  }, [schedules, distributions, sectionsByClassMap, selectedDate, selectedExam]);
+
+  const scheduleStartTimeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of schedules) {
+      const key = `${s.class_id}||${s.subject_id}`;
+      if (!map.has(key) && s.start_time) {
+        map.set(key, s.start_time);
+      }
+    }
+    return map;
+  }, [schedules]);
 
   const sortedDisplayRows = useMemo(() => {
     return [...displayRows].sort((a, b) => {
-      const classA = classes.find((c) => c.id === a.class_id);
-      const classB = classes.find((c) => c.id === b.class_id);
-      const valA = classA?.numeric_value ?? 999;
-      const valB = classB?.numeric_value ?? 999;
+      const valA = classMap.get(a.class_id)?.numeric_value ?? 999;
+      const valB = classMap.get(b.class_id)?.numeric_value ?? 999;
 
       if (valA !== valB) return valA - valB;
 
-      const schedA = schedules.find(
-        (s) => s.class_id === a.class_id && s.subject_id === a.subject_id
-      );
-      const schedB = schedules.find(
-        (s) => s.class_id === b.class_id && s.subject_id === b.subject_id
-      );
-      return (schedA?.start_time || "").localeCompare(schedB?.start_time || "");
+      const timeA = scheduleStartTimeMap.get(`${a.class_id}||${a.subject_id}`) || "";
+      const timeB = scheduleStartTimeMap.get(`${b.class_id}||${b.subject_id}`) || "";
+      return timeA.localeCompare(timeB);
     });
-  }, [displayRows, classes, schedules]);
+  }, [displayRows, classMap, scheduleStartTimeMap]);
 
   const filteredDisplayRows = useMemo(() => {
     return sortedDisplayRows.filter((d) => {
@@ -1624,115 +1658,75 @@ export function PaperCheckingTab({
     const examName =
       exams.find((e) => e.id === selectedExam)?.name || "Examination";
 
-    const sortedClasses = [...classes].sort(
-      (a, b) => (a.numeric_value ?? 999) - (b.numeric_value ?? 999)
-    );
-    const rateGroups: {
-      names: string[];
-      mainRate: number;
-      recheckRate: number;
-    }[] = [];
-
-    for (const c of sortedClasses) {
-      const m = Number(c.paper_checking_rate) || 0;
-      const r = Number(c.paper_recheck_rate) || 0;
-      if (m === 0 && r === 0) continue;
-      const last = rateGroups[rateGroups.length - 1];
-      if (last && last.mainRate === m && last.recheckRate === r) {
-        last.names.push(c.name);
-      } else {
-        rateGroups.push({ names: [c.name], mainRate: m, recheckRate: r });
-      }
-    }
-
-    const ratesSummaryText =
-      rateGroups.length > 0
-        ? rateGroups
-            .map((g) => {
-              const range =
-                g.names.length === 1
-                  ? g.names[0]
-                  : `${g.names[0]}–${g.names[g.names.length - 1]}`;
-              return `${range}: Main Rate = BDT ${g.mainRate}${
-                g.recheckRate > 0 ? `, Recheck Rate = BDT ${g.recheckRate}` : ""
-              }`;
-            })
-            .join("  •  ")
-        : "No class evaluation rates configured (BDT 0.00)";
-
     let tableRowsHtml = "";
     let slCount = 0;
     teacherRemunerationList.forEach((teacherData) => {
       slCount++;
-      const rowCount = teacherData.items.length;
-      teacherData.items.forEach((item, itemIdx) => {
+      const orderedItems = [
+        ...teacherData.items.filter((i) => i.dutyType !== "recheck"),
+        ...teacherData.items.filter((i) => i.dutyType === "recheck"),
+      ];
+      const rowCount = orderedItems.length;
+      orderedItems.forEach((item, itemIdx) => {
         const isFirst = itemIdx === 0;
         const isRecheck = item.dutyType === "recheck";
         tableRowsHtml += `
           <tr>
             ${
               isFirst
-                ? `<td rowspan="${rowCount}" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;vertical-align:middle;font-weight:700">${slCount
+                ? `<td rowspan="${rowCount}" data-emphasis="true" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;vertical-align:middle;">${slCount
                     .toString()
                     .padStart(2, "0")}</td>`
                 : ""
             }
             ${
               isFirst
-                ? `<td rowspan="${rowCount}" style="font-weight:700;vertical-align:middle;color:var(--p-ink);">${escapeHtml(
+                ? `<td rowspan="${rowCount}" data-emphasis="true" style="vertical-align:middle;color:var(--p-ink);">${escapeHtml(
                     teacherData.teacherName
                   )}</td>`
                 : ""
             }
             <td>${escapeHtml(item.className)}</td>
-            <td>${escapeHtml(item.subjectName)}${
-          isRecheck
-            ? ` <span style="font-size:8pt;font-weight:700;color:var(--p-accent);border:0.5pt solid var(--p-accent);padding:1px 4px;border-radius:2px;margin-left:4px;">Recheck</span>`
-            : ""
-        }</td>
-            <td style="text-align:center;font-weight:700;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
+            <td>${
+              isRecheck
+                ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;"><span>${escapeHtml(
+                    item.subjectName
+                  )}</span><span data-emphasis="true" style="flex-shrink:0;font-size:7pt;color:var(--p-accent);border:0.5pt solid var(--p-accent);padding:0.5px 3.5px;border-radius:2px;line-height:1.25;">Recheck</span></div>`
+                : escapeHtml(item.subjectName)
+            }</td>
+            <td data-emphasis="true" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
               item.copies
             }</td>
-            <td style="text-align:right;font-weight:${
-              !isRecheck ? "bold" : "normal"
-            };font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
+            <td${!isRecheck ? ' data-emphasis="true"' : ""} style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
           !isRecheck ? `${formatBillCurrency(item.mainAmount)}` : `—`
         }</td>
-            <td style="text-align:right;font-weight:${
-              isRecheck ? "bold" : "normal"
-            };font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
+            <td${isRecheck ? ' data-emphasis="true"' : ""} style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
           isRecheck ? `${formatBillCurrency(item.recheckAmount)}` : `—`
         }</td>
-            <td style="text-align:right;font-weight:bold;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${formatBillCurrency(
+            <td data-emphasis="true" style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${formatBillCurrency(
               item.totalAmount
             )}</td>
-            ${
-              isFirst
-                ? `<td rowspan="${rowCount}" style="vertical-align:middle;text-align:center;border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>`
-                : ""
-            }
           </tr>
         `;
       });
       if (rowCount > 1) {
         tableRowsHtml += `
-          <tr style="background:var(--p-fill);font-weight:bold">
+          <tr class="pd-total-row" style="background:var(--p-fill);">
             <td colspan="4" style="text-align:right;font-size:8.5pt;color:var(--p-ink-2);">Subtotal (${escapeHtml(
               teacherData.teacherName
             )}):</td>
-            <td style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
+            <td data-emphasis="true" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
               teacherData.totalCopies
             }</td>
-            <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(
+            <td data-emphasis="true" style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(
               teacherData.mainAmount
             )}</td>
-            <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(
+            <td data-emphasis="true" style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(
               teacherData.recheckAmount
             )}</td>
-            <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:700">${formatBillCurrency(
+            <td data-emphasis="true" style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(
               teacherData.totalAmount
             )}</td>
-            <td></td>
           </tr>
         `;
       }
@@ -1747,9 +1741,15 @@ export function PaperCheckingTab({
       { title: "Exam Controller" },
       { title: "Principal" },
     ]);
+    const footerDate = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Dhaka",
+    });
     const footerHtml = renderDocFooter({
       docNo: `EVAL-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
 
@@ -1758,52 +1758,42 @@ export function PaperCheckingTab({
       ${titleHtml}
       <div class="pd-meta-row">
         <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-        <div><strong>EXAMINERS:</strong> ${teacherRemunerationList.length} Teachers</div>
-        <div><strong>TOTAL SCRIPTS:</strong> ${remunerationStats.totalCopies}</div>
         <div><strong>TOTAL PAYABLE:</strong> BDT ${formatBillCurrency(
           remunerationStats.totalAmount
         )}</div>
+        <div><strong>DATE:</strong> ${footerDate}</div>
       </div>
-      <div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 10px;">
+      <div class="pd-words-box" style="margin-bottom: 10px;">
         <strong>Payable in Words:</strong> ${escapeHtml(
           amountInWords(remunerationStats.totalAmount)
         )}
       </div>
-      <table class="pd-table" style="margin-bottom: 16px; width: 100%; table-layout: fixed;">
+      <table class="pd-table" style="margin-bottom: 8px; width: 100%; table-layout: fixed;">
         <thead>
           <tr>
             <th style="width: 5%; text-align: center;">Sl.</th>
             <th style="width: 19%;">Examiner Teacher</th>
-            <th style="width: 11%;">Class</th>
-            <th style="width: 16%;">Subject</th>
-            <th style="width: 7%; text-align: center;">Scripts</th>
-            <th style="width: 10%; text-align: right;">Main Amt</th>
-            <th style="width: 10%; text-align: right;">Recheck Amt</th>
+            <th style="width: 13%;">Class</th>
+            <th style="width: 21%;">Subject</th>
+            <th style="width: 9%; text-align: center;">Scripts</th>
+            <th style="width: 11%; text-align: right;">Main Amt</th>
+            <th style="width: 11%; text-align: right;">Recheck Amt</th>
             <th style="width: 11%; text-align: right;">Total (BDT)</th>
-            <th style="width: 11%; text-align: center;">Signature</th>
           </tr>
         </thead>
         <tbody>
           ${tableRowsHtml}
           <tr class="pd-total-row">
-            <td colspan="4" style="text-align: right; padding-right: 12px; font-weight: 700;">GRAND TOTAL SUMMARY</td>
-            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${remunerationStats.totalCopies}</td>
-            <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${formatBillCurrency(remunerationStats.totalMainAmount)}</td>
-            <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${formatBillCurrency(remunerationStats.totalRecheckAmount)}</td>
-            <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${formatBillCurrency(remunerationStats.totalAmount)}</td>
-            <td></td>
+            <td colspan="4" data-emphasis="true" style="text-align: right; padding-right: 12px;">GRAND TOTAL SUMMARY</td>
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${remunerationStats.totalCopies}</td>
+            <td data-emphasis="true" style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(remunerationStats.totalMainAmount)}</td>
+            <td data-emphasis="true" style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(remunerationStats.totalRecheckAmount)}</td>
+            <td data-emphasis="true" style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(remunerationStats.totalAmount)}</td>
           </tr>
         </tbody>
-        <tfoot>
-          <tr>
-            <td colspan="9" style="text-align: left; font-size: 8pt; font-weight: 500; color: var(--p-ink-2); padding: 5px 8px; background: var(--p-fill); border-top: 0.75pt solid var(--p-table-border, var(--p-hair)); border-bottom: none; border-left: none; border-right: none;">
-              <strong>Evaluation Rates:</strong> ${escapeHtml(ratesSummaryText)}
-            </td>
-          </tr>
-        </tfoot>
       </table>
-      <div style="margin-top: 28px; page-break-inside: avoid;">${sigHtml}</div>
-      <div style="margin-top: 14px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     const fullHtml = wrapInPrintHtml({
@@ -1814,9 +1804,11 @@ export function PaperCheckingTab({
       school: schoolInfo,
       body: bodyHtml,
       extraCss: `
+        .pd-table { font-size: 8.5pt !important; }
+        .pd-table th { font-size: 7.5pt !important; padding: 1.5mm 1.5mm !important; }
+        .pd-table td { padding: 1.4mm 1.5mm !important; }
         @media print {
           thead { display: table-header-group; }
-          tfoot { display: table-footer-group; }
           tr { page-break-inside: avoid; }
         }
       `,
@@ -1848,27 +1840,31 @@ export function PaperCheckingTab({
       exams.find((e) => e.id === selectedExam)?.name || "Examination";
 
     let itemRows = "";
-    teacherData.items.forEach((item, idx) => {
+    const orderedVoucherItems = [
+      ...teacherData.items.filter((i) => i.dutyType !== "recheck"),
+      ...teacherData.items.filter((i) => i.dutyType === "recheck"),
+    ];
+    orderedVoucherItems.forEach((item, idx) => {
       const isRecheck = item.dutyType === "recheck";
       itemRows += `
         <tr>
-          <td style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:700;">${
+          <td data-emphasis="true" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
             idx + 1
           }</td>
-          <td style="font-weight:600;">${escapeHtml(item.className)}</td>
+          <td data-emphasis="true">${escapeHtml(item.className)}</td>
           <td>${escapeHtml(item.subjectName)}</td>
-          <td style="text-align:center;font-size:8.5pt;font-weight:700;">${
+          <td style="text-align:center;font-size:8.5pt;">${
             isRecheck
-              ? '<span style="color:var(--p-accent);">Recheck</span>'
+              ? '<span data-emphasis="true" style="color:var(--p-accent);">Recheck</span>'
               : "Main Checking"
           }</td>
-          <td style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:700;">${
+          <td data-emphasis="true" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
             item.copies
           }</td>
           <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(
             isRecheck ? item.recheckRate : item.mainRate
           )}</td>
-          <td style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:bold;">${formatBillCurrency(
+          <td data-emphasis="true" style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${formatBillCurrency(
             item.totalAmount
           )}</td>
         </tr>
@@ -1882,9 +1878,15 @@ export function PaperCheckingTab({
       { title: "Exam Controller" },
       { title: "Principal" },
     ]);
+    const footerDate = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Dhaka",
+    });
     const footerHtml = renderDocFooter({
       docNo: `VOUCHER-${teacherData.teacherName.toUpperCase().replace(/\s+/g, "-")}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
 
@@ -1896,32 +1898,29 @@ export function PaperCheckingTab({
           teacherData.teacherName
         )}</div>
         <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-        <div><strong>TOTAL SCRIPTS:</strong> ${teacherData.totalCopies}</div>
-        <div><strong>NET PAYABLE:</strong> BDT ${formatBillCurrency(
-          teacherData.totalAmount
-        )}</div>
+        <div><strong>DATE:</strong> ${footerDate}</div>
       </div>
       <table class="pd-table" style="margin-bottom: 10px; width: 100%; table-layout: fixed;">
         <thead>
           <tr>
             <th style="width: 6%; text-align: center;">Sl.</th>
-            <th style="width: 17%;">Class</th>
+            <th style="width: 15%;">Class</th>
             <th style="width: 27%;">Subject</th>
             <th style="width: 16%; text-align: center;">Duty Type</th>
-            <th style="width: 9%; text-align: center;">Copies</th>
-            <th style="width: 11%; text-align: right;">Rate (BDT)</th>
+            <th style="width: 10%; text-align: center;">Copies</th>
+            <th style="width: 12%; text-align: right;">Rate (BDT)</th>
             <th style="width: 14%; text-align: right;">Amount (BDT)</th>
           </tr>
         </thead>
         <tbody>${itemRows}</tbody>
         <tfoot>
           <tr class="pd-total-row">
-            <td colspan="4" style="text-align: right; padding-right: 12px;">TOTAL PAYABLE AMOUNT</td>
-            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
+            <td colspan="4" data-emphasis="true" style="text-align: right; padding-right: 12px;">TOTAL PAYABLE AMOUNT</td>
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
               teacherData.totalCopies
             }</td>
-            <td style="text-align: right; font-size: 8pt; color: var(--p-ink-2);">Summary</td>
-            <td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 11pt;">${formatBillCurrency(
+            <td style="text-align: right; color: var(--p-ink-2);">—</td>
+            <td data-emphasis="true" style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 11pt;">${formatBillCurrency(
               teacherData.totalAmount
             )}</td>
           </tr>
@@ -1929,13 +1928,13 @@ export function PaperCheckingTab({
       </table>
       ${
         teacherData.totalAmount > 0
-          ? `<div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 14px;"><strong>Payable in Words:</strong> ${escapeHtml(
+          ? `<div class="pd-words-box" style="margin-bottom: 8px;"><strong>Payable in Words:</strong> ${escapeHtml(
               amountInWords(teacherData.totalAmount)
             )}</div>`
           : ""
       }
-      <div style="margin-top: 32px;">${sigHtml}</div>
-      <div style="margin-top: 16px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     const fullHtml = wrapInPrintHtml({
@@ -1982,11 +1981,6 @@ export function PaperCheckingTab({
     let rowsHtml = "";
     rowsToPrint.forEach((d, idx) => {
       const isVirtual = d.status === "pending_distribution";
-      const statusText = isVirtual
-        ? "Not Assigned"
-        : d.status === "returned"
-          ? "Returned"
-          : "Pending Return";
 
       const teacherId = isVirtual
         ? getRoutineTeacherId(d.class_id, d.section_id, d.subject_id)
@@ -1997,24 +1991,24 @@ export function PaperCheckingTab({
         : "";
 
       rowsHtml += `<tr>
-        <td style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;font-weight:700;">${
+        <td data-emphasis="true" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
           idx + 1
         }</td>
-        <td style="font-weight:700;color:var(--p-ink);">${escapeHtml(
+        <td data-emphasis="true" style="color:var(--p-ink);">${escapeHtml(
           getClassNameWithSection(d)
         )}</td>
         <td>${escapeHtml(getSubjectName(d.subject_id))}</td>
         <td>
-          <div style="font-weight:600;">${escapeHtml(teacherName)}</div>
+          <div data-emphasis="true">${escapeHtml(teacherName)}</div>
           ${
             teacherPhone
-              ? `<div style="font-size:7.5pt;color:var(--p-ink-3);font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">Contact: ${escapeHtml(
+              ? `<div style="font-size:7.5pt;color:var(--p-ink-3);font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${escapeHtml(
                   teacherPhone
                 )}</div>`
               : ""
           }
         </td>
-        <td style="text-align:center;font-weight:700;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
+        <td data-emphasis="true" style="text-align:center;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
           isVirtual ? "0" : d.total_copies
         }</td>
         <td style="text-align:center;font-size:8.5pt;">${
@@ -2025,10 +2019,6 @@ export function PaperCheckingTab({
         <td style="text-align:center;font-size:8.5pt;">${
           !isVirtual && d.date_returned ? formatDate(d.date_returned) : "—"
         }</td>
-        <td style="text-align:center;font-size:8.5pt;font-weight:600;color:var(--p-ink);">${statusText}</td>
-        <td style="font-size:8pt;color:var(--p-ink-2);">${escapeHtml(
-          d.notes || "—"
-        )}</td>
       </tr>`;
     });
 
@@ -2041,7 +2031,7 @@ export function PaperCheckingTab({
     ]);
     const footerHtml = renderDocFooter({
       docNo: `DISTRIB-${selectedExam.substring(0, 8).toUpperCase()}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
 
@@ -2053,29 +2043,26 @@ export function PaperCheckingTab({
         <div><strong>STATUS FILTER:</strong> ${escapeHtml(
           statusToUse.toUpperCase()
         )}</div>
-        <div><strong>TOTAL RECORDS:</strong> ${rowsToPrint.length}</div>
         <div><strong>DATE:</strong> ${escapeHtml(
           formatDate(getDhakaDateString())
         )}</div>
       </div>
-      <table class="pd-table" style="margin-bottom: 16px; width: 100%; table-layout: fixed;">
+      <table class="pd-table" style="margin-bottom: 8px; width: 100%; table-layout: fixed;">
         <thead>
           <tr>
-            <th style="width: 5%; text-align: center;">Sl.</th>
-            <th style="width: 14%;">Class & Section</th>
-            <th style="width: 15%;">Subject</th>
-            <th style="width: 18%;">Examiner Teacher</th>
-            <th style="width: 7%; text-align: center;">Copies</th>
-            <th style="width: 10%; text-align: center;">Date Given</th>
-            <th style="width: 10%; text-align: center;">Date Returned</th>
-            <th style="width: 9%; text-align: center;">Status</th>
-            <th style="width: 12%;">Remarks</th>
+            <th style="width: 6%; text-align: center;">Sl.</th>
+            <th style="width: 16%;">Class & Section</th>
+            <th style="width: 20%;">Subject</th>
+            <th style="width: 24%;">Examiner Teacher</th>
+            <th style="width: 10%; text-align: center;">Copies</th>
+            <th style="width: 12%; text-align: center;">Date Given</th>
+            <th style="width: 12%; text-align: center;">Date Returned</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
       </table>
-      <div style="margin-top: 32px;">${sigHtml}</div>
-      <div style="margin-top: 16px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     const fullHtml = wrapInPrintHtml({

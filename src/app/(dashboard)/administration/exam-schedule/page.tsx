@@ -573,10 +573,10 @@ export default function ExamSchedulePage() {
             const cells = printableDates.map((date) => {
                 const entries = findSchedules(cls.id, date);
                 if (entries.length === 0) return `<td class="pd-text-center" style="color: var(--p-ink-3); font-size: 11pt;">—</td>`;
-                const parts = entries.map((entry) => `<div style="font-weight: 600; font-size: 10pt; color: var(--p-ink);">${escapeHtml(getName(subjectsByClass[cls.id] || [], entry.subject_id))}</div>`);
+                const parts = entries.map((entry) => `<div data-emphasis="true" style="font-size: 9.8pt; color: var(--p-ink);">${escapeHtml(getName(subjectsByClass[cls.id] || [], entry.subject_id))}</div>`);
                 return `<td class="pd-text-center">${parts.join('<div style="border-top: 0.25pt dashed var(--p-hair); margin: 2mm 0;"></div>')}</td>`;
             }).join("");
-            return `<tr><td class="pd-text-center" style="font-weight: 700; width: 26mm; background-color: var(--p-fill);">${escapeHtml(cls.name)}</td>${cells}</tr>`;
+            return `<tr><td class="pd-text-center" data-emphasis="true" style="width: 26mm; background-color: var(--p-fill);">${escapeHtml(cls.name)}</td>${cells}</tr>`;
         }).join("");
 
         // Build instructions HTML

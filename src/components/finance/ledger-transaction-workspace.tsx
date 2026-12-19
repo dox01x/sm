@@ -343,7 +343,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
             <td style="text-transform: capitalize;">${escapeHtml(item.category.replace(/_/g, ' '))}</td>
             <td>${escapeHtml(item.description)}${item.party ? ` <span style="color: var(--p-ink-3); font-size: 8pt;">(${escapeHtml(item.party)})</span>` : ''}</td>
             <td style="text-transform: uppercase; font-size: 8pt; color: var(--p-ink-2);">${escapeHtml(item.payment_method.replace(/_/g, ' '))}</td>
-            <td class="pd-text-right pd-mono" style="font-weight: 600;">${escapeHtml(amt)}</td>
+            <td class="pd-text-right pd-mono" data-emphasis="true">${escapeHtml(amt)}</td>
           </tr>
         `;
       })
@@ -371,9 +371,9 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
           ${tableRows}
         </tbody>
         <tfoot>
-          <tr>
-            <td colspan="5" class="pd-text-right" style="font-weight: 700;">Total (${records.length} Entries)</td>
-            <td class="pd-text-right pd-mono" style="font-weight: 700;">${escapeHtml(formatTaka(totalAmount))}</td>
+          <tr class="pd-total-row">
+            <td colspan="5" class="pd-text-right">Total (${records.length} Entries)</td>
+            <td class="pd-text-right pd-mono">${escapeHtml(formatTaka(totalAmount))}</td>
           </tr>
         </tfoot>
       </table>

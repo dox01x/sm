@@ -1,11 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import {
   subscribePrintPreview,
   type PrintPreviewRequest,
 } from "@/lib/print-preview-bus";
+
+const PrintPreviewModal = dynamic(
+  () =>
+    import("@/components/print/print-preview-modal").then(
+      (mod) => mod.PrintPreviewModal
+    ),
+  { ssr: false }
+);
 
 export function GlobalPrintPreviewHost() {
   const [request, setRequest] = useState<PrintPreviewRequest | null>(null);
@@ -16,15 +24,17 @@ export function GlobalPrintPreviewHost() {
     });
   }, []);
 
+  if (!request) return null;
+
   return (
     <PrintPreviewModal
-      open={Boolean(request)}
+      open
       onOpenChange={(open) => {
         if (!open) setRequest(null);
       }}
-      title={request?.title || "Document Print Preview"}
-      html={request?.html || ""}
-      landscape={Boolean(request?.landscape)}
+      title={request.title || "Document Print Preview"}
+      html={request.html || ""}
+      landscape={Boolean(request.landscape)}
     />
   );
 }

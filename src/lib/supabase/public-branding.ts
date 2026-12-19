@@ -65,9 +65,11 @@ const BRANDING_COLUMN_TIERS = [
 
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 let cachedBranding: { data: PublicSchoolBranding; expiresAt: number } | null = null;
+let inFlightBranding: Promise<PublicSchoolBranding> | null = null;
 
 export function invalidatePublicBrandingCache(): void {
   cachedBranding = null;
+  inFlightBranding = null;
 }
 
 function mapBrandingRow(
@@ -123,11 +125,39 @@ export async function getPublicSchoolBranding(options?: {
     return cachedBranding.data;
   }
 
-  try {
-    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      const admin = createAdminClient();
+  if (!options?.bypassCache && inFlightBranding) {
+    return inFlightBranding;
+  }
+
+  const runLookup = async (): Promise<PublicSchoolBranding> => {
+    try {
+      if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        const admin = createAdminClient();
+        const mapped = await queryBrandingWithFallback(async (cols) => {
+          const res = await admin
+            .from("school_info")
+            .select(cols)
+            .order("created_at", { ascending: true })
+            .limit(1)
+            .maybeSingle();
+          return {
+            data: res.data as Partial<PublicSchoolBranding> | null,
+            error: res.error,
+          };
+        });
+        if (mapped) {
+          cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
+          return mapped;
+        }
+      }
+    } catch (err) {
+      console.warn("[PublicBranding] admin lookup fallback:", err);
+    }
+
+    try {
+      const supabase = await createServerSupabaseClient();
       const mapped = await queryBrandingWithFallback(async (cols) => {
-        const res = await admin
+        const res = await supabase
           .from("school_info")
           .select(cols)
           .order("created_at", { ascending: true })
@@ -142,33 +172,20 @@ export async function getPublicSchoolBranding(options?: {
         cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
         return mapped;
       }
+      return cachedBranding?.data ?? EMPTY_BRANDING;
+    } catch {
+      return cachedBranding?.data ?? EMPTY_BRANDING;
     }
-  } catch (err) {
-    console.warn("[PublicBranding] admin lookup fallback:", err);
+  };
+
+  if (options?.bypassCache) {
+    return runLookup();
   }
 
-  try {
-    const supabase = await createServerSupabaseClient();
-    const mapped = await queryBrandingWithFallback(async (cols) => {
-      const res = await supabase
-        .from("school_info")
-        .select(cols)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      return {
-        data: res.data as Partial<PublicSchoolBranding> | null,
-        error: res.error,
-      };
-    });
-    if (mapped) {
-      cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
-      return mapped;
-    }
-    return cachedBranding?.data ?? EMPTY_BRANDING;
-  } catch {
-    return cachedBranding?.data ?? EMPTY_BRANDING;
-  }
+  inFlightBranding = runLookup().finally(() => {
+    inFlightBranding = null;
+  });
+  return inFlightBranding;
 }
 
 /**

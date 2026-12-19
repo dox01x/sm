@@ -93,10 +93,10 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         </div>
 
         {/* Employee Metadata Strip */}
-        <div className="pd-info-grid pd-info-grid-3 pd-minimal-strip mb-3">
+        <div className="pd-info-grid pd-info-grid-4 pd-minimal-strip mb-3">
           <div className="pd-info-item">
             <span className="pd-info-label">Employee Name</span>
-            <span className="pd-info-value">{data.staff.name}</span>
+            <span className="pd-info-value" data-emphasis="true">{data.staff.name}</span>
           </div>
           <div className="pd-info-item">
             <span className="pd-info-label">Designation</span>
@@ -107,12 +107,10 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
             <span className="pd-info-value pd-num">{data.staff.phone || 'N/A'}</span>
           </div>
           <div className="pd-info-item">
-            <span className="pd-info-label">Payment Method</span>
-            <span className="pd-info-value">{formatPaymentMethodLabel(data.payment_method || 'bank')}</span>
-          </div>
-          <div className="pd-info-item">
             <span className="pd-info-label">Status</span>
-            <span className="pd-info-value">PAID</span>
+            <span className="pd-info-value">
+              <span className="pd-status-stamp pd-status-stamp--paid text-[9px] px-1.5 py-0">PAID</span>
+            </span>
           </div>
         </div>
 
@@ -127,8 +125,8 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
           </thead>
           <tbody>
             <tr>
-              <td className="font-bold text-[var(--p-ink)]">Basic Salary</td>
-              <td className="pd-text-right pd-num tabular-nums font-bold text-[var(--p-ink)]">{formatTaka(data.basic_salary)}</td>
+              <td data-emphasis="true" className="text-[var(--p-ink)]">Basic Salary</td>
+              <td data-emphasis="true" className="pd-text-right pd-num tabular-nums text-[var(--p-ink)]">{formatTaka(data.basic_salary)}</td>
             </tr>
             {data.allowances && data.allowances.length > 0 && (
               <>
@@ -189,7 +187,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         {/* Amount in Words */}
         <div className="pd-words-box mb-3">
           <div className="pd-words-label">Amount in Words</div>
-          <div className="pd-words-text pd-sans">{amountInWords(data.net_salary)}</div>
+          <div className="pd-words-text pd-sans" data-emphasis="true">{amountInWords(data.net_salary)}</div>
         </div>
 
         {/* Signature & Verification Block */}

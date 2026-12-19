@@ -239,7 +239,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       font-variant-numeric: tabular-nums;
       font-feature-settings: "tnum" 1;
       border: 0.8pt solid var(--p-table-border);
-      border-top: 1.25pt solid var(--p-accent);
+      border-top: 1.25pt solid var(--p-rule);
       margin-bottom: 4mm;
       page-break-inside: auto;
       background: transparent;
@@ -270,7 +270,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       white-space: normal;
     }
     table.data-table thead tr:first-child th {
-      border-top: 1.25pt solid var(--p-accent) !important;
+      border-top: 1.25pt solid var(--p-rule) !important;
     }
     table.data-table td {
       padding: 1.3mm 1.5mm;
@@ -386,6 +386,13 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       font-weight: 450 !important;
       font-variation-settings: "GRAD" 0 !important;
     }
+    .pd-total-row td, .pd-total-row td *,
+    .pd-sig-title, .pd-sig-title *,
+    .pd-stat-num, .pd-stat-num *,
+    [data-emphasis="true"], [data-emphasis="true"] * {
+      font-weight: 600 !important;
+      font-variation-settings: "GRAD" 0 !important;
+    }
   `;
 }
 
@@ -434,9 +441,11 @@ function wrapResultsMinimalHtml(options: {
 function renderHeader(meta: PrintReportMeta, title: string): string {
   const schoolName = (meta.schoolInfo?.name || INSTITUTION_DEFAULTS.name).trim();
   const schoolAddress = (meta.schoolInfo?.address || (!meta.schoolInfo ? INSTITUTION_DEFAULTS.address : "")).trim();
+  const eiin = (meta.schoolInfo?.eiin ?? "").toString().trim();
   const contactLine = formatInstitutionContactLine(
     meta.schoolInfo as unknown as PrintSchoolInfo | null
   );
+  const fullMetaLine = [eiin ? `EIIN: ${eiin}` : "", contactLine].filter(Boolean).join(" \u00B7 ");
   const logoUrl = sanitizeLogoUrl(meta.schoolInfo?.logo_url);
 
   const metaPieces: string[] = [];
@@ -462,7 +471,7 @@ function renderHeader(meta: PrintReportMeta, title: string): string {
       <div style="${logoUrl ? "padding: 0 20mm;" : ""}">
         <h1 class="school-name">${escapeHtml(schoolName)}</h1>
         ${schoolAddress ? `<div class="school-address">${escapeHtml(schoolAddress)}</div>` : ""}
-        ${contactLine ? `<div class="school-meta">${escapeHtml(contactLine)}</div>` : ""}
+        ${fullMetaLine ? `<div class="school-meta">${escapeHtml(fullMetaLine)}</div>` : ""}
       </div>
       <div style="margin: 2.2mm 0 3.5mm; border-top: 1pt solid var(--p-rule);"></div>
       <div class="report-title">${escapeHtml(title)}</div>
@@ -479,15 +488,15 @@ function renderSignatures(teacherLabel = "Prepared By", principalName?: string |
     <div class="signatures-block" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12mm; align-items: start; justify-items: center; margin-top: 10mm; page-break-inside: avoid; break-inside: avoid;">
       <div class="signature-item" style="width: 100%; max-width: 48mm; text-align: center;">
         <div style="height: 18mm;"></div>
-        <div style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink); text-transform: uppercase;">${escapeHtml(teacherLabel)}</div>
+        <div class="pd-sig-title" style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink);">${escapeHtml(teacherLabel)}</div>
       </div>
       <div class="signature-item" style="width: 100%; max-width: 48mm; text-align: center;">
         <div style="height: 18mm;"></div>
-        <div style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink); text-transform: uppercase;">Exam Controller</div>
+        <div class="pd-sig-title" style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink);">Exam Controller</div>
       </div>
       <div class="signature-item" style="width: 100%; max-width: 48mm; text-align: center;">
         <div style="height: 18mm;"></div>
-        <div style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink); text-transform: uppercase;">Principal</div>
+        <div class="pd-sig-title" style="border-top: 0.6pt solid var(--p-rule); padding-top: 1.5mm; font-size: 9pt; color: var(--p-ink);">Principal</div>
         ${principalName ? `<div style="font-size: 8pt; color: var(--p-ink-3);">${escapeHtml(principalName)}</div>` : ""}
       </div>
     </div>
@@ -497,12 +506,13 @@ function renderSignatures(teacherLabel = "Prepared By", principalName?: string |
 /**
  * Footer HTML
  */
-function renderFooter(website?: string | null): string {
+function renderFooter(website?: string | null, docRef?: string | null): string {
   const currentDate = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   return `
-    <div class="print-footer" style="margin-top: 6mm; padding-top: 2mm; border-top: 0.5pt solid var(--p-hair); display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--p-ink-3); page-break-inside: avoid; break-inside: avoid;">
-      <div>Printed: ${currentDate}</div>
-      <div>${escapeHtml(website || "")}</div>
+    <div class="print-footer" style="margin-top: 6mm; padding-top: 2mm; border-top: 0.5pt solid var(--p-hair); display: flex; justify-content: space-between; gap: 4mm; font-size: 7.5pt; color: var(--p-ink-3); page-break-inside: avoid; break-inside: avoid;">
+      <div style="text-align: left;">${docRef ? `Ref: ${escapeHtml(docRef)}` : "Official Academic Report"}</div>
+      <div style="text-align: center;">${escapeHtml(website || "")}</div>
+      <div style="text-align: right;">Printed: ${currentDate}</div>
     </div>
   `;
 }
@@ -541,10 +551,10 @@ export function generateStudentFailureReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">${escapeHtml(st.roll)}</td>
-          <td style="text-align: left;">${escapeHtml(st.name)}</td>
+          <td data-emphasis="true" style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">${escapeHtml(st.roll)}</td>
+          <td data-emphasis="true" style="text-align: left;">${escapeHtml(st.name)}</td>
           <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">${st.totalSubjectsAssessed}</td>
-          <td style="text-align: center;">
+          <td data-emphasis="true" style="text-align: center; ${isFailed ? "color: #B91C1C;" : "color: var(--p-ink-3);"}">
             ${isFailed ? `${st.failedCount} Failed` : "0"}
           </td>
           <td style="text-align: left;">
@@ -553,7 +563,7 @@ export function generateStudentFailureReportHtml(
           <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">
             ${st.percentage}%
           </td>
-          <td style="text-align: center;">
+          <td data-emphasis="true" style="text-align: center; ${st.status === "FAILED" ? "color: #B91C1C;" : st.status === "PASSED" ? "color: #157A4A;" : ""}">
             ${st.status === "FAILED" ? "Fail" : st.status === "PASSED" ? "Pass" : "—"}
           </td>
         </tr>
@@ -564,6 +574,15 @@ export function generateStudentFailureReportHtml(
   const body = `
     <div class="print-container">
       ${renderHeader(meta, "Student-wise Examination Failure Breakdown Report")}
+
+      ${_overview && _overview.totalAssessed > 0 ? `
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5mm 4mm; padding: 1.6mm 1mm; margin-bottom: 2.5mm; border-top: 0.5pt solid var(--p-hair); border-bottom: 0.5pt solid var(--p-hair); font-size: 8pt; color: var(--p-ink-2);">
+          <span>Assessed: <strong data-emphasis="true" style="color: var(--p-ink);">${_overview.totalAssessed}</strong> of ${_overview.totalStudents}</span>
+          <span>Passed All: <strong data-emphasis="true" style="color: #157A4A;">${_overview.passedAllCount} (${_overview.passedAllPercentage}%)</strong></span>
+          <span>Failed Any: <strong data-emphasis="true" style="color: #B91C1C;">${_overview.failedAnyCount} (${_overview.failedAnyPercentage}%)</strong></span>
+          ${_overview.mostFailedSubject ? `<span>Most Failed: <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(_overview.mostFailedSubject.subjectName)}</strong> (${_overview.mostFailedSubject.failedCount})</span>` : ""}
+        </div>
+      ` : ""}
 
       <table class="data-table">
         <thead>
@@ -722,10 +741,10 @@ export function generateComprehensiveAnalyticsReportHtml(
 
       return `
         <tr>
-          <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">${escapeHtml(st.roll)}</td>
-          <td style="text-align: left;">${escapeHtml(st.name)}</td>
+          <td data-emphasis="true" style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">${escapeHtml(st.roll)}</td>
+          <td data-emphasis="true" style="text-align: left;">${escapeHtml(st.name)}</td>
           <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">${st.totalSubjectsAssessed}</td>
-          <td style="text-align: center;">
+          <td data-emphasis="true" style="text-align: center; ${isFailed ? "color: #B91C1C;" : "color: var(--p-ink-3);"}">
             ${isFailed ? `${st.failedCount} Failed` : "0"}
           </td>
           <td style="text-align: left;">
@@ -734,7 +753,7 @@ export function generateComprehensiveAnalyticsReportHtml(
           <td style="text-align: center; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1;">
             ${st.percentage}%
           </td>
-          <td style="text-align: center;">
+          <td data-emphasis="true" style="text-align: center; ${st.status === "FAILED" ? "color: #B91C1C;" : st.status === "PASSED" ? "color: #157A4A;" : ""}">
             ${st.status === "FAILED" ? "Fail" : st.status === "PASSED" ? "Pass" : "—"}
           </td>
         </tr>

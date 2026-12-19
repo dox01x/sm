@@ -1210,7 +1210,7 @@ export function SeatPlanTab({
                 <div><strong>SEATED:</strong> ${totalInRoom} Candidates</div>
               </div>
 
-              <div style="text-align: center; margin: 10px 0 16px 0; border-top: 1.5pt solid var(--p-accent); border-bottom: 0.75pt solid var(--p-hair); padding: 12px 20px; background: transparent;">
+              <div style="text-align: center; margin: 10px 0 16px 0; border-top: 1.5pt solid var(--p-rule); border-bottom: 0.75pt solid var(--p-hair); padding: 12px 20px; background: transparent;">
                 <div class="pd-door-room-number" data-heading="true" style="font-size: 44pt; font-weight: 700; line-height: 1.1; font-family: var(--p-font-sans); letter-spacing: 0.5px; color: var(--p-ink);">${escapeHtml(
             room.name
           )}</div>
@@ -1230,15 +1230,15 @@ export function SeatPlanTab({
             .map(
               (item) => `
                     <tr>
-                      <td style="font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(
+                      <td data-emphasis="true" style="font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(
                 item.className
               )}</td>
                       <td style="font-size: 12.5pt; padding: 2.8mm 3.5mm;">${escapeHtml(
                 item.sectionName.replace(/^Section\s+/i, "")
               )}</td>
-                      <td style="text-align: center; font-size: 13.5pt; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; padding: 2.8mm 3.5mm;">${item.count
+                      <td data-emphasis="true" style="text-align: center; font-size: 13.5pt; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; padding: 2.8mm 3.5mm;">${item.count
                 }</td>
-                      <td style="text-align: right; font-size: 13.5pt; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent); padding: 2.8mm 3.5mm;">${escapeHtml(
+                      <td data-emphasis="true" style="text-align: right; font-size: 13.5pt; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent); padding: 2.8mm 3.5mm;">${escapeHtml(
                   item.rollRange
                 )}</td>
                     </tr>
@@ -1515,7 +1515,7 @@ export function SeatPlanTab({
             (i) =>
               `<span>${escapeHtml(i.className)} (${escapeHtml(
                 i.sectionName.replace(/^Section\s+/i, "")
-              )}):</span> <span style="font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent);">${escapeHtml(
+              )}):</span> <span data-emphasis="true" style="font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent);">${escapeHtml(
                 i.rollRange
               )}</span>`
           )
@@ -1523,10 +1523,10 @@ export function SeatPlanTab({
 
         return `
           <tr>
-            <td style="color: var(--p-ink);">${escapeHtml(room.name)}</td>
-            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${room.capacity
+            <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(room.name)}</td>
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${room.capacity
           }</td>
-            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${roomTotal}</td>
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${roomTotal}</td>
             <td>${classesSummary}</td>
             <td style="font-size: 8.5pt; line-height: 1.4;">${rollRangesSummary}</td>
           </tr>
@@ -1543,7 +1543,7 @@ export function SeatPlanTab({
     ]);
     const footerHtml = renderDocFooter({
       docNo: `SEATPLAN-${selectedExam.substring(0, 8).toUpperCase()}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
 
@@ -1556,12 +1556,7 @@ export function SeatPlanTab({
         <div><strong>TOTAL ROOMS:</strong> ${roomsMap.size}</div>
         <div><strong>TOTAL CANDIDATES:</strong> ${totalAllocated}</div>
       </div>
-      <div style="text-align: center; margin-bottom: 14px;">
-        <span style="display: inline-block; padding: 3px 14px; border-bottom: 0.5pt solid var(--p-hair); font-size: 8.5pt; text-transform: uppercase; letter-spacing: 1px; color: var(--p-ink-2); background: transparent;">
-          ▲ Front Direction ▲
-        </span>
-      </div>
-      <table class="pd-table" style="margin-bottom: 16px;">
+      <table class="pd-table" style="margin-bottom: 8px;">
         <thead>
           <tr>
             <th style="width: 18%;">Room Name</th>
@@ -1576,9 +1571,9 @@ export function SeatPlanTab({
         </tbody>
         <tfoot>
           <tr class="pd-total-row">
-            <td>TOTAL SUMMARY</td>
-            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalCapacity}</td>
-            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalAllocated}</td>
+            <td data-emphasis="true">TOTAL SUMMARY</td>
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalCapacity}</td>
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalAllocated}</td>
             <td colspan="2" style="font-size: 8.5pt; color: var(--p-ink-2);">
               Total ${roomsMap.size} examination hall(s) configured for ${escapeHtml(
       examName
@@ -1587,8 +1582,8 @@ export function SeatPlanTab({
           </tr>
         </tfoot>
       </table>
-      <div style="margin-top: 30px;">${sigHtml}</div>
-      <div style="margin-top: 16px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     const fullHtml = wrapInPrintHtml({

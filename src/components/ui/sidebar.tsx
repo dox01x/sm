@@ -334,25 +334,8 @@ function FadingLabel({
   className?: string;
   children: React.ReactNode;
 }) {
-  const prefersReducedMotion = useReducedMotion();
-  return (
-    <AnimatePresence initial={false}>
-      {show && (
-        <m.span
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{
-            duration: prefersReducedMotion ? 0 : 0.12,
-            ease: EASE_OUT,
-          }}
-          className={className}
-        >
-          {children}
-        </m.span>
-      )}
-    </AnimatePresence>
-  );
+  if (!show) return null;
+  return <span className={className}>{children}</span>;
 }
 
 /* ─── <SidebarHeader> ───────────────────────────────────────── */

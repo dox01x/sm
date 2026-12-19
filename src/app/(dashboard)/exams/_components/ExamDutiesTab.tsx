@@ -1618,7 +1618,7 @@ export function ExamDutiesTab({
     const titleHtml = renderDocTitle(rosterTitle);
     const footerHtml = renderDocFooter({
       docNo: `DUTY-ROSTER-${selectedDate || "SESSION"}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
 
@@ -1645,7 +1645,7 @@ export function ExamDutiesTab({
         </thead>
         <tbody>${tableRowsHtml}</tbody>
       </table>
-      <div style="margin-top: 14px;">${footerHtml}</div>
+      ${footerHtml}
     `;
 
     const fullHtml = wrapInPrintHtml({
@@ -1705,15 +1705,6 @@ export function ExamDutiesTab({
     );
     const grandTotalAmount = totalDuties * rate;
 
-    const examDateRangeText =
-      availableDates.length > 0
-        ? availableDates.length === 1
-          ? formatDate(availableDates[0])
-          : `${formatDate(availableDates[0])} — ${formatDate(
-            availableDates[availableDates.length - 1]
-          )}`
-        : "";
-
     const tableRowsHtml = combinedEntries
       .map((t, index) => {
         const amount = t.count * rate;
@@ -1724,20 +1715,20 @@ export function ExamDutiesTab({
           )
             .toString()
             .padStart(2, "0")}</td>
-            <td style="font-weight: 600; color: var(--p-ink);">${escapeHtml(
+            <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(
               t.name
             )}${t.isGuest
-              ? ' <span style="font-size: 8pt; color: var(--p-accent); font-weight: 700; border: 0.5pt solid var(--p-accent); padding: 1px 4px; border-radius: 3px;">Guest</span>'
+              ? ' <span data-emphasis="true" style="font-size: 7.5pt; color: var(--p-accent); border: 0.5pt solid var(--p-accent); padding: 1px 4px; border-radius: 3px; margin-left: 4px;">Guest</span>'
               : ""
           }</td>
-            <td style="text-align: center; font-weight: 700; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${t.count
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${t.count
           }</td>
             ${hasRate
             ? `<td style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${rate}</td>
-                   <td style="text-align: right; font-weight: 700; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${amount.toLocaleString()}</td>`
+                   <td data-emphasis="true" style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${amount.toLocaleString()}</td>`
             : ""
           }
-            <td style="width: 180px; min-width: 175px; border-bottom: 0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
+            <td style="width: 180px; min-width: 175px;"></td>
           </tr>
         `;
       })
@@ -1756,7 +1747,7 @@ export function ExamDutiesTab({
     ]);
     const footerHtml = renderDocFooter({
       docNo: `DUTY-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
 
@@ -1767,15 +1758,11 @@ export function ExamDutiesTab({
         <div><strong>EXAMINATION:</strong> ${escapeHtml(
       selectedExamName || "Examination"
     )}</div>
-        ${examDateRangeText
-        ? `<div><strong>PERIOD:</strong> ${escapeHtml(examDateRangeText)}</div>`
+        <div><strong>TOTAL DUTIES:</strong> ${totalDuties}</div>
+        ${hasRate
+        ? `<div><strong>PAYABLE:</strong> BDT ${grandTotalAmount.toLocaleString()}</div>`
         : ""
       }
-        <div><strong>TOTAL TEACHERS:</strong> ${combinedEntries.length}</div>
-        <div><strong>TOTAL DUTIES:</strong> ${totalDuties}${hasRate
-        ? ` &nbsp;|&nbsp; <strong>PAYABLE:</strong> BDT ${grandTotalAmount.toLocaleString()}`
-        : ""
-      }</div>
       </div>
       <table class="pd-table" style="margin-bottom: 16px;">
         <thead>
@@ -1784,8 +1771,8 @@ export function ExamDutiesTab({
             <th>Teacher Name</th>
             <th style="width: 90px; text-align: center;">Duties</th>
             ${hasRate
-        ? `<th style="width: 100px; text-align: right;">Rate (BDT)</th>
-                   <th style="width: 120px; text-align: right;">Amount (BDT)</th>`
+        ? `<th style="width: 100px; text-align: right;">Rate</th>
+                   <th style="width: 120px; text-align: right;">Amount</th>`
         : ""
       }
             <th style="width: 180px; min-width: 175px; text-align: center;">Signature</th>
@@ -1806,13 +1793,13 @@ export function ExamDutiesTab({
         </tfoot>
       </table>
       ${hasRate && grandTotalAmount > 0
-        ? `<div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 14px;"><strong>Total Amount in Words:</strong> ${escapeHtml(
+        ? `<div class="pd-words-box" style="margin-bottom: 8px;"><strong>Total Amount in Words:</strong> ${escapeHtml(
           amountInWords(grandTotalAmount)
         )}</div>`
         : ""
       }
-      <div style="margin-top: 32px;">${sigHtml}</div>
-      <div style="margin-top: 16px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     const fullHtml = wrapInPrintHtml({
@@ -1860,23 +1847,23 @@ export function ExamDutiesTab({
           : "—";
         return `
           <tr>
-            <td style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-weight: 700;">${d.sl
+            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${d.sl
             .toString()
             .padStart(2, "0")}</td>
-            <td style="font-weight: 700;">${formatDate(d.date)}</td>
+            <td data-emphasis="true">${formatDate(d.date)}</td>
             <td style="text-align: center;">${dayName}</td>
             <td style="text-align: center;">
-              <div style="font-weight: 700;">${escapeHtml(
+              <div data-emphasis="true">${escapeHtml(
               getShiftName(d.startTime + "||" + d.endTime)
             )}</div>
               <div style="font-size: 8pt; color: var(--p-ink-2); font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">(${formatTime(
               d.startTime
             )} — ${formatTime(d.endTime)})</div>
             </td>
-            <td style="text-align: center; font-weight: 700; font-size: 11pt; color: var(--p-ink);">${escapeHtml(
+            <td data-emphasis="true" style="text-align: center; font-size: 10.5pt; color: var(--p-ink);">${escapeHtml(
               d.roomName
             )}</td>
-            <td style="width: 150px; min-width: 140px; border-bottom: 0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
+            <td style="width: 150px; min-width: 140px;"></td>
           </tr>
         `;
       })
@@ -1894,7 +1881,7 @@ export function ExamDutiesTab({
     ]);
     const footerHtml = renderDocFooter({
       docNo: `SLIP-${t.name.toUpperCase().replace(/\s+/g, "-")}`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
 
@@ -1934,13 +1921,13 @@ export function ExamDutiesTab({
         <tbody>${dutyRowsHtml}</tbody>
       </table>
       ${hasRate && totalRemuneration > 0
-        ? `<div style="font-size: 9pt; color: var(--p-ink-2); margin-bottom: 14px;"><strong>Payable in Words:</strong> ${escapeHtml(
+        ? `<div class="pd-words-box" style="margin-bottom: 8px;"><strong>Payable in Words:</strong> ${escapeHtml(
           amountInWords(totalRemuneration)
         )}</div>`
         : ""
       }
-      <div style="margin-top: 32px;">${sigHtml}</div>
-      <div style="margin-top: 16px;">${footerHtml}</div>
+      ${sigHtml}
+      ${footerHtml}
     `;
 
     const fullHtml = wrapInPrintHtml({

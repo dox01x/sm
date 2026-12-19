@@ -107,15 +107,15 @@ export function renderRoomIsometricSvg(
   const seatsPerBench = Math.max(1, room.seatsPerTable || 2);
 
   // World-space coordinates (in virtual mm-scale units)
-  const benchW = seatsPerBench === 1 ? 72 : seatsPerBench === 2 ? 124 : 156;
-  const benchD = 54;
-  const aisleX = 28;
-  const rowGapY = 26;
-  const deskThickness = 13;
+  const benchW = seatsPerBench === 1 ? 80 : seatsPerBench === 2 ? 140 : 174;
+  const benchD = 58;
+  const aisleX = 32;
+  const rowGapY = 30;
+  const deskThickness = 16;
 
-  const frontMargin = 76; // Space for Whiteboard + Invigilator Podium
-  const sidePad = 34;
-  const backPad = 24;
+  const frontMargin = 92; // Space for Whiteboard + Invigilator Podium
+  const sidePad = 38;
+  const backPad = 26;
 
   const gridWidth = cols * benchW + (cols - 1) * aisleX;
   const gridDepth = rows * benchD + (rows - 1) * rowGapY;
@@ -173,7 +173,7 @@ export function renderRoomIsometricSvg(
   }
 
   // Front Accent Wall Strip (indicates front of room / chalkboard side)
-  const wallH = 22;
+  const wallH = 26;
   const w0 = iso(0, 0, 0);
   const w1 = iso(roomW, 0, 0);
   const w2 = iso(roomW, 0, wallH);
@@ -185,36 +185,36 @@ export function renderRoomIsometricSvg(
   // Whiteboard mounted on front wall
   const wbL = roomW * 0.28;
   const wbR = roomW * 0.72;
-  const wbPts = [iso(wbL, 0, 5), iso(wbR, 0, 5), iso(wbR, 0, 19), iso(wbL, 0, 19)];
+  const wbPts = [iso(wbL, 0, 4), iso(wbR, 0, 4), iso(wbR, 0, 22), iso(wbL, 0, 22)];
   parts.push(
     `<polygon points="${poly(wbPts)}" fill="#FFFFFF" stroke="#3B49DF" stroke-width="1.6" />`
   );
-  const wbCenter = iso((wbL + wbR) / 2, 0, 12);
+  const wbCenter = iso((wbL + wbR) / 2, 0, 13);
   parts.push(
-    `<text x="${wbCenter[0].toFixed(1)}" y="${wbCenter[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="700" fill="#1E293B" transform="rotate(30 ${wbCenter[0].toFixed(1)} ${wbCenter[1].toFixed(1)})">FRONT • WHITEBOARD</text>`
+    `<text x="${wbCenter[0].toFixed(1)}" y="${wbCenter[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="700" fill="#1E293B" data-emphasis="true" transform="rotate(30 ${wbCenter[0].toFixed(1)} ${wbCenter[1].toFixed(1)})">FRONT • WHITEBOARD</text>`
   );
 
   // Door indicator
   const doorPos = room.doorPosition || "front_left";
-  const doorWx = doorPos.includes("left") ? 10 : roomW - 36;
-  const doorWy = doorPos.startsWith("front") ? 14 : roomD - 28;
+  const doorWx = doorPos.includes("left") ? 14 : roomW - 56;
+  const doorWy = doorPos.startsWith("front") ? 20 : roomD - 34;
   const d0 = iso(doorWx, doorWy, 0);
-  const d1 = iso(doorWx + 26, doorWy, 0);
-  const d2 = iso(doorWx + 26, doorWy + 16, 0);
-  const d3 = iso(doorWx, doorWy + 16, 0);
+  const d1 = iso(doorWx + 42, doorWy, 0);
+  const d2 = iso(doorWx + 42, doorWy + 22, 0);
+  const d3 = iso(doorWx, doorWy + 22, 0);
   parts.push(
     `<polygon points="${poly([d0, d1, d2, d3])}" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2" stroke-dasharray="3 2" />`
   );
-  const dMid = iso(doorWx + 13, doorWy + 8, 0);
+  const dMid = iso(doorWx + 21, doorWy + 11, 0);
   parts.push(
-    `<text x="${dMid[0].toFixed(1)}" y="${dMid[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="#92400E">DOOR</text>`
+    `<text x="${dMid[0].toFixed(1)}" y="${dMid[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="#92400E" data-emphasis="true" transform="rotate(30 ${dMid[0].toFixed(1)} ${dMid[1].toFixed(1)})">DOOR</text>`
   );
 
-  // Teacher's Podium (3D Prism in front center)
-  const podW = 74;
-  const podD = 26;
+  // Teacher's Podium (3D Prism in front center, cleanly separated from front wall)
+  const podW = 104;
+  const podD = 30;
   const podX = (roomW - podW) / 2;
-  const podY = 20;
+  const podY = 30;
   const podH = 14;
   const pTop = [
     iso(podX, podY, podH),
@@ -241,7 +241,7 @@ export function renderRoomIsometricSvg(
   );
   const pMid = iso(podX + podW / 2, podY + podD / 2, podH);
   parts.push(
-    `<text x="${pMid[0].toFixed(1)}" y="${pMid[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#713F12">TEACHER PODIUM</text>`
+    `<text x="${pMid[0].toFixed(1)}" y="${pMid[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8.2" font-weight="700" fill="#713F12" data-emphasis="true" transform="rotate(30 ${pMid[0].toFixed(1)} ${pMid[1].toFixed(1)})">TEACHER PODIUM</text>`
   );
 
   // Render benches back-to-front? Wait: in standard iso(wx, wy):
@@ -287,12 +287,6 @@ export function renderRoomIsometricSvg(
       `<polygon points="${poly(eFront)}" fill="#475569" stroke="#1E293B" stroke-width="1" stroke-linejoin="round" />`
     );
 
-    // Bench number badge centered on front extruded edge
-    const edgeMid = iso(bx + benchW / 2, by + benchD, bz / 2);
-    parts.push(
-      `<text x="${edgeMid[0].toFixed(1)}" y="${edgeMid[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="#F8FAFC">BENCH #${bench.benchNo}</text>`
-    );
-
     // Render each seat compartment on the desk top
     const seatW = benchW / seatsPerBench;
     for (let s = 0; s < seatsPerBench; s++) {
@@ -323,19 +317,19 @@ export function renderRoomIsometricSvg(
         parts.push(`<polygon points="${poly(stripPoly)}" fill="${pal.tagBg}" />`);
       }
 
-      const center = iso(sx0 + seatW / 2, by + benchD * 0.56, bz);
+      const center = iso(sx0 + seatW / 2, by + benchD * 0.48, bz);
       if (occ && pal) {
         const clsTag = truncateText(compactClassLabel(occ.className, occ.sectionName), 13);
         const rollStr = `R-${truncateText(occ.roll, 8)}`;
-        const nameStr = truncateText(occ.name, 12);
+        const nameStr = truncateText(occ.name, 14);
 
         // Projected text: crisp horizontal labels anchored at seat center for instant readability
         parts.push(
           `<g class="pd-seat-label-group">
-            <rect x="${(center[0] - 27).toFixed(1)}" y="${(center[1] - 18).toFixed(1)}" width="54" height="34" rx="4" fill="#FFFFFF" fill-opacity="0.92" stroke="${pal.stroke}" stroke-width="0.9" />
-            <text x="${center[0].toFixed(1)}" y="${(center[1] - 9.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8.2" font-weight="700" fill="${pal.accent}">${escapeHtml(pal.marker)} ${escapeHtml(clsTag)}</text>
-            <text x="${center[0].toFixed(1)}" y="${(center[1] + 1).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="10.2" font-weight="700" fill="#111827" class="pd-seat-roll">${escapeHtml(rollStr)}</text>
-            <text x="${center[0].toFixed(1)}" y="${(center[1] + 10.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="6.8" fill="#475569">${escapeHtml(nameStr)}</text>
+            <rect x="${(center[0] - 28).toFixed(1)}" y="${(center[1] - 19).toFixed(1)}" width="56" height="33" rx="3.5" fill="#FFFFFF" fill-opacity="0.94" stroke="${pal.stroke}" stroke-width="0.9" />
+            <text x="${center[0].toFixed(1)}" y="${(center[1] - 10.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="${pal.accent}" data-emphasis="true">${escapeHtml(pal.marker)} ${escapeHtml(clsTag)}</text>
+            <text x="${center[0].toFixed(1)}" y="${(center[1] - 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="10.2" font-weight="700" fill="#111827" class="pd-seat-roll" data-emphasis="true">${escapeHtml(rollStr)}</text>
+            <text x="${center[0].toFixed(1)}" y="${(center[1] + 9).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="6.8" fill="#475569">${escapeHtml(nameStr)}</text>
           </g>`
         );
       } else {
@@ -356,6 +350,15 @@ export function renderRoomIsometricSvg(
         );
       }
     }
+
+    // Bench number pill drawn LAST on top of the front extruded edge so it is never clipped
+    const edgeMid = iso(bx + benchW / 2, by + benchD, bz / 2);
+    parts.push(
+      `<g class="pd-bench-badge">
+        <rect x="${(edgeMid[0] - 22).toFixed(1)}" y="${(edgeMid[1] - 5.8).toFixed(1)}" width="44" height="11.6" rx="2.5" fill="#1E293B" stroke="#F8FAFC" stroke-width="0.6" />
+        <text x="${edgeMid[0].toFixed(1)}" y="${edgeMid[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="7.2" font-weight="700" fill="#FFFFFF" data-emphasis="true">BENCH #${bench.benchNo}</text>
+      </g>`
+    );
   }
 
   const widthAttr = opts?.widthAttr || "100%";
@@ -397,7 +400,7 @@ export function renderRoomTopDownSvg(
   const rowGapY = 18;
   const padLeft = 38;
   const padRight = 28;
-  const frontZoneH = 66;
+  const frontZoneH = 78;
   const padBottom = 22;
 
   const svgW = padLeft + padRight + cols * benchW + (cols - 1) * aisleX;
@@ -473,12 +476,12 @@ export function renderRoomTopDownSvg(
       if (occ && pal) {
         const clsTag = truncateText(compactClassLabel(occ.className, occ.sectionName), 14);
         const rollStr = `Roll: ${truncateText(occ.roll, 8)}`;
-        const nameStr = truncateText(occ.name, 14);
+        const nameStr = truncateText(occ.name, 18);
         const cx = sx + seatW / 2;
 
         parts.push(
-          `<text x="${cx}" y="${by + 16}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="${pal.accent}">${escapeHtml(pal.marker)} ${escapeHtml(clsTag)}</text>`,
-          `<text x="${cx}" y="${by + 30}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#111827" class="pd-seat-roll">${escapeHtml(rollStr)}</text>`,
+          `<text x="${cx}" y="${by + 16}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="${pal.accent}" data-emphasis="true">${escapeHtml(pal.marker)} ${escapeHtml(clsTag)}</text>`,
+          `<text x="${cx}" y="${by + 30}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#111827" class="pd-seat-roll" data-emphasis="true">${escapeHtml(rollStr)}</text>`,
           `<text x="${cx}" y="${by + 44}" text-anchor="middle" dominant-baseline="central" font-size="7.5" fill="#475569">${escapeHtml(nameStr)}</text>`,
           `<rect x="${sx + seatW - 14}" y="${by + 9}" width="8" height="8" rx="1.5" fill="#FFFFFF" stroke="#64748B" stroke-width="0.9" />`
         );
@@ -587,7 +590,7 @@ export function generateVisualSeatAuditHtml(
       ]);
       const footerHtml = renderDocFooter({
         docNo: `AUDIT-${room.roomName.toUpperCase().replace(/\s+/g, "-")}-${examId.substring(0, 6).toUpperCase()}`,
-        timestamp: new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka" }),
+        timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
         website: schoolInfo?.website || undefined,
       });
 
@@ -598,9 +601,9 @@ export function generateVisualSeatAuditHtml(
           if (!occ) continue;
           rosterRows.push(`
             <tr>
-              <td style="text-align:center;">B-${String(bench.benchNo).padStart(2, "0")} (${escapeHtml(occ.positionLabel)})</td>
-              <td style="text-align:center;" class="pd-num">${escapeHtml(occ.roll)}</td>
-              <td>${escapeHtml(occ.name)}</td>
+              <td style="text-align:center;" data-emphasis="true">B-${String(bench.benchNo).padStart(2, "0")} (${escapeHtml(occ.positionLabel)})</td>
+              <td style="text-align:center;" class="pd-num" data-emphasis="true">${escapeHtml(occ.roll)}</td>
+              <td data-emphasis="true">${escapeHtml(occ.name)}</td>
               <td style="text-align:center;">${escapeHtml(occ.className)} (${escapeHtml(occ.sectionName.replace(/^Section\s+/i, ""))})</td>
               <td style="border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
               <td style="border-bottom:0.85pt dashed var(--p-table-border, var(--p-hair));"></td>
@@ -610,7 +613,7 @@ export function generateVisualSeatAuditHtml(
       }
 
       const rosterPage = `
-        <div class="pd-page" style="page-break-after: ${!isLastRoom ? "always" : "auto"}; break-after: ${!isLastRoom ? "page" : "auto"};">
+        <div class="pd-page pd-seat-roster-page" style="page-break-after: ${!isLastRoom ? "always" : "auto"}; break-after: ${!isLastRoom ? "page" : "auto"};">
           ${headerHtml}
           ${renderDocTitle("CANDIDATE ATTENDANCE & SIGNATURE ROSTER")}
 
@@ -621,7 +624,7 @@ export function generateVisualSeatAuditHtml(
             <div><strong>SHIFT:</strong> ${escapeHtml(shiftLabel)}</div>
           </div>
 
-          <table class="pd-table" style="margin-bottom: 14px;">
+          <table class="pd-table pd-seat-roster-table" style="margin-bottom: 6px;">
             <thead>
               <tr>
                 <th style="width:16%;text-align:center;">Bench &amp; Seat</th>
@@ -637,12 +640,8 @@ export function generateVisualSeatAuditHtml(
             </tbody>
           </table>
 
-          <div style="margin-top: 20px;">
-            ${sigHtml}
-          </div>
-          <div style="margin-top: 10px;">
-            ${footerHtml}
-          </div>
+          ${sigHtml}
+          ${footerHtml}
         </div>
       `;
 
@@ -670,8 +669,30 @@ export function generateVisualSeatAuditHtml(
         max-height: 145mm;
         width: 100%;
       }
+      .pd-seat-roster-page .pd-seat-roster-table th {
+        padding: 1.2mm 2mm !important;
+        font-size: 8pt !important;
+      }
+      .pd-seat-roster-page .pd-seat-roster-table td {
+        padding: 1mm 2mm !important;
+        font-size: 8.5pt !important;
+        line-height: 1.28 !important;
+      }
+      .pd-seat-roster-page .pd-signatures {
+        margin-top: 3mm !important;
+      }
+      .pd-seat-roster-page .pd-sig-space {
+        height: 10mm !important;
+      }
+      .pd-seat-roster-page .pd-footer {
+        margin-top: 2.5mm !important;
+      }
       .pd-seat-roll {
         font-variant-numeric: tabular-nums;
+      }
+      svg [data-emphasis="true"],
+      svg .pd-seat-roll {
+        font-weight: 660 !important;
       }
     `,
   });

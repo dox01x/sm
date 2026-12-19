@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Printer, X } from "lucide-react";
 import {
   Dialog,
@@ -11,6 +11,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { printHtmlDirectly } from "@/lib/print-utils";
+import {
+  getActiveTableDensity,
+  getPrintTableDensityCss,
+  type PrintTableDensity,
+} from "@/lib/utils";
 
 export interface PrintPreviewModalProps {
   open: boolean;
@@ -28,6 +33,22 @@ export function PrintPreviewModal({
   landscape = false,
 }: PrintPreviewModalProps) {
   const [printing, setPrinting] = useState(false);
+  const [density, setDensity] = useState<PrintTableDensity>("comfortable");
+
+  useEffect(() => {
+    const syncDensity = () => setDensity(getActiveTableDensity());
+    if (open) syncDensity();
+    const onDensityEvent = (e: Event) => {
+      const detail = (e as CustomEvent<PrintTableDensity>).detail;
+      if (detail === "comfortable" || detail === "compact" || detail === "dense") {
+        setDensity(detail);
+      } else {
+        syncDensity();
+      }
+    };
+    window.addEventListener("ui-density-change", onDensityEvent);
+    return () => window.removeEventListener("ui-density-change", onDensityEvent);
+  }, [open]);
 
   const sanitizedHtml = useMemo(() => {
     if (!html) return "";
@@ -46,8 +67,33 @@ export function PrintPreviewModal({
       const originHref = `${window.location.origin}/`.replace(/"/g, "&quot;");
       cleaned = cleaned.replace(/<head\b[^>]*>/i, (match) => `${match}<base href="${originHref}">`);
     }
+    if (!/family=Google\+Sans/i.test(cleaned)) {
+      const googleSansLink =
+        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,GRAD,wght@0,0..200,400..700;1,0..200,400..700&display=swap">';
+      cleaned = cleaned.replace(/<head\b[^>]*>/i, (match) => `${match}${googleSansLink}`);
+    }
+    const densityCss = getPrintTableDensityCss(density);
+    if (density !== "comfortable") {
+      if (/<html\b[^>]*data-density=/i.test(cleaned)) {
+        cleaned = cleaned.replace(
+          /(<html\b[^>]*data-density=)(?:"[^"]*"|'[^']*')/i,
+          `$1"${density}"`
+        );
+      } else {
+        cleaned = cleaned.replace(
+          /<html\b/i,
+          `<html data-density="${density}"`
+        );
+      }
+      if (densityCss) {
+        cleaned = cleaned.replace(
+          /<\/head>/i,
+          `<style id="print-density-override">${densityCss}</style></head>`
+        );
+      }
+    }
     return cleaned;
-  }, [html]);
+  }, [html, density]);
 
   const handlePrint = useCallback(() => {
     if (!sanitizedHtml) return;

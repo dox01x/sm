@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { filterDisplayClasses } from "@/lib/class-normalization";
 import { getDhakaYearMonth } from "@/lib/date-utils";
@@ -32,7 +33,7 @@ interface StudentCountRow {
 export default async function AttendancePage() {
     const supabase = await createServerSupabaseClient();
 
-    const [classesRes, sectionsRes, countsRes, schoolRes] = await Promise.all([
+    const [classesRes, sectionsRes, countsRes, schoolBranding] = await Promise.all([
         supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
         supabase.from("sections").select(SECTION_COLUMNS).order("name"),
         fetchAllPages<StudentCountRow>((from, to) =>
@@ -45,11 +46,7 @@ export default async function AttendancePage() {
                 error: PostgrestError | null;
             }>
         ),
-        supabase
-            .from("school_info")
-            .select("current_academic_year")
-            .limit(1)
-            .maybeSingle(),
+        getPublicSchoolBranding(),
     ]);
 
     const errors: string[] = [];
@@ -100,7 +97,7 @@ export default async function AttendancePage() {
     });
 
     const academicYear =
-        schoolRes.data?.current_academic_year?.trim() ||
+        schoolBranding.current_academic_year?.trim() ||
         String(getDhakaYearMonth().year);
 
     return (

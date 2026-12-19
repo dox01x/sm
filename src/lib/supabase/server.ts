@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/lib/database.types";
 
-export async function createServerSupabaseClient() {
+export const createServerSupabaseClient = cache(async () => {
     const cookieStore = await cookies();
 
     const envUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -38,4 +39,4 @@ export async function createServerSupabaseClient() {
             },
         }
     );
-}
+});

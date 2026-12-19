@@ -230,8 +230,8 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
       if (d.periods.length === 0) {
         return `
           <tr>
-            <td style="background: var(--p-fill); color: var(--p-ink-2); text-align: center; vertical-align: middle;">${d.dayName}</td>
-            <td colspan="2" class="pd-text-center" style="color: var(--p-ink-3); font-style: italic;">No periods scheduled</td>
+            <td data-emphasis="true" style="background: var(--p-fill); color: var(--p-ink-2); text-align: center; vertical-align: middle;">${d.dayName}</td>
+            <td class="pd-text-center" style="color: var(--p-ink-3); font-style: italic;">No periods scheduled</td>
           </tr>
         `;
       }
@@ -241,8 +241,8 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
           (p, pIdx) => `
           <div style="padding: 1.3mm 0; ${pIdx < d.periods.length - 1 ? "border-bottom: 0.35pt solid var(--p-hair);" : ""} background: transparent;">
             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4mm;">
-              <span style="font-size: 9pt; color: var(--p-ink);">${pIdx + 1}. ${escapeHtml(p.subjects?.name || "Subject")}</span>
-              <span class="pd-num" style="font-size: 8pt; color: var(--p-accent);">${escapeHtml(p.start_time)} - ${escapeHtml(p.end_time)}</span>
+              <span data-emphasis="true" style="font-size: 9pt; color: var(--p-ink);">${pIdx + 1}. ${escapeHtml(p.subjects?.name || "Subject")}</span>
+              <span class="pd-num" data-emphasis="true" style="font-size: 8pt; color: var(--p-accent);">${escapeHtml(p.start_time)} - ${escapeHtml(p.end_time)}</span>
             </div>
             <div style="font-size: 8pt; color: var(--p-ink-2);">
               Teacher: <strong>${escapeHtml(p.teachers?.name || "Assigned Teacher")}</strong>${p.rooms?.name ? ` &bull; Room: <strong class="pd-mono">${escapeHtml(p.rooms.name)}</strong>` : ""}
@@ -254,9 +254,9 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
 
       return `
         <tr>
-          <td style="width: 22%; background: var(--p-fill); text-align: center; vertical-align: top; padding-top: 3mm; font-size: 10pt;">
+          <td data-emphasis="true" style="width: 22%; background: var(--p-fill); text-align: center; vertical-align: top; padding-top: 3mm; font-size: 10pt;">
             ${d.dayName}
-            <div style="font-size: 8pt; color: var(--p-ink-3); margin-top: 1mm;">${d.periods.length} Periods</div>
+            <div data-regular="true" style="font-size: 8pt; color: var(--p-ink-3); margin-top: 1mm;">${d.periods.length} Periods</div>
           </td>
           <td style="vertical-align: top; padding: 2.5mm 3mm;">
             ${periodCards}
@@ -367,7 +367,7 @@ export function printPortalExamRoutine(
           ${showExamCol ? `<td>${escapeHtml(s.exams?.name || "Exam")}</td>` : ""}
           <td>${escapeHtml(examDateStr)}</td>
           <td class="pd-text-center pd-num">${escapeHtml(s.start_time)} - ${escapeHtml(s.end_time)}</td>
-          <td style="color: var(--p-ink);">${escapeHtml(s.subjects?.name || "Subject")}</td>
+          <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(s.subjects?.name || "Subject")}</td>
           <td class="pd-num">${escapeHtml(String(resolvedFullMarks))}</td>
           <td class="pd-text-center pd-mono">${escapeHtml(s.rooms?.name || "Assigned Hall")}</td>
         </tr>

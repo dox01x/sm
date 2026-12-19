@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import {
@@ -120,7 +121,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
   const parsedPage = Number.parseInt(sp.page ?? "1", 10);
   const requestedPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
-  const [classesRes, sectionsRes, countsRes, schoolInfoRes, profileRes] =
+  const [classesRes, sectionsRes, countsRes, schoolBranding, profileRes] =
     await Promise.all([
       supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
       supabase.from("sections").select(SECTION_COLUMNS).order("name"),
@@ -134,11 +135,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
           error: PostgrestError | null;
         }>
       ),
-      supabase
-        .from("school_info")
-        .select("name, current_academic_year")
-        .limit(1)
-        .maybeSingle(),
+      getPublicSchoolBranding(),
       sp.studentId && isUuid(sp.studentId)
         ? supabase
             .from("students")
@@ -323,8 +320,8 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
   });
 
   const schoolMeta: StudentSchoolMeta = {
-    name: schoolInfoRes.data?.name ?? null,
-    current_academic_year: schoolInfoRes.data?.current_academic_year ?? null,
+    name: schoolBranding.name ?? null,
+    current_academic_year: schoolBranding.current_academic_year ?? null,
   };
 
   if (errors.length > 0) {

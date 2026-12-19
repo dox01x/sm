@@ -593,7 +593,7 @@ export function StudentProfileSheet({
                             <td style="text-align: left;"><strong>${escapeHtml(comp.fromExam)}</strong> → <strong>${escapeHtml(comp.toExam)}</strong></td>
                             <td class="pd-num">${comp.fromPercentage.toFixed(2)}%</td>
                             <td class="pd-num">${comp.toPercentage.toFixed(2)}%</td>
-                            <td class="pd-text-center" style="font-weight: 700;">${arrow} ${pctSign}${comp.changePercentage.toFixed(2)}%</td>
+                            <td class="pd-text-center" data-emphasis="true">${arrow} ${pctSign}${comp.changePercentage.toFixed(2)}%</td>
                             <td class="pd-num"><strong>${markSign}${comp.changeTotalMarks.toFixed(2)}</strong></td>
                         </tr>
                     `;
@@ -635,7 +635,7 @@ export function StudentProfileSheet({
                             if (m.change !== null) {
                                 const sign = m.change > 0 ? "+" : "";
                                 const arrow = m.change > 0 ? "▲" : m.change < 0 ? "▼" : "●";
-                                changeBadge = `<div style="font-size: 7.5pt; color: var(--p-ink-2); font-weight: 600;">${arrow} ${sign}${m.change.toFixed(1)}</div>`;
+                                changeBadge = `<div data-emphasis="true" style="font-size: 7.5pt; color: var(--p-ink-2);">${arrow} ${sign}${m.change.toFixed(1)}</div>`;
                             }
                             return `<td class="pd-text-center"><strong>${m.total}</strong>${changeBadge}</td>`;
                         })
@@ -643,7 +643,7 @@ export function StudentProfileSheet({
 
                     return `
                         <tr>
-                            <td style="text-align: left; font-weight: 600;">${escapeHtml(row.subjectName)}</td>
+                            <td data-emphasis="true" style="text-align: left;">${escapeHtml(row.subjectName)}</td>
                             ${cellsHTML}
                         </tr>
                     `;
@@ -707,16 +707,16 @@ export function StudentProfileSheet({
             <table class="pd-table" style="margin-bottom: 5mm; text-align: center;">
                 <tbody>
                     <tr style="background: var(--p-fill);">
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Current GPA</td>
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Attendance Rate</td>
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Exams Evaluated</td>
-                        <td style="width: 25%; font-size: 8.5pt; font-weight: 600; color: var(--p-ink-2);">Current Status</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Current GPA</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Attendance Rate</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Exams Evaluated</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Current Status</td>
                     </tr>
                     <tr>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${currentGpa}</td>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${attendanceSummary.percentage}%</td>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">${results.length}</td>
-                        <td style="font-size: 14pt; font-weight: 700; color: var(--p-ink);">ACTIVE</td>
+                        <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${currentGpa}</td>
+                        <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${attendanceSummary.percentage}%</td>
+                        <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${results.length}</td>
+                        <td data-emphasis="true" style="font-size: 12pt; color: #157A4A;">ACTIVE</td>
                     </tr>
                 </tbody>
             </table>

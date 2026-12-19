@@ -596,7 +596,7 @@ export default function RoutinePage() {
                                 const roomName = entry.room_id ? getName(rooms, entry.room_id) : "";
                                 return `
                                     <div style="padding: 1.5mm 0; text-align: center;">
-                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${escapeHtml(subjName)}</div>
+                                        <div data-emphasis="true" style="font-size: 9.8pt; color: var(--p-ink); line-height: 1.25;">${escapeHtml(subjName)}</div>
                                         <div style="font-size: 8.5pt; color: var(--p-ink-2); margin-top: 0.8mm; line-height: 1.1;">
                                             <span>${escapeHtml(teacher?.name || "")}</span>
                                             ${teacher?.phone ? `<span style="font-family: var(--p-font-sans); font-variant-numeric: tabular-nums; font-size: 7.5pt; display: block; color: var(--p-ink-3);">${escapeHtml(teacher.phone)}</span>` : ""}
@@ -612,7 +612,7 @@ export default function RoutinePage() {
                                 const roomName = entry.room_id ? getName(rooms, entry.room_id) : "";
                                 return `
                                     <div style="padding: 1.5mm 0; text-align: center;">
-                                        <div style="font-weight: 600; font-size: 10pt; color: var(--p-ink); line-height: 1.25;">${escapeHtml(getName(classes, entry.class_id))} (${escapeHtml(getName(allSections, entry.section_id))})</div>
+                                        <div data-emphasis="true" style="font-size: 9.8pt; color: var(--p-ink); line-height: 1.25;">${escapeHtml(getName(classes, entry.class_id))} (${escapeHtml(getName(allSections, entry.section_id))})</div>
                                         <div style="font-size: 8.5pt; color: var(--p-ink-2); margin-top: 0.8mm; line-height: 1.1;">
                                             <span>${escapeHtml(subjName)}</span>
                                             ${roomName ? `<span style="font-size: 7.5pt; display: block; color: var(--p-ink-3); margin-top: 0.4mm;">Room: ${escapeHtml(roomName)}</span>` : ""}
@@ -624,7 +624,7 @@ export default function RoutinePage() {
                         }
                     })
                     .join("");
-                return `<tr><td class="pd-text-center" style="font-weight: 700; width: 28mm; background-color: var(--p-fill);">${escapeHtml(dayName)}</td>${cells}</tr>`;
+                return `<tr><td class="pd-text-center" data-emphasis="true" style="width: 28mm; background-color: var(--p-fill);">${escapeHtml(dayName)}</td>${cells}</tr>`;
             })
             .join("");
 

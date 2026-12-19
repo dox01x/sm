@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useTheme } from "next-themes";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import {
   DropdownMenu,
@@ -163,12 +163,46 @@ function NotificationPopover({
   const [noticesList, setNoticesList] = useState<NoticeData[]>([]);
   const [noticesLoaded, setNoticesLoaded] = useState(false);
   const [noticesError, setNoticesError] = useState<string | null>(null);
-  const [actionAlerts, setActionAlerts] = useState<ActionAlertItem[]>([]);
-  const [alertsLoaded, setAlertsLoaded] = useState(false);
+  const [alertsIdleReady, setAlertsIdleReady] = useState(false);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [filterTab, setFilterTab] = useState<"all" | "unread">("all");
 
   const canViewNoticeBoard = isNavItemVisible(role, "/administration/notice");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    const enableAlerts = () => {
+      if (!cancelled) setAlertsIdleReady(true);
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const idleId = window.requestIdleCallback(enableAlerts, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+    const timer = window.setTimeout(enableAlerts, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const { data: actionAlerts = [] } = useQuery<ActionAlertItem[]>({
+    queryKey: ["header", "notification-alerts", role ?? "anon"],
+    queryFn: async () => {
+      const res = await fetch("/api/notifications/alerts");
+      if (!res.ok) return [];
+      const payload = (await res.json()) as { alerts?: ActionAlertItem[] };
+      return Array.isArray(payload.alerts) ? payload.alerts : [];
+    },
+    enabled: Boolean(role) && (popoverOpen || alertsIdleReady),
+    staleTime: 2 * 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
 
   useEffect(() => {
     try {
@@ -199,15 +233,12 @@ function NotificationPopover({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [noticeRes, alertsRes] = await Promise.all([
-        supabase
-          .from("notices")
-          .select("id, title, content")
-          .eq("is_published", true)
-          .order("created_at", { ascending: false })
-          .limit(12),
-        fetch("/api/notifications/alerts").catch(() => null),
-      ]);
+      const noticeRes = await supabase
+        .from("notices")
+        .select("id")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(12);
       if (!cancelled) {
         if (noticeRes.error) {
           setNoticesError("Unable to load notices. Please try again.");
@@ -218,17 +249,6 @@ function NotificationPopover({
             setNoticeCount(rows.length);
           }
           setRecentNoticeIds(rows.map((row) => String(row.id)));
-        }
-        if (alertsRes && alertsRes.ok) {
-          try {
-            const payload = (await alertsRes.json()) as { alerts?: ActionAlertItem[] };
-            if (!cancelled && Array.isArray(payload.alerts)) {
-              setActionAlerts(payload.alerts);
-              setAlertsLoaded(true);
-            }
-          } catch {
-            // Ignore malformed JSON
-          }
         }
       }
     })();
@@ -269,34 +289,11 @@ function NotificationPopover({
       setPopoverOpen(open);
       if (!open) return;
 
-      const jobs: Promise<void>[] = [];
       if (!noticesLoaded || noticesError) {
-        jobs.push(fetchNoticesList());
-      }
-      if (!alertsLoaded) {
-        jobs.push(
-          (async () => {
-            try {
-              const res = await fetch("/api/notifications/alerts");
-              if (res.ok) {
-                const payload = (await res.json()) as { alerts?: ActionAlertItem[] };
-                if (Array.isArray(payload.alerts)) {
-                  setActionAlerts(payload.alerts);
-                }
-              }
-            } catch {
-              // Ignore network failures for optional alert feed
-            } finally {
-              setAlertsLoaded(true);
-            }
-          })()
-        );
-      }
-      if (jobs.length > 0) {
-        await Promise.all(jobs);
+        await fetchNoticesList();
       }
     },
-    [noticesLoaded, noticesError, fetchNoticesList, alertsLoaded]
+    [noticesLoaded, noticesError, fetchNoticesList]
   );
 
   const readSet = useMemo(() => new Set(readIds), [readIds]);
@@ -640,24 +637,6 @@ function KeyboardShortcutsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      const isTyping =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable);
-      if (isTyping) return;
-      e.preventDefault();
-      onOpenChange(!open);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onOpenChange]);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg border-border bg-card">
@@ -741,6 +720,7 @@ function UserDropdown({
       } catch {
         // Ignore storage errors
       }
+      window.dispatchEvent(new CustomEvent("ui-density-change", { detail: next }));
     },
     []
   );
@@ -817,7 +797,7 @@ function UserDropdown({
           <div
             role="radiogroup"
             aria-label="Theme mode"
-            className="grid grid-cols-3 gap-1 rounded-lg border border-border-strong bg-background p-0.5"
+            className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-surface-sunken p-1"
           >
             {THEME_OPTIONS.map((opt) => {
               const Icon = opt.icon;
@@ -832,8 +812,8 @@ function UserDropdown({
                   className={cn(
                     "flex items-center justify-center gap-1.5 h-8 px-2 rounded-md text-[13px] whitespace-nowrap transition-colors cursor-pointer",
                     active
-                      ? "bg-card text-foreground font-semibold"
-                      : "text-text-secondary hover:text-foreground font-medium"
+                      ? "bg-primary text-primary-foreground font-semibold"
+                      : "text-text-secondary hover:text-foreground hover:bg-card font-medium"
                   )}
                 >
                   <Icon size={13.5} strokeWidth={1.8} aria-hidden="true" />
@@ -852,7 +832,7 @@ function UserDropdown({
           <div
             role="radiogroup"
             aria-label="Table row density"
-            className="grid grid-cols-3 gap-1 rounded-lg border border-border-strong bg-background p-0.5"
+            className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-surface-sunken p-1"
           >
             {(
               [
@@ -872,8 +852,8 @@ function UserDropdown({
                   className={cn(
                     "h-8 px-2 rounded-md text-[13px] whitespace-nowrap transition-colors cursor-pointer",
                     active
-                      ? "bg-card text-foreground font-semibold"
-                      : "text-text-secondary hover:text-foreground font-medium"
+                      ? "bg-primary text-primary-foreground font-semibold"
+                      : "text-text-secondary hover:text-foreground hover:bg-card font-medium"
                   )}
                 >
                   {opt.label}
@@ -944,6 +924,24 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
     window.dispatchEvent(new CustomEvent("open-mobile-sidebar"));
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isTyping) return;
+      e.preventDefault();
+      setShortcutsOpen((prev) => !prev);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     <header className="flex bg-background text-foreground border-b border-border h-[68px] px-3 sm:px-5 lg:px-6 items-center justify-between gap-2 sm:gap-3 sticky top-0 z-20 shrink-0">
       <div className="flex-1 min-w-0 flex items-center gap-2">
@@ -1009,10 +1007,12 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
         <NotificationPopover initialNoticeCount={initialNoticeCount} />
         <UserDropdown onOpenShortcuts={() => setShortcutsOpen(true)} />
       </div>
-      <KeyboardShortcutsDialog
-        open={shortcutsOpen}
-        onOpenChange={setShortcutsOpen}
-      />
+      {shortcutsOpen && (
+        <KeyboardShortcutsDialog
+          open={shortcutsOpen}
+          onOpenChange={setShortcutsOpen}
+        />
+      )}
     </header>
   );
 }

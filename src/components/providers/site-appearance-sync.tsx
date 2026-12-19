@@ -53,27 +53,6 @@ export function SiteAppearanceSync({
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    let cancelled = false;
-    const syncLatestAppearance = async () => {
-      try {
-        const res = await fetch("/api/settings/appearance", {
-          method: "GET",
-          cache: "no-store",
-        });
-        if (!res.ok) return;
-        const json = (await res.json()) as {
-          success?: boolean;
-          data?: Partial<SiteAppearanceConfig>;
-        };
-        if (cancelled || previewLockActive || !json.success || !json.data) return;
-        applySiteAppearanceToDom(normalizeSiteAppearance(json.data));
-      } catch {
-        // Non-blocking sync; SSR attributes remain active
-      }
-    };
-
-    void syncLatestAppearance();
-
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== "undefined") {
       try {
@@ -95,7 +74,6 @@ export function SiteAppearanceSync({
     }
 
     return () => {
-      cancelled = true;
       try {
         channel?.close();
       } catch {
