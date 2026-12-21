@@ -48,6 +48,7 @@ async function runAll() {
     { name: "Site-Wide Heading & Card Surface Hierarchy Unit Tests", path: "./unit/site-hierarchy.test.ts" },
     { name: "Deep Security Audit (2026-12) Regression Suite", path: "./unit/deep-security-audit-2026-12.test.ts" },
     { name: "Random Mixed-Alphanumeric Serial, Reference & QR Code Unit Tests", path: "./unit/random-document-codes.test.ts" },
+    { name: "Database-Driven Homepage & Zero-Hardcode Unit Tests", path: "./unit/homepage-db-driven.test.ts" },
   ];
 
   for (const suite of testSuites) {

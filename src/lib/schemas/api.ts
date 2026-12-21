@@ -713,4 +713,17 @@ export const examUpsertSchema = z.object({
   copy_subject_config: z.boolean().optional().default(false),
 });
 
+const homepagePrincipleSchema = z.object({
+  title: z.string().trim().max(160),
+  text: z.string().trim().max(600),
+});
+
+export const homepageContentUpdateSchema = z.object({
+  about_heading: z.string().trim().max(200).optional().default(""),
+  about_paragraphs: z.array(z.string().trim().max(1000)).max(8).optional().default([]),
+  principles: z.array(homepagePrincipleSchema).max(12).optional().default([]),
+  branches_heading: z.string().trim().max(160).optional().default(""),
+  branches: z.array(z.string().trim().max(200)).max(16).optional().default([]),
+});
+
 

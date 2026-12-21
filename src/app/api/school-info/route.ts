@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isDevAuthDisabled, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import {
@@ -188,6 +189,7 @@ export async function PUT(request: Request) {
         }
 
         invalidatePublicBrandingCache();
+        revalidatePath("/", "layout");
         return NextResponse.json({ success: true, data: result });
     } catch (error: unknown) {
         return NextResponse.json(

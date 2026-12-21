@@ -7,7 +7,8 @@ import { SiteAppearanceSync } from "@/components/providers/site-appearance-sync"
 import { Toaster } from "@/components/ui/sonner";
 import { GlobalPrintPreviewHost } from "@/components/print/global-print-preview-host";
 import { APPEARANCE_FONT_VARIABLES } from "@/config/appearance-fonts";
-import { getSiteAppearance } from "@/lib/supabase/public-branding";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
+import { formatInstitutionName } from "@/lib/utils";
 
 const googleSans = Google_Sans({
   subsets: ["latin"],
@@ -47,41 +48,55 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export const metadata: Metadata = {
-  title: {
-    default: "Basurhat Model Madrasah — Academic Portal & Campus Office",
-    template: "%s — Basurhat Model Madrasah",
-  },
-  description:
-    "Basurhat Model Madrasah in Companiganj, Noakhali (Est. 2012): official notices, certificate verification, student and guardian portal, and campus administration.",
-  icons: {
-    icon: [
-      { url: "/icons/icon.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico" },
-    ],
-    apple: "/icons/icon.svg",
-  },
-  openGraph: {
-    title: "Basurhat Model Madrasah — Academic Portal & Campus Office",
-    description:
-      "Official notices, certificate verification, student and guardian portal, and campus office for Basurhat Model Madrasah, Noakhali.",
-    type: "website",
-    locale: "en_US",
-  },
-  twitter: {
-    card: "summary",
-    title: "Basurhat Model Madrasah — Academic Portal & Campus Office",
-    description:
-      "Official notices, certificate verification, and student & guardian portal for Basurhat Model Madrasah.",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getPublicSchoolBranding();
+  const schoolName = formatInstitutionName(branding.name, "");
+  const titleSuffix = "Academic Portal & Campus Office";
+  const fullTitle = schoolName ? `${schoolName} — ${titleSuffix}` : titleSuffix;
+  const estYear = branding.established_year?.trim().replace(/^est\.?\s*/i, "");
+  const address = branding.address?.trim();
+  const description = schoolName
+    ? `${schoolName}${address ? ` (${address})` : ""}${estYear ? `, Est. ${estYear}` : ""}: official notices, certificate verification, student and guardian portal, and campus administration.`
+    : "Official notices, certificate verification, student and guardian portal, and campus administration.";
+
+  return {
+    title: {
+      default: fullTitle,
+      template: schoolName ? `%s — ${schoolName}` : "%s",
+    },
+    description,
+    icons: {
+      icon: [
+        { url: "/icons/icon.svg", type: "image/svg+xml" },
+        { url: "/favicon.ico" },
+      ],
+      apple: "/icons/icon.svg",
+    },
+    openGraph: {
+      title: fullTitle,
+      description,
+      type: "website",
+      locale: "en_US",
+    },
+    twitter: {
+      card: "summary",
+      title: fullTitle,
+      description,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const appearance = await getSiteAppearance();
+  const branding = await getPublicSchoolBranding();
+  const appearance = {
+    site_theme: branding.site_theme,
+    site_font: branding.site_font,
+    site_display_font: branding.site_display_font,
+  };
 
   return (
     <html

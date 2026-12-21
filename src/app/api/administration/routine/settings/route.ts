@@ -1,7 +1,9 @@
 // API route: GET/PUT routine_settings — manage working days, periods, and timing configuration
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { invalidatePublicHomepageCache } from "@/lib/supabase/public-homepage";
 import { ROUTINE_SETTINGS_COLUMNS } from "@/lib/supabase/select-columns";
 import { formatZodError, routineSettingsUpdateSchema } from "@/lib/schemas/api";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -138,6 +140,9 @@ export async function PUT(request: NextRequest) {
             result = data;
         }
 
+        invalidatePublicHomepageCache();
+        revalidatePath("/");
+        revalidatePath("/admission");
         return NextResponse.json({ success: true, data: result });
     } catch (err: unknown) {
         return NextResponse.json(

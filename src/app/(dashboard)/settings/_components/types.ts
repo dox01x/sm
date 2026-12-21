@@ -1,5 +1,6 @@
 export const SETTINGS_TAB_IDS = [
   "school",
+  "homepage",
   "academic",
   "exam_rates",
   "integrations",

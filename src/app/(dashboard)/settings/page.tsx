@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   Coins,
   FileSpreadsheet,
+  Globe,
   GraduationCap,
   Palette,
   RotateCcw,
@@ -73,6 +74,7 @@ import { AccessSecurityTab } from "./_components/AccessSecurityTab";
 import { AppearanceSettingsTab } from "./_components/AppearanceSettingsTab";
 import { AttendanceImportSettingsTab } from "./_components/AttendanceImportSettingsTab";
 import { ExamRemunerationTab } from "./_components/ExamRemunerationTab";
+import { HomepageContentTab } from "./_components/HomepageContentTab";
 import { SchoolProfileTab } from "./_components/SchoolProfileTab";
 import {
   SETTINGS_TAB_IDS,
@@ -255,6 +257,8 @@ export default function SettingsPage() {
   const supabase = useMemo(() => createClient(), []);
   const [retryingSettings, setRetryingSettings] = useState(false);
   const [reloadConfirmOpen, setReloadConfirmOpen] = useState(false);
+  const [isHomepageDirty, setIsHomepageDirty] = useState(false);
+  const [homepageReloadSignal, setHomepageReloadSignal] = useState(0);
   const evalModeRadioRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const examScopeRadioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -668,7 +672,11 @@ export default function SettingsPage() {
     JSON.stringify({ main: classRates, recheck: classRecheckRates }) !==
       savedClassRatesSnapshot;
   const hasAnyUnsavedChanges =
-    isSchoolInfoDirty || isBoardDirty || isDutyDirty || isClassRatesDirty;
+    isSchoolInfoDirty ||
+    isHomepageDirty ||
+    isBoardDirty ||
+    isDutyDirty ||
+    isClassRatesDirty;
 
   // Discard Handlers
   const handleDiscardSchoolInfo = () => {
@@ -865,6 +873,7 @@ export default function SettingsPage() {
         last_promotion_year: resolvedLastPromotionYear,
       };
       invalidateMasterCache("schoolInfo");
+      void fetch("/api/settings/homepage", { cache: "no-store" }).catch(() => {});
       setSchoolInfo(nextSchoolState);
       setSavedSchoolSnapshot(JSON.stringify(nextSchoolState));
       if (usedBaseFallback) {
@@ -1408,6 +1417,7 @@ export default function SettingsPage() {
                   setReloadConfirmOpen(true);
                 } else {
                   void loadSettingsData();
+                  setHomepageReloadSignal((n) => n + 1);
                 }
               }}
               disabled={retryingSettings}
@@ -1580,6 +1590,20 @@ export default function SettingsPage() {
                 </TabsTrigger>
 
                 <TabsTrigger
+                  value="homepage"
+                  className="snap-start justify-start h-11 lg:h-10 px-3 rounded-xl text-[13.5px] font-medium text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:bg-[var(--primary-tint)] data-[state=active]:text-[var(--accent-foreground)] data-[state=active]:font-semibold lg:[&>span]:w-full"
+                >
+                  <Globe className="size-4 shrink-0" />
+                  <span>Homepage</span>
+                  {isHomepageDirty && (
+                    <span
+                      aria-label="Unsaved changes"
+                      className="size-2 rounded-full bg-primary ml-auto shrink-0"
+                    />
+                  )}
+                </TabsTrigger>
+
+                <TabsTrigger
                   value="academic"
                   className="snap-start justify-start h-11 lg:h-10 px-3 rounded-xl text-[13.5px] font-medium text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:bg-[var(--primary-tint)] data-[state=active]:text-[var(--accent-foreground)] data-[state=active]:font-semibold lg:[&>span]:w-full"
                 >
@@ -1680,6 +1704,15 @@ export default function SettingsPage() {
                   dbConnected={dbConnected}
                   onSave={() => void handleSaveSchoolInfo()}
                   onDiscard={handleDiscardSchoolInfo}
+                />
+              </TabsContent>
+
+              {/* TAB 1B: PUBLIC HOMEPAGE CONTENT */}
+              <TabsContent value="homepage">
+                <HomepageContentTab
+                  onOpenSchoolProfile={() => setActiveTab("school")}
+                  onDirtyChange={setIsHomepageDirty}
+                  reloadSignal={homepageReloadSignal}
                 />
               </TabsContent>
 
@@ -2508,6 +2541,7 @@ export default function SettingsPage() {
         onConfirm={() => {
           setReloadConfirmOpen(false);
           void loadSettingsData();
+          setHomepageReloadSignal((n) => n + 1);
         }}
       />
     </div>

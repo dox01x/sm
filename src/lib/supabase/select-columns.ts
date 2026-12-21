@@ -9,6 +9,9 @@ export const SCHOOL_INFO_COLUMNS =
 export const SCHOOL_INFO_APPEARANCE_COLUMNS =
     "id,site_theme,site_font,site_display_font";
 
+export const SCHOOL_INFO_HOMEPAGE_COLUMNS =
+    "id,homepage_content";
+
 export const CLASS_COLUMNS = "id,name,numeric_value,paper_checking_rate,paper_recheck_rate,created_at";
 export const SECTION_COLUMNS = "id,class_id,name,created_at";
 export const SUBJECT_COLUMNS =

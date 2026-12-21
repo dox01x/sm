@@ -115,9 +115,16 @@ export function GatewayFooter({
   const mainWebsiteUrl = sanitizeLogoUrl(branding?.website);
   const yearLabel = currentYear || getDhakaYear();
   const estLabel =
-    establishedYear ||
+    establishedYear?.trim() ||
     branding?.established_year?.trim().replace(/^est\.?\s*/i, "").trim() ||
-    "2012";
+    "";
+  const metaParts = [
+    estLabel ? `Established ${estLabel}` : null,
+    branding?.school_code?.trim()
+      ? `Institution code ${branding.school_code.trim()}`
+      : null,
+    branding?.eiin?.trim() ? `EIIN ${branding.eiin.trim()}` : null,
+  ].filter(Boolean);
 
   return (
     <footer className="border-t border-border bg-background">
@@ -128,12 +135,12 @@ export function GatewayFooter({
         )}
       >
         <div>
-          <p className="gw-display text-[22px]">{schoolName}</p>
-          <p className="mt-1.5 text-[14px] text-text-secondary">
-            Established {estLabel}
-            {branding?.school_code ? ` · Institution code ${branding.school_code}` : ""}
-            {branding?.eiin ? ` · EIIN ${branding.eiin}` : ""}
-          </p>
+          {schoolName && <p className="gw-display text-[22px]">{schoolName}</p>}
+          {metaParts.length > 0 && (
+            <p className="mt-1.5 text-[14px] text-text-secondary">
+              {metaParts.join(" · ")}
+            </p>
+          )}
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-1 text-[14.5px]">
           <Link
@@ -187,7 +194,8 @@ export function GatewayFooter({
           )}
         >
           <p>
-            &copy; {yearLabel} {schoolName}
+            &copy; {yearLabel}
+            {schoolName ? ` ${schoolName}` : ""}
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
             <a

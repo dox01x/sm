@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -29,7 +29,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { InstitutionCrest } from "@/components/layout/public-shell";
-import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import {
+  formatOfficeDaysFromWorkingDays,
+  interpolateHomepageCopy,
+} from "@/config/homepage-content";
 import {
   cn,
   formatInstitutionName,
@@ -40,6 +43,7 @@ import {
 import { formatDhakaDate } from "@/lib/date-utils";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import type { PublicNoticeItem } from "@/lib/supabase/public-notices";
+import type { PublicGradeScaleRow } from "@/lib/supabase/public-homepage";
 import { landingDisplay } from "./landing-fonts";
 import {
   GW_BRAND_TEXT,
@@ -58,6 +62,8 @@ import {
 interface InstitutionalGatewayProps {
   branding: PublicSchoolBranding;
   publicNotices?: PublicNoticeItem[];
+  gradingScale?: PublicGradeScaleRow[];
+  workingDays?: string[];
   isStaffSignedIn: boolean;
 }
 
@@ -66,21 +72,6 @@ const NAV_LINKS = [
   { href: "#services", id: "services", label: "Services" },
   { href: "#programmes", id: "programmes", label: "Programmes" },
   { href: "#contact", id: "contact", label: "Contact" },
-] as const;
-
-const PRINCIPLES = [
-  {
-    title: "Good manners",
-    text: "Honesty, respect, and daily habits alongside lessons.",
-  },
-  {
-    title: "Quran and general subjects",
-    text: "Madrasah syllabus with Arabic, English, maths, science, and ICT.",
-  },
-  {
-    title: "Regular exams",
-    text: "Daily attendance, term exams, and updates shared with parents.",
-  },
 ] as const;
 
 const PROGRAMMES = [
@@ -100,12 +91,6 @@ const PROGRAMMES = [
     name: "Hifz ul-Quran",
     text: "Full Quran memorisation with daily Sabaq, Sabqi, Manzil, and Tajweed.",
   },
-] as const;
-
-const BRANCHES = [
-  "Basurhat Model Madrasah (Boys)",
-  "Basurhat Model Girls Madrasah",
-  "Basurhat Model Hifzul Quran Madrasah",
 ] as const;
 
 const CAMPUS_SERVICES = [
@@ -142,18 +127,6 @@ const ADMISSION_STEPS = [
   },
 ] as const;
 
-const GRADE_SCALE = [
-  { grade: "A+", marks: "80 – 100", point: "5.00" },
-  { grade: "A", marks: "70 – 79", point: "4.00" },
-  { grade: "A−", marks: "60 – 69", point: "3.50" },
-  { grade: "B", marks: "50 – 59", point: "3.00" },
-  { grade: "C", marks: "40 – 49", point: "2.00" },
-  { grade: "D", marks: "33 – 39", point: "1.00" },
-  { grade: "F", marks: "0 – 32", point: "0.00" },
-] as const;
-
-const WEEK_DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"] as const;
-
 const RECEIPT_FIELDS = [
   "Student and class",
   "Month and fee head",
@@ -170,6 +143,12 @@ function deriveShortLocation(address: string): string {
     return parts.slice(-2).join(", ");
   }
   return address;
+}
+
+function abbreviateDay(day: string): string {
+  const cleaned = day.trim();
+  if (cleaned.length <= 3) return cleaned;
+  return cleaned.slice(0, 3);
 }
 
 function noticeDateParts(raw: string): { day: string; month: string; year: string } {
@@ -192,6 +171,8 @@ function formatNoticeDate(raw: string): string {
 export function InstitutionalGateway({
   branding,
   publicNotices = [],
+  gradingScale = [],
+  workingDays = [],
   isStaffSignedIn,
 }: InstitutionalGatewayProps) {
   const router = useRouter();
@@ -203,21 +184,50 @@ export function InstitutionalGateway({
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("");
 
-  const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
+  const about = branding.homepage_content;
+  const schoolName = formatInstitutionName(branding.name, "");
   const currentYear = getDhakaYear();
   const academicYear = branding.current_academic_year?.trim() || currentYear;
   const establishedYear =
-    branding.established_year?.trim().replace(/^est\.?\s*/i, "").trim() ||
-    INSTITUTION_DEFAULTS.establishedYear;
+    branding.established_year?.trim().replace(/^est\.?\s*/i, "").trim() || "";
   const safePhone = sanitizeInstitutionalPhone(branding.phone);
-  const address = branding.address?.trim() || INSTITUTION_DEFAULTS.address;
-  const shortLocation = deriveShortLocation(address);
+  const address = branding.address?.trim() || "";
+  const shortLocation = address ? deriveShortLocation(address) : "";
   const email = branding.email?.trim() || "";
   const eiin = branding.eiin?.trim() || "";
+  const govText = branding.government_text?.trim() || "";
   const mainWebsiteUrl = sanitizeLogoUrl(branding.website);
   const admissionUrl = sanitizeLogoUrl(branding.admission_url) || mainWebsiteUrl;
   const staffHref = isStaffSignedIn ? "/dashboard" : "/login";
   const staffRowLabel = isStaffSignedIn ? "Open Staff Dashboard" : "Sign in to Staff Office";
+
+  const copyVars = useMemo(
+    () => ({
+      institutionName: schoolName,
+      location: shortLocation || address,
+      establishedYear,
+      academicYear,
+    }),
+    [schoolName, shortLocation, address, establishedYear, academicYear]
+  );
+
+  const maxGpa = useMemo(() => {
+    if (gradingScale.length === 0) return null;
+    const max = Math.max(...gradingScale.map((row) => row.grade_point));
+    return Number.isFinite(max) && max > 0 ? max : null;
+  }, [gradingScale]);
+
+  const officeDaysLabel = useMemo(
+    () => formatOfficeDaysFromWorkingDays(workingDays),
+    [workingDays]
+  );
+
+  const hasAboutSection = Boolean(
+    about.about_heading ||
+      about.about_paragraphs.length > 0 ||
+      about.principles.length > 0 ||
+      about.branches.length > 0
+  );
 
   const handleVerifySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -263,14 +273,24 @@ export function InstitutionalGateway({
     },
   ];
 
-  const facts = [
-    { label: "Established", value: establishedYear },
-    { label: "Academic session", value: academicYear },
-    { label: "Location", value: shortLocation },
-    eiin
-      ? { label: "EIIN", value: eiin }
-      : { label: "Grading scale", value: "GPA 5.00" },
-  ];
+  const facts = useMemo(() => {
+    const items: Array<{ label: string; value: string }> = [];
+    if (establishedYear) {
+      items.push({ label: "Established", value: establishedYear });
+    }
+    if (academicYear) {
+      items.push({ label: "Academic session", value: academicYear });
+    }
+    if (shortLocation) {
+      items.push({ label: "Location", value: shortLocation });
+    }
+    if (eiin) {
+      items.push({ label: "EIIN", value: eiin });
+    } else if (maxGpa !== null) {
+      items.push({ label: "Grading scale", value: `GPA ${maxGpa.toFixed(2)}` });
+    }
+    return items;
+  }, [establishedYear, academicYear, shortLocation, eiin, maxGpa]);
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -312,6 +332,40 @@ export function InstitutionalGateway({
     };
   }, []);
 
+  const factsColsClass =
+    facts.length >= 4
+      ? "grid-cols-2 lg:grid-cols-4"
+      : facts.length === 3
+        ? "grid-cols-2 lg:grid-cols-3"
+        : facts.length === 2
+          ? "grid-cols-2"
+          : "grid-cols-1";
+
+  const workingDayColsClass =
+    workingDays.length >= 7
+      ? "grid-cols-4 sm:grid-cols-7"
+      : workingDays.length === 6
+        ? "grid-cols-3 sm:grid-cols-6"
+        : workingDays.length === 5
+          ? "grid-cols-3 sm:grid-cols-5"
+          : workingDays.length === 4
+            ? "grid-cols-2 sm:grid-cols-4"
+            : workingDays.length === 3
+              ? "grid-cols-3"
+              : "grid-cols-2";
+
+  const cleanGovText = govText.replace(/\.+$/, "");
+  const heroSubtitle = [
+    cleanGovText ? `${cleanGovText}.` : "",
+    shortLocation ? `Quran and general classes in ${shortLocation}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const gradingCategory = gradingScale[0]?.marks_category ?? 100;
+  const gradingMarksHeader =
+    gradingCategory === 100 ? "Marks (%)" : `Marks (/${gradingCategory})`;
+
   return (
     <div
       className={cn(
@@ -334,10 +388,10 @@ export function InstitutionalGateway({
           >
             <InstitutionCrest
               logoUrl={branding.logo_url}
-              institutionName={schoolName}
+              institutionName={schoolName || "Institution"}
               size="md"
             />
-            <span className={GW_BRAND_TEXT}>{schoolName}</span>
+            {schoolName && <span className={GW_BRAND_TEXT}>{schoolName}</span>}
           </Link>
 
           <nav aria-label="Primary navigation" className="flex shrink-0 items-center gap-1">
@@ -456,19 +510,26 @@ export function InstitutionalGateway({
                 id="gateway-hero-heading"
                 className="gw-display taste-hero-rise text-balance text-[clamp(2.5rem,5.8vw,5rem)] leading-[1.0]"
               >
-                {schoolName}
+                {schoolName || "Academic Portal"}
               </h1>
-              <p className="taste-hero-rise-delay-1 mt-6 max-w-[50ch] text-pretty text-[17px] leading-[1.6] text-text-secondary sm:text-[18.5px]">
-                {branding.government_text ? `${branding.government_text}. ` : ""}
-                Quran and general classes in {shortLocation}.
-              </p>
+              {heroSubtitle && (
+                <p className="taste-hero-rise-delay-1 mt-6 max-w-[50ch] text-pretty text-[17px] leading-[1.6] text-text-secondary sm:text-[18.5px]">
+                  {heroSubtitle}
+                </p>
+              )}
               <div className="taste-hero-rise-delay-2 mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/admission" className={GW_BTN_PRIMARY}>
                   Apply online
                 </Link>
-                <a href="#about" className={GW_BTN_SECONDARY}>
-                  About the madrasah
-                </a>
+                {hasAboutSection ? (
+                  <a href="#about" className={GW_BTN_SECONDARY}>
+                    About the madrasah
+                  </a>
+                ) : (
+                  <a href="#notices" className={GW_BTN_SECONDARY}>
+                    Notice board
+                  </a>
+                )}
               </div>
             </div>
 
@@ -517,19 +578,22 @@ export function InstitutionalGateway({
             </div>
           </div>
 
-          <dl
-            className={cn(
-              GW_WRAP,
-              "relative grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border py-5 lg:grid-cols-4"
-            )}
-          >
-            {facts.map((fact) => (
-              <div key={fact.label}>
-                <dt className="text-[13px] font-medium text-text-secondary">{fact.label}</dt>
-                <dd className="mt-1 text-[16px] font-semibold tabular-nums">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
+          {facts.length > 0 && (
+            <dl
+              className={cn(
+                GW_WRAP,
+                "relative grid gap-x-6 gap-y-4 border-t border-border py-5",
+                factsColsClass
+              )}
+            >
+              {facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt className="text-[13px] font-medium text-text-secondary">{fact.label}</dt>
+                  <dd className="mt-1 text-[16px] font-semibold tabular-nums">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </section>
 
         {/* ───────── Notice board ───────── */}
@@ -624,8 +688,9 @@ export function InstitutionalGateway({
                     No public notices at the moment
                   </p>
                   <p className="mt-2.5 max-w-[52ch] text-[15.5px] leading-[1.6] text-text-secondary">
-                    Exam schedules, holiday announcements, and circulars from {schoolName}{" "}
-                    appear here as soon as the office publishes them.
+                    Exam schedules, holiday announcements, and circulars
+                    {schoolName ? ` from ${schoolName}` : ""} appear here as soon as the
+                    office publishes them.
                   </p>
                   <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1">
                     <Link
@@ -678,36 +743,55 @@ export function InstitutionalGateway({
                   Exams and marksheets
                 </h3>
                 <p className="mt-2.5 max-w-[56ch] text-[15.5px] leading-[1.65] text-text-secondary">
-                  Grades follow the GPA 5.00 scale. Admit cards and marksheets carry a
-                  checkable serial.
+                  {maxGpa !== null
+                    ? `Grades follow the GPA ${maxGpa.toFixed(2)} scale. `
+                    : ""}
+                  Admit cards and marksheets carry a checkable serial.
                 </p>
-                <table className="mt-6 w-full max-w-[520px] border-collapse text-left text-[15.5px] tabular-nums">
-                  <caption className="sr-only">GPA 5.00 grading scale</caption>
-                  <thead>
-                    <tr className="border-b border-border-strong text-[13px] text-text-secondary">
-                      <th scope="col" className="py-2 pr-4 font-semibold">
-                        Grade
-                      </th>
-                      <th scope="col" className="py-2 pr-4 font-semibold">
-                        Marks (%)
-                      </th>
-                      <th scope="col" className="py-2 text-right font-semibold">
-                        Grade point
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {GRADE_SCALE.map((row) => (
-                      <tr key={row.grade} className="border-b border-border last:border-0">
-                        <th scope="row" className="py-2 pr-4 font-semibold">
-                          {row.grade}
+                {gradingScale.length > 0 ? (
+                  <table className="mt-6 w-full max-w-[520px] border-collapse text-left text-[15.5px] tabular-nums">
+                    <caption className="sr-only">
+                      {maxGpa !== null
+                        ? `GPA ${maxGpa.toFixed(2)} grading scale`
+                        : "Institutional grading scale"}
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-border-strong text-[13px] text-text-secondary">
+                        <th scope="col" className="py-2 pr-4 font-semibold">
+                          Grade
                         </th>
-                        <td className="py-2 pr-4 text-text-secondary">{row.marks}</td>
-                        <td className="py-2 text-right font-semibold">{row.point}</td>
+                        <th scope="col" className="py-2 pr-4 font-semibold">
+                          {gradingMarksHeader}
+                        </th>
+                        <th scope="col" className="py-2 text-right font-semibold">
+                          Grade point
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {gradingScale.map((row) => (
+                        <tr
+                          key={`${row.grade}-${row.min_marks}-${row.max_marks}`}
+                          className="border-b border-border last:border-0"
+                        >
+                          <th scope="row" className="py-2 pr-4 font-semibold">
+                            {row.grade}
+                          </th>
+                          <td className="py-2 pr-4 text-text-secondary">
+                            {row.min_marks} – {row.max_marks}
+                          </td>
+                          <td className="py-2 text-right font-semibold">
+                            {row.grade_point.toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="mt-5 text-[14.5px] text-text-muted">
+                    Grading rules will appear here once configured in Examinations.
+                  </p>
+                )}
                 <p className="mt-6 border-t border-border pt-4 text-[14.5px] text-text-secondary">
                   <span className="font-semibold text-foreground">Includes: </span>
                   Admit cards, result sheets, and marksheets.
@@ -722,24 +806,26 @@ export function InstitutionalGateway({
                   <p className="mt-2.5 text-[15.5px] leading-[1.65] text-text-secondary">
                     Daily morning roll call. View monthly totals and class routine.
                   </p>
-                  <ul
-                    className="mt-5 grid grid-cols-6 gap-2"
-                    aria-label="Roll call is recorded Saturday to Thursday"
-                  >
-                    {WEEK_DAYS.map((day) => (
-                      <li
-                        key={day}
-                        className="flex flex-col items-center gap-2 rounded-lg bg-[var(--gw-tint)] py-2.5 text-[13px] font-semibold text-[var(--gw-link)]"
-                      >
-                        {day}
-                        <Check
-                          className="size-4 text-[var(--gw-link)]"
-                          strokeWidth={2.5}
-                          aria-hidden="true"
-                        />
-                      </li>
-                    ))}
-                  </ul>
+                  {workingDays.length > 0 && (
+                    <ul
+                      className={cn("mt-5 grid gap-2", workingDayColsClass)}
+                      aria-label={`Working days: ${workingDays.join(", ")}`}
+                    >
+                      {workingDays.map((day) => (
+                        <li
+                          key={day}
+                          className="flex flex-col items-center gap-2 rounded-lg bg-[var(--gw-tint)] py-2.5 text-[13px] font-semibold text-[var(--gw-link)]"
+                        >
+                          {abbreviateDay(day)}
+                          <Check
+                            className="size-4 text-[var(--gw-link)]"
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </article>
 
                 <article className={cn(GW_CARD, "p-6 sm:p-8")}>
@@ -773,59 +859,87 @@ export function InstitutionalGateway({
           </div>
         </section>
 
-        {/* ───────── About ───────── */}
-        <section
-          id="about"
-          aria-labelledby="about-heading"
-          className="scroll-mt-20 bg-card py-16 sm:py-20"
-        >
-          <div className={GW_WRAP}>
-            <div className="grid gap-8 lg:grid-cols-12 lg:gap-14">
-              <div className="lg:col-span-5">
-                <h2 id="about-heading" className={GW_H2}>
-                  Islamic and general education under one roof
-                </h2>
-              </div>
-              <div className="space-y-4 text-[16px] leading-[1.7] text-text-secondary sm:text-[17px] lg:col-span-7">
-                <p>
-                  {schoolName} has served {shortLocation} since {establishedYear},
-                  teaching Quran and Sunnah alongside Bangla, English, maths, science,
-                  and ICT.
-                </p>
-                <p>
-                  Daily study and personal care from admission to board exams.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-12 grid gap-x-10 gap-y-7 border-t border-border pt-8 md:grid-cols-3">
-              {PRINCIPLES.map((p) => (
-                <div key={p.title}>
-                  <h3 className="text-[19px] font-semibold leading-snug">{p.title}</h3>
-                  <p className="mt-2 text-[15.5px] leading-[1.65] text-text-secondary">{p.text}</p>
+        {/* ───────── About (100% DB-backed via school_info.homepage_content) ───────── */}
+        {hasAboutSection && (
+          <section
+            id="about"
+            aria-labelledby="about-heading"
+            className="scroll-mt-20 bg-card py-16 sm:py-20"
+          >
+            <div className={GW_WRAP}>
+              {(about.about_heading || about.about_paragraphs.length > 0) && (
+                <div className="grid gap-8 lg:grid-cols-12 lg:gap-14">
+                  {about.about_heading && (
+                    <div className="lg:col-span-5">
+                      <h2 id="about-heading" className={GW_H2}>
+                        {interpolateHomepageCopy(about.about_heading, copyVars)}
+                      </h2>
+                    </div>
+                  )}
+                  {about.about_paragraphs.length > 0 && (
+                    <div
+                      className={cn(
+                        "space-y-4 text-[16px] leading-[1.7] text-text-secondary sm:text-[17px]",
+                        about.about_heading ? "lg:col-span-7" : "lg:col-span-12"
+                      )}
+                    >
+                      {about.about_paragraphs.map((paragraph, index) => (
+                        <p key={index}>
+                          {interpolateHomepageCopy(paragraph, copyVars)}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
+              )}
 
-            <div className="mt-10 border-t border-border pt-7">
-              <h3 className="text-[19px] font-semibold leading-snug">
-                The Basurhat Model family
-              </h3>
-              <ul className="mt-4 grid gap-x-8 gap-y-2.5 text-[15.5px] text-text-secondary md:grid-cols-3">
-                {BRANCHES.map((b) => (
-                  <li key={b} className="flex items-start gap-2.5">
-                    <Check
-                      className="mt-1 size-4 shrink-0 text-[var(--gw-link)]"
-                      strokeWidth={2.25}
-                      aria-hidden="true"
-                    />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
+              {about.principles.length > 0 && (
+                <div
+                  className={cn(
+                    "grid gap-x-10 gap-y-7 md:grid-cols-3",
+                    (about.about_heading || about.about_paragraphs.length > 0) &&
+                      "mt-12 border-t border-border pt-8"
+                  )}
+                >
+                  {about.principles.map((p, index) => (
+                    <div key={`${p.title}-${index}`}>
+                      {p.title && (
+                        <h3 className="text-[19px] font-semibold leading-snug">{p.title}</h3>
+                      )}
+                      {p.text && (
+                        <p className="mt-2 text-[15.5px] leading-[1.65] text-text-secondary">
+                          {p.text}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {about.branches.length > 0 && (
+                <div className="mt-10 border-t border-border pt-7">
+                  {about.branches_heading && (
+                    <h3 className="text-[19px] font-semibold leading-snug">
+                      {about.branches_heading}
+                    </h3>
+                  )}
+                  <ul className="mt-4 grid gap-x-8 gap-y-2.5 text-[15.5px] text-text-secondary md:grid-cols-3">
+                    {about.branches.map((b, index) => (
+                      <li key={`${b}-${index}`} className="flex items-start gap-2.5">
+                        <Check
+                          className="mt-1 size-4 shrink-0 text-[var(--gw-link)]"
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* ───────── Programmes ───────── */}
         <section
@@ -834,48 +948,53 @@ export function InstitutionalGateway({
           className="scroll-mt-20 bg-card pb-16 sm:pb-20"
         >
           <div className={GW_WRAP}>
-            <div className="grid gap-10 border-t border-border pt-16 sm:pt-20 lg:grid-cols-12 lg:gap-14">
-            <div className="lg:col-span-4">
-              <div className="lg:sticky lg:top-28">
-                <h2 id="programmes-heading" className={GW_H2}>
-                  Programmes
-                </h2>
-                <p className="mt-4 max-w-[34ch] text-[16px] leading-[1.6] text-text-secondary">
-                  Four divisions of study, from foundational Noorani classes through
-                  Ebtedayee, Dakhil, and full Hifz ul-Quran.
-                </p>
-                <Link
-                  href="/admission"
-                  className="taste-link mt-5 min-h-11 text-[15px] font-semibold text-[var(--gw-link)]"
-                >
-                  <span>Apply online</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-            <ul className="divide-y divide-border border-y border-border lg:col-span-8">
-              {PROGRAMMES.map((p) => (
-                <li key={p.name}>
+            <div
+              className={cn(
+                "grid gap-10 pt-16 sm:pt-20 lg:grid-cols-12 lg:gap-14",
+                hasAboutSection && "border-t border-border"
+              )}
+            >
+              <div className="lg:col-span-4">
+                <div className="lg:sticky lg:top-28">
+                  <h2 id="programmes-heading" className={GW_H2}>
+                    Programmes
+                  </h2>
+                  <p className="mt-4 max-w-[34ch] text-[16px] leading-[1.6] text-text-secondary">
+                    Four divisions of study, from foundational Noorani classes through
+                    Ebtedayee, Dakhil, and full Hifz ul-Quran.
+                  </p>
                   <Link
-                    href={`/admission?programme=${encodeURIComponent(p.name)}`}
-                    className="group flex items-start justify-between gap-4 px-2 py-6 transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:px-4"
+                    href="/admission"
+                    className="taste-link mt-5 min-h-11 text-[15px] font-semibold text-[var(--gw-link)]"
                   >
-                    <div>
-                      <h3 className="gw-display text-[25px] leading-tight transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none sm:text-[28px]">
-                        {p.name}
-                      </h3>
-                      <p className="mt-2 max-w-[60ch] text-[15.5px] leading-[1.65] text-text-secondary">
-                        {p.text}
-                      </p>
-                    </div>
-                    <ArrowRight
-                      className="mt-2 size-5 shrink-0 text-text-muted transition-[transform,color] group-hover:translate-x-1 group-hover:text-[var(--gw-link)] motion-reduce:transition-none"
-                      aria-hidden="true"
-                    />
+                    <span>Apply online</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
-                </li>
-              ))}
-            </ul>
+                </div>
+              </div>
+              <ul className="divide-y divide-border border-y border-border lg:col-span-8">
+                {PROGRAMMES.map((p) => (
+                  <li key={p.name}>
+                    <Link
+                      href={`/admission?programme=${encodeURIComponent(p.name)}`}
+                      className="group flex items-start justify-between gap-4 px-2 py-6 transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:px-4"
+                    >
+                      <div>
+                        <h3 className="gw-display text-[25px] leading-tight transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none sm:text-[28px]">
+                          {p.name}
+                        </h3>
+                        <p className="mt-2 max-w-[60ch] text-[15.5px] leading-[1.65] text-text-secondary">
+                          {p.text}
+                        </p>
+                      </div>
+                      <ArrowRight
+                        className="mt-2 size-5 shrink-0 text-text-muted transition-[transform,color] group-hover:translate-x-1 group-hover:text-[var(--gw-link)] motion-reduce:transition-none"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
@@ -971,7 +1090,7 @@ export function InstitutionalGateway({
                 aria-describedby={serialError ? "gateway-serial-error" : undefined}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="TC-2026-000042"
+                placeholder="Enter document serial number"
                 className="mt-2 h-12 w-full rounded-lg border border-border-strong bg-background px-3.5 font-mono text-[16px] text-foreground placeholder:text-text-muted focus-visible:border-[var(--gw-link)] aria-[invalid=true]:border-[var(--danger-text)] disabled:opacity-60"
               />
               {serialError && (
@@ -1024,25 +1143,40 @@ export function InstitutionalGateway({
             </div>
 
             <dl className="divide-y divide-border self-start border-y border-border lg:col-span-7">
-              <div className="flex items-start gap-4 py-4">
-                <MapPin className="mt-1 size-5 shrink-0 text-[var(--gw-link)]" aria-hidden="true" />
-                <div>
-                  <dt className="text-[13px] font-semibold text-text-secondary">Campus address</dt>
-                  <dd className="mt-1 text-[16px] leading-[1.5]">{address}</dd>
+              {address && (
+                <div className="flex items-start gap-4 py-4">
+                  <MapPin
+                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <dt className="text-[13px] font-semibold text-text-secondary">
+                      Campus address
+                    </dt>
+                    <dd className="mt-1 text-[16px] leading-[1.5]">{address}</dd>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-4 py-4">
-                <Calendar className="mt-1 size-5 shrink-0 text-[var(--gw-link)]" aria-hidden="true" />
-                <div>
-                  <dt className="text-[13px] font-semibold text-text-secondary">Office days</dt>
-                  <dd className="mt-1 text-[16px] leading-[1.5]">
-                    Saturday to Thursday (Closed Friday)
-                  </dd>
+              )}
+              {officeDaysLabel && (
+                <div className="flex items-start gap-4 py-4">
+                  <Calendar
+                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <dt className="text-[13px] font-semibold text-text-secondary">
+                      Office days
+                    </dt>
+                    <dd className="mt-1 text-[16px] leading-[1.5]">{officeDaysLabel}</dd>
+                  </div>
                 </div>
-              </div>
+              )}
               {safePhone && (
                 <div className="flex items-start gap-4 py-4">
-                  <Phone className="mt-1 size-5 shrink-0 text-[var(--gw-link)]" aria-hidden="true" />
+                  <Phone
+                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                    aria-hidden="true"
+                  />
                   <div>
                     <dt className="text-[13px] font-semibold text-text-secondary">
                       Office telephone
@@ -1060,9 +1194,14 @@ export function InstitutionalGateway({
               )}
               {email && (
                 <div className="flex items-start gap-4 py-4">
-                  <Mail className="mt-1 size-5 shrink-0 text-[var(--gw-link)]" aria-hidden="true" />
+                  <Mail
+                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                    aria-hidden="true"
+                  />
                   <div>
-                    <dt className="text-[13px] font-semibold text-text-secondary">Official email</dt>
+                    <dt className="text-[13px] font-semibold text-text-secondary">
+                      Official email
+                    </dt>
                     <dd className="mt-1 break-all text-[16px]">
                       <a
                         href={`mailto:${email}`}
@@ -1077,7 +1216,9 @@ export function InstitutionalGateway({
               {admissionUrl && (
                 <div className="flex items-center justify-between gap-4 py-4">
                   <div>
-                    <dt className="text-[13px] font-semibold text-text-secondary">Admissions</dt>
+                    <dt className="text-[13px] font-semibold text-text-secondary">
+                      Admissions
+                    </dt>
                     <dd className="mt-1 text-[16px]">Prospectus and online enquiries</dd>
                   </div>
                   <a

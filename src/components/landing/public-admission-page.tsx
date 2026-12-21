@@ -10,7 +10,7 @@ import {
   Phone,
 } from "lucide-react";
 import { PublicHeader } from "@/components/layout/public-shell";
-import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { formatOfficeDaysFromWorkingDays } from "@/config/homepage-content";
 import type { AdmissionProgramme } from "@/lib/admission";
 import {
   cn,
@@ -31,6 +31,7 @@ import {
 
 interface PublicAdmissionPageProps {
   branding: PublicSchoolBranding;
+  workingDays?: string[];
   isStaffSignedIn: boolean;
   initialProgramme?: AdmissionProgramme;
 }
@@ -62,21 +63,22 @@ const REQUIRED_DOCUMENTS = [
 
 export function PublicAdmissionPage({
   branding,
+  workingDays = [],
   isStaffSignedIn,
   initialProgramme,
 }: PublicAdmissionPageProps) {
-  const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
+  const schoolName = formatInstitutionName(branding.name, "");
   const currentYear = getDhakaYear();
   const academicYear = branding.current_academic_year?.trim() || currentYear;
   const establishedYear =
-    branding.established_year?.trim().replace(/^est\.?\s*/i, "").trim() ||
-    INSTITUTION_DEFAULTS.establishedYear;
+    branding.established_year?.trim().replace(/^est\.?\s*/i, "").trim() || "";
   const safePhone = sanitizeInstitutionalPhone(branding.phone);
-  const address = branding.address?.trim() || INSTITUTION_DEFAULTS.address;
+  const address = branding.address?.trim() || "";
   const email = branding.email?.trim() || "";
   const mainWebsiteUrl = sanitizeLogoUrl(branding.website);
   const admissionUrl = sanitizeLogoUrl(branding.admission_url) || mainWebsiteUrl;
   const staffHref = isStaffSignedIn ? "/dashboard" : "/login";
+  const officeDaysLabel = formatOfficeDaysFromWorkingDays(workingDays);
 
   return (
     <div
@@ -87,14 +89,19 @@ export function PublicAdmissionPage({
     >
       <PublicHeader branding={branding} isStaffSignedIn={isStaffSignedIn} />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 py-10 sm:py-14 scroll-mt-20 outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 py-10 sm:py-14 scroll-mt-20 outline-none"
+      >
         <div className={GW_WRAP}>
           <div className="max-w-[64ch]">
             <h1 className="gw-display text-balance text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.08]">
               Online admission
             </h1>
             <p className="mt-5 text-pretty text-[18px] leading-[1.6] text-text-secondary sm:text-[19px]">
-              Apply for {academicYear} at {schoolName}. Our office will call after you submit.
+              Apply for {academicYear}
+              {schoolName ? ` at ${schoolName}` : ""}. Our office will call after you submit.
             </p>
           </div>
 
@@ -138,28 +145,30 @@ export function PublicAdmissionPage({
               <div className="border-t border-border pt-8">
                 <h2 className="text-[19px] font-semibold">Campus office</h2>
                 <dl className="mt-4 space-y-3.5 text-[15px]">
-                  <div className="flex items-start gap-3">
-                    <MapPin
-                      className="mt-0.5 size-4.5 shrink-0 text-[var(--gw-link)]"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <dt className="sr-only">Campus address</dt>
-                      <dd className="text-text-secondary">{address}</dd>
+                  {address && (
+                    <div className="flex items-start gap-3">
+                      <MapPin
+                        className="mt-0.5 size-4.5 shrink-0 text-[var(--gw-link)]"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <dt className="sr-only">Campus address</dt>
+                        <dd className="text-text-secondary">{address}</dd>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Calendar
-                      className="mt-0.5 size-4.5 shrink-0 text-[var(--gw-link)]"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <dt className="sr-only">Office days</dt>
-                      <dd className="text-text-secondary">
-                        Saturday to Thursday (Closed Friday)
-                      </dd>
+                  )}
+                  {officeDaysLabel && (
+                    <div className="flex items-start gap-3">
+                      <Calendar
+                        className="mt-0.5 size-4.5 shrink-0 text-[var(--gw-link)]"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <dt className="sr-only">Office days</dt>
+                        <dd className="text-text-secondary">{officeDaysLabel}</dd>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {safePhone && (
                     <div className="flex items-start gap-3">
                       <Phone

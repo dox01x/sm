@@ -13,6 +13,11 @@ import {
   type SiteFontId,
   type SiteThemeId,
 } from "@/config/site-appearance";
+import {
+  EMPTY_HOMEPAGE_CONTENT,
+  normalizeHomepageContent,
+  type HomepageContentConfig,
+} from "@/config/homepage-content";
 
 export interface PublicSchoolBranding {
   name: string | null;
@@ -30,6 +35,7 @@ export interface PublicSchoolBranding {
   site_theme: SiteThemeId;
   site_font: SiteFontId;
   site_display_font: SiteDisplayFontId;
+  homepage_content: HomepageContentConfig;
 }
 
 const EMPTY_BRANDING: PublicSchoolBranding = {
@@ -48,8 +54,11 @@ const EMPTY_BRANDING: PublicSchoolBranding = {
   site_theme: DEFAULT_SITE_THEME,
   site_font: DEFAULT_SITE_FONT,
   site_display_font: DEFAULT_SITE_DISPLAY_FONT,
+  homepage_content: EMPTY_HOMEPAGE_CONTENT,
 };
 
+const BRANDING_COLS_FULL =
+  "name, logo_url, established_year, address, phone, email, website, admission_url, eiin, school_code, current_academic_year, government_text, site_theme, site_font, site_display_font, homepage_content";
 const BRANDING_COLS =
   "name, logo_url, established_year, address, phone, email, website, admission_url, eiin, school_code, current_academic_year, government_text, site_theme, site_font, site_display_font";
 const BRANDING_COLS_WITH_ADMISSION =
@@ -58,6 +67,7 @@ const BRANDING_COLS_LEGACY =
   "name, logo_url, established_year, address, phone, email, website, eiin, school_code, current_academic_year, government_text";
 
 const BRANDING_COLUMN_TIERS = [
+  BRANDING_COLS_FULL,
   BRANDING_COLS,
   BRANDING_COLS_WITH_ADMISSION,
   BRANDING_COLS_LEGACY,
@@ -93,6 +103,7 @@ function mapBrandingRow(
     site_theme: normalizeSiteTheme(data.site_theme),
     site_font: normalizeSiteFont(data.site_font),
     site_display_font: normalizeSiteDisplayFont(data.site_display_font),
+    homepage_content: normalizeHomepageContent(data.homepage_content),
   };
 }
 

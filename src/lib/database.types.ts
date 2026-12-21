@@ -33,6 +33,7 @@ export type Database = {
                     site_theme?: string | null;
                     site_font?: string | null;
                     site_display_font?: string | null;
+                    homepage_content?: Record<string, unknown> | null;
                     created_at?: string;
                     updated_at: string;
                 };
@@ -67,6 +68,7 @@ export type Database = {
                     site_theme?: string | null;
                     site_font?: string | null;
                     site_display_font?: string | null;
+                    homepage_content?: Record<string, unknown> | null;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -101,6 +103,7 @@ export type Database = {
                     site_theme?: string | null;
                     site_font?: string | null;
                     site_display_font?: string | null;
+                    homepage_content?: Record<string, unknown> | null;
                     created_at?: string;
                     updated_at?: string;
                 };
